@@ -1,2 +1,2 @@
 name: X-Request-Id
-type: string
+type: uuid

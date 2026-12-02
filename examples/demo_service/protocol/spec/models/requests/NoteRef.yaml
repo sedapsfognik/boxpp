@@ -1,0 +1,9 @@
+name: NoteRef
+type: object
+description: Path parameters of /private/notes/:public_id
+
+properties:
+  public_id:
+    type: uuid
+    description: The note's public id — anything that is not a UUID is rejected with 400
+    example: "550e8400-e29b-41d4-a716-446655440000"

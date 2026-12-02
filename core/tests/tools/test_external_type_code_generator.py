@@ -20,7 +20,7 @@ from external_type_code_generator import (
 )
 
 # Resolve fixture directories relative to this test file.
-_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+_TESTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # core/tests
 _VALID_DIR = os.path.join(_TESTS_DIR, "spec", "external")
 _INVALID_DIR = os.path.join(_TESTS_DIR, "spec", "external_invalid")
 _MODEL_DIR = os.path.join(_TESTS_DIR, "spec", "external_models")

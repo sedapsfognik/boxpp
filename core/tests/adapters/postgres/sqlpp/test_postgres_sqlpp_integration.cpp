@@ -33,9 +33,10 @@ BOXPP_IT_COLUMN(Quantity, "quantity", quantity, sqlpp::integer, sqlpp::tag::requ
 BOXPP_IT_COLUMN(Price, "price", price, sqlpp::floating_point, sqlpp::tag::require_insert)
 BOXPP_IT_COLUMN(Active, "active", active, sqlpp::boolean, sqlpp::tag::require_insert)
 BOXPP_IT_COLUMN(Notes, "notes", notes, sqlpp::text, sqlpp::tag::can_be_null)
+BOXPP_IT_COLUMN(CreatedAt, "created_at", createdAt, sqlpp::time_point, sqlpp::tag::require_insert)
 
-BOXPP_IT_TABLE(Items, Id, Title, Quantity, Price, Active, Notes)
-BOXPP_IT_TABLE(ItemsExplicitId, InsertableId, Title, Quantity, Price, Active, Notes)
+BOXPP_IT_TABLE(Items, Id, Title, Quantity, Price, Active, Notes, CreatedAt)
+BOXPP_IT_TABLE(ItemsExplicitId, InsertableId, Title, Quantity, Price, Active, Notes, CreatedAt)
 
 } // namespace postgres_it
 
@@ -78,7 +79,8 @@ struct PostgresDb
         quantity  INTEGER          NOT NULL,
         price     DOUBLE PRECISION NOT NULL,
         active    BOOLEAN          NOT NULL,
-        notes     TEXT             NULL
+        notes     TEXT             NULL,
+        created_at TIMESTAMPTZ(3)  NOT NULL
       ))");
   }
 };
@@ -105,10 +107,11 @@ TEST(PostgresSqlppRowWriterIntegrationTest, InsertReturnsIdFromAnySequence)
       quantity  INTEGER          NOT NULL,
       price     DOUBLE PRECISION NOT NULL,
       active    BOOLEAN          NOT NULL,
-      notes     TEXT             NULL
+      notes     TEXT             NULL,
+      created_at TIMESTAMPTZ(3)  NOT NULL
     ))");
 
-  auto [draft, err] = SqlItemDraftValidator::create("custom", 1, 1.0, true, std::nullopt);
+  auto [draft, err] = SqlItemDraftValidator::create("custom", 1, 1.0, true, std::nullopt, std::chrono::system_clock::now());
   ASSERT_FALSE(err.has_value()) << *err;
 
   boxpp::PostgresSqlppRowWriter first(*conn, postgres_it::Items{});

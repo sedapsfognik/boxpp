@@ -22,6 +22,7 @@
 #include "models/SqlItemListValidator.hpp"
 #include "models/SqlItemValidator.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
@@ -120,10 +121,16 @@ protected:
     return *conn_;
   }
 
+  /// A fixed creation time with millisecond precision.
+  static std::chrono::system_clock::time_point createdAt()
+  {
+    return std::chrono::system_clock::time_point(std::chrono::milliseconds(1700000000123));
+  }
+
   /// INSERTs a draft through RowWriter; returns the id commit() reported.
   std::optional<int64_t> insertDraft(const std::string& title, int32_t quantity, double price, bool active, const std::optional<std::string>& notes)
   {
-    auto [draft, createErr] = SqlItemDraftValidator::create(title, quantity, price, active, notes);
+    auto [draft, createErr] = SqlItemDraftValidator::create(title, quantity, price, active, notes, createdAt());
     EXPECT_FALSE(createErr.has_value()) << createErr.value_or("");
     if (!draft)
       return std::nullopt;
@@ -189,6 +196,8 @@ TYPED_TEST_P(SqlppIntegrationTest, RowReaderReadsInsertedRow)
   EXPECT_TRUE(item->active());
   ASSERT_TRUE(item->notes().has_value());
   EXPECT_EQ(*item->notes(), "fragile");
+  // timestamp: written and read back as milliseconds since the epoch
+  EXPECT_EQ(item->created_at(), TestFixture::createdAt());
 }
 
 TYPED_TEST_P(SqlppIntegrationTest, FalseFlagRoundTrips)
@@ -275,7 +284,8 @@ TYPED_TEST_P(SqlppIntegrationTest, UpdateRewritesRow)
   ASSERT_TRUE(id.has_value());
   ASSERT_TRUE(other.has_value());
 
-  auto [draft, createErr] = SqlItemDraftValidator::create("after", 5, 5.5, true, std::string("new"));
+  const auto later        = TestFixture::createdAt() + std::chrono::hours(25) + std::chrono::milliseconds(7);
+  auto [draft, createErr] = SqlItemDraftValidator::create("after", 5, 5.5, true, std::string("new"), later);
   ASSERT_FALSE(createErr.has_value()) << *createErr;
 
   typename TestFixture::RowWriter writer(this->conn(), typename TestFixture::Items{}, static_cast<uint64_t>(*id));
@@ -290,6 +300,7 @@ TYPED_TEST_P(SqlppIntegrationTest, UpdateRewritesRow)
   EXPECT_DOUBLE_EQ(item->price(), 5.5);
   EXPECT_TRUE(item->active());
   EXPECT_EQ(item->notes().value_or(""), "new");
+  EXPECT_EQ(item->created_at(), later);
 
   auto untouched = this->readItem(*other);
   ASSERT_NE(untouched, nullptr);
@@ -298,7 +309,7 @@ TYPED_TEST_P(SqlppIntegrationTest, UpdateRewritesRow)
 
 TYPED_TEST_P(SqlppIntegrationTest, ExplicitIdIsWrittenAndReturned)
 {
-  auto [item, createErr] = SqlItemValidator::create(uint64_t{ 1000 }, "explicit", 3, 3.0, true, std::nullopt);
+  auto [item, createErr] = SqlItemValidator::create(uint64_t{ 1000 }, "explicit", 3, 3.0, true, std::nullopt, TestFixture::createdAt());
   ASSERT_FALSE(createErr.has_value()) << *createErr;
 
   typename TestFixture::RowWriter writer(this->conn(), typename TestFixture::ItemsExplicitId{});

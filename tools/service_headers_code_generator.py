@@ -13,6 +13,55 @@ from typing import Dict, List, Optional, Tuple
 
 import yaml
 
+from boxpp_types import TypeRegistry, load_registry_or_exit
+
+# Derived types (spec/types, boxpp's uuid/…): a header of such a type is
+# validated against the type's constraints and exposed as its root primitive.
+_type_registry: TypeRegistry = TypeRegistry()
+
+_ROOT_TO_HEADER_TYPE = {
+    "i8": "i32", "i16": "i32", "i32": "i32", "i64": "i64",
+    "u8": "u32", "u16": "u32", "u32": "u32", "u64": "u64",
+    "f32": "double", "f64": "double", "bool": "bool", "string": "string",
+}
+
+
+def _cpp_string_literal(s: str) -> str:
+    return "R\"boxpp(" + s + ")boxpp\""
+
+
+def _resolve_header_type(h: Dict) -> Dict:
+    """Header with a derived type → its root primitive plus the type's constraints."""
+    t = _type_registry.get(h.get("type", ""))
+    if t is None:
+        return h
+    resolved = dict(h)
+    resolved["type"] = _ROOT_TO_HEADER_TYPE[t.root]
+    resolved["minimum"] = t.minimum
+    resolved["maximum"] = t.maximum
+    resolved["min_length"] = t.min_length
+    resolved["max_length"] = t.max_length
+    resolved["pattern"] = t.combined_pattern()
+    return resolved
+
+
+def _validator_args(h: Dict, cpp_type: str) -> str:
+    """Constructor arguments after the header name, from a resolved header's constraints."""
+    if h["type"] == "string":
+        if not (h.get("pattern") or h.get("min_length") is not None or h.get("max_length") is not None):
+            return ""
+        p = _cpp_string_literal(h["pattern"]) if h.get("pattern") else "std::nullopt"
+        mn = f"std::optional<std::size_t>{{{h['min_length']}}}" if h.get("min_length") is not None else "std::nullopt"
+        mx = f"std::optional<std::size_t>{{{h['max_length']}}}" if h.get("max_length") is not None else "std::nullopt"
+        return f", {p}, {mn}, {mx}"
+    if h.get("minimum") is None and h.get("maximum") is None:
+        return ""
+
+    def bound(v):
+        return "std::nullopt" if v is None else f"std::make_optional(static_cast<{cpp_type}>({v}))"
+
+    return f", {bound(h.get('minimum'))}, {bound(h.get('maximum'))}"
+
 
 def _load_service_spec(path: Path) -> Dict:
     """Load and parse service specification from YAML file."""
@@ -189,6 +238,8 @@ class {model_name} : public boxpp::ObjectValidatorBase {{
 private:
 """
     
+    headers = [_resolve_header_type(h) for h in headers]
+
     # Add validator members
     for h in headers:
         field_name = _cpp_field_name(h["name"])
@@ -200,16 +251,16 @@ private:
             hpp_content += f"    boxpp::UuidFieldValidator {field_name}Validator_{{\"{header_name_lower}\"}};\n"
         elif boxpp_type in ("i32", "i64"):
             cpp_type = "int32_t" if boxpp_type == "i32" else "int64_t"
-            hpp_content += f"    boxpp::IntegerFieldValidator<{cpp_type}> {field_name}Validator_{{\"{header_name_lower}\"}};\n"
+            hpp_content += f"    boxpp::IntegerFieldValidator<{cpp_type}> {field_name}Validator_{{\"{header_name_lower}\"{_validator_args(h, cpp_type)}}};\n"
         elif boxpp_type in ("u32", "u64"):
             cpp_type = "uint32_t" if boxpp_type == "u32" else "uint64_t"
-            hpp_content += f"    boxpp::IntegerFieldValidator<{cpp_type}> {field_name}Validator_{{\"{header_name_lower}\"}};\n"
+            hpp_content += f"    boxpp::IntegerFieldValidator<{cpp_type}> {field_name}Validator_{{\"{header_name_lower}\"{_validator_args(h, cpp_type)}}};\n"
         elif boxpp_type == "double":
-            hpp_content += f"    boxpp::DoubleFieldValidator<double> {field_name}Validator_{{\"{header_name_lower}\"}};\n"
+            hpp_content += f"    boxpp::DoubleFieldValidator<double> {field_name}Validator_{{\"{header_name_lower}\"{_validator_args(h, 'double')}}};\n"
         elif boxpp_type == "bool":
             hpp_content += f"    boxpp::BoolFieldValidator {field_name}Validator_{{\"{header_name_lower}\"}};\n"
-        else:  # string
-            hpp_content += f"    boxpp::StringFieldValidator {field_name}Validator_{{\"{header_name_lower}\"}};\n"
+        else:  # string (including derived string types such as boxpp's uuid)
+            hpp_content += f"    boxpp::StringFieldValidator {field_name}Validator_{{\"{header_name_lower}\"{_validator_args(h, 'std::string')}}};\n"
     
     # Add value storage members (using std::optional for the new API)
     for h in headers:
@@ -303,6 +354,8 @@ def main(argv: List[str]) -> int:
     service_dir = Path(argv[2])
     stamp_file = Path(argv[3]) if len(argv) == 4 else None
 
+    global _type_registry
+    _type_registry = load_registry_or_exit(str(spec_path))
     spec = _load_service_spec(spec_path)
     header_models = _collect_header_models(spec, spec_path)
     

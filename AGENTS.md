@@ -48,6 +48,10 @@ Contract and code generation:
   Never hand-edit generated output; change the YAML spec or the generator.
 - A generator change needs a `core/tests/spec/` fixture and a test that compiles/
   exercises the emitted code.
+- Types: every generator resolves field types through `tools/boxpp_types.py`
+  (spec/types + boxpp's `uuid`, `base64`, `timestamp`, `ms`). Derived types may
+  only narrow constraints, and generated strong types have **no conversions**
+  to or from other types — keep it that way.
 
 Core library:
 

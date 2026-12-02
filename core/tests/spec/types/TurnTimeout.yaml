@@ -1,0 +1,4 @@
+name: TurnTimeout
+type: ms
+description: At least one second
+minimum: 1000

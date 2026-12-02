@@ -13,9 +13,10 @@ fails fast if it is missing (`_get_schema_type` / `_generate_from_file`).
 | --- | --- | --- |
 | `object` | a model with `properties` | `model_validator_code_generator.py` → model + validator |
 | `string_enum` / `integer_enum` | an enum | `enum_code_generator.py` (also handled inline by the model generator) |
-| `external` | a non-generated C++ type wrapper | `external_type_code_generator.py` (registry only, nothing emitted) |
+| a primitive or a type name, no `properties` (in `spec/types/`) | a **derived type** | `boxpp_types.py` (registry, used by every generator) + `type_code_generator.py` (strong C++ types) |
+| `external` | legacy spelling of a derived type with a C++ representation | `external_type_code_generator.py` (read into the registry) |
 | `service` | HTTP service definition | `service_code_generator.py`, `service_headers_code_generator.py`, `*_client_code_generator.py` |
-| `uuid` (and other scalar header types) | header model | referenced from service specs |
+| a primitive or derived type, in `models/http_headers/` | header model | referenced from service specs |
 
 ## Model Specs
 
@@ -37,7 +38,8 @@ Supported property types (`_is_custom_type` / `_parse_yaml_property`):
   `optional<array<T>>`.
 - `nullable: true` — field may be JSON `null` (distinct from `optional`, which is
   about absence).
-- External types (e.g. `ms`) resolve through the external-type registry.
+- Derived types (`spec/types/`, and boxpp's `uuid`, `base64`, `timestamp`, `ms`)
+  resolve through the type registry — see "Derived Types" below.
 
 Generated per object spec (`_generate_from_file`):
 
@@ -64,7 +66,44 @@ error); `write<T>()` returns `WriteResult<T>`.
   overrides).
 - Emits `<Enum>.hpp` with `to_string`, `fromString<T>`, `fromInt<T>`.
 
-## External Types
+## Derived Types
+
+`tools/boxpp_types.py` is the one type registry; every generator (models,
+protobuf, headers, JS/QML/C++ clients) resolves field types through it.
+
+- **Sources:** boxpp's `spec/types/` (`uuid`, `base64`, `timestamp`, `ms`), the
+  project's `spec/types/` (found by walking up to 3 levels from the spec being
+  generated), and legacy `type: external` specs. One namespace: a duplicate name,
+  a primitive name, an unknown parent or a cycle fails generation.
+- **Chain:** `type:` names the parent; the chain ends at a root primitive — the
+  wire type everywhere. Constraints (`minimum`, `maximum`, `minLength`,
+  `maxLength`, `pattern`) are inherited and may only narrow (widening fails
+  generation); patterns accumulate (all must match). A field may narrow its
+  type further. Array elements are checked by their type; the field's own
+  `minLength`/`maxLength` stay the array's.
+- **C++ (`TypeInfo.kind`):**
+  - `strong` (default) — `type_code_generator.py` writes
+    `generated/cpp/types/<Pascal(name)>.hpp` in the protocol namespace:
+    `create(value)` → `boxpp::ValueResult<T>`, `value()`, `==`/`!=`/`<`,
+    `std::hash`; private constructor, **no conversions to or from any other
+    type** (owner's decision: a `NoteId` is never an `id` or a `TableId`).
+    Generated validators build them through `boxpp::detail::StrongTypeAccess`
+    after validating the wire value.
+  - `provided` — spec `cpp.class` (+ `include`): a hand-written strong type with
+    the same contract (`boxpp::Uuid`, `boxpp::Base64` in
+    `core/include/boxpp/types/`).
+  - `representation` — spec `cpp.type`, `cpp.from`, `cpp.to`, `cpp.include`: an
+    existing C++ type (`std::chrono::…`), no class. Must derive from a primitive.
+    A strong type derived from it gets that C++ type as `value_type`.
+- **Model generator:** a derived-type field reuses the external-type path (read
+  the primitive, wrap; unwrap to write) and is validated in `createFromMemory`
+  against the merged constraints (this also enforces constraints on legacy
+  external fields, which were silently ignored before).
+- **Fixtures/tests:** `core/tests/spec/types/` + `core/tests/spec/models/TypedRecord.yaml`
+  (C++: `core/tests/types/test_derived_types.cpp`); registry rules:
+  `core/tests/tools/test_boxpp_types.py` (run by the demo Dockerfile).
+
+### Legacy external types
 
 `type: external` specs describe a C++ type that already exists (not generated).
 Fields (`external_type_code_generator.py`, `ExternalTypeInfo`):
@@ -118,7 +157,7 @@ query validated together via `UrlParamsReader`).
 ## Changing A Generator
 
 1. Update the generator in `tools/`.
-2. Add or extend a fixture under `core/tests/spec/` (models/enums/external/…).
+2. Add or extend a fixture under `core/tests/spec/` (models/enums/types/external/…).
 3. Regenerate and build `boxpp_core_tests`; confirm the emitted code compiles.
 4. Add/adjust a test that exercises the new construct end to end.
 5. Update `05-consumer-integration.md` and root `README.md` if the spec dialect or

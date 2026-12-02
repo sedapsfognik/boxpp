@@ -82,6 +82,10 @@ The SQL adapters differ per database only where the databases differ:
 | `boolean` field | boolean column or `TINYINT(1)` 0/1 (ddl2cpp emits an integer column for MySQL `BOOL`) | `BOOLEAN` column only |
 | Inserted row id | `mysql_insert_id()` (sent with every INSERT reply) | `INSERT … RETURNING id` for an integer `id` column (PostgreSQL replies to a plain INSERT with a row count only), else 0 |
 
+Time columns follow boxpp's types: a DATETIME/TIMESTAMP/DATE column is read as,
+and written from, **milliseconds since the Unix epoch** (`timestamp`), and a
+duration column as milliseconds (`ms`), whatever the column's own precision.
+
 Everything else (NULL as absent field, numeric range checks, JSON text columns,
 INSERT/UPDATE building, `skip()`, `must_not_insert`/`must_not_update`) is shared.
 

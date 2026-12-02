@@ -1,0 +1,10 @@
+name: ms
+type: i64
+description: >
+  A duration in milliseconds: an integer on the wire, std::chrono::milliseconds
+  in C++.
+cpp:
+  type: std::chrono::milliseconds
+  from: "std::chrono::milliseconds({value})"
+  to: "{value}.count()"
+  include: "<chrono>"

@@ -1,111 +1,85 @@
 #pragma once
 
-// sqlpp11 definition of the demo_notes table — the shape sqlpp11-ddl2cpp
-// generates. One definition serves both databases: the schema in
-// NotesStorage.cpp uses the same column types on MySQL and PostgreSQL
-// (BIGINT id, VARCHAR text, BOOLEAN pinned — TINYINT(1) on MySQL, which the
-// sqlpp11 boolean type reads and writes as 0/1).
+// sqlpp11 definition of the notes table — what sqlpp11-ddl2cpp generates
+// (condensed with a macro here). One definition serves both databases: the
+// schema in NotesStorage.cpp uses matching column types on MySQL and PostgreSQL.
+//
+//   column      MySQL                 PostgreSQL       model field (types)
+//   id          BIGINT AUTO_INCREMENT BIGSERIAL        NoteId     (spec/types)
+//   public_id   CHAR(36)              UUID             uuid       (boxpp::Uuid)
+//   text        VARCHAR(1024)         VARCHAR(1024)    NoteText   (spec/types)
+//   pinned      BOOLEAN (TINYINT(1))  BOOLEAN          boolean
+//   attachment  MEDIUMTEXT NULL       TEXT NULL        base64     (boxpp::Base64)
+//   remind_in   BIGINT NULL           BIGINT NULL      ms         (std::chrono::milliseconds)
+//   created_at  DATETIME(3)           TIMESTAMPTZ(3)   timestamp  (system_clock::time_point)
+//
+// The model fields carry the types; the table only knows the wire primitives.
 
 #include <sqlpp11/char_sequence.h>
 #include <sqlpp11/data_types.h>
 #include <sqlpp11/table.h>
 
+#define DEMO_NOTES_COLUMN(Struct, sqlName, member, ...)                                                                                                         \
+  struct Struct                                                                                                                                                \
+  {                                                                                                                                                            \
+    struct _alias_t                                                                                                                                            \
+    {                                                                                                                                                          \
+      static constexpr const char _literal[] = sqlName;                                                                                                        \
+      using _name_t                          = sqlpp::make_char_sequence<sizeof(_literal), _literal>;                                                          \
+      template<typename T>                                                                                                                                     \
+      struct _member_t                                                                                                                                         \
+      {                                                                                                                                                        \
+        T member;                                                                                                                                              \
+        T& operator()()                                                                                                                                        \
+        {                                                                                                                                                      \
+          return member;                                                                                                                                       \
+        }                                                                                                                                                      \
+        const T& operator()() const                                                                                                                            \
+        {                                                                                                                                                      \
+          return member;                                                                                                                                       \
+        }                                                                                                                                                      \
+      };                                                                                                                                                       \
+    };                                                                                                                                                         \
+    using _traits = sqlpp::make_traits<__VA_ARGS__>;                                                                                                           \
+  };
+
 namespace demo::storage
 {
-namespace DemoNotes_
+namespace Notes_
 {
 
-struct Id
+DEMO_NOTES_COLUMN(Id, "id", id, sqlpp::bigint, sqlpp::tag::must_not_insert, sqlpp::tag::must_not_update)
+DEMO_NOTES_COLUMN(PublicId, "public_id", publicId, sqlpp::varchar, sqlpp::tag::require_insert, sqlpp::tag::must_not_update)
+DEMO_NOTES_COLUMN(Text, "text", text, sqlpp::varchar, sqlpp::tag::require_insert)
+DEMO_NOTES_COLUMN(Pinned, "pinned", pinned, sqlpp::boolean, sqlpp::tag::require_insert)
+DEMO_NOTES_COLUMN(Attachment, "attachment", attachment, sqlpp::text, sqlpp::tag::can_be_null)
+DEMO_NOTES_COLUMN(RemindIn, "remind_in", remindIn, sqlpp::bigint, sqlpp::tag::can_be_null)
+DEMO_NOTES_COLUMN(CreatedAt, "created_at", createdAt, sqlpp::time_point, sqlpp::tag::must_not_insert, sqlpp::tag::must_not_update)
+
+} // namespace Notes_
+
+struct Notes : sqlpp::table_t<Notes, Notes_::Id, Notes_::PublicId, Notes_::Text, Notes_::Pinned, Notes_::Attachment, Notes_::RemindIn, Notes_::CreatedAt>
 {
   struct _alias_t
   {
-    static constexpr const char _literal[] = "id";
+    static constexpr const char _literal[] = "notes";
     using _name_t                          = sqlpp::make_char_sequence<sizeof(_literal), _literal>;
     template<typename T>
     struct _member_t
     {
-      T id;
+      T notes;
       T& operator()()
       {
-        return id;
+        return notes;
       }
       const T& operator()() const
       {
-        return id;
-      }
-    };
-  };
-  using _traits = sqlpp::make_traits<sqlpp::bigint, sqlpp::tag::must_not_insert, sqlpp::tag::must_not_update>;
-};
-
-struct Text
-{
-  struct _alias_t
-  {
-    static constexpr const char _literal[] = "text";
-    using _name_t                          = sqlpp::make_char_sequence<sizeof(_literal), _literal>;
-    template<typename T>
-    struct _member_t
-    {
-      T text;
-      T& operator()()
-      {
-        return text;
-      }
-      const T& operator()() const
-      {
-        return text;
-      }
-    };
-  };
-  using _traits = sqlpp::make_traits<sqlpp::varchar, sqlpp::tag::require_insert>;
-};
-
-struct Pinned
-{
-  struct _alias_t
-  {
-    static constexpr const char _literal[] = "pinned";
-    using _name_t                          = sqlpp::make_char_sequence<sizeof(_literal), _literal>;
-    template<typename T>
-    struct _member_t
-    {
-      T pinned;
-      T& operator()()
-      {
-        return pinned;
-      }
-      const T& operator()() const
-      {
-        return pinned;
-      }
-    };
-  };
-  using _traits = sqlpp::make_traits<sqlpp::boolean, sqlpp::tag::require_insert>;
-};
-
-} // namespace DemoNotes_
-
-struct DemoNotes : sqlpp::table_t<DemoNotes, DemoNotes_::Id, DemoNotes_::Text, DemoNotes_::Pinned>
-{
-  struct _alias_t
-  {
-    static constexpr const char _literal[] = "demo_notes";
-    using _name_t                          = sqlpp::make_char_sequence<sizeof(_literal), _literal>;
-    template<typename T>
-    struct _member_t
-    {
-      T demoNotes;
-      T& operator()()
-      {
-        return demoNotes;
-      }
-      const T& operator()() const
-      {
-        return demoNotes;
+        return notes;
       }
     };
   };
 };
 
 } // namespace demo::storage
+
+#undef DEMO_NOTES_COLUMN

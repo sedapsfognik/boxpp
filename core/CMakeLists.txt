@@ -102,6 +102,8 @@ set(BOXPP_SOURCES
     src/adapters/detail/sqlpp_row_reader_base.cpp
     src/adapters/detail/sqlpp_row_writer_base.cpp
     src/adapters/mysql/sqlpp/mysql_sqlpp_row_reader.cpp
+    src/types/uuid.cpp
+    src/types/base64.cpp
     src/validators/field_validator_base.cpp
     src/validators/bool_field_validator.cpp
     src/validators/string_enum_field_validator.cpp
@@ -169,6 +171,17 @@ if(BOXPP_BUILD_TESTS)
     set(BOXPP_TESTS_MODELS_SPEC_DIR     "${CMAKE_CURRENT_SOURCE_DIR}/tests/spec/models")
     set(BOXPP_TESTS_MODELS_GENERATED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/generated/models")
     set(BOXPP_TESTS_PROTO_GENERATED_DIR "${BOXPP_TESTS_MODELS_GENERATED_DIR}")
+    set(BOXPP_TESTS_TYPES_SPEC_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/tests/spec/types")
+    set(BOXPP_TESTS_TYPES_GENERATED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/generated/types")
+
+    # Derived types: the test fixtures (tests/spec/types) and boxpp's own types
+    # (spec/types). Models are regenerated when any of them, or the registry, changes.
+    file(GLOB BOXPP_TESTS_TYPE_SPECS "${BOXPP_TESTS_TYPES_SPEC_DIR}/*.yaml")
+    file(GLOB BOXPP_OWN_TYPE_SPECS "${BOXPP_ROOT_DIR}/spec/types/*.yaml")
+    set(BOXPP_TYPE_DEPENDS
+        ${BOXPP_TOOLS_DIR}/boxpp_types.py
+        ${BOXPP_TESTS_TYPE_SPECS}
+        ${BOXPP_OWN_TYPE_SPECS})
 
     # ---------------------------------------------------------------------------
     # Per-model output lists (validators, models, protobuf) — computed once.
@@ -214,6 +227,20 @@ if(BOXPP_BUILD_TESTS)
     add_custom_target(boxpp_core_tests_enum_codegen ALL DEPENDS ${BOXPP_TESTS_ENUM_GENERATED_FILES})
 
     # ---------------------------------------------------------------------------
+    # Strong types codegen (one stamp for the whole folder).
+    # ---------------------------------------------------------------------------
+    add_custom_command(
+        OUTPUT ${BOXPP_TESTS_TYPES_GENERATED_DIR}/.stamp
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${BOXPP_TESTS_TYPES_GENERATED_DIR}
+        COMMAND python3 ${BOXPP_TOOLS_DIR}/type_code_generator.py
+                ${BOXPP_TESTS_TYPES_SPEC_DIR}
+                ${BOXPP_TESTS_TYPES_GENERATED_DIR}
+                --stamp=${BOXPP_TESTS_TYPES_GENERATED_DIR}/.stamp
+        DEPENDS ${BOXPP_TOOLS_DIR}/type_code_generator.py ${BOXPP_TYPE_DEPENDS}
+        COMMENT "[boxpp] Generating test strong types")
+    add_custom_target(boxpp_core_tests_types_codegen ALL DEPENDS ${BOXPP_TESTS_TYPES_GENERATED_DIR}/.stamp)
+
+    # ---------------------------------------------------------------------------
     # Model validator codegen (batch).
     # ---------------------------------------------------------------------------
     add_custom_command(
@@ -226,6 +253,7 @@ if(BOXPP_BUILD_TESTS)
                 -P ${BOXPP_CMAKE_DIR}/GenerateValidators.cmake
         DEPENDS ${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
                 ${BOXPP_TESTS_MODEL_YAMLS}
+                ${BOXPP_TYPE_DEPENDS}
         COMMENT "[boxpp] Generating test model validators")
     add_custom_target(boxpp_core_tests_models_codegen ALL DEPENDS ${BOXPP_TESTS_MODEL_GENERATED_FILES})
 
@@ -242,6 +270,7 @@ if(BOXPP_BUILD_TESTS)
                 -DPROTOC=${Protobuf_PROTOC_EXECUTABLE}
                 -P ${BOXPP_CMAKE_DIR}/GenerateProtos.cmake
         DEPENDS ${BOXPP_TOOLS_DIR}/proto_code_generator.py
+                ${BOXPP_TYPE_DEPENDS}
                 ${BOXPP_TESTS_MODEL_YAMLS}
         COMMENT "[boxpp] Generating test protobuf files")
     add_custom_target(boxpp_core_tests_proto_gen ALL DEPENDS ${BOXPP_TESTS_PROTO_GENERATED_FILES})
@@ -311,6 +340,7 @@ if(BOXPP_BUILD_TESTS)
     )
 
     add_dependencies(boxpp_core_tests 
+        boxpp_core_tests_types_codegen
         boxpp_core_tests_enum_codegen
         boxpp_core_tests_models_codegen
         boxpp_core_tests_proto_gen

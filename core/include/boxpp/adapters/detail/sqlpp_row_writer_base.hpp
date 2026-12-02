@@ -224,16 +224,16 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
   }
   else if constexpr (is_chrono_time_point<CppType>::value)
   {
-    // Generic handler for any std::chrono::time_point (microsecond_point, day_point, etc.)
-    // Validator stores the tick count as int64_t; reconstruct using the column's duration rep.
+    // Any std::chrono::time_point column (microsecond_point, day_point, …) from
+    // the model's `timestamp` value, milliseconds since the Unix epoch.
     std::visit(
       [&](const auto& v)
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, int64_t>)
         {
-          using Rep = typename CppType::duration::rep;
-          CppType tp(typename CppType::duration(static_cast<Rep>(v)));
+          // The model's `timestamp` value: milliseconds since the Unix epoch.
+          CppType tp(std::chrono::floor<typename CppType::duration>(std::chrono::milliseconds(v)));
           stmt.insert_list.add(col = tp);
         }
       },
@@ -356,16 +356,16 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
   }
   else if constexpr (is_chrono_time_point<CppType>::value)
   {
-    // Generic handler for any std::chrono::time_point (microsecond_point, day_point, etc.)
-    // Validator stores the tick count as int64_t; reconstruct using the column's duration rep.
+    // Any std::chrono::time_point column (microsecond_point, day_point, …) from
+    // the model's `timestamp` value, milliseconds since the Unix epoch.
     std::visit(
       [&](const auto& v)
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, int64_t>)
         {
-          using Rep = typename CppType::duration::rep;
-          CppType tp(typename CppType::duration(static_cast<Rep>(v)));
+          // The model's `timestamp` value: milliseconds since the Unix epoch.
+          CppType tp(std::chrono::floor<typename CppType::duration>(std::chrono::milliseconds(v)));
           stmt.assignments.add(col = tp);
         }
       },

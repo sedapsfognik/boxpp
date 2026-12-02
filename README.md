@@ -27,7 +27,7 @@
   - [Object References](#object-references)
   - [Optional](#optional)
   - [Arrays](#arrays)
-  - [External Types](#external-types)
+  - [Derived Types](#derived-types)
 - [Readers & Writers](#readers--writers)
   - Readers
     - [NlohmannJsonReader](#nlohmannjsonreader)
@@ -664,7 +664,7 @@ Every field in a model, request, enum, or settings spec declares a `type`. BOXPP
 maps each spec type to a validated, immutable C++ type and generates all the
 serialization for it. The type vocabulary below covers everything used across the
 boxpp specs today — primitives, enums, references, composite modifiers, and
-user-defined external types.
+user-defined derived types.
 
 Any type can be wrapped in the composite modifiers `optional<...>` and `array<...>`
 (and they nest, e.g. `optional<array<LineItem>>`).
@@ -707,17 +707,21 @@ properties:
 
 ### String
 
-`string` — UTF-8 text. Constrain with `min_length` / `max_length` and validate
-format with a regex `pattern`. UUIDs are just strings with a pattern.
+`string` — UTF-8 text. Constrain with `minLength` / `maxLength` and validate
+the format with a regex `pattern` (the whole value must match). For formats you
+use more than once — UUIDs, base64, slugs — define a [derived type](#derived-types)
+instead of repeating the pattern.
 
 ```yaml
 properties:
   name:
     type: string
-    max_length: 36
-  transaction_uuid:
+    maxLength: 36
+  currency:
     type: string
-    description: Unique transaction identifier (UUID)
+    pattern: "[A-Z]{3}"
+  transaction_uuid:
+    type: uuid            # boxpp's derived type: string + the UUID pattern
 ```
 
 ### JSON
@@ -803,71 +807,111 @@ properties:
 ### Arrays
 
 `array<T>` is an ordered, homogeneous list. The element type `T` can be a primitive,
-an enum, an external type, or another model.
+an enum, a [derived type](#derived-types), or another model.
 
 ```yaml
 properties:
   user_ids:
     type: array<i64>
   timeouts:
-    type: array<ms>                          # array of an external type
+    type: array<ms>                          # array of a derived type (std::chrono::milliseconds)
   orders:
     type: array<Order>                       # array of a nested model
   line_items:
     type: optional<array<LineItem>>          # optional array of a nested model
 ```
 
-### External Types
+### Derived Types
 
-Sometimes a field is transported as a plain primitive on the wire (JSON, Protobuf, a
-DB column) but you want to work with a **rich C++ type** in your code — a
-`std::chrono::milliseconds` instead of a bare `int64`, for example. **External
-types** are declared in `spec/external/` and let you declare that mapping once;
-BOXPP wraps/unwraps the value automatically at every serialization boundary.
+A **derived type** gives a name to a primitive plus constraints, once, and every
+spec can use it. Put one per file in `spec/types/`; `type:` names the parent:
 
 ```yaml
-# spec/external/Milliseconds.yaml
+# spec/types/id.yaml                 # spec/types/NoteId.yaml
+name: id                             name: NoteId
+type: u64                            type: id          # derived from a derived type
+minimum: 1
+
+# spec/types/NoteText.yaml
+name: NoteText
+type: string
+minLength: 1
+maxLength: 1024
+```
+
+Then use the name like any type, in models, headers and path/query parameters:
+
+```yaml
+properties:
+  id:
+    type: NoteId
+  text:
+    type: NoteText
+  tags:
+    type: array<NoteId>
+```
+
+**Rules**
+
+- A type inherits every constraint of its parent (`minimum`, `maximum`,
+  `minLength`, `maxLength`, `pattern`) and may only **narrow** them: raise a
+  minimum, lower a maximum, add a pattern. Widening is a generator error, so
+  every `NoteId` is also a valid `id`. A value must match **every** pattern in
+  the chain.
+- A field may narrow its type further (`type: Percent` + `maximum: 50`).
+- On the wire (JSON, Protobuf, SQL, headers, URLs) a derived type is its root
+  primitive — `NoteId` travels as a `u64`.
+- Unknown parents, cycles, duplicate names and constraints that don't fit the
+  root (`maxLength` on a number) are generator errors.
+
+**Generated C++: a strong type per derived type** (`generated/cpp/types/<Name>.hpp`,
+in the protocol's namespace):
+
+```cpp
+auto [id, err] = demo::NoteId::create(42);   // validates; never throws
+if (err) { /* "Field 'NoteId' value 0 is less than minimum allowed value 1" */ }
+uint64_t raw = id->value();                  // extract the primitive
+```
+
+There are **no conversions** to or from any other type — not to `uint64_t`, not
+to its parent `id`, not to a `TableId` that is also a `u64`. A function that
+takes a `NoteId` can only be given a `NoteId`. `==`, `!=`, `<` and `std::hash`
+work within one type. Model getters return the strong type
+(`const demo::NoteId& id() const`) and `XxxValidator::create(...)` takes it.
+
+**boxpp's own types** are always available (`boxpp/spec/types/`):
+
+| Type | Wire | C++ |
+| --- | --- | --- |
+| `uuid` | `string`, 8-4-4-4-12 hex | `boxpp::Uuid` — `create()`, `generate()` (random v4), `value()` |
+| `base64` | `string`, standard base64 with padding | `boxpp::Base64` — `create()`, `encode(bytes)`, `decode()`, `value()` |
+| `timestamp` | `i64`, milliseconds since the Unix epoch | `std::chrono::system_clock::time_point` |
+| `ms` | `i64`, milliseconds | `std::chrono::milliseconds` |
+
+Types can derive from these too: `SessionId: type: uuid` keeps the UUID pattern;
+`Deadline: type: timestamp` is a strong type whose `value()` is a `time_point`;
+`TurnTimeout: type: ms, minimum: 1000` checks the milliseconds.
+
+`timestamp` and `ms` show the third kind of type: one represented by an
+existing C++ type instead of a generated class:
+
+```yaml
 name: ms
-type: external
-description: Duration in milliseconds.
-transport_type: i64          # how it travels over the wire
+type: i64
 cpp:
-  gen_type: std::chrono::milliseconds          # what you get in C++
-  wrap: "std::chrono::milliseconds({value})"   # transport → C++
-  unwrap: "{value}.count()"                     # C++ → transport
+  type: std::chrono::milliseconds      # what you get in C++
+  from: "std::chrono::milliseconds({value})"   # wire → C++
+  to: "{value}.count()"                         # C++ → wire
   include: "<chrono>"
 ```
 
-The core test specs (`core/tests/spec/external/`) define two external types:
+> **Legacy `type: external` specs** (`transport_type` + `cpp.gen_type` /
+> `wrap` / `unwrap`) keep working and are read as such types. A copy of
+> `timestamp` or `ms` in a project is ignored — boxpp ships them.
 
-| Type | `transport_type` | C++ `gen_type` |
-| --- | --- | --- |
-| `ms` | `i64` | `std::chrono::milliseconds` |
-| `timestamp` | `i64` | `std::chrono::system_clock::time_point` |
-
-Use one like any other type in a model spec:
-
-```yaml
-# spec/models/TimedEvent.yaml
-name: TimedEvent
-type: object
-properties:
-  event_id:
-    type: string
-  duration:
-    type: ms          # external type → std::chrono::milliseconds
-    minimum: 0
-  created_at:
-    type: timestamp   # external type → std::chrono::system_clock::time_point
-```
-
-The generated model exposes `duration()` as a `std::chrono::milliseconds`, while
-JSON/Protobuf/DB I/O still sees a 64-bit integer. All range and null validation
-continues to run against the underlying `transport_type`.
-
-**Why it matters:** domain-correct types (durations, timestamps, money, IDs)
-with zero conversion boilerplate and no risk of forgetting a conversion at a
-boundary.
+See `examples/demo_service/protocol/spec/` for all of it in use: `NoteId`,
+`NoteText`, `uuid` (a header, a path parameter and a model field), `base64`,
+`timestamp`, `ms`.
 
 ---
 
@@ -1467,7 +1511,8 @@ name: X-Request-Id
 type: uuid
 ```
 
-The header name becomes the model name, and all standard type validations apply (uuid, string with pattern, etc.).
+The header name becomes the model name. Any primitive or [derived type](#derived-types)
+works (`uuid` above checks the UUID form); the handler reads the header's wire value.
 
 ### Path and Query Parameters
 

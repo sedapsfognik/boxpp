@@ -27,6 +27,12 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Tuple, Set
 from pathlib import Path
 
+from boxpp_types import TypeRegistry, load_registry_or_exit
+
+# Derived types (spec/types, boxpp's uuid/base64/timestamp/ms, legacy externals)
+# travel as their root primitive; loaded in main() for the spec being generated.
+_type_registry: TypeRegistry = TypeRegistry()
+
 
 # ----------------------------- Data model -----------------------------
 
@@ -51,6 +57,8 @@ class MessageDefinition:
 
 def map_boxpp_type_to_proto(boxpp_type: str) -> str:
     """Map boxpp types to protobuf types."""
+    if boxpp_type in _type_registry:
+        boxpp_type = _type_registry.get(boxpp_type).root
     type_map = {
         'i8': 'int32',
         'i16': 'int32',
@@ -97,7 +105,7 @@ def _is_primitive_type(type_name: str) -> bool:
         'fixed32', 'fixed64', 'sfixed32', 'sfixed64',
         'float', 'double', 'bytes'
     }
-    return base_type in primitives
+    return base_type in primitives or base_type in _type_registry
 
 
 # ------------------------ YAML parsing utilities ----------------------
@@ -479,6 +487,9 @@ def main(args: List[str]) -> int:
         print(f"Error: Schema file not found: {schema_path}", file=sys.stderr)
         return 1
     
+    global _type_registry
+    _type_registry = load_registry_or_exit(schema_path)
+
     # Read YAML file
     with open(schema_path, 'r', encoding='utf-8') as f:
         yaml_content = f.read()

@@ -40,6 +40,11 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+from boxpp_types import TypeRegistry, load_registry_or_exit
+
+# Derived types travel as their root primitive; loaded in main().
+_type_registry: TypeRegistry = TypeRegistry()
+
 try:
     import yaml
 except ImportError:
@@ -105,6 +110,10 @@ def _qml_type_and_default(spec_type: str, enum_names: Set[str]) -> Tuple[str, st
     # Check primitive table
     if raw in _PRIMITIVE_MAP:
         return _PRIMITIVE_MAP[raw]
+
+    # Derived types (spec/types, boxpp's uuid/timestamp/…) → their root primitive
+    if raw in _type_registry:
+        return _PRIMITIVE_MAP[_type_registry.get(raw).root]
 
     # Named enum type (MoneyType, Currency, …) → int
     if raw in enum_names:
@@ -318,6 +327,8 @@ def main(argv: List[str]) -> int:
         return 1
 
     models_dir     = Path(argv[1])
+    global _type_registry
+    _type_registry = load_registry_or_exit(str(models_dir / "_"))
     output_dir     = Path(argv[2])
     enums_dir      = Path(argv[3]) if len(argv) > 3 else None
     js_output_file = Path(argv[4]) if len(argv) > 4 else None

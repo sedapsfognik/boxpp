@@ -4,12 +4,21 @@ description: Demo request payload — a note to store
 
 properties:
   text:
-    type: string
-    minLength: 1
-    maxLength: 1024
-    description: Note text
+    type: NoteText
+    description: Note text (spec/types/NoteText.yaml)
     example: "buy milk"
   pinned:
     type: boolean
     description: Whether the note is pinned
     example: false
+  attachment:
+    type: optional<base64>
+    description: Optional binary attachment, base64 text (boxpp's base64 type)
+    example: "aGVsbG8="
+  remind_in:
+    type: optional<ms>
+    minimum: 60000
+    description: >
+      Remind after this many milliseconds (boxpp's ms type); this field narrows
+      it to at least one minute
+    example: 3600000

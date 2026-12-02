@@ -113,6 +113,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql \
     && rm -rf /var/lib/apt/lists/*
 
+# Generator tests (Python): the type registry, external types.
+RUN python3 -m unittest discover -v -s /app/boxpp/core/tests/tools -p 'test_*.py'
+
 # Servers only live for one RUN, so they are started, provisioned and used in the same step.
 RUN redis-server --daemonize yes --loglevel warning && \
     service mysql start && \

@@ -13,6 +13,7 @@
 #include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_writer.hpp>
 
 #include <exception>
+#include <type_traits>
 #include <string>
 
 namespace demo::storage
@@ -21,19 +22,42 @@ namespace demo::storage
 namespace
 {
 
-// The schema, per dialect. Same column types on both databases, so one
+// The schema, per dialect. Matching column types on both databases, so one
 // sqlpp11 table definition (NotesTable.hpp) serves both.
-constexpr const char* kMysqlSchema = "CREATE TABLE IF NOT EXISTS demo_notes ("
-                                     "  id     BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,"
-                                     "  text   VARCHAR(1024) NOT NULL,"
-                                     "  pinned BOOLEAN       NOT NULL"
+constexpr const char* kMysqlSchema = "CREATE TABLE IF NOT EXISTS notes ("
+                                     "  id         BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,"
+                                     "  public_id  CHAR(36)      NOT NULL UNIQUE,"
+                                     "  text       VARCHAR(1024) NOT NULL,"
+                                     "  pinned     BOOLEAN       NOT NULL,"
+                                     "  attachment MEDIUMTEXT    NULL,"
+                                     "  remind_in  BIGINT        NULL,"
+                                     "  created_at DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3)"
                                      ") DEFAULT CHARSET = utf8mb4";
 
-constexpr const char* kPostgresSchema = "CREATE TABLE IF NOT EXISTS demo_notes ("
-                                        "  id     BIGSERIAL     PRIMARY KEY,"
-                                        "  text   VARCHAR(1024) NOT NULL,"
-                                        "  pinned BOOLEAN       NOT NULL"
+constexpr const char* kPostgresSchema = "CREATE TABLE IF NOT EXISTS notes ("
+                                        "  id         BIGSERIAL      PRIMARY KEY,"
+                                        "  public_id  UUID           NOT NULL UNIQUE,"
+                                        "  text       VARCHAR(1024)  NOT NULL,"
+                                        "  pinned     BOOLEAN        NOT NULL,"
+                                        "  attachment TEXT           NULL,"
+                                        "  remind_in  BIGINT         NULL,"
+                                        "  created_at TIMESTAMPTZ(3) NOT NULL DEFAULT now()"
                                         ")";
+
+// Each database's sqlpp11 adapters.
+struct Mysql
+{
+  using RowWriter    = boxpp::MysqlSqlppRowWriter;
+  using RowReader    = boxpp::MysqlSqlppRowReader;
+  using ResultReader = boxpp::MysqlSqlppResultReader;
+};
+
+struct Postgres
+{
+  using RowWriter    = boxpp::PostgresSqlppRowWriter;
+  using RowReader    = boxpp::PostgresSqlppRowReader;
+  using ResultReader = boxpp::PostgresSqlppResultReader;
+};
 
 template<typename T>
 boxpp::CreateResult<T> failure(std::string message)
@@ -41,44 +65,42 @@ boxpp::CreateResult<T> failure(std::string message)
   return { nullptr, std::move(message) };
 }
 
-// ---------------------------------------------------------------------------
-// The queries, written once. Each database instantiates them with its own
-// adapters (MysqlSqlpp* / PostgresSqlpp*) and connection type.
-// ---------------------------------------------------------------------------
-
-template<typename RowWriter, typename RowReader, typename Connection>
-boxpp::CreateResult<Note> createNoteIn(Connection& conn, const CreateNoteRequest& request)
+/// Runs fn(connection, adapters) on the configured database; onError(message)
+/// turns a missing database or a database error into the result.
+template<typename Fn, typename OnError>
+auto onDatabase(boxpp::BaseService& service, Fn&& fn, OnError&& onError) -> decltype(onError(std::string()))
 {
-  const DemoNotes notes{};
-
-  RowWriter writer(conn, notes);
-  const auto written = CreateNoteRequestValidator::write(request, writer);
-  if (written.error)
+  try
   {
-    return failure<Note>("failed to store the note: " + *written.error);
+    if (service.isPostgresEnabled())
+    {
+      auto conn = service.getPostgres().acquireConnection();
+      return fn(*conn, Postgres{});
+    }
+    if (service.isMysqlEnabled())
+    {
+      auto conn = service.getMysql().acquireConnection();
+      return fn(*conn, Mysql{});
+    }
+    return onError("no database configured");
   }
-  if (!written.id || *written.id <= 0)
+  catch (const std::exception& e)
   {
-    return failure<Note>("failed to store the note: the database returned no row id");
+    return onError(std::string("database error: ") + e.what());
   }
-
-  auto rows = conn(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.id == *written.id));
-  if (rows.empty())
-  {
-    return failure<Note>("stored note " + std::to_string(*written.id) + " was not found");
-  }
-
-  RowReader reader(rows.front());
-  return NoteValidator::create(reader);
 }
 
-template<typename ResultReader, typename Connection>
-boxpp::CreateResult<NoteList> listNotesIn(Connection& conn)
+/// The stored row with this id, read into a Note.
+template<typename Db, typename Connection>
+std::optional<boxpp::CreateResult<Note>> readNote(Connection& conn, const Notes& notes, int64_t id)
 {
-  const DemoNotes notes{};
-
-  ResultReader reader(conn(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
-  return NoteListValidator::create(reader);
+  auto rows = conn(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.id == id));
+  if (rows.empty())
+  {
+    return std::nullopt;
+  }
+  typename Db::RowReader reader(rows.front());
+  return NoteValidator::create(reader);
 }
 
 } // namespace
@@ -99,72 +121,87 @@ const char* notesDatabaseName(const boxpp::BaseService& service)
 
 std::optional<std::string> ensureNotesTable(boxpp::BaseService& service)
 {
-  try
-  {
-    if (service.isPostgresEnabled())
+  return onDatabase(
+    service,
+    [](auto& conn, auto db) -> std::optional<std::string>
     {
-      auto conn = service.getPostgres().acquireConnection();
-      conn->execute(kPostgresSchema);
-    }
-    else if (service.isMysqlEnabled())
+      conn.execute(std::is_same_v<decltype(db), Postgres> ? kPostgresSchema : kMysqlSchema);
+      return std::nullopt;
+    },
+    [](std::string message) -> std::optional<std::string>
     {
-      auto conn = service.getMysql().acquireConnection();
-      conn->execute(kMysqlSchema);
-    }
-    else
-    {
-      return std::string("no database configured");
-    }
-    return std::nullopt;
-  }
-  catch (const std::exception& e)
-  {
-    return std::string("failed to create demo_notes: ") + e.what();
-  }
+      return "failed to create the notes table: " + message;
+    });
 }
 
 boxpp::CreateResult<Note> createNote(boxpp::BaseService& service, const CreateNoteRequest& request)
 {
-  try
-  {
-    if (service.isPostgresEnabled())
+  return onDatabase(
+    service,
+    [&](auto& conn, auto db) -> boxpp::CreateResult<Note>
     {
-      auto conn = service.getPostgres().acquireConnection();
-      return createNoteIn<boxpp::PostgresSqlppRowWriter, boxpp::PostgresSqlppRowReader>(*conn, request);
-    }
-    if (service.isMysqlEnabled())
-    {
-      auto conn = service.getMysql().acquireConnection();
-      return createNoteIn<boxpp::MysqlSqlppRowWriter, boxpp::MysqlSqlppRowReader>(*conn, request);
-    }
-    return failure<Note>("no database configured");
-  }
-  catch (const std::exception& e)
-  {
-    return failure<Note>(std::string("database error: ") + e.what());
-  }
+      using Db = decltype(db);
+      const Notes notes{};
+
+      // The request's fields (text, pinned, attachment, remind_in) come from
+      // the model; the public id is the service's, created here.
+      typename Db::RowWriter writer(conn, notes);
+      writer.setStringField("public_id", boxpp::Uuid::generate().value());
+      const auto written = CreateNoteRequestValidator::write(request, writer);
+      if (written.error)
+      {
+        return failure<Note>("failed to store the note: " + *written.error);
+      }
+      if (!written.id || *written.id <= 0)
+      {
+        return failure<Note>("failed to store the note: the database returned no row id");
+      }
+
+      // Read it back: id and created_at are the database's.
+      auto stored = readNote<Db>(conn, notes, *written.id);
+      if (!stored)
+      {
+        return failure<Note>("stored note " + std::to_string(*written.id) + " was not found");
+      }
+      return std::move(*stored);
+    },
+    failure<Note>);
 }
 
 boxpp::CreateResult<NoteList> listNotes(boxpp::BaseService& service)
 {
-  try
-  {
-    if (service.isPostgresEnabled())
+  return onDatabase(
+    service,
+    [](auto& conn, auto db) -> boxpp::CreateResult<NoteList>
     {
-      auto conn = service.getPostgres().acquireConnection();
-      return listNotesIn<boxpp::PostgresSqlppResultReader>(*conn);
-    }
-    if (service.isMysqlEnabled())
+      using Db = decltype(db);
+      const Notes notes{};
+      typename Db::ResultReader reader(conn(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
+      return NoteListValidator::create(reader);
+    },
+    failure<NoteList>);
+}
+
+std::optional<boxpp::CreateResult<Note>> findNote(boxpp::BaseService& service, const boxpp::Uuid& publicId)
+{
+  return onDatabase(
+    service,
+    [&](auto& conn, auto db) -> std::optional<boxpp::CreateResult<Note>>
     {
-      auto conn = service.getMysql().acquireConnection();
-      return listNotesIn<boxpp::MysqlSqlppResultReader>(*conn);
-    }
-    return failure<NoteList>("no database configured");
-  }
-  catch (const std::exception& e)
-  {
-    return failure<NoteList>(std::string("database error: ") + e.what());
-  }
+      using Db = decltype(db);
+      const Notes notes{};
+      auto rows = conn(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.publicId == publicId.value()));
+      if (rows.empty())
+      {
+        return std::nullopt;
+      }
+      typename Db::RowReader reader(rows.front());
+      return NoteValidator::create(reader);
+    },
+    [](std::string message) -> std::optional<boxpp::CreateResult<Note>>
+    {
+      return failure<Note>(std::move(message));
+    });
 }
 
 } // namespace demo::storage

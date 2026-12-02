@@ -25,6 +25,12 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+from boxpp_types import TypeRegistry, load_registry_or_exit
+
+# Derived types (spec/types, boxpp's uuid/base64/timestamp/ms) travel as their
+# root primitive; loaded in main() for the service spec.
+_type_registry: TypeRegistry = TypeRegistry()
+
 try:
     import yaml
 except ImportError:
@@ -162,7 +168,7 @@ _PRIMITIVES: Dict[str, str] = {
     "f32": "number", "f64": "number",
     "string": "string",
     "bool": "boolean",
-    "timestamp": "string",   # ISO-8601 string on the wire
+    "boolean": "boolean",
 }
 
 
@@ -189,6 +195,10 @@ def _yaml_type_to_ts(yaml_type: str,
 
     if t in _PRIMITIVES:
         return _PRIMITIVES[t], False
+
+    # Derived types (timestamp = milliseconds since the epoch → number, uuid → string, …)
+    if t in _type_registry:
+        return _PRIMITIVES[_type_registry.get(t).root], False
 
     if t in known_models or t in known_enums:
         return t, False
@@ -767,6 +777,8 @@ def main(argv: List[str]) -> int:
     models_dir  = Path(argv[3]) if len(argv) >= 4 else None
     enums_dir   = Path(argv[4]) if len(argv) >= 5 else None
 
+    global _type_registry
+    _type_registry = load_registry_or_exit(str(spec_path))
     spec = _load_yaml(spec_path)
 
     if spec.get("type") != "service":

@@ -70,10 +70,12 @@ def _library_from_int_hook(name: str) -> str:
         "} // namespace boxpp\n"
     )
 
-from external_type_code_generator import ExternalTypeInfo, load_external_types
+from external_type_code_generator import ExternalTypeInfo
+from boxpp_types import TypeRegistry, TypeSpecError, load_registry_or_exit, resolve_field_constraints
 
-# Global registry of external types, populated at startup from --external-dir.
-_external_types: Dict[str, ExternalTypeInfo] = {}
+# Registry of derived types (spec/types, boxpp's uuid/base64/timestamp/ms,
+# legacy `type: external` specs), loaded in main() for the spec being generated.
+_type_registry: TypeRegistry = TypeRegistry()
 
 
 # ----------------------------- Data model -----------------------------
@@ -91,6 +93,8 @@ class FieldConstraint:
     nested_object_type: str = ""    # The nested object type name (preserved after resolve)
     is_external_type: bool = False  # True if this is an external type (e.g. ms, timestamp)
     external_type_info: Optional["ExternalTypeInfo"] = None  # Populated for external types
+    strong_type: str = ""  # C++ strong type (generated or boxpp-provided) when the field's type is one
+    derived_type: str = ""  # spec/types name the field was declared with (e.g. NoteId)
     element_type: str = ""
     pattern: str = ""
     min_value: Optional[int] = None
@@ -278,6 +282,8 @@ def _parse_yaml_property(field_name: str, prop_lines: List[str]) -> FieldConstra
                 c.type = "json"
                 c.is_custom_type = _is_custom_type(c.type)
         elif key == "pattern":
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
             c.pattern = value
         elif key == "ref":
             if c.type in {"integer_enum", "string_enum"}:
@@ -586,22 +592,47 @@ def _resolve_field_refs(field: FieldConstraint, schema_path: str) -> None:
         field.ref_type = ""
         field.is_custom_type = True
 
-    # Check external type registry (before enum/nested object logic).
-    # For arrays, check the element_type; for scalars, check the field type.
+    # Derived types (spec/types, boxpp's types, legacy externals) — before
+    # enum/nested-object logic. The field travels as the type's root primitive,
+    # is validated against the type's constraints narrowed by the field's own,
+    # and is held in C++ as the type's representation (a strong type, or e.g.
+    # std::chrono::milliseconds).
     type_to_check = field.element_type if (field.is_array and field.element_type) else field.type
-    if type_to_check in _external_types:
-        ext = _external_types[type_to_check]
+    if type_to_check in _type_registry:
+        t = _type_registry.get(type_to_check)
+        cpp = _type_registry.field_cpp(type_to_check, _GENERATED_NS)
+        field.derived_type = type_to_check
+        field.strong_type = cpp["strong"]
         field.is_external_type = True
-        field.external_type_info = ext
+        field.external_type_info = ExternalTypeInfo(
+            name=type_to_check, transport_type=t.root, gen_type=cpp["gen_type"],
+            wrap=cpp["wrap"], unwrap=cpp["unwrap"], include=cpp["include"], description=t.description)
         field.is_custom_type = False
-        # Rewrite the boxpp type to the transport primitive so that existing
-        # validator-member generation, reader-method selection, and writer-method
-        # selection all work transparently (they see "i64", not "ms").
         if field.is_array:
-            field.element_type = ext.transport_type
-            field.type = ext.transport_type
-        else:
-            field.type = ext.transport_type
+            # Array-level minLength/maxLength stay the array's; each element is
+            # checked by its own type (see createFromMemory).
+            field.element_type = t.root
+            field.type = t.root
+            return
+        own = {
+            "minimum": field.min_value,
+            "maximum": field.max_value,
+            "minLength": field.min_length,
+            "maxLength": field.max_length,
+            "pattern": field.pattern or None,
+        }
+        try:
+            merged = resolve_field_constraints(_type_registry, type_to_check, own,
+                                               f"{schema_path}: field '{field.field_name}'")
+        except TypeSpecError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            sys.exit(1)
+        field.min_value = merged.minimum
+        field.max_value = merged.maximum
+        field.min_length = merged.min_length
+        field.max_length = merged.max_length
+        field.pattern = merged.combined_pattern() or ""
+        field.type = t.root
         return
 
     if field.is_custom_type and not field.is_array:
@@ -1759,7 +1790,11 @@ def _generate_field_members(defn: SwaggerObjectDef) -> str:
         if f.field_name in seen:
             continue
         seen.add(f.field_name)
-        lines.append(f"    {_get_member_type(f)} {f.field_name}_{{}};\n")
+        if f.strong_type and f.is_required and not f.is_array:
+            # Strong types have no default constructor; the model's constructor sets every member.
+            lines.append(f"    {_get_member_type(f)} {f.field_name}_{{boxpp::detail::StrongTypeAccess::placeholder<{f.strong_type}>()}};\n")
+        else:
+            lines.append(f"    {_get_member_type(f)} {f.field_name}_{{}};\n")
     return "".join(lines)
 
 
@@ -2289,10 +2324,39 @@ def _generate_create_from_params_impl(defn: SwaggerObjectDef) -> str:
                             lines.append(f"            errors.add(\"[{f.field_name}] Field '{f.field_name}' length \" + std::to_string({f.field_name}.value().size()) + \" exceeds maximum allowed length {f.max_length}\");\n")
                             lines.append("        }\n")
                         lines.append("    }\n")
+            if f.strong_type:
+                # Every element must be a valid value of its strong type.
+                container = f.field_name if f.is_required else f"{f.field_name}.value()"
+                guard = "" if f.is_required else f"    if ({f.field_name}.has_value())\n"
+                lines.append(guard)
+                lines.append(f"    for (std::size_t i = 0; i < {container}.size(); ++i) {{\n")
+                lines.append(f"        if (auto r = {f.strong_type}::create({container}[i].value()); r.error) {{\n")
+                lines.append(f"            errors.add(\"[{f.field_name}][\" + std::to_string(i) + \"] \" + r.error.value());\n")
+                lines.append("        }\n")
+                lines.append("    }\n")
             continue
         if f.is_custom_type:
             continue
         if f.is_external_type:
+            # Derived/external types: check the wire value against the type's
+            # constraints narrowed by the field's own.
+            if f.is_nullable or not (f.min_value is not None or f.max_value is not None or f.min_length is not None
+                                     or f.max_length is not None or f.pattern or f.strong_type):
+                continue
+            ext = f.external_type_info
+            validator_var = f"{f.field_name}Validator_"
+            if f.is_required:
+                wire = ext.unwrap.replace("{value}", f.field_name)
+                lines.append(f"    if (auto err = {validator_var}.validateValue({wire})) {{\n")
+                lines.append(f"        errors.add(\"[{f.field_name}] \" + err.value());\n")
+                lines.append("    }\n")
+            else:
+                wire = ext.unwrap.replace("{value}", f"{f.field_name}.value()")
+                lines.append(f"    if ({f.field_name}.has_value()) {{\n")
+                lines.append(f"        if (auto err = {validator_var}.validateValue({wire})) {{\n")
+                lines.append(f"            errors.add(\"[{f.field_name}] \" + err.value());\n")
+                lines.append("        }\n")
+                lines.append("    }\n")
             continue
 
         validator_name_var = f"{f.field_name}Validator_"
@@ -2691,11 +2755,14 @@ def _generate_write_impl(defn: SwaggerObjectDef) -> str:
         if not f.is_array or f.is_custom_type:
             continue
         fld = f.field_name
+        # Derived/external element types travel as their wire value.
+        elem_expr = (f.external_type_info.unwrap.replace("{value}", "elem")
+                     if f.is_external_type and f.external_type_info else "elem")
         if f.is_required:
             lines.append(f"    {{\n")
             lines.append(f"        nlohmann::json arr = nlohmann::json::array();\n")
             lines.append(f"        for (const auto& elem : model.{fld}()) {{\n")
-            lines.append(f"            arr.push_back(elem);\n")
+            lines.append(f"            arr.push_back({elem_expr});\n")
             lines.append(f"        }}\n")
             lines.append(f"        if (auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
@@ -2705,7 +2772,7 @@ def _generate_write_impl(defn: SwaggerObjectDef) -> str:
             lines.append(f"    if (model.{fld}().has_value()) {{\n")
             lines.append(f"        nlohmann::json arr = nlohmann::json::array();\n")
             lines.append(f"        for (const auto& elem : model.{fld}().value()) {{\n")
-            lines.append(f"            arr.push_back(elem);\n")
+            lines.append(f"            arr.push_back({elem_expr});\n")
             lines.append(f"        }}\n")
             lines.append(f"        if (auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
@@ -2990,7 +3057,7 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
 
 
 def main(argv: List[str]) -> int:
-    global _external_types
+    global _type_registry
 
     argv = _pop_namespace_arg(argv)
     if len(argv) < 3:
@@ -3005,21 +3072,9 @@ def main(argv: List[str]) -> int:
     schema_file = argv[1]
     out_dir = argv[2]
 
-    # Auto-discover external types by walking up from schema file directory.
-    # Starting one level above the schema's directory, scan recursively for
-    # any YAML with type: external.  This means external type specs can live
-    # anywhere in the spec tree and are identified by content, not location.
-    schema_dir = os.path.dirname(os.path.abspath(schema_file))
-    scan_root = schema_dir
-    for _ in range(3):  # walk up at most 3 levels
-        parent = os.path.dirname(scan_root)
-        if parent == scan_root:
-            break
-        scan_root = parent
-        found = load_external_types(scan_root)
-        if found:
-            _external_types = found
-            break
+    # Types visible to this spec: boxpp's (spec/types in boxpp), the project's
+    # spec/types (found walking up from the schema), legacy `type: external` specs.
+    _type_registry = load_registry_or_exit(schema_file)
 
     try:
         _generate_from_file(schema_file, out_dir)

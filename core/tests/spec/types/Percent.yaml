@@ -1,0 +1,4 @@
+name: Percent
+type: f64
+minimum: 0
+maximum: 100

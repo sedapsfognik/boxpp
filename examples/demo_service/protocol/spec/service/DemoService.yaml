@@ -79,6 +79,29 @@ http/get/private/notes:
   authorization:
     type: api_key
 
+http/get/private/notes/{public_id}:
+  summary: "Get one note by its public id (API-key protected)"
+  description: >
+    Demonstrates derived types in a path and a header: public_id (a uuid) is
+    validated from the URL path, X-Request-Id (a uuid) from the headers, and
+    the handler receives them as boxpp::Uuid values. 404 when no note has that
+    public id.
+  operationId: handleHttpDemoGetNote
+  parameters:
+    - header: X-Request-Id
+    - query: NoteRef
+  responses:
+    "200":
+      application/json: Note
+    "400":
+      description: "public_id or X-Request-Id is not a UUID"
+    "404":
+      description: "No note with that public id"
+    "503":
+      description: "No database configured"
+  authorization:
+    type: api_key
+
 ws/demo.echo:
   summary: "Echo a text back over WebSocket"
   description: >

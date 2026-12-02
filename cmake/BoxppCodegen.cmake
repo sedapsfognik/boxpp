@@ -4,6 +4,9 @@
 # Generates everything a protocol (a folder of YAML specs) needs, from:
 #   <SPEC_DIR>/models/**.yaml            models + validators (+ protobuf for
 #                                        models/*.yaml and models/requests/*.yaml)
+#   <SPEC_DIR>/types/*.yaml              derived types → strong C++ types (cpp/types);
+#                                        boxpp's own types (uuid, base64, timestamp,
+#                                        ms; <boxpp>/spec/types) are always available
 #   <SPEC_DIR>/models/http_headers/*.yaml HTTP header models (per service)
 #   <SPEC_DIR>/enums/**.yaml             enums (C++ + BoxppEnums.js for QML)
 #   <SPEC_DIR>/service/<Name>.yaml       service interface, endpoint headers,
@@ -24,7 +27,7 @@
 #
 # Targets (the same names the protocol's own CMake used to define):
 #   service_protocol_codegen             all codegen
-#   service_protocol_{models,enums,settings,client}_codegen, service_protocol_proto_codegen
+#   service_protocol_{types,models,enums,settings,client}_codegen, service_protocol_proto_codegen
 #   <ServiceName>_{service,headers,client}_codegen
 #   <ServiceName>_generated_code         OBJECT: service router + models + headers
 #                                        + protobuf; links boxpp::service
@@ -70,12 +73,14 @@ function(boxpp_generate_protocol)
     # Spec subdirectories
     set(MODELS_SPEC_DIR "${SPEC_DIR}/models")
     set(ENUMS_SPEC_DIR "${SPEC_DIR}/enums")
+    set(TYPES_SPEC_DIR "${SPEC_DIR}/types")
     set(SERVICE_SPEC_DIR "${SPEC_DIR}/service")
 
     # Generated subdirectories (language-first layout: generated/cpp/…, generated/js/…)
     set(MODELS_GENERATED_DIR "${GENERATED_DIR}/cpp/models")
     set(SETTINGS_GENERATED_DIR "${GENERATED_DIR}/cpp/settings")
     set(ENUMS_GENERATED_DIR "${GENERATED_DIR}/cpp/enums")
+    set(TYPES_GENERATED_DIR "${GENERATED_DIR}/cpp/types")
     set(SERVICE_GENERATED_DIR "${GENERATED_DIR}/cpp/service")
     set(HEADERS_GENERATED_DIR "${SERVICE_GENERATED_DIR}/http_headers")
 
@@ -104,6 +109,15 @@ function(boxpp_generate_protocol)
     set(SETTINGS_SPECS ${SERVICE_LOCAL_SETTINGS})
 
     file(GLOB_RECURSE ENUM_SPECS "${ENUMS_SPEC_DIR}/*.yaml")
+
+    # Derived types: the project's spec/types and boxpp's own. Every generator
+    # that resolves field types reads them, so their outputs depend on them.
+    file(GLOB TYPE_SPECS "${TYPES_SPEC_DIR}/*.yaml")
+    file(GLOB BOXPP_OWN_TYPE_SPECS "${BOXPP_TOOLS_DIR}/../spec/types/*.yaml")
+    set(BOXPP_TYPE_DEPENDS
+        ${BOXPP_TOOLS_DIR}/boxpp_types.py
+        ${TYPE_SPECS}
+        ${BOXPP_OWN_TYPE_SPECS})
 
     # Discover all service specs. Two layouts supported:
     #   - flat:   spec/service/<ServiceName>.yaml
@@ -187,12 +201,31 @@ function(boxpp_generate_protocol)
                     --namespace=${NAMESPACE}
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
+                ${BOXPP_TYPE_DEPENDS}
                 ${MODEL_SPEC}
             COMMENT "[boxpp codegen] Generating validators for ${MODEL_NAME}"
         )
     endforeach()
 
     add_custom_target(service_protocol_models_codegen DEPENDS ${MODEL_GENERATED_FILES})
+
+    # =========================================================================
+    # Strong Types Code Generation (spec/types → cpp/types/<Type>.hpp)
+    # =========================================================================
+    add_custom_command(
+        OUTPUT ${TYPES_GENERATED_DIR}/.stamp
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${TYPES_GENERATED_DIR}
+        COMMAND python3 ${BOXPP_TOOLS_DIR}/type_code_generator.py
+                ${TYPES_SPEC_DIR}
+                ${TYPES_GENERATED_DIR}
+                --namespace=${NAMESPACE}
+                --stamp=${TYPES_GENERATED_DIR}/.stamp
+        DEPENDS
+            ${BOXPP_TOOLS_DIR}/type_code_generator.py
+            ${BOXPP_TYPE_DEPENDS}
+        COMMENT "[boxpp codegen] Generating strong types"
+    )
+    add_custom_target(service_protocol_types_codegen DEPENDS ${TYPES_GENERATED_DIR}/.stamp)
 
     # =========================================================================
     # Enum Code Generation
@@ -288,6 +321,7 @@ function(boxpp_generate_protocol)
                     --namespace=${NAMESPACE}
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
+                ${BOXPP_TYPE_DEPENDS}
                 ${SETTINGS_SPEC}
             COMMENT "[boxpp codegen] Generating settings for ${SETTINGS_NAME}"
         )
@@ -351,6 +385,7 @@ function(boxpp_generate_protocol)
             COMMAND ${CMAKE_COMMAND} -E touch ${SVC_GEN_DIR}/endpoints_stamp
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/service_code_generator.py
+                ${BOXPP_TYPE_DEPENDS}
                 ${SERVICE_SPEC}
             COMMENT "[boxpp codegen] Generating service interface: ${SERVICE_NAME}"
         )
@@ -400,6 +435,7 @@ print(';'.join(names))"
                         ${PROTOCOL_ROOT}
                 DEPENDS
                     ${BOXPP_TOOLS_DIR}/service_headers_code_generator.py
+                    ${BOXPP_TYPE_DEPENDS}
                     ${SERVICE_SPEC}
                     ${HTTP_HEADER_SPECS}
                 COMMENT "[boxpp codegen] Generating HTTP header models for ${SERVICE_NAME}"
@@ -424,6 +460,7 @@ print(';'.join(names))"
                     --namespace=${NAMESPACE}
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/cpp_client_code_generator.py
+                ${BOXPP_TYPE_DEPENDS}
                 ${SERVICE_SPEC}
                 ${MODEL_SPECS}
             COMMENT "[boxpp codegen] Generating C++ client: ${SERVICE_NAME}Client.hpp"
@@ -438,6 +475,7 @@ print(';'.join(names))"
                     ${ENUMS_SPEC_DIR}
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/js_client_code_generator.py
+                ${BOXPP_TYPE_DEPENDS}
                 ${SERVICE_SPEC}
                 ${MODEL_SPECS}
                 ${ENUM_SPECS}
@@ -484,6 +522,7 @@ print(';'.join(names))"
                     --namespace ${NAMESPACE}
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/proto_code_generator.py
+                ${BOXPP_TYPE_DEPENDS}
                 ${MODEL_SPEC}
             COMMENT "[boxpp codegen] Generating protobuf for ${MODEL_NAME}"
         )
@@ -504,6 +543,7 @@ print(';'.join(names))"
                     --namespace ${NAMESPACE}
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/proto_code_generator.py
+                ${BOXPP_TYPE_DEPENDS}
                 ${MODEL_SPEC}
             COMMENT "[boxpp codegen] Generating protobuf for request ${MODEL_NAME}"
         )
@@ -553,6 +593,7 @@ print(';'.join(names))"
     # service_protocol_codegen: master — shared + all per-service codegen
     add_custom_target(service_protocol_codegen
         DEPENDS
+            service_protocol_types_codegen
             service_protocol_models_codegen
             service_protocol_settings_codegen
             service_protocol_enums_codegen

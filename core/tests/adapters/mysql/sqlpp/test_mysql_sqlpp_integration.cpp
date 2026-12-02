@@ -33,9 +33,10 @@ BOXPP_IT_COLUMN(Quantity, "quantity", quantity, sqlpp::integer, sqlpp::tag::requ
 BOXPP_IT_COLUMN(Price, "price", price, sqlpp::floating_point, sqlpp::tag::require_insert)
 BOXPP_IT_COLUMN(Active, "active", active, sqlpp::tinyint, sqlpp::tag::require_insert)
 BOXPP_IT_COLUMN(Notes, "notes", notes, sqlpp::text, sqlpp::tag::can_be_null)
+BOXPP_IT_COLUMN(CreatedAt, "created_at", createdAt, sqlpp::time_point, sqlpp::tag::require_insert)
 
-BOXPP_IT_TABLE(Items, Id, Title, Quantity, Price, Active, Notes)
-BOXPP_IT_TABLE(ItemsExplicitId, InsertableId, Title, Quantity, Price, Active, Notes)
+BOXPP_IT_TABLE(Items, Id, Title, Quantity, Price, Active, Notes, CreatedAt)
+BOXPP_IT_TABLE(ItemsExplicitId, InsertableId, Title, Quantity, Price, Active, Notes, CreatedAt)
 
 } // namespace mysql_it
 
@@ -80,7 +81,8 @@ struct MysqlDb
         quantity  INT             NOT NULL,
         price     DOUBLE          NOT NULL,
         active    TINYINT(1)      NOT NULL,
-        notes     TEXT            NULL
+        notes     TEXT            NULL,
+        created_at DATETIME(3)    NOT NULL
       ) DEFAULT CHARSET = utf8mb4)");
   }
 };

@@ -371,19 +371,42 @@ TYPED_TEST(SqlppRowReaderBaseTest, IsBoolFieldFalse) {
 }
 
 // =============================================================================
-// chrono time_point → int64_t (time_since_epoch count)
+// chrono time_point → int64_t milliseconds since the epoch (boxpp's `timestamp`)
 // =============================================================================
 
-TYPED_TEST(SqlppRowReaderBaseTest, TimePointStoredAsEpochCount) {
-  // 1700000000 seconds = 1700000000000000 microseconds (TimePoint uses µs)
-  auto tp = TimePoint(std::chrono::seconds(1700000000));
+TYPED_TEST(SqlppRowReaderBaseTest, TimePointStoredAsEpochMilliseconds) {
+  // sqlpp11 gives DATETIME/TIMESTAMP columns as microsecond time points;
+  // boxpp's timestamp is milliseconds: 1700000000.123456 s → 1700000000123 ms.
+  auto tp = TimePoint(std::chrono::microseconds(1700000000123456));
   auto row = mock_sqlpp::makeRow(CreatedAtField{tp, false});
   TypeParam reader(row);
 
   std::optional<int64_t> val;
   EXPECT_FALSE(reader.getInt64Field("created_at", val));
   ASSERT_TRUE(val.has_value());
-  EXPECT_EQ(*val, 1700000000000000);
+  EXPECT_EQ(*val, 1700000000123);
+}
+
+TYPED_TEST(SqlppRowReaderBaseTest, DatePointStoredAsEpochMilliseconds) {
+  using DayPoint = std::chrono::time_point<std::chrono::system_clock, std::chrono::duration<int, std::ratio<86400>>>;
+  auto row = mock_sqlpp::makeRow(mock_sqlpp::ResultField<ColCreatedAt, DayPoint>{DayPoint(DayPoint::duration(2)), false});
+  TypeParam reader(row);
+
+  std::optional<int64_t> val;
+  EXPECT_FALSE(reader.getInt64Field("created_at", val));
+  ASSERT_TRUE(val.has_value());
+  EXPECT_EQ(*val, 2 * 86400000LL);
+}
+
+TYPED_TEST(SqlppRowReaderBaseTest, PreEpochTimePointRoundsDown) {
+  auto tp = TimePoint(std::chrono::microseconds(-1500));  // 1.5 ms before the epoch
+  auto row = mock_sqlpp::makeRow(CreatedAtField{tp, false});
+  TypeParam reader(row);
+
+  std::optional<int64_t> val;
+  EXPECT_FALSE(reader.getInt64Field("created_at", val));
+  ASSERT_TRUE(val.has_value());
+  EXPECT_EQ(*val, -2);
 }
 
 TYPED_TEST(SqlppRowReaderBaseTest, NullTimePointIsAbsent) {

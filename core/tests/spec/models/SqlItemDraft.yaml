@@ -21,3 +21,6 @@ properties:
   notes:
     type: optional<string>
     description: Free text (nullable TEXT)
+  created_at:
+    type: timestamp
+    description: Creation time (DATETIME(3) in MySQL, TIMESTAMPTZ(3) in PostgreSQL)

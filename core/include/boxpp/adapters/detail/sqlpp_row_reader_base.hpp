@@ -223,11 +223,17 @@ void SqlppRowReaderBase::storeValue(const std::string& name, T&& value)
   }
   else if constexpr (is_time_point<D>::value)
   {
-    scalars_.insert_or_assign(name, ScalarValue{ static_cast<int64_t>(value.time_since_epoch().count()) });
+    // boxpp's `timestamp`: milliseconds since the Unix epoch, whatever the
+    // column's precision (sqlpp11 gives microseconds for DATETIME/TIMESTAMP,
+    // days for DATE).
+    const auto ms = std::chrono::floor<std::chrono::milliseconds>(value.time_since_epoch());
+    scalars_.insert_or_assign(name, ScalarValue{ static_cast<int64_t>(ms.count()) });
   }
   else if constexpr (is_duration<D>::value)
   {
-    scalars_.insert_or_assign(name, ScalarValue{ static_cast<int64_t>(value.count()) });
+    // boxpp's `ms`: a duration in milliseconds.
+    const auto ms = std::chrono::floor<std::chrono::milliseconds>(value);
+    scalars_.insert_or_assign(name, ScalarValue{ static_cast<int64_t>(ms.count()) });
   }
   else if constexpr (std::is_integral_v<D> && !std::is_same_v<D, bool> && std::is_signed_v<D>)
   {
