@@ -1,0 +1,8 @@
+name: NoteList
+type: object
+description: All stored demo notes, oldest first
+
+properties:
+  items:
+    type: array<Note>
+    description: The notes

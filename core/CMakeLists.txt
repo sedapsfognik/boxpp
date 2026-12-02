@@ -70,13 +70,13 @@ endif()
 # =============================================================================
 if(BOXPP_USE_RAPIDJSON_ADAPTER)
     set(JSON_ADAPTER_SOURCES
-        src/adapters/rapidjson_reader.cpp
-        src/adapters/rapidjson_writer.cpp
+        src/adapters/json/rapidjson/rapidjson_reader.cpp
+        src/adapters/json/rapidjson/rapidjson_writer.cpp
     )
 else()
     set(JSON_ADAPTER_SOURCES
-        src/adapters/nlohmann_reader.cpp
-        src/adapters/nlohmann_writer.cpp
+        src/adapters/json/nlohmann/nlohmann_reader.cpp
+        src/adapters/json/nlohmann/nlohmann_writer.cpp
     )
 endif()
 
@@ -92,16 +92,16 @@ endif()
 set(BOXPP_SOURCES
     ${JSON_ADAPTER_SOURCES}
     ${BOXPP_CLIENT_SOURCES}
-    src/adapters/redis_hash_reader.cpp
-    src/adapters/redis_hash_writer.cpp
+    src/adapters/redis/cpp_redis/redis_hash_reader.cpp
+    src/adapters/redis/cpp_redis/redis_hash_writer.cpp
     src/adapters/space_separated_string_reader.cpp
     src/validators/json_field_validator.cpp
     src/adapters/url_params_reader.cpp
     src/adapters/pistache_header_reader.cpp
     src/adapters/pistache_form_data_reader.cpp
-    src/adapters/sqlpp_row_reader.cpp
-    src/adapters/sqlpp_row_writer.cpp
-    src/adapters/sqlpp_result_reader.cpp
+    src/adapters/detail/sqlpp_row_reader_base.cpp
+    src/adapters/detail/sqlpp_row_writer_base.cpp
+    src/adapters/mysql/sqlpp/mysql_sqlpp_row_reader.cpp
     src/validators/field_validator_base.cpp
     src/validators/bool_field_validator.cpp
     src/validators/string_enum_field_validator.cpp
@@ -254,16 +254,41 @@ if(BOXPP_BUILD_TESTS)
     # Exclude generated files from glob (they're added explicitly)
     list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/generated/.*")
     
+    # Database integration tests (tests/adapters/*/sqlpp/*_integration.cpp) run
+    # the SQL adapters against a real server through the sqlpp11 connectors.
+    # They are built when the connector's client library is available and skip
+    # at runtime unless the server is configured through environment variables
+    # (BOXPP_TEST_MYSQL_* / BOXPP_TEST_POSTGRES_*, see the test files).
+    find_package(Sqlpp11 CONFIG QUIET)
+    find_package(libmysqlclient QUIET)
+    find_package(PostgreSQL QUIET)
+    set(BOXPP_TESTS_MYSQL_INTEGRATION OFF)
+    set(BOXPP_TESTS_POSTGRES_INTEGRATION OFF)
+    if(Sqlpp11_FOUND AND libmysqlclient_FOUND)
+        set(BOXPP_TESTS_MYSQL_INTEGRATION ON)
+    endif()
+    if(Sqlpp11_FOUND AND PostgreSQL_FOUND)
+        set(BOXPP_TESTS_POSTGRES_INTEGRATION ON)
+    endif()
+    message(STATUS "[boxpp] MySQL integration tests: ${BOXPP_TESTS_MYSQL_INTEGRATION}")
+    message(STATUS "[boxpp] PostgreSQL integration tests: ${BOXPP_TESTS_POSTGRES_INTEGRATION}")
+    if(NOT BOXPP_TESTS_MYSQL_INTEGRATION)
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/mysql/.*_integration\\.cpp$")
+    endif()
+    if(NOT BOXPP_TESTS_POSTGRES_INTEGRATION)
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/postgres/.*_integration\\.cpp$")
+    endif()
+
     # Exclude JSON adapter-specific tests based on configuration
     if(BOXPP_USE_RAPIDJSON_ADAPTER)
         # Using RapidJSON - exclude nlohmann adapter tests and nlohmann model tests
-        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/nlohmann/.*")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/json/nlohmann/.*")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/model/nlohmann/.*")
         # Tests still need nlohmann_json for test data setup
         find_package(nlohmann_json REQUIRED)
     else()
         # Using nlohmann - exclude rapidjson adapter tests and rapidjson model tests
-        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/rapidjson/.*")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/json/rapidjson/.*")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/model/rapidjson/.*")
     endif()
 
@@ -271,8 +296,8 @@ if(BOXPP_BUILD_TESTS)
     # because many tests use NlohmannJsonReader directly for test data setup
     if(BOXPP_USE_RAPIDJSON_ADAPTER)
         set(BOXPP_TESTS_EXTRA_SOURCES
-            ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters/nlohmann_reader.cpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters/nlohmann_writer.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters/json/nlohmann/nlohmann_reader.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters/json/nlohmann/nlohmann_writer.cpp
         )
     else()
         set(BOXPP_TESTS_EXTRA_SOURCES "")
@@ -319,6 +344,13 @@ if(BOXPP_BUILD_TESTS)
         GTest::gmock
         nlohmann_json::nlohmann_json
     )
+
+    if(BOXPP_TESTS_MYSQL_INTEGRATION)
+        target_link_libraries(boxpp_core_tests PRIVATE sqlpp11::sqlpp11 libmysqlclient::libmysqlclient)
+    endif()
+    if(BOXPP_TESTS_POSTGRES_INTEGRATION)
+        target_link_libraries(boxpp_core_tests PRIVATE sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
+    endif()
 
     if(BOXPP_HAS_REDIS)
         target_include_directories(boxpp_core_tests PRIVATE ${CPP_REDIS_INCLUDE_DIR})

@@ -1,6 +1,8 @@
 name: DbSettings
 type: object
-description: Database connection settings
+description: >
+  SQL database connection settings. Used by the `db` (MySQL) and `postgres`
+  (PostgreSQL) sections of the service settings.
 
 properties:
   host:

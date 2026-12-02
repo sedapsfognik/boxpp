@@ -549,8 +549,8 @@ def generate(spec: Dict, service_name: str, models_dir: Optional[Path],
 // HttpClientResponse, ClientResult<T>, ClientVoidResult)
 #include <boxpp/client/http_transport.hpp>
 
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
-#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
 #include <nlohmann/json.hpp>
 #include <boxpp/model/model_validator.hpp>
 

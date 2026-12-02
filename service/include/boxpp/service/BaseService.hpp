@@ -2,6 +2,7 @@
 
 #include <boxpp/service/Logger.hpp>
 #include <boxpp/service/MysqlClient.hpp>
+#include <boxpp/service/PostgresClient.hpp>
 #include <boxpp/service/RmqClient.hpp>
 #ifdef BOXPP_WITH_REDIS
 #include <boxpp/service/RedisClient.hpp>
@@ -48,7 +49,8 @@ public:
                        DbSettings::CPtr dbSettings,
                        RmqSettings::CPtr rabbitMQSettings,
                        WsSettings::CPtr wsSettings,
-                       TgBotSettings::CPtr tgBotSettings)
+                       TgBotSettings::CPtr tgBotSettings,
+                       DbSettings::CPtr postgresSettings = nullptr)
     : baseSettings_(baseSettings)
     , httpSettings_(httpSettings)
     , redisSettings_(redisSettings)
@@ -56,6 +58,7 @@ public:
     , rabbitMQSettings_(rabbitMQSettings)
     , wsSettings_(wsSettings)
     , tgBotSettings_(tgBotSettings)
+    , postgresSettings_(postgresSettings)
     , logger_(baseSettings->logs_folder(), baseSettings->service_name())
     , lifecycle_(baseSettings->crash_dumps_folder())
     , serviceName_(baseSettings->service_name())
@@ -115,6 +118,11 @@ public:
     return dbSettings_;
   }
 
+  DbSettings::CPtr getPostgresSettings() const
+  {
+    return postgresSettings_;
+  }
+
   RmqSettings::CPtr getRmqClientSettings() const
   {
     return rabbitMQSettings_;
@@ -132,7 +140,7 @@ public:
   // -------------------------------------------------------------------------
   // Optional subsystems.
   //
-  // The HTTP server, Redis, MySQL, RabbitMQ and the WebSocket server are each
+  // The HTTP server, Redis, MySQL, PostgreSQL, RabbitMQ and the WebSocket server are each
   // created only when their settings section is present in the configuration
   // file. Use the isXxxEnabled() queries to check availability; the getXxx()
   // accessors throw std::logic_error if the subsystem was not configured,
@@ -156,6 +164,11 @@ public:
   bool isMysqlEnabled() const
   {
     return static_cast<bool>(mysql_);
+  }
+
+  bool isPostgresEnabled() const
+  {
+    return static_cast<bool>(postgres_);
   }
 
   bool isRmqEnabled() const
@@ -232,6 +245,25 @@ public:
                              serviceName_ + "'");
     }
     return *mysql_;
+  }
+
+  PostgresClient& getPostgres()
+  {
+    if (!postgres_)
+    {
+      throw std::logic_error("getPostgres() called but PostgreSQL is not configured (no 'postgres' settings) for service '" +
+                             serviceName_ + "'");
+    }
+    return *postgres_;
+  }
+  const PostgresClient& getPostgres() const
+  {
+    if (!postgres_)
+    {
+      throw std::logic_error("getPostgres() called but PostgreSQL is not configured (no 'postgres' settings) for service '" +
+                             serviceName_ + "'");
+    }
+    return *postgres_;
   }
 
   RmqClient& getRmqClient()
@@ -346,6 +378,7 @@ protected:
   RmqSettings::CPtr rabbitMQSettings_;
   WsSettings::CPtr wsSettings_;
   TgBotSettings::CPtr tgBotSettings_;
+  DbSettings::CPtr postgresSettings_;
   Logger logger_;
   ServiceLifecycle lifecycle_;
   std::string serviceName_;
@@ -355,6 +388,7 @@ protected:
   std::unique_ptr<RedisClient> redis_;
 #endif
   std::unique_ptr<MysqlClient> mysql_;
+  std::unique_ptr<PostgresClient> postgres_;
   std::unique_ptr<RmqClient> rabbitmq_;
   std::unique_ptr<WsServer> wsServer_;
   std::unique_ptr<TgBotClient> tgBot_;

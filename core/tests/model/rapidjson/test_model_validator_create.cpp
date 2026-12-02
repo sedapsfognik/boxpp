@@ -1,7 +1,7 @@
 // Tests for the static Validator::create<Reader> API - RapidJSON version
 
 #include <boxpp/adapters/pistache/url_params_reader.hpp>
-#include <boxpp/adapters/rapidjson/rapidjson_reader.hpp>
+#include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
 #include "models/Address.hpp"
 #include "models/AddressValidator.hpp"
 #include "models/UserProfile.hpp"

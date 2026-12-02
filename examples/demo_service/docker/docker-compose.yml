@@ -3,9 +3,15 @@
 # Start with:
 #   docker compose -f examples/demo_service/docker/docker-compose.yml up -d --build
 #
+# The demo stores its notes (/private/notes) in MySQL by default. To run it on
+# PostgreSQL instead, start it with the PostgreSQL settings:
+#   DEMO_SETTINGS=./settings.docker.postgres.json \
+#     docker compose -f examples/demo_service/docker/docker-compose.yml up -d --build
+#
 # Services:
 #   redis         — Redis 7 (WS/HTTP handlers and chron jobs can use it)
-#   mysql         — MySQL 8 (db section of settings)
+#   mysql         — MySQL 8 (`db` section of settings)
+#   postgres      — PostgreSQL 16 (`postgres` section of settings)
 #   rabbitmq      — RabbitMQ 3 with management UI on :15672 (rmq endpoints)
 #   demo_service  — the app; waits for every dependency to be healthy
 #
@@ -48,6 +54,24 @@ services:
       timeout: 5s
       retries: 10
 
+  postgres:
+    image: postgres:16-alpine
+    container_name: demo_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: "12345"
+      POSTGRES_DB: demo_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - demo
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "demo", "-d", "demo_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   rabbitmq:
     image: rabbitmq:3-management-alpine
     container_name: demo_rabbitmq
@@ -78,13 +102,15 @@ services:
       - 9080:9080   # HTTP
       - 9002:9002   # WebSocket
     volumes:
-      - ./settings.docker.json:/app/config/settings.json:ro
+      - ${DEMO_SETTINGS:-./settings.docker.json}:/app/config/settings.json:ro
     networks:
       - demo
     depends_on:
       redis:
         condition: service_healthy
       mysql:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
@@ -95,4 +121,5 @@ networks:
 volumes:
   redis_data:
   mysql_data:
+  postgres_data:
   rabbitmq_data:

@@ -9,6 +9,8 @@ nlohmann_json/3.11.3
 spdlog/1.17.0
 sqlpp11/0.64
 libmysqlclient/8.1.0
+# PostgreSQL client for the sqlpp11 PostgreSQL connector (header-only, links libpq)
+libpq/17.7
 amqp-cpp/4.3.27
 libevent/2.1.12
 libcurl/8.6.0

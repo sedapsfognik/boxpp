@@ -37,15 +37,14 @@
     - [PistacheFormDataReader](#pistacheformdatareader)
     - [UrlParamsReader](#urlparamsreader)
     - [RedisHashReader](#redishashreader)
-    - [SqlppRowReader](#sqlpprowreader)
-    - [SqlppResultReader](#sqlppresultreader)
+    - [MySQL / PostgreSQL row and result readers (sqlpp11)](#mysql--postgresql-row-and-result-readers-sqlpp11)
     - [SpaceSeparatedStringReader](#spaceseparatedstringreader)
   - Writers
     - [NlohmannJsonWriter](#nlohmannjsonwriter)
     - [RapidJsonWriter](#rapidjsonwriter)
     - [ProtobufMessageWriter](#protobufmessagewriter)
     - [RedisHashWriter](#redishashwriter)
-    - [SqlppRowWriter](#sqlpprowwriter)
+    - [MySQL / PostgreSQL row writers (sqlpp11)](#mysql--postgresql-row-writers-sqlpp11)
 - [Multi-Language Client Generation](#multi-language-client-generation)
 - [JSON Adapter Selection](#json-adapter-selection)
 
@@ -91,7 +90,7 @@ hand. BOXPP generates all of the latter from a single YAML specification.
 | Path | What it is |
 | --- | --- |
 | `core/` | `boxpp::core` — models, validators, readers/writers, adapter registry, HTTP client transport (headers under `core/include/boxpp/`, umbrella `<boxpp/boxpp.hpp>`) |
-| `service/` | `boxpp::service` — the service runtime: lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, optional Redis, MySQL, Telegram bot, chron scheduler, routing macros and auth (headers included as `<boxpp/service/…>`; runtime settings specs in `service/settings/`) |
+| `service/` | `boxpp::service` — the service runtime: lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, optional Redis, MySQL, PostgreSQL, Telegram bot, chron scheduler, routing macros and auth (headers included as `<boxpp/service/…>`; runtime settings specs in `service/settings/`) |
 | `tools/` | Python YAML → code generators |
 | `cmake/` | `BoxppCodegen.cmake` (`boxpp_generate_protocol()`), `GenerateValidators.cmake`, `GenerateProtos.cmake` |
 | `examples/demo_service/` | Reference service with one endpoint per transport |
@@ -313,7 +312,7 @@ When data comes from external sources, use the template API with the desired `Re
 
 ```cpp
 #include "generated/cpp/models/UserProfile.hpp"
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 
 std::string jsonStr = R"({
     "userId": 42,
@@ -360,8 +359,8 @@ auto [user, error] = UserProfileValidator::create<boxpp::UrlParamsReader>(queryS
 - `boxpp::PistacheFormDataReader` — `multipart/form-data` bodies
 - `boxpp::PistacheHeaderReader` — HTTP headers
 - `boxpp::RedisHashReader` — Redis hashes (`HGETALL`)
-- `boxpp::SqlppRowReader` — a single SQL row (sqlpp11)
-- `boxpp::SqlppResultReader` — a full SQL result set → list model (sqlpp11)
+- `boxpp::MysqlSqlppRowReader` / `boxpp::PostgresSqlppRowReader` — a single SQL row (sqlpp11)
+- `boxpp::MysqlSqlppResultReader` / `boxpp::PostgresSqlppResultReader` — a full SQL result set → list model (sqlpp11)
 - `boxpp::SpaceSeparatedStringReader` — whitespace-separated text (bot/CLI input)
 
 > Adding a new input source is as simple as implementing the `IDataReader`
@@ -386,7 +385,7 @@ std::string serialized = message.SerializeAsString();
 ```
 
 **Available Writers:** JSON (`nlohmann::json` / RapidJSON), Protobuf messages,
-Redis hashes (`boxpp::RedisHashWriter`), and SQL rows (`boxpp::SqlppRowWriter`).
+Redis hashes (`boxpp::RedisHashWriter`), and SQL rows (`boxpp::MysqlSqlppRowWriter`, `boxpp::PostgresSqlppRowWriter`).
 
 #### The Guarantee
 
@@ -894,14 +893,14 @@ time.
 | Reader | [`PistacheFormDataReader`](#pistacheformdatareader) | `multipart/form-data` fields |
 | Reader | [`UrlParamsReader`](#urlparamsreader) | URL path + query string |
 | Reader | [`RedisHashReader`](#redishashreader) | Redis hash (`HGETALL`) |
-| Reader | [`SqlppRowReader`](#sqlpprowreader) | One SQL result row |
-| Reader | [`SqlppResultReader`](#sqlppresultreader) | A full SQL result set → list model |
+| Reader | [`MysqlSqlppRowReader`, `PostgresSqlppRowReader`](#mysql--postgresql-row-and-result-readers-sqlpp11) | One SQL result row |
+| Reader | [`MysqlSqlppResultReader`, `PostgresSqlppResultReader`](#mysql--postgresql-row-and-result-readers-sqlpp11) | A full SQL result set → list model |
 | Reader | [`SpaceSeparatedStringReader`](#spaceseparatedstringreader) | Whitespace-separated text (bot / CLI) |
 | Writer | [`NlohmannJsonWriter`](#nlohmannjsonwriter) | JSON `nlohmann::json` |
 | Writer | [`RapidJsonWriter`](#rapidjsonwriter) | JSON `rapidjson::Document` |
 | Writer | [`ProtobufMessageWriter`](#protobufmessagewriter) | `google::protobuf::Message` |
 | Writer | [`RedisHashWriter`](#redishashwriter) | Redis hash (`HMSET`) |
-| Writer | [`SqlppRowWriter`](#sqlpprowwriter) | SQL `INSERT` / `UPDATE` |
+| Writer | [`MysqlSqlppRowWriter`, `PostgresSqlppRowWriter`](#mysql--postgresql-row-writers-sqlpp11) | SQL `INSERT` / `UPDATE` |
 
 ### Readers
 
@@ -911,7 +910,7 @@ Reads a model from JSON, backed by `nlohmann::json`. Construct from raw JSON tex
 or an existing `nlohmann::json`. This is the default `application/json` reader.
 
 ```cpp
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 
 boxpp::NlohmannJsonReader reader(R"({"userId":1,"email":"a@b.com"})");
 auto [user, err] = UserProfileValidator::create(reader);
@@ -923,7 +922,7 @@ Same JSON contract as `NlohmannJsonReader`, but backed by RapidJSON for speed.
 Construct from raw JSON text or a `rapidjson::Value`.
 
 ```cpp
-#include <boxpp/adapters/rapidjson/rapidjson_reader.hpp>
+#include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
 
 boxpp::RapidJsonReader reader(jsonText);
 auto [user, err] = UserProfileValidator::create(reader);
@@ -992,7 +991,7 @@ the `HGETALL` fails, every read returns a clear error — the constructor never
 throws.
 
 ```cpp
-#include <boxpp/adapters/redis/redis_hash_reader.hpp>
+#include <boxpp/adapters/redis/cpp_redis/redis_hash_reader.hpp>
 
 cpp_redis::client client;
 client.connect(host, port);
@@ -1001,30 +1000,40 @@ boxpp::RedisHashReader reader(client, "user:123");
 auto [user, err] = UserProfileValidator::create(reader);
 ```
 
-#### SqlppRowReader
+#### MySQL / PostgreSQL row and result readers (sqlpp11)
 
-Turns **one SQL result row** (sqlpp11) into one validated model.
+SQL adapters are organised by **where the data comes from, then the library**:
+`<boxpp/adapters/mysql/sqlpp/…>` and `<boxpp/adapters/postgres/sqlpp/…>`. Use the
+adapter of the database the rows came from; the API is the same.
+
+| | MySQL | PostgreSQL |
+| --- | --- | --- |
+| One row → one model | `MysqlSqlppRowReader` | `PostgresSqlppRowReader` |
+| Result set → list model | `MysqlSqlppResultReader` | `PostgresSqlppResultReader` |
+| `boolean` model fields | a boolean column, or a `TINYINT(1)` holding 0/1 (MySQL's `BOOL`, which sqlpp11-ddl2cpp generates as an integer column) | a `BOOLEAN` column only |
+| Unsigned model fields | unsigned or signed columns, range-checked | signed columns (PostgreSQL has no unsigned types), range-checked |
+
+SQL `NULL` reads as an absent field (an empty `optional<>`); JSON/JSONB text
+columns feed nested-object and array fields.
 
 ```cpp
-#include <boxpp/adapters/sqlpp/sqlpp_row_reader.hpp>
+#include <boxpp/adapters/mysql/sqlpp/mysql_sqlpp_row_reader.hpp>
 
-for (const auto& row : (*db)(select(all_of(t)).from(t).unconditionally()))
+for (const auto& row : (*conn)(select(all_of(t)).from(t).unconditionally()))
 {
-    boxpp::SqlppRowReader reader(row);
+    boxpp::MysqlSqlppRowReader reader(row);          // PostgresSqlppRowReader on PostgreSQL
     auto [user, err] = UserProfileValidator::create(reader);
     if (err) { /* the row violated the model contract */ }
 }
 ```
 
-#### SqlppResultReader
-
-Turns an **entire SQL result set** into a single validated *list* model in one step.
+A result reader turns an **entire SQL result set** into a single validated *list*
+model (`UserProfileList { items: array<UserProfile> }`) in one step:
 
 ```cpp
-#include <boxpp/adapters/sqlpp/sqlpp_result_reader.hpp>
+#include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_result_reader.hpp>
 
-auto result = (*db)(select(all_of(t)).from(t).unconditionally());
-boxpp::SqlppResultReader reader(result);
+boxpp::PostgresSqlppResultReader reader((*conn)(select(all_of(t)).from(t).unconditionally()));
 auto [users, err] = UserProfileListValidator::create(reader);
 ```
 
@@ -1055,7 +1064,7 @@ Serializes a model to JSON via `nlohmann::json`. The default `application/json`
 writer.
 
 ```cpp
-#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
 
 nlohmann::json j;
 boxpp::NlohmannJsonWriter writer(j);
@@ -1068,7 +1077,7 @@ std::string body = j.dump();
 Same JSON output contract as `NlohmannJsonWriter`, backed by RapidJSON.
 
 ```cpp
-#include <boxpp/adapters/rapidjson/rapidjson_writer.hpp>
+#include <boxpp/adapters/json/rapidjson/rapidjson_writer.hpp>
 
 rapidjson::Document doc;
 boxpp::RapidJsonWriter writer(doc);
@@ -1094,7 +1103,7 @@ serialized to their string representation; nested objects/arrays are not support
 by flat hashes.
 
 ```cpp
-#include <boxpp/adapters/redis/redis_hash_writer.hpp>
+#include <boxpp/adapters/redis/cpp_redis/redis_hash_writer.hpp>
 
 cpp_redis::client client;
 client.connect(host, port);
@@ -1104,25 +1113,43 @@ UserProfileValidator::write(user, writer);
 writer.commit();
 ```
 
-#### SqlppRowWriter
+#### MySQL / PostgreSQL row writers (sqlpp11)
 
 Writes a model to SQL as an **`INSERT`** (new row) or **`UPDATE`** (existing row id)
 via sqlpp11. Use `skip({...})` to exclude auto-managed columns (e.g. `id`,
-`created_at`); on insert, the generated row id is returned.
+`created_at`); `result.id` is the inserted (or updated) row id. Columns marked
+`must_not_insert` / `must_not_update` in the sqlpp11 table are never written.
 
 ```cpp
-#include <boxpp/adapters/sqlpp/sqlpp_row_writer.hpp>
+#include <boxpp/adapters/mysql/sqlpp/mysql_sqlpp_row_writer.hpp>
 
 // Insert
-boxpp::SqlppRowWriter writer(conn, buyInConfigTable);
+boxpp::MysqlSqlppRowWriter writer(*conn, buyInConfigTable);
 writer.skip({ "id", "created_at", "archived_at" });
 auto result = CreateBuyInConfigRequestValidator::write(model, writer);
 if (result.error) { /* handle */ }
-auto insertedId = static_cast<uint64_t>(*result.id);
+auto insertedId = *result.id;
 
-// Update: pass the row id to the constructor
-boxpp::SqlppRowWriter updater(conn, buyInConfigTable, rowId);
+// Update: pass the row id to the constructor (UPDATE ... WHERE id = rowId)
+boxpp::MysqlSqlppRowWriter updater(*conn, buyInConfigTable, rowId);
 ```
+
+`boxpp::PostgresSqlppRowWriter` (`<boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_writer.hpp>`)
+has the same API. How the inserted id is found differs:
+
+- **MySQL** — the server reports the generated `AUTO_INCREMENT` id with every
+  INSERT (`mysql_insert_id()`).
+- **PostgreSQL** — the server reports only a row count, so the writer issues
+  `INSERT … RETURNING id` (for an integer `id` column; otherwise the id is `0`).
+  The id is the one the row was stored with — generated by any sequence default
+  or written explicitly.
+
+Both come back with the INSERT itself (no second query) and belong to that
+statement's row, so they are safe with many threads and services inserting at
+once.
+
+Database errors are reported by the sqlpp11 connector, which throws
+`sqlpp::exception` from `write()`.
 
 ---
 
@@ -1417,7 +1444,8 @@ needs — each usable from any handler and configured through the generated
 | **Lifecycle hooks** | `BaseService` / `ServiceLifecycle` | `onInit` / `onShutdown` for wiring dependencies and graceful teardown. |
 | **Structured logging** | `Logger` (spdlog) | Rotating file + console logging; handler entry/exit and timings logged automatically. |
 | **Crash handling** | `CrashHandler` | Signal handlers that write a crash dump/backtrace on fault. |
-| **MySQL** | `MysqlClient` | Pooled MySQL access (sqlpp11) — pairs with the [SQL adapters](#sqlpprowreader) to read/write validated models. |
+| **MySQL** | `MysqlClient` (`db` settings) | Pooled MySQL access (sqlpp11) — pairs with the [MySQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11) to read/write validated models. |
+| **PostgreSQL** | `PostgresClient` (`postgres` settings) | Pooled PostgreSQL access (sqlpp11) — pairs with the [PostgreSQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11). |
 | **Redis** | `RedisClient` | Redis access — pairs with the [Redis adapters](#redishashreader). |
 | **RabbitMQ** | `RmqClient` | AMQP consume/publish backing the `rmq/` endpoints. |
 | **WebSocket server** | `WsServer` | Connection handling backing the `ws/` endpoints. |

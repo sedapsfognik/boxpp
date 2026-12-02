@@ -61,7 +61,8 @@ From `service/src/BaseService.cpp`, `start()`:
 3. Logs the loaded settings (name, threads, crash/log folders; JWT TTL, DB host/port
    if present).
 4. If `dbSettings_` present: builds `MysqlClient` and calls `connect()`; returns
-   `false` on failure.
+   `false` on failure. Then, if `postgresSettings_` (the `postgres` section) is
+   present: builds `PostgresClient` and calls `connect()`; returns `false` on failure.
 5. If `redisSettings_` present (and Redis compiled in): builds `RedisClient` and
    `connect()`; returns `false` on failure.
 6. If `rabbitMQSettings_` present: builds `RmqClient` and `connect()`; returns
@@ -84,8 +85,8 @@ From `service/src/BaseService.cpp`, `start()`:
 
 ### `stop()`
 
-Idempotent (guards on `shutdownCalled_`): calls `onShutdown()`, disconnects Redis
-and MySQL, and runs `lifecycle_.cleanup()`. Note it does **not** disconnect
+Idempotent (guards on `shutdownCalled_`): calls `onShutdown()`, disconnects Redis,
+MySQL and PostgreSQL, and runs `lifecycle_.cleanup()`. Note it does **not** disconnect
 RabbitMQ (the `RmqClient` destructor does that). Preserve this idempotency if
 you touch it.
 
@@ -93,6 +94,7 @@ you touch it.
 
 ```cpp
 MysqlClient    &getMysql();       // returns *mysql_
+PostgresClient &getPostgres();    // returns *postgres_
 RmqClient &getRmqClient();    // returns *rabbitmq_
 RedisClient    &getRedis();       // #ifdef BOXPP_WITH_REDIS; returns *redis_
 ```
@@ -161,6 +163,7 @@ const std::shared_ptr<T> &getModel() const; const std::optional<std::string> &ge
 | Client | Header | Connect model | Notes |
 | --- | --- | --- | --- |
 | `MysqlClient` + `MysqlConnectionGuard` | `MysqlClient.hpp` | `connect()` eagerly builds a fixed pool of `pool_size` sqlpp11 connections | `acquireConnection()` blocks when the pool is exhausted; guard releases on scope exit; `auto_reconnect=false` by design |
+| `PostgresClient` + `PostgresConnectionGuard` | `PostgresClient.hpp` | Same pool model as `MysqlClient`, configured by the optional `postgres` settings section (a `DbSettings`) | `isPostgresEnabled()` / `getPostgres()`; `BaseService`'s constructor takes the settings as a defaulted last parameter, so existing callers compile unchanged |
 | `RmqClient` | `RmqClient.hpp` | `connect()` builds the AMQP address + channel; the caller drives `runEventLoop()` on its own thread | non-copyable; declare/consume/publish/ack/nack API; TLS/heartbeat from settings |
 | `RedisClient` | `RedisClient.hpp` | `connect()` connects, optional AUTH, `SELECT db`, `PING` sanity check | only when `BOXPP_WITH_REDIS`; exposes raw `cpp_redis::client&` |
 | `Logger` | `Logger.hpp` | Constructed in `BaseService`; registers itself as spdlog default | log through `spdlog::info/warn/error`, not the instance |

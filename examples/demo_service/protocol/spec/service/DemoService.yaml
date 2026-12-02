@@ -5,9 +5,10 @@ info:
   version: 1.0.0
   title: Base Service Demo API
   description: >
-    Reference service shipped with base_service. Demonstrates one endpoint per
+    Reference service shipped with boxpp. Demonstrates one endpoint per
     transport — HTTP (public + authorized), WebSocket, RabbitMQ, chron
-    (scheduled jobs) and the Telegram bot (commands + typed messages).
+    (scheduled jobs) and the Telegram bot (commands + typed messages) — and
+    SQL storage (notes) on MySQL or PostgreSQL.
     Copy any endpoint declaration + its handler .cpp as a starting point for
     your own service.
 
@@ -36,6 +37,45 @@ http/get/private/echo:
       application/json: EchoResponse
     "400":
       description: "Bad request — missing or invalid 'text' field"
+  authorization:
+    type: api_key
+
+http/post/private/notes:
+  summary: "Store a note (API-key protected)"
+  description: >
+    Demonstrates SQL storage. Validates the CreateNoteRequest body, INSERTs it
+    into the demo_notes table and returns the stored Note (with its generated
+    id) read back from the database. The database is PostgreSQL when the
+    `postgres` settings section is configured, otherwise MySQL (`db`); the
+    handler does not know which.
+  operationId: handleHttpDemoCreateNote
+  parameters:
+    - application/json: CreateNoteRequest
+  responses:
+    "200":
+      application/json: Note
+    "400":
+      description: "Bad request — invalid note"
+    "500":
+      description: "Database error"
+    "503":
+      description: "No database configured"
+  authorization:
+    type: api_key
+
+http/get/private/notes:
+  summary: "List stored notes (API-key protected)"
+  description: >
+    Demonstrates reading a whole SQL result set into a list model: SELECTs
+    every row of demo_notes, oldest first, as a NoteList.
+  operationId: handleHttpDemoListNotes
+  responses:
+    "200":
+      application/json: NoteList
+    "500":
+      description: "Database error"
+    "503":
+      description: "No database configured"
   authorization:
     type: api_key
 

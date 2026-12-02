@@ -3,7 +3,7 @@
 #include "models/UserProfile.pb.h"
 #include "nlohmann/json.hpp"
 
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/adapters/pistache/url_params_reader.hpp>
 #include <boxpp/adapters/protobuf/protobuf_reader.hpp>
 #include <gtest/gtest.h>

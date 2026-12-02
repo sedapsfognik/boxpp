@@ -7,7 +7,7 @@ boxpp is a YAML-spec-driven C++ service framework in one repository:
 - `tools/` + `cmake/` — the Python YAML→code generators and their CMake wiring
   (`cmake/BoxppCodegen.cmake`, `boxpp_generate_protocol()`).
 - `service/` — `boxpp::service`: the service runtime (lifecycle, HTTP/Pistache,
-  WebSocket, RabbitMQ, optional Redis, MySQL, Telegram bot, chron scheduler,
+  WebSocket, RabbitMQ, optional Redis, MySQL, PostgreSQL, Telegram bot, chron scheduler,
   routing macros, auth, logging, crash handling) and its settings specs
   (`service/settings/*.yaml`).
 - `examples/demo_service/` — reference service; agent instructions for building
@@ -56,6 +56,11 @@ Core library:
   deliberate duplicate-adapter-registration throw).
 - Verify adapter-touching changes with **both** JSON adapters
   (`BOXPP_USE_RAPIDJSON_ADAPTER` off and on).
+- Adapter folders are named source first, then library: `adapters/json/nlohmann/`,
+  `adapters/json/rapidjson/`, `adapters/redis/cpp_redis/`, `adapters/mysql/sqlpp/`,
+  `adapters/postgres/sqlpp/`. SQL adapter changes are verified against **both**
+  databases (the `*_integration` tests run against real MySQL and PostgreSQL in
+  the demo Dockerfile's tester stage).
 - Guard libcurl code with `BOXPP_HAS_CURL_TRANSPORT`; generated clients depend on
   `IHttpTransport`, not libcurl directly.
 
@@ -65,7 +70,7 @@ Service runtime:
   break) before changing any public symbol; prefer backward-compatible changes.
 - Trust **code** over `docs/ServiceStructure.md`; verify lifecycle claims (what
   `BaseService::start()` does) in `service/src/BaseService.cpp`.
-- Never call `getMysql()`/`getRmqClient()`/`getRedis()` unless the matching
+- Never call `getMysql()`/`getPostgres()`/`getRmqClient()`/`getRedis()` unless the matching
   settings block is configured.
 - Keep all Redis code behind `#ifdef BOXPP_WITH_REDIS`; the OFF build must
   compile.

@@ -1,4 +1,4 @@
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include "models/Address.hpp"
 #include "models/AddressValidator.hpp"
 #include "nlohmann/json.hpp"

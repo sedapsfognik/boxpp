@@ -21,7 +21,8 @@ service/
     ApiKeyAuthorization.hpp# BOXPP_AUTHORIZE_API_KEY macro
     Logger.hpp             # boxpp::Logger — spdlog wrapper (registers default logger)
     CrashHandler.hpp       # boxpp::CrashHandler — minimal signal-based crash dumps
-    MysqlClient.hpp        # boxpp::MysqlClient + MysqlConnectionGuard (sqlpp11 pool)
+    MysqlClient.hpp        # boxpp::MysqlClient + MysqlConnectionGuard (sqlpp11 pool; `db` settings)
+    PostgresClient.hpp     # boxpp::PostgresClient + PostgresConnectionGuard (sqlpp11 pool; `postgres` settings)
     RedisClient.hpp        # boxpp::RedisClient (cpp_redis) — behind BOXPP_WITH_REDIS
   src/                     # Implementations for the classes above (macros are header-only)
   settings/*.yaml          # The settings contract (BaseSettings, HttpSettings, …, Settings)
@@ -41,7 +42,7 @@ docs/ServiceStructure.md   # Design overview of the boxpp service pattern (see d
 | Route declaration | `service/include/boxpp/service/HttpRoutes.hpp` | Header-only macros; the public entrypoints are `BOXPP_GET` / `BOXPP_POST` / `BOXPP_GET_WITH_PATH` |
 | AuthN | `Jwt/ApiKeyAuthorization.hpp` | Header-only macros invoked from routing macros |
 | Serialization | `service/include/boxpp/service/HttpRoutes.hpp` (`boxpp_serialize_model`, `boxpp_parse_body`) | JSON via nlohmann, protobuf via generated bindings |
-| DB access | `MysqlClient.*` | sqlpp11 pool; RAII `MysqlConnectionGuard` |
+| DB access | `MysqlClient.*`, `PostgresClient.*` | sqlpp11 pools; RAII `MysqlConnectionGuard` / `PostgresConnectionGuard` |
 | Messaging | `RmqClient.*` | AMQP-CPP; caller drives the libevent loop |
 | Cache | `RedisClient.*` | Optional; excluded when `BOXPP_WITH_REDIS=OFF` |
 | Settings contract | `service/settings/*.yaml` | Generated into the build tree as `settings/*.hpp` — do not hand-edit generated output |

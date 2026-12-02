@@ -1,5 +1,6 @@
 #include <boxpp/service/BaseService.hpp>
 #include <boxpp/service/MysqlClient.hpp>
+#include <boxpp/service/PostgresClient.hpp>
 #include <boxpp/service/RmqClient.hpp>
 #ifdef BOXPP_WITH_REDIS
 #include <boxpp/service/RedisClient.hpp>
@@ -51,7 +52,7 @@ void BaseService::logSettings() const
 
   if (dbSettings_)
   {
-    spdlog::info("  DB:        {}:{} database={} user={}",
+    spdlog::info("  MySQL:     {}:{} database={} user={}",
                  dbSettings_->host(),
                  dbSettings_->port(),
                  dbSettings_->database(),
@@ -59,7 +60,20 @@ void BaseService::logSettings() const
   }
   else
   {
-    spdlog::info("  DB:        disabled (no 'db' settings)");
+    spdlog::info("  MySQL:     disabled (no 'db' settings)");
+  }
+
+  if (postgresSettings_)
+  {
+    spdlog::info("  Postgres:  {}:{} database={} user={}",
+                 postgresSettings_->host(),
+                 postgresSettings_->port(),
+                 postgresSettings_->database(),
+                 postgresSettings_->user());
+  }
+  else
+  {
+    spdlog::info("  Postgres:  disabled (no 'postgres' settings)");
   }
 
   if (rabbitMQSettings_)
@@ -121,6 +135,17 @@ bool BaseService::start()
     if (!mysql_->connect())
     {
       spdlog::error("Failed to connect to MySQL");
+      return false;
+    }
+  }
+
+  // --- PostgreSQL ---
+  if (postgresSettings_)
+  {
+    postgres_ = std::make_unique<PostgresClient>(postgresSettings_);
+    if (!postgres_->connect())
+    {
+      spdlog::error("Failed to connect to PostgreSQL");
       return false;
     }
   }
@@ -278,6 +303,10 @@ void BaseService::stop()
   if (mysql_)
   {
     mysql_->disconnect();
+  }
+  if (postgres_)
+  {
+    postgres_->disconnect();
   }
 
   lifecycle_.cleanup();

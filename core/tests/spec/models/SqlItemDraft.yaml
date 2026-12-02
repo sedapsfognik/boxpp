@@ -1,0 +1,23 @@
+name: SqlItemDraft
+type: object
+description: >
+  SQL adapter integration-test fixture — the columns of a boxpp_it_items row
+  without the generated id (what an INSERT writes)
+
+properties:
+  title:
+    type: string
+    minLength: 1
+    description: Item title (VARCHAR)
+  quantity:
+    type: i32
+    description: Item quantity (INT)
+  price:
+    type: f64
+    description: Item price (DOUBLE)
+  active:
+    type: boolean
+    description: Active flag (TINYINT(1) in MySQL, BOOLEAN in PostgreSQL)
+  notes:
+    type: optional<string>
+    description: Free text (nullable TEXT)

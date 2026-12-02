@@ -1,7 +1,7 @@
 # =============================================================================
 # boxpp service runtime — boxpp_service / boxpp::service
 # =============================================================================
-# Lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, optional Redis, MySQL,
+# Lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, optional Redis, MySQL, PostgreSQL,
 # Telegram bot, scheduler, routing macros and auth, built on boxpp::core.
 # The runtime's settings models (settings/*.yaml) are generated here.
 # =============================================================================
@@ -35,6 +35,7 @@ find_package(spdlog REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(Sqlpp11 REQUIRED CONFIG)
 find_package(libmysqlclient REQUIRED)
+find_package(PostgreSQL REQUIRED)
 find_package(date REQUIRED)
 find_package(CURL REQUIRED)
 find_package(amqpcpp REQUIRED)
@@ -149,6 +150,7 @@ target_link_libraries(boxpp_service PUBLIC
     nlohmann_json::nlohmann_json
     sqlpp11::sqlpp11
     libmysqlclient::libmysqlclient
+    PostgreSQL::PostgreSQL
     date::date
     CURL::libcurl
     amqpcpp

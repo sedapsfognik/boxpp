@@ -637,7 +637,7 @@ def generate_ws_endpoint_header(spec: Dict, op: Dict) -> str:
     if response_model:
         lines.append(f'#include "generated/cpp/models/{response_model}.hpp"')
         lines.append(f'#include "generated/cpp/models/{response_model}Validator.hpp"')
-    lines.append('#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>')
+    lines.append('#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>')
     lines += [
         "",
         f"// Endpoint identifier for {op_id}",
@@ -688,7 +688,7 @@ def generate_rmq_endpoint_header(spec: Dict, op: Dict) -> str:
     if response_model:
         lines.append(f'#include "generated/cpp/models/{response_model}.hpp"')
         lines.append(f'#include "generated/cpp/models/{response_model}Validator.hpp"')
-    lines.append('#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>')
+    lines.append('#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>')
     lines += [
         "",
         f"// Endpoint identifier for {op_id}",
@@ -1112,7 +1112,7 @@ void {service_name}::setupTgBotRoutes() {{
 #include <boxpp/service/HttpRoutes.hpp>
 {extra_includes}
 {service_name}::{service_name}(Settings::CPtr settings)
-    : BaseService(settings->base(), settings->http(), settings->redis(), settings->db(), settings->rabbitmq(), settings->websocket(), settings->tgbot()),
+    : BaseService(settings->base(), settings->http(), settings->redis(), settings->db(), settings->rabbitmq(), settings->websocket(), settings->tgbot(), settings->postgres()),
       settings_(settings) {{}}
 
 BOXPP_ROUTES_CONTEXT({service_name})
@@ -1250,7 +1250,7 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
         includes.append('#include "generated/cpp/service/ProtobufBindings.hpp"')
     
     # Add nlohmann writer for JSON responses
-    includes.append('#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>')
+    includes.append('#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>')
     
     # Add response model include and its validator
     response_model = operation.get("responseModel")

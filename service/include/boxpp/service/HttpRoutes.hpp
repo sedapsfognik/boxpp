@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
 #include <nlohmann/json.hpp>
 #include <pistache/router.h>
 

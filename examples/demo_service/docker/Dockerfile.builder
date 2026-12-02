@@ -104,11 +104,29 @@ RUN cmake \
 # -----------------------------------------------------------------------------
 FROM builder AS tester
 
+# Redis, MySQL and PostgreSQL servers for the adapter tests. The SQL adapter
+# integration tests (core/tests/adapters/{mysql,postgres}/sqlpp/*_integration.cpp)
+# run against them through the BOXPP_TEST_MYSQL_* / BOXPP_TEST_POSTGRES_* variables.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     redis-server \
+    mysql-server \
+    postgresql \
     && rm -rf /var/lib/apt/lists/*
 
+# Servers only live for one RUN, so they are started, provisioned and used in the same step.
 RUN redis-server --daemonize yes --loglevel warning && \
+    service mysql start && \
+    mysql -uroot -e "CREATE DATABASE boxpp_test; \
+                     CREATE USER 'boxpp'@'127.0.0.1' IDENTIFIED WITH mysql_native_password BY 'boxpp'; \
+                     GRANT ALL ON boxpp_test.* TO 'boxpp'@'127.0.0.1';" && \
+    service postgresql start && \
+    su postgres -c "psql -v ON_ERROR_STOP=1 \
+                         -c \"CREATE USER boxpp WITH PASSWORD 'boxpp'\" \
+                         -c \"CREATE DATABASE boxpp_test OWNER boxpp\"" && \
+    BOXPP_TEST_MYSQL_HOST=127.0.0.1 BOXPP_TEST_MYSQL_USER=boxpp BOXPP_TEST_MYSQL_PASSWORD=boxpp \
+    BOXPP_TEST_MYSQL_DATABASE=boxpp_test \
+    BOXPP_TEST_POSTGRES_HOST=127.0.0.1 BOXPP_TEST_POSTGRES_USER=boxpp BOXPP_TEST_POSTGRES_PASSWORD=boxpp \
+    BOXPP_TEST_POSTGRES_DATABASE=boxpp_test \
     GTEST_COLOR=1 CLICOLOR_FORCE=1 TERM=xterm-256color \
     /app/build/core/boxpp_core_tests --gtest_color=yes
 

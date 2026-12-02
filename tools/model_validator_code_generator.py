@@ -1160,7 +1160,7 @@ def _generate_header(defn: SwaggerObjectDef) -> str:
     if has_custom_array or has_prim_array or has_nested_obj:
         out.append("#include <nlohmann/json.hpp>\n")
     if has_custom_array or has_nested_obj:
-        out.append("#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>\n")
+        out.append("#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>\n")
 
     # Add nested validator includes for dependencies (non-array custom types)
     if nested_deps:

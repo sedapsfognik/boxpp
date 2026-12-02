@@ -1,6 +1,6 @@
 #include "nlohmann/json.hpp"
 
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <boxpp/validators/field/bool_field_validator.hpp>

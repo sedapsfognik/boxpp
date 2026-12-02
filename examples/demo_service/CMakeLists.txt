@@ -10,6 +10,8 @@
 #   RMQ     src/RmqDemoEchoQueue.cpp
 #   CHRON   src/ChronDemoHeartbeat.cpp
 #   TGBOT   src/TgStartCommand.cpp, src/TgMessageEchoText.cpp
+#   SQL     src/HttpPostPrivateNotes.cpp, src/HttpGetPrivateNotes.cpp
+#           → src/storage/NotesStorage.cpp (MySQL or PostgreSQL, by settings)
 # Spec: protocol/spec/service/DemoService.yaml
 # Run:  ./demo_service config/settings.example.json
 # =============================================================================
@@ -53,7 +55,8 @@ find_package(protobuf CONFIG REQUIRED)
 # =============================================================================
 # Service Endpoints
 # =============================================================================
-file(GLOB DEMO_ENDPOINT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+# Handlers (src/*.cpp) and storages (src/storage/*.cpp)
+file(GLOB_RECURSE DEMO_ENDPOINT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
 add_library(demo_service_endpoints OBJECT ${DEMO_ENDPOINT_SOURCES})
 

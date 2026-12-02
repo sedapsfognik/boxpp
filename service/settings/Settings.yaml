@@ -18,7 +18,10 @@ properties:
     description: Redis connection settings — omit to disable Redis
   db:
     type: optional<DbSettings>
-    description: Database connection settings — omit to disable MySQL
+    description: MySQL connection settings — omit to disable MySQL
+  postgres:
+    type: optional<DbSettings>
+    description: PostgreSQL connection settings — omit to disable PostgreSQL
   rabbitmq:
     type: optional<RmqSettings>
     description: RabbitMQ connection settings — omit to disable RabbitMQ

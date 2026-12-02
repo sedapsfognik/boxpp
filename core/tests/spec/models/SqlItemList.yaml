@@ -1,0 +1,8 @@
+name: SqlItemList
+type: object
+description: SQL adapter integration-test fixture — a whole boxpp_it_items result set
+
+properties:
+  items:
+    type: array<SqlItem>
+    description: The rows

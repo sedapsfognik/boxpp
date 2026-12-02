@@ -35,6 +35,7 @@ Declared in the root `conanfile.txt` (`CMakeDeps` + `CMakeToolchain` +
 | `openssl` | JWT HMAC-SHA512, TLS |
 | `spdlog` | Logging (`Logger`, `spdlog::info/...`) |
 | `sqlpp11` + `libmysqlclient` | Typed MySQL access + driver |
+| `libpq` | PostgreSQL driver for the sqlpp11 PostgreSQL connector |
 | `amqp-cpp` + `libevent` | RabbitMQ client + event loop |
 | `libcurl` | HTTP client transport (used by generated clients) |
 | `date` | Date/time |
@@ -61,7 +62,7 @@ separately; the demo Dockerfile builds it from source.
 Key wiring facts:
 
 - `boxpp_service` `PUBLIC`-links `boxpp::core`, Pistache, spdlog, nlohmann_json,
-  sqlpp11, libmysqlclient, date, curl, amqpcpp, libevent, OpenSSL, protobuf,
+  sqlpp11, libmysqlclient, libpq, date, curl, amqpcpp, libevent, OpenSSL, protobuf,
   Boost headers, plus `boxpp_service_settings`.
 - `service/include/` is exported as a `PUBLIC` include directory, so consumers
   include the headers as `<boxpp/service/BaseService.hpp>`,

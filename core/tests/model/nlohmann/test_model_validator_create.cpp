@@ -1,7 +1,7 @@
 // Tests for the static Validator::create<Reader> API -
 // nlohmann::json version
 
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/adapters/pistache/url_params_reader.hpp>
 #include "models/Address.hpp"
 #include "models/AddressValidator.hpp"

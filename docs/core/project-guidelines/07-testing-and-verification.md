@@ -10,12 +10,28 @@
   (stdlib `unittest`), covering `load_external_types()` and validation.
 
 Test coverage areas (directory = area): `core/tests/adapters/*` (nlohmann, rapidjson,
-protobuf, pistache header/form-data, url params, sqlpp), `core/tests/validators/*`
+protobuf, pistache header/form-data, url params, mysql, postgres, detail), `core/tests/validators/*`
 (per-field, object, integration, memory safety), `core/tests/enum/*`, `core/tests/model/*`.
 
-The Redis round-trip tests (`core/tests/adapters/redis/`) require a Redis server
+The Redis round-trip tests (`core/tests/adapters/redis/cpp_redis/`) require a Redis server
 at `localhost:6379`; the demo Dockerfile's `tester` stage starts one before running
 `boxpp_core_tests`.
+
+SQL adapter tests come in three layers:
+
+- `core/tests/adapters/detail/test_sqlpp_*_base.cpp` — database-agnostic behaviour,
+  as gtest typed tests run against **both** the MySQL and PostgreSQL adapters (mock
+  sqlpp11 rows, no database).
+- `core/tests/adapters/{mysql,postgres}/sqlpp/test_*_sqlpp_adapters.cpp` —
+  database-specific behaviour (booleans, MIME types), no database.
+- `core/tests/adapters/{mysql,postgres}/sqlpp/test_*_sqlpp_integration.cpp` — the
+  shared round-trip cases (`adapters/detail/sqlpp_integration_cases.hpp`) against
+  a real server through the sqlpp11 connectors: INSERT ids, row and result
+  readers, UPDATE, NULLs, escaping, extreme values. Built when sqlpp11 and the
+  client library (libmysqlclient / libpq) are found; skipped at runtime unless
+  `BOXPP_TEST_MYSQL_HOST` / `BOXPP_TEST_POSTGRES_HOST` (plus `_PORT`, `_USER`,
+  `_PASSWORD`, `_DATABASE`) are set. The demo Dockerfile's `tester` stage starts
+  MySQL and PostgreSQL and sets them, so they always run there.
 
 ## Build-Time Codegen For Tests
 
@@ -33,10 +49,10 @@ regeneration via `DEPENDS`.
 
 The JSON adapter choice filters test sources (`core/CMakeLists.txt`):
 
-- RapidJSON build: excludes `core/tests/adapters/nlohmann/*` and `core/tests/model/nlohmann/*`,
+- RapidJSON build: excludes `core/tests/adapters/json/nlohmann/*` and `core/tests/model/nlohmann/*`,
   but still compiles the nlohmann adapter sources because many tests use
   `NlohmannJsonReader` for test-data setup.
-- nlohmann build: excludes `core/tests/adapters/rapidjson/*` and `core/tests/model/rapidjson/*`.
+- nlohmann build: excludes `core/tests/adapters/json/rapidjson/*` and `core/tests/model/rapidjson/*`.
 
 When adding a test that depends on a specific JSON adapter, place it under the
 matching `nlohmann/` or `rapidjson/` subdir so this filter works.

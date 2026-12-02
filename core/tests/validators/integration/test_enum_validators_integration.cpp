@@ -2,7 +2,7 @@
 #include "generated/enums/UserStatus.hpp"
 #include "nlohmann/json.hpp"
 
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <gtest/gtest.h>
 #include <boxpp/validators/field/integer_enum_field_validator.hpp>
 #include <boxpp/validators/field/string_enum_field_validator.hpp>

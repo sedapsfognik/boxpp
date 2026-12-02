@@ -16,10 +16,12 @@ rules are in the root `AGENTS.md`.
 - For agents: after starting a build, **bring the terminal with the build logs to the front** (make it the active/visible terminal) so the user does not have to switch between terminals to find the latest one. Do all other shell work *before* starting the build, and never run any other command in (or steal focus from) the terminal hosting a running build — that sends Ctrl+C and cancels it.
 - **Builds must produce colorful output**, especially for tests. The Dockerfiles force this (`-fdiagnostics-color=always`, `CMAKE_COLOR_DIAGNOSTICS=ON`, `CLICOLOR_FORCE=1`, `--gtest_color=yes` / `GTEST_COLOR=1`); keep those flags when editing Dockerfiles, and never strip ANSI codes from build logs.
 - **Tests always build and always run.** Every service Dockerfile must compile all test targets (including `boxpp_core_tests`) and execute them in a `tester` stage that the `runtime` stage depends on (`COPY --from=tester`). Never disable tests, never let the tester stage become a dead-end branch, and never produce an image without green tests.
-- For the full local stack (Redis, MySQL, RabbitMQ, demo_service):
+- For the full local stack (Redis, MySQL, PostgreSQL, RabbitMQ, demo_service):
 
   ```sh
   docker compose -f examples/demo_service/docker/docker-compose.yml up --build
   ```
 
   (run without `-d` so the logs stay in the terminal, or follow with `docker compose logs -f`).
+  The notes endpoints (`/private/notes`) use MySQL by default; to run them on
+  PostgreSQL, prefix the command with `DEMO_SETTINGS=./settings.docker.postgres.json`.

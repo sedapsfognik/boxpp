@@ -1,0 +1,15 @@
+name: CreateNoteRequest
+type: object
+description: Demo request payload — a note to store
+
+properties:
+  text:
+    type: string
+    minLength: 1
+    maxLength: 1024
+    description: Note text
+    example: "buy milk"
+  pinned:
+    type: boolean
+    description: Whether the note is pinned
+    example: false

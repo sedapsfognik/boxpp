@@ -66,7 +66,24 @@ factories.
 | URL path + query | `UrlParamsReader` (path pattern + path + query) | — |
 | `multipart/form-data` | `PistacheFormDataReader` | — |
 | HTTP headers | `PistacheHeaderReader` | — |
-| sqlpp11 row/result | `SqlppRowReader`, `SqlppResultReader` | `SqlppRowWriter` |
+| MySQL row/result (sqlpp11) | `MysqlSqlppRowReader`, `MysqlSqlppResultReader` | `MysqlSqlppRowWriter` |
+| PostgreSQL row/result (sqlpp11) | `PostgresSqlppRowReader`, `PostgresSqlppResultReader` | `PostgresSqlppRowWriter` |
+
+Adapter folders are named **source first, then library**:
+`adapters/<where the data comes from>/<library>/` — `adapters/json/nlohmann/`,
+`adapters/json/rapidjson/`, `adapters/redis/cpp_redis/`, `adapters/mysql/sqlpp/`,
+`adapters/postgres/sqlpp/`. A new source or library gets its own folder; code shared by
+several sources lives in `adapters/detail/` and is not public API.
+
+The SQL adapters differ per database only where the databases differ:
+
+| | MySQL | PostgreSQL |
+| --- | --- | --- |
+| `boolean` field | boolean column or `TINYINT(1)` 0/1 (ddl2cpp emits an integer column for MySQL `BOOL`) | `BOOLEAN` column only |
+| Inserted row id | `mysql_insert_id()` (sent with every INSERT reply) | `INSERT … RETURNING id` for an integer `id` column (PostgreSQL replies to a plain INSERT with a row count only), else 0 |
+
+Everything else (NULL as absent field, numeric range checks, JSON text columns,
+INSERT/UPDATE building, `skip()`, `must_not_insert`/`must_not_update`) is shared.
 
 `UrlParamsReader` URL-decodes path params and validates path + query against a
 single model (root `README.md` "Path and Query Parameters").

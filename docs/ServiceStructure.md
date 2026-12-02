@@ -396,7 +396,7 @@ A typical service `main.cpp` follows this pattern:
 #include "generated/cpp/service/WalletService.hpp"
 #include "generated/cpp/settings/Settings.hpp"
 #include <boxpp/service/ServiceLifecycle.hpp>
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 
 int main(int argc, char* argv[]) {
   // 1. Load settings

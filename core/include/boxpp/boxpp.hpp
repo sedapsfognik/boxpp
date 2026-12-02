@@ -15,8 +15,8 @@
 #include <boxpp/adapters/writer_factory.hpp>
 
 // JSON adapters
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
-#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
 
 // Protobuf adapters
 #include <boxpp/adapters/protobuf/protobuf_reader.hpp>

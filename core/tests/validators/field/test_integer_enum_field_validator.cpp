@@ -1,4 +1,4 @@
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include "generated/enums/UserStatus.hpp"
 #include <boxpp/validators/field/integer_enum_field_validator.hpp>
 

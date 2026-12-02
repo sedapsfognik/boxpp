@@ -1,6 +1,6 @@
 #include "nlohmann/json.hpp"
 
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <gtest/gtest.h>
 #include <boxpp/validators/field/json_field_validator.hpp>
 

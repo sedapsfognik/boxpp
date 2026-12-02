@@ -8,8 +8,8 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
-#include <boxpp/adapters/rapidjson/rapidjson_reader.hpp>
-#include <boxpp/adapters/rapidjson/rapidjson_writer.hpp>
+#include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
+#include <boxpp/adapters/json/rapidjson/rapidjson_writer.hpp>
 
 namespace boxpp::test {
 
@@ -93,8 +93,8 @@ inline JsonDocument createJsonObject() {
 
 #elif defined(BOXPP_USE_NLOHMANNJSON_ADAPTER)
 
-#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
-#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
 #include <nlohmann/json.hpp>
 
 namespace boxpp::test {

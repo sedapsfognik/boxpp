@@ -25,10 +25,11 @@
 | Model base | `core/include/boxpp/model/model.hpp` (`IModel`), `core/include/boxpp/model/model_validator.hpp` (`IModelValidator`, `CreateResult`, `WriteResult`) | Base types generated code inherits/uses |
 | Reader/Writer interfaces | `core/include/boxpp/adapters/data_reader.hpp` (`IDataReader`), `core/include/boxpp/adapters/data_writer.hpp` (`IDataWriter`) | Format-agnostic field access |
 | Registry + factories | `core/include/boxpp/adapters/adapter_registry.hpp`, `reader_factory.hpp`, `writer_factory.hpp` | MIME-type → reader/writer selection |
-| JSON adapters | `core/include/boxpp/adapters/nlohmann/*`, `core/include/boxpp/adapters/rapidjson/*` | One is compiled in (see 02) |
+| JSON adapters | `core/include/boxpp/adapters/json/nlohmann/*`, `core/include/boxpp/adapters/json/rapidjson/*` | One is compiled in (see 02) |
 | Protobuf adapters | `core/include/boxpp/adapters/protobuf/*` | Read/write `google::protobuf::Message` |
 | Pistache adapters | `core/include/boxpp/adapters/pistache/*` | URL params, headers, form-data readers |
-| sqlpp adapters | `core/include/boxpp/adapters/sqlpp/*` | Row/result reader, row writer for sqlpp11 |
+| SQL adapters | `core/include/boxpp/adapters/mysql/sqlpp/*`, `core/include/boxpp/adapters/postgres/sqlpp/*` | Row/result readers and row writer per database, over sqlpp11 (`adapters/<source>/<library>/`) |
+| SQL adapter internals | `core/include/boxpp/adapters/detail/sqlpp_*_base.hpp`, `core/src/adapters/detail/` | Database-agnostic bases the MySQL/PostgreSQL adapters derive from; not public API |
 | Field validators | `core/include/boxpp/validators/field/*` | Per-type constraint checks |
 | Object validators | `core/include/boxpp/validators/object/*`, `core/include/boxpp/validators/object_validator.hpp` | Whole-object validation |
 | HTTP client | `core/include/boxpp/client/http_transport.hpp` (`IHttpTransport`, `ClientResult`), `curl_transport.hpp`, `service_process.hpp` | Client-side transport (optional) |
