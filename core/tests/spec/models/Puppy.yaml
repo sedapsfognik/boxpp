@@ -1,0 +1,12 @@
+name: Puppy
+type: Dog
+description: Derived from Dog — a second derivation level
+
+properties:
+  age_weeks:
+    type: u8
+    maximum: 52
+    description: new field at level 2
+  name:
+    minLength: 2
+    description: narrowed again

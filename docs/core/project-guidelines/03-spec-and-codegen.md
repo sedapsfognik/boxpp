@@ -12,6 +12,7 @@ fails fast if it is missing (`_get_schema_type` / `_generate_from_file`).
 | `type:` | Meaning | Primary generator |
 | --- | --- | --- |
 | `object` | a model with `properties` | `model_validator_code_generator.py` → model + validator |
+| another model's name, with `properties` | a **derived model** (flattened, then an `object`) | `boxpp_models.py` + every model-reading generator |
 | `string_enum` / `integer_enum` | an enum | `enum_code_generator.py` (also handled inline by the model generator) |
 | a primitive or a type name, no `properties` (in `spec/types/`) | a **derived type** | `boxpp_types.py` (registry, used by every generator) + `type_code_generator.py` (strong C++ types) |
 | `external` | legacy spelling of a derived type with a C++ representation | `external_type_code_generator.py` (read into the registry) |
@@ -102,6 +103,32 @@ protobuf, headers, JS/QML/C++ clients) resolves field types through it.
 - **Fixtures/tests:** `core/tests/spec/types/` + `core/tests/spec/models/TypedRecord.yaml`
   (C++: `core/tests/types/test_derived_types.cpp`); registry rules:
   `core/tests/tools/test_boxpp_types.py` (run by the demo Dockerfile).
+
+## Derived Models
+
+`tools/boxpp_models.py`: a model spec whose root `type:` is another model's name
+(`is_derived_model`). It may omit `properties:` (a model that adds nothing, e.g.
+`CreateNoteRequest: type: NoteContent`); without properties a spec is a derived
+model only when its parent is not a type in the registry, so `NoteId: type: id`
+and header specs like `X-Request-Id: type: uuid` stay types. `flatten_model()` finds the parent anywhere under the
+protocol's `spec/` (`index_models`), recursively, and produces a plain
+`type: object` spec: parent fields first (in order, narrowed by the child),
+then the child's own. Narrowing rules are enforced there (`ModelSpecError`);
+see the module docstring.
+
+- Model, protobuf, JS client and QML generators flatten derived specs before
+  their usual parsing (`render_yaml` emits a line-oriented form for the
+  hand-written parsers).
+- Protobuf numbers: root model fields 1…99, each derivation level's own fields
+  from `level*100+1`; `protoNumber:` pins a number (any model).
+- C++: flattened classes, no inheritance; the derived validator has
+  `static std::shared_ptr<Parent> toParent(const Model&)` (explicit, always
+  succeeds; converts narrowed strong types back with `.value()` /
+  `StrongTypeAccess`).
+- CMake: a derived spec's codegen depends on every model spec
+  (`_boxpp_model_extra_depends` in `cmake/BoxppCodegen.cmake`).
+- Fixtures/tests: `core/tests/spec/models/{Animal,Dog,Puppy}.yaml`,
+  `core/tests/types/test_derived_models.cpp`, `core/tests/tools/test_boxpp_models.py`.
 
 ### Legacy external types
 

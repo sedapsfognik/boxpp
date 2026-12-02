@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from boxpp_types import TypeRegistry, load_registry_or_exit
+from boxpp_models import flatten_model, is_derived_model
 
 # Derived types travel as their root primitive; loaded in main().
 _type_registry: TypeRegistry = TypeRegistry()
@@ -349,6 +350,10 @@ def main(argv: List[str]) -> int:
         except Exception as exc:
             print(f"WARN: skipping {spec_file.name} — {exc}", file=sys.stderr)
             continue
+
+        if isinstance(spec, dict) and is_derived_model(spec, _type_registry):
+            # a derived model: every inherited field plus its own
+            spec = flatten_model(spec_file, _type_registry).data
 
         if spec.get("type") != "object":
             continue

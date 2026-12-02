@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from boxpp_types import TypeRegistry, load_registry_or_exit
+from boxpp_models import flatten_model, is_derived_model
 
 # Derived types (spec/types, boxpp's uuid/base64/timestamp/ms) travel as their
 # root primitive; loaded in main() for the service spec.
@@ -236,6 +237,9 @@ def _load_all_model_specs(models_dir: Path) -> Dict[str, Dict]:
     for yaml_file in models_dir.rglob("*.yaml"):
         spec = _load_yaml(yaml_file)
         name = spec.get("name")
+        if name and is_derived_model(spec, _type_registry):
+            # a derived model: every inherited field plus its own
+            spec = flatten_model(yaml_file, _type_registry).data
         if name and spec.get("type") == "object":
             result[str(name)] = spec
     return result

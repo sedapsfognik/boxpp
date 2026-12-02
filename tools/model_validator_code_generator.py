@@ -72,10 +72,16 @@ def _library_from_int_hook(name: str) -> str:
 
 from external_type_code_generator import ExternalTypeInfo
 from boxpp_types import TypeRegistry, TypeSpecError, load_registry_or_exit, resolve_field_constraints
+from boxpp_models import flatten_model, is_derived_model, render_yaml
 
 # Registry of derived types (spec/types, boxpp's uuid/base64/timestamp/ms,
 # legacy `type: external` specs), loaded in main() for the spec being generated.
 _type_registry: TypeRegistry = TypeRegistry()
+
+# Set while generating a derived model (spec `type: <ParentModel>`): the parent's
+# name and its resolved definition, for the explicit upcast toParent(model).
+_derivation_parent: Optional[str] = None
+_derivation_parent_def: Optional["SwaggerObjectDef"] = None
 
 
 # ----------------------------- Data model -----------------------------
@@ -1146,6 +1152,75 @@ def _generate_constructor_body(defn: SwaggerObjectDef) -> str:
     return ""
 
 
+def _create_param_fields(defn: SwaggerObjectDef) -> List[FieldConstraint]:
+    """Fields in the order of the static create(...) parameters (see _generate_static_create_decls)."""
+    out: List[FieldConstraint] = []
+    seen: set = set()
+    for group in ("scalar", "nested", "array"):
+        for f in defn.fields:
+            if (group, f.field_name) in seen:
+                continue
+            seen.add((group, f.field_name))
+            kind = "array" if f.is_array else ("nested" if f.is_custom_type else "scalar")
+            if kind == group:
+                out.append(f)
+    return out
+
+
+def _upcast_value(expr: str, df: FieldConstraint, bf: FieldConstraint) -> str:
+    """A derived model's field value converted to the parent field's C++ type."""
+    d_type = df.external_type_info.gen_type if (df.is_external_type and df.external_type_info) else None
+    b_type = bf.external_type_info.gen_type if (bf.is_external_type and bf.external_type_info) else None
+    if d_type == b_type or not df.strong_type:
+        return expr
+    if bf.strong_type:
+        return f"boxpp::detail::StrongTypeAccess::make<{bf.strong_type}>(({expr}).value())"
+    return f"({expr}).value()"
+
+
+def _upcast_arg(df: FieldConstraint, bf: FieldConstraint) -> str:
+    """The parent's create() argument for one field, from `model`."""
+    getter = f"model.{df.field_name}()"
+    needs_conversion = _upcast_value("x", df, bf) != "x"
+    if not needs_conversion:
+        if bf.is_custom_type or df.is_required == bf.is_required:
+            return getter
+        return f"{_get_member_type(bf)}({getter})"  # required → optional
+    elem_type = _get_array_element_type(bf) if bf.is_array else _get_base_field_type(bf)
+    if bf.is_array:
+        conv = _upcast_value("e", df, bf)
+        build = (f"[&](const auto& v) {{ std::vector<{elem_type}> out; out.reserve(v.size()); "
+                 f"for (const auto& e : v) out.push_back({conv}); return out; }}")
+        if df.is_required:
+            value = f"{build}({getter})"
+            return value if bf.is_required else f"std::optional<std::vector<{elem_type}>>({value})"
+        return (f"({getter} ? std::optional<std::vector<{elem_type}>>({build}(*{getter})) "
+                f": std::optional<std::vector<{elem_type}>>())")
+    if df.is_required:
+        value = _upcast_value(getter, df, bf)
+        return value if bf.is_required else f"std::optional<{elem_type}>({value})"
+    return (f"({getter} ? std::optional<{elem_type}>({_upcast_value('*' + getter, df, bf)}) "
+            f": std::optional<{elem_type}>())")
+
+
+def _generate_upcast(defn: SwaggerObjectDef) -> Tuple[str, str]:
+    """(declaration, definition) of `static std::shared_ptr<Parent> toParent(const Model&)`."""
+    if not _derivation_parent or _derivation_parent_def is None:
+        return "", ""
+    parent = _derivation_parent
+    model = defn.object_name
+    validator = f"{model}Validator"
+    by_name = {f.field_name: f for f in defn.fields}
+    args = [_upcast_arg(by_name[bf.field_name], bf) for bf in _create_param_fields(_derivation_parent_def)]
+    decl = (f"    /// The {parent} this {model} derives from (spec `type: {parent}`). Every {model} is a\n"
+            f"    /// valid {parent}, so this always succeeds; it is the only conversion between them.\n"
+            f"    static std::shared_ptr<{parent}> to{parent}(const {model}& model);\n\n")
+    body = ",\n        ".join(args)
+    definition = (f"inline std::shared_ptr<{parent}> {validator}::to{parent}(const {model}& model)\n{{\n"
+                  f"    return {parent}Validator::create(\n        {body}).model;\n}}\n\n")
+    return decl, definition
+
+
 def _generate_header(defn: SwaggerObjectDef) -> str:
     """Generate validator header that implements IModelValidator<Model>.
     
@@ -1213,6 +1288,11 @@ def _generate_header(defn: SwaggerObjectDef) -> str:
     # Add external type includes (e.g. <chrono>)
     for ext_inc in _collect_external_type_includes(defn):
         out.append(f"#include {ext_inc}\n")
+
+    # Derived model: the parent's validator (for the upcast)
+    if _derivation_parent:
+        out.append(f"#include \"{_derivation_parent}Validator.hpp\"\n")
+        out.append("#include <vector>\n")
     
     out.append("#include <cstdint>\n")
     out.append("#include <memory>\n")
@@ -1256,6 +1336,10 @@ def _generate_header(defn: SwaggerObjectDef) -> str:
 
     # Static write(model, writer) — declaration only
     out.append(f"    static boxpp::WriteResult<> write(const {model_name}& model, boxpp::IDataWriter& writer);\n\n")
+
+    upcast_decl, upcast_def = _generate_upcast(defn)
+    if upcast_decl:
+        out.append(upcast_decl)
 
     # Public: virtual override, createFromReader, and constructor (needed for external instantiation)
     out.append(f"    CreateResult create(boxpp::IDataReader& reader) override;\n\n")
@@ -1331,6 +1415,8 @@ def _generate_header(defn: SwaggerObjectDef) -> str:
     out.append(create_from_params_impl)
     out.append(create_from_reader_impl)
     out.append(write_impl)
+    if upcast_def:
+        out.append("\n" + upcast_def)
 
     return "".join(out)
 
@@ -2984,6 +3070,32 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
         text = f.read()
 
     print(f"Parsing schema definition from: {schema_path}")
+
+    # A derived model (`type: <ParentModel>`) is generated from its flattened
+    # spec: every inherited field plus its own (see tools/boxpp_models.py).
+    global _derivation_parent, _derivation_parent_def
+    _derivation_parent, _derivation_parent_def = None, None
+    try:
+        import yaml as _yaml
+        _data = _yaml.safe_load(text)
+    except Exception:
+        _data = None
+    if isinstance(_data, dict) and is_derived_model(_data, _type_registry):
+        try:
+            flat = flatten_model(schema_path, _type_registry)
+            parent_flat = flatten_model(flat.parent_path, _type_registry)
+        except TypeSpecError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(f"Derived model: {' -> '.join(flat.chain)}")
+        text = render_yaml(flat.data)
+        parent_schema = _parse_yaml_schema(render_yaml(parent_flat.data))
+        parent_type = parent_schema.type_definitions[0]
+        parent_def = SwaggerObjectDef(object_name=parent_type.type_name, description=parent_type.description,
+                                      type_definitions=parent_schema.type_definitions, fields=list(parent_type.fields))
+        for f in parent_def.fields:
+            _resolve_field_refs(f, str(flat.parent_path))
+        _derivation_parent, _derivation_parent_def = flat.parent, parent_def
     
     # Determine schema type from root-level 'type:' field
     schema_type = _get_schema_type(text)

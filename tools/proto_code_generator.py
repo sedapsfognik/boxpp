@@ -27,7 +27,8 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Tuple, Set
 from pathlib import Path
 
-from boxpp_types import TypeRegistry, load_registry_or_exit
+from boxpp_types import TypeRegistry, TypeSpecError, load_registry_or_exit
+from boxpp_models import flatten_model, is_derived_model, render_yaml
 
 # Derived types (spec/types, boxpp's uuid/base64/timestamp/ms, legacy externals)
 # travel as their root primitive; loaded in main() for the spec being generated.
@@ -43,6 +44,7 @@ class FieldDefinition:
     is_array: bool = False
     is_required: bool = False
     description: str = ""
+    number: Optional[int] = None  # protoNumber: — set for derived models (stable per derivation level)
     ref: Optional[str] = None
 
 
@@ -71,6 +73,7 @@ def map_boxpp_type_to_proto(boxpp_type: str) -> str:
         'f32': 'float',
         'f64': 'double',
         'bool': 'bool',
+        'boolean': 'bool',
         'string': 'string',
         'uuid': 'string',  # UUIDs as strings in protobuf
     }
@@ -242,6 +245,11 @@ def parse_yaml_to_message(yaml_content: str) -> MessageDefinition:
                 current_field.type = ref_name
                 continue
                 
+            # Parse a pinned protobuf field number
+            if stripped.startswith('protoNumber:') and indent == base_indent + 2:
+                current_field.number = int(_extract_yaml_value(line))
+                continue
+
             # Parse field description
             if stripped.startswith('description:') and indent == base_indent + 2:
                 current_field.description = _extract_yaml_value(line)
@@ -284,9 +292,9 @@ def generate_proto_content(message: MessageDefinition, package_name: str = "boxp
         proto_type = map_boxpp_type_to_proto(field.type)
         
         if field.is_array:
-            lines.append(f'  repeated {proto_type} {field.name} = {idx};')
+            lines.append(f'  repeated {proto_type} {field.name} = {field.number or idx};')
         else:
-            lines.append(f'  {proto_type} {field.name} = {idx};')
+            lines.append(f'  {proto_type} {field.name} = {field.number or idx};')
     
     lines.append('}')
     lines.append('')
@@ -464,10 +472,10 @@ def generate_proto_file_content(
                 proto_type = map_boxpp_type_to_proto(field.type)
 
             if field.is_array:
-                lines.append(f'  repeated {proto_type} {field.name} = {idx};')
+                lines.append(f'  repeated {proto_type} {field.name} = {field.number or idx};')
             else:
                 label = "optional " if syntax == "proto2" else ""
-                lines.append(f'  {label}{proto_type} {field.name} = {idx};')
+                lines.append(f'  {label}{proto_type} {field.name} = {field.number or idx};')
         lines.append('}')
         lines.append('')
 
@@ -493,6 +501,20 @@ def main(args: List[str]) -> int:
     # Read YAML file
     with open(schema_path, 'r', encoding='utf-8') as f:
         yaml_content = f.read()
+
+    # A derived model (`type: <ParentModel>`) is generated from its flattened
+    # spec; its fields carry protoNumber: (see tools/boxpp_models.py).
+    try:
+        import yaml as _yaml
+        _data = _yaml.safe_load(yaml_content)
+    except Exception:
+        _data = None
+    if isinstance(_data, dict) and is_derived_model(_data, _type_registry):
+        try:
+            yaml_content = render_yaml(flatten_model(schema_path, _type_registry).data)
+        except TypeSpecError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
     
     # Verify schema declares type: object before generating proto
     schema_type = ""

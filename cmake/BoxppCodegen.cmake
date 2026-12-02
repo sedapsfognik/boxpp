@@ -41,6 +41,22 @@ set(BOXPP_CODEGEN_TOOLS_DIR "${CMAKE_CURRENT_LIST_DIR}/../tools" CACHE INTERNAL 
 get_filename_component(BOXPP_CODEGEN_TOOLS_DIR "${BOXPP_CODEGEN_TOOLS_DIR}" ABSOLUTE)
 set(BOXPP_CODEGEN_TOOLS_DIR "${BOXPP_CODEGEN_TOOLS_DIR}" CACHE INTERNAL "boxpp generators")
 
+# Extra dependencies of a model spec: a derived model (root `type:` naming its
+# parent model, see tools/boxpp_models.py) is regenerated when any model spec
+# changes, since an ancestor may live in any of them.
+function(_boxpp_model_extra_depends SPEC ALL_MODEL_SPECS OUT_VAR)
+    file(STRINGS "${SPEC}" _ROOT_TYPE REGEX "^type:[ \t]*[A-Za-z_]")
+    set(_DEPS "")
+    if(_ROOT_TYPE)
+        list(GET _ROOT_TYPE 0 _LINE)
+        string(REGEX REPLACE "^type:[ \t]*([A-Za-z0-9_]+).*$" "\\1" _TYPE "${_LINE}")
+        if(NOT _TYPE MATCHES "^(object|string_enum|integer_enum|external|service)$")
+            set(_DEPS ${ALL_MODEL_SPECS})
+        endif()
+    endif()
+    set(${OUT_VAR} ${_DEPS} PARENT_SCOPE)
+endfunction()
+
 function(boxpp_generate_protocol)
     cmake_parse_arguments(ARG "" "NAMESPACE;SPEC_DIR;GENERATED_DIR" "" ${ARGN})
     if(NOT ARG_NAMESPACE)
@@ -183,6 +199,8 @@ function(boxpp_generate_protocol)
             set(MODEL_OUTPUT_DIR "${MODELS_GENERATED_DIR}/${MODEL_REL_DIR}")
         endif()
 
+        _boxpp_model_extra_depends("${MODEL_SPEC}" "${MODEL_SPECS}" _MODEL_EXTRA_DEPENDS)
+
         list(APPEND MODEL_GENERATED_FILES
             ${MODEL_OUTPUT_DIR}/${MODEL_NAME}Validator.hpp
             ${MODEL_OUTPUT_DIR}/${MODEL_NAME}Validator.cpp
@@ -201,8 +219,10 @@ function(boxpp_generate_protocol)
                     --namespace=${NAMESPACE}
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
+                ${BOXPP_TOOLS_DIR}/boxpp_models.py
                 ${BOXPP_TYPE_DEPENDS}
                 ${MODEL_SPEC}
+                ${_MODEL_EXTRA_DEPENDS}
             COMMENT "[boxpp codegen] Generating validators for ${MODEL_NAME}"
         )
     endforeach()
@@ -511,6 +531,7 @@ print(';'.join(names))"
     foreach(MODEL_SPEC ${MODEL_PROTO_SPECS})
         get_filename_component(MODEL_NAME "${MODEL_SPEC}" NAME_WE)
         set(PROTO_FILE "${MODELS_GENERATED_DIR}/${MODEL_NAME}.proto")
+        _boxpp_model_extra_depends("${MODEL_SPEC}" "${MODEL_SPECS}" _PROTO_EXTRA_DEPENDS)
         list(APPEND PROTO_FILES ${PROTO_FILE})
 
         add_custom_command(
@@ -522,8 +543,10 @@ print(';'.join(names))"
                     --namespace ${NAMESPACE}
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/proto_code_generator.py
+                ${BOXPP_TOOLS_DIR}/boxpp_models.py
                 ${BOXPP_TYPE_DEPENDS}
                 ${MODEL_SPEC}
+                ${_PROTO_EXTRA_DEPENDS}
             COMMENT "[boxpp codegen] Generating protobuf for ${MODEL_NAME}"
         )
     endforeach()
@@ -532,6 +555,7 @@ print(';'.join(names))"
     foreach(MODEL_SPEC ${REQUEST_PROTO_SPECS})
         get_filename_component(MODEL_NAME "${MODEL_SPEC}" NAME_WE)
         set(PROTO_FILE "${MODELS_GENERATED_DIR}/requests/${MODEL_NAME}.proto")
+        _boxpp_model_extra_depends("${MODEL_SPEC}" "${MODEL_SPECS}" _PROTO_EXTRA_DEPENDS)
         list(APPEND PROTO_FILES ${PROTO_FILE})
 
         add_custom_command(
@@ -543,8 +567,10 @@ print(';'.join(names))"
                     --namespace ${NAMESPACE}
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/proto_code_generator.py
+                ${BOXPP_TOOLS_DIR}/boxpp_models.py
                 ${BOXPP_TYPE_DEPENDS}
                 ${MODEL_SPEC}
+                ${_PROTO_EXTRA_DEPENDS}
             COMMENT "[boxpp codegen] Generating protobuf for request ${MODEL_NAME}"
         )
     endforeach()

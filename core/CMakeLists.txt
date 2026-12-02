@@ -252,6 +252,7 @@ if(BOXPP_BUILD_TESTS)
                 -DOUTPUT_DIR=${BOXPP_TESTS_MODELS_GENERATED_DIR}
                 -P ${BOXPP_CMAKE_DIR}/GenerateValidators.cmake
         DEPENDS ${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
+                ${BOXPP_TOOLS_DIR}/boxpp_models.py
                 ${BOXPP_TESTS_MODEL_YAMLS}
                 ${BOXPP_TYPE_DEPENDS}
         COMMENT "[boxpp] Generating test model validators")
@@ -270,6 +271,7 @@ if(BOXPP_BUILD_TESTS)
                 -DPROTOC=${Protobuf_PROTOC_EXECUTABLE}
                 -P ${BOXPP_CMAKE_DIR}/GenerateProtos.cmake
         DEPENDS ${BOXPP_TOOLS_DIR}/proto_code_generator.py
+                ${BOXPP_TOOLS_DIR}/boxpp_models.py
                 ${BOXPP_TYPE_DEPENDS}
                 ${BOXPP_TESTS_MODEL_YAMLS}
         COMMENT "[boxpp] Generating test protobuf files")

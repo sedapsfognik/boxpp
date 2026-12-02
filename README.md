@@ -28,6 +28,7 @@
   - [Optional](#optional)
   - [Arrays](#arrays)
   - [Derived Types](#derived-types)
+  - [Derived Models](#derived-models)
 - [Readers & Writers](#readers--writers)
   - Readers
     - [NlohmannJsonReader](#nlohmannjsonreader)
@@ -912,6 +913,63 @@ cpp:
 See `examples/demo_service/protocol/spec/` for all of it in use: `NoteId`,
 `NoteText`, `uuid` (a header, a path parameter and a model field), `base64`,
 `timestamp`, `ms`.
+
+### Derived Models
+
+A model can derive from another model the same way: `type:` names the parent
+model. It inherits every field, may narrow inherited ones, and adds its own:
+
+```yaml
+# spec/models/NoteContent.yaml       # spec/models/Note.yaml
+name: NoteContent                    name: Note
+type: object                         type: NoteContent
+properties:                          properties:
+  text:                                id:
+    type: NoteText                       type: NoteId
+  pinned:                              public_id:
+    type: boolean                        type: uuid
+  remind_in:                           created_at:
+    type: optional<ms>                   type: timestamp
+
+# spec/models/requests/CreateNoteRequest.yaml
+name: CreateNoteRequest
+type: NoteContent                    # adds nothing — no properties needed
+```
+
+`Note` has `text`, `pinned`, `remind_in`, `id`, `public_id` and `created_at`, in
+that order (inherited fields first). Derivation means **is-a**, in one
+direction: every `Note` is a `NoteContent`, not every `NoteContent` is a `Note`.
+`CreateNoteRequest` and `Note` are siblings — both are `NoteContent`, neither is
+the other — which is why they share a parent instead of `Note` deriving from the
+request. Chains are fine (`Puppy: type: Dog`, `Dog: type: Animal`).
+
+**What an inherited field may change** — only narrowing, so every `Note` is a
+valid `CreateNoteRequest`:
+
+- tighten `minimum` / `maximum` / `minLength` / `maxLength`, add a `pattern`
+  (all patterns must match), keep a subset of inline `enum` values;
+- go from `optional<T>` to `T`, and from `nullable: true` to not nullable;
+- replace its type by a [derived type](#derived-types) of it (`u64` → `NoteId`,
+  `string` → `uuid`);
+- change `description` / `example`.
+
+Removing a field, widening anything, switching between array and non-array, or
+changing a nested model / enum type is a generator error.
+
+**Generated C++** — a derived model is a model like any other (its own class,
+validator, getters with the narrowed types). There is no C++ inheritance and no
+implicit conversion; the one way back to the parent is explicit and always
+succeeds:
+
+```cpp
+std::shared_ptr<NoteContent> content = NoteValidator::toNoteContent(*note);
+```
+
+**Wire** — JSON, SQL, JS/QML clients see all fields flat. Protobuf numbers stay
+stable under derivation: the root model's fields are numbered 1, 2, …, and each
+derivation level numbers its own fields from the next hundred (101…, 201…), so
+adding a field to a parent never renumbers its children. Pin a number with
+`protoNumber:` on any property.
 
 ---
 

@@ -1,0 +1,24 @@
+name: Animal
+type: object
+description: Model derivation fixture — the root of Animal ← Dog ← Puppy
+
+properties:
+  id:
+    type: u64
+    minimum: 1
+    description: Row id
+  name:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: Any name
+  legs:
+    type: optional<u8>
+    description: Number of legs, if known
+  nickname:
+    type: optional<string>
+    nullable: true
+    description: Optional, may be null
+  born_at:
+    type: optional<timestamp>
+    description: Birth time

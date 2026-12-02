@@ -52,6 +52,9 @@ Contract and code generation:
   (spec/types + boxpp's `uuid`, `base64`, `timestamp`, `ms`). Derived types may
   only narrow constraints, and generated strong types have **no conversions**
   to or from other types — keep it that way.
+- Derived models (`type: <ParentModel>`) are flattened by `tools/boxpp_models.py`
+  for every generator; they may only narrow what they inherit, and the only
+  conversion to the parent is the explicit `XxxValidator::toParent(model)`.
 
 Core library:
 
