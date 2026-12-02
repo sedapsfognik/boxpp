@@ -1,0 +1,53 @@
+name: HttpSettings
+type: object
+description: >
+  HTTP server settings. Present only for services that expose an HTTP API; omit
+  the whole section (http) from the aggregate to run a service with no HTTP
+  server. Authentication/authorization fields live here directly (flat), since
+  auth only applies to HTTP endpoints.
+
+properties:
+  service_port:
+    type: u16
+    description: HTTP service port number
+  threads_count:
+    type: u16
+    description: Number of HTTP worker threads
+  jwt_hs512key:
+    type: string
+    description: JWT HS512 signing key
+  jwt_ttl:
+    type: i64
+    description: JWT time-to-live in seconds
+  api_key:
+    type: string
+    description: API key for X-API-Key authorization
+  log_request:
+    type: optional<bool>
+    description: >
+      When true, log every incoming HTTP request (method, path, body) at info
+      level. Headers are never logged to avoid leaking auth tokens.
+  log_200:
+    type: optional<bool>
+    description: >
+      When true, log successful (2xx) HTTP responses at info level.
+  log_400:
+    type: optional<bool>
+    description: >
+      When true, log HTTP 400 Bad Request responses (validation failures) at
+      warn level.
+  log_401:
+    type: optional<bool>
+    description: >
+      When true, log HTTP 401 Unauthorized responses (auth failures) at warn
+      level.
+  log_404:
+    type: optional<bool>
+    description: >
+      When true, log HTTP 404 Not Found responses (no matching route) at warn
+      level.
+  log_500:
+    type: optional<bool>
+    description: >
+      When true, log HTTP 500 Internal Server Error responses (uncaught
+      exceptions) at error level.

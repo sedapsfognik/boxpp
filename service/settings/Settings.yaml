@@ -1,0 +1,30 @@
+name: Settings
+type: object
+description: >
+  Service settings aggregating all base-service subsystems. Optional sections
+  may be omitted from the configuration file to disable that subsystem: when a
+  section is absent the corresponding client/server is never created and its
+  accessor on BaseService throws if used (see isXxxEnabled()).
+
+properties:
+  base:
+    type: BaseSettings
+    description: Core service settings (required)
+  http:
+    type: optional<HttpSettings>
+    description: HTTP server settings (port, threads, nested auth) — omit to disable the HTTP server
+  redis:
+    type: optional<RedisSettings>
+    description: Redis connection settings — omit to disable Redis
+  db:
+    type: optional<DbSettings>
+    description: Database connection settings — omit to disable MySQL
+  rabbitmq:
+    type: optional<RmqSettings>
+    description: RabbitMQ connection settings — omit to disable RabbitMQ
+  websocket:
+    type: optional<WsSettings>
+    description: WebSocket server settings — omit to disable the WS server
+  tgbot:
+    type: optional<TgBotSettings>
+    description: Telegram bot settings — omit to disable the bot

@@ -1,0 +1,9 @@
+name: EchoResponse
+type: object
+description: Demo response payload — echoes the request text back
+
+properties:
+  text:
+    type: string
+    description: Echoed text
+    example: "hello"

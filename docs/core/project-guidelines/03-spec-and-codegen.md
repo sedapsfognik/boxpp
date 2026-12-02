@@ -1,0 +1,125 @@
+# Spec Language And Codegen
+
+The YAML spec is the public contract of the codegen tool. Consumers write specs;
+the generators emit code. Treat the spec dialect and the generated code shape as
+API — change them deliberately.
+
+## Spec Kinds
+
+Every spec declares a root-level `type:`. `model_validator_code_generator.py`
+fails fast if it is missing (`_get_schema_type` / `_generate_from_file`).
+
+| `type:` | Meaning | Primary generator |
+| --- | --- | --- |
+| `object` | a model with `properties` | `model_validator_code_generator.py` → model + validator |
+| `string_enum` / `integer_enum` | an enum | `enum_code_generator.py` (also handled inline by the model generator) |
+| `external` | a non-generated C++ type wrapper | `external_type_code_generator.py` (registry only, nothing emitted) |
+| `service` | HTTP service definition | `service_code_generator.py`, `service_headers_code_generator.py`, `*_client_code_generator.py` |
+| `uuid` (and other scalar header types) | header model | referenced from service specs |
+
+## Model Specs
+
+Authoritative example: root `README.md` "Model Spec". Fields live under
+`properties:` and are **required by default** (`FieldConstraint.is_required = True`
+in `tools/model_validator_code_generator.py`).
+
+Supported property types (`_is_custom_type` / `_parse_yaml_property`):
+
+- Integers: `i8 i16 i32 i64 u8 u16 u32 u64` — validated against the type's natural
+  bounds, plus optional `minimum` / `maximum`.
+- Floats: `f32 f64`.
+- `string` — with optional `pattern`, `minLength`, `maxLength`.
+- `bool`.
+- `json` — opaque JSON blob.
+- References: a `PascalCase` name resolves to another model (nested object) or an
+  enum (`_resolve_field_refs`).
+- Wrappers: `optional<T>` (field may be absent) and `array<T>`, composable as
+  `optional<array<T>>`.
+- `nullable: true` — field may be JSON `null` (distinct from `optional`, which is
+  about absence).
+- External types (e.g. `ms`) resolve through the external-type registry.
+
+Generated per object spec (`_generate_from_file`):
+
+- `<Type>.hpp` — immutable model: `const` getters only, private constructor,
+  `friend` validator, all-`const` members (root `README.md` "Generated Model").
+- `<Type>Validator.hpp` — header-only validator with `create(...)` overloads and
+  `write<T>(...)`.
+- `<Type>Validator.cpp` — intentionally empty ("all validator logic is
+  header-only") — kept for CMake source-list compatibility.
+
+The validator is the **only** way to construct a model, so any model instance is
+valid by construction. `create()` returns `CreateResult<Model>` (model + optional
+error); `write<T>()` returns `WriteResult<T>`.
+
+## Enum Specs
+
+`tools/enum_code_generator.py` (docstring lists the full grammar):
+
+- `type: string_enum` (values are names) or `integer_enum` (values are
+  `Name: <int>`); bare list items in a `string_enum` auto-index.
+- Optional sections: `groups` (inline `bool isX()` helpers), `set_groups`
+  (`get_x()` → `const std::set<underlying>&`), `pot_type` (a `get_pot_type_str()`
+  switch), `string_aliases` (extra `from_string()` entries / `to_string`
+  overrides).
+- Emits `<Enum>.hpp` with `to_string`, `fromString<T>`, `fromInt<T>`.
+
+## External Types
+
+`type: external` specs describe a C++ type that already exists (not generated).
+Fields (`external_type_code_generator.py`, `ExternalTypeInfo`):
+
+- `transport_type` — a boxpp primitive used on the wire (must be in
+  `VALID_TRANSPORT_TYPES`);
+- `cpp.gen_type` — the C++ type (e.g. `std::chrono::milliseconds`);
+- `cpp.wrap` / `cpp.unwrap` — expressions converting transport ↔ gen_type; each
+  **must contain the `{value}` placeholder** (validated);
+- `cpp.include` — the header to include.
+
+The model generator auto-discovers external specs by walking **up to 3 parent
+directories** from the schema file and scanning for `type: external` (see
+`main()` in `model_validator_code_generator.py`). Location is by content, not by a
+fixed folder. Example: `core/tests/spec/external/Milliseconds.yaml`.
+
+## Service Specs
+
+`service_code_generator.py` accepts **three** input shapes (`_collect_operations`):
+
+1. Minimal boxpp format: an explicit `operations:` list.
+2. Compact `method/path` keys: `get/health`, `post/balance`,
+   `post/private/balance` (method ∈ get/post/put/delete/patch).
+3. Swagger 2.0 `paths:` with per-method operations.
+
+Per operation it detects body model, headers, `multipart/form-data`, `query`, and
+`path` parameter models. Companion generators:
+`service_headers_code_generator.py` builds validators for `header:` parameters;
+`cpp_client_code_generator.py` builds a header-only `<Service>Client.hpp` with one
+typed method per endpoint that reuses the same validators for
+serialize/deserialize and takes an injected `IHttpTransport`. See root `README.md`
+"Service Design" for the endpoint grammar (authorization `jwt` / `api_key`, path +
+query validated together via `UrlParamsReader`).
+
+## Regeneration Rules
+
+- Generated code is **not committed**: `.gitignore` ignores `**/generated/`,
+  `*.pb.cc`, `*.pb.h`, `*.proto`. Everything under a `generated/` tree is a build
+  product.
+- CMake regenerates on build. For tests, `add_custom_command`s call the Python
+  tools whenever a `core/tests/spec/*.yaml` or the tool itself changes (`DEPENDS` in
+  `core/CMakeLists.txt`).
+- `cmake/GenerateValidators.cmake` and `cmake/GenerateProtos.cmake` glob a spec
+  dir and `FATAL_ERROR` on the first generator failure — a broken spec breaks the
+  build, by design.
+- The proto path is two-step: YAML → `.proto` → `protoc --cpp_out`. Test protos
+  use `--package boxpp.testproto --syntax proto2`.
+- Generators run `clang-format` on their output when available
+  (`_run_clang_format`), silently skipping if clang-format is absent.
+
+## Changing A Generator
+
+1. Update the generator in `tools/`.
+2. Add or extend a fixture under `core/tests/spec/` (models/enums/external/…).
+3. Regenerate and build `boxpp_core_tests`; confirm the emitted code compiles.
+4. Add/adjust a test that exercises the new construct end to end.
+5. Update `05-consumer-integration.md` and root `README.md` if the spec dialect or
+   generated shape changed.

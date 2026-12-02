@@ -1,0 +1,26 @@
+name: DbSettings
+type: object
+description: Database connection settings
+
+properties:
+  host:
+    type: string
+    description: Database host address
+  user:
+    type: string
+    description: Database username
+  password:
+    type: string
+    description: Database password
+  database:
+    type: string
+    description: Database name
+  port:
+    type: u16
+    description: Database port number
+  debug_on:
+    type: boolean
+    description: Enable database debug logging
+  pool_size:
+    type: u32
+    description: Connection pool size

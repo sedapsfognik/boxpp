@@ -1,0 +1,38 @@
+name: RmqSettings
+type: object
+description: RabbitMQ connection settings
+
+properties:
+  host:
+    type: string
+    description: RabbitMQ server host
+  port:
+    type: u16
+    description: RabbitMQ server port
+  vhost:
+    type: string
+    description: RabbitMQ virtual host
+  username:
+    type: string
+    description: RabbitMQ username
+  password:
+    type: string
+    description: RabbitMQ password
+  tls:
+    type: bool
+    description: Use TLS/SSL connection
+  heartbeat:
+    type: u16
+    description: Heartbeat interval in seconds
+  exchange_type:
+    type: optional<string>
+    maxLength: 16
+    description: >
+      Type used when declaring the exchanges this service consumes from: direct,
+      topic, fanout or headers. Defaults to topic.
+
+      Deployment configuration rather than contract, because an exchange that
+      already exists decides its own type. AMQP rejects a redeclaration with a
+      different one and puts the channel into an error state, which silently
+      costs the service every queue and binding that followed, so a service
+      joining an established bus has to match what is already there.

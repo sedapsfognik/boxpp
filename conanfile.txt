@@ -1,0 +1,29 @@
+# boxpp Conan dependencies: core, service runtime, examples and tests
+# Uses no_asm option for OpenSSL to avoid aarch64 static linking relocation issues
+
+[requires]
+pistache/0.4.25
+openssl/3.6.0
+protobuf/3.21.12
+nlohmann_json/3.11.3
+spdlog/1.17.0
+sqlpp11/0.64
+libmysqlclient/8.1.0
+amqp-cpp/4.3.27
+libevent/2.1.12
+libcurl/8.6.0
+date/3.0.4
+rapidjson/cci.20230929
+gtest/1.14.0
+# Pinned to 1.82.0 — Beast (part of Boost) is used for the WS server
+boost/1.82.0
+
+[generators]
+CMakeDeps
+CMakeToolchain
+VirtualBuildEnv
+
+[options]
+*:shared=False
+pistache/*:shared=True
+openssl/*:no_asm=True

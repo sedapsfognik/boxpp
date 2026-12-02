@@ -1,0 +1,11 @@
+name: EchoRequest
+type: object
+description: Demo request payload — carries a single text field to echo back
+
+properties:
+  text:
+    type: string
+    minLength: 1
+    maxLength: 4096
+    description: Text to echo back
+    example: "hello"

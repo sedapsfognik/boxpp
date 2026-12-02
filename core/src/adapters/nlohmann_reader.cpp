@@ -1,0 +1,756 @@
+#include <limits>
+
+#include <boxpp/adapters/adapter_registry.hpp>
+#include <boxpp/adapters/nlohmann/nlohmann_reader.hpp>
+
+namespace boxpp
+{
+
+namespace
+{
+
+#ifdef BOXPP_USE_NLOHMANNJSON_ADAPTER
+// Auto-register nlohmann JSON reader for application/json MIME type
+struct NlohmannReaderRegistrar
+{
+  NlohmannReaderRegistrar()
+  {
+    AdapterRegistry::instance().registerStringReader("application/json",
+                                                     [](const std::string& data)
+                                                     {
+                                                       return std::make_unique<NlohmannJsonReader>(data);
+                                                     });
+  }
+};
+static NlohmannReaderRegistrar nlohmannReaderRegistrar;
+#endif
+
+template<typename T>
+std::optional<std::string> narrowSigned(int64_t raw, std::optional<T>& out)
+{
+  if (raw < static_cast<int64_t>(std::numeric_limits<T>::min()) || raw > static_cast<int64_t>(std::numeric_limits<T>::max()))
+  {
+    return "Value out of range for target type";
+  }
+  out = static_cast<T>(raw);
+  return std::nullopt;
+}
+
+template<typename T>
+std::optional<std::string> narrowUnsigned(uint64_t raw, std::optional<T>& out)
+{
+  if (raw > static_cast<uint64_t>(std::numeric_limits<T>::max()))
+  {
+    return "Value out of range for target type";
+  }
+  out = static_cast<T>(raw);
+  return std::nullopt;
+}
+
+} // namespace
+
+std::string_view NlohmannJsonReader::getMimeType() const
+{
+  return "application/json";
+}
+
+NlohmannJsonReader::NlohmannJsonReader(const nlohmann::json& json) : json_(json), parsed_{ true }, parseOk_{ true }, parseError_{}, raw_{}
+{
+}
+
+NlohmannJsonReader::NlohmannJsonReader(const std::string& jsonText) : json_(), parsed_{ false }, parseOk_{ true }, parseError_{}, raw_(jsonText)
+{
+}
+
+std::optional<std::string> NlohmannJsonReader::hasField(std::string_view fieldName) const noexcept
+{
+  if (!parsed_)
+  {
+    // Use non-throwing parse so callers don't need to manage exceptions.
+    json_ = nlohmann::json::parse(raw_,
+                                  nullptr,
+                                  /*allow_exceptions=*/false,
+                                  /*ignore_comments=*/true);
+
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  if (!json_.contains(std::string(fieldName)))
+  {
+    return "Field '" + std::string(fieldName) + "' not found";
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> NlohmannJsonReader::isNullField(std::string_view fieldName) const noexcept
+{
+  if (!parsed_)
+  {
+    // Use non-throwing parse so callers don't need to manage exceptions.
+    json_ = nlohmann::json::parse(raw_,
+                                  nullptr,
+                                  /*allow_exceptions=*/false,
+                                  /*ignore_comments=*/true);
+
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  if (auto err = hasField(fieldName))
+  {
+    return err;
+  }
+  const auto& field = json_[std::string(fieldName)];
+  if (!field.is_null())
+  {
+    return "Field '" + std::string(fieldName) + "' is not null";
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> NlohmannJsonReader::getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept
+{
+  std::optional<int64_t> raw;
+  if (auto err = getInt64Field(fieldName, raw))
+  {
+    return err;
+  }
+  if (!raw.has_value())
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  return narrowSigned(*raw, value);
+}
+
+std::optional<std::string> NlohmannJsonReader::getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept
+{
+  std::optional<int64_t> raw;
+  if (auto err = getInt64Field(fieldName, raw))
+  {
+    return err;
+  }
+  if (!raw.has_value())
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  return narrowSigned(*raw, value);
+}
+
+std::optional<std::string> NlohmannJsonReader::getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept
+{
+  std::optional<int64_t> raw;
+  if (auto err = getInt64Field(fieldName, raw))
+  {
+    return err;
+  }
+  if (!raw.has_value())
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  return narrowSigned(*raw, value);
+}
+
+std::optional<std::string> NlohmannJsonReader::getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  // Field missing: set nullopt, return no error
+  if (!json_.contains(std::string(fieldName)))
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  const auto& field = json_[std::string(fieldName)];
+  if (field.is_number_integer())
+  {
+    value = json_.value(std::string(fieldName), int64_t{});
+    return std::nullopt;
+  }
+  if (field.is_number_unsigned())
+  {
+    auto raw = json_.value(std::string(fieldName), uint64_t{});
+    if (raw > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
+    {
+      return "Field '" + std::string(fieldName) + "' value too large for int64";
+    }
+    value = static_cast<int64_t>(raw);
+    return std::nullopt;
+  }
+  return "Field '" + std::string(fieldName) + "' is not an integer";
+}
+
+std::optional<std::string> NlohmannJsonReader::getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
+{
+  std::optional<uint64_t> raw;
+  if (auto err = getUInt64Field(fieldName, raw))
+  {
+    return err;
+  }
+  if (!raw.has_value())
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  return narrowUnsigned(*raw, value);
+}
+
+std::optional<std::string> NlohmannJsonReader::getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
+{
+  std::optional<uint64_t> raw;
+  if (auto err = getUInt64Field(fieldName, raw))
+  {
+    return err;
+  }
+  if (!raw.has_value())
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  return narrowUnsigned(*raw, value);
+}
+
+std::optional<std::string> NlohmannJsonReader::getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
+{
+  std::optional<uint64_t> raw;
+  if (auto err = getUInt64Field(fieldName, raw))
+  {
+    return err;
+  }
+  if (!raw.has_value())
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  return narrowUnsigned(*raw, value);
+}
+
+std::optional<std::string> NlohmannJsonReader::getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  // Field missing: set nullopt, return no error
+  if (!json_.contains(std::string(fieldName)))
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  const auto& field = json_[std::string(fieldName)];
+  if (field.is_number_unsigned())
+  {
+    value = json_.value(std::string(fieldName), uint64_t{});
+    return std::nullopt;
+  }
+  if (field.is_number_integer())
+  {
+    auto raw = json_.value(std::string(fieldName), int64_t{});
+    if (raw < 0)
+    {
+      return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
+    }
+    value = static_cast<uint64_t>(raw);
+    return std::nullopt;
+  }
+  return "Field '" + std::string(fieldName) + "' is not an unsigned integer";
+}
+
+std::optional<std::string> NlohmannJsonReader::isStringField(std::string_view fieldName) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  if (auto err = hasField(fieldName))
+  {
+    return err;
+  }
+  if (!json_[std::string(fieldName)].is_string())
+  {
+    return "Field '" + std::string(fieldName) + "' is not a string";
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> NlohmannJsonReader::getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  // Field missing: set nullopt, return no error
+  if (!json_.contains(std::string(fieldName)))
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  const auto& field = json_[std::string(fieldName)];
+  if (!field.is_string())
+  {
+    return "Field '" + std::string(fieldName) + "' is not a string";
+  }
+  value = json_.value(std::string(fieldName), std::string{});
+  return std::nullopt;
+}
+
+std::optional<std::string> NlohmannJsonReader::isBoolField(std::string_view fieldName) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  if (auto err = hasField(fieldName))
+  {
+    return err;
+  }
+  if (!json_[std::string(fieldName)].is_boolean())
+  {
+    return "Field '" + std::string(fieldName) + "' is not a boolean";
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> NlohmannJsonReader::getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  // Field missing: set nullopt, return no error
+  if (!json_.contains(std::string(fieldName)))
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  const auto& field = json_[std::string(fieldName)];
+  if (!field.is_boolean())
+  {
+    return "Field '" + std::string(fieldName) + "' is not a boolean";
+  }
+  value = json_.value(std::string(fieldName), bool{});
+  return std::nullopt;
+}
+
+std::optional<std::string> NlohmannJsonReader::getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  // Field missing: set nullopt, return no error
+  if (!json_.contains(std::string(fieldName)))
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  const auto& field = json_[std::string(fieldName)];
+  if (!field.is_number())
+  {
+    return "Field '" + std::string(fieldName) + "' is not a number";
+  }
+  if (field.is_number_float())
+  {
+    value = json_.value(std::string(fieldName), double{});
+    return std::nullopt;
+  }
+  if (field.is_number_integer())
+  {
+    value = static_cast<double>(json_.value(std::string(fieldName), int64_t{}));
+    return std::nullopt;
+  }
+  if (field.is_number_unsigned())
+  {
+    value = static_cast<double>(json_.value(std::string(fieldName), uint64_t{}));
+    return std::nullopt;
+  }
+  return "Field '" + std::string(fieldName) + "' failed to extract numeric value";
+}
+
+std::optional<std::string> NlohmannJsonReader::getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept
+{
+  std::optional<double> tmp;
+  if (auto err = getF64Field(fieldName, tmp))
+  {
+    return err;
+  }
+  if (!tmp.has_value())
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  if (*tmp < -static_cast<double>(std::numeric_limits<float>::max()) || *tmp > static_cast<double>(std::numeric_limits<float>::max()))
+  {
+    return "Field '" + std::string(fieldName) + "' value out of range for float";
+  }
+  value = static_cast<float>(*tmp);
+  return std::nullopt;
+}
+
+std::optional<std::string> NlohmannJsonReader::isArrayField(std::string_view fieldName) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  if (auto err = hasField(fieldName))
+  {
+    return err;
+  }
+  if (!json_[std::string(fieldName)].is_array())
+  {
+    return "Field '" + std::string(fieldName) + "' is not an array";
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> NlohmannJsonReader::isNestedObjectField(std::string_view fieldName) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  if (auto err = hasField(fieldName))
+  {
+    return err;
+  }
+  if (!json_[std::string(fieldName)].is_object())
+  {
+    return "Field '" + std::string(fieldName) + "' is not an object";
+  }
+  return std::nullopt;
+}
+std::optional<std::string> NlohmannJsonReader::getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  if (auto err = hasField(fieldName))
+  {
+    return err;
+  }
+  const auto& field = json_[std::string(fieldName)];
+  if (!field.is_array())
+  {
+    return "Field '" + std::string(fieldName) + "' is not an array";
+  }
+  size = field.size();
+  return std::nullopt;
+}
+
+std::unique_ptr<IDataReader> NlohmannJsonReader::getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return nullptr;
+  }
+  auto it = json_.find(std::string(fieldName));
+  if (it == json_.end() || !it->is_array())
+  {
+    return nullptr;
+  }
+  if (index >= it->size())
+  {
+    return nullptr;
+  }
+
+  const nlohmann::json& elem = (*it)[index];
+
+  // For object or array elements, return a reader over the element itself so
+  // object and nested validations see the natural JSON structure. For scalar
+  // elements, wrap them under a fixed pseudo-field name so scalar field
+  // validators (which expect a named field) can continue to work via
+  // detail::kArrayElementFieldName.
+  if (elem.is_object() || elem.is_array())
+  {
+    return std::make_unique<NlohmannJsonReader>(elem);
+  }
+
+  nlohmann::json wrapper = nlohmann::json::object();
+  wrapper["value"]       = elem;
+  return std::make_unique<NlohmannJsonReader>(wrapper);
+}
+
+std::unique_ptr<IDataReader> NlohmannJsonReader::getNestedObjectField(std::string_view fieldName) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return nullptr;
+  }
+  auto it = json_.find(std::string(fieldName));
+  if (it == json_.end() || !it->is_object())
+  {
+    return nullptr;
+  }
+  return std::make_unique<NlohmannJsonReader>(*it);
+}
+
+std::optional<std::string> NlohmannJsonReader::getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+{
+  if (!parsed_)
+  {
+    json_ = nlohmann::json::parse(raw_, nullptr, false, true);
+    if (json_.is_discarded())
+    {
+      parseOk_    = false;
+      parseError_ = "Invalid JSON payload: " + raw_;
+      json_       = nlohmann::json::object();
+    }
+    else
+    {
+      parseOk_ = true;
+      parseError_.clear();
+    }
+    parsed_ = true;
+  }
+  if (!parseOk_)
+  {
+    return parseError_;
+  }
+  if (!json_.contains(std::string(fieldName)))
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  // For string nodes the content IS the JSON payload (the user supplied a
+  // serialized JSON string). For all other node types (array, object, number,
+  // bool) dump() the node itself to produce the JSON text.
+  const auto& node = json_[std::string(fieldName)];
+  if (node.is_string())
+  {
+    value = node.get<std::string>();
+  }
+  else
+  {
+    value = node.dump();
+  }
+  return std::nullopt;
+}
+
+} // namespace boxpp

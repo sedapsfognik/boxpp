@@ -1,0 +1,65 @@
+name: GameType
+type: integer_enum
+description: Game type identifier
+values:
+  - Invalid: 0
+  - NlhCash: 1
+  - PloCash: 2
+  - NlhSng: 3
+  - PloSng: 4
+  - NlhMtt: 5
+  - PloMtt: 6
+  - NlhSpin: 7
+  - PloSpin: 8
+  - NlhSpinHeadsUp: 9
+  - PloSpinHeadsUp: 10
+  - NlhMttKnockout: 11
+  - PloMttKnockout: 12
+groups:
+  isCashGameType:
+    - NlhCash
+    - PloCash
+  isMttGameType:
+    - NlhMtt
+    - PloMtt
+    - NlhMttKnockout
+    - PloMttKnockout
+  isSngGameType:
+    - NlhSng
+    - PloSng
+  isSpinGameType:
+    - NlhSpin
+    - PloSpin
+    - NlhSpinHeadsUp
+    - PloSpinHeadsUp
+  isTournamentGameType:
+    - NlhSng
+    - PloSng
+    - NlhMtt
+    - PloMtt
+    - NlhSpin
+    - PloSpin
+    - NlhSpinHeadsUp
+    - PloSpinHeadsUp
+    - NlhMttKnockout
+    - PloMttKnockout
+  isHeadsUpGameType:
+    - NlhSpinHeadsUp
+    - PloSpinHeadsUp
+  isKnockoutGameType:
+    - NlhMttKnockout
+    - PloMttKnockout
+  isPloGameType:
+    - PloCash
+    - PloSng
+    - PloMtt
+    - PloSpin
+    - PloSpinHeadsUp
+    - PloMttKnockout
+  isSingleTableTournamentGameType:
+    - NlhSng
+    - PloSng
+    - NlhSpin
+    - PloSpin
+    - NlhSpinHeadsUp
+    - PloSpinHeadsUp

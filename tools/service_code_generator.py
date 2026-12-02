@@ -1,0 +1,1530 @@
+#!/usr/bin/env python3
+"""Service code generator for boxpp.
+
+Generates C++ service interface headers from Swagger-like service specs.
+Supports both minimal boxpp-specific format and full Swagger 2.0 specs.
+"""
+
+__version__ = "1.0"
+
+import sys
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+import re
+
+import yaml
+
+
+def _load_service_spec(path: Path) -> Dict:
+    """Load and parse service specification from YAML file."""
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Service specification must be a mapping at the top level")
+    return data
+
+
+def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
+    """Extract operations from service spec.
+    
+    Supports three formats:
+    1. Minimal boxpp format with explicit operations list
+    2. Compact method/path format: "get/health", "post/balance"
+    3. Swagger 2.0 format with paths/methods
+    """
+    operations: List[Dict[str, str]] = []
+    
+    # Try minimal boxpp format first
+    if "operations" in spec and isinstance(spec["operations"], list):
+        for op in spec["operations"]:
+            if isinstance(op, dict) and "name" in op:
+                operations.append(op)
+        return operations
+    
+    # Try compact HTTP format: "http/get/health", "http/post/balance"
+    for key, op in spec.items():
+        if not isinstance(key, str) or "/" not in key:
+            continue
+        parts = key.split("/", 2)
+        if len(parts) != 3 or parts[0].lower() != "http":
+            continue
+        method, path = parts[1], parts[2]
+        method = method.lower()
+        if method not in {"get", "post", "put", "delete", "patch"}:
+            continue
+        if not isinstance(op, dict):
+            continue
+        
+        # Ensure path starts with /
+        if not path.startswith("/"):
+            path = "/" + path
+        
+        op_id = op.get("operationId")
+        if not op_id:
+            # Synthesize operation ID from method + path
+            safe_path = path.strip("/").replace("/", "_").replace("{", "_").replace("}", "")
+            op_id = f"{method}_{safe_path or 'root'}"
+        
+        # Detect body model, headers, multipart, and query from parameters
+        body_model = None
+        has_headers = False
+        multipart_model = None
+        query_model = None
+        params = op.get("parameters") or []
+        body_consumes = None  # Track the content type for body
+        path_model = None  # Track URL path parameters model
+        if isinstance(params, list):
+            for p in params:
+                if not isinstance(p, dict):
+                    continue
+                
+                # Check for header parameters - simple format "- header: HeaderName" or verbose format
+                if "header" in p:
+                    has_headers = True
+                
+                # boxpp shorthand: "- path: ModelName" for URL path parameters
+                elif "path" in p and isinstance(p["path"], str):
+                    candidate = p["path"].strip()
+                    if candidate and "<" not in candidate and ">" not in candidate:
+                        path_model = candidate
+                
+                # boxpp shorthand: "- body: ModelName"
+                elif "body" in p and isinstance(p["body"], str):
+                    candidate = p["body"].strip()
+                    if candidate and "<" not in candidate and ">" not in candidate:
+                        body_model = candidate
+                
+                # boxpp shorthand: "- application/x-protobuf: ModelName"
+                elif "application/x-protobuf" in p and isinstance(p["application/x-protobuf"], str):
+                    candidate = p["application/x-protobuf"].strip()
+                    if candidate and "<" not in candidate and ">" not in candidate:
+                        body_model = candidate
+                        body_consumes = "application/x-protobuf"
+                
+                # boxpp shorthand: "- application/json: ModelName"
+                elif "application/json" in p and isinstance(p["application/json"], str):
+                    candidate = p["application/json"].strip()
+                    if candidate and "<" not in candidate and ">" not in candidate:
+                        body_model = candidate
+                        body_consumes = "application/json"
+                
+                # boxpp shorthand: "- multipart/form-data: ModelName" or "- multipart/form-data: {type: ModelName}"
+                elif "multipart/form-data" in p:
+                    mp_spec = p["multipart/form-data"]
+                    if isinstance(mp_spec, str):
+                        multipart_model = mp_spec.strip()
+                    elif isinstance(mp_spec, dict) and "type" in mp_spec:
+                        multipart_model = mp_spec["type"]
+                
+                # boxpp shorthand: "- query: ModelName"
+                elif "query" in p and isinstance(p["query"], str):
+                    candidate = p["query"].strip()
+                    if candidate and "<" not in candidate and ">" not in candidate:
+                        query_model = candidate
+                
+                # Swagger 2.0 body parameter
+                elif p.get("in") == "body":
+                    schema = p.get("schema")
+                    if isinstance(schema, dict):
+                        ref = schema.get("$ref")
+                        if isinstance(ref, str) and ref.startswith("#/definitions/"):
+                            body_model = ref.rsplit("/", 1)[-1]
+        
+        # Determine operation kind
+        if has_headers and query_model and not body_model and not multipart_model:
+            kind = "headers_with_query"
+        elif has_headers and path_model:
+            kind = "headers_with_path"
+        elif path_model:
+            kind = "path_only"
+        elif query_model and not body_model and not multipart_model:
+            kind = "query_only"
+        elif has_headers and multipart_model and query_model:
+            kind = "headers_with_multipart_and_query"
+        elif has_headers and body_model and multipart_model:
+            kind = "model_with_headers_and_multipart"
+        elif has_headers and multipart_model:
+            kind = "headers_with_multipart"
+        elif has_headers and body_model:
+            kind = "model_with_headers"
+        elif body_model:
+            kind = "model"
+        elif has_headers:
+            kind = "headers_only"
+        else:
+            kind = "simple"
+        
+        operation = {
+            "name": op_id,
+            "kind": kind,
+            "method": method,
+            "path": path,
+        }
+        if body_model:
+            operation["bodyModel"] = body_model
+        if has_headers:
+            operation["headersModel"] = f"{op_id.replace('handle', '')}Headers"
+        if multipart_model:
+            operation["multipartModel"] = multipart_model
+        if query_model:
+            operation["queryModel"] = query_model
+        if path_model:
+            operation["pathModel"] = path_model
+        
+        # Check for authorization requirement
+        auth_spec = op.get("authorization")
+        if auth_spec and isinstance(auth_spec, dict):
+            auth_type = auth_spec.get("type")
+            if auth_type:
+                operation["authType"] = auth_type
+        
+        # Parse response model from responses.200
+        # Supports both old format (type: Model) and new format (application/json: Model)
+        responses = op.get("responses", {})
+        if isinstance(responses, dict):
+            success_response = responses.get("200", {})
+            if isinstance(success_response, dict):
+                # Try new format first: responses.200.<mime>: Model
+                for key, value in success_response.items():
+                    if key.startswith("application/") and isinstance(value, str):
+                        operation["responseModel"] = value
+                        operation["produces"] = key
+                        break
+                else:
+                    # Fall back to old format: responses.200.type: Model
+                    response_type = success_response.get("type")
+                    if not response_type:
+                        # Support schema.$ref format: responses.200.schema.$ref: Model
+                        schema = success_response.get("schema")
+                        if isinstance(schema, dict):
+                            response_type = schema.get("$ref")
+                    if response_type:
+                        operation["responseModel"] = response_type
+        
+        # Parse produces to determine response content type (legacy support)
+        if "produces" not in operation:
+            produces_list = op.get("produces")
+            if produces_list and isinstance(produces_list, list) and len(produces_list) > 0:
+                operation["produces"] = produces_list[0]  # Take first produces type
+        
+        # Parse consumes to determine request content type
+        consumes_list = op.get("consumes")
+        if consumes_list and isinstance(consumes_list, list) and len(consumes_list) > 0:
+            operation["consumes"] = consumes_list[0]  # Take first consumes type
+        elif body_consumes:
+            operation["consumes"] = body_consumes  # Use content type from parameter format
+        
+        operations.append(operation)
+    
+    # If we found operations in compact format, return them
+    if operations:
+        return operations
+    
+    # Fall back to Swagger paths format
+    paths = spec.get("paths", {})
+    if not isinstance(paths, dict):
+        return operations
+    
+    for path, methods in paths.items():
+        if not isinstance(methods, dict):
+            continue
+        for method, op in methods.items():
+            if method.lower() not in {"get", "post", "put", "delete", "patch"}:
+                continue
+            if not isinstance(op, dict):
+                continue
+            
+            op_id = op.get("operationId")
+            if not op_id:
+                # Synthesize operation ID from method + path
+                safe_path = path.strip("/").replace("/", "_").replace("{", "_").replace("}", "")
+                op_id = f"{method.lower()}_{safe_path or 'root'}"
+            
+            # Detect body model, headers, multipart, query, and path from parameters
+            body_model = None
+            has_headers = False
+            multipart_model = None
+            query_model = None
+            path_model = None
+            body_consumes = None  # Track the content type for body
+            params = op.get("parameters") or []
+            if isinstance(params, list):
+                for p in params:
+                    if not isinstance(p, dict):
+                        continue
+                    
+                    # Check for header parameters
+                    if "header" in p:
+                        has_headers = True
+                    
+                    # boxpp shorthand: "- path: ModelName" for URL path parameters
+                    elif "path" in p and isinstance(p["path"], str):
+                        candidate = p["path"].strip()
+                        if candidate and "<" not in candidate and ">" not in candidate:
+                            path_model = candidate
+                    
+                    # boxpp shorthand: "- body: ModelName"
+                    elif "body" in p and isinstance(p["body"], str):
+                        candidate = p["body"].strip()
+                        if candidate and "<" not in candidate and ">" not in candidate:
+                            body_model = candidate
+                    
+                    # boxpp shorthand: "- application/x-protobuf: ModelName"
+                    elif "application/x-protobuf" in p and isinstance(p["application/x-protobuf"], str):
+                        candidate = p["application/x-protobuf"].strip()
+                        if candidate and "<" not in candidate and ">" not in candidate:
+                            body_model = candidate
+                            body_consumes = "application/x-protobuf"
+                    
+                    # boxpp shorthand: "- application/json: ModelName"
+                    elif "application/json" in p and isinstance(p["application/json"], str):
+                        candidate = p["application/json"].strip()
+                        if candidate and "<" not in candidate and ">" not in candidate:
+                            body_model = candidate
+                            body_consumes = "application/json"
+                    
+                    # boxpp shorthand: "- multipart/form-data: ModelName" or "- multipart/form-data: {type: ModelName}"
+                    elif "multipart/form-data" in p:
+                        mp_spec = p["multipart/form-data"]
+                        if isinstance(mp_spec, str):
+                            multipart_model = mp_spec.strip()
+                        elif isinstance(mp_spec, dict) and "type" in mp_spec:
+                            multipart_model = mp_spec["type"]
+                    
+                    # boxpp shorthand: "- query: ModelName"
+                    elif "query" in p and isinstance(p["query"], str):
+                        candidate = p["query"].strip()
+                        if candidate and "<" not in candidate and ">" not in candidate:
+                            query_model = candidate
+                    
+                    # Swagger 2.0 body parameter
+                    elif p.get("in") == "body":
+                        schema = p.get("schema")
+                        if isinstance(schema, dict):
+                            ref = schema.get("$ref")
+                            if isinstance(ref, str) and ref.startswith("#/definitions/"):
+                                body_model = ref.rsplit("/", 1)[-1]
+            
+            # Determine operation kind
+            if has_headers and path_model:
+                kind = "headers_with_path"
+            elif path_model:
+                kind = "path_only"
+            elif has_headers and multipart_model and query_model:
+                kind = "headers_with_multipart_and_query"
+            elif has_headers and body_model and multipart_model:
+                kind = "model_with_headers_and_multipart"
+            elif has_headers and multipart_model:
+                kind = "headers_with_multipart"
+            elif has_headers and body_model:
+                kind = "model_with_headers"
+            elif body_model:
+                kind = "model"
+            elif has_headers:
+                kind = "headers_only"
+            else:
+                kind = "simple"
+            
+            operation = {
+                "name": op_id,
+                "kind": kind,
+                "method": method.lower(),
+                "path": path,
+            }
+            if body_model:
+                operation["bodyModel"] = body_model
+            if has_headers:
+                operation["headersModel"] = f"{op_id.replace('handle', '')}Headers"
+            if multipart_model:
+                operation["multipartModel"] = multipart_model
+            if query_model:
+                operation["queryModel"] = query_model
+            if path_model:
+                operation["pathModel"] = path_model
+            
+            # Check for authorization requirement
+            auth_spec = op.get("authorization")
+            if auth_spec and isinstance(auth_spec, dict):
+                auth_type = auth_spec.get("type")
+                if auth_type:
+                    operation["authType"] = auth_type
+            
+            # Parse response model from responses.200
+            # Supports both old format (type: Model) and new format (application/json: Model)
+            responses = op.get("responses", {})
+            if isinstance(responses, dict):
+                success_response = responses.get("200", {})
+                if isinstance(success_response, dict):
+                    # Try new format first: responses.200.<mime>: Model
+                    for key, value in success_response.items():
+                        if key.startswith("application/") and isinstance(value, str):
+                            operation["responseModel"] = value
+                            operation["produces"] = key
+                            break
+                    else:
+                        # Fall back to old format: responses.200.type: Model
+                        response_type = success_response.get("type")
+                        if not response_type:
+                            # Support schema.$ref format: responses.200.schema.$ref: Model
+                            schema = success_response.get("schema")
+                            if isinstance(schema, dict):
+                                response_type = schema.get("$ref")
+                        if response_type:
+                            operation["responseModel"] = response_type
+            
+            # Parse produces to determine response content type (legacy support)
+            if "produces" not in operation:
+                produces_list = op.get("produces")
+                if produces_list and isinstance(produces_list, list) and len(produces_list) > 0:
+                    operation["produces"] = produces_list[0]
+            
+            # Parse consumes to determine request content type
+            consumes_list = op.get("consumes")
+            if consumes_list and isinstance(consumes_list, list) and len(consumes_list) > 0:
+                operation["consumes"] = consumes_list[0]
+            elif body_consumes:
+                operation["consumes"] = body_consumes
+            
+            operations.append(operation)
+    
+    return operations
+
+
+def _collect_ws_operations(spec: Dict) -> List[Dict]:
+    """Extract WS operations from spec (ws/path entries)."""
+    ops = []
+    for key, op in spec.items():
+        if not isinstance(key, str) or not key.startswith("ws/"):
+            continue
+        if not isinstance(op, dict):
+            continue
+        path = key[3:]  # strip "ws/"
+        op_id = op.get("operationId", f"handleWs_{path.replace('.', '_').replace('/', '_')}")
+        body_model = None
+        response_model = None
+        params = op.get("parameters") or []
+        for p in params:
+            if not isinstance(p, dict):
+                continue
+            for mime, model in p.items():
+                if mime.startswith("application/") and isinstance(model, str):
+                    body_model = model
+                    break
+        response = op.get("response") or op.get("responses") or {}
+        if isinstance(response, dict):
+            for mime, model in response.items():
+                if mime.startswith("application/") and isinstance(model, str):
+                    response_model = model
+                    break
+        ops.append({"name": op_id, "path": "/" + path, "bodyModel": body_model, "responseModel": response_model})
+    return ops
+
+
+def _collect_rmq_operations(spec: Dict) -> List[Dict]:
+    """Extract RMQ operations from spec (rmq/... entries)."""
+    ops = []
+    for key, op in spec.items():
+        if not isinstance(key, str) or not key.startswith("rmq/"):
+            continue
+        if not isinstance(op, dict):
+            continue
+        rest = key[4:]  # strip "rmq/"
+        op_id = op.get("operationId", f"handleRmq_{rest.replace('.', '_').replace('/', '_').replace('@', '_')}")
+        body_model = None
+        response_model = None
+        exchange = None
+        routing_key = None
+        params = op.get("parameters") or []
+        for p in params:
+            if not isinstance(p, dict):
+                continue
+            for mime, model in p.items():
+                if mime.startswith("application/") and isinstance(model, str):
+                    body_model = model
+                    break
+        response = op.get("response") or {}
+        if isinstance(response, dict):
+            exchange = response.get("exchange")
+            routing_key = response.get("routingKey")
+            for mime, model in response.items():
+                if mime.startswith("application/") and isinstance(model, str):
+                    response_model = model
+                    break
+        ops.append({
+            "name": op_id,
+            "key": key,
+            "rest": rest,
+            "bodyModel": body_model,
+            "responseModel": response_model,
+            "exchange": exchange,
+            "routingKey": routing_key,
+        })
+    return ops
+
+
+def _ws_key_to_filename(path: str) -> str:
+    """Convert WS path to PascalCase filename prefix, e.g. /rng.deal.deck -> WsRngDealDeck."""
+    parts = path.strip("/").replace(".", "/").split("/")
+    return "Ws" + "".join(p.capitalize() for p in parts if p)
+
+
+def _rmq_key_to_filename(rest: str) -> str:
+    """Convert RMQ rest key to PascalCase filename, e.g. rng_deal_deck_queue@game.events/rng.deal.deck.request -> RmqRngDealDeckQueueGameEventsDealDeckRequest."""
+    # rest = "queue_name@exchange/routing.key"
+    if "@" in rest:
+        queue_part, after_at = rest.split("@", 1)
+    else:
+        queue_part, after_at = rest, ""
+    def pascal(s: str, sep: str) -> str:
+        return "".join(p.capitalize() for p in s.split(sep) if p)
+    queue_pascal = pascal(queue_part, "_")
+    # after_at = "game.events/rng.deal.deck.request"
+    after_parts = [p for p in after_at.split("/") if p]
+    remaining_pascal_parts = []
+    for i, p in enumerate(after_parts):
+        segs = [s for s in p.split(".") if s]
+        if i == len(after_parts) - 1 and len(segs) > 1:
+            # routing key: drop first segment (service prefix, e.g. "rng")
+            segs = segs[1:]
+        remaining_pascal_parts.append("".join(s.capitalize() for s in segs))
+    return "Rmq" + queue_pascal + "".join(remaining_pascal_parts)
+
+
+# ---------------------------------------------------------------------------
+# CHRON (scheduled job) support
+# ---------------------------------------------------------------------------
+
+_DURATION_UNITS_MS = {"ms": 1, "s": 1000, "m": 60_000, "h": 3_600_000, "d": 86_400_000}
+
+
+def _parse_duration_ms(text: str, key: str) -> int:
+    """Parse a duration like '500ms', '30s', '5m', '2h', '1d' into milliseconds."""
+    m = re.fullmatch(r"\s*(\d+)\s*(ms|s|m|h|d)\s*", str(text))
+    if not m:
+        raise ValueError(
+            f"chron job '{key}': invalid duration '{text}' "
+            f"(use e.g. 500ms, 30s, 5m, 2h, 1d)"
+        )
+    value = int(m.group(1)) * _DURATION_UNITS_MS[m.group(2)]
+    if value <= 0:
+        raise ValueError(f"chron job '{key}': duration '{text}' must be greater than zero")
+    return value
+
+
+def _validate_cron_field(field: str, lo: int, hi: int, key: str, expr: str) -> None:
+    """Validate a single cron field against [lo, hi]. Raises on malformed input."""
+    field = field.strip()
+    if field == "":
+        raise ValueError(f"chron job '{key}': empty field in cron '{expr}'")
+    for token in field.split(","):
+        token = token.strip()
+        if token == "":
+            raise ValueError(f"chron job '{key}': empty list element in cron '{expr}'")
+        base, _, step_s = token.partition("/")
+        base = base.strip()
+        if step_s != "":
+            if not step_s.strip().isdigit() or int(step_s) <= 0:
+                raise ValueError(f"chron job '{key}': invalid step '{step_s}' in cron '{expr}'")
+        if base == "*":
+            continue
+        if "-" in base:
+            a_s, _, b_s = base.partition("-")
+            a_s, b_s = a_s.strip(), b_s.strip()
+            if not (a_s.lstrip("-").isdigit() and b_s.lstrip("-").isdigit()):
+                raise ValueError(f"chron job '{key}': invalid range '{base}' in cron '{expr}'")
+            a, b = int(a_s), int(b_s)
+        else:
+            if not base.lstrip("-").isdigit():
+                raise ValueError(f"chron job '{key}': invalid value '{base}' in cron '{expr}'")
+            a = b = int(base)
+        # day-of-week allows 7 as an alias for Sunday (0)
+        check_hi = hi + 1 if (lo, hi) == (0, 6) else hi
+        if a < lo or b > check_hi or a > b:
+            raise ValueError(
+                f"chron job '{key}': value '{base}' out of range [{lo},{hi}] in cron '{expr}'"
+            )
+
+
+def _validate_cron(expr: str, key: str) -> str:
+    """Validate a 5-field cron expression. Returns the normalized string."""
+    fields = str(expr).split()
+    if len(fields) != 5:
+        raise ValueError(
+            f"chron job '{key}': cron must have exactly 5 fields "
+            f"(minute hour day-of-month month day-of-week), got '{expr}'"
+        )
+    ranges = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 6)]
+    for f, (lo, hi) in zip(fields, ranges):
+        _validate_cron_field(f, lo, hi, key, expr)
+    return " ".join(fields)
+
+
+def _collect_chron_operations(spec: Dict) -> List[Dict]:
+    """Extract scheduled-job operations from spec (chron/<job> entries)."""
+    ops = []
+    for key, op in spec.items():
+        if not isinstance(key, str) or not key.startswith("chron/"):
+            continue
+        if not isinstance(op, dict):
+            continue
+        job = key[len("chron/"):]
+        default_id = "handleChron_" + re.sub(r"[^0-9A-Za-z]+", "_", job).strip("_")
+        op_id = op.get("operationId", default_id)
+
+        schedule = op.get("schedule")
+        if not isinstance(schedule, dict):
+            raise ValueError(
+                f"chron job '{key}' must define a 'schedule' mapping with 'every' or 'cron'"
+            )
+        every = schedule.get("every")
+        cron = schedule.get("cron")
+        run_on_start = bool(schedule.get("runOnStart", False))
+
+        if every is not None and cron is not None:
+            raise ValueError(f"chron job '{key}': 'every' and 'cron' are mutually exclusive")
+        if every is None and cron is None:
+            raise ValueError(f"chron job '{key}': schedule must specify either 'every' or 'cron'")
+
+        every_ms = 0
+        cron_expr = ""
+        if every is not None:
+            every_ms = _parse_duration_ms(every, key)
+        else:
+            cron_expr = _validate_cron(cron, key)
+
+        ops.append({
+            "name": op_id,
+            "job": job,
+            "everyMs": every_ms,
+            "cron": cron_expr,
+            "runOnStart": run_on_start,
+        })
+    return ops
+
+
+def _chron_key_to_filename(job: str) -> str:
+    """Convert a chron job name to a PascalCase filename prefix.
+
+    Examples:
+      factor_percent_refresh -> ChronFactorPercentRefresh
+      cache.warmup         -> ChronCacheWarmup
+    """
+    parts = [p for p in re.split(r"[^0-9A-Za-z]+", job) if p]
+    return "Chron" + "".join(p.capitalize() for p in parts)
+
+
+def generate_ws_endpoint_header(spec: Dict, op: Dict) -> str:
+    """Generate WS endpoint header."""
+    service_name = spec.get("name")
+    op_id = op["name"]
+    path = op["path"]
+    body_model = op.get("bodyModel")
+    response_model = op.get("responseModel")
+
+    lines = [
+        "#pragma once",
+        "",
+        f"// Auto-generated WS endpoint header for {service_name} — DO NOT EDIT",
+        f"// Spec: ws{path}",
+        "",
+        f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
+        '#include <boxpp/service/WsRoutes.hpp>',
+        '#include <boxpp/service/WsResult.hpp>',
+    ]
+    if body_model:
+        lines.append(f'#include "generated/cpp/models/requests/{body_model}.hpp"')
+        lines.append(f'#include "generated/cpp/models/requests/{body_model}Validator.hpp"')
+    if response_model:
+        lines.append(f'#include "generated/cpp/models/{response_model}.hpp"')
+        lines.append(f'#include "generated/cpp/models/{response_model}Validator.hpp"')
+    lines.append('#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>')
+    lines += [
+        "",
+        f"// Endpoint identifier for {op_id}",
+        f"#define BOXPP_CURRENT_WS_ENDPOINT {op_id}",
+    ]
+    if response_model:
+        lines += [
+            "",
+            f"// Response type for this endpoint",
+            f"#define BOXPP_ENDPOINT_{op_id}_RESPONSE_TYPE      {response_model}",
+            f"#define BOXPP_ENDPOINT_{op_id}_RESPONSE_VALIDATOR {response_model}Validator",
+        ]
+    lines += [
+        "",
+        f"// Response content type",
+        f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_MIME "application/json"',
+        "",
+        f"// WebSocket URL path this handler listens on",
+        f'#define BOXPP_WS_ENDPOINT_{op_id}_PATH "{path}"',
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def generate_rmq_endpoint_header(spec: Dict, op: Dict) -> str:
+    """Generate RMQ endpoint header."""
+    service_name = spec.get("name")
+    op_id = op["name"]
+    key = op["key"]
+    body_model = op.get("bodyModel")
+    response_model = op.get("responseModel")
+    exchange = op.get("exchange", "")
+    routing_key = op.get("routingKey", "")
+
+    lines = [
+        "#pragma once",
+        "",
+        f"// Auto-generated RMQ endpoint header for {service_name} — DO NOT EDIT",
+        f"// Spec: {key}",
+        "",
+        f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
+        '#include <boxpp/service/RmqRoutes.hpp>',
+        '#include <boxpp/service/RmqResult.hpp>',
+    ]
+    if body_model:
+        lines.append(f'#include "generated/cpp/models/requests/{body_model}.hpp"')
+        lines.append(f'#include "generated/cpp/models/requests/{body_model}Validator.hpp"')
+    if response_model:
+        lines.append(f'#include "generated/cpp/models/{response_model}.hpp"')
+        lines.append(f'#include "generated/cpp/models/{response_model}Validator.hpp"')
+    lines.append('#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>')
+    lines += [
+        "",
+        f"// Endpoint identifier for {op_id}",
+        f"#define BOXPP_CURRENT_ENDPOINT {op_id}",
+    ]
+    if response_model:
+        lines += [
+            "",
+            f"// Response type for this endpoint",
+            f"#define BOXPP_ENDPOINT_{op_id}_RESPONSE_TYPE {response_model}",
+            f"#define BOXPP_ENDPOINT_{op_id}_RESPONSE_VALIDATOR {response_model}Validator",
+        ]
+    lines += [
+        "",
+        f"// Response content type",
+        f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_MIME "application/json"',
+    ]
+    if exchange:
+        lines += [
+            "",
+            f"// Publish target for RMQ response",
+            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_EXCHANGE "{exchange}"',
+            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_ROUTING_KEY "{routing_key}"',
+        ]
+    lines.append("")
+    return "\n".join(lines)
+
+
+def generate_chron_endpoint_header(spec: Dict, op: Dict) -> str:
+    """Generate a CHRON (scheduled job) endpoint header."""
+    service_name = spec.get("name")
+    op_id = op["name"]
+    job = op["job"]
+    every_ms = op.get("everyMs", 0)
+    cron_expr = op.get("cron", "")
+    run_on_start = "true" if op.get("runOnStart") else "false"
+
+    if cron_expr:
+        schedule_comment = f"cron: \"{cron_expr}\" (UTC, minute resolution)"
+    else:
+        schedule_comment = f"every {every_ms} ms"
+
+    lines = [
+        "#pragma once",
+        "",
+        f"// Auto-generated CHRON endpoint header for {service_name} — DO NOT EDIT",
+        f"// Spec: chron/{job}",
+        f"// Schedule: {schedule_comment}"
+        + (", runOnStart" if op.get("runOnStart") else ""),
+        "",
+        f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
+        '#include <boxpp/service/ChronRoutes.hpp>',
+        '#include <boxpp/service/ChronResult.hpp>',
+        '#include <boxpp/service/ChronScheduler.hpp>',
+        "",
+        f"// Endpoint identifier for {op_id}",
+        f"#define BOXPP_CURRENT_CHRON_ENDPOINT {op_id}",
+        "",
+        f"// Job name (used in logs and as the scheduler key)",
+        f'#define BOXPP_CHRON_ENDPOINT_{op_id}_NAME "{job}"',
+        "",
+        f"// Schedule — interval in milliseconds (0 when a cron expression is used)",
+        f"#define BOXPP_CHRON_ENDPOINT_{op_id}_EVERY_MS {every_ms}ULL",
+        "",
+        f"// Schedule — cron expression (empty string when an interval is used)",
+        f'#define BOXPP_CHRON_ENDPOINT_{op_id}_CRON "{cron_expr}"',
+        "",
+        f"// Run once immediately after the scheduler starts",
+        f"#define BOXPP_CHRON_ENDPOINT_{op_id}_RUN_ON_START {run_on_start}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# TELEGRAM BOT support
+# ---------------------------------------------------------------------------
+
+
+def _collect_tgbot_operations(spec: Dict) -> List[Dict]:
+    """Extract Telegram bot operations from spec.
+
+    Spec keys:
+      tgbot/command/<name>   -> a command handler that responds to "/<name>"
+      tgbot/message          -> the catch-all handler for non-command text
+      tgbot/message/<Model>  -> a typed handler; the inbound text is parsed as a
+                                space-separated string into <Model> (declared as
+                                `parameters: - application/sss: <Model>`) outside
+                                the business-logic handler.
+    """
+    ops = []
+    for key, op in spec.items():
+        if not isinstance(key, str) or not key.startswith("tgbot/"):
+            continue
+        if not isinstance(op, dict):
+            continue
+        rest = key[len("tgbot/"):]
+        if rest == "message":
+            op_id = op.get("operationId", "handleTgMessage")
+            ops.append({"name": op_id, "kind": "message", "command": None, "model": None})
+        elif rest.startswith("message/"):
+            model = rest[len("message/"):].strip("/")
+            # `parameters: - application/sss: <Model>` is authoritative when present.
+            for p in (op.get("parameters") or []):
+                if isinstance(p, dict) and "application/sss" in p:
+                    model = p["application/sss"]
+            if not model:
+                raise ValueError(
+                    f"tgbot spec key '{key}' must name a model (tgbot/message/<Model>)"
+                )
+            default_id = "handle" + model + "TgMessage"
+            op_id = op.get("operationId", default_id)
+            ops.append({"name": op_id, "kind": "message", "command": None, "model": model})
+        elif rest.startswith("command/"):
+            name = rest[len("command/"):].strip("/")
+            if not name:
+                raise ValueError(
+                    f"tgbot spec key '{key}' must name a command (tgbot/command/<name>)"
+                )
+            default_id = "handleTgCommand" + "".join(
+                p.capitalize() for p in re.split(r"[^0-9A-Za-z]+", name) if p
+            )
+            op_id = op.get("operationId", default_id)
+            ops.append({"name": op_id, "kind": "command", "command": "/" + name, "model": None})
+        else:
+            raise ValueError(
+                f"unknown tgbot spec key '{key}' "
+                f"(use 'tgbot/command/<name>', 'tgbot/message' or 'tgbot/message/<Model>')"
+            )
+    return ops
+
+
+def _tgbot_key_to_filename(op: Dict) -> str:
+    """Filename prefix for a tgbot endpoint header.
+
+    Examples:
+      tgbot/command/start           -> TgCommandStart
+      tgbot/message                 -> TgMessage
+      tgbot/message/PercentPerPlayer -> TgMessagePercentPerPlayer
+    """
+    if op["kind"] == "message":
+        model = op.get("model")
+        return "TgMessage" + (model or "")
+    name = op["command"].lstrip("/")
+    parts = [p for p in re.split(r"[^0-9A-Za-z]+", name) if p]
+    return "TgCommand" + "".join(p.capitalize() for p in parts)
+
+
+def generate_tgbot_endpoint_header(spec: Dict, op: Dict) -> str:
+    """Generate a Telegram bot endpoint header (command or message)."""
+    service_name = spec.get("name")
+    op_id = op["name"]
+    kind = op["kind"]
+    model = op.get("model")
+
+    if kind == "message":
+        if model:
+            spec_key = "tgbot/message/" + model
+            ident_comment = f"the '{model}' space-separated message handler"
+        else:
+            spec_key = "tgbot/message"
+            ident_comment = "the catch-all handler for text that matched no command"
+    else:
+        spec_key = "tgbot/command/" + op["command"].lstrip("/")
+        ident_comment = f"the {op['command']} command handler"
+
+    includes = [
+        f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
+        '#include <boxpp/service/TgBotRoutes.hpp>',
+    ]
+    # A typed message handler needs the model's validator (the macro parses the
+    # inbound text into <Model> via <Model>Validator, outside the handler body).
+    if kind == "message" and model:
+        includes.append(f'#include "generated/cpp/models/{model}Validator.hpp"')
+
+    lines = [
+        "#pragma once",
+        "",
+        f"// Auto-generated Telegram endpoint header for {service_name} — DO NOT EDIT",
+        f"// Spec: {spec_key}",
+        "",
+        *includes,
+        "",
+        f"// Endpoint identifier for {op_id} — {ident_comment}",
+        f"#define BOXPP_CURRENT_TG_ENDPOINT {op_id}",
+    ]
+    if kind == "command":
+        lines += [
+            "",
+            "// Telegram command this handler responds to (with leading '/')",
+            f'#define BOXPP_TG_ENDPOINT_{op_id}_COMMAND "{op["command"]}"',
+        ]
+    lines.append("")
+    return "\n".join(lines)
+
+
+def generate_header(spec: Dict) -> str:
+    """Generate C++ service header from specification."""
+    service_name = spec.get("name")
+    if not service_name:
+        raise ValueError("Service specification must include 'name'")
+    
+    base_include = spec.get("baseInclude")
+    base_include_line = f'#include "{base_include}"' if base_include else "#include <boxpp/service/HttpService.hpp>"
+    base_class = spec.get("baseClass", "HttpServiceBase")
+    
+    operations = _collect_operations(spec)
+    if not operations:
+        raise ValueError("No operations found in service specification")
+    
+    # Collect models for forward declarations
+    body_models = sorted({op["bodyModel"] for op in operations if op.get("bodyModel")})
+    header_models = sorted({op["headersModel"] for op in operations if op.get("headersModel")})
+    multipart_models = sorted({op["multipartModel"] for op in operations if op.get("multipartModel")})
+    query_models = sorted({op["queryModel"] for op in operations if op.get("queryModel")})
+    path_models = sorted({op["pathModel"] for op in operations if op.get("pathModel")})
+    all_models = sorted(set(body_models + header_models + multipart_models + query_models + path_models))
+    
+    forward_decls = "".join(f"class {m};\n" for m in all_models)
+    if forward_decls:
+        forward_decls += "\n"
+    
+    # Generate method declarations
+    method_decls: List[str] = []
+    for op in operations:
+        name = op["name"]
+        kind = op["kind"]
+        body_model = op.get("bodyModel")
+        headers_model = op.get("headersModel")
+        multipart_model = op.get("multipartModel")
+        query_model = op.get("queryModel")
+        path_model = op.get("pathModel")
+        
+        if kind == "headers_with_path":
+            method_decls.append(
+                f"  void {name}(const {headers_model}&, const {path_model}&, "
+                f"Pistache::Http::ResponseWriter response);"
+            )
+        elif kind == "path_only":
+            method_decls.append(
+                f"  void {name}(const {path_model}&, "
+                f"Pistache::Http::ResponseWriter response);"
+            )
+        elif kind == "headers_with_multipart_and_query":
+            method_decls.append(
+                f"  void {name}(const {headers_model}&, const {multipart_model}&, "
+                f"const {query_model}&, Pistache::Http::ResponseWriter response);"
+            )
+        elif kind == "model_with_headers_and_multipart":
+            method_decls.append(
+                f"  void {name}(const {headers_model}&, const {body_model}&, "
+                f"const {multipart_model}&, Pistache::Http::ResponseWriter response);"
+            )
+        elif kind == "headers_with_multipart":
+            method_decls.append(
+                f"  void {name}(const {headers_model}&, const {multipart_model}&, "
+                f"Pistache::Http::ResponseWriter response);"
+            )
+        elif kind == "model_with_headers":
+            method_decls.append(
+                f"  void {name}(const {headers_model}&, const {body_model}&, "
+                f"Pistache::Http::ResponseWriter response);"
+            )
+        elif kind == "model":
+            method_decls.append(
+                f"  void {name}(const Pistache::Rest::Request&, const {body_model}&, "
+                f"Pistache::Http::ResponseWriter response);"
+            )
+        else:
+            method_decls.append(
+                f"  void {name}(const Pistache::Rest::Request&, "
+                f"Pistache::Http::ResponseWriter response);"
+            )
+    
+    methods_block = "\n".join(method_decls)
+
+    # Emit extra setup methods if ws/rmq/chron operations exist in spec
+    has_rmq = any(isinstance(k, str) and k.startswith("rmq/") for k in spec)
+    has_ws = any(isinstance(k, str) and k.startswith("ws/") for k in spec)
+    has_chron = any(isinstance(k, str) and k.startswith("chron/") for k in spec)
+    extra_setup = ""
+    if has_rmq:
+        extra_setup += "  void setupRmqRoutes() override;\n"
+    if has_ws:
+        extra_setup += "  void setupWsRoutes() override;\n"
+    if has_chron:
+        extra_setup += "  void setupChronRoutes() override;\n"
+
+    return f"""// Auto-generated by service_code_generator v{__version__} — DO NOT EDIT
+#pragma once
+
+{base_include_line}
+#include <boxpp/service/BaseService.hpp>
+#include \"generated/cpp/settings/Settings.hpp\"
+#include <memory>
+
+{forward_decls}class {service_name} : public boxpp::BaseService {{
+ public:
+  explicit {service_name}(Settings::CPtr settings);
+
+  void setupHttpRoutes() override;
+  void setupTgBotRoutes() override;
+{extra_setup}
+  Settings::CPtr getSettings() const {{ return settings_; }}
+
+{methods_block}
+
+ protected:
+  bool onInit() override;
+  void onShutdown() override;
+
+ private:
+  Settings::CPtr settings_;
+}};
+"""
+
+
+def generate_impl(spec: Dict) -> str:
+    """Generate minimal C++ service implementation file."""
+    service_name = spec.get("name")
+    if not service_name:
+        raise ValueError("Service specification must include 'name'")
+
+    has_rmq = any(isinstance(k, str) and k.startswith("rmq/") for k in spec)
+    has_ws = any(isinstance(k, str) and k.startswith("ws/") for k in spec)
+    has_chron = any(isinstance(k, str) and k.startswith("chron/") for k in spec)
+
+    extra_includes = ""
+    if has_rmq:
+        extra_includes += '#include <boxpp/service/RmqRoutes.hpp>\n'
+    if has_ws:
+        extra_includes += '#include <boxpp/service/WsRoutes.hpp>\n'
+    if has_chron:
+        extra_includes += '#include <boxpp/service/ChronRoutes.hpp>\n'
+    # Telegram handlers (commands + message) are declared in the spec; the bind
+    # macro is always emitted (a no-op when the registries are empty).
+    extra_includes += '#include <boxpp/service/TgBotRoutes.hpp>\n'
+    # spdlog is used to warn when routes/handlers are declared for a subsystem
+    # whose settings are absent (HTTP/RMQ/WS are optional, disabled at runtime).
+    extra_includes += "#include <spdlog/spdlog.h>\n"
+
+    extra_context = ""
+    if has_rmq:
+        extra_context += f"BOXPP_RMQ_ROUTES_CONTEXT({service_name})\n"
+    if has_ws:
+        extra_context += f"BOXPP_WS_ROUTES_CONTEXT({service_name})\n"
+    if has_chron:
+        extra_context += f"BOXPP_CHRON_ROUTES_CONTEXT({service_name})\n"
+    # Telegram command registry context is always defined.
+    extra_context += f"BOXPP_TG_ROUTES_CONTEXT({service_name})\n"
+
+    extra_setup = ""
+    if has_rmq:
+        extra_setup += f"""
+void {service_name}::setupRmqRoutes() {{
+  // RabbitMQ is optional: when no 'rabbitmq' settings are configured the client
+  // is never created. Skip registration (warning if handlers were declared) so
+  // the binding macros never dereference a null client.
+  if (!isRmqEnabled()) {{
+    if (!{service_name}RmqRoutes().empty()) {{
+      spdlog::warn("[{service_name}] {{}} RMQ handler(s) declared but 'rabbitmq' settings are absent; "
+                   "not registering them.",
+                   {service_name}RmqRoutes().size());
+    }}
+    return;
+  }}
+  BOXPP_BIND_REGISTERED_RMQ_ROUTES({service_name});
+}}
+"""
+    if has_ws:
+        extra_setup += f"""
+void {service_name}::setupWsRoutes() {{
+  // WebSocket is optional: when no 'websocket' settings are configured the
+  // server is never created. Skip registration (warning if handlers were
+  // declared) so the binding macros never dereference a null server.
+  if (!isWsEnabled()) {{
+    if (!{service_name}WsRoutes().empty()) {{
+      spdlog::warn("[{service_name}] {{}} WebSocket handler(s) declared but 'websocket' settings are "
+                   "absent; not registering them.",
+                   {service_name}WsRoutes().size());
+    }}
+    return;
+  }}
+  BOXPP_BIND_REGISTERED_WS_ROUTES({service_name});
+}}
+"""
+    if has_chron:
+        extra_setup += f"""
+void {service_name}::setupChronRoutes() {{
+  BOXPP_BIND_REGISTERED_CHRON_ROUTES({service_name});
+}}
+"""
+
+    # setupTgBotRoutes() is always emitted: Telegram handlers are declared in
+    # the spec (tgbot/command/<name>, tgbot/message) and registered via the
+    # generated endpoint headers; the bind is a no-op when the registries are
+    # empty.
+    extra_setup += f"""
+void {service_name}::setupTgBotRoutes() {{
+  // The Telegram bot is optional: when no 'tgbot' settings are configured the
+  // client is never created. Skip registration (warning if handlers were
+  // declared) so the binding macros never dereference a null client.
+  if (!isTgBotEnabled()) {{
+    const auto boxppTgDeclared = {service_name}TgCommandRoutes().size() + {service_name}TgMessageRoutes().size();
+    if (boxppTgDeclared > 0) {{
+      spdlog::warn("[{service_name}] {{}} Telegram handler(s) declared but 'tgbot' settings are absent; "
+                   "not registering them.",
+                   boxppTgDeclared);
+    }}
+    return;
+  }}
+  BOXPP_BIND_REGISTERED_TG_ROUTES({service_name});
+}}
+"""
+
+    return f"""#include "generated/cpp/service/{service_name}/{service_name}.hpp"
+#include "generated/cpp/settings/Settings.hpp"
+#include "settings/BaseSettings.hpp"
+#include "settings/HttpSettings.hpp"
+
+#include <boxpp/service/HttpRoutes.hpp>
+{extra_includes}
+{service_name}::{service_name}(Settings::CPtr settings)
+    : BaseService(settings->base(), settings->http(), settings->redis(), settings->db(), settings->rabbitmq(), settings->websocket(), settings->tgbot()),
+      settings_(settings) {{}}
+
+BOXPP_ROUTES_CONTEXT({service_name})
+{extra_context}
+void {service_name}::setupHttpRoutes() {{
+  // HTTP is optional: when no 'http' settings are configured the server is
+  // never created. Skip registration (warning if routes were declared) so the
+  // binding macros never touch a null router.
+  if (!isHttpEnabled()) {{
+    if (!{service_name}Routes().empty()) {{
+      spdlog::warn("[{service_name}] {{}} HTTP route(s) declared but 'http' settings are absent; "
+                   "not registering them.",
+                   {service_name}Routes().size());
+    }}
+    return;
+  }}
+  using namespace Pistache::Rest;
+  BOXPP_BIND_REGISTERED_HTTP_ROUTES({service_name}, getHttpServer().getRouter());
+}}
+{extra_setup}"""
+
+
+def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
+    """Generate endpoint-specific header with all necessary includes."""
+    service_name = spec.get("name")
+    op_name = operation["name"]
+    kind = operation["kind"]
+    auth_type = operation.get("authType")
+    
+    includes = [
+        f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
+        '#include <boxpp/service/HttpRoutes.hpp>',
+        '#include <boxpp/service/HttpResult.hpp>',
+    ]
+
+    def _is_request_model(model_name: str) -> bool:
+        # Request models live under spec/models/requests and are generated to
+        # boxpp/generated/models/requests/<Model>.hpp (plus .pb.h for protobuf).
+        return "Request" in model_name
+    
+    # Add BaseSettings include if authorization is used (needed for getBaseSettings())
+    if auth_type:
+        includes.append('#include "settings/BaseSettings.hpp"')
+    
+    # Add authorization includes if needed
+    if auth_type == "jwt":
+        includes.append('#include <boxpp/service/JwtAuthorization.hpp>')
+    
+    # Add includes based on operation parameters
+    if kind in ("headers_with_query",):
+        includes.append('#include <boxpp/adapters/pistache/pistache_header_reader.hpp>')
+        includes.append('#include <boxpp/adapters/pistache/url_params_reader.hpp>')
+        headers_model = operation.get("headersModel")
+        if headers_model:
+            includes.append(f'#include "generated/cpp/service/http_headers/{headers_model}.hpp"')
+        query_model = operation.get("queryModel")
+        if query_model:
+            includes.append(f'#include "generated/cpp/models/requests/{query_model}.hpp"')
+            includes.append(f'#include "generated/cpp/models/requests/{query_model}Validator.hpp"')
+    
+    if kind in ("query_only",):
+        includes.append('#include <boxpp/adapters/pistache/url_params_reader.hpp>')
+        query_model = operation.get("queryModel")
+        if query_model:
+            includes.append(f'#include "generated/cpp/models/requests/{query_model}.hpp"')
+            includes.append(f'#include "generated/cpp/models/requests/{query_model}Validator.hpp"')
+    
+    if kind in ("headers_with_path",):
+        includes.append('#include <boxpp/adapters/pistache/pistache_header_reader.hpp>')
+        includes.append('#include <boxpp/adapters/pistache/url_params_reader.hpp>')
+        headers_model = operation.get("headersModel")
+        if headers_model:
+            includes.append(f'#include "generated/cpp/service/http_headers/{headers_model}.hpp"')
+        path_model = operation.get("pathModel")
+        if path_model:
+            includes.append(f'#include "generated/cpp/models/requests/{path_model}.hpp"')
+            includes.append(f'#include "generated/cpp/models/requests/{path_model}Validator.hpp"')
+    
+    if kind in ("path_only",):
+        includes.append('#include <boxpp/adapters/pistache/url_params_reader.hpp>')
+        path_model = operation.get("pathModel")
+        if path_model:
+            includes.append(f'#include "generated/cpp/models/requests/{path_model}.hpp"')
+            includes.append(f'#include "generated/cpp/models/requests/{path_model}Validator.hpp"')
+    
+    if kind in ("headers_only",):
+        includes.append('#include <boxpp/adapters/pistache/pistache_header_reader.hpp>')
+        headers_model = operation.get("headersModel")
+        if headers_model:
+            includes.append(f'#include "generated/cpp/service/http_headers/{headers_model}.hpp"')
+    
+    if kind in ("headers_with_multipart_and_query", "model_with_headers_and_multipart", 
+                "headers_with_multipart", "model_with_headers"):
+        includes.append('#include <boxpp/adapters/pistache/pistache_header_reader.hpp>')
+        headers_model = operation.get("headersModel")
+        if headers_model:
+            includes.append(f'#include "generated/cpp/service/http_headers/{headers_model}.hpp"')
+    
+    if kind in ("headers_with_multipart_and_query", "model_with_headers_and_multipart", "headers_with_multipart"):
+        includes.append('#include <boxpp/adapters/pistache/pistache_form_data_reader.hpp>')
+        multipart_model = operation.get("multipartModel")
+        if multipart_model:
+            includes.append(f'#include "generated/cpp/models/{multipart_model}.hpp"')
+            includes.append(f'#include "generated/cpp/models/{multipart_model}Validator.hpp"')
+    
+    if kind in ("model_with_headers", "model_with_headers_and_multipart", "model"):
+        body_model = operation.get("bodyModel")
+        if body_model:
+            if _is_request_model(body_model):
+                includes.append(f'#include "generated/cpp/models/requests/{body_model}.hpp"')
+            else:
+                includes.append(f'#include "generated/cpp/models/{body_model}.hpp"')
+            # Add protobuf header for body model if endpoint consumes protobuf
+            consumes = operation.get("consumes", "application/json")
+            if consumes == "application/x-protobuf":
+                # Determine the correct path for the .pb.h file
+                # Models in requests/ subfolder
+                if "/" in body_model or "Request" in body_model:
+                    includes.append(f'#include "generated/cpp/models/requests/{body_model}.pb.h"')
+                else:
+                    includes.append(f'#include "generated/cpp/models/{body_model}.pb.h"')
+    
+    if kind in ("headers_with_multipart_and_query",):
+        query_model = operation.get("queryModel")
+        if query_model:
+            if _is_request_model(query_model):
+                includes.append(f'#include "generated/cpp/models/requests/{query_model}.hpp"')
+                includes.append(f'#include "generated/cpp/models/requests/{query_model}Validator.hpp"')
+            else:
+                includes.append(f'#include "generated/cpp/models/{query_model}.hpp"')
+                includes.append(f'#include "generated/cpp/models/{query_model}Validator.hpp"')
+    
+    # Add protobuf bindings if needed
+    if kind != "simple":
+        includes.append('#include "generated/cpp/service/ProtobufBindings.hpp"')
+    
+    # Add nlohmann writer for JSON responses
+    includes.append('#include <boxpp/adapters/nlohmann/nlohmann_writer.hpp>')
+    
+    # Add response model include and its validator
+    response_model = operation.get("responseModel")
+    if response_model:
+        includes.append(f'#include "generated/cpp/models/{response_model}.hpp"')
+        includes.append(f'#include "generated/cpp/models/{response_model}Validator.hpp"')
+    
+    # Add request body model validator include
+    body_model = operation.get("bodyModel")
+    if body_model:
+        includes.append(f'#include "generated/cpp/models/requests/{body_model}Validator.hpp"')
+    
+    # Remove duplicates while preserving order
+    seen = set()
+    unique_includes = []
+    for inc in includes:
+        if inc not in seen:
+            seen.add(inc)
+            unique_includes.append(inc)
+    
+    header_content = "// Auto-generated by service_code_generator v{__version__} — DO NOT EDIT\n#pragma once\n\n" + "\n".join(unique_includes) + "\n"
+    
+    # Add endpoint identifier for authorization
+    header_content += f"\n// Endpoint identifier for {op_name}\n"
+    header_content += f"#define BOXPP_CURRENT_ENDPOINT {op_name}\n"
+    
+    # Add authorization injector macro if authorization is required  
+    if auth_type:
+        header_content += f"\n// Authorization injector for this endpoint\n"
+        # JWT and API key auth both read their keys from HttpSettings
+        if auth_type in ["jwt", "api_key"]:
+            header_content += f"// Automatically validates authorization using HttpSettings\n"
+            header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) \\\n"
+            header_content += f"  BOXPP_AUTH_{auth_type}(req, res, service->getHttpSettings())\n"
+        else:
+            header_content += f"// Automatically validates authorization using BaseSettings\n"
+            header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) \\\n"
+            header_content += f"  BOXPP_AUTH_{auth_type}(req, res, service->getBaseSettings())\n"
+    else:
+        # No authorization required
+        header_content += f"\n// No authorization required for this endpoint\n"
+        header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) /* no auth */\n"
+    
+    # Add response type and content type macros
+    if response_model:
+        header_content += f"\n// Response type for this endpoint\n"
+        header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESPONSE_TYPE {response_model}\n"
+        header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESPONSE_VALIDATOR {response_model}Validator\n"
+    
+    produces = operation.get("produces", "application/json")
+    header_content += f"\n// Response content type from produces specification\n"
+    header_content += f'#define BOXPP_ENDPOINT_{op_name}_RESPONSE_MIME "{produces}"\n'
+    
+    # Add request content type from consumes specification
+    consumes = operation.get("consumes", "application/json")
+    header_content += f"\n// Request content type from consumes specification\n"
+    header_content += f'#define BOXPP_ENDPOINT_{op_name}_REQUEST_MIME "{consumes}"\n'
+    
+    # Add request body proto type if consuming protobuf, or NullProtoMessage for JSON-only endpoints
+    if consumes == "application/x-protobuf":
+        body_model = operation.get("bodyModel")
+        if body_model:
+            header_content += f"\n// Protobuf message type for request body\n"
+            header_content += f"#define BOXPP_ENDPOINT_{op_name}_REQUEST_PROTO {_GENERATED_NS}::service::{body_model}\n"
+    else:
+        header_content += f"\n// Request body type (NullProtoMessage = JSON-only endpoint)\n"
+        header_content += f"#define BOXPP_ENDPOINT_{op_name}_REQUEST_PROTO boxpp::NullProtoMessage\n"
+
+    # Add path model type if endpoint uses path parameters
+    path_model = operation.get("pathModel")
+    if path_model:
+        header_content += f"\n// Path parameters model for this endpoint\n"
+        header_content += f"#define BOXPP_ENDPOINT_{op_name}_PATH_MODEL {path_model}\n"
+        header_content += f"#define BOXPP_ENDPOINT_{op_name}_PATH_VALIDATOR {path_model}Validator\n"
+    
+    return header_content
+
+
+def generate_protobuf_bindings(operations: List[Dict[str, str]]) -> str:
+    """Generate a header that binds validated models to ProtobufMessageWriter.
+
+    Routes serialize protobuf responses via validator.write(model, writer)
+    which requires a ModelWriterBinding<Model, ProtobufMessageWriter> specialization.
+    """
+
+    def _is_request_model(model_name: str) -> bool:
+        return "Request" in model_name
+
+    protobuf_response_models: List[str] = []
+    seen = set()
+    for op in operations:
+        if op.get("produces") != "application/x-protobuf":
+            continue
+        model_name = op.get("responseModel")
+        if not model_name or not isinstance(model_name, str):
+            continue
+        if model_name in seen:
+            continue
+        seen.add(model_name)
+        protobuf_response_models.append(model_name)
+
+    lines: List[str] = []
+    lines.append("// Auto-generated by service_code_generator v{__version__} — DO NOT EDIT\n#pragma once")
+    lines.append("")
+    lines.append("#include <string>")
+    lines.append("#include <boxpp/adapters/protobuf/protobuf_writer.hpp>")
+
+    for model_name in protobuf_response_models:
+        if _is_request_model(model_name):
+            lines.append(f'#include "generated/cpp/models/requests/{model_name}.hpp"')
+            lines.append(f'#include "generated/cpp/models/requests/{model_name}Validator.hpp"')
+            lines.append(f'#include "generated/cpp/models/requests/{model_name}.pb.h"')
+        else:
+            lines.append(f'#include "generated/cpp/models/{model_name}.hpp"')
+            lines.append(f'#include "generated/cpp/models/{model_name}Validator.hpp"')
+            lines.append(f'#include "generated/cpp/models/{model_name}.pb.h"')
+
+    lines.append("")
+    lines.append("namespace boxpp {")
+
+    for model_name in protobuf_response_models:
+        proto_type = f"::{_GENERATED_NS}::service::{model_name}"
+        # Validated model types are generated in the global namespace.
+        model_type = f"::{model_name}"
+        validator_type = f"::{model_name}Validator"
+        lines.append("")
+        lines.append(f"template <>\nstruct ModelWriterBinding<{model_type}, ProtobufMessageWriter> {{")
+        lines.append(f"  static std::string write(const {model_type}& model) {{")
+        lines.append(f"    auto writeResult = {validator_type}::write<std::string>(model, \"application/x-protobuf\");")
+        lines.append(f"    (void)writeResult;  // Model is guaranteed valid by construction")
+        lines.append(f"    return *writeResult.data;")
+        lines.append(f"  }}")
+        lines.append(f"}};")
+
+    lines.append("")
+    lines.append("}  // namespace boxpp")
+    lines.append("")
+
+    return "\n".join(lines)
+
+
+# C++ namespace of the project's generated protobuf messages (<ns>::service::<Message>),
+# set with --namespace=<ns>. boxpp's own specs use the default.
+_GENERATED_NS = "boxpp"
+
+
+def _pop_namespace_arg(argv: List[str]) -> List[str]:
+    """Strip `--namespace=<ns>` / `--namespace <ns>` from argv into _GENERATED_NS."""
+    global _GENERATED_NS
+    rest: List[str] = []
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg.startswith("--namespace="):
+            _GENERATED_NS = arg.split("=", 1)[1]
+        elif arg == "--namespace" and i + 1 < len(argv):
+            _GENERATED_NS = argv[i + 1]
+            i += 1
+        else:
+            rest.append(arg)
+        i += 1
+    return rest
+
+
+def main(argv: List[str]) -> int:
+    argv = _pop_namespace_arg(argv)
+    if len(argv) not in (3, 4, 5):
+        print("Usage: service_code_generator.py <spec.yaml> <output.hpp> [output.cpp] [endpoints_dir] [--namespace=<ns>]")
+        return 1
+
+    spec_path = Path(argv[1])
+    out_hpp_path = Path(argv[2])
+    out_cpp_path = Path(argv[3]) if len(argv) >= 4 else None
+    endpoints_dir = Path(argv[4]) if len(argv) >= 5 else None
+
+    spec = _load_service_spec(spec_path)
+
+    schema_type = spec.get("type")
+    if schema_type != "service":
+        raise ValueError(
+            f"Service specification '{spec_path.name}' must have 'type: service' "
+            f"(got type={schema_type!r})"
+        )
+
+    header = generate_header(spec)
+
+    out_hpp_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = out_hpp_path.with_suffix(out_hpp_path.suffix + ".tmp")
+    with tmp_path.open("w", encoding="utf-8") as f:
+        f.write(header)
+    tmp_path.replace(out_hpp_path)
+
+    if out_cpp_path:
+        impl = generate_impl(spec)
+        out_cpp_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_cpp_path = out_cpp_path.with_suffix(out_cpp_path.suffix + ".tmp")
+        with tmp_cpp_path.open("w", encoding="utf-8") as f:
+            f.write(impl)
+        tmp_cpp_path.replace(out_cpp_path)
+
+    def _method_path_to_filename(method: str, path: str) -> str:
+        """Convert HTTP method and path to PascalCase filename.
+        Examples:
+          get, /health -> GetHealth
+          post, /private/balance -> PostPrivateBalance
+          post, /balance/multipart -> PostBalanceMultipart
+        """
+        method_cap = method.capitalize()
+        path_parts = [p.capitalize() for p in path.strip("/").split("/") if p]
+        return method_cap + "".join(path_parts)
+
+    if endpoints_dir:
+        endpoints_dir.mkdir(parents=True, exist_ok=True)
+        operations = _collect_operations(spec)
+
+        # Generate ProtobufBindings.hpp next to the service interface.
+        protobuf_bindings_path = out_hpp_path.parent / "ProtobufBindings.hpp"
+        tmp_bindings_path = protobuf_bindings_path.with_suffix(".hpp.tmp")
+        with tmp_bindings_path.open("w", encoding="utf-8") as f:
+            f.write(generate_protobuf_bindings(operations))
+        tmp_bindings_path.replace(protobuf_bindings_path)
+
+        for operation in operations:
+            endpoint_name = _method_path_to_filename(operation["method"], operation["path"])
+            endpoint_header = generate_endpoint_header(spec, operation)
+            endpoint_path = endpoints_dir / f"{endpoint_name}.hpp"
+            tmp_endpoint_path = endpoint_path.with_suffix(endpoint_path.suffix + ".tmp")
+            with tmp_endpoint_path.open("w", encoding="utf-8") as f:
+                f.write(endpoint_header)
+            tmp_endpoint_path.replace(endpoint_path)
+
+        # Generate WS endpoint headers
+        for ws_op in _collect_ws_operations(spec):
+            ws_filename = _ws_key_to_filename(ws_op["path"]) + ".hpp"
+            ws_header = generate_ws_endpoint_header(spec, ws_op)
+            ws_path = endpoints_dir / ws_filename
+            tmp_ws_path = ws_path.with_suffix(ws_path.suffix + ".tmp")
+            with tmp_ws_path.open("w", encoding="utf-8") as f:
+                f.write(ws_header)
+            tmp_ws_path.replace(ws_path)
+
+        # Generate RMQ endpoint headers
+        for rmq_op in _collect_rmq_operations(spec):
+            rmq_filename = _rmq_key_to_filename(rmq_op["rest"]) + ".hpp"
+            rmq_header = generate_rmq_endpoint_header(spec, rmq_op)
+            rmq_path = endpoints_dir / rmq_filename
+            tmp_rmq_path = rmq_path.with_suffix(rmq_path.suffix + ".tmp")
+            with tmp_rmq_path.open("w", encoding="utf-8") as f:
+                f.write(rmq_header)
+            tmp_rmq_path.replace(rmq_path)
+
+        # Generate CHRON (scheduled job) endpoint headers
+        for chron_op in _collect_chron_operations(spec):
+            chron_filename = _chron_key_to_filename(chron_op["job"]) + ".hpp"
+            chron_header = generate_chron_endpoint_header(spec, chron_op)
+            chron_path = endpoints_dir / chron_filename
+            tmp_chron_path = chron_path.with_suffix(chron_path.suffix + ".tmp")
+            with tmp_chron_path.open("w", encoding="utf-8") as f:
+                f.write(chron_header)
+            tmp_chron_path.replace(chron_path)
+
+        # Generate Telegram bot endpoint headers (commands + message)
+        for tg_op in _collect_tgbot_operations(spec):
+            tg_filename = _tgbot_key_to_filename(tg_op) + ".hpp"
+            tg_header = generate_tgbot_endpoint_header(spec, tg_op)
+            tg_path = endpoints_dir / tg_filename
+            tmp_tg_path = tg_path.with_suffix(tg_path.suffix + ".tmp")
+            with tmp_tg_path.open("w", encoding="utf-8") as f:
+                f.write(tg_header)
+            tmp_tg_path.replace(tg_path)
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
+

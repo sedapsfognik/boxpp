@@ -1,0 +1,18 @@
+name: Address
+type: object
+description: Test Address model for validator tests
+properties:
+  street:
+    type: optional<string>
+    description: Optional street name
+    example: "123 Main St"
+    minLength: 3
+  city:
+    type: string
+    description: Required city name
+    example: "Springfield"
+  zipcode:
+    type: optional<string>
+    description: Optional US ZIP code (5 or 9 digits)
+    example: "12345"
+    pattern: ^[0-9]{5}(-[0-9]{4})?$

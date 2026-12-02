@@ -1,0 +1,100 @@
+boxpp: "1.0"
+name: DemoService
+type: service
+info:
+  version: 1.0.0
+  title: Base Service Demo API
+  description: >
+    Reference service shipped with base_service. Demonstrates one endpoint per
+    transport — HTTP (public + authorized), WebSocket, RabbitMQ, chron
+    (scheduled jobs) and the Telegram bot (commands + typed messages).
+    Copy any endpoint declaration + its handler .cpp as a starting point for
+    your own service.
+
+http/get/public/health:
+  summary: "Health check"
+  description: "Returns the service running status. No authorization."
+  operationId: handleHttpDemoHealth
+  responses:
+    "200":
+      description: "Service is healthy"
+      schema:
+        $ref: "HealthResponse"
+
+http/get/private/echo:
+  summary: "Echo a text back (API-key protected)"
+  description: >
+    Demonstrates an authorized HTTP endpoint with a JSON body and a required
+    header. Validates the EchoRequest body against the model spec and returns
+    the same text in an EchoResponse. Requires the X-API-Key header.
+  operationId: handleHttpDemoEcho
+  parameters:
+    - application/json: EchoRequest
+    - header: X-Request-Id
+  responses:
+    "200":
+      application/json: EchoResponse
+    "400":
+      description: "Bad request — missing or invalid 'text' field"
+  authorization:
+    type: api_key
+
+ws/demo.echo:
+  summary: "Echo a text back over WebSocket"
+  description: >
+    Accepts an EchoRequest JSON message on the WebSocket path /demo.echo and
+    replies with an EchoResponse JSON message on the same connection.
+  operationId: handleDemoWsEcho
+  parameters:
+    - application/json: EchoRequest
+  response:
+    application/json: EchoResponse
+
+rmq/demo_echo_queue@demo.events/demo.echo.request:
+  summary: "Echo a text back over RabbitMQ"
+  description: >
+    Consumes messages from demo_echo_queue, bound to the demo.events exchange
+    on the demo.echo.request routing key. Validates the JSON payload as
+    EchoRequest and publishes an EchoResponse to demo.events /
+    demo.echo.response. Messages that fail body validation are nacked
+    (not requeued).
+  operationId: handleDemoRmqEcho
+  parameters:
+    - application/json: EchoRequest
+  response:
+    type: publish
+    exchange: demo.events
+    routingKey: demo.echo.response
+    application/json: EchoResponse
+
+chron/demo_heartbeat:
+  summary: "Periodic heartbeat job"
+  description: >
+    Demonstrates a scheduled job. Runs every minute (and once at startup) on
+    the scheduler thread; a single job never overlaps itself. Start, end, and
+    execution time are logged automatically by the scheduler wrapper.
+  operationId: handleDemoHeartbeat
+  schedule:
+    # Interval form: <N>ms | <N>s | <N>m | <N>h | <N>d
+    every: 1m
+    # Cron form (mutually exclusive with `every`), 5 fields, UTC:
+    #   cron: "*/5 * * * *"
+    runOnStart: true
+
+tgbot/command/start:
+  summary: "Handle the /start command"
+  description: >
+    Responds to the Telegram /start command with a greeting. The handler body
+    holds business logic only; start, end, and execution time are logged
+    automatically.
+  operationId: handleDemoTgStart
+
+tgbot/message/EchoText:
+  summary: "Echo any chat message back"
+  description: >
+    Demonstrates a typed Telegram message handler. The inbound text is parsed
+    and validated as an EchoText model (application/sss) before the handler
+    body runs.
+  parameters:
+    - application/sss: EchoText
+  operationId: handleDemoTgEchoText

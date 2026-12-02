@@ -1,0 +1,31 @@
+---
+description: boxpp service runtime project guideline entrypoint and source priority
+alwaysApply: true
+---
+
+# boxpp Service Runtime Project Guidelines
+
+The boxpp service runtime (`service/`) is the shared C++ service foundation
+(lifecycle, HTTP/Pistache, WebSocket, RabbitMQ, optional Redis, MySQL, Telegram bot,
+scheduler, routing macros, auth, logging, settings codegen).
+Changes ripple across every consuming service — always weigh downstream blast radius.
+
+Read project-local guidance before editing:
+
+- `docs/service/project-guidelines/README.md`
+- `docs/service/project-guidelines/01-project-map.md`
+- the relevant area file (`03-public-api-and-lifecycle`, `04-settings-and-codegen`,
+  `05-routing-and-serialization`, `02-build-and-runtime`)
+- `docs/service/ai/review-guidelines.md` for review work
+
+Source priority:
+
+1. Current code (`service/include/boxpp/service/`, `service/src/`,
+   `service/CMakeLists.txt`, `conanfile.txt`).
+2. `service/settings/*.yaml` for the settings contract.
+3. `docs/ServiceStructure.md` for intended usage shape (verify runtime claims in
+   code, especially what `BaseService::start()` does).
+4. Project guidelines — update when the above change.
+
+Keep changes small and backward-compatible. Configure and build before
+settings/codegen claims (the settings headers are generated into the build tree).

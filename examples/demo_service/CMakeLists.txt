@@ -1,0 +1,79 @@
+# =============================================================================
+# Demo Service — reference service built on boxpp
+# =============================================================================
+# Built from the boxpp root (BOXPP_BUILD_EXAMPLES, on by default when boxpp is
+# the top-level project), or standalone:
+#   cmake -S examples/demo_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
+# Showcases one endpoint per transport:
+#   HTTP    src/HttpGetHealth.cpp, src/HttpGetPrivateEcho.cpp
+#   WS      src/WsDemoEcho.cpp
+#   RMQ     src/RmqDemoEchoQueue.cpp
+#   CHRON   src/ChronDemoHeartbeat.cpp
+#   TGBOT   src/TgStartCommand.cpp, src/TgMessageEchoText.cpp
+# Spec: protocol/spec/service/DemoService.yaml
+# Run:  ./demo_service config/settings.example.json
+# =============================================================================
+cmake_minimum_required(VERSION 3.15)
+
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
+project(demo_service VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    add_compile_options(-w)
+endif()
+
+enable_testing()
+
+# =============================================================================
+# Subprojects
+# =============================================================================
+# The framework first (standalone build only — from the boxpp root it is
+# already there), then the protocol, which calls boxpp_generate_protocol().
+if(NOT TARGET boxpp::service)
+    set(BOXPP_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../.. ${CMAKE_BINARY_DIR}/boxpp)
+endif()
+add_subdirectory(protocol)
+
+# =============================================================================
+# Dependencies
+# =============================================================================
+find_package(protobuf CONFIG REQUIRED)
+
+# =============================================================================
+# Generated Code (via protocol/)
+# =============================================================================
+# DemoService_generated_code is defined by boxpp_generate_protocol() in
+# protocol/CMakeLists.txt. It already depends on the codegen step, so linking
+# it below guarantees all generated sources exist before this target compiles.
+
+# =============================================================================
+# Service Endpoints
+# =============================================================================
+file(GLOB DEMO_ENDPOINT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+
+add_library(demo_service_endpoints OBJECT ${DEMO_ENDPOINT_SOURCES})
+
+target_include_directories(demo_service_endpoints PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+target_link_libraries(demo_service_endpoints PUBLIC
+    DemoService_generated_code
+    boxpp::service
+)
+
+# =============================================================================
+# Main Executable
+# =============================================================================
+add_executable(demo_service main.cpp)
+
+add_dependencies(demo_service demo_service_endpoints)
+
+target_link_libraries(demo_service PRIVATE
+    demo_service_endpoints
+    boxpp::service
+    DemoService_generated_code
+    protobuf::libprotobuf
+)

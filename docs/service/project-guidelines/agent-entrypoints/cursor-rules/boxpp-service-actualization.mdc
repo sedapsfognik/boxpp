@@ -1,0 +1,23 @@
+---
+description: When to update boxpp service runtime project guidelines after durable changes
+alwaysApply: false
+---
+
+# boxpp Service Runtime Actualization
+
+When a change alters durable project reality, update the matching file under
+`docs/service/project-guidelines/` in the same task (see matrix in
+`08-pr-review-and-change-actualization.md`):
+
+- public API / lifecycle / owned clients → `03-public-api-and-lifecycle.md`
+- settings YAML / codegen wiring → `04-settings-and-codegen.md`
+- routing macros / validation / auth / serialization → `05-routing-and-serialization.md`
+- build targets / deps / Redis option → `02-build-and-runtime.md`
+- layout / new headers / ownership → `01-project-map.md`
+- error / logging / crash / observability → `06-failure-handling-and-observability.md`
+- naming / idioms → `10-code-conventions-and-idioms.md`
+- durable review lesson → `docs/service/ai/review-guidelines.md`
+
+Also update `docs/ServiceStructure.md` when the service pattern or lifecycle it describes
+changes (and reconcile any drift). Keep root `AGENTS.md` aligned with
+`docs/service/project-guidelines/agent-entrypoints/AGENTS.md`.

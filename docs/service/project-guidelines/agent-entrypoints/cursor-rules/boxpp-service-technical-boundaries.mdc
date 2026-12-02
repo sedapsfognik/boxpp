@@ -1,0 +1,28 @@
+---
+description: boxpp service runtime API, settings, routing, Redis, and secrets boundaries
+globs: ["service/include/**/*.hpp", "service/src/**/*.cpp", "service/CMakeLists.txt", "conanfile.txt", "service/settings/*.yaml"]
+alwaysApply: false
+---
+
+# boxpp Service Runtime Technical Boundaries
+
+- Foundation library: name the blast radius before changing any public symbol; prefer
+  backward-compatible changes.
+- Configure and build before assuming generated `settings/*.hpp` or BaseService APIs.
+- Do not call `getMysql()`/`getRmqClient()`/`getRedis()` unless the matching settings
+  block is configured.
+- Keep all Redis code behind `#ifdef BOXPP_WITH_REDIS`; the OFF build must
+  compile.
+- Treat `service/settings/*.yaml` as a versioned contract; renaming/removing/retyping
+  a field is a breaking change for every consumer.
+- Never hand-edit files under `generated/` or `*.pb.*`; change the YAML spec or the
+  generator in `tools/`.
+- Routing: use only `BOXPP_GET` / `BOXPP_POST` / `BOXPP_GET_WITH_PATH`; preserve the
+  auth→validate→time→handle→send order; keep `HttpResult` non-copy/non-move and
+  route helpers stateless.
+- Log via the spdlog default; never log JWT/API keys, DB/Redis/RabbitMQ passwords, or
+  full payloads. No startup path may log an error and return success.
+- Match the existing style (no `.clang-format` is committed); use `boxpp::` +
+  trailing-underscore members.
+- Verify non-doc changes by compiling at least one consumer; build Redis ON and OFF
+  when touching Redis-guarded code.

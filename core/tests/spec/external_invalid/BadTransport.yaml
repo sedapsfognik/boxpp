@@ -1,0 +1,8 @@
+name: bad_transport
+type: external
+transport_type: int64
+cpp:
+  gen_type: SomeType
+  wrap: "SomeType({value})"
+  unwrap: "{value}.get()"
+  include: "<some_header>"

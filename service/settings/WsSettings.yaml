@@ -1,0 +1,26 @@
+name: WsSettings
+type: object
+description: >
+  WebSocket server settings. Present only for services that expose a WebSocket
+  API; omit the whole section (websocket) from the aggregate to run a service
+  with no WebSocket server.
+
+properties:
+  host:
+    type: string
+    description: WebSocket bind host
+  port:
+    type: u16
+    description: WebSocket service port number
+  tls:
+    type: bool
+    description: Use TLS/SSL for the WebSocket server
+  threads_count:
+    type: u16
+    description: Number of WebSocket worker threads
+  log_request:
+    type: optional<bool>
+    description: When true, log every incoming WebSocket message (path, body) at info level.
+  log_response:
+    type: optional<bool>
+    description: When true, log every outgoing WebSocket response (body) at info level.

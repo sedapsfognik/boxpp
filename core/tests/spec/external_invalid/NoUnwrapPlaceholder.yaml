@@ -1,0 +1,8 @@
+name: no_unwrap_placeholder
+type: external
+transport_type: i64
+cpp:
+  gen_type: SomeType
+  wrap: "SomeType({value})"
+  unwrap: "x.get()"
+  include: "<some_header>"
