@@ -125,8 +125,15 @@ The demo service can also be built and run in Docker from the repository root:
 
 ```bash
 docker build -f examples/demo_service/docker/Dockerfile.builder -t demo-service .
-docker compose -f examples/demo_service/docker/docker-compose.yml up --build
+export TF_VAR_telegram_bot_token=<a Telegram bot token>   # the demo declares a bot
+tools/boxpp-terraform -chdir=examples/demo_service/infra/local init
+tools/boxpp-terraform -chdir=examples/demo_service/infra/local apply
 ```
+
+That brings up everything the demo declares — its PostgreSQL and MySQL
+databases (with their migrations applied), Redis, RabbitMQ — and the service
+itself, with settings rendered from those resources. See
+[Databases, migrations and infrastructure](#databases-migrations-and-infrastructure).
 
 ---
 
@@ -1592,6 +1599,47 @@ http/get/private/orders:
 - **Every declared resource is required.** The service refuses to start on a resource
   missing from the settings, or on a settings entry the spec does not declare. It
   never runs without its cache.
+
+### Databases, migrations and infrastructure
+
+A service **owns** its databases (database per service): it creates and
+migrates them, and nobody else touches their tables — other services use its
+API or its events. Everything a database needs lives in the service's repo,
+keyed by the resource name:
+
+```
+my_service/
+  protocol/spec/service/MyService.yaml   resources: { postgres: [orders], redis: [cache] }
+  db/orders/migrations/*.sql             dbmate migrations (-- migrate:up / -- migrate:down)
+  db/orders/schema.sql                   snapshot of what the migrations produce (generated, committed)
+  infra/local/main.tf                    Terraform: databases, Redis, RabbitMQ, migrations, the service
+  src/                                   business logic
+```
+
+- **Migrations** are plain SQL run by [dbmate](https://github.com/amacneil/dbmate).
+  `tools/boxpp_db.py new <service> orders add_status` creates one.
+- **The snapshot** (`tools/boxpp_db.py snapshot <service>`) applies the
+  migrations to a throwaway database of the pinned version
+  (`infra/images.json`) and dumps its schema with the database's own tools.
+  It is committed with the migration, so a schema change is a readable SQL
+  diff in review; `tools/boxpp_db.py check <service>` fails when it is stale.
+- **The sqlpp11 tables** are generated at build time from the snapshot by
+  sqlpp11's own `ddl2cpp` — `boxpp_generate_sql_tables()` in CMake,
+  `#include "db/orders.h"` → `db::orders::Orders`. Nothing generated is
+  committed, and the build needs no database.
+- **Infrastructure** is Terraform. boxpp ships modules
+  (`infra/modules/docker/{postgres,mysql,redis,rabbitmq,migrations,service}`);
+  a service's `infra/local` instantiates one per declared resource, applies
+  each database's migrations, renders the service's settings from the
+  resources' outputs (names matching `resources:`), and runs the service.
+  `tools/boxpp-terraform` runs Terraform from its pinned image, so Docker is
+  the only prerequisite.
+
+In production the same split holds: shared platform infrastructure (network,
+clusters, database servers) belongs to a platform repo, the service's own
+databases, users and queues to the service's `infra/`, and the migrations run
+as a deploy step before the new version rolls out, with a user that may change
+the schema — the service itself runs with one that may not.
 
 ### Header Specification
 

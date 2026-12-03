@@ -93,3 +93,28 @@ def accessor_name(name: str, kind: str) -> str:
     """'user_cache', 'redis' → 'userCacheRedis'."""
     parts = name.split("_")
     return parts[0] + "".join(p.capitalize() for p in parts[1:] if p) + KINDS[kind][1]
+
+
+def _main(argv) -> int:
+    """`boxpp_resources.py sql <service spec>` — one `<kind> <name>` line per SQL database (for CMake)."""
+    import sys
+    import yaml
+    if len(argv) != 3 or argv[1] != "sql":
+        print("usage: boxpp_resources.py sql <service spec.yaml>", file=sys.stderr)
+        return 2
+    with open(argv[2], encoding="utf-8") as f:
+        spec = yaml.safe_load(f) or {}
+    try:
+        resources = load_resources(spec, argv[2])
+    except ResourceSpecError as e:
+        print(e, file=sys.stderr)
+        return 1
+    for kind in ("postgres", "mysql"):
+        for name in resources[kind]:
+            print(kind, name)
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(_main(sys.argv))

@@ -78,6 +78,10 @@ RUN git clone --depth=1 https://github.com/cpp-redis/cpp_redis.git /app/build/cp
     ldconfig && \
     rm -rf /app/build/cpp_redis
 
+# pyparsing: sqlpp11's ddl2cpp, which generates the service's table classes from
+# db/<resource>/schema.sql. Its own layer, after the dependencies, so their cache stays valid.
+RUN pip3 install pyparsing==3.1.2 --break-system-packages
+
 # -----------------------------------------------------------------------------
 # Copy source: the whole boxpp repository (the demo is built from its root)
 # -----------------------------------------------------------------------------
@@ -113,8 +117,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql \
     && rm -rf /var/lib/apt/lists/*
 
-# Generator tests (Python): the type registry, external types.
-RUN python3 -m unittest discover -v -s /app/boxpp/core/tests/tools -p 'test_*.py'
+# Generator tests (Python): the type registry, models, resources, external
+# types, and the sqlpp11 tables generated with the sqlpp11 package's ddl2cpp.
+RUN BOXPP_DDL2CPP="$(ls /root/.conan2/p/sqlpp*/p/bin/ddl2cpp | head -1)" \
+    python3 -m unittest discover -v -s /app/boxpp/core/tests/tools -p 'test_*.py'
 
 # Servers only live for one RUN, so they are started, provisioned and used in the same step.
 RUN redis-server --daemonize yes --loglevel warning && \

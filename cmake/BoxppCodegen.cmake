@@ -730,3 +730,91 @@ print(';'.join(names))"
     endif()
     add_dependencies(service_protocol_validators service_protocol_codegen)
 endfunction()
+
+# =============================================================================
+# boxpp_generate_sql_tables — sqlpp11 tables for the service's own databases
+# =============================================================================
+#
+#   boxpp_generate_sql_tables(
+#       TARGET       demo_service_endpoints              # gets the include dir + dependency
+#       SERVICE_SPEC protocol/spec/service/DemoService.yaml
+#       DB_DIR       ${CMAKE_CURRENT_SOURCE_DIR}/db)
+#
+# For every `resources.postgres` / `resources.mysql` database the spec declares,
+# reads <DB_DIR>/<name>/schema.sql — the snapshot of what that database's
+# migrations produce (tools/boxpp_db.py snapshot) — and generates its sqlpp11
+# table classes with sqlpp11's ddl2cpp into the build tree:
+#
+#   #include "db/notes.h"     →  db::notes::Notes, …
+#
+# Nothing generated is ever written to the source tree, and the build needs no
+# database. ddl2cpp is found in the sqlpp11 package (Conan installs it as
+# bin/ddl2cpp); set BOXPP_DDL2CPP to use another one. It needs Python's pyparsing.
+function(boxpp_generate_sql_tables)
+    cmake_parse_arguments(ARG "" "TARGET;SERVICE_SPEC;DB_DIR" "" ${ARGN})
+    if(NOT ARG_TARGET OR NOT ARG_SERVICE_SPEC OR NOT ARG_DB_DIR)
+        message(FATAL_ERROR "boxpp_generate_sql_tables: TARGET, SERVICE_SPEC and DB_DIR are required")
+    endif()
+    get_filename_component(_spec "${ARG_SERVICE_SPEC}" ABSOLUTE)
+    get_filename_component(_db_dir "${ARG_DB_DIR}" ABSOLUTE)
+
+    if(NOT BOXPP_DDL2CPP)
+        find_package(Sqlpp11 CONFIG QUIET)
+        set(_hints "")
+        foreach(_cfg RELEASE DEBUG RELWITHDEBINFO MINSIZEREL)
+            foreach(_pkg sqlpp11 Sqlpp11)
+                if(${_pkg}_PACKAGE_FOLDER_${_cfg})
+                    list(APPEND _hints "${${_pkg}_PACKAGE_FOLDER_${_cfg}}/bin")
+                endif()
+            endforeach()
+        endforeach()
+        file(GLOB _conan_bins "$ENV{HOME}/.conan2/p/sqlpp*/p/bin")
+        find_program(BOXPP_DDL2CPP ddl2cpp sqlpp11-ddl2cpp HINTS ${_hints} ${_conan_bins})
+        if(NOT BOXPP_DDL2CPP)
+            message(FATAL_ERROR "boxpp_generate_sql_tables: sqlpp11's ddl2cpp was not found "
+                                "(looked in: ${_hints} ${_conan_bins}); set -DBOXPP_DDL2CPP=<path>")
+        endif()
+    endif()
+
+    execute_process(
+        COMMAND python3 "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp_resources.py" sql "${_spec}"
+        OUTPUT_VARIABLE _dbs ERROR_VARIABLE _err RESULT_VARIABLE _rc
+        OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT _rc EQUAL 0)
+        message(FATAL_ERROR "boxpp_generate_sql_tables: ${_err}")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_spec}")
+
+    set(_gen_root "${CMAKE_CURRENT_BINARY_DIR}/generated/sql")
+    set(_headers "")
+    string(REPLACE "\n" ";" _dbs "${_dbs}")
+    foreach(_line IN LISTS _dbs)
+        if(_line STREQUAL "")
+            continue()
+        endif()
+        string(REPLACE " " ";" _parts "${_line}")
+        list(GET _parts 0 _kind)
+        list(GET _parts 1 _name)
+        set(_schema "${_db_dir}/${_name}/schema.sql")
+        if(NOT EXISTS "${_schema}")
+            message(FATAL_ERROR "boxpp_generate_sql_tables: ${_kind} '${_name}' has no ${_schema}. Add its "
+                                "migrations under ${_db_dir}/${_name}/migrations and run "
+                                "`tools/boxpp_db.py snapshot <service dir>`.")
+        endif()
+        set(_out "${_gen_root}/db/${_name}")
+        add_custom_command(
+            OUTPUT "${_out}.h"
+            COMMAND python3 "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp_sql_tables.py"
+                    --ddl2cpp "${BOXPP_DDL2CPP}" --dialect ${_kind}
+                    --schema "${_schema}" --out "${_out}" --namespace "db::${_name}"
+            DEPENDS "${_schema}" "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp_sql_tables.py"
+            COMMENT "[boxpp codegen] sqlpp11 tables of ${_kind} '${_name}' (db/${_name}.h)")
+        list(APPEND _headers "${_out}.h")
+    endforeach()
+
+    if(_headers)
+        add_custom_target(${ARG_TARGET}_sql_tables DEPENDS ${_headers})
+        add_dependencies(${ARG_TARGET} ${ARG_TARGET}_sql_tables)
+        target_include_directories(${ARG_TARGET} PUBLIC "${_gen_root}")
+    endif()
+endfunction()

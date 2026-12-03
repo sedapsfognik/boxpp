@@ -73,3 +73,9 @@ Thumbs.db
 # Misc
 *.log
 __pycache__/
+
+# Terraform: providers and local state (the lock file is committed)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log

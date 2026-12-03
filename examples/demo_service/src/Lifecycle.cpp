@@ -1,5 +1,4 @@
 #include "generated/cpp/service/DemoService/DemoService.hpp"
-#include "src/storage/NotesStorage.hpp"
 
 #include <spdlog/spdlog.h>
 
@@ -16,13 +15,8 @@
 
 bool DemoService::onInit()
 {
-  // The notes endpoints need their tables. A real service would run migrations
-  // instead; the demo creates them if they are missing.
-  if (auto err = demo::storage::ensureTables(*this))
-  {
-    spdlog::error("[demo] {}", *err);
-    return false;
-  }
+  // Nothing to prepare: the tables exist before the service starts — the
+  // databases' migrations (db/<resource>/migrations) create them.
   spdlog::info("[demo] notes are stored in postgres 'notes', their audit trail in mysql 'audit'");
   return true;
 }

@@ -12,6 +12,8 @@
 #   TGBOT   src/TgStartCommand.cpp, src/TgMessageEchoText.cpp
 #   SQL     src/HttpPostPrivateNotes.cpp, src/HttpGetPrivateNotes.cpp
 #           → src/storage/NotesStorage.cpp (PostgreSQL `notes` + MySQL `audit`)
+#   DB      db/<resource>/migrations (dbmate) → db/<resource>/schema.sql → generated sqlpp11 tables
+#   INFRA   infra/local (Terraform: databases, Redis, RabbitMQ, migrations, the service)
 # Spec: protocol/spec/service/DemoService.yaml
 # Run:  ./demo_service config/settings.example.json
 # =============================================================================
@@ -65,6 +67,14 @@ target_include_directories(demo_service_endpoints PUBLIC ${CMAKE_CURRENT_SOURCE_
 target_link_libraries(demo_service_endpoints PUBLIC
     DemoService_generated_code
     boxpp::service
+)
+
+# sqlpp11 tables of the service's own databases, generated from the schema
+# snapshots of its migrations (db/<resource>/schema.sql): #include "db/notes.h"
+boxpp_generate_sql_tables(
+    TARGET       demo_service_endpoints
+    SERVICE_SPEC ${CMAKE_CURRENT_SOURCE_DIR}/protocol/spec/service/DemoService.yaml
+    DB_DIR       ${CMAKE_CURRENT_SOURCE_DIR}/db
 )
 
 # =============================================================================

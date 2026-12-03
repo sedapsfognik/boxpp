@@ -4,8 +4,11 @@
 //
 // Models in, models out. The notes live in the `notes` PostgreSQL database;
 // every stored note is also recorded in the `audit` MySQL database. Both are
-// resources the service spec declares, so they are always there — the
-// handlers in src/ call these functions and never see SQL.
+// resources the service spec declares and owns: their tables come from the
+// migrations in db/<resource>/migrations (applied by Terraform locally, by the
+// deploy's migration step elsewhere), and the sqlpp11 table classes are
+// generated from those migrations at build time. The handlers in src/ call
+// these functions and never see SQL.
 
 #include "generated/cpp/models/Note.hpp"
 #include "generated/cpp/models/NoteList.hpp"
@@ -20,10 +23,6 @@
 
 namespace demo::storage
 {
-
-/// Creates the notes table (PostgreSQL) and the audit table (MySQL) if they do
-/// not exist. Returns an error message on failure.
-std::optional<std::string> ensureTables(DemoService& service);
 
 /// INSERTs the note with a new public id, records it in the audit table and
 /// returns it as stored: with its generated id and the database's created_at.

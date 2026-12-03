@@ -82,6 +82,12 @@ Service runtime:
   and configured by name in the settings; `start()` refuses a mismatch. Use the
   generated typed accessors (`ordersPostgres()`, `cacheRedis()`) over
   `getPostgres("orders")`; never make a resource optional.
+- A service owns its databases: migrations in `db/<resource>/migrations`
+  (dbmate), the snapshot `db/<resource>/schema.sql` regenerated with
+  `tools/boxpp_db.py snapshot` and committed with them, and the sqlpp11 tables
+  generated from it at build time (`boxpp_generate_sql_tables`). Never
+  hand-write sqlpp11 tables or `CREATE TABLE` in C++, never edit an applied
+  migration, and never use another service's tables.
 - Keep all Redis code behind `#ifdef BOXPP_WITH_REDIS`; the OFF build must
   compile.
 - Treat `service/settings/*.yaml` as a versioned contract; renaming, removing, or
