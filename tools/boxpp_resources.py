@@ -19,8 +19,9 @@ to start otherwise. The generated service gets a typed accessor per name
 
 An endpoint names the resource it runs on — `server:` for http/ws, `connection:`
 for rmq (and `response.connection:` for where its response is published),
-`bot:` for tgbot. When the service declares exactly one resource of that kind
-the name may be left out.
+`bot:` for tgbot. The name is always written out, even when the service
+declares only one resource of that kind, so a reviewer sees on every endpoint
+which resource it runs on.
 """
 
 from __future__ import annotations
@@ -73,16 +74,14 @@ def load_resources(spec: Dict, where: str = "service spec") -> Dict[str, List[st
 
 
 def resolve(resources: Dict[str, List[str]], kind: str, value: Optional[str], field: str, where: str) -> str:
-    """The resource an endpoint uses: the one it names, or the only one declared."""
+    """The resource an endpoint names; leaving it out is an error, even when only one is declared."""
     names = resources.get(kind, [])
     if value is None:
-        if len(names) == 1:
-            return names[0]
         if not names:
             raise ResourceSpecError(f"{where}: a {kind} endpoint needs a {kind} resource — declare one in the "
                                     f"service spec (resources: {{{kind}: [main]}})")
-        raise ResourceSpecError(f"{where}: the service declares several {kind} resources ({', '.join(names)}); "
-                                f"say which one with `{field}:`")
+        raise ResourceSpecError(f"{where}: say which {kind} resource this endpoint uses with `{field}:` "
+                                f"(resources.{kind}: {', '.join(names)}) — it is always written out")
     if not isinstance(value, str) or value not in names:
         raise ResourceSpecError(f"{where}: {field} {value!r} is not a declared {kind} resource "
                                 f"(resources.{kind}: {', '.join(names) or 'none'})")

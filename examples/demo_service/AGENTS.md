@@ -37,7 +37,8 @@ rules are in the root `AGENTS.md`.
   service refuses to start (`docker logs demo-service-service` says the `main`
   tgbot is missing): every declared resource is required.
   Ports: 9080 `public` HTTP (health), 9081 `admin` HTTP (echo, notes; API key),
-  9002 WebSocket; `terraform output` shows the databases' ports.
+  9002 `public` WebSocket (ws://localhost:9002/public), 9003 `admin` WebSocket
+  (ws://localhost:9003/admin); `terraform output` shows the databases' ports.
 
 ## Databases
 

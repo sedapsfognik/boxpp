@@ -50,8 +50,13 @@ A service uses any number of resources of each kind: `http`, `mysql`, `postgres`
     published (it defaults to the consuming connection)
   - `bot:` for `tgbot/…`
 
-  The name may be left out when exactly one resource of that kind is declared. The
-  generator rejects an unknown name, and an ambiguous or missing one.
+  The name is always written out, also when only one resource of that kind is
+  declared (for the reviewer). The generator rejects an unknown or missing name.
+  A WebSocket message type names its server in the key: `ws/<server>/<Model>`
+  (clients connect to `/<server>`). `<Model>` is a message of a family — a base
+  model with a `unique: override` integer field that each message fixes with
+  `const:` (the envelope's type_id, unique within the family); one server takes
+  one family (`service_code_generator.message_types` / `_collect_ws_operations`).
 - **Per-resource settings.** An endpoint uses its own server's or bot's settings:
   the HTTP API key / JWT key and log flags, the WS and Telegram log flags.
 

@@ -1,0 +1,9 @@
+name: TableMessage
+type: object
+description: A family of messages — each derived message fixes type_id with its own const
+
+properties:
+  type_id:
+    type: u32
+    unique: override
+    description: The message's type on the wire

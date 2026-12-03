@@ -18,6 +18,7 @@
 #include <boxpp/model/model_validator.hpp>
 #include <boxpp/types/uuid.hpp>
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -30,6 +31,9 @@ boxpp::CreateResult<Note> createNote(DemoService& service, const CreateNoteReque
 
 /// Every stored note, oldest first.
 boxpp::CreateResult<NoteList> listNotes(DemoService& service);
+
+/// The newest `limit` notes, newest first.
+boxpp::CreateResult<NoteList> latestNotes(DemoService& service, uint32_t limit);
 
 /// The note with this public id; nullopt when there is none.
 std::optional<boxpp::CreateResult<Note>> findNote(DemoService& service, const boxpp::Uuid& publicId);

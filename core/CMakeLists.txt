@@ -376,7 +376,8 @@ if(BOXPP_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/generated
     )
     # The service runtime's dependency-free headers (boxpp/service/Resources.hpp:
-    # the spec ↔ settings resource-name check; LogPreview.hpp: bodies in logs)
+    # the spec ↔ settings resource-name check; LogPreview.hpp: bodies in logs;
+    # WsEnvelope.hpp: the WebSocket message envelope)
     # are unit-tested here too; tests include only those, never a header that
     # needs Pistache/AMQP/sqlpp.
     target_include_directories(boxpp_core_tests PRIVATE ${BOXPP_ROOT_DIR}/service/include)

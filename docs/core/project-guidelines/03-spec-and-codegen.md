@@ -130,10 +130,21 @@ see the module docstring.
   `static std::shared_ptr<Parent> toParent(const Model&)` (explicit, always
   succeeds; converts narrowed strong types back with `.value()` /
   `StrongTypeAccess`).
+- `const: N` (integer fields only, within the field's range; a child cannot
+  change an inherited const): the model generator moves the field out of the
+  members (`SwaggerObjectDef.consts`) and emits `static constexpr T kField = N`
+  plus a static getter; reading accepts the field absent or equal to N, writing
+  always writes it, `toParent()` passes the constant.
+- `unique: override` (on a required integer field the model declares itself,
+  without `const:`; a child cannot re-declare it) makes the model a family base.
+  Family membership and per-family uniqueness of the consts are checked by
+  `service_code_generator.message_types()`, where WebSocket messages use them.
 - CMake: a derived spec's codegen depends on every model spec
   (`_boxpp_model_extra_depends` in `cmake/BoxppCodegen.cmake`).
 - Fixtures/tests: `core/tests/spec/models/{Animal,Dog,Puppy}.yaml`,
-  `core/tests/types/test_derived_models.cpp`, `core/tests/tools/test_boxpp_models.py`.
+  `core/tests/types/test_derived_models.cpp`, `core/tests/tools/test_boxpp_models.py`;
+  families: `core/tests/spec/models/{TableMessage,JoinTable,LeaveTable}.yaml`,
+  `core/tests/types/test_message_families.cpp`.
 
 ### Legacy external types
 

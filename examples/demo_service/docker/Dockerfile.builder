@@ -148,7 +148,7 @@ COPY --chown=appuser:appuser examples/demo_service/config/settings.example.json 
 
 USER appuser
 
-EXPOSE 9080 9081 9002
+EXPOSE 9080 9081 9002 9003
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
     CMD curl -f http://localhost:9080/public/health || exit 1

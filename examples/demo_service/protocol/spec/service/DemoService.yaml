@@ -16,14 +16,14 @@ info:
 # in the settings file (a list per kind); the service refuses to start on a
 # missing or undeclared one. The generated DemoService has a typed accessor per
 # name: publicHttp(), notesPostgres(), auditMysql(), cacheRedis(), busRmq(),
-# publicWs(), mainTgBot().
+# publicWs(), adminWs(), mainTgBot().
 resources:
   http: [public, admin]   # public: health; admin: everything behind the API key
   postgres: [notes]       # the notes
   mysql: [audit]          # one audit row per stored note
   redis: [cache]          # the heartbeat counter
   rabbitmq: [bus]
-  websocket: [public]
+  websocket: [public, admin]  # public: echo, notes by id; admin: store notes, latest notes
   tgbot: [main]
 
 http/get/public/health:
@@ -114,16 +114,53 @@ http/get/private/notes/{public_id}:
   authorization:
     type: api_key
 
-ws/demo.echo:
-  summary: "Echo a text back over WebSocket"
-  description: >
-    Accepts an EchoRequest JSON message on the WebSocket path /demo.echo and
-    replies with an EchoResponse JSON message on the same connection.
-  operationId: handleDemoWsEcho
+# WebSocket: ws/<server>/<Model>. <server> is a resources.websocket name, and
+# clients connect to ws://host:port/<server>; every message is an envelope
+# {"type_id": <n>, "id": <optional, echoed back>, "data": {…}}. <Model> is a
+# message of the family the server takes (models/requests: PublicMessage for
+# `public`, AdminMessage for `admin`); its type_id is the `const:` it gives the
+# family's `type_id` field. The reply carries the same type_id and id, with
+# "data" (the response model) or "error" ({code, message}).
+
+ws/public/Echo:
+  summary: "Echo a text back"
+  description: Replies with the same text as an EchoResponse.
+  operationId: handleWsPublicEcho
   parameters:
-    - application/json: EchoRequest
+    - application/json: Echo
   response:
     application/json: EchoResponse
+
+ws/public/GetNote:
+  summary: "Get a note by its public id"
+  description: >
+    Reads the note from the `notes` database; an unknown public id is
+    answered with error 404.
+  operationId: handleWsPublicGetNote
+  parameters:
+    - application/json: GetNote
+  response:
+    application/json: Note
+
+ws/admin/NotesPage:
+  summary: "The latest notes"
+  description: Replies with the newest `limit` notes, newest first.
+  operationId: handleWsAdminNotesPage
+  parameters:
+    - application/json: NotesPage
+  response:
+    application/json: NoteList
+
+ws/admin/CreateNote:
+  summary: "Store a note"
+  description: >
+    The WebSocket twin of POST /private/notes: stores the note (PostgreSQL
+    `notes`, audit row in MySQL `audit`) and replies with the stored Note.
+  operationId: handleWsAdminCreateNote
+  parameters:
+    - application/json: CreateNote
+  response:
+    application/json: Note
 
 rmq/demo_echo_queue@demo.events/demo.echo.request:
   summary: "Echo a text back over RabbitMQ"
@@ -133,6 +170,7 @@ rmq/demo_echo_queue@demo.events/demo.echo.request:
     EchoRequest and publishes an EchoResponse to demo.events /
     demo.echo.response. Messages that fail body validation are nacked
     (not requeued).
+  connection: bus
   operationId: handleDemoRmqEcho
   parameters:
     - application/json: EchoRequest
@@ -162,6 +200,7 @@ tgbot/command/start:
     Responds to the Telegram /start command with a greeting. The handler body
     holds business logic only; start, end, and execution time are logged
     automatically.
+  bot: main
   operationId: handleDemoTgStart
 
 tgbot/message/EchoText:
@@ -170,6 +209,7 @@ tgbot/message/EchoText:
     Demonstrates a typed Telegram message handler. The inbound text is parsed
     and validated as an EchoText model (application/sss) before the handler
     body runs.
+  bot: main
   parameters:
     - application/sss: EchoText
   operationId: handleDemoTgEchoText

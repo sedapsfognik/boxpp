@@ -7,7 +7,10 @@
 
 import os
 import sys
+import tempfile
+import textwrap
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "tools"))
 
@@ -65,14 +68,15 @@ class TestResolve(unittest.TestCase):
     def setUp(self):
         self.res = load_resources(_spec({"http": ["public", "admin"], "rabbitmq": ["bus"]}))
 
-    def test_only_one_is_the_default(self):
-        self.assertEqual(resolve(self.res, "rabbitmq", None, "connection", "rmq/q@x/k"), "bus")
+    def test_the_name_is_required_even_for_the_only_one(self):
+        with self.assertRaisesRegex(ResourceSpecError, "say which rabbitmq resource .*`connection:`"):
+            resolve(self.res, "rabbitmq", None, "connection", "rmq/q@x/k")
 
     def test_named(self):
         self.assertEqual(resolve(self.res, "http", "admin", "server", "http/get/x"), "admin")
 
     def test_several_need_a_name(self):
-        with self.assertRaisesRegex(ResourceSpecError, "several http resources .*`server:`"):
+        with self.assertRaisesRegex(ResourceSpecError, "say which http resource .*`server:`"):
             resolve(self.res, "http", None, "server", "http/get/x")
 
     def test_unknown_name(self):
@@ -103,12 +107,24 @@ class TestGeneratedService(unittest.TestCase):
             "http/get/public/health": dict(_HEALTH, server="public"),
             "http/get/private/orders": {"operationId": "handleOrders", "server": "admin",
                                         "responses": {"200": {"description": "ok"}}},
-            "ws/orders.live": {"operationId": "handleLive"},
+            "ws/live/OrderUpdate": {"operationId": "handleLive",
+                                    "parameters": [{"application/json": "OrderUpdate"}],
+                                    "response": {"application/json": "OrderAck"}},
             "rmq/orders_queue@orders/orders.created": {
                 "operationId": "handleCreated", "connection": "bus",
                 "response": {"type": "publish", "connection": "partners", "exchange": "p", "routingKey": "k"}},
-            "tgbot/command/start": {"operationId": "handleStart"},
+            "tgbot/command/start": {"operationId": "handleStart", "bot": "support"},
         })
+
+    @classmethod
+    def setUpClass(cls):
+        cls.models = _Models({"LiveMessage.yaml": _family("LiveMessage"),
+                              "OrderUpdate.yaml": _message("OrderUpdate", "LiveMessage", 7)})
+        cls.SPEC = cls.models.attach(dict(cls.SPEC))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.models.close()
 
     def test_declared_resources(self):
         impl = gen.generate_impl(self.SPEC)
@@ -128,7 +144,7 @@ class TestGeneratedService(unittest.TestCase):
         self.assertNotIn("#ifdef", header)
 
     def test_route_setup_only_for_declared_kinds(self):
-        header = gen.generate_header(_spec({"http": ["main"]}, **{"http/get/health": _HEALTH}))
+        header = gen.generate_header(_spec({"http": ["main"]}, **{"http/get/health": dict(_HEALTH, server="main")}))
         self.assertIn("setupHttpRoutes() override", header)
         self.assertNotIn("setupRmqRoutes", header)
         self.assertNotIn("setupTgBotRoutes", header)
@@ -142,7 +158,7 @@ class TestGeneratedService(unittest.TestCase):
 
     def test_auth_uses_the_endpoints_server(self):
         spec = _spec({"http": ["admin"]}, **{"http/get/private/x": {
-            "operationId": "handleX", "authorization": {"type": "api_key"},
+            "operationId": "handleX", "server": "admin", "authorization": {"type": "api_key"},
             "responses": {"200": {"description": "ok"}}}})
         op = gen._collect_operations(spec)[0]
         self.assertIn("service->getHttpSettings(BOXPP_ENDPOINT_handleX_SERVER)", gen.generate_endpoint_header(spec, op))
@@ -154,13 +170,18 @@ class TestGeneratedService(unittest.TestCase):
         self.assertIn('#define BOXPP_ENDPOINT_handleCreated_RESPONSE_CONNECTION "partners"', header)
 
     def test_rmq_response_defaults_to_the_consuming_connection(self):
-        spec = _spec({"rabbitmq": ["bus"]}, **{"rmq/q@x/k": {"operationId": "h", "response": {"exchange": "e"}}})
+        spec = _spec({"rabbitmq": ["bus"]}, **{"rmq/q@x/k": {"operationId": "h", "connection": "bus",
+                                                              "response": {"exchange": "e"}}})
         op = gen._collect_rmq_operations(spec)[0]
         self.assertEqual((op["connection"], op["responseConnection"]), ("bus", "bus"))
 
     def test_ws_and_tgbot(self):
         ws = gen._collect_ws_operations(self.SPEC)[0]
-        self.assertIn('#define BOXPP_WS_ENDPOINT_handleLive_SERVER "live"', gen.generate_ws_endpoint_header(self.SPEC, ws))
+        header = gen.generate_ws_endpoint_header(self.SPEC, ws)
+        self.assertIn('#define BOXPP_WS_ENDPOINT_handleLive_SERVER "live"', header)
+        self.assertIn('#define BOXPP_WS_ENDPOINT_handleLive_PATH "/live"', header)
+        self.assertIn("#define BOXPP_WS_ENDPOINT_handleLive_TYPE_ID 7", header)
+        self.assertIn("`type_id: const 7` in the OrderUpdate spec (LiveMessage family)", header)
         tg = gen._collect_tgbot_operations(self.SPEC)[0]
         self.assertIn('#define BOXPP_TG_ENDPOINT_handleStart_BOT "support"', gen.generate_tgbot_endpoint_header(self.SPEC, tg))
 
@@ -168,10 +189,158 @@ class TestGeneratedService(unittest.TestCase):
         with self.assertRaisesRegex(ResourceSpecError, "needs a http resource"):
             gen._collect_operations(_spec({"redis": ["cache"]}, **{"http/get/health": _HEALTH}))
 
-    def test_ambiguous_endpoint(self):
-        with self.assertRaisesRegex(ResourceSpecError, "several rabbitmq resources"):
-            gen._collect_rmq_operations(_spec({"rabbitmq": ["a", "b"]}, **{"rmq/q@x/k": {"operationId": "h"}}))
+    def test_endpoint_without_its_resource_name(self):
+        for spec, collect in [
+            (_spec({"rabbitmq": ["bus"]}, **{"rmq/q@x/k": {"operationId": "h"}}), gen._collect_rmq_operations),
+            (_spec({"http": ["main"]}, **{"http/get/health": _HEALTH}), gen._collect_operations),
+            (_spec({"tgbot": ["main"]}, **{"tgbot/command/start": {"operationId": "h"}}), gen._collect_tgbot_operations),
+        ]:
+            with self.assertRaisesRegex(ResourceSpecError, "say which .* resource"):
+                collect(spec)
 
+
+def _family(name, field="type_id"):
+    return f"""
+        name: {name}
+        type: object
+        properties:
+          {field}:
+            type: u32
+            unique: override
+        """
+
+
+def _message(name, family, type_id=None, field="type_id"):
+    const = f"  {field}:\n    const: {type_id}\n" if type_id is not None else ""
+    return f"name: {name}\ntype: {family}\nproperties:\n{const}  text:\n    type: string\n"
+
+
+class _Models:
+    """A temporary spec/ tree (spec/models/*.yaml) the service spec is read from."""
+
+    def __init__(self, models):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name) / "spec"
+        (root / "models").mkdir(parents=True)
+        (root / "service").mkdir()
+        for name, text in models.items():
+            (root / "models" / name).write_text(textwrap.dedent(text), encoding="utf-8")
+        self.service_spec = root / "service" / "OrdersService.yaml"
+
+    def attach(self, spec):
+        spec[gen._SPEC_PATH_KEY] = str(self.service_spec)
+        return spec
+
+    def close(self):
+        self.tmp.cleanup()
+
+
+class TestMessageTypes(unittest.TestCase):
+    """Families: a base with a `unique: override` field; each message fixes it with `const:`."""
+
+    def types(self, models):
+        m = _Models(models)
+        try:
+            return gen.message_types(m.attach({}))
+        finally:
+            m.close()
+
+    def test_families_number_their_own_messages(self):
+        types = self.types({
+            "PublicMessage.yaml": _family("PublicMessage"),
+            "AdminMessage.yaml": _family("AdminMessage"),
+            "Echo.yaml": _message("Echo", "PublicMessage", 1),
+            "GetNote.yaml": _message("GetNote", "PublicMessage", 2),
+            "NotesPage.yaml": _message("NotesPage", "AdminMessage", 1),
+            "Plain.yaml": "name: Plain\ntype: object\nproperties:\n  x:\n    type: bool\n",
+        })
+        self.assertEqual({n: (t.family, t.field, t.type_id) for n, t in types.items()}, {
+            "PublicMessage": ("PublicMessage", "type_id", None),
+            "AdminMessage": ("AdminMessage", "type_id", None),
+            "Echo": ("PublicMessage", "type_id", 1),
+            "GetNote": ("PublicMessage", "type_id", 2),
+            "NotesPage": ("AdminMessage", "type_id", 1),
+        })
+
+    def test_an_intermediate_model_belongs_to_its_familys_root(self):
+        types = self.types({
+            "PublicMessage.yaml": _family("PublicMessage"),
+            "NoteMessage.yaml": _message("NoteMessage", "PublicMessage"),
+            "GetNote.yaml": "name: GetNote\ntype: NoteMessage\nproperties:\n  type_id:\n    const: 3\n",
+        })
+        self.assertEqual((types["GetNote"].family, types["GetNote"].type_id), ("PublicMessage", 3))
+        self.assertIsNone(types["NoteMessage"].type_id)
+
+    def test_a_type_id_is_unique_within_its_family(self):
+        with self.assertRaisesRegex(ValueError, "type_id 1 is already Echo's — within the PublicMessage family"):
+            self.types({"PublicMessage.yaml": _family("PublicMessage"),
+                        "Echo.yaml": _message("Echo", "PublicMessage", 1),
+                        "Ping.yaml": _message("Ping", "PublicMessage", 1)})
+
+    def test_one_type_field_per_message(self):
+        with self.assertRaisesRegex(ValueError, "2 `unique: override` fields"):
+            self.types({"A.yaml": _family("A"),
+                        "B.yaml": "name: B\ntype: A\nproperties:\n  kind:\n    type: u8\n    unique: override\n"})
+
+    def test_model_rule_errors_surface(self):
+        with self.assertRaisesRegex(ValueError, "can only be `override`"):
+            self.types({"A.yaml": _family("A").replace("unique: override", "unique: true")})
+
+
+def _ws(**keys):
+    return _spec({"websocket": ["public", "admin"]}, **keys)
+
+
+_MESSAGES = {
+    "Echo": gen.MessageType("Echo", "PublicMessage", "type_id", 1, "Echo.yaml"),
+    "GetNote": gen.MessageType("GetNote", "PublicMessage", "type_id", 2, "GetNote.yaml"),
+    "NotesPage": gen.MessageType("NotesPage", "AdminMessage", "type_id", 1, "NotesPage.yaml"),
+    "PublicMessage": gen.MessageType("PublicMessage", "PublicMessage", "type_id", None, "PublicMessage.yaml"),
+}
+
+
+def _handler(model, **extra):
+    op = {"operationId": f"handle{model}", "parameters": [{"application/json": model}],
+          "response": {"application/json": "Reply"}}
+    op.update(extra)
+    return {k: v for k, v in op.items() if v is not None}
+
+
+class TestWsMessages(unittest.TestCase):
+    def collect(self, **keys):
+        return gen._collect_ws_operations(_ws(**keys), _MESSAGES)
+
+    def test_two_servers_two_messages_each(self):
+        ops = self.collect(**{"ws/public/Echo": _handler("Echo"), "ws/public/GetNote": _handler("GetNote"),
+                              "ws/admin/NotesPage": _handler("NotesPage")})
+        self.assertEqual([(o["path"], o["server"], o["typeId"], o["family"], o["bodyModel"]) for o in ops], [
+            ("/public", "public", 1, "PublicMessage", "Echo"),
+            ("/public", "public", 2, "PublicMessage", "GetNote"),
+            ("/admin", "admin", 1, "AdminMessage", "NotesPage"),
+        ])
+        self.assertEqual(gen._ws_key_to_filename(ops[1]), "WsPublicGetNote")
+
+    def test_default_handler_name(self):
+        op = self.collect(**{"ws/admin/NotesPage": _handler("NotesPage", operationId=None)})[0]
+        self.assertEqual(op["name"], "handleWsAdminNotesPage")
+
+    def assertRejected(self, keys, message):
+        with self.assertRaisesRegex(ValueError, message):
+            self.collect(**keys)
+
+    def test_rules(self):
+        self.assertRejected({"ws/public/Echo": _handler("Echo"), "ws/public/NotesPage": _handler("NotesPage")},
+                            "NotesPage is a AdminMessage, but the 'public' server takes PublicMessage")
+        self.assertRejected({"ws/public/Plain": _handler("Plain")}, "Plain is not a message")
+        self.assertRejected({"ws/public/PublicMessage": _handler("PublicMessage")}, "leaves type_id open")
+        self.assertRejected({"ws/public/Echo": _handler("Echo", typeId=1)}, "`typeId:` belongs in the Echo spec")
+        self.assertRejected({"ws/public/Echo": _handler("Echo", server="admin")}, "`server:` belongs in the key")
+        self.assertRejected({"ws/public/Echo": _handler("GetNote")}, "must be the same model")
+        self.assertRejected({"ws/public/Echo": _handler("Echo", response=None)}, "`response:`")
+        self.assertRejected({"ws/public/echo": _handler("echo")}, "PascalCase")
+        self.assertRejected({"ws/public": _handler("Echo")}, "`ws/<server>/<Model>`")
+        self.assertRejected({"ws/public/x/Echo": _handler("Echo")}, "`ws/<server>/<Model>`")
+        self.assertRejected({"ws/nope/Echo": _handler("Echo")}, "not a declared websocket resource")
 
 if __name__ == "__main__":
     unittest.main()

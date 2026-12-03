@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <thread>
+#include <variant>
 
 namespace beast     = boost::beast;
 namespace http      = beast::http;
@@ -52,6 +53,22 @@ struct WsSession : public std::enable_shared_from_this<WsSession>
       return;
 
     path_ = std::string(req.target());
+    if (const auto q = path_.find('?'); q != std::string::npos)
+    {
+      path_.erase(q);
+    }
+    if (!server_->hasPath(path_))
+    {
+      // Nothing is served here: refuse the upgrade instead of accepting a connection
+      // whose every message would be rejected.
+      http::response<http::string_body> res{ http::status::not_found, req.version() };
+      res.set(http::field::content_type, "text/plain");
+      res.body() = "no WebSocket endpoint at " + path_;
+      res.prepare_payload();
+      http::write(ws_.next_layer(), res, ec);
+      spdlog::warn("[ws] refused a connection from {} to {}: nothing is served there", remoteIp_, path_);
+      return;
+    }
 
     // Complete the WebSocket handshake
     ws_.set_option(websocket::stream_base::timeout::suggested(beast::role_type::server));
@@ -67,10 +84,7 @@ struct WsSession : public std::enable_shared_from_this<WsSession>
       if (ec)
         break;
 
-      auto msg     = beast::buffers_to_string(buffer_.data());
-      auto handler = server_->findHandler(path_);
-      if (handler)
-        handler(shared_from_this(), msg);
+      server_->dispatch(shared_from_this(), path_, beast::buffers_to_string(buffer_.data()));
     }
   }
 
@@ -128,22 +142,49 @@ WsServer::~WsServer()
   stop();
 }
 
-void WsServer::registerHandler(const std::string& path, MessageCallback handler)
+void WsServer::registerHandler(const std::string& path, uint32_t typeId, MessageCallback handler)
 {
   std::lock_guard<std::mutex> lock(mutex_);
-  handlers_[path] = std::move(handler);
+  handlers_[path][typeId] = std::move(handler);
 }
 
-WsServer::MessageCallback WsServer::findHandler(const std::string& path)
+bool WsServer::hasPath(const std::string& path)
 {
   std::lock_guard<std::mutex> lock(mutex_);
-  auto it = handlers_.find(path);
-  if (it == handlers_.end())
+  return handlers_.count(path) > 0;
+}
+
+void WsServer::dispatch(const WsConnectionHdl& hdl, const std::string& path, const std::string& text)
+{
+  auto parsed = parseWsEnvelope(text);
+  if (auto* bad = std::get_if<WsEnvelopeError>(&parsed))
   {
-    spdlog::warn("No WS handler registered for path '{}'", path);
-    return nullptr;
+    spdlog::warn("[ws] {} from {}: invalid message: {}", path, getRemoteIp(hdl), bad->message);
+    send(hdl, wsError(bad->typeId, bad->id, 400, bad->message));
+    return;
   }
-  return it->second;
+  const auto& message = std::get<WsMessage>(parsed);
+
+  MessageCallback handler;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto server = handlers_.find(path);
+    if (server != handlers_.end())
+    {
+      const auto it = server->second.find(message.typeId);
+      if (it != server->second.end())
+      {
+        handler = it->second;
+      }
+    }
+  }
+  if (!handler)
+  {
+    spdlog::warn("[ws] {} from {}: unknown type_id {}", path, getRemoteIp(hdl), message.typeId);
+    replyError(hdl, message, 404, "no message type " + std::to_string(message.typeId) + " on " + path);
+    return;
+  }
+  handler(hdl, message);
 }
 
 bool WsServer::start()
@@ -193,6 +234,16 @@ void WsServer::send(WsConnectionHdl hdl, const std::string& message)
 {
   if (hdl)
     hdl->send(message);
+}
+
+void WsServer::reply(WsConnectionHdl hdl, const WsMessage& to, const std::string& dataJson)
+{
+  send(std::move(hdl), wsReply(to, dataJson));
+}
+
+void WsServer::replyError(WsConnectionHdl hdl, const WsMessage& to, int code, const std::string& message)
+{
+  send(std::move(hdl), wsError(to.typeId, to.id, code, message));
 }
 
 } // namespace boxpp

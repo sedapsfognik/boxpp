@@ -9,7 +9,8 @@ __version__ = "1.0"
 
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Tuple
 
 import re
 
@@ -24,7 +25,67 @@ def _load_service_spec(path: Path) -> Dict:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError("Service specification must be a mapping at the top level")
+    data[_SPEC_PATH_KEY] = str(path.resolve())
     return data
+
+
+# Where the service spec was read from (set by _load_service_spec): the model
+# specs next to it define the WebSocket messages and their families.
+_SPEC_PATH_KEY = "__spec_path__"
+
+
+@dataclass(frozen=True)
+class MessageType:
+    """A model in a family of messages (see tools/boxpp_models.py)."""
+    model: str
+    family: str              # the model that declares the `unique: override` field
+    field: str               # that field, e.g. type_id
+    type_id: Optional[int]   # the model's `const:`; None where it is left open (the base, an intermediate)
+    path: str
+
+
+def message_types(spec: Dict) -> Dict[str, MessageType]:
+    """Every model of the protocol that belongs to a family of messages, by name.
+
+    A family is a model with an integer field `unique: override`; every model
+    derived from it is in the family and overrides that field with `const: N`.
+    N is the message's type_id on the wire — unique within the family (another
+    family may use the same numbers).
+    """
+    from boxpp_models import find_spec_root, flatten_model, index_models, load_spec  # noqa: E402
+    from boxpp_types import TypeSpecError, load_registry  # noqa: E402
+    spec_path = spec.get(_SPEC_PATH_KEY)
+    if not spec_path:
+        return {}
+    try:
+        registry = load_registry(spec_path)
+        index = index_models(find_spec_root(Path(spec_path)), registry)
+        flats = {name: flatten_model(path, registry, index) for name, path in sorted(index.items())}
+    except TypeSpecError as exc:
+        raise ValueError(str(exc)) from exc
+
+    out: Dict[str, MessageType] = {}
+    owners: Dict[Tuple[str, int], str] = {}
+    for name, flat in flats.items():
+        fields = [f for f, p in flat.data["properties"].items() if p.get("unique") == "override"]
+        if not fields:
+            continue
+        path = str(index[name])
+        if len(fields) > 1:
+            raise ValueError(f"{path}: {name} has {len(fields)} `unique: override` fields ({', '.join(fields)}) — "
+                             f"a message belongs to one family, with one type field")
+        field = fields[0]
+        # The family: the model in the chain that declares the field (`unique:` can't be re-declared).
+        family = next(m for m in reversed(flat.chain)
+                      if field in (load_spec(index[m]).get("properties") or {}))
+        type_id = flat.data["properties"][field].get("const")
+        if type_id is not None:
+            if (family, type_id) in owners:
+                raise ValueError(f"{path}: {field} {type_id} is already {owners[(family, type_id)]}'s — within the "
+                                 f"{family} family every message has its own {field}")
+            owners[(family, type_id)] = name
+        out[name] = MessageType(name, family, field, type_id, path)
+    return out
 
 
 def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
@@ -397,34 +458,87 @@ def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
     return operations
 
 
-def _collect_ws_operations(spec: Dict) -> List[Dict]:
-    """Extract WS operations from spec (ws/path entries)."""
-    ops = []
+_WS_MODEL = re.compile(r"[A-Z][A-Za-z0-9]*")
+
+
+def _first_json_model(block) -> Optional[str]:
+    """The model of the first `application/…: Model` entry of a parameters list or response mapping."""
+    items = block if isinstance(block, list) else [block]
+    for item in items:
+        if isinstance(item, dict):
+            for mime, model in item.items():
+                if isinstance(mime, str) and mime.startswith("application/") and isinstance(model, str):
+                    return model
+    return None
+
+
+def _pascal_words(text: str) -> str:
+    return "".join(w[:1].upper() + w[1:] for w in re.split(r"[^0-9A-Za-z]+", text) if w)
+
+
+def _collect_ws_operations(spec: Dict, messages: Optional[Dict[str, MessageType]] = None) -> List[Dict]:
+    """`ws/<server>/<Model>` keys: a message type the WebSocket server <server> handles.
+
+    <server> is a resources.websocket name; clients connect to
+    ws://host:port/<server>. <Model> is a message: a model of a family (a base
+    model with a `unique: override` field) that fixes that field with `const:`.
+    The const is the envelope's type_id; the envelope's data is the <Model>; the
+    reply is the `response:` model. A server takes the messages of one family.
+    """
+    resources = load_resources(spec)
+    if messages is None:
+        messages = message_types(spec)
+    ops: List[Dict] = []
+    server_family: Dict[str, Tuple[str, str]] = {}
     for key, op in spec.items():
         if not isinstance(key, str) or not key.startswith("ws/"):
             continue
+        parts = key[3:].split("/")
+        if len(parts) != 2:
+            raise ValueError(f"{key}: a WebSocket message type is `ws/<server>/<Model>` — <server> a "
+                             f"resources.websocket name, <Model> the message's model")
+        server, model = parts
+        server = resolve(resources, "websocket", server, "the key's <server>", key)
+        if not _WS_MODEL.fullmatch(model):
+            raise ValueError(f"{key}: '{model}' must be the message's model name (PascalCase)")
         if not isinstance(op, dict):
-            continue
-        path = key[3:]  # strip "ws/"
-        op_id = op.get("operationId", f"handleWs_{path.replace('.', '_').replace('/', '_')}")
-        body_model = None
-        response_model = None
-        params = op.get("parameters") or []
-        for p in params:
-            if not isinstance(p, dict):
-                continue
-            for mime, model in p.items():
-                if mime.startswith("application/") and isinstance(model, str):
-                    body_model = model
-                    break
-        response = op.get("response") or op.get("responses") or {}
-        if isinstance(response, dict):
-            for mime, model in response.items():
-                if mime.startswith("application/") and isinstance(model, str):
-                    response_model = model
-                    break
-        ops.append({"name": op_id, "path": "/" + path, "bodyModel": body_model, "responseModel": response_model,
-                    "server": resolve(load_resources(spec), "websocket", op.get("server"), "server", key)})
+            raise ValueError(f"{key}: a WebSocket message type is a mapping")
+        for misplaced, where in (("server", "the key (`ws/<server>/<Model>`)"),
+                                 ("typeId", f"the {model} spec, as the `const:` of its family's type field")):
+            if misplaced in op:
+                raise ValueError(f"{key}: `{misplaced}:` belongs in {where}, not in the handler")
+
+        body_model = _first_json_model(op.get("parameters") or [])
+        if body_model is not None and body_model != model:
+            raise ValueError(f"{key}: parameters name {body_model}, but the key names {model}: they must be the same model")
+        response_model = _first_json_model(op.get("response") or op.get("responses") or {})
+        if response_model is None:
+            raise ValueError(f"{key}: `response:` must name the reply model (`application/json: <Model>`)")
+
+        message = messages.get(model)
+        if message is None:
+            raise ValueError(f"{key}: {model} is not a message — derive it from a family base (a model with a "
+                             f"field like `type_id: {{type: u32, unique: override}}`) and fix that field with `const:`")
+        if message.type_id is None:
+            raise ValueError(f"{key}: {model} leaves {message.field} open — fix it in its spec "
+                             f"(`{message.field}: {{const: <n>}}`); it is the message's type_id on the wire")
+        if server in server_family and server_family[server][0] != message.family:
+            family, other = server_family[server]
+            raise ValueError(f"{key}: {model} is a {message.family}, but the '{server}' server takes {family} "
+                             f"messages ({other}) — one server, one family of messages")
+        server_family.setdefault(server, (message.family, key))
+
+        ops.append({
+            "name": op.get("operationId", f"handleWs{_pascal_words(server)}{model}"),
+            "key": key,
+            "path": "/" + server,
+            "server": server,
+            "typeId": message.type_id,
+            "typeField": message.field,
+            "family": message.family,
+            "bodyModel": model,
+            "responseModel": response_model,
+        })
     return ops
 
 
@@ -478,10 +592,9 @@ def _collect_rmq_operations(spec: Dict) -> List[Dict]:
     return ops
 
 
-def _ws_key_to_filename(path: str) -> str:
-    """Convert WS path to PascalCase filename prefix, e.g. /rng.deal.deck -> WsRngDealDeck."""
-    parts = path.strip("/").replace(".", "/").split("/")
-    return "Ws" + "".join(p.capitalize() for p in parts if p)
+def _ws_key_to_filename(op: Dict) -> str:
+    """Endpoint header name of a message type: ws/public/GetNote -> WsPublicGetNote."""
+    return "Ws" + _pascal_words(op["server"]) + op["bodyModel"]
 
 
 def _rmq_key_to_filename(rest: str) -> str:
@@ -641,7 +754,7 @@ def generate_ws_endpoint_header(spec: Dict, op: Dict) -> str:
         "#pragma once",
         "",
         f"// Auto-generated WS endpoint header for {service_name} — DO NOT EDIT",
-        f"// Spec: ws{path}",
+        f"// Spec: {op['key']} — message type {op['typeId']} on WebSocket server '{op['server']}' ({path})",
         "",
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
         '#include <boxpp/service/WsRoutes.hpp>',
@@ -671,11 +784,16 @@ def generate_ws_endpoint_header(spec: Dict, op: Dict) -> str:
         f"// Response content type",
         f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_MIME "application/json"',
         "",
-        f"// WebSocket URL path this handler listens on",
+        f"// The WebSocket server (resources.websocket) and its URL path, /<server>",
         f'#define BOXPP_WS_ENDPOINT_{op_id}_PATH "{path}"',
-        "",
-        f"// WebSocket server (resources.websocket) this handler is served on",
         f'#define BOXPP_WS_ENDPOINT_{op_id}_SERVER "{op["server"]}"',
+        "",
+        f"// The message's type_id in the envelope: `{op['typeField']}: const {op['typeId']}` in the "
+        f"{op['bodyModel']} spec ({op['family']} family)",
+        f"#define BOXPP_WS_ENDPOINT_{op_id}_TYPE_ID {op['typeId']}",
+        "",
+        f"// For logs",
+        f'#define BOXPP_WS_ENDPOINT_{op_id}_LABEL "{op["server"]}/{op["bodyModel"]}"',
         "",
     ]
     return "\n".join(lines)
@@ -1502,7 +1620,7 @@ def main(argv: List[str]) -> int:
 
         # Generate WS endpoint headers
         for ws_op in _collect_ws_operations(spec):
-            ws_filename = _ws_key_to_filename(ws_op["path"]) + ".hpp"
+            ws_filename = _ws_key_to_filename(ws_op) + ".hpp"
             ws_header = generate_ws_endpoint_header(spec, ws_op)
             ws_path = endpoints_dir / ws_filename
             tmp_ws_path = ws_path.with_suffix(ws_path.suffix + ".tmp")

@@ -87,6 +87,13 @@
       "port": 9002,
       "tls": false,
       "threads_count": 4
+    },
+    {
+      "name": "admin",
+      "host": "0.0.0.0",
+      "port": 9003,
+      "tls": false,
+      "threads_count": 4
     }
   ],
   "tgbot": [

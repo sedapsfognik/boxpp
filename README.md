@@ -962,7 +962,14 @@ valid `CreateNoteRequest`:
 - go from `optional<T>` to `T`, and from `nullable: true` to not nullable;
 - replace its type by a [derived type](#derived-types) of it (`u64` → `NoteId`,
   `string` → `uuid`);
-- change `description` / `example`.
+- change `description` / `example`;
+- fix an integer field with `const: N` — the tightest narrowing there is; the
+  class then has it as a constant (`kTypeId`, a static `type_id()`), not a member.
+
+A field declared `unique: override` (an integer field) makes its model the base of
+a **family**: every model derived from it overrides the field with its own
+`const:`, no two the same within the family. That is how WebSocket messages get
+their `type_id` ([WebSocket](#websocket-servers-typed-messages)).
 
 Removing a field, widening anything, switching between array and non-array, or
 changing a nested model / enum type is a generator error.
@@ -1465,12 +1472,14 @@ Copy any block below as the starting point for your own service.
 
 ```yaml
 http/get/public/health:            # public — no authorization block
+  server: public                   # the resources.http server it is on (always written out)
   operationId: handleHttpDemoHealth
   responses:
     "200":
       application/json: HealthResponse
 
 http/get/private/echo:             # API-key protected
+  server: admin
   operationId: handleHttpDemoEcho
   parameters:
     - application/json: EchoRequest
@@ -1482,17 +1491,80 @@ http/get/private/echo:             # API-key protected
     type: api_key                  # or `jwt`
 ```
 
-#### WebSocket
+#### WebSocket (servers, typed messages)
 
-Accepts a validated message on a WS path and replies on the same connection.
+Each `resources.websocket` name is a WebSocket server; clients connect to
+`ws://host:port/<server name>`. One connection carries many **message types**:
+every message is an envelope whose `type_id` selects the handler, and whose
+`data` is validated as the message's model before the handler runs. A message
+type is a key `ws/<server>/<Model>`:
 
 ```yaml
-ws/demo.echo:
-  operationId: handleDemoWsEcho
+resources:
+  websocket: [public, admin]       # ws://host:9002/public, ws://host:9003/admin
+
+ws/public/Echo:                    # server `public` takes the message Echo
+  operationId: handleWsPublicEcho
   parameters:
-    - application/json: EchoRequest
+    - application/json: Echo
   response:
     application/json: EchoResponse
+
+ws/public/GetNote:
+  operationId: handleWsPublicGetNote
+  parameters:
+    - application/json: GetNote
+  response:
+    application/json: Note
+```
+
+The `type_id` comes from the model. A **family** of messages is a base model with
+an integer field marked `unique: override`; every message derived from it
+overrides that field with its own `const:` — no two the same within the family:
+
+```yaml
+# spec/models/requests/PublicMessage.yaml   # spec/models/requests/GetNote.yaml
+name: PublicMessage                          name: GetNote
+type: object                                 type: PublicMessage
+properties:                                  properties:
+  type_id:                                     type_id:
+    type: u32                                    const: 2
+    unique: override                           public_id:
+                                                 type: uuid
+```
+
+A family numbers its messages on its own (the demo's `AdminMessage` starts from 1
+again), and a server takes the messages of one family, so a `type_id` is never
+ambiguous on a connection. The generator checks all of it: a `ws/` model that is
+not in a family, leaves the field open, repeats a family's number or joins a
+server of another family is an error. In C++ the const is a constant of the
+model (`GetNote::kTypeId`, a static `type_id()`), not a member; `data` may leave
+it out (the envelope carries it), and when given it must match.
+
+```text
+→ {"type_id": 2, "id": "17", "data": {"public_id": "550e8400-…"}}
+← {"type_id": 2, "id": "17", "data": {"id": 1, "text": "…", …}}
+← {"type_id": 2, "id": "17", "error": {"code": 404, "message": "no note with public id …"}}
+```
+
+`id` is optional, a string or a number chosen by the client, and comes back
+unchanged, so a client can match replies to requests. It is envelope metadata,
+not part of the model (a reply's `data` may well have its own `id`, like `Note`).
+Malformed messages, unknown `type_id`s and data that does not validate get an
+error reply (400 / 404); a handler returns `WsResult<T>::makeError(message,
+code)` for its own errors. A connection to a path that is not a server's is
+refused at the handshake. The handler:
+
+```cpp
+#include "generated/cpp/service/DemoService/endpoints/WsPublicGetNote.hpp"
+
+BOXPP_WS(DemoService, GetNote, body)      // body: the validated GetNote
+{
+  auto found = demo::storage::findNote(*this, body->public_id());
+  if (!found)
+    return WsResult<Note>::makeError("no note with public id " + body->public_id().value(), 404);
+  return WsResult<Note>(std::move(found->model));
+}
 ```
 
 #### RabbitMQ (consume + publish)
@@ -1503,6 +1575,7 @@ optionally publishes a validated response. Bodies that fail validation are nacke
 
 ```yaml
 rmq/demo_echo_queue@demo.events/demo.echo.request:
+  connection: bus                  # the resources.rabbitmq connection (always written out)
   operationId: handleDemoRmqEcho
   parameters:
     - application/json: EchoRequest
@@ -1535,9 +1608,11 @@ handler runs — see [SpaceSeparatedStringReader](#spaceseparatedstringreader).
 
 ```yaml
 tgbot/command/start:
+  bot: main                        # the resources.tgbot bot (always written out)
   operationId: handleDemoTgStart
 
 tgbot/message/EchoText:
+  bot: main
   operationId: handleDemoTgEchoText
   parameters:
     - application/sss: EchoText     # space-separated → validated model
@@ -1595,8 +1670,8 @@ http/get/private/orders:
 
 - **Typed accessors.** The generated service gets one accessor per name: `ordersPostgres()`,
   `cacheRedis()`, `partnersRmq()`, `adminHttp()`. Each endpoint is bound to the resource
-  it names. The name may be left out when the service declares only one resource of
-  that kind.
+  it names — always written out, even when the service declares only one resource of
+  that kind, so a reviewer sees on every endpoint which resource it runs on.
 - **Every declared resource is required.** The service refuses to start on a resource
   missing from the settings, or on a settings entry the spec does not declare. It
   never runs without its cache.

@@ -1,0 +1,13 @@
+name: NotesPage
+type: AdminMessage
+description: The latest stored notes, newest first — at most `limit` of them
+
+properties:
+  type_id:
+    const: 1
+  limit:
+    type: u32
+    minimum: 1
+    maximum: 100
+    description: How many notes to return
+    example: 10

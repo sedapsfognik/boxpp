@@ -406,8 +406,10 @@ function(boxpp_generate_protocol)
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/service_code_generator.py
                 ${BOXPP_TOOLS_DIR}/boxpp_resources.py
+                ${BOXPP_TOOLS_DIR}/boxpp_models.py
                 ${BOXPP_TYPE_DEPENDS}
                 ${SERVICE_SPEC}
+                ${MODEL_SPECS}  # WebSocket messages: families and their type_id consts
             COMMENT "[boxpp codegen] Generating service interface: ${SERVICE_NAME}"
         )
         add_custom_target(${SERVICE_NAME}_service_codegen

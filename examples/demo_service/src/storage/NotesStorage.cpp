@@ -127,6 +127,20 @@ boxpp::CreateResult<NoteList> listNotes(DemoService& service)
     failure<NoteList>);
 }
 
+boxpp::CreateResult<NoteList> latestNotes(DemoService& service, uint32_t limit)
+{
+  return guarded(
+    [&]() -> boxpp::CreateResult<NoteList>
+    {
+      auto conn = service.notesPostgres().acquireConnection();
+      const db::notes::Notes notes{};
+      boxpp::PostgresSqlppResultReader reader((*conn)(
+        sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.desc()).limit(limit)));
+      return NoteListValidator::create(reader);
+    },
+    failure<NoteList>);
+}
+
 std::optional<boxpp::CreateResult<Note>> findNote(DemoService& service, const boxpp::Uuid& publicId)
 {
   return guarded(

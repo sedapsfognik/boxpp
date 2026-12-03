@@ -6,7 +6,8 @@
 #   cmake -S examples/demo_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
 # Showcases one endpoint per transport:
 #   HTTP    src/HttpGetHealth.cpp, src/HttpGetPrivateEcho.cpp
-#   WS      src/WsDemoEcho.cpp
+#   WS      src/WsPublicEcho.cpp, src/WsPublicGetNote.cpp (server `public`),
+#           src/WsAdminNotesPage.cpp, src/WsAdminCreateNote.cpp (server `admin`)
 #   RMQ     src/RmqDemoEchoQueue.cpp
 #   CHRON   src/ChronDemoHeartbeat.cpp
 #   TGBOT   src/TgStartCommand.cpp, src/TgMessageEchoText.cpp

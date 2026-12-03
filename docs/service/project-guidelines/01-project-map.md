@@ -13,7 +13,8 @@ service/
     ServiceLifecycle.hpp   # boxpp::ServiceLifecycle — signals + crash handler wiring
     HttpRoutes.hpp         # BOXPP_GET / BOXPP_POST macros + validation/serialize helpers
     HttpResult.hpp         # boxpp::HttpResult<T> — typed HTTP handler return
-    WsServer.hpp, WsRoutes.hpp, WsResult.hpp          # WebSocket server + BOXPP_WS routes
+    WsServer.hpp, WsRoutes.hpp, WsResult.hpp          # WebSocket servers (path /<server>), type_id dispatch, BOXPP_WS handlers
+    WsEnvelope.hpp         # the {type_id, id, data} message envelope, replies and error replies
     RmqClient.hpp, RmqRoutes.hpp, RmqResult.hpp       # RabbitMQ client (AMQP-CPP + libevent) + BOXPP_RMQ routes
     ChronScheduler.hpp, ChronRoutes.hpp, ChronResult.hpp  # scheduler + BOXPP_CHRON jobs
     TgBotClient.hpp, TgBotRoutes.hpp                  # Telegram bot + BOXPP_TG_* routes

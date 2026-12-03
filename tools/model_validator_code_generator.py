@@ -108,6 +108,7 @@ class FieldConstraint:
     min_length: Optional[int] = None
     max_length: Optional[int] = None
     expected_bool: Optional[bool] = None
+    const_value: Optional[int] = None  # `const: N` — a constant of the model, not a member
     enum_values: List[str] = field(default_factory=list)
     enum_ref: str = ""  # Reference to enum type name
     ref_type: str = ""  # Reference to object/model type name
@@ -129,6 +130,18 @@ class SwaggerObjectDef:
     description: str = ""
     type_definitions: List[TypeDefinition] = field(default_factory=list)
     fields: List[FieldConstraint] = field(default_factory=list)
+    consts: List[FieldConstraint] = field(default_factory=list)  # `const:` fields, kept out of `fields`
+
+
+def _split_consts(defn: "SwaggerObjectDef") -> None:
+    """Move the `const: N` fields out of the members: the model has them as constants."""
+    defn.consts = [f for f in defn.fields if f.const_value is not None]
+    defn.fields = [f for f in defn.fields if f.const_value is None]
+
+
+def _const_name(f: FieldConstraint) -> str:
+    """kTypeId for type_id."""
+    return "k" + "".join(part[:1].upper() + part[1:] for part in f.field_name.split("_") if part)
 
 
 # --------------------------- YAML utilities --------------------------
@@ -322,6 +335,8 @@ def _parse_yaml_property(field_name: str, prop_lines: List[str]) -> FieldConstra
                 c.max_length = int(value)
             except Exception:
                 pass
+        elif key == "const":
+            c.const_value = int(value)
         elif key == "default":
             if value == "true":
                 c.expected_bool = True
@@ -1210,7 +1225,7 @@ def _generate_upcast(defn: SwaggerObjectDef) -> Tuple[str, str]:
     parent = _derivation_parent
     model = defn.object_name
     validator = f"{model}Validator"
-    by_name = {f.field_name: f for f in defn.fields}
+    by_name = {f.field_name: f for f in defn.fields + defn.consts}
     args = [_upcast_arg(by_name[bf.field_name], bf) for bf in _create_param_fields(_derivation_parent_def)]
     decl = (f"    /// The {parent} this {model} derives from (spec `type: {parent}`). Every {model} is a\n"
             f"    /// valid {parent}, so this always succeeds; it is the only conversion between them.\n"
@@ -2183,6 +2198,13 @@ def _generate_object_header(defn: SwaggerObjectDef) -> str:
     out.append(f"    using Ptr = std::shared_ptr<{class_name}>;\n")
     out.append(f"    using CPtr = std::shared_ptr<const {class_name}>;\n")
     out.append("\n")
+    for c in defn.consts:
+        cpp = _get_primitive_type_name(c.type)
+        out.append(f"    /// `{c.field_name}: const {c.const_value}` in the spec — the same for every {class_name}.\n")
+        out.append(f"    static constexpr {cpp} {_const_name(c)} = {c.const_value};\n")
+        out.append(f"    static constexpr {cpp} {c.field_name}() noexcept {{ return {_const_name(c)}; }}\n")
+    if defn.consts:
+        out.append("\n")
     out.append(getters)
     out.append("\n")
     out.append("private:\n")
@@ -2493,6 +2515,16 @@ def _generate_create_from_reader_impl(defn: SwaggerObjectDef) -> str:
     lines = []
     lines.append(f"inline {validator_name}::CreateResult {validator_name}::createFromReader(boxpp::IDataReader& reader) {{\n")
     lines.append("    boxpp::ErrorList errors;\n\n")
+    for c in defn.consts:
+        camel = _to_camel_case(c.field_name)
+        cpp = _get_primitive_type_name(c.type)
+        lines.append(f"    // {c.field_name} is const {c.const_value}: it may be left out; when given it must be {c.const_value}\n")
+        lines.append(f"    std::optional<{cpp}> {camel};\n")
+        lines.append(f"    if (auto readErr = {_build_reader_call(c, camel, 'reader')}; readErr.has_value()) {{\n")
+        lines.append(f"        errors.add(readErr.value());\n")
+        lines.append(f"    }} else if ({camel}.has_value() && *{camel} != {model_name}::{_const_name(c)}) {{\n")
+        lines.append(f"        errors.add(\"[{c.field_name}] must be {c.const_value}\");\n")
+        lines.append(f"    }}\n\n")
 
     seen: set = set()
     primitive_vars = []
@@ -2768,16 +2800,23 @@ def _generate_write_impl(defn: SwaggerObjectDef) -> str:
     model_name = defn.object_name
     validator_name = f"{model_name}Validator"
 
-    has_writable_fields = any(True for _ in defn.fields)
+    has_writable_fields = bool(defn.fields) or bool(defn.consts)
 
     lines = []
-    if has_writable_fields:
+    if defn.fields:
         lines.append(f"inline boxpp::WriteResult<> {validator_name}::writeImpl(const {model_name}& model, boxpp::IDataWriter& writer) const {{\n")
+    elif defn.consts:
+        lines.append(f"inline boxpp::WriteResult<> {validator_name}::writeImpl([[maybe_unused]] const {model_name}& model, boxpp::IDataWriter& writer) const {{\n")
     else:
         lines.append(f"inline boxpp::WriteResult<> {validator_name}::writeImpl([[maybe_unused]] const {model_name}& model, [[maybe_unused]] boxpp::IDataWriter& writer) const {{\n")
 
     if has_writable_fields:
         lines.append("    boxpp::ErrorList errors;\n\n")
+
+    for c in defn.consts:
+        lines.append(f"    if (auto err = {_build_writer_call(c, model_name + '::' + _const_name(c))}) {{\n")
+        lines.append(f"        errors.add(err.value());\n")
+        lines.append("    }\n")
 
     seen: set = set()
     for f in defn.fields:
@@ -3095,7 +3134,14 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
                                       type_definitions=parent_schema.type_definitions, fields=list(parent_type.fields))
         for f in parent_def.fields:
             _resolve_field_refs(f, str(flat.parent_path))
+        _split_consts(parent_def)
         _derivation_parent, _derivation_parent_def = flat.parent, parent_def
+    elif isinstance(_data, dict) and _data.get("type") == "object":
+        try:
+            flatten_model(schema_path, _type_registry)  # the model rules (`unique:`, `const:`, …)
+        except TypeSpecError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            sys.exit(1)
     
     # Determine schema type from root-level 'type:' field
     schema_type = _get_schema_type(text)
@@ -3144,6 +3190,7 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
         # Resolve field references (enums, nested objects)
         for f in obj.fields:
             _resolve_field_refs(f, schema_path)
+        _split_consts(obj)
 
         header_content = _generate_header(obj)
         header_path = os.path.join(out_dir, f"{type_def.type_name}Validator.hpp")

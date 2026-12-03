@@ -20,7 +20,15 @@ only narrow what it inherits):
     replace its type by a type derived from it (u64 → NoteId, id → NoteId);
   - it may not remove a field, widen anything, change a field between array and
     non-array, or change a nested model / enum type;
-  - descriptions and examples may be overridden freely.
+  - descriptions and examples may be overridden freely;
+  - an inherited integer field may be fixed with `const: N` — the tightest
+    narrowing there is; the generated class has `static constexpr kField = N`
+    instead of a member.
+
+A family of messages: a model declares an integer field `unique: override`
+(e.g. `type_id: {type: u32, unique: override}`) and every model derived from it
+overrides that field with its own `const:` — no two the same within the family
+(checked where the family is used, see service_code_generator.message_types).
 
 The generators see the flattened model (`flatten_model()`): an ordinary
 `type: object` spec. Protobuf numbers stay stable under derivation: the root
@@ -39,7 +47,7 @@ from typing import Dict, List, Optional, Tuple
 
 import yaml
 
-from boxpp_types import PRIMITIVE_CPP, TypeRegistry, TypeSpecError, combine_patterns
+from boxpp_types import INTEGER_PRIMITIVES, PRIMITIVE_CPP, TypeRegistry, TypeSpecError, combine_patterns
 
 # Root `type:` values that are spec kinds, not a parent model.
 SPEC_KINDS = {"object", "string_enum", "integer_enum", "external", "service"}
@@ -155,7 +163,49 @@ def _base_narrows(parent: str, child: str, registry: TypeRegistry) -> bool:
 # ----------------------------------------------------------------------------
 
 
+UNIQUE_OVERRIDE = "override"
+
+
+def _plain_integer(props: Dict) -> bool:
+    """A required, non-array field of an integer primitive type (u32, i64, …)."""
+    optional, array, base = parse_field_type(str(props.get("type", "string")))
+    return not optional and not array and base in INTEGER_PRIMITIVES
+
+
+def _check_const(name: str, value, props: Dict, where: str) -> None:
+    if not _plain_integer(props):
+        raise ModelSpecError(f"{where}: field '{name}' `const:` needs a required integer field (u32, i64, …), "
+                             f"not {props.get('type', 'string')}")
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ModelSpecError(f"{where}: field '{name}' `const:` must be an integer, not {value!r}")
+    lo, hi = props.get("minimum"), props.get("maximum")
+    if (lo is not None and value < lo) or (hi is not None and value > hi):
+        raise ModelSpecError(f"{where}: field '{name}' const {value} is outside the field's range "
+                             f"[{lo if lo is not None else '…'}, {hi if hi is not None else '…'}]")
+
+
+def _check_own_field(name: str, props: Dict, where: str) -> None:
+    """`unique:` / `const:` on a field a model declares itself."""
+    if "unique" in props:
+        if props["unique"] != UNIQUE_OVERRIDE:
+            raise ModelSpecError(f"{where}: field '{name}' `unique:` can only be `override` — every derived "
+                                 f"model overrides the field with its own `const:`, no two the same")
+        if not _plain_integer(props):
+            raise ModelSpecError(f"{where}: field '{name}' `unique: override` needs a required integer field "
+                                 f"(u32, i64, …), not {props.get('type', 'string')}")
+        if "const" in props:
+            raise ModelSpecError(f"{where}: field '{name}' is `unique: override` — it is left open here and "
+                                 f"each derived model fixes it with `const:`")
+    if "const" in props:
+        _check_const(name, props["const"], props, where)
+
+
 def _merge_property(name: str, parent: Dict, child: Dict, registry: TypeRegistry, where: str) -> Dict:
+    if "unique" in child:
+        raise ModelSpecError(f"{where}: field '{name}' is inherited — `unique:` belongs where the field is "
+                             f"declared; a derived model fixes it with `const:`")
+    if "const" in child and "const" in parent and child["const"] != parent["const"]:
+        raise ModelSpecError(f"{where}: field '{name}' is already const {parent['const']} in the parent")
     merged = dict(parent)
     p_type = str(parent.get("type", "string"))
     if "type" in child:
@@ -189,6 +239,9 @@ def _merge_property(name: str, parent: Dict, child: Dict, registry: TypeRegistry
             if not set(value) <= set(parent["enum"]):
                 raise ModelSpecError(f"{where}: field '{name}' enum may only keep a subset of the inherited values {parent['enum']}")
             merged[key] = value
+        elif key == "const":
+            _check_const(name, value, merged, where)
+            merged["const"] = value
         elif key == "protoNumber" and "protoNumber" in parent and parent["protoNumber"] != value:
             raise ModelSpecError(f"{where}: field '{name}' cannot change its inherited protoNumber {parent['protoNumber']}")
         else:
@@ -213,6 +266,8 @@ def flatten_model(path: Path, registry: TypeRegistry, index: Optional[Dict[str, 
 
     if not is_derived_model(data, registry):
         props = {k: dict(v or {}) for k, v in own_props.items()}
+        for fname, fprops in props.items():
+            _check_own_field(fname, fprops, where)
         _number_own(props, list(props), level=0, where=where)
         flat = dict(data)
         flat["type"] = "object"
@@ -237,6 +292,7 @@ def flatten_model(path: Path, registry: TypeRegistry, index: Optional[Dict[str, 
     new_fields = [f for f in own_props if f not in props]
     for fname in new_fields:
         props[fname] = dict(own_props[fname] or {})
+        _check_own_field(fname, props[fname], where)
     _number_own(props, new_fields, level=level, where=where)
 
     flat = {k: v for k, v in parent.data.items() if k not in ("name", "description", "properties", "type")}

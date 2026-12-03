@@ -1,0 +1,11 @@
+name: JoinTable
+type: TableMessage
+description: A TableMessage with type_id const 1
+
+properties:
+  type_id:
+    const: 1
+  seat:
+    type: u8
+    maximum: 9
+    description: The seat to take

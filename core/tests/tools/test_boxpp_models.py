@@ -214,5 +214,65 @@ class TestErrors(unittest.TestCase):
                 spec.flatten("A.yaml")
 
 
+_MESSAGE = """
+name: Message
+type: object
+properties:
+  type_id:
+    type: u32
+    maximum: 1000
+    unique: override
+"""
+
+
+def _flatten_message(child_props, base=_MESSAGE):
+    """Flatten `Ping: type: Message` with the given properties block."""
+    child = "name: Ping\ntype: Message\nproperties:\n" + textwrap.indent(textwrap.dedent(child_props), "  ")
+    with _Spec({"Message.yaml": base, "Ping.yaml": child}) as spec:
+        return spec.flatten("Ping.yaml")
+
+
+class TestConstAndUnique(unittest.TestCase):
+    """A family base declares `unique: override`; its messages fix the field with `const:`."""
+
+    def test_const_overrides_the_family_field(self):
+        flat = _flatten_message("type_id:\n  const: 7\ntext:\n  type: string\n")
+        self.assertEqual(flat.data["properties"]["type_id"],
+                         {"type": "u32", "maximum": 1000, "unique": "override", "const": 7, "protoNumber": 1})
+        self.assertIn("const: 7", render_yaml(flat.data))
+
+    def test_an_intermediate_model_may_leave_it_open(self):
+        flat = _flatten_message("text:\n  type: string\n")
+        self.assertNotIn("const", flat.data["properties"]["type_id"])
+
+    def assertRejected(self, child_props, message, base=_MESSAGE):
+        with self.assertRaisesRegex(ModelSpecError, message):
+            _flatten_message(child_props, base)
+
+    def test_const_rules(self):
+        self.assertRejected("type_id:\n  const: 1001\n", "outside the field's range")
+        self.assertRejected("type_id:\n  const: \"1\"\n", "must be an integer")
+        self.assertRejected("type_id:\n  const: true\n", "must be an integer")
+        self.assertRejected("type_id:\n  unique: override\n", "belongs where the field is declared")
+        self.assertRejected("name:\n  type: string\n  const: 1\n", "needs a required integer field")
+
+    def test_unique_rules(self):
+        base = lambda extra: _MESSAGE.replace("    unique: override\n", extra)  # noqa: E731
+        self.assertRejected("x:\n  type: bool\n", "can only be `override`", base("    unique: true\n"))
+        self.assertRejected("x:\n  type: bool\n", "it is left open here",
+                            base("    unique: override\n    const: 1\n"))
+        self.assertRejected("x:\n  type: bool\n", "needs a required integer field",
+                            _MESSAGE.replace("type: u32", "type: optional<u32>"))
+        self.assertRejected("x:\n  type: bool\n", "needs a required integer field",
+                            _MESSAGE.replace("type: u32", "type: string").replace("    maximum: 1000\n", ""))
+
+    def test_a_child_cannot_change_an_inherited_const(self):
+        child = "name: Ping\ntype: Message\nproperties:\n  type_id:\n    const: 1\n"
+        grandchild = "name: Pong\ntype: Ping\nproperties:\n  type_id:\n    const: 2\n"
+        with _Spec({"Message.yaml": _MESSAGE, "Ping.yaml": child, "Pong.yaml": grandchild}) as spec:
+            with self.assertRaisesRegex(ModelSpecError, "already const 1"):
+                spec.flatten("Pong.yaml")
+
+
 if __name__ == "__main__":
     unittest.main()
