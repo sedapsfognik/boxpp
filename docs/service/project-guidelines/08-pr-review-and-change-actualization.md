@@ -22,7 +22,7 @@ Run the diff against this list, high-risk items first:
 6. **Secrets.** No keys/passwords/full payloads in code, logs, or docs. Startup
    logging stays non-secret.
 7. **Routing invariants.** Auth → validate → time → handle → send order preserved;
-   `BOXPP_GET`/`BOXPP_POST` remain the only public entrypoints; no data members added
+   `BOXPP_HTTP` remains the only public HTTP entrypoint; no data members added
    to route helpers.
 8. **Formatting.** `clang-format` clean; `generated/` never formatted.
 9. **Docs actualized.** Durable changes update the matching guideline (and

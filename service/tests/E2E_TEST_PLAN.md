@@ -75,10 +75,10 @@ service/tests/
 - `GetHealthEndpointReturns200`: GET /health returns "OK"
 - `PostBalanceEndpointExists`: POST /balance route registered
 - `GetMultipartEndpointExists`: POST /balance/multipart route registered
-- `PrivateBalanceEndpointExists`: POST /private/balance route registered
+- `PrivateBalanceEndpointExists`: POST /balance on the internal server route registered
 - `UnknownEndpointReturns404`: POST /unknown returns 404
 - `WrongMethodReturns405`: GET /balance returns 405 Method Not Allowed
-- `RouteRegistrationMacrosWork`: BOXPP_POST_2 and BOXPP_POST_3 macros register correctly
+- `RouteRegistrationMacrosWork`: BOXPP_HTTP registers each endpoint on its server, method and path
 - `AllEndpointsListedInSpec`: All endpoints in BalanceService.yaml are routable
 
 **Dependencies**: HttpClient, TestServiceRunner
@@ -99,7 +99,7 @@ service/tests/
 - `JwtValidTokenInMultipart`: Valid JWT on POST /balance/multipart returns 200
 
 **API Key Authentication**:
-- `ApiKeyValidKeyAllowsAccess`: Valid X-API-Key on POST /private/balance returns 200
+- `ApiKeyValidKeyAllowsAccess`: Valid X-API-Key on POST /balance on the internal server returns 200
 - `ApiKeyMissingKeyReturns401`: No X-API-Key header returns 401
 - `ApiKeyInvalidKeyReturns401`: Wrong API key returns 401
 - `ApiKeyEmptyKeyReturns401`: Empty API key header returns 401

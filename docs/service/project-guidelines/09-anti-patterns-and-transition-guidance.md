@@ -10,7 +10,7 @@ not force repo-wide rewrites.
 | Hand-editing files under `generated/` or `*.pb.*` | Overwritten on next configure; diverges from the spec | Edit the YAML spec or the generator in `tools/`, then regenerate |
 | Renaming/removing a settings field in a "cleanup" | Breaks every consumer's settings JSON | Treat as a breaking contract change; call it out and coordinate consumers; prefer additive optional fields |
 | Making `HttpResult` copyable/movable or adding members to route helpers | Routing macros rely on the deleted ops and empty-derived `reinterpret_cast` | Keep `HttpResult` non-copy/non-move; keep route helpers stateless |
-| Calling internal route macros (`BOXPP_POST_3`, `BOXPP_GET_T1`, …) directly in endpoint files | Bypasses the arg-count/token dispatch; brittle to macro refactors | Use only `BOXPP_GET` / `BOXPP_POST` / `BOXPP_GET_WITH_PATH` |
+| Calling internal route macros (`BOXPP_HTTP_2`, `BOXPP_HTTP_REGISTER_`, …) directly in endpoint files | Bypasses the arg-count/token dispatch; brittle to macro refactors | Use only `BOXPP_HTTP` |
 | Reordering auth/validate/timing/send inside a macro | Silent authz bypass or lost timing/debug_data | Preserve the fixed order: auth → validate → time → handle → send |
 | Creating ad-hoc spdlog loggers | Bypasses the registered default; inconsistent files | Log via `spdlog::info/warn/error`; the `Logger` is already the default |
 | Logging settings/payloads for "debugging" | Leaks JWT/API keys, DB/RabbitMQ passwords, PII | Log identifiers and non-secret fields only, matching `start()`'s pattern |
@@ -25,7 +25,7 @@ compile — follow the **current** side for new work, leave legacy alone:
 
 | Family | Legacy / minority | Current standard |
 | --- | --- | --- |
-| Endpoint handlers | Raw `ResponseWriter` handlers (`response` token, `BOXPP_GET_0`/`BOXPP_POST_RAW_2`) and the old composable POST macros kept "for backward compatibility" | Typed handlers returning `boxpp::HttpResult<T>` (`BOXPP_GET`/`BOXPP_POST`) with auth+validation+timing injected |
+| Endpoint handlers | Raw `ResponseWriter` handlers and `BOXPP_GET` / `BOXPP_POST` / `BOXPP_GET_WITH_PATH`, which repeated the method and path in the `.cpp` (removed) | `BOXPP_HTTP`: typed handlers returning `boxpp::HttpResult<T>`, method and path from the spec key `http/<server>/<method>/<path>`, auth+validation+timing injected |
 | Service spec layout | Flat `spec/service/<Name>.yaml` | Nested `spec/service/<service_name>/<Name>.yaml` (with service-local models/settings as siblings) |
 
 These are genuine evolution, not accidental inconsistency. Do not "unify" them as a

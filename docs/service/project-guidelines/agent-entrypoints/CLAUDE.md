@@ -24,7 +24,7 @@ Core expectations:
 - Keep changes small and backward-compatible with C++20 / CMake / Conan / boxpp
   patterns; a settings-contract change is a breaking change for every consumer.
 - Preserve the public API: `HttpResult` deleted copy/move, stateless route
-  helpers, `BOXPP_GET`/`BOXPP_POST` as the only entrypoints, Redis behind `#ifdef`.
+  helpers, `BOXPP_HTTP` as the only HTTP entrypoint, Redis behind `#ifdef`.
 - Never use an unconfigured client accessor; never log secrets or full
   payloads; never hand-edit generated code.
 - Update project guidelines and the AI review guide when durable knowledge changes.

@@ -44,7 +44,7 @@ module "local" {
     admin  = "secret-api-key-change-in-production"
   }
   tgbot_tokens = var.tgbot_tokens
-  health_check = ["CMD", "curl", "-fs", "http://localhost:9080/public/health"]
+  health_check = ["CMD", "curl", "-fs", "http://localhost:9080/health"]
 }
 
 output "resources" {

@@ -83,13 +83,14 @@ def _collect_operations(spec: Dict) -> List[Dict]:
     for key, op in spec.items():
         if not isinstance(op, dict):
             continue
-        # HTTP endpoints are declared as "http/<method>/<path>".
-        parts = str(key).split("/", 2)
-        if len(parts) < 3 or parts[0].lower() != "http" or parts[1].lower() not in HTTP_METHODS:
+        # HTTP endpoints are declared as "http/<server>/<method>/<path>".
+        parts = str(key).split("/", 3)
+        if len(parts) < 3 or parts[0].lower() != "http" or parts[2].lower() not in HTTP_METHODS:
             continue
 
-        method = parts[1].lower()
-        path = "/" + parts[2]
+        server = parts[1]
+        method = parts[2].lower()
+        path = "/" + (parts[3] if len(parts) == 4 else "")
         op_id: Optional[str] = op.get("operationId")
         if not op_id:
             continue
@@ -158,6 +159,7 @@ def _collect_operations(spec: Dict) -> List[Dict]:
                         if ref:
                             operation["responseModel"] = str(ref)
 
+        operation["server"] = server
         operations.append(operation)
 
     return operations

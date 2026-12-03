@@ -44,12 +44,11 @@ A service uses any number of resources of each kind: `http`, `mysql`, `postgres`
   - two settings entries with the same name
 
   It logs every mismatch before it connects anything.
-- **Endpoints.** Each endpoint names the resource it runs on:
-  - `server:` for `http/…`
-  - WebSocket, Telegram and RabbitMQ name theirs in the key: `ws/<server>/<Model>`,
-    `tgbot/<bot>/<Model>`, `rmq/<connection>/<queue>/<Model>` (plus
-    `response.connection:` for where an RMQ response is published; it defaults
-    to the consuming connection)
+- **Endpoints.** Each endpoint names the resource it runs on, in its key:
+  `http/<server>/<method>/<path>`, `ws/<server>/<Model>`, `tgbot/<bot>/<Model>`,
+  `rmq/<connection>/<queue>/<Model>` (plus `response.connection:` for where an
+  RMQ response is published; it defaults to the consuming connection). An HTTP
+  server's paths carry no `/public` / `/private` prefix: its port separates it.
 
   The name is always written out, also when only one resource of that kind is
   declared (for the reviewer). The generator rejects an unknown or missing name.

@@ -90,7 +90,7 @@ Service runtime:
   migration, and never use another service's tables.
 - Treat `service/settings/*.yaml` as a versioned contract; renaming, removing, or
   retyping a field is a breaking change for every service's settings JSON.
-- Use only `BOXPP_GET` / `BOXPP_POST` / `BOXPP_GET_WITH_PATH` in HTTP endpoint
+- Use only `BOXPP_HTTP` (the path lives in the spec key `http/<server>/<method>/<path>`) in HTTP endpoint
   files; keep the auth→validate→time→handle→send order; do not make `HttpResult`
   copy/movable or add members to route helpers.
 - Never commit or log JWT/API keys, DB/Redis/RabbitMQ passwords, or full payloads.

@@ -1,7 +1,7 @@
 name: CreateNote
 type: AdminMessage
 description: >
-  Store a note. The note is a CreateNoteRequest (the POST /private/notes body):
+  Store a note. The note is a CreateNoteRequest (the admin server's POST /notes body):
   a model has one parent, and this one's is AdminMessage, so the note is a field.
 
 properties:

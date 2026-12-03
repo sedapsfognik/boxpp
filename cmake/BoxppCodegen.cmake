@@ -428,7 +428,7 @@ spec = yaml.safe_load(open('${SERVICE_SPEC}')); \
 names = [ \
     v.get('operationId','').replace('handle','') + 'Headers' \
     for k, v in spec.items() \
-    if re.match(r'^http/(get|post|put|delete|patch)/', str(k), re.I) \
+    if re.match(r'^http/[^/]+/(get|post|put|delete|patch)(/|$)', str(k), re.I) \
     and isinstance(v, dict) \
     and v.get('operationId') \
     and any('header' in p for p in v.get('parameters', []) if isinstance(p, dict)) \

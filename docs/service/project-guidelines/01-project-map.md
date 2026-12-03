@@ -11,7 +11,7 @@ service/
     BaseService.hpp        # boxpp::BaseService — lifecycle + owned clients
     HttpService.hpp        # HttpServiceBase — Pistache endpoint + router (global ns)
     ServiceLifecycle.hpp   # boxpp::ServiceLifecycle — signals + crash handler wiring
-    HttpRoutes.hpp         # BOXPP_GET / BOXPP_POST macros + validation/serialize helpers
+    HttpRoutes.hpp         # BOXPP_HTTP (method/path from the endpoint header) + validation/serialize helpers
     HttpResult.hpp         # boxpp::HttpResult<T> — typed HTTP handler return
     WsServer.hpp, WsRoutes.hpp, WsResult.hpp          # WebSocket servers (path /<server>), type_id dispatch, BOXPP_WS handlers
     WsEnvelope.hpp         # the {type_id, id, data} message envelope, replies and error replies
@@ -49,7 +49,7 @@ docs/ServiceStructure.md   # Design overview of the boxpp service pattern (see d
 | --- | --- | --- |
 | Service lifecycle | `service/include/boxpp/service/BaseService.hpp`, `service/src/BaseService.cpp`, `ServiceLifecycle.*` | `onInit`/`onShutdown` are the extension points |
 | HTTP transport | `service/include/boxpp/service/HttpService.hpp` | Pistache endpoint + router; consumer implements `setupRoutes()` |
-| Route declaration | `service/include/boxpp/service/HttpRoutes.hpp` | Header-only macros; the public entrypoints are `BOXPP_GET` / `BOXPP_POST` / `BOXPP_GET_WITH_PATH` |
+| Route declaration | `service/include/boxpp/service/HttpRoutes.hpp` | Header-only macros; the public entrypoint is `BOXPP_HTTP` |
 | AuthN | `Jwt/ApiKeyAuthorization.hpp` | Header-only macros invoked from routing macros |
 | Serialization | `service/include/boxpp/service/HttpRoutes.hpp` (`boxpp_serialize_model`, `boxpp_parse_body`) | JSON via nlohmann, protobuf via generated bindings |
 | DB access | `MysqlClient.*`, `PostgresClient.*` | sqlpp11 pools; RAII `MysqlConnectionGuard` / `PostgresConnectionGuard` |

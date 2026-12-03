@@ -37,7 +37,7 @@ Project rules:
   migration, and never use another service's tables.
 - Treat `service/settings/*.yaml` as a versioned contract; breaking changes affect
   every consumer's settings JSON.
-- Use only `BOXPP_GET` / `BOXPP_POST` / `BOXPP_GET_WITH_PATH` in endpoint files; keep
+- Use only `BOXPP_HTTP` in endpoint files (method and path come from the spec key); keep
   the auth→validate→time→handle→send order; do not make `HttpResult` copy/movable
   or add members to route helpers.
 - Never commit or log JWT/API keys, DB/Redis/RabbitMQ passwords, or full payloads.

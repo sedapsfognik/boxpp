@@ -1406,7 +1406,10 @@ info:
   version: 1.0.0
   title: Wallet Service API
 
-http/get/balance/{userId}:
+resources:
+  http: [public, internal]          # one port each
+
+http/public/get/balance/{userId}:
   summary: "Get user balance by ID with optional currency filter"
   operationId: handleHttpGetBalanceById
   parameters:
@@ -1418,7 +1421,7 @@ http/get/balance/{userId}:
   authorization:
     type: jwt
 
-http/post/balance:
+http/public/post/balance:
   summary: "Get user balance"
   operationId: handleHttpGetBalance
   parameters:
@@ -1430,8 +1433,8 @@ http/post/balance:
   authorization:
     type: jwt
 
-http/post/private/balance:
-  summary: "Private endpoint with API key"
+http/internal/post/balance:
+  summary: "Internal endpoint with API key"
   operationId: handleHttpPrivateBalance
   parameters:
     - header: X-Request-Id
@@ -1445,7 +1448,7 @@ http/post/private/balance:
 ```
 
 **Endpoint features:**
-- **HTTP method + path** — keyed as `http/<method>/<path>`: `http/get/balance/{userId}`, `http/post/balance`, `http/post/private/balance`
+- **Server, method + path** — keyed as `http/<server>/<method>/<path>`: `http/public/get/balance/{userId}`, `http/public/post/balance`, `http/internal/post/balance`. The server is a `resources.http` name with its own port, so the same path can live on two servers; `{name}` path parameters are fields of the `query:` model
 - **Response format** — `responses.200.<mime>: Model` (e.g., `application/json: Balance`)
 - **Parameters from multiple sources:**
   - `application/x-protobuf:` — Protobuf request body
@@ -1473,15 +1476,13 @@ Copy any block below as the starting point for your own service.
 #### HTTP (public, JWT, or API-key)
 
 ```yaml
-http/get/public/health:            # public — no authorization block
-  server: public                   # the resources.http server it is on (always written out)
+http/public/get/health:            # GET /health on the public server — no authorization block
   operationId: handleHttpDemoHealth
   responses:
     "200":
       application/json: HealthResponse
 
-http/get/private/echo:             # API-key protected
-  server: admin
+http/admin/get/echo:               # GET /echo on the admin server — API-key protected
   operationId: handleHttpDemoEcho
   parameters:
     - application/json: EchoRequest
@@ -1492,6 +1493,24 @@ http/get/private/echo:             # API-key protected
   authorization:
     type: api_key                  # or `jwt`
 ```
+
+Each `resources.http` name is a server with its own port; an endpoint is
+`http/<server>/<method>/<path>`, so the port — not a `/public` or `/private`
+path prefix — separates the APIs. The handler names only its parameters; the
+server, method and path come from the generated endpoint header:
+
+```cpp
+#include "generated/cpp/service/DemoService/endpoints/HttpAdminGetNotesPublicId.hpp"
+
+BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders, headers, NoteRef, query)   // GET /notes/{public_id}
+{
+  auto found = demo::storage::findNote(*this, query->public_id());
+  …
+}
+```
+
+The generated clients have one class per server (`DemoServicePublicClient`,
+`DemoServiceAdminClient`), each with its own base URL.
 
 #### WebSocket (servers, typed messages)
 
@@ -1751,8 +1770,7 @@ resources:
   websocket: [live]
   tgbot: [support]
 
-http/get/private/orders:
-  server: admin               # http: server; ws, tgbot and rmq name theirs in the key
+http/admin/get/orders:        # every transport names its resource in the key
   ...
 ```
 

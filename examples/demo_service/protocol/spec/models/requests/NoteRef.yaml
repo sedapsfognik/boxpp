@@ -1,6 +1,6 @@
 name: NoteRef
 type: object
-description: Path parameters of /private/notes/:public_id
+description: Path parameters of GET /notes/{public_id} on the admin server
 
 properties:
   public_id:

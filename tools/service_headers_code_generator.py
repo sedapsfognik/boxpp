@@ -95,13 +95,14 @@ def _iter_operations(spec: Dict) -> List[Tuple[str, str, Dict]]:
     for key, value in spec.items():
         if not isinstance(key, str):
             continue
-        match = re.match(r"^http/(get|post|put|delete|patch)(/.*)$", key.strip(), flags=re.IGNORECASE)
+        # "http/<server>/<method>/<path>"
+        match = re.match(r"^http/[^/]+/(get|post|put|delete|patch)(/.*)?$", key.strip(), flags=re.IGNORECASE)
         if not match:
             continue
         if not isinstance(value, dict):
             continue
         method = match.group(1).lower()
-        path = match.group(2)
+        path = match.group(2) or "/"
         ops.append((method, path, value))
 
     return ops

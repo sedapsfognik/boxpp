@@ -73,15 +73,15 @@ class TestResolve(unittest.TestCase):
             resolve(self.res, "rabbitmq", None, "connection", "rmq/bus/q")
 
     def test_named(self):
-        self.assertEqual(resolve(self.res, "http", "admin", "server", "http/get/x"), "admin")
+        self.assertEqual(resolve(self.res, "http", "admin", "server", "http/admin/get/x"), "admin")
 
     def test_several_need_a_name(self):
         with self.assertRaisesRegex(ResourceSpecError, "say which http resource .*`server:`"):
-            resolve(self.res, "http", None, "server", "http/get/x")
+            resolve(self.res, "http", None, "server", "http/admin/get/x")
 
     def test_unknown_name(self):
         with self.assertRaisesRegex(ResourceSpecError, "'internal' is not a declared http resource"):
-            resolve(self.res, "http", "internal", "server", "http/get/x")
+            resolve(self.res, "http", "internal", "server", "http/admin/get/x")
 
     def test_kind_not_declared(self):
         with self.assertRaisesRegex(ResourceSpecError, "needs a tgbot resource"):
@@ -104,8 +104,8 @@ class TestGeneratedService(unittest.TestCase):
         {"http": ["public", "admin"], "postgres": ["orders"], "redis": ["cache"],
          "rabbitmq": ["bus", "partners"], "websocket": ["live"], "tgbot": ["support"]},
         **{
-            "http/get/public/health": dict(_HEALTH, server="public"),
-            "http/get/private/orders": {"operationId": "handleOrders", "server": "admin",
+            "http/public/get/health": _HEALTH,
+            "http/admin/get/orders/{id}": {"operationId": "handleOrders", "parameters": [{"query": "OrderCreated"}],
                                         "responses": {"200": {"description": "ok"}}},
             "ws/live/OrderUpdate": {"operationId": "handleLive",
                                     "parameters": [{"application/json": "OrderUpdate"}],
@@ -150,7 +150,7 @@ class TestGeneratedService(unittest.TestCase):
         self.assertNotIn("#ifdef", header)
 
     def test_route_setup_only_for_declared_kinds(self):
-        header = gen.generate_header(_spec({"http": ["main"]}, **{"http/get/health": dict(_HEALTH, server="main")}))
+        header = gen.generate_header(_spec({"http": ["main"]}, **{"http/main/get/health": _HEALTH}))
         self.assertIn("setupHttpRoutes() override", header)
         self.assertNotIn("setupRmqRoutes", header)
         self.assertNotIn("setupTgBotRoutes", header)
@@ -161,10 +161,15 @@ class TestGeneratedService(unittest.TestCase):
         self.assertEqual(ops["handleOrders"]["server"], "admin")
         header = gen.generate_endpoint_header(self.SPEC, ops["handleOrders"])
         self.assertIn('#define BOXPP_ENDPOINT_handleOrders_SERVER "admin"', header)
+        self.assertIn("#define BOXPP_ENDPOINT_handleOrders_METHOD Pistache::Http::Method::Get", header)
+        self.assertIn('#define BOXPP_ENDPOINT_handleOrders_ROUTE "/orders/:id"', header)
+        self.assertIn('#define BOXPP_ENDPOINT_handleOrders_PATTERN "/orders/{id}"', header)
+        self.assertIn('#include "generated/cpp/models/OrderCreatedValidator.hpp"', header)
+        self.assertEqual(gen._http_key_to_filename(ops["handleOrders"]), "HttpAdminGetOrdersId")
 
     def test_auth_uses_the_endpoints_server(self):
-        spec = _spec({"http": ["admin"]}, **{"http/get/private/x": {
-            "operationId": "handleX", "server": "admin", "authorization": {"type": "api_key"},
+        spec = _spec({"http": ["admin"]}, **{"http/admin/get/x": {
+            "operationId": "handleX", "authorization": {"type": "api_key"},
             "responses": {"200": {"description": "ok"}}}})
         op = gen._collect_operations(spec)[0]
         self.assertIn("service->getHttpSettings(BOXPP_ENDPOINT_handleX_SERVER)", gen.generate_endpoint_header(spec, op))
@@ -197,15 +202,37 @@ class TestGeneratedService(unittest.TestCase):
         self.assertIn('#include "generated/cpp/models/HelloValidator.hpp"', tg_header)
 
     def test_endpoint_without_its_kind_declared(self):
-        with self.assertRaisesRegex(ResourceSpecError, "needs a http resource"):
-            gen._collect_operations(_spec({"redis": ["cache"]}, **{"http/get/health": _HEALTH}))
+        with self.assertRaisesRegex(ResourceSpecError, "not a declared http resource"):
+            gen._collect_operations(_spec({"redis": ["cache"]}, **{"http/main/get/health": _HEALTH}))
 
-    def test_endpoint_without_its_resource_name(self):
-        for spec, collect in [
-            (_spec({"http": ["main"]}, **{"http/get/health": _HEALTH}), gen._collect_operations),
+    def test_http_rules(self):
+        main = {"http": ["main", "admin"]}
+        for keys, message in [
+            ({"http/get/health": _HEALTH}, "keys are gone"),
+            ({"http/main/fetch/health": _HEALTH}, "not an HTTP method"),
+            ({"http/main": _HEALTH}, "`http/<server>/<method>/<path>`"),
+            ({"http/main/get/health": dict(_HEALTH, server="main")}, "`server:` belongs in the key"),
+            ({"http/main/get/orders/{id}": _HEALTH}, "need a `query:` model"),
+            ({"http/nope/get/health": _HEALTH}, "not a declared http resource"),
         ]:
-            with self.assertRaisesRegex(ResourceSpecError, "say which .* resource"):
-                collect(spec)
+            with self.assertRaisesRegex(ValueError, message):
+                gen._collect_operations(_spec(main, **keys))
+        with self.assertRaisesRegex(ValueError, "can't be named 'get'"):
+            gen._collect_operations(_spec({"http": ["get"]}, **{"http/get/get/x": _HEALTH}))
+        with self.assertRaisesRegex(ValueError, "`paths:` is no longer read"):
+            gen._collect_operations(_spec(main, paths={}))
+
+    def test_http_path_parameters_are_the_query_models_fields(self):
+        spec = self.models.attach(_spec({"http": ["admin"]}, **{
+            "http/admin/get/orders/{order_id}": {"parameters": [{"query": "OrderCreated"}]}}))
+        with self.assertRaisesRegex(ValueError, "OrderCreated has no field order_id"):
+            gen._collect_operations(spec)
+
+    def test_the_same_path_on_two_servers(self):
+        ops = gen._collect_operations(_spec({"http": ["public", "admin"]}, **{
+            "http/public/get/health": _HEALTH, "http/admin/get/health": dict(_HEALTH, operationId="handleAdminHealth")}))
+        self.assertEqual([(o["server"], o["route"]) for o in ops], [("public", "/health"), ("admin", "/health")])
+        self.assertEqual([gen._http_key_to_filename(o) for o in ops], ["HttpPublicGetHealth", "HttpAdminGetHealth"])
 
 
 def _family(name, field="type_id"):

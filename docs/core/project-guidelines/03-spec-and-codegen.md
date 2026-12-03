@@ -167,12 +167,11 @@ fixed folder. Example: `core/tests/spec/external/Milliseconds.yaml`.
 
 ## Service Specs
 
-`service_code_generator.py` accepts **three** input shapes (`_collect_operations`):
-
-1. Minimal boxpp format: an explicit `operations:` list.
-2. Compact `method/path` keys: `get/health`, `post/balance`,
-   `post/private/balance` (method ∈ get/post/put/delete/patch).
-3. Swagger 2.0 `paths:` with per-method operations.
+`service_code_generator.py` reads HTTP endpoints as keys
+`http/<server>/<method>/<path>` (`_collect_operations`): `<server>` a
+`resources.http` name, method ∈ get/post/put/delete/patch, `{name}` path
+parameters fields of the `query:` model. The former `operations:` list and
+Swagger `paths:` shapes are rejected.
 
 Per operation it detects body model, headers, `multipart/form-data`, `query`, and
 `path` parameter models. Companion generators:

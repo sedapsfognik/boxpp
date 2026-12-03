@@ -5,7 +5,7 @@
 # the top-level project), or standalone:
 #   cmake -S examples/demo_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
 # Showcases one endpoint per transport:
-#   HTTP    src/HttpGetHealth.cpp, src/HttpGetPrivateEcho.cpp
+#   HTTP    src/HttpPublicGetHealth.cpp (server `public`), src/HttpAdminGetEcho.cpp (server `admin`)
 #   WS      src/WsPublicEcho.cpp, src/WsPublicGetNote.cpp (server `public`),
 #           src/WsAdminNotesPage.cpp, src/WsAdminCreateNote.cpp (server `admin`)
 #   RMQ     src/RmqDemoCommandsEchoCommand.cpp, src/RmqDemoCommandsStoreNote.cpp (queue `demo_commands`),
@@ -13,7 +13,7 @@
 #   CHRON   src/ChronDemoHeartbeat.cpp
 #   TGBOT   src/TgMainStart.cpp, src/TgMainSay.cpp, src/TgMainShowNote.cpp, src/TgMainText.cpp (bot `main`),
 #           src/TgSupportWelcome.cpp, src/TgSupportLatestNotes.cpp (bot `support`)
-#   SQL     src/HttpPostPrivateNotes.cpp, src/HttpGetPrivateNotes.cpp
+#   SQL     src/HttpAdminPostNotes.cpp, src/HttpAdminGetNotes.cpp, src/HttpAdminGetNotesPublicId.cpp
 #           → src/storage/NotesStorage.cpp (PostgreSQL `notes` + MySQL `audit`)
 #   DB      db/<resource>/migrations (dbmate) → db/<resource>/schema.sql → generated sqlpp11 tables
 #   INFRA   infra/local (Terraform: databases, Redis, RabbitMQ, migrations, the service)

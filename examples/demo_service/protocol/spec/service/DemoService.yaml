@@ -26,9 +26,8 @@ resources:
   websocket: [public, admin]  # public: echo, notes by id; admin: store notes, latest notes
   tgbot: [main, support]   # main: /start, /say, /note + plain text; support: /start, /notes
 
-http/get/public/health:
+http/public/get/health:
   summary: "Health check"
-  server: public
   description: "Returns the service running status. No authorization."
   operationId: handleHttpDemoHealth
   responses:
@@ -37,8 +36,7 @@ http/get/public/health:
       schema:
         $ref: "HealthResponse"
 
-http/get/private/echo:
-  server: admin
+http/admin/get/echo:
   summary: "Echo a text back (API-key protected)"
   description: >
     Demonstrates an authorized HTTP endpoint with a JSON body and a required
@@ -56,8 +54,7 @@ http/get/private/echo:
   authorization:
     type: api_key
 
-http/post/private/notes:
-  server: admin
+http/admin/post/notes:
   summary: "Store a note (API-key protected)"
   description: >
     Demonstrates SQL storage on two databases. Validates the CreateNoteRequest
@@ -77,8 +74,7 @@ http/post/private/notes:
   authorization:
     type: api_key
 
-http/get/private/notes:
-  server: admin
+http/admin/get/notes:
   summary: "List stored notes (API-key protected)"
   description: >
     Demonstrates reading a whole SQL result set into a list model: SELECTs
@@ -92,8 +88,7 @@ http/get/private/notes:
   authorization:
     type: api_key
 
-http/get/private/notes/{public_id}:
-  server: admin
+http/admin/get/notes/{public_id}:
   summary: "Get one note by its public id (API-key protected)"
   description: >
     Demonstrates derived types in a path and a header: public_id (a uuid) is
@@ -154,7 +149,7 @@ ws/admin/NotesPage:
 ws/admin/CreateNote:
   summary: "Store a note"
   description: >
-    The WebSocket twin of POST /private/notes: stores the note (PostgreSQL
+    The WebSocket twin of POST /notes (admin HTTP server): stores the note (PostgreSQL
     `notes`, audit row in MySQL `audit`) and replies with the stored Note.
   operationId: handleWsAdminCreateNote
   parameters:

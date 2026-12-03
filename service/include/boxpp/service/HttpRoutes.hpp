@@ -679,455 +679,116 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
     res.send(result.getHttpCode(), responseBody, Pistache::Http::Mime::MediaType::fromString(mimeType));                                                                   \
   }
 
-// New inline-body style route macros for different HTTP methods
-// These allow writing the handler body directly after the macro call
-// Usage: BOXPP_GET(ServiceType, "/path", ResponseType, responseName) { body }
-#define BOXPP_GET_0(ServiceType, path, responseType, responseName)                                                                                             \
-  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                                            \
-  namespace                                                                                                                                                    \
-  {                                                                                                                                                            \
-  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                                                \
-  {                                                                                                                                                            \
-    void handler(responseType responseName);                                                                                                                   \
-  };                                                                                                                                                           \
-  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                                                     \
-  {                                                                                                                                                            \
-    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
-    {                                                                                                                                                          \
-      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
-        { Pistache::Http::Method::Get,                                                                                                                         \
-          path,                                                                                                                                                \
-          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
-          {                                                                                                                                                    \
-            reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler(std::move(res));                                                            \
-          } });                                                                                                                                                \
-    }                                                                                                                                                          \
-  };                                                                                                                                                           \
-  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);                                                                          \
-  }                                                                                                                                                            \
-  void BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(responseType responseName)
-
-// Typed GET with no validation parameters - handler returns HttpResult.
-// Usage: BOXPP_GET_T0(ServiceType, "/path") { return HttpResult<T>(...); }
-#define BOXPP_GET_T0(ServiceType, path)                                                                                                                        \
-  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                                            \
-  namespace                                                                                                                                                    \
-  {                                                                                                                                                            \
-  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                                                \
-  {                                                                                                                                                            \
-    boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> handler();                                      \
-  };                                                                                                                                                           \
-  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                                                     \
-  {                                                                                                                                                            \
-    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
-    {                                                                                                                                                          \
-      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
-        { Pistache::Http::Method::Get,                                                                                                                         \
-          path,                                                                                                                                                \
-          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
-          {                                                                                                                                                    \
-            BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                                                 \
-            auto boxpp_t0_         = std::chrono::steady_clock::now();                                                                                         \
-            auto result            = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler());                                                 \
-            auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count();                          \
-            BOXPP_SEND_TYPED_RESPONSE(result, res, boxpp_handler_ms_)                                                                                          \
-          } });                                                                                                                                                \
-    }                                                                                                                                                          \
-  };                                                                                                                                                           \
-  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);                                                                          \
-  }                                                                                                                                                            \
-  boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> BOXPP_CONCAT(RouteHelper_, __LINE__)::handler()
-
-// Typed GET with 1 validation parameter.
-// Usage: BOXPP_GET_T1(ServiceType, "/path", HeadersModel, headers) { ... }
-#define BOXPP_GET_T1(ServiceType, path, model1, type1)                                                                                                         \
-  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                                            \
-  namespace                                                                                                                                                    \
-  {                                                                                                                                                            \
-  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                                                \
-  {                                                                                                                                                            \
-    boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> handler(BOXPP_PARAM_TYPE_##type1(model1)        \
-                                                                                                                         BOXPP_PASS_##type1);                  \
-  };                                                                                                                                                           \
-  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                                                     \
-  {                                                                                                                                                            \
-    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
-    {                                                                                                                                                          \
-      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
-        { Pistache::Http::Method::Get,                                                                                                                         \
-          path,                                                                                                                                                \
-          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
-          {                                                                                                                                                    \
-            BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                                                 \
-            BOXPP_VALIDATE_##type1(model1, req, res);                                                                                                          \
-            auto boxpp_t0_         = std::chrono::steady_clock::now();                                                                                         \
-            auto result            = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1));                               \
-            auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count();                          \
-            BOXPP_SEND_TYPED_RESPONSE(result, res, boxpp_handler_ms_)                                                                                          \
-          } });                                                                                                                                                \
-    }                                                                                                                                                          \
-  };                                                                                                                                                           \
-  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);                                                                          \
-  }                                                                                                                                                            \
-  boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(    \
-    BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1)
-
-// Typed GET with 2 validation parameters.
-// Usage: BOXPP_GET_T2(ServiceType, "/path", H, headers, Q, query) { ... }
-#define BOXPP_GET_T2(ServiceType, path, model1, type1, model2, type2)                                                                                          \
-  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                                            \
-  namespace                                                                                                                                                    \
-  {                                                                                                                                                            \
-  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                                                \
-  {                                                                                                                                                            \
-    boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))>                                                 \
-      handler(BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1, BOXPP_PARAM_TYPE_##type2(model2) BOXPP_PASS_##type2);                                       \
-  };                                                                                                                                                           \
-  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                                                     \
-  {                                                                                                                                                            \
-    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
-    {                                                                                                                                                          \
-      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
-        { Pistache::Http::Method::Get,                                                                                                                         \
-          path,                                                                                                                                                \
-          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
-          {                                                                                                                                                    \
-            BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                                                 \
-            BOXPP_VALIDATE_##type1(model1, req, res);                                                                                                          \
-            BOXPP_VALIDATE_##type2(model2, req, res);                                                                                                          \
-            auto boxpp_t0_         = std::chrono::steady_clock::now();                                                                                         \
-            auto result            = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1, BOXPP_PASS_##type2));           \
-            auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count();                          \
-            BOXPP_SEND_TYPED_RESPONSE(result, res, boxpp_handler_ms_)                                                                                          \
-          } });                                                                                                                                                \
-    }                                                                                                                                                          \
-  };                                                                                                                                                           \
-  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);                                                                          \
-  }                                                                                                                                                            \
-  boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(    \
-    BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1, BOXPP_PARAM_TYPE_##type2(model2) BOXPP_PASS_##type2)
-
-#define BOXPP_POST_0(ServiceType, path)                                                                                                                        \
-  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                                            \
-  namespace                                                                                                                                                    \
-  {                                                                                                                                                            \
-  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                                                \
-  {                                                                                                                                                            \
-    boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> handler();                                      \
-  };                                                                                                                                                           \
-  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                                                     \
-  {                                                                                                                                                            \
-    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
-    {                                                                                                                                                          \
-      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
-        { Pistache::Http::Method::Post,                                                                                                                        \
-          path,                                                                                                                                                \
-          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
-          {                                                                                                                                                    \
-            BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                                                 \
-            auto boxpp_t0_         = std::chrono::steady_clock::now();                                                                                         \
-            auto result            = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler());                                                 \
-            auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count();                          \
-            BOXPP_SEND_TYPED_RESPONSE(result, res, boxpp_handler_ms_)                                                                                          \
-          } });                                                                                                                                                \
-    }                                                                                                                                                          \
-  };                                                                                                                                                           \
-  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);                                                                          \
-  }                                                                                                                                                            \
-  boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> BOXPP_CONCAT(RouteHelper_, __LINE__)::handler()
-
-#define BOXPP_POST_1(ServiceType, path, model1, type1)                                                                                                         \
-  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                                            \
-  namespace                                                                                                                                                    \
-  {                                                                                                                                                            \
-  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                                                \
-  {                                                                                                                                                            \
-    boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> handler(BOXPP_PARAM_TYPE_##type1(model1)        \
-                                                                                                                         BOXPP_PASS_##type1);                  \
-  };                                                                                                                                                           \
-  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                                                     \
-  {                                                                                                                                                            \
-    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
-    {                                                                                                                                                          \
-      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
-        { Pistache::Http::Method::Post,                                                                                                                        \
-          path,                                                                                                                                                \
-          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
-          {                                                                                                                                                    \
-            BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                                                 \
-            BOXPP_VALIDATE_##type1(model1, req, res);                                                                                                          \
-            auto boxpp_t0_         = std::chrono::steady_clock::now();                                                                                         \
-            auto result            = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1));                               \
-            auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count();                          \
-            BOXPP_SEND_TYPED_RESPONSE(result, res, boxpp_handler_ms_)                                                                                          \
-          } });                                                                                                                                                \
-    }                                                                                                                                                          \
-  };                                                                                                                                                           \
-  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);                                                                          \
-  }                                                                                                                                                            \
-  boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(    \
-    BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1)
-
-#define BOXPP_POST_2(ServiceType, path, model1, type1, model2, type2)                                                                                          \
-  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                                            \
-  namespace                                                                                                                                                    \
-  {                                                                                                                                                            \
-  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                                                \
-  {                                                                                                                                                            \
-    boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))>                                                 \
-      handler(BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1, BOXPP_PARAM_TYPE_##type2(model2) BOXPP_PASS_##type2);                                       \
-  };                                                                                                                                                           \
-  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                                                     \
-  {                                                                                                                                                            \
-    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
-    {                                                                                                                                                          \
-      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
-        { Pistache::Http::Method::Post,                                                                                                                        \
-          path,                                                                                                                                                \
-          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
-          {                                                                                                                                                    \
-            BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                                                 \
-            BOXPP_VALIDATE_##type1(model1, req, res);                                                                                                          \
-            BOXPP_VALIDATE_##type2(model2, req, res);                                                                                                          \
-            auto boxpp_t0_         = std::chrono::steady_clock::now();                                                                                         \
-            auto result            = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1, BOXPP_PASS_##type2));           \
-            auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count();                          \
-            BOXPP_SEND_TYPED_RESPONSE(result, res, boxpp_handler_ms_)                                                                                          \
-          } });                                                                                                                                                \
-    }                                                                                                                                                          \
-  };                                                                                                                                                           \
-  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);                                                                          \
-  }                                                                                                                                                            \
-  boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(    \
-    BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1, BOXPP_PARAM_TYPE_##type2(model2) BOXPP_PASS_##type2)
-
-#define BOXPP_POST_3(ServiceType, path, model1, type1, model2, type2, model3, type3)                                                                             \
-  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                                              \
-  namespace                                                                                                                                                      \
-  {                                                                                                                                                              \
-  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                                                  \
-  {                                                                                                                                                              \
-    boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))>                                                   \
-      handler(BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1,                                                                                               \
-              BOXPP_PARAM_TYPE_##type2(model2) BOXPP_PASS_##type2,                                                                                               \
-              BOXPP_PARAM_TYPE_##type3(model3) BOXPP_PASS_##type3);                                                                                              \
-  };                                                                                                                                                             \
-  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                                                       \
-  {                                                                                                                                                              \
-    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                          \
-    {                                                                                                                                                            \
-      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                   \
-        { Pistache::Http::Method::Post,                                                                                                                          \
-          path,                                                                                                                                                  \
-          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                      \
-          {                                                                                                                                                      \
-            BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                                                   \
-            BOXPP_VALIDATE_##type1(model1, req, res);                                                                                                            \
-            BOXPP_VALIDATE_##type2(model2, req, res);                                                                                                            \
-            BOXPP_VALIDATE_##type3(model3, req, res);                                                                                                            \
-            auto boxpp_t0_ = std::chrono::steady_clock::now();                                                                                                   \
-            auto result    = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1, BOXPP_PASS_##type2, BOXPP_PASS_##type3)); \
-            auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count();                            \
-            BOXPP_SEND_TYPED_RESPONSE(result, res, boxpp_handler_ms_)                                                                                            \
-          } });                                                                                                                                                  \
-    }                                                                                                                                                            \
-  };                                                                                                                                                             \
-  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);                                                                            \
-  }                                                                                                                                                              \
-  boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(      \
-    BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1,                                                                                                         \
-    BOXPP_PARAM_TYPE_##type2(model2) BOXPP_PASS_##type2,                                                                                                         \
-    BOXPP_PARAM_TYPE_##type3(model3) BOXPP_PASS_##type3)
-
-// POST with 2 validation parameters and a raw ResponseWriter (no typed response).
-// Used for endpoints whose YAML response is just a description (no typed model).
-// Usage: BOXPP_POST_RAW_2(ServiceType, path, H, headers, B, body,
-// Pistache::Http::ResponseWriter, response)
-#define BOXPP_POST_RAW_2(ServiceType, path, model1, type1, model2, type2, responseType, responseName)                                                          \
-  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                                            \
-  namespace                                                                                                                                                    \
-  {                                                                                                                                                            \
-  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                                                \
-  {                                                                                                                                                            \
-    void handler(BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1, BOXPP_PARAM_TYPE_##type2(model2) BOXPP_PASS_##type2, responseType responseName);         \
-  };                                                                                                                                                           \
-  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                                                     \
-  {                                                                                                                                                            \
-    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
-    {                                                                                                                                                          \
-      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
-        { Pistache::Http::Method::Post,                                                                                                                        \
-          path,                                                                                                                                                \
-          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
-          {                                                                                                                                                    \
-            BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                                                 \
-            BOXPP_VALIDATE_##type1(model1, req, res);                                                                                                          \
-            BOXPP_VALIDATE_##type2(model2, req, res);                                                                                                          \
-            reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1, BOXPP_PASS_##type2, std::move(res));                    \
-          } });                                                                                                                                                \
-    }                                                                                                                                                          \
-  };                                                                                                                                                           \
-  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);                                                                          \
-  }                                                                                                                                                            \
-  void BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(                                                                                                          \
-    BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1, BOXPP_PARAM_TYPE_##type2(model2) BOXPP_PASS_##type2, responseType responseName)
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Public API: BOXPP_GET and BOXPP_POST
-// These are the ONLY macros that endpoint .cpp files should call.
-// Internal implementation macros (BOXPP_GET_IMPL4_*, BOXPP_POST_IMPL8_*, etc.)
-// must not be used in endpoint files directly.
+// ---------------------------------------------------------------------------
+// BOXPP_HTTP — the handler of one endpoint (`http/<server>/<method>/<path>` in
+// the spec). The server, method and path come from the included endpoint
+// header; the macro lists only the validated parameters, each a model and its
+// kind (body | headers | query | multipart | pathParams):
 //
-// BOXPP_GET — dispatches by argument count:
-//   BOXPP_GET(ServiceType, "/path")
-//       → typed handler, no params — returns HttpResult<ResponseType>
-//   BOXPP_GET(ServiceType, "/path", Model, type)
-//       → 'response' as type : raw ResponseWriter (void return, no auth check)
-//       → other type token   : typed handler with 1 validated param
-//   BOXPP_GET(ServiceType, "/path", M1, type1, M2, type2)
-//       → typed handler with 2 validated params
+//   #include "generated/cpp/service/MyService/endpoints/HttpAdminGetNotesPublicId.hpp"
+//   BOXPP_HTTP(MyService, NoteHeaders, headers, NoteRef, query)
+//   {
+//     return boxpp::HttpResult<Note>(...);
+//   }
 //
-// BOXPP_POST — dispatches by argument count:
-//   BOXPP_POST(ServiceType, "/path")
-//       → typed handler, no params
-//   BOXPP_POST(ServiceType, "/path", Model, type)
-//       → typed handler with 1 validated param
-//   BOXPP_POST(ServiceType, "/path", M1, t1, M2, t2)
-//       → typed handler with 2 validated params
-//   BOXPP_POST(ServiceType, "/path", M1, t1, M2, t2, M3, t3)
-//       → 'response' as t3 : raw handler — 2 validated params + ResponseWriter
-//       → other t3 token   : typed handler with 3 validated params
-//
-// Valid type tokens: body | headers | query | multipart | pathParams | response
-// ─────────────────────────────────────────────────────────────────────────────
+// Authorization, validation (400 on failure), timing and the response are
+// handled around the body; a `query` model also receives the path parameters
+// ({name} in the spec's path).
+// ---------------------------------------------------------------------------
 
-// Arg-count selector — maps the number of variadic args to the correct impl macro.
-#define BOXPP_GET_INLINE_MACRO(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, NAME, ...) NAME
+#define BOXPP_HTTP_CURRENT(suffix)        BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, suffix))
+#define BOXPP_HTTP_CURRENT_METHOD         BOXPP_HTTP_CURRENT(_METHOD)
+#define BOXPP_HTTP_CURRENT_ROUTE          BOXPP_HTTP_CURRENT(_ROUTE)
+#define BOXPP_HTTP_CURRENT_PATTERN        BOXPP_HTTP_CURRENT(_PATTERN)
+#define BOXPP_HTTP_RESULT_                boxpp::HttpResult<BOXPP_HTTP_CURRENT(_RESPONSE_TYPE)>
 
-// ─── 4-arg BOXPP_GET internal dispatcher ─────────────────────────────────────
-// Reads the 3rd argument (parameter type token) and selects the implementation:
-//   'response'            → BOXPP_GET_0   (raw void handler, ResponseWriter param)
-//   headers/body/query/… → BOXPP_GET_T1  (typed HttpResult handler, 1 param)
-#define BOXPP_GET_DISPATCH_4(ServiceType, path, model1, type1) BOXPP_CONCAT(BOXPP_GET_IMPL4_, type1)(ServiceType, path, model1, type1)
+// Validation of one parameter kind (declares the parameter's variable).
+#define BOXPP_HTTP_VALIDATE_headers(Model)    BOXPP_VALIDATE_headers(Model, req, res);
+#define BOXPP_HTTP_VALIDATE_body(Model)       BOXPP_VALIDATE_body(Model, req, res);
+#define BOXPP_HTTP_VALIDATE_multipart(Model)  BOXPP_VALIDATE_multipart(Model, req, res);
+#define BOXPP_HTTP_VALIDATE_query(Model)      BOXPP_VALIDATE_query_with_path(Model, req, res, std::string(BOXPP_HTTP_CURRENT_PATTERN));
+#define BOXPP_HTTP_VALIDATE_pathParams(Model) BOXPP_VALIDATE_pathParams(Model, req, res, std::string(BOXPP_HTTP_CURRENT_PATTERN));
 
-#define BOXPP_GET_IMPL4_response BOXPP_GET_0
-#define BOXPP_GET_IMPL4_headers BOXPP_GET_T1
-#define BOXPP_GET_IMPL4_body BOXPP_GET_T1
-#define BOXPP_GET_IMPL4_query BOXPP_GET_T1
-#define BOXPP_GET_IMPL4_multipart BOXPP_GET_T1
-#define BOXPP_GET_IMPL4_pathParams BOXPP_GET_T1
+// The registration shared by every arity: VALIDATE declares the parameters,
+// ARGS is the parenthesized call of the handler.
+// clang-format off
+#define BOXPP_HTTP_REGISTER_(VALIDATE, ARGS)                                                                                        \
+  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                          \
+  {                                                                                                                                 \
+    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                             \
+    {                                                                                                                               \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                         \
+        { BOXPP_HTTP_CURRENT_METHOD,                                                                                                \
+          BOXPP_HTTP_CURRENT_ROUTE,                                                                                                 \
+          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)         \
+          {                                                                                                                         \
+            BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                      \
+            VALIDATE                                                                                                                \
+            auto boxpp_t0_         = std::chrono::steady_clock::now();                                                              \
+            auto result            = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler ARGS); \
+            auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count(); \
+            BOXPP_SEND_TYPED_RESPONSE(result, res, boxpp_handler_ms_)                                                               \
+          } });                                                                                                                     \
+    }                                                                                                                               \
+  };                                                                                                                                \
+  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);
 
-// ─── 8-arg BOXPP_POST internal dispatcher ────────────────────────────────────
-// Reads the 7th argument (3rd parameter type token) and selects the impl:
-//   'response'            → BOXPP_POST_RAW_2  (raw void handler: 2 params + ResponseWriter)
-//   headers/body/query/… → BOXPP_POST_3       (typed HttpResult handler, 3 params)
-#define BOXPP_POST_DISPATCH_8(ServiceType, path, model1, type1, model2, type2, model3, type3)                                                                  \
-  BOXPP_CONCAT(BOXPP_POST_IMPL8_, type3)                                                                                                                       \
-  (ServiceType, path, model1, type1, model2, type2, model3, type3)
+#define BOXPP_HTTP_PARAM_(model, kind) BOXPP_PARAM_TYPE_##kind(model) BOXPP_PASS_##kind
 
-#define BOXPP_POST_IMPL8_response BOXPP_POST_RAW_2
-#define BOXPP_POST_IMPL8_headers BOXPP_POST_3
-#define BOXPP_POST_IMPL8_body BOXPP_POST_3
-#define BOXPP_POST_IMPL8_query BOXPP_POST_3
-#define BOXPP_POST_IMPL8_multipart BOXPP_POST_3
-#define BOXPP_POST_IMPL8_pathParams BOXPP_POST_3
+#define BOXPP_HTTP_0(ServiceType)                                                                                                   \
+  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                 \
+  namespace                                                                                                                         \
+  {                                                                                                                                 \
+  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                     \
+  {                                                                                                                                 \
+    BOXPP_HTTP_RESULT_ handler();                                                                                                   \
+  };                                                                                                                                \
+  BOXPP_HTTP_REGISTER_(, ())                                                                                                        \
+  }                                                                                                                                 \
+  BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler()
 
-// ─── BOXPP_POST public macro ─────────────────────────────────────────────────
-#define BOXPP_POST(...)                                                                                                                                        \
-  BOXPP_GET_INLINE_MACRO(__VA_ARGS__,                                                                                                                          \
-                         BOXPP_POST_3,          /* 10 args                              */                                                                     \
-                         BOXPP_POST_3,          /*  9 args – shouldn't occur            */                                                                     \
-                         BOXPP_POST_DISPATCH_8, /*  8 args – dispatch by 7th arg        */                                                                     \
-                         BOXPP_POST_2,          /*  7 args – shouldn't occur            */                                                                     \
-                         BOXPP_POST_2,          /*  6 args                              */                                                                     \
-                         BOXPP_POST_1,          /*  5 args – shouldn't occur            */                                                                     \
-                         BOXPP_POST_1,          /*  4 args                              */                                                                     \
-                         BOXPP_POST_0,          /*  3 args – shouldn't occur            */                                                                     \
-                         BOXPP_POST_0,          /*  2 args                              */                                                                     \
-                         BOXPP_POST_0)          /* padding                              */                                                                     \
+#define BOXPP_HTTP_1(ServiceType, m1, k1)                                                                                           \
+  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                 \
+  namespace                                                                                                                         \
+  {                                                                                                                                 \
+  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                     \
+  {                                                                                                                                 \
+    BOXPP_HTTP_RESULT_ handler(BOXPP_HTTP_PARAM_(m1, k1));                                                                          \
+  };                                                                                                                                \
+  BOXPP_HTTP_REGISTER_(BOXPP_HTTP_VALIDATE_##k1(m1), (BOXPP_PASS_##k1))                                                             \
+  }                                                                                                                                 \
+  BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(BOXPP_HTTP_PARAM_(m1, k1))
+
+#define BOXPP_HTTP_2(ServiceType, m1, k1, m2, k2)                                                                                   \
+  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                 \
+  namespace                                                                                                                         \
+  {                                                                                                                                 \
+  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                     \
+  {                                                                                                                                 \
+    BOXPP_HTTP_RESULT_ handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2));                                               \
+  };                                                                                                                                \
+  BOXPP_HTTP_REGISTER_(BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2), (BOXPP_PASS_##k1, BOXPP_PASS_##k2))               \
+  }                                                                                                                                 \
+  BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2))
+
+#define BOXPP_HTTP_3(ServiceType, m1, k1, m2, k2, m3, k3)                                                                           \
+  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                 \
+  namespace                                                                                                                         \
+  {                                                                                                                                 \
+  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                     \
+  {                                                                                                                                 \
+    BOXPP_HTTP_RESULT_ handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2), BOXPP_HTTP_PARAM_(m3, k3));                    \
+  };                                                                                                                                \
+  BOXPP_HTTP_REGISTER_(BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2) BOXPP_HTTP_VALIDATE_##k3(m3),                     \
+                       (BOXPP_PASS_##k1, BOXPP_PASS_##k2, BOXPP_PASS_##k3))                                                         \
+  }                                                                                                                                 \
+  BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2),            \
+                                                                   BOXPP_HTTP_PARAM_(m3, k3))
+// clang-format on
+
+// BOXPP_HTTP(Service[, Model, kind]...) — up to three validated parameters.
+#define BOXPP_HTTP_PICK_(_1, _2, _3, _4, _5, _6, _7, NAME, ...) NAME
+#define BOXPP_HTTP(...)                                                                                                     \
+  BOXPP_HTTP_PICK_(__VA_ARGS__, BOXPP_HTTP_3, BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_2, BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_1, \
+                   BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_0)                                                                   \
   (__VA_ARGS__)
-
-// ─── BOXPP_GET public macro ──────────────────────────────────────────────────
-#define BOXPP_GET(...)                                                                                                                                         \
-  BOXPP_GET_INLINE_MACRO(__VA_ARGS__,                                                                                                                          \
-                         BOXPP_GET_0,          /* 10 args                              */                                                                      \
-                         BOXPP_GET_0,          /*  9 args                              */                                                                      \
-                         BOXPP_GET_0,          /*  8 args                              */                                                                      \
-                         BOXPP_GET_0,          /*  7 args                              */                                                                      \
-                         BOXPP_GET_T2,         /*  6 args – typed, 2 params            */                                                                      \
-                         BOXPP_GET_0,          /*  5 args                              */                                                                      \
-                         BOXPP_GET_DISPATCH_4, /*  4 args – dispatch by 3rd arg        */                                                                      \
-                         BOXPP_GET_0,          /*  3 args                              */                                                                      \
-                         BOXPP_GET_T0,         /*  2 args – typed, no params           */                                                                      \
-                         BOXPP_GET_T0)         /* padding                              */                                                                      \
-  (__VA_ARGS__)
-
-// ─── BOXPP_GET_WITH_PATH ───────────────────────────────────────────────────
-// GET route with path parameters embedded in the URL (Pistache ":param" syntax).
-// Internally converts ":param" to "{param}" for boxpp's UrlParamsReader.
-// The second validation parameter receives both path params AND query string.
-//
-// Usage:
-//   BOXPP_GET_WITH_PATH(ServiceType, "/balance/:playerId",
-//                       HeadersModel, headers,
-//                       QueryModel,   query) { ... }
-
-// GET with path parameters and headers
-// Usage: BOXPP_GET_WITH_PATH(ServiceType, "/balance/:playerId",
-//                            HeadersModel, headers,
-//                            QueryModel, query) { ... }
-// Note: Use Pistache syntax ":paramName" for path pattern
-// The pathPattern will be converted to boxpp syntax "{paramName}" internally
-// for parsing The query model receives both path parameters AND query string
-// parameters together
-#define BOXPP_GET_WITH_PATH(ServiceType, path, model1, type1, model2, type2)                                                                                   \
-  BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                                            \
-  namespace                                                                                                                                                    \
-  {                                                                                                                                                            \
-  /* Convert :param to {param} for UrlParamsReader */                                                                                                          \
-  inline std::string boxpp_convert_path_pattern_##__LINE__(const char* pistachePath)                                                                           \
-  {                                                                                                                                                            \
-    std::string result(pistachePath);                                                                                                                          \
-    size_t pos = 0;                                                                                                                                            \
-    while ((pos = result.find(':', pos)) != std::string::npos)                                                                                                 \
-    {                                                                                                                                                          \
-      size_t end = pos + 1;                                                                                                                                    \
-      while (end < result.size() && (std::isalnum(result[end]) || result[end] == '_'))                                                                         \
-        ++end;                                                                                                                                                 \
-      std::string paramName = result.substr(pos + 1, end - pos - 1);                                                                                           \
-      result.replace(pos, end - pos, "{" + paramName + "}");                                                                                                   \
-      pos += paramName.size() + 2;                                                                                                                             \
-    }                                                                                                                                                          \
-    return result;                                                                                                                                             \
-  }                                                                                                                                                            \
-  struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                                                \
-  {                                                                                                                                                            \
-    boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))>                                                 \
-      handler(BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1, BOXPP_PARAM_TYPE_##type2(model2) BOXPP_PASS_##type2);                                       \
-  };                                                                                                                                                           \
-  struct BOXPP_CONCAT(RouteReg_, __LINE__)                                                                                                                     \
-  {                                                                                                                                                            \
-    BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
-    {                                                                                                                                                          \
-      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
-        { Pistache::Http::Method::Get,                                                                                                                         \
-          path,                                                                                                                                                \
-          [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
-          {                                                                                                                                                    \
-            BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                                                 \
-            BOXPP_VALIDATE_##type1(model1, req, res);                                                                                                          \
-            /* Query validation with path pattern - extracts path params +                                                                                     \
-             * query params */                                                                                                                                 \
-            std::string boxppPathPattern_ = boxpp_convert_path_pattern_##__LINE__(path);                                                                       \
-            BOXPP_VALIDATE_##type2##_with_path(model2, req, res, boxppPathPattern_);                                                                           \
-            auto boxpp_t0_         = std::chrono::steady_clock::now();                                                                                         \
-            auto result            = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1, BOXPP_PASS_##type2));           \
-            auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count();                          \
-            BOXPP_SEND_TYPED_RESPONSE(result, res, boxpp_handler_ms_)                                                                                          \
-          } });                                                                                                                                                \
-    }                                                                                                                                                          \
-  };                                                                                                                                                           \
-  static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);                                                                          \
-  }                                                                                                                                                            \
-  boxpp::HttpResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_TYPE))> BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(    \
-    BOXPP_PARAM_TYPE_##type1(model1) BOXPP_PASS_##type1, BOXPP_PARAM_TYPE_##type2(model2) BOXPP_PASS_##type2)

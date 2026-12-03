@@ -15,7 +15,7 @@ or the tool default; match existing style.)
 | Methods | camelCase | `onInit`, `getMysql`, `acquireConnection`, `isShutdownRequested` |
 | Local variables | camelCase | `settingsPath`, `headerMap`, `deliveryTag` |
 | Class data members | trailing underscore | `baseSettings_`, `logger_`, `connected_`, `poolMutex_` |
-| Macros | `BOXPP_` prefix, SCREAMING_SNAKE | `BOXPP_POST`, `BOXPP_VALIDATE_body`, `BOXPP_SEND_TYPED_RESPONSE` |
+| Macros | `BOXPP_` prefix, SCREAMING_SNAKE | `BOXPP_HTTP`, `BOXPP_VALIDATE_body`, `BOXPP_SEND_TYPED_RESPONSE` |
 | Free macro helpers | `boxpp_` prefix, snake_case | `boxpp_serialize_model`, `boxpp_extract_headers` |
 | Files | PascalCase (SourceFile format) | `BaseService.hpp/.cpp`, `RedisClient.hpp/.cpp` |
 | Generated accessors | snake_case matching YAML field | `service_name()`, `jwt_hs512key()`, `pool_size()` |

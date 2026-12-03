@@ -3,7 +3,7 @@
 
 // Bot `main`, /note <public_id> — the ShowNote command. The argument is
 // validated as a uuid before this body runs; the note comes from the `notes`
-// database (the same storage call as GET /private/notes/:public_id).
+// database (the same storage call as GET /notes/{public_id} on the admin HTTP server).
 
 // clang-format off
 BOXPP_TG_MESSAGE(DemoService, ShowNote, msg)

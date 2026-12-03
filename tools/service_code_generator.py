@@ -152,115 +152,89 @@ def message_types(spec: Dict) -> Dict[str, MessageType]:
     return out
 
 
+HTTP_METHODS = ("get", "post", "put", "delete", "patch")
+_PATH_PARAM = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def _http_parameters(params) -> Dict[str, Optional[str]]:
+    """The models of an HTTP endpoint's `parameters:` list."""
+    found: Dict[str, Optional[str]] = {"headers": None, "body": None, "consumes": None, "multipart": None,
+                                       "query": None, "path": None}
+    for p in params if isinstance(params, list) else []:
+        if not isinstance(p, dict):
+            continue
+        if "header" in p:
+            found["headers"] = "yes"
+        elif isinstance(p.get("path"), str):
+            found["path"] = p["path"].strip()
+        elif isinstance(p.get("body"), str):
+            found["body"] = p["body"].strip()
+        elif isinstance(p.get("application/x-protobuf"), str):
+            found["body"], found["consumes"] = p["application/x-protobuf"].strip(), "application/x-protobuf"
+        elif isinstance(p.get("application/json"), str):
+            found["body"], found["consumes"] = p["application/json"].strip(), "application/json"
+        elif "multipart/form-data" in p:
+            mp = p["multipart/form-data"]
+            found["multipart"] = mp.strip() if isinstance(mp, str) else (mp.get("type") if isinstance(mp, dict) else None)
+        elif isinstance(p.get("query"), str):
+            found["query"] = p["query"].strip()
+    return found
+
+
 def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
-    """Extract operations from service spec.
-    
-    Supports three formats:
-    1. Minimal boxpp format with explicit operations list
-    2. Compact method/path format: "get/health", "post/balance"
-    3. Swagger 2.0 format with paths/methods
+    """`http/<server>/<method>/<path>` keys: an endpoint of the HTTP server <server>.
+
+    <server> is a resources.http name (each server has its own port); the path
+    is what clients call on it, path parameters written `{name}` and read into
+    the `query:` (or `path:`) model's field of that name.
     """
+    resources = load_resources(spec)
+    for legacy in ("operations", "paths"):
+        if legacy in spec:
+            raise ValueError(f"`{legacy}:` is no longer read — an HTTP endpoint is a key "
+                             f"`http/<server>/<method>/<path>`")
+    for name in resources["http"]:
+        if name in HTTP_METHODS:
+            raise ValueError(f"resources.http: a server can't be named '{name}' — `http/{name}/…` would read as a method")
     operations: List[Dict[str, str]] = []
-    
-    # Try minimal boxpp format first
-    if "operations" in spec and isinstance(spec["operations"], list):
-        for op in spec["operations"]:
-            if isinstance(op, dict) and "name" in op:
-                op = dict(op)
-                op["server"] = resolve(load_resources(spec), "http", op.get("server"), "server", op["name"])
-                operations.append(op)
-        return operations
-    
-    # Try compact HTTP format: "http/get/health", "http/post/balance"
     for key, op in spec.items():
-        if not isinstance(key, str) or "/" not in key:
+        if not isinstance(key, str) or not key.startswith("http/"):
             continue
-        parts = key.split("/", 2)
-        if len(parts) != 3 or parts[0].lower() != "http":
-            continue
-        method, path = parts[1], parts[2]
-        method = method.lower()
-        if method not in {"get", "post", "put", "delete", "patch"}:
-            continue
+        parts = key.split("/", 3)
+        if len(parts) >= 2 and parts[1].lower() in HTTP_METHODS:
+            raise ValueError(f"{key}: `http/<method>/<path>` keys are gone — the server is in the key: "
+                             f"`http/<server>/<method>/<path>`")
+        if len(parts) < 3:
+            raise ValueError(f"{key}: an HTTP endpoint is `http/<server>/<method>/<path>`")
+        server = resolve(resources, "http", parts[1], "the key's <server>", key)
+        method = parts[2].lower()
+        if method not in HTTP_METHODS:
+            raise ValueError(f"{key}: '{parts[2]}' is not an HTTP method ({', '.join(HTTP_METHODS)})")
+        path = "/" + (parts[3] if len(parts) == 4 else "")
         if not isinstance(op, dict):
-            continue
-        
-        # Ensure path starts with /
-        if not path.startswith("/"):
-            path = "/" + path
-        
-        op_id = op.get("operationId")
-        if not op_id:
-            # Synthesize operation ID from method + path
-            safe_path = path.strip("/").replace("/", "_").replace("{", "_").replace("}", "")
-            op_id = f"{method}_{safe_path or 'root'}"
-        
-        # Detect body model, headers, multipart, and query from parameters
-        body_model = None
-        has_headers = False
-        multipart_model = None
-        query_model = None
-        params = op.get("parameters") or []
-        body_consumes = None  # Track the content type for body
-        path_model = None  # Track URL path parameters model
-        if isinstance(params, list):
-            for p in params:
-                if not isinstance(p, dict):
-                    continue
-                
-                # Check for header parameters - simple format "- header: HeaderName" or verbose format
-                if "header" in p:
-                    has_headers = True
-                
-                # boxpp shorthand: "- path: ModelName" for URL path parameters
-                elif "path" in p and isinstance(p["path"], str):
-                    candidate = p["path"].strip()
-                    if candidate and "<" not in candidate and ">" not in candidate:
-                        path_model = candidate
-                
-                # boxpp shorthand: "- body: ModelName"
-                elif "body" in p and isinstance(p["body"], str):
-                    candidate = p["body"].strip()
-                    if candidate and "<" not in candidate and ">" not in candidate:
-                        body_model = candidate
-                
-                # boxpp shorthand: "- application/x-protobuf: ModelName"
-                elif "application/x-protobuf" in p and isinstance(p["application/x-protobuf"], str):
-                    candidate = p["application/x-protobuf"].strip()
-                    if candidate and "<" not in candidate and ">" not in candidate:
-                        body_model = candidate
-                        body_consumes = "application/x-protobuf"
-                
-                # boxpp shorthand: "- application/json: ModelName"
-                elif "application/json" in p and isinstance(p["application/json"], str):
-                    candidate = p["application/json"].strip()
-                    if candidate and "<" not in candidate and ">" not in candidate:
-                        body_model = candidate
-                        body_consumes = "application/json"
-                
-                # boxpp shorthand: "- multipart/form-data: ModelName" or "- multipart/form-data: {type: ModelName}"
-                elif "multipart/form-data" in p:
-                    mp_spec = p["multipart/form-data"]
-                    if isinstance(mp_spec, str):
-                        multipart_model = mp_spec.strip()
-                    elif isinstance(mp_spec, dict) and "type" in mp_spec:
-                        multipart_model = mp_spec["type"]
-                
-                # boxpp shorthand: "- query: ModelName"
-                elif "query" in p and isinstance(p["query"], str):
-                    candidate = p["query"].strip()
-                    if candidate and "<" not in candidate and ">" not in candidate:
-                        query_model = candidate
-                
-                # Swagger 2.0 body parameter
-                elif p.get("in") == "body":
-                    schema = p.get("schema")
-                    if isinstance(schema, dict):
-                        ref = schema.get("$ref")
-                        if isinstance(ref, str) and ref.startswith("#/definitions/"):
-                            body_model = ref.rsplit("/", 1)[-1]
-        
-        # Determine operation kind
+            raise ValueError(f"{key}: an HTTP endpoint is a mapping")
+        if "server" in op:
+            raise ValueError(f"{key}: `server:` belongs in the key (`http/<server>/<method>/<path>`), not in the handler")
+
+        op_id = op.get("operationId") or f"handleHttp{_pascal_words(server)}{method.capitalize()}{_pascal_words(path)}"
+        found = _http_parameters(op.get("parameters") or [])
+        has_headers = found["headers"] is not None
+        body_model, multipart_model = found["body"], found["multipart"]
+        query_model, path_model = found["query"], found["path"]
+
+        path_params = _PATH_PARAM.findall(path)
+        if path_params:
+            holder = query_model or path_model
+            if not holder:
+                raise ValueError(f"{key}: the path parameters {', '.join(path_params)} need a `query:` model "
+                                 f"with fields of those names")
+            info = model_info(spec, holder)
+            if info is not None:
+                fields = {name for name, _ in info.args}
+                missing = [p for p in path_params if p not in fields]
+                if missing:
+                    raise ValueError(f"{key}: {holder} has no field {', '.join(missing)} for the path parameter")
+
         if has_headers and query_model and not body_model and not multipart_model:
             kind = "headers_with_query"
         elif has_headers and path_model:
@@ -283,13 +257,15 @@ def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
             kind = "headers_only"
         else:
             kind = "simple"
-        
+
         operation = {
             "name": op_id,
+            "key": key,
             "kind": kind,
             "method": method,
             "path": path,
-            "server": resolve(load_resources(spec), "http", op.get("server"), "server", key),
+            "route": _PATH_PARAM.sub(r":\1", path),
+            "server": server,
         }
         if body_model:
             operation["bodyModel"] = body_model
@@ -301,225 +277,36 @@ def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
             operation["queryModel"] = query_model
         if path_model:
             operation["pathModel"] = path_model
-        
-        # Check for authorization requirement
         auth_spec = op.get("authorization")
-        if auth_spec and isinstance(auth_spec, dict):
-            auth_type = auth_spec.get("type")
-            if auth_type:
-                operation["authType"] = auth_type
-        
-        # Parse response model from responses.200
-        # Supports both old format (type: Model) and new format (application/json: Model)
-        responses = op.get("responses", {})
-        if isinstance(responses, dict):
-            success_response = responses.get("200", {})
-            if isinstance(success_response, dict):
-                # Try new format first: responses.200.<mime>: Model
-                for key, value in success_response.items():
-                    if key.startswith("application/") and isinstance(value, str):
-                        operation["responseModel"] = value
-                        operation["produces"] = key
-                        break
-                else:
-                    # Fall back to old format: responses.200.type: Model
-                    response_type = success_response.get("type")
-                    if not response_type:
-                        # Support schema.$ref format: responses.200.schema.$ref: Model
-                        schema = success_response.get("schema")
-                        if isinstance(schema, dict):
-                            response_type = schema.get("$ref")
-                    if response_type:
-                        operation["responseModel"] = response_type
-        
-        # Parse produces to determine response content type (legacy support)
-        if "produces" not in operation:
-            produces_list = op.get("produces")
-            if produces_list and isinstance(produces_list, list) and len(produces_list) > 0:
-                operation["produces"] = produces_list[0]  # Take first produces type
-        
-        # Parse consumes to determine request content type
-        consumes_list = op.get("consumes")
-        if consumes_list and isinstance(consumes_list, list) and len(consumes_list) > 0:
-            operation["consumes"] = consumes_list[0]  # Take first consumes type
-        elif body_consumes:
-            operation["consumes"] = body_consumes  # Use content type from parameter format
-        
-        operations.append(operation)
-    
-    # If we found operations in compact format, return them
-    if operations:
-        return operations
-    
-    # Fall back to Swagger paths format
-    paths = spec.get("paths", {})
-    if not isinstance(paths, dict):
-        return operations
-    
-    for path, methods in paths.items():
-        if not isinstance(methods, dict):
-            continue
-        for method, op in methods.items():
-            if method.lower() not in {"get", "post", "put", "delete", "patch"}:
-                continue
-            if not isinstance(op, dict):
-                continue
-            
-            op_id = op.get("operationId")
-            if not op_id:
-                # Synthesize operation ID from method + path
-                safe_path = path.strip("/").replace("/", "_").replace("{", "_").replace("}", "")
-                op_id = f"{method.lower()}_{safe_path or 'root'}"
-            
-            # Detect body model, headers, multipart, query, and path from parameters
-            body_model = None
-            has_headers = False
-            multipart_model = None
-            query_model = None
-            path_model = None
-            body_consumes = None  # Track the content type for body
-            params = op.get("parameters") or []
-            if isinstance(params, list):
-                for p in params:
-                    if not isinstance(p, dict):
-                        continue
-                    
-                    # Check for header parameters
-                    if "header" in p:
-                        has_headers = True
-                    
-                    # boxpp shorthand: "- path: ModelName" for URL path parameters
-                    elif "path" in p and isinstance(p["path"], str):
-                        candidate = p["path"].strip()
-                        if candidate and "<" not in candidate and ">" not in candidate:
-                            path_model = candidate
-                    
-                    # boxpp shorthand: "- body: ModelName"
-                    elif "body" in p and isinstance(p["body"], str):
-                        candidate = p["body"].strip()
-                        if candidate and "<" not in candidate and ">" not in candidate:
-                            body_model = candidate
-                    
-                    # boxpp shorthand: "- application/x-protobuf: ModelName"
-                    elif "application/x-protobuf" in p and isinstance(p["application/x-protobuf"], str):
-                        candidate = p["application/x-protobuf"].strip()
-                        if candidate and "<" not in candidate and ">" not in candidate:
-                            body_model = candidate
-                            body_consumes = "application/x-protobuf"
-                    
-                    # boxpp shorthand: "- application/json: ModelName"
-                    elif "application/json" in p and isinstance(p["application/json"], str):
-                        candidate = p["application/json"].strip()
-                        if candidate and "<" not in candidate and ">" not in candidate:
-                            body_model = candidate
-                            body_consumes = "application/json"
-                    
-                    # boxpp shorthand: "- multipart/form-data: ModelName" or "- multipart/form-data: {type: ModelName}"
-                    elif "multipart/form-data" in p:
-                        mp_spec = p["multipart/form-data"]
-                        if isinstance(mp_spec, str):
-                            multipart_model = mp_spec.strip()
-                        elif isinstance(mp_spec, dict) and "type" in mp_spec:
-                            multipart_model = mp_spec["type"]
-                    
-                    # boxpp shorthand: "- query: ModelName"
-                    elif "query" in p and isinstance(p["query"], str):
-                        candidate = p["query"].strip()
-                        if candidate and "<" not in candidate and ">" not in candidate:
-                            query_model = candidate
-                    
-                    # Swagger 2.0 body parameter
-                    elif p.get("in") == "body":
-                        schema = p.get("schema")
-                        if isinstance(schema, dict):
-                            ref = schema.get("$ref")
-                            if isinstance(ref, str) and ref.startswith("#/definitions/"):
-                                body_model = ref.rsplit("/", 1)[-1]
-            
-            # Determine operation kind
-            if has_headers and path_model:
-                kind = "headers_with_path"
-            elif path_model:
-                kind = "path_only"
-            elif has_headers and multipart_model and query_model:
-                kind = "headers_with_multipart_and_query"
-            elif has_headers and body_model and multipart_model:
-                kind = "model_with_headers_and_multipart"
-            elif has_headers and multipart_model:
-                kind = "headers_with_multipart"
-            elif has_headers and body_model:
-                kind = "model_with_headers"
-            elif body_model:
-                kind = "model"
-            elif has_headers:
-                kind = "headers_only"
+        if isinstance(auth_spec, dict) and auth_spec.get("type"):
+            operation["authType"] = auth_spec["type"]
+
+        success = (op.get("responses") or {}).get("200", {}) if isinstance(op.get("responses"), dict) else {}
+        if isinstance(success, dict):
+            for mime, value in success.items():
+                if isinstance(mime, str) and mime.startswith("application/") and isinstance(value, str):
+                    operation["responseModel"], operation["produces"] = value, mime
+                    break
             else:
-                kind = "simple"
-            
-            operation = {
-                "name": op_id,
-                "kind": kind,
-                "method": method.lower(),
-                "path": path,
-                "server": resolve(load_resources(spec), "http", op.get("server"), "server", f"{method} {path}"),
-            }
-            if body_model:
-                operation["bodyModel"] = body_model
-            if has_headers:
-                operation["headersModel"] = f"{op_id.replace('handle', '')}Headers"
-            if multipart_model:
-                operation["multipartModel"] = multipart_model
-            if query_model:
-                operation["queryModel"] = query_model
-            if path_model:
-                operation["pathModel"] = path_model
-            
-            # Check for authorization requirement
-            auth_spec = op.get("authorization")
-            if auth_spec and isinstance(auth_spec, dict):
-                auth_type = auth_spec.get("type")
-                if auth_type:
-                    operation["authType"] = auth_type
-            
-            # Parse response model from responses.200
-            # Supports both old format (type: Model) and new format (application/json: Model)
-            responses = op.get("responses", {})
-            if isinstance(responses, dict):
-                success_response = responses.get("200", {})
-                if isinstance(success_response, dict):
-                    # Try new format first: responses.200.<mime>: Model
-                    for key, value in success_response.items():
-                        if key.startswith("application/") and isinstance(value, str):
-                            operation["responseModel"] = value
-                            operation["produces"] = key
-                            break
-                    else:
-                        # Fall back to old format: responses.200.type: Model
-                        response_type = success_response.get("type")
-                        if not response_type:
-                            # Support schema.$ref format: responses.200.schema.$ref: Model
-                            schema = success_response.get("schema")
-                            if isinstance(schema, dict):
-                                response_type = schema.get("$ref")
-                        if response_type:
-                            operation["responseModel"] = response_type
-            
-            # Parse produces to determine response content type (legacy support)
-            if "produces" not in operation:
-                produces_list = op.get("produces")
-                if produces_list and isinstance(produces_list, list) and len(produces_list) > 0:
-                    operation["produces"] = produces_list[0]
-            
-            # Parse consumes to determine request content type
-            consumes_list = op.get("consumes")
-            if consumes_list and isinstance(consumes_list, list) and len(consumes_list) > 0:
-                operation["consumes"] = consumes_list[0]
-            elif body_consumes:
-                operation["consumes"] = body_consumes
-            
-            operations.append(operation)
-    
+                schema = success.get("schema")
+                legacy_type = success.get("type") or (schema.get("$ref") if isinstance(schema, dict) else None)
+                if legacy_type:
+                    operation["responseModel"] = legacy_type
+        consumes = op.get("consumes")
+        if isinstance(consumes, list) and consumes:
+            operation["consumes"] = consumes[0]
+        elif found["consumes"]:
+            operation["consumes"] = found["consumes"]
+        produces = op.get("produces")
+        if "produces" not in operation and isinstance(produces, list) and produces:
+            operation["produces"] = produces[0]
+        operations.append(operation)
     return operations
+
+
+def _http_key_to_filename(op: Dict) -> str:
+    """Endpoint header name: http/admin/get/notes/{public_id} -> HttpAdminGetNotesPublicId."""
+    return "Http" + _pascal_words(op["server"]) + op["method"].capitalize() + _pascal_words(op["path"])
 
 
 _WS_MODEL = re.compile(r"[A-Z][A-Za-z0-9]*")
@@ -1483,134 +1270,53 @@ BOXPP_ROUTES_CONTEXT({service_name})
 {extra_context}{extra_setup}"""
 
 
+def _model_include(spec: Dict, model: str, fallback_dir: str = "") -> str:
+    """generated/cpp/models/<…>: where the model's spec is under models/ (or the old guess without a spec path)."""
+    info = model_info(spec, model)
+    if info is not None:
+        return info.include
+    return f"{fallback_dir}/{model}" if fallback_dir else model
+
+
 def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
-    """Generate endpoint-specific header with all necessary includes."""
+    """An HTTP endpoint header: the server, method and path, auth, the models."""
     service_name = spec.get("name")
     op_name = operation["name"]
     kind = operation["kind"]
     auth_type = operation.get("authType")
-    
+
     includes = [
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
         '#include <boxpp/service/HttpRoutes.hpp>',
         '#include <boxpp/service/HttpResult.hpp>',
+        '#include <boxpp/adapters/pistache/pistache_header_reader.hpp>',
+        '#include <boxpp/adapters/pistache/url_params_reader.hpp>',
+        '#include <boxpp/adapters/pistache/pistache_form_data_reader.hpp>',
     ]
-
-    def _is_request_model(model_name: str) -> bool:
-        # Request models live under spec/models/requests and are generated to
-        # boxpp/generated/models/requests/<Model>.hpp (plus .pb.h for protobuf).
-        return "Request" in model_name
-    
-    # Add BaseSettings include if authorization is used (needed for getBaseSettings())
     if auth_type:
         includes.append('#include "settings/BaseSettings.hpp"')
-    
-    # Add authorization includes if needed
     if auth_type == "jwt":
         includes.append('#include <boxpp/service/JwtAuthorization.hpp>')
-    
-    # Add includes based on operation parameters
-    if kind in ("headers_with_query",):
-        includes.append('#include <boxpp/adapters/pistache/pistache_header_reader.hpp>')
-        includes.append('#include <boxpp/adapters/pistache/url_params_reader.hpp>')
-        headers_model = operation.get("headersModel")
-        if headers_model:
-            includes.append(f'#include "generated/cpp/service/http_headers/{headers_model}.hpp"')
-        query_model = operation.get("queryModel")
-        if query_model:
-            includes.append(f'#include "generated/cpp/models/requests/{query_model}.hpp"')
-            includes.append(f'#include "generated/cpp/models/requests/{query_model}Validator.hpp"')
-    
-    if kind in ("query_only",):
-        includes.append('#include <boxpp/adapters/pistache/url_params_reader.hpp>')
-        query_model = operation.get("queryModel")
-        if query_model:
-            includes.append(f'#include "generated/cpp/models/requests/{query_model}.hpp"')
-            includes.append(f'#include "generated/cpp/models/requests/{query_model}Validator.hpp"')
-    
-    if kind in ("headers_with_path",):
-        includes.append('#include <boxpp/adapters/pistache/pistache_header_reader.hpp>')
-        includes.append('#include <boxpp/adapters/pistache/url_params_reader.hpp>')
-        headers_model = operation.get("headersModel")
-        if headers_model:
-            includes.append(f'#include "generated/cpp/service/http_headers/{headers_model}.hpp"')
-        path_model = operation.get("pathModel")
-        if path_model:
-            includes.append(f'#include "generated/cpp/models/requests/{path_model}.hpp"')
-            includes.append(f'#include "generated/cpp/models/requests/{path_model}Validator.hpp"')
-    
-    if kind in ("path_only",):
-        includes.append('#include <boxpp/adapters/pistache/url_params_reader.hpp>')
-        path_model = operation.get("pathModel")
-        if path_model:
-            includes.append(f'#include "generated/cpp/models/requests/{path_model}.hpp"')
-            includes.append(f'#include "generated/cpp/models/requests/{path_model}Validator.hpp"')
-    
-    if kind in ("headers_only",):
-        includes.append('#include <boxpp/adapters/pistache/pistache_header_reader.hpp>')
-        headers_model = operation.get("headersModel")
-        if headers_model:
-            includes.append(f'#include "generated/cpp/service/http_headers/{headers_model}.hpp"')
-    
-    if kind in ("headers_with_multipart_and_query", "model_with_headers_and_multipart", 
-                "headers_with_multipart", "model_with_headers"):
-        includes.append('#include <boxpp/adapters/pistache/pistache_header_reader.hpp>')
-        headers_model = operation.get("headersModel")
-        if headers_model:
-            includes.append(f'#include "generated/cpp/service/http_headers/{headers_model}.hpp"')
-    
-    if kind in ("headers_with_multipart_and_query", "model_with_headers_and_multipart", "headers_with_multipart"):
-        includes.append('#include <boxpp/adapters/pistache/pistache_form_data_reader.hpp>')
-        multipart_model = operation.get("multipartModel")
-        if multipart_model:
-            includes.append(f'#include "generated/cpp/models/{multipart_model}.hpp"')
-            includes.append(f'#include "generated/cpp/models/{multipart_model}Validator.hpp"')
-    
-    if kind in ("model_with_headers", "model_with_headers_and_multipart", "model"):
-        body_model = operation.get("bodyModel")
-        if body_model:
-            if _is_request_model(body_model):
-                includes.append(f'#include "generated/cpp/models/requests/{body_model}.hpp"')
-            else:
-                includes.append(f'#include "generated/cpp/models/{body_model}.hpp"')
-            # Add protobuf header for body model if endpoint consumes protobuf
-            consumes = operation.get("consumes", "application/json")
-            if consumes == "application/x-protobuf":
-                # Determine the correct path for the .pb.h file
-                # Models in requests/ subfolder
-                if "/" in body_model or "Request" in body_model:
-                    includes.append(f'#include "generated/cpp/models/requests/{body_model}.pb.h"')
-                else:
-                    includes.append(f'#include "generated/cpp/models/{body_model}.pb.h"')
-    
-    if kind in ("headers_with_multipart_and_query",):
-        query_model = operation.get("queryModel")
-        if query_model:
-            if _is_request_model(query_model):
-                includes.append(f'#include "generated/cpp/models/requests/{query_model}.hpp"')
-                includes.append(f'#include "generated/cpp/models/requests/{query_model}Validator.hpp"')
-            else:
-                includes.append(f'#include "generated/cpp/models/{query_model}.hpp"')
-                includes.append(f'#include "generated/cpp/models/{query_model}Validator.hpp"')
-    
-    # Add protobuf bindings if needed
+    if operation.get("headersModel"):
+        includes.append(f'#include "generated/cpp/service/http_headers/{operation["headersModel"]}.hpp"')
+    for field, fallback in (("queryModel", "requests"), ("pathModel", "requests"), ("multipartModel", ""),
+                            ("bodyModel", "requests")):
+        model = operation.get(field)
+        if model:
+            rel = _model_include(spec, model, fallback if (field != "bodyModel" or "Request" in model) else "")
+            includes.append(f'#include "generated/cpp/models/{rel}.hpp"')
+            includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
+            if field == "bodyModel" and operation.get("consumes") == "application/x-protobuf":
+                includes.append(f'#include "generated/cpp/models/{rel}.pb.h"')
     if kind != "simple":
         includes.append('#include "generated/cpp/service/ProtobufBindings.hpp"')
-    
-    # Add nlohmann writer for JSON responses
     includes.append('#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>')
-    
-    # Add response model include and its validator
     response_model = operation.get("responseModel")
     if response_model:
-        includes.append(f'#include "generated/cpp/models/{response_model}.hpp"')
-        includes.append(f'#include "generated/cpp/models/{response_model}Validator.hpp"')
-    
-    # Add request body model validator include
-    body_model = operation.get("bodyModel")
-    if body_model:
-        includes.append(f'#include "generated/cpp/models/requests/{body_model}Validator.hpp"')
-    
+        rel = _model_include(spec, response_model)
+        includes.append(f'#include "generated/cpp/models/{rel}.hpp"')
+        includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
+
     # Remove duplicates while preserving order
     seen = set()
     unique_includes = []
@@ -1625,9 +1331,14 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     header_content += f"\n// Endpoint identifier for {op_name}\n"
     header_content += f"#define BOXPP_CURRENT_ENDPOINT {op_name}\n"
 
-    # The HTTP server (resources.http) this endpoint is served on
-    header_content += f"\n// HTTP server (resources.http) this endpoint is served on\n"
+    # Where the endpoint is served: the key's server, method and path
+    header_content += f"\n// Spec: {operation.get('key', '')} — served on HTTP server '{operation['server']}' (resources.http)\n"
     header_content += f'#define BOXPP_ENDPOINT_{op_name}_SERVER "{operation["server"]}"\n'
+    method_enum = {"get": "Get", "post": "Post", "put": "Put", "delete": "Delete", "patch": "Patch"}[operation["method"]]
+    header_content += f"#define BOXPP_ENDPOINT_{op_name}_METHOD Pistache::Http::Method::{method_enum}\n"
+    header_content += "// The path as the router matches it (:name) and as the parameters are read from it ({name})\n"
+    header_content += f'#define BOXPP_ENDPOINT_{op_name}_ROUTE "{operation["route"]}"\n'
+    header_content += f'#define BOXPP_ENDPOINT_{op_name}_PATTERN "{operation["path"]}"\n'
     
     # Add authorization injector macro if authorization is required  
     if auth_type:
@@ -1826,7 +1537,7 @@ def main(argv: List[str]) -> int:
         tmp_bindings_path.replace(protobuf_bindings_path)
 
         for operation in operations:
-            endpoint_name = _method_path_to_filename(operation["method"], operation["path"])
+            endpoint_name = _http_key_to_filename(operation)
             endpoint_header = generate_endpoint_header(spec, operation)
             endpoint_path = endpoints_dir / f"{endpoint_name}.hpp"
             tmp_endpoint_path = endpoint_path.with_suffix(endpoint_path.suffix + ".tmp")

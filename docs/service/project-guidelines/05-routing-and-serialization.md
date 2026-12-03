@@ -5,35 +5,31 @@ runtime. It is a header-only macro layer that turns terse endpoint declarations
 into registered Pistache routes with validation, authorization, timing, and typed responses. Read
 this before adding a macro variant or touching request/response handling.
 
-## Public Macros (the only ones endpoint files should use)
+## The public macro (the only one endpoint files should use)
 
 ```text
-BOXPP_GET(ServiceType, "/path"[, type1, Model1[, type2, Model2]])
-BOXPP_POST(ServiceType, "/path"[, type1, Model1[, ...[, type3, Model3]]])
-BOXPP_GET_WITH_PATH(ServiceType, "/x/:id", headers, H, query, Q)
+BOXPP_HTTP(ServiceType[, Model1, kind1[, Model2, kind2[, Model3, kind3]]])
 ```
 
-Everything else in the header — `BOXPP_GET_T0/T1/T2`, `BOXPP_POST_0..3`,
-`BOXPP_POST_RAW_2`, `BOXPP_*_DISPATCH_*`, `BOXPP_DEFINE_ROUTE_TYPES`,
+The endpoint is `http/<server>/<method>/<path>` in the service spec; its
+generated endpoint header defines the server, the method
+(`BOXPP_ENDPOINT_<op>_METHOD`), the route as Pistache matches it
+(`_ROUTE`, `/notes/:public_id`) and as the parameters are read from it
+(`_PATTERN`, `/notes/{public_id}`). The macro takes only the validated
+parameters, so the path is written once — in the spec.
+
+Everything else in the header — `BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`,
+`BOXPP_HTTP_VALIDATE_*`, `BOXPP_DEFINE_ROUTE_TYPES`,
 `BOXPP_BIND_REGISTERED_HTTP_ROUTES`, `BOXPP_VALIDATE_*`, `BOXPP_PASS_*`,
 `BOXPP_PARAM_TYPE_*` — is **internal implementation**. Do not call it from endpoint
-files. When extending, add or adjust an internal impl macro and route to it through
-the arg-count dispatcher, keeping `BOXPP_GET` / `BOXPP_POST` as the sole entrypoints.
+files.
 
-### Parameter type tokens
+### Parameter kinds
 
-Valid tokens: `body | headers | query | multipart | pathParams | response`.
-
-- `response` is special: it selects a **raw** handler that receives a
-  `Pistache::Http::ResponseWriter` and returns `void` (no typed `HttpResult`,
-  and — for `BOXPP_GET` — no auth check is injected). Used for endpoints whose YAML
-  response is a bare description with no typed model.
-- All other tokens select a **typed** handler returning
-  `boxpp::HttpResult<ResponseType>`, with the auth check injected.
-
-Dispatch is by argument count (`BOXPP_GET_INLINE_MACRO`) and, for the 4-arg GET and
-8-arg POST forms, by inspecting the parameter-type token
-(`BOXPP_GET_DISPATCH_4` / `BOXPP_POST_DISPATCH_8`).
+`body | headers | query | multipart | pathParams`. A `query` model receives the
+path parameters (`{name}` in the spec's path) and the query string together. All
+handlers are typed: they return `boxpp::HttpResult<ResponseType>`, with the auth
+check injected. Dispatch is by argument count (`BOXPP_HTTP_PICK_`).
 
 ## What a typed macro expands to (mental model)
 
@@ -73,7 +69,7 @@ On error they send `400` and `return`. Body parsing is dispatched at compile tim
 `NullProtoMessage` stub exists so JSON-only endpoints still satisfy the
 `_REQUEST_PROTO` token referenced unconditionally by `BOXPP_VALIDATE_body`.
 
-`BOXPP_GET_WITH_PATH` converts Pistache `:param` syntax to boxpp `{param}` and feeds
+The generator converts the spec's `{param}` to Pistache `:param` for the route and feeds
 both path params and the query string into a single query model
 (`BOXPP_VALIDATE_query_with_path`).
 
@@ -119,10 +115,10 @@ contract — see `06-failure-handling-and-observability.md`.
 
 ## Adding or Changing a Route Macro
 
-1. Prefer extending an internal impl macro; keep `BOXPP_GET`/`BOXPP_POST` the only
-   public entrypoints.
-2. Update the arg-count selector and the token dispatcher tables consistently
-   (`BOXPP_GET_IMPL4_*`, `BOXPP_POST_IMPL8_*`).
+1. Prefer extending an internal impl macro; keep `BOXPP_HTTP` the only
+   public entrypoint.
+2. Keep the arg-count selector (`BOXPP_HTTP_PICK_`) and `BOXPP_HTTP_0..3`
+   consistent; the method and path stay in the generated endpoint header.
 3. Preserve the fixed per-request order: auth → validate → time → handle → send.
 4. Do not change `HttpResult`'s deleted copy/move or add members to route
    helpers.
