@@ -1,8 +1,8 @@
 # A boxpp service: its image, run on the environment's network with the
 # settings Terraform rendered from its resources (the entry names are the ones
 # the spec's `resources:` declares). The settings are written into the
-# container, never to disk. The apply waits until the service is healthy, and
-# fails if it does not start — `docker logs <name>` tells why.
+# container, never to disk. With a health_check the apply waits until the
+# service is healthy, and fails if it does not start — `docker logs <name>` tells why.
 
 terraform {
   required_providers {
@@ -41,9 +41,10 @@ variable "ports" {
   default     = []
 }
 
-variable "health_url" {
-  description = "URL checked inside the container until it answers"
-  type        = string
+variable "health_check" {
+  description = "Docker healthcheck test the apply waits on, e.g. [\"CMD\", \"curl\", \"-fs\", \"http://localhost:9080/health\"]; null: no healthcheck, no wait"
+  type        = list(string)
+  default     = null
 }
 
 variable "after" {
@@ -80,14 +81,17 @@ resource "docker_container" "this" {
     file    = "/app/config/settings.json"
     content = jsonencode(var.settings)
   }
-  healthcheck {
-    test         = ["CMD", "curl", "-fs", var.health_url]
-    interval     = "2s"
-    timeout      = "5s"
-    retries      = 30
-    start_period = "15s" # set explicitly: Docker would take it from the image
+  dynamic "healthcheck" {
+    for_each = var.health_check == null ? [] : [var.health_check]
+    content {
+      test         = healthcheck.value
+      interval     = "2s"
+      timeout      = "5s"
+      retries      = 30
+      start_period = "15s" # set explicitly: Docker would take it from the image
+    }
   }
-  wait         = true
+  wait         = var.health_check != null
   wait_timeout = 90
   lifecycle {
     replace_triggered_by = [terraform_data.after]

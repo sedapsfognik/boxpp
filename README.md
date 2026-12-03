@@ -124,7 +124,7 @@ The demo service can also be built and run in Docker from the repository root:
 
 ```bash
 docker build -f examples/demo_service/docker/Dockerfile.builder -t demo-service .
-export TF_VAR_telegram_bot_token=<a Telegram bot token>   # the demo declares a bot
+export TF_VAR_tgbot_tokens='{main="<a Telegram bot token>"}'   # the demo declares a bot `main`
 tools/boxpp-terraform -chdir=examples/demo_service/infra/local init
 tools/boxpp-terraform -chdir=examples/demo_service/infra/local apply
 ```
@@ -1628,13 +1628,16 @@ my_service/
   sqlpp11's own `ddl2cpp` — `boxpp_generate_sql_tables()` in CMake,
   `#include "db/orders.h"` → `db::orders::Orders`. Nothing generated is
   committed, and the build needs no database.
-- **Infrastructure** is Terraform. boxpp ships modules
-  (`service/infra/modules/docker/{postgres,mysql,redis,rabbitmq,migrations,service}`);
-  a service's `infra/local` instantiates one per declared resource, applies
-  each database's migrations, renders the service's settings from the
-  resources' outputs (names matching `resources:`), and runs the service.
-  `tools/boxpp-terraform` runs Terraform from its pinned image, so Docker is
-  the only prerequisite.
+- **Infrastructure** is Terraform, driven by the spec. boxpp's
+  `service/infra/modules/docker/local-environment` reads the service spec's
+  `resources:` block itself (nothing is generated) and creates one container
+  per declared database, Redis and broker, applies each database's
+  migrations, renders the service's settings from them (names matching
+  `resources:`) and runs the service. A service's `infra/local/main.tf` is one
+  module call plus what only it knows (dev API keys, bot tokens, a health
+  URL), so declaring `redis: [cache, sessions]` in the spec is all it takes to
+  get a second Redis locally. `tools/boxpp-terraform` runs Terraform from its
+  pinned image, so Docker is the only prerequisite.
 
 In production the same split holds: shared platform infrastructure (network,
 clusters, database servers) belongs to a platform repo, the service's own

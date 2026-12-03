@@ -29,8 +29,9 @@ service/
   src/                     # Implementations for the classes above (macros are header-only)
   settings/*.yaml          # The settings contract (BaseSettings, HttpSettings, …, Settings)
   infra/images.json        # Pinned images: Terraform modules + tools/boxpp_db.py snapshots
-  infra/modules/docker/    # Terraform modules per resource kind (postgres, mysql, redis, rabbitmq,
-                           #   migrations, service); a service's infra/local instantiates them
+  infra/modules/docker/    # Terraform: local-environment (reads a service spec's resources: and builds
+                           #   its whole local environment) on modules per kind (postgres, mysql,
+                           #   redis, rabbitmq, migrations, service)
   CMakeLists.txt           # settings codegen + boxpp_service OBJECT target + Redis option
   tests/E2E_TEST_PLAN.md   # Aspirational test plan; no test sources committed yet
 conanfile.txt              # (repository root) full Conan dependency set

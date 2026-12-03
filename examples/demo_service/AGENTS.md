@@ -18,12 +18,15 @@ rules are in the root `AGENTS.md`.
 - **Tests always build and always run.** Every service Dockerfile must compile all test targets (including `boxpp_core_tests`) and execute them in a `tester` stage that the `runtime` stage depends on (`COPY --from=tester`). Never disable tests, never let the tester stage become a dead-end branch, and never produce an image without green tests.
 - For the full local environment — every resource the spec declares (PostgreSQL
   `notes`, MySQL `audit`, Redis `cache`, RabbitMQ `bus`), the databases'
-  migrations, and the service — use Terraform (`infra/local`). Docker is the
-  only prerequisite: `tools/boxpp-terraform` runs Terraform from its image.
+  migrations, and the service — use Terraform (`infra/local`). It reads the
+  spec's `resources:` (boxpp's `local-environment` module), so a resource
+  declared in the spec is created on the next apply; never list resources in
+  `infra/local` by hand. Docker is the only prerequisite:
+  `tools/boxpp-terraform` runs Terraform from its image.
 
   ```sh
   docker build -f examples/demo_service/docker/Dockerfile.builder -t demo-service --progress=plain .
-  export TF_VAR_telegram_bot_token=<the main bot's token>
+  export TF_VAR_tgbot_tokens='{main="<token of the main bot>"}'
   tools/boxpp-terraform -chdir=examples/demo_service/infra/local init
   tools/boxpp-terraform -chdir=examples/demo_service/infra/local apply
   ```
@@ -31,8 +34,8 @@ rules are in the root `AGENTS.md`.
   Re-run `apply` after a rebuild or a new migration: the migrations run again
   (dbmate applies only new ones) and the service container is replaced.
   `destroy` removes everything, data volumes included. Without a bot token the
-  service refuses to start (`docker logs demo-service` says the `main` tgbot is
-  missing): every declared resource is required.
+  service refuses to start (`docker logs demo-service-service` says the `main`
+  tgbot is missing): every declared resource is required.
   Ports: 9080 `public` HTTP (health), 9081 `admin` HTTP (echo, notes; API key),
   9002 WebSocket; `terraform output` shows the databases' ports.
 
