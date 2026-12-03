@@ -116,7 +116,7 @@ http/get/private/notes/{public_id}:
 
 # WebSocket: ws/<server>/<Model>. <server> is a resources.websocket name, and
 # clients connect to ws://host:port/<server>; every message is an envelope
-# {"type_id": <n>, "id": <optional, echoed back>, "data": {…}}. <Model> is a
+# {"type_id": <n>, "id": <optional integer, echoed back>, "data": {…}}. <Model> is a
 # message of the family the server takes (models/requests: PublicMessage for
 # `public`, AdminMessage for `admin`); its type_id is the `const:` it gives the
 # family's `type_id` field. The reply carries the same type_id and id, with

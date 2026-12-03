@@ -5,12 +5,12 @@
 // A client connects to a WebSocket server (ws://host:port/<server name>) and
 // sends JSON messages; type_id (a positive integer: the `const:` the message
 // model gives its family's `unique: override` field) selects the handler, data
-// is the message model, id is optional (a string or a number the client picks)
+// is the message model, id is optional (a non-negative integer the client picks)
 // and comes back unchanged in the reply:
 //
-//   → {"type_id": 2, "id": "17", "data": {"public_id": "550e8400-…"}}
-//   ← {"type_id": 2, "id": "17", "data": {"id": 1, "text": "…", …}}
-//   ← {"type_id": 2, "id": "17", "error": {"code": 404, "message": "…"}}
+//   → {"type_id": 2, "id": 17, "data": {"public_id": "550e8400-…"}}
+//   ← {"type_id": 2, "id": 17, "data": {"id": 1, "text": "…", …}}
+//   ← {"type_id": 2, "id": 17, "error": {"code": 404, "message": "…"}}
 //
 // A message that is not a valid envelope gets an error reply too, with
 // whatever of type_id and id could be read.
@@ -26,12 +26,12 @@
 namespace boxpp
 {
 
-/// One received message: its type, the client's correlation id (any JSON
-/// string or number, echoed back as is) and the data as JSON text.
+/// One received message: its type, the client's correlation id (a non-negative
+/// integer, echoed back as is) and the data as JSON text.
 struct WsMessage
 {
   uint32_t typeId = 0;
-  std::optional<nlohmann::json> id;
+  std::optional<uint64_t> id;
   std::string data; ///< the "data" object as JSON text ("{}" when absent)
 };
 
@@ -39,7 +39,7 @@ struct WsMessage
 struct WsEnvelopeError
 {
   std::optional<uint32_t> typeId;
-  std::optional<nlohmann::json> id;
+  std::optional<uint64_t> id;
   std::string message;
 };
 
@@ -55,12 +55,12 @@ inline std::variant<WsMessage, WsEnvelopeError> parseWsEnvelope(const std::strin
   const auto id = json.find("id");
   if (id != json.end())
   {
-    if (!id->is_string() && !id->is_number())
+    if (!id->is_number_unsigned())
     {
-      error.message = "'id' must be a string or a number";
+      error.message = "'id' must be a non-negative integer";
       return error;
     }
-    error.id = *id;
+    error.id = id->get<uint64_t>();
   }
 
   const auto typeId = json.find("type_id");
@@ -103,7 +103,7 @@ inline std::string wsReply(const WsMessage& to, const std::string& dataJson)
   std::string out = "{\"type_id\":" + std::to_string(to.typeId);
   if (to.id)
   {
-    out += ",\"id\":" + to.id->dump();
+    out += ",\"id\":" + std::to_string(*to.id);
   }
   out += ",\"data\":" + dataJson + "}";
   return out;
@@ -111,7 +111,7 @@ inline std::string wsReply(const WsMessage& to, const std::string& dataJson)
 
 /// An error reply; type_id and id are included when they are known.
 inline std::string wsError(std::optional<uint32_t> typeId,
-                           const std::optional<nlohmann::json>& id,
+                           std::optional<uint64_t> id,
                            int code,
                            const std::string& message)
 {

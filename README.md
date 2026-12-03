@@ -1542,13 +1542,13 @@ model (`GetNote::kTypeId`, a static `type_id()`), not a member; `data` may leave
 it out (the envelope carries it), and when given it must match.
 
 ```text
-→ {"type_id": 2, "id": "17", "data": {"public_id": "550e8400-…"}}
-← {"type_id": 2, "id": "17", "data": {"id": 1, "text": "…", …}}
-← {"type_id": 2, "id": "17", "error": {"code": 404, "message": "no note with public id …"}}
+→ {"type_id": 2, "id": 17, "data": {"public_id": "550e8400-…"}}
+← {"type_id": 2, "id": 17, "data": {"id": 1, "text": "…", …}}
+← {"type_id": 2, "id": 17, "error": {"code": 404, "message": "no note with public id …"}}
 ```
 
-`id` is optional, a string or a number chosen by the client, and comes back
-unchanged, so a client can match replies to requests. It is envelope metadata,
+`id` is optional, a non-negative integer chosen by the client (anything else is
+a 400), and comes back unchanged, so a client can match replies to requests. It is envelope metadata,
 not part of the model (a reply's `data` may well have its own `id`, like `Note`).
 Malformed messages, unknown `type_id`s and data that does not validate get an
 error reply (400 / 404); a handler returns `WsResult<T>::makeError(message,
