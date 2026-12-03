@@ -25,7 +25,7 @@ service/
     Resources.hpp          # named resources: DeclaredResources, NamedResources, the spec/settings name check
     LogPreview.hpp         # boxpp_body_preview: bodies in log lines (UTF-8 kept, control bytes escaped)
     PostgresClient.hpp     # boxpp::PostgresClient + PostgresConnectionGuard (sqlpp11 pool; `postgres` settings)
-    RedisClient.hpp        # boxpp::RedisClient (cpp_redis) — behind BOXPP_WITH_REDIS
+    RedisClient.hpp        # boxpp::RedisClient — a redis-plus-plus connection pool per `redis` resource
   src/                     # Implementations for the classes above (macros are header-only)
   settings/*.yaml          # The settings contract (BaseSettings, HttpSettings, …, Settings)
   infra/images.json        # Pinned images: Terraform modules + tools/boxpp_db.py snapshots
@@ -51,7 +51,7 @@ docs/ServiceStructure.md   # Design overview of the boxpp service pattern (see d
 | Serialization | `service/include/boxpp/service/HttpRoutes.hpp` (`boxpp_serialize_model`, `boxpp_parse_body`) | JSON via nlohmann, protobuf via generated bindings |
 | DB access | `MysqlClient.*`, `PostgresClient.*` | sqlpp11 pools; RAII `MysqlConnectionGuard` / `PostgresConnectionGuard` |
 | Messaging | `RmqClient.*` | AMQP-CPP; caller drives the libevent loop |
-| Cache | `RedisClient.*` | Optional; excluded when `BOXPP_WITH_REDIS=OFF` |
+| Cache | `RedisClient.*` | redis-plus-plus pool (`getClient()` → `sw::redis::Redis&`) |
 | Settings contract | `service/settings/*.yaml` | Generated into the build tree as `settings/*.hpp` — do not hand-edit generated output |
 | Build wiring | `service/CMakeLists.txt`, `cmake/BoxppCodegen.cmake` | OBJECT libraries + codegen custom targets |
 

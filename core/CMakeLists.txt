@@ -54,15 +54,13 @@ if(DEFINED protobuf_PACKAGE_FOLDER_RELEASE)
     message(STATUS "[boxpp] Using Conan protoc: ${Protobuf_PROTOC_EXECUTABLE}")
 endif()
 
-# cpp_redis is provided out-of-band (built/installed by the Docker image), so it
-# is discovered rather than pulled via Conan. Discovered once, reused by both the
-# library and the test target.
-find_library(CPP_REDIS_LIB NAMES cpp_redis PATHS "$ENV{HOME}/.local/lib")
-find_path(CPP_REDIS_INCLUDE_DIR NAMES cpp_redis/cpp_redis PATHS "$ENV{HOME}/.local/include")
-if(CPP_REDIS_LIB AND CPP_REDIS_INCLUDE_DIR)
-    set(BOXPP_HAS_REDIS TRUE)
+# redis-plus-plus (Conan) for the redis/redis_plus_plus adapters. Its target is
+# redis++::redis++_static for a static build, redis++::redis++ for a shared one.
+find_package(redis++ CONFIG REQUIRED)
+if(TARGET redis++::redis++_static)
+    set(BOXPP_REDIS_TARGET redis++::redis++_static CACHE INTERNAL "redis-plus-plus target")
 else()
-    set(BOXPP_HAS_REDIS FALSE)
+    set(BOXPP_REDIS_TARGET redis++::redis++ CACHE INTERNAL "redis-plus-plus target")
 endif()
 
 # =============================================================================
@@ -92,8 +90,8 @@ endif()
 set(BOXPP_SOURCES
     ${JSON_ADAPTER_SOURCES}
     ${BOXPP_CLIENT_SOURCES}
-    src/adapters/redis/cpp_redis/redis_hash_reader.cpp
-    src/adapters/redis/cpp_redis/redis_hash_writer.cpp
+    src/adapters/redis/redis_plus_plus/redis_hash_reader.cpp
+    src/adapters/redis/redis_plus_plus/redis_hash_writer.cpp
     src/adapters/space_separated_string_reader.cpp
     src/validators/json_field_validator.cpp
     src/adapters/url_params_reader.cpp
@@ -148,15 +146,7 @@ if(BOXPP_BUILD_CURL_TRANSPORT)
     message(STATUS "[boxpp] Building CurlTransport and ServiceProcess")
 endif()
 
-# cpp_redis (optional — only needed for RedisHashReader)
-if(BOXPP_HAS_REDIS)
-    target_include_directories(boxpp_core PUBLIC ${CPP_REDIS_INCLUDE_DIR})
-    target_link_libraries(boxpp_core PUBLIC ${CPP_REDIS_LIB})
-    target_compile_definitions(boxpp_core PUBLIC BOXPP_HAS_CPP_REDIS)
-    message(STATUS "[boxpp] cpp_redis found — RedisHashReader enabled")
-else()
-    message(STATUS "[boxpp] cpp_redis not found — RedisHashReader will not link")
-endif()
+target_link_libraries(boxpp_core PUBLIC ${BOXPP_REDIS_TARGET})
 
 # =============================================================================
 # Tests
@@ -387,11 +377,6 @@ if(BOXPP_BUILD_TESTS)
     endif()
     if(BOXPP_TESTS_POSTGRES_INTEGRATION)
         target_link_libraries(boxpp_core_tests PRIVATE sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
-    endif()
-
-    if(BOXPP_HAS_REDIS)
-        target_include_directories(boxpp_core_tests PRIVATE ${CPP_REDIS_INCLUDE_DIR})
-        target_link_libraries(boxpp_core_tests PRIVATE ${CPP_REDIS_LIB})
     endif()
 
     # Propagate RapidJSON flag to test target (for conditional code in nlohmann adapters)

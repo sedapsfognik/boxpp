@@ -64,7 +64,7 @@ Core library:
 - Verify adapter-touching changes with **both** JSON adapters
   (`BOXPP_USE_RAPIDJSON_ADAPTER` off and on).
 - Adapter folders are named source first, then library: `adapters/json/nlohmann/`,
-  `adapters/json/rapidjson/`, `adapters/redis/cpp_redis/`, `adapters/mysql/sqlpp/`,
+  `adapters/json/rapidjson/`, `adapters/redis/redis_plus_plus/`, `adapters/mysql/sqlpp/`,
   `adapters/postgres/sqlpp/`. SQL adapter changes are verified against **both**
   databases (the `*_integration` tests run against real MySQL and PostgreSQL in
   the demo Dockerfile's tester stage).
@@ -88,8 +88,6 @@ Service runtime:
   generated from it at build time (`boxpp_generate_sql_tables`). Never
   hand-write sqlpp11 tables or `CREATE TABLE` in C++, never edit an applied
   migration, and never use another service's tables.
-- Keep all Redis code behind `#ifdef BOXPP_WITH_REDIS`; the OFF build must
-  compile.
 - Treat `service/settings/*.yaml` as a versioned contract; renaming, removing, or
   retyping a field is a breaking change for every service's settings JSON.
 - Use only `BOXPP_GET` / `BOXPP_POST` / `BOXPP_GET_WITH_PATH` in HTTP endpoint

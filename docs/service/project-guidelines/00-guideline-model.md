@@ -16,7 +16,7 @@ These docs cover:
 - the settings model and the coupling to boxpp code generation
   (`service/settings/`, `cmake/BoxppCodegen.cmake`);
 - request routing, validation, authorization, and JSON/protobuf serialization;
-- build system (CMake + Conan), targets, and the `BOXPP_WITH_REDIS` option;
+- build system (CMake + Conan) and targets;
 - failure handling, logging, and observability hooks;
 - testing and verification expectations;
 - code conventions and review patterns for changing a foundation library safely.

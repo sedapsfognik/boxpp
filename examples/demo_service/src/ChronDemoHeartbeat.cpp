@@ -18,19 +18,14 @@
 BOXPP_CHRON(DemoService)
 // clang-format on
 {
-#ifdef BOXPP_WITH_REDIS
-  auto& redis = cacheRedis().getClient();
-  auto count  = redis.incr("demo:heartbeats");
-  redis.sync_commit();
-  const auto reply = count.get();
-  if (!reply.is_integer())
+  try
   {
-    return boxpp::ChronResult::error("redis 'cache' INCR demo:heartbeats failed: " +
-                                     (reply.is_error() ? reply.error() : std::string("unexpected reply")));
+    const long long count = cacheRedis().getClient().incr("demo:heartbeats");
+    spdlog::info("[demo] heartbeat #{} — service '{}' is alive", count, getServiceName());
   }
-  spdlog::info("[demo] heartbeat #{} — service '{}' is alive", reply.as_integer(), getServiceName());
-#else
-  spdlog::info("[demo] heartbeat — service '{}' is alive", getServiceName());
-#endif
+  catch (const sw::redis::Error& e)
+  {
+    return boxpp::ChronResult::error(std::string("redis 'cache' INCR demo:heartbeats failed: ") + e.what());
+  }
   return boxpp::ChronResult::ok();
 }

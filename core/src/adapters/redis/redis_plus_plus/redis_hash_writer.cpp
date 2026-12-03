@@ -1,4 +1,4 @@
-#include <boxpp/adapters/redis/cpp_redis/redis_hash_writer.hpp>
+#include <boxpp/adapters/redis/redis_plus_plus/redis_hash_writer.hpp>
 
 #include <string>
 #include <vector>
@@ -6,8 +6,8 @@
 namespace boxpp
 {
 
-RedisHashWriter::RedisHashWriter(cpp_redis::client& client, std::string key) noexcept
-  : client_(client), key_(std::move(key))
+RedisHashWriter::RedisHashWriter(sw::redis::Redis& redis, std::string key) noexcept
+  : redis_(redis), key_(std::move(key))
 {
 }
 
@@ -21,18 +21,7 @@ std::optional<int64_t> RedisHashWriter::commit()
   if (fields_.empty())
     return std::nullopt;
 
-  std::vector<std::pair<std::string, std::string>> pairs(fields_.begin(), fields_.end());
-
-  try
-  {
-    client_.hmset(key_, std::move(pairs));
-    client_.sync_commit();
-  }
-  catch (...)
-  {
-    // Connection errors are swallowed — no row-ID to return regardless.
-  }
-
+  redis_.hset(key_, fields_.begin(), fields_.end());
   return std::nullopt;
 }
 
@@ -98,9 +87,7 @@ std::optional<std::string> RedisHashWriter::setUInt64Field(std::string_view fiel
 
 std::optional<std::string> RedisHashWriter::setStringField(std::string_view fieldName, const std::string& value)
 {
-  // cpp_redis HMSET hangs when a value is an empty bulk string (malformed RESP).
-  // Store a single SOH sentinel ('\x01') to represent the empty string.
-  fields_[std::string(fieldName)] = value.empty() ? "\x01" : value;
+  fields_[std::string(fieldName)] = value;
   return std::nullopt;
 }
 

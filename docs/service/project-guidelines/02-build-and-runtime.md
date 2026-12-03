@@ -43,11 +43,7 @@ Declared in the root `conanfile.txt` (`CMakeDeps` + `CMakeToolchain` +
 | `nlohmann_json` | JSON reader/writer |
 | `boost` | Beast, used by the WebSocket server |
 | `rapidjson`, `gtest` | boxpp core's alternate JSON adapter and test suite |
-
-Redis is **not** a Conan dependency. When `BOXPP_WITH_REDIS=ON`, CMake
-`find_path`/`find_library` locate `cpp_redis` from `$HOME/.local`, `/usr/local`,
-or `/opt/homebrew`. It (and its `tacopie` dependency) must be installed
-separately; the demo Dockerfile builds it from source.
+| `redis-plus-plus` | Redis client (on `hiredis`): `RedisClient`, the `redis/redis_plus_plus` adapters |
 
 ## CMake Targets
 
@@ -63,7 +59,7 @@ Key wiring facts:
 
 - `boxpp_service` `PUBLIC`-links `boxpp::core`, Pistache, spdlog, nlohmann_json,
   sqlpp11, libmysqlclient, libpq, date, curl, amqpcpp, libevent, OpenSSL, protobuf,
-  Boost headers, plus `boxpp_service_settings`.
+  Boost headers, redis-plus-plus, plus `boxpp_service_settings`.
 - `service/include/` is exported as a `PUBLIC` include directory, so consumers
   include the headers as `<boxpp/service/BaseService.hpp>`,
   `<boxpp/service/HttpRoutes.hpp>`, etc.
@@ -71,22 +67,12 @@ Key wiring facts:
   and `<settings/BaseSettings.hpp>`; `boxpp_service_settings` exports the matching
   include directories from the build tree.
 
-## The Redis Option
+## Redis
 
-```cmake
-option(BOXPP_WITH_REDIS "Build the boxpp service runtime with Redis support (cpp_redis + tacopie)" ON)
-```
-
-- Default is **ON**.
-- When ON: compiles `RedisClient.cpp`, defines `BOXPP_WITH_REDIS`, links
-  `cpp_redis`.
-- When OFF: `RedisClient.cpp` is filtered out of the sources and the macro is not
-  defined, so `#ifdef BOXPP_WITH_REDIS` blocks in `BaseService.hpp` (the
-  `redis_` member and `getRedis()` accessors) vanish.
-- Consumers can force it off (e.g. `set(BOXPP_WITH_REDIS OFF CACHE BOOL "" FORCE)`
-  before `add_subdirectory(boxpp)`). Any
-  `#include <boxpp/service/RedisClient.hpp>` or `getRedis()` call in library code
-  MUST stay inside `#ifdef BOXPP_WITH_REDIS` so the OFF build keeps compiling.
+Redis is an ordinary dependency, like every other client library: Conan's
+`redis-plus-plus`. There is no build option and no `#ifdef` for it.
+`RedisClient` wraps a redis-plus-plus connection pool (`sw::redis::Redis`,
+thread-safe), one per `resources.redis` name.
 
 ## Runtime Shape (as driven by a consumer)
 

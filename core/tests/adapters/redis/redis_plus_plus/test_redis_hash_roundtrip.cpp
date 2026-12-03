@@ -1,12 +1,13 @@
-/// Integration tests: RedisHashWriter → Redis → RedisHashReader
+/// Integration tests: RedisHashWriter → Redis → RedisHashReader (redis-plus-plus)
 ///
-/// Requires a Redis server at localhost:6379.
+/// Requires a Redis server at localhost:6379 (the Docker tester stage runs one).
 /// Each test writes its data under a unique key and deletes it on teardown.
 
-#include <boxpp/adapters/redis/cpp_redis/redis_hash_reader.hpp>
-#include <boxpp/adapters/redis/cpp_redis/redis_hash_writer.hpp>
+#include <boxpp/adapters/redis/redis_plus_plus/redis_hash_reader.hpp>
+#include <boxpp/adapters/redis/redis_plus_plus/redis_hash_writer.hpp>
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <optional>
@@ -15,35 +16,24 @@
 using namespace boxpp;
 
 // =============================================================================
-// Test fixture — shared connected client, per-test key cleanup
+// Test fixture — one connection pool for the suite, per-test key cleanup
 // =============================================================================
 
 class RedisRoundtrip : public ::testing::Test {
 protected:
-  // One connection for the whole suite. Connecting and disconnecting per test
-  // made the socket fd get reused while tacopie's process-wide io_service still
-  // tracked the previous socket, which intermittently left a reply unread and
-  // sync_commit() waiting forever.
-  static inline std::unique_ptr<cpp_redis::client> shared_;
+  static inline std::unique_ptr<sw::redis::Redis> shared_;
 
   static void SetUpTestSuite() {
-    shared_ = std::make_unique<cpp_redis::client>();
-    shared_->connect("127.0.0.1", 6379,
-                     [](const std::string &host, std::size_t port,
-                        cpp_redis::connect_state status) {
-                       if (status == cpp_redis::connect_state::dropped)
-                         ADD_FAILURE() << "Redis connection dropped (" << host
-                                       << ":" << port << ")";
-                     });
+    sw::redis::ConnectionOptions options;
+    options.host = "127.0.0.1";
+    options.port = 6379;
+    options.connect_timeout = std::chrono::seconds(2);
+    shared_ = std::make_unique<sw::redis::Redis>(options);
   }
 
-  static void TearDownTestSuite() {
-    if (shared_ && shared_->is_connected())
-      shared_->disconnect(true);
-    shared_.reset();
-  }
+  static void TearDownTestSuite() { shared_.reset(); }
 
-  cpp_redis::client &client = *shared_;
+  sw::redis::Redis &redis = *shared_;
   std::string key;
 
   void SetUp() override {
@@ -51,22 +41,16 @@ protected:
     key = "boxpp_test:" +
           std::string(
               ::testing::UnitTest::GetInstance()->current_test_info()->name());
-
-    // Clean up any leftover key from a previous run.
-    client.del({key});
-    client.sync_commit();
+    redis.del(key); // a leftover from a previous run
   }
 
-  void TearDown() override {
-    client.del({key});
-    client.sync_commit();
-  }
+  void TearDown() override { redis.del(key); }
 
   /// Convenience: create a writer pre-aimed at this test's key.
-  RedisHashWriter writer() { return RedisHashWriter(client, key); }
+  RedisHashWriter writer() { return RedisHashWriter(redis, key); }
 
   /// Convenience: create a reader that performs HGETALL on this test's key.
-  RedisHashReader reader() { return RedisHashReader(client, key); }
+  RedisHashReader reader() { return RedisHashReader(redis, key); }
 };
 
 // =============================================================================
@@ -138,6 +122,24 @@ TEST_F(RedisRoundtrip, StringEmpty) {
   EXPECT_FALSE(r.getStringField("name", val).has_value());
   ASSERT_TRUE(val.has_value());
   EXPECT_EQ(*val, "");
+}
+
+TEST_F(RedisRoundtrip, StringEmptyIsStoredAsIs) {
+  auto w = writer();
+  w.setStringField("name", "");
+  w.commit();
+  auto stored = redis.hget(key, "name");
+  ASSERT_TRUE(stored);
+  EXPECT_EQ(*stored, "");
+}
+
+TEST_F(RedisRoundtrip, LegacyEmptyStringSentinelReadsAsEmpty) {
+  // what the cpp_redis-based writer stored for ""
+  redis.hset(key, "name", "\x01");
+  auto r = reader();
+  std::optional<std::string> val;
+  EXPECT_FALSE(r.getStringField("name", val).has_value());
+  EXPECT_EQ(val, std::optional<std::string>(""));
 }
 
 // =============================================================================
@@ -252,4 +254,22 @@ TEST_F(RedisRoundtrip, MimeType) {
 
   auto r = reader();
   EXPECT_EQ(r.getMimeType(), "application/x-redis-hash");
+}
+
+// =============================================================================
+// Unreachable server — the reader reports an error instead of throwing
+// =============================================================================
+
+TEST(RedisHashReaderUnreachable, ReportsTheErrorOnEveryRead) {
+  sw::redis::ConnectionOptions options;
+  options.host = "127.0.0.1";
+  options.port = 1; // nothing listens there
+  options.connect_timeout = std::chrono::milliseconds(200);
+  sw::redis::Redis redis(options);
+
+  RedisHashReader r(redis, "boxpp_test:unreachable");
+  std::optional<int64_t> val;
+  auto err = r.getInt64Field("v", val);
+  ASSERT_TRUE(err.has_value());
+  EXPECT_NE(err->find("HGETALL boxpp_test:unreachable failed"), std::string::npos) << *err;
 }

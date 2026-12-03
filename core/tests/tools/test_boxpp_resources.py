@@ -124,7 +124,8 @@ class TestGeneratedService(unittest.TestCase):
         self.assertIn('boxpp::RmqClient& partnersRmq() const { return getRmq("partners"); }', header)
         self.assertIn('::HttpServiceBase& adminHttp() const { return getHttpServer("admin"); }', header)
         self.assertIn('boxpp::TgBotClient& supportTgBot() const { return getTgBot("support"); }', header)
-        self.assertIn("#ifdef BOXPP_WITH_REDIS", header)
+        self.assertIn('boxpp::RedisClient& cacheRedis() const { return getRedis("cache"); }', header)
+        self.assertNotIn("#ifdef", header)
 
     def test_route_setup_only_for_declared_kinds(self):
         header = gen.generate_header(_spec({"http": ["main"]}, **{"http/get/health": _HEALTH}))

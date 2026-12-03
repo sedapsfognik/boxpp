@@ -17,17 +17,15 @@ Run the diff against this list, high-risk items first:
 4. **Codegen coupling intact.** Did a settings/model change regenerate correctly? No
    hand-edited `generated/` files. `boxpp_service_settings` still free of a
    dependency on `boxpp_service`.
-5. **Redis toggle.** Redis-touching code stays inside `#ifdef
-   BOXPP_WITH_REDIS`; the OFF build still compiles.
-6. **Failure honesty.** No startup path that logs an error but returns success; no
+5. **Failure honesty.** No startup path that logs an error but returns success; no
    client accessor used without its settings block present; no swallowed exceptions.
-7. **Secrets.** No keys/passwords/full payloads in code, logs, or docs. Startup
+6. **Secrets.** No keys/passwords/full payloads in code, logs, or docs. Startup
    logging stays non-secret.
-8. **Routing invariants.** Auth → validate → time → handle → send order preserved;
+7. **Routing invariants.** Auth → validate → time → handle → send order preserved;
    `BOXPP_GET`/`BOXPP_POST` remain the only public entrypoints; no data members added
    to route helpers.
-9. **Formatting.** `clang-format` clean; `generated/` never formatted.
-10. **Docs actualized.** Durable changes update the matching guideline (and
+8. **Formatting.** `clang-format` clean; `generated/` never formatted.
+9. **Docs actualized.** Durable changes update the matching guideline (and
     `docs/ServiceStructure.md` where it overlaps).
 
 ## Actualization Matrix

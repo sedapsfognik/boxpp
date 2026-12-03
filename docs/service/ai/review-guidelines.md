@@ -37,7 +37,6 @@ Core/codegen reviews use `docs/core/ai/review-guidelines.md`. Load the deeper
   (every declared resource is required).
 - Docs/PR claim `start()` blocks/serves/waits-for-signals per `docs/ServiceStructure.md`,
   contradicting `service/src/BaseService.cpp`.
-- Redis code added outside `#ifdef BOXPP_WITH_REDIS`; OFF build breaks.
 - Settings field renamed/removed without treating it as a breaking change for every consumer.
 - Hand-edited generated files or committed `generated/`.
 - Internal route macros used directly, or data members added to route helpers, or

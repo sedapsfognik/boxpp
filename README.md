@@ -117,9 +117,8 @@ cmake --build build
 
 Useful options: `BOXPP_BUILD_SERVICE` (default `ON`), `BOXPP_BUILD_EXAMPLES`
 (default `ON` when boxpp is the top-level project), `BOXPP_BUILD_TESTS`,
-`BOXPP_USE_RAPIDJSON_ADAPTER`, `BOXPP_BUILD_CURL_TRANSPORT`, and
-`BOXPP_WITH_REDIS` (default `ON`; `cpp_redis` is not a Conan package and must be
-installed separately, otherwise configure with `-DBOXPP_WITH_REDIS=OFF`).
+`BOXPP_USE_RAPIDJSON_ADAPTER` and `BOXPP_BUILD_CURL_TRANSPORT`. Every dependency,
+Redis's `redis-plus-plus` included, comes from Conan.
 
 The demo service can also be built and run in Docker from the repository root:
 
@@ -989,9 +988,8 @@ output). A validator's `create(reader)` pulls typed fields out of any reader, an
 is enforced no matter where the bytes come from or go to (JSON, Protobuf, HTTP
 headers, form data, URL params, SQL rows, Redis hashes, a bot message).
 
-Adapters that depend on optional third-party libraries (`cpp_redis`, `sqlpp11`,
-`pistache`, protobuf) are only linked when those libraries are available at build
-time.
+Adapters that depend on optional third-party libraries (`sqlpp11`, `pistache`,
+protobuf) are only linked when those libraries are available at build time.
 
 | Direction | Adapter | Source / Sink |
 | --- | --- | --- |
@@ -1100,12 +1098,11 @@ the `HGETALL` fails, every read returns a clear error — the constructor never
 throws.
 
 ```cpp
-#include <boxpp/adapters/redis/cpp_redis/redis_hash_reader.hpp>
+#include <boxpp/adapters/redis/redis_plus_plus/redis_hash_reader.hpp>
 
-cpp_redis::client client;
-client.connect(host, port);
+sw::redis::Redis& redis = cacheRedis().getClient(); // a service's `cache` Redis (redis-plus-plus)
 
-boxpp::RedisHashReader reader(client, "user:123");
+boxpp::RedisHashReader reader(redis, "user:123");
 auto [user, err] = UserProfileValidator::create(reader);
 ```
 
@@ -1207,17 +1204,16 @@ MyModelValidator::write(model, writer);
 
 #### RedisHashWriter
 
-Persists a model **as a Redis hash** via `HMSET` on `commit()`. Scalars are
+Persists a model **as a Redis hash** via `HSET` on `commit()`. Scalars are
 serialized to their string representation; nested objects/arrays are not supported
 by flat hashes.
 
 ```cpp
-#include <boxpp/adapters/redis/cpp_redis/redis_hash_writer.hpp>
+#include <boxpp/adapters/redis/redis_plus_plus/redis_hash_writer.hpp>
 
-cpp_redis::client client;
-client.connect(host, port);
+sw::redis::Redis& redis = cacheRedis().getClient();
 
-boxpp::RedisHashWriter writer(client, "user:123");
+boxpp::RedisHashWriter writer(redis, "user:123");
 UserProfileValidator::write(user, writer);
 writer.commit();
 ```

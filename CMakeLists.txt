@@ -14,8 +14,7 @@
 #   add_subdirectory(protocol)                     # calls boxpp_generate_protocol()
 #   target_link_libraries(my_service PRIVATE MyService_generated_code boxpp::service)
 #
-# Dependencies come from Conan (see conanfile.txt); cpp_redis is optional and
-# discovered on the system (BOXPP_WITH_REDIS).
+# Dependencies come from Conan (see conanfile.txt).
 # =============================================================================
 
 cmake_minimum_required(VERSION 3.15)

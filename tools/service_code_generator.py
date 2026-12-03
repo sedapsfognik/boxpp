@@ -1050,10 +1050,7 @@ def _resource_accessors(resources: Dict[str, List[str]], service_name: str) -> s
                 raise ValueError(f"{service_name}: resources {seen[acc]} and {kind} '{name}' both make the "
                                  f"accessor {acc}() — rename one")
             seen[acc] = f"{kind} '{name}'"
-            line = f'  {cpp_type}& {acc}() const {{ return {getter}("{name}"); }}'
-            if kind == "redis":
-                line = f"#ifdef BOXPP_WITH_REDIS\n{line}\n#endif"
-            lines.append(line)
+            lines.append(f'  {cpp_type}& {acc}() const {{ return {getter}("{name}"); }}')
     return "\n".join(lines) + ("\n" if lines else "")
 
 

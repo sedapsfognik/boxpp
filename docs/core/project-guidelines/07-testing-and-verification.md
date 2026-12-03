@@ -13,7 +13,7 @@ Test coverage areas (directory = area): `core/tests/adapters/*` (nlohmann, rapid
 protobuf, pistache header/form-data, url params, mysql, postgres, detail), `core/tests/validators/*`
 (per-field, object, integration, memory safety), `core/tests/enum/*`, `core/tests/model/*`.
 
-The Redis round-trip tests (`core/tests/adapters/redis/cpp_redis/`) require a Redis server
+The Redis round-trip tests (`core/tests/adapters/redis/redis_plus_plus/`) require a Redis server
 at `localhost:6379`; the demo Dockerfile's `tester` stage starts one before running
 `boxpp_core_tests`.
 

@@ -2,7 +2,7 @@
 
 #include <boxpp/adapters/data_writer.hpp>
 
-#include <cpp_redis/cpp_redis>
+#include <sw/redis++/redis++.h>
 
 #include <string>
 #include <unordered_map>
@@ -11,7 +11,7 @@ namespace boxpp
 {
 
 /// IDataWriter that accumulates field-value pairs and writes them to a Redis
-/// hash via HMSET on commit().
+/// hash via HSET on commit().
 ///
 /// All scalar types are serialised to their string representation:
 ///   - integers  : std::to_string()
@@ -21,29 +21,27 @@ namespace boxpp
 ///
 /// Nested objects and arrays are not supported by flat Redis hashes.
 ///
-/// commit() fires HMSET synchronously and returns std::nullopt regardless of
-/// success or failure (Redis has no auto-increment ID concept).  The constructor
-/// and all set methods never throw.
+/// commit() fires HSET synchronously and returns std::nullopt (Redis has no
+/// auto-increment ID concept); a Redis error is thrown as sw::redis::Error. The
+/// constructor and all set methods never throw.
 ///
 /// Usage:
-///   cpp_redis::client client;
-///   client.connect(host, port);
-///   boxpp::RedisHashWriter writer(client, "player:123");
+///   sw::redis::Redis& redis = cacheRedis().getClient();   // or any sw::redis::Redis
+///   boxpp::RedisHashWriter writer(redis, "player:123");
 ///   writer.setInt64Field("player_id", 42);
 ///   writer.setF64Field("percent", 0.75);
-///   writer.commit(); // HMSET player:123 player_id 42 percent 0.75
+///   writer.commit(); // HSET player:123 player_id 42 percent 0.75
 class RedisHashWriter : public IDataWriter
 {
 public:
-  /// @p client must already be connected; key is the Redis hash key.
-  RedisHashWriter(cpp_redis::client& client, std::string key) noexcept;
+  /// @p redis is the connection pool; @p key is the Redis hash key.
+  RedisHashWriter(sw::redis::Redis& redis, std::string key) noexcept;
 
   std::string_view getMimeType() const override;
 
-  /// Writes all accumulated fields to Redis via HMSET (synchronous).
-  /// Returns std::nullopt always — Redis HMSET carries no row-ID.
-  /// On connection failure the error is silently swallowed; check the
-  /// Redis client's own error callbacks if needed.
+  /// Writes all accumulated fields to Redis via HSET (synchronous).
+  /// Returns std::nullopt always — Redis HSET carries no row-ID.
+  /// Throws sw::redis::Error when Redis rejects the write or is unreachable.
   std::optional<int64_t> commit() override;
 
   std::optional<std::string> setInt8Field(std::string_view fieldName, int8_t value) override;
@@ -64,7 +62,7 @@ public:
   std::optional<std::string> setRawJsonField(std::string_view fieldName, const std::string& jsonStr) override;
 
 private:
-  cpp_redis::client& client_;
+  sw::redis::Redis& redis_;
   std::string key_;
   std::unordered_map<std::string, std::string> fields_;
 };

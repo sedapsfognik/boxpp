@@ -2,7 +2,7 @@
 
 #include <boxpp/adapters/data_reader.hpp>
 
-#include <cpp_redis/cpp_redis>
+#include <sw/redis++/redis++.h>
 
 #include <string>
 #include <unordered_map>
@@ -22,16 +22,15 @@ namespace boxpp
 /// call returns that error string.  The constructor itself never throws.
 ///
 /// Usage:
-///   cpp_redis::client client;
-///   client.connect(host, port);
-///   boxpp::RedisHashReader reader(client, "player:123");
+///   sw::redis::Redis& redis = cacheRedis().getClient();   // or any sw::redis::Redis
+///   boxpp::RedisHashReader reader(redis, "player:123");
 ///   auto [model, err] = SomeValidator::create(reader);
 class RedisHashReader : public IDataReader
 {
 public:
-  /// Performs HGETALL synchronously on @p key using @p client.
+  /// Performs HGETALL synchronously on @p key using @p redis.
   /// Never throws; on failure every field-read method returns an error string.
-  RedisHashReader(cpp_redis::client& client, std::string key) noexcept;
+  RedisHashReader(sw::redis::Redis& redis, std::string key) noexcept;
 
   std::string_view getMimeType() const override;
 

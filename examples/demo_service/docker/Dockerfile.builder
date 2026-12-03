@@ -2,7 +2,7 @@
 # Demo Service - Multi-stage Dockerfile (Ubuntu)
 # =============================================================================
 # Generic Ubuntu build — no OS-specific build features. All C++ dependencies
-# come from Conan; cpp_redis is built from source (not in Conan Center).
+# come from Conan.
 #
 # Build from the boxpp repository root:
 #   docker build -f examples/demo_service/docker/Dockerfile.builder -t demo-service .
@@ -54,29 +54,6 @@ RUN for attempt in 1 2 3; do \
             -s compiler.cppstd=20 && exit 0; \
         echo "conan install failed (attempt $attempt), retrying"; sleep 15; \
     done; exit 1
-
-# -----------------------------------------------------------------------------
-# Build cpp_redis from source (not in Conan Center)
-# -----------------------------------------------------------------------------
-
-# Work around cpp_redis CMake bug: install(EXPORT ...) includes tacopie not in export set
-RUN git clone --depth=1 https://github.com/cpp-redis/cpp_redis.git /app/build/cpp_redis && \
-    cd /app/build/cpp_redis && \
-    git submodule update --init --recursive && \
-    sed -i '/install(EXPORT/s/^/# /' CMakeLists.txt && \
-    mkdir build && cd build && \
-    cmake .. \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr/local \
-        -DBUILD_EXAMPLES=OFF \
-        -DBUILD_TESTS=OFF \
-        -DCMAKE_PREFIX_PATH="/app/build/cpp_redis/tacopie" \
-        -DCMAKE_INCLUDE_PATH="/app/build/cpp_redis/tacopie/includes" \
-        -DCMAKE_CXX_FLAGS="-I/app/build/cpp_redis/tacopie/includes" && \
-    make -j$(nproc) && \
-    make install && \
-    ldconfig && \
-    rm -rf /app/build/cpp_redis
 
 # pyparsing: sqlpp11's ddl2cpp, which generates the service's table classes from
 # db/<resource>/schema.sql. Its own layer, after the dependencies, so their cache stays valid.
@@ -164,10 +141,6 @@ COPY --from=tester /app/build/examples/demo_service/demo_service /app/demo_servi
 
 # Pistache (shared lib)
 COPY --from=tester /root/.conan2/p/b/pista*/p/lib/libpistache*.so* /usr/local/lib/
-
-# cpp_redis
-COPY --from=tester /usr/local/lib/libcpp_redis* /usr/local/lib/
-COPY --from=tester /usr/local/lib/libtacopie* /usr/local/lib/
 
 RUN ldconfig
 

@@ -1,11 +1,13 @@
 #pragma once
 
 #include <amqpcpp.h>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <queue>
 #include <string>
+#include <thread>
 
 #include <amqpcpp/libevent.h>
 #include <event2/event.h>
@@ -17,8 +19,11 @@ namespace boxpp
 /**
  * @brief RabbitMQ client wrapper using AMQP-CPP
  *
- * Manages RabbitMQ connections using the AMQP-CPP library.
- * Provides thread-safe access to RabbitMQ operations.
+ * One per `resources.rabbitmq` name. Lifecycle, like WsServer and TgBotClient:
+ * connect(), declare/consume (BaseService registers the routes), start() — the
+ * client runs its event loop on its own thread from then on, delivering
+ * messages to the consumers and sending publishes and acks — and stop() /
+ * disconnect() / the destructor, which stop the loop and join the thread.
  */
 class RmqClient
 {
@@ -123,17 +128,27 @@ public:
   bool nack(uint64_t deliveryTag, bool requeue = true);
 
   /**
-   * @brief Run the event loop (blocking)
-   * Should be called in a separate thread
+   * @brief Start the event loop on the client's own thread (non-blocking)
+   *
+   * Call after connect() and after the consumers are set up. No-op when the
+   * loop already runs.
+   * @return false when the client is not connected
    */
-  void runEventLoop();
+  bool start();
 
   /**
-   * @brief Stop the event loop
+   * @brief Stop the event loop and join its thread (idempotent)
+   *
+   * disconnect() and the destructor call it.
    */
-  void stopEventLoop();
+  void stop();
+
+  bool isRunning() const;
 
 private:
+  // The event loop, run by loopThread_ until stop().
+  void eventLoop();
+
   RmqSettings::CPtr settings_;
 
   struct event_base* eventBase_;
@@ -142,7 +157,8 @@ private:
   std::unique_ptr<AMQP::TcpChannel> channel_;
 
   bool connected_;
-  bool running_;
+  std::atomic<bool> running_;
+  std::thread loopThread_;
   std::mutex mutex_;
 };
 

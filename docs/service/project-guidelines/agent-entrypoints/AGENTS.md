@@ -35,8 +35,6 @@ Project rules:
   generated from it at build time (`boxpp_generate_sql_tables`). Never
   hand-write sqlpp11 tables or `CREATE TABLE` in C++, never edit an applied
   migration, and never use another service's tables.
-- Keep all Redis code behind `#ifdef BOXPP_WITH_REDIS`; the OFF build must
-  compile.
 - Treat `service/settings/*.yaml` as a versioned contract; breaking changes affect
   every consumer's settings JSON.
 - Use only `BOXPP_GET` / `BOXPP_POST` / `BOXPP_GET_WITH_PATH` in endpoint files; keep

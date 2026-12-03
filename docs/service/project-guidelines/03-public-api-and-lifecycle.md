@@ -63,7 +63,7 @@ By name, on `BaseService` (an unknown name throws `std::logic_error` naming the 
 HttpServiceBase& getHttpServer(std::string_view name) const;  HttpSettings::CPtr  getHttpSettings(name) const;
 MysqlClient&     getMysql(std::string_view name) const;       DbSettings::CPtr    getMysqlSettings(name) const;
 PostgresClient&  getPostgres(std::string_view name) const;    DbSettings::CPtr    getPostgresSettings(name) const;
-RedisClient&     getRedis(std::string_view name) const;       // #ifdef BOXPP_WITH_REDIS
+RedisClient&     getRedis(std::string_view name) const;       RedisSettings::CPtr getRedisSettings(name) const;
 RmqClient&       getRmq(std::string_view name) const;         RmqSettings::CPtr   getRmqSettings(name) const;
 WsServer&        getWsServer(std::string_view name) const;    WsSettings::CPtr    getWsSettings(name) const;
 TgBotClient&     getTgBot(std::string_view name) const;       TgBotSettings::CPtr getTgBotSettings(name) const;
@@ -94,8 +94,8 @@ virtual void onShutdown() = 0;
    problem and returns `false`.
 3. Logs each resource by name. Passwords and tokens are left out.
 4. Connects every MySQL, PostgreSQL and Redis resource. The first failure returns `false`.
-5. RabbitMQ: connects every connection, calls `setupRmqRoutes()` once, then starts one
-   event-loop thread per connection.
+5. RabbitMQ: connects every connection, calls `setupRmqRoutes()` once, then calls
+   `start()` on each; every connection runs its event loop on its own thread.
 6. WebSocket: creates every server, calls `setupWsRoutes()`, then starts every server.
 7. Telegram: creates every bot, calls `setupTgBotRoutes()`, then starts every bot. A
    failed `getMe` returns `false`.
@@ -111,15 +111,16 @@ Idempotent. It runs these steps in order:
 
 1. `onShutdown()`
 2. stops the bots
-3. stops every RMQ event loop, joins the threads, and disconnects
+3. disconnects every RMQ connection (which stops and joins its event loop first)
 4. stops the WS servers
 5. stops the HTTP servers
 6. stops the chron scheduler
 7. disconnects Redis, MySQL and PostgreSQL
 8. `lifecycle_.cleanup()`
 
-If `start()` fails after some RabbitMQ loops are already running, the destructor stops
-and joins them.
+Every resource owns its threads and stops them in its own destructor
+(`RmqClient`, `WsServer`, `TgBotClient`, `ChronScheduler`), so a `start()` that fails
+half-way needs no cleanup in `BaseService`.
 
 ## `boxpp::ServiceLifecycle`
 
@@ -178,8 +179,8 @@ const std::shared_ptr<T> &getModel() const; const std::optional<std::string> &ge
 | --- | --- | --- | --- |
 | `MysqlClient` + `MysqlConnectionGuard` | `MysqlClient.hpp` | `connect()` eagerly builds a fixed pool of `pool_size` sqlpp11 connections | `acquireConnection()` blocks when the pool is exhausted; guard releases on scope exit; `auto_reconnect=false` by design |
 | `PostgresClient` + `PostgresConnectionGuard` | `PostgresClient.hpp` | Same pool model as `MysqlClient`; one per `postgres` settings entry (a `DbSettings`) | `getPostgres(name)` / the generated `<name>Postgres()` |
-| `RmqClient` | `RmqClient.hpp` | `connect()` builds the AMQP address + channel; the caller drives `runEventLoop()` on its own thread | non-copyable; declare/consume/publish/ack/nack API; TLS/heartbeat from settings |
-| `RedisClient` | `RedisClient.hpp` | `connect()` connects, optional AUTH, `SELECT db`, `PING` sanity check | only when `BOXPP_WITH_REDIS`; exposes raw `cpp_redis::client&` |
+| `RmqClient` | `RmqClient.hpp` | `connect()` builds the AMQP address + channel; `start()` runs the event loop on the client's own thread; `stop()` / `disconnect()` / the destructor stop and join it | non-copyable; declare/consume/publish/ack/nack API; TLS/heartbeat from settings |
+| `RedisClient` | `RedisClient.hpp` | `connect()` creates a redis-plus-plus pool of `pool_size` connections (password, `db`) and checks it with `PING` | `getClient()` → `sw::redis::Redis&`, thread-safe; `getRedis(name)` / the generated `<name>Redis()` |
 | `Logger` | `Logger.hpp` | Constructed in `BaseService`; registers itself as spdlog default | log through `spdlog::info/warn/error`, not the instance |
 | `CrashHandler` | `CrashHandler.hpp` | Static; minimal signal-based dumps (no Breakpad/Crashpad) | `initialize(dumpPath)` / `shutdown()` |
 

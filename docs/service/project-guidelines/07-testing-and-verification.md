@@ -22,7 +22,6 @@ Pick verification from the blast radius of the change:
 | Public API signature / lifecycle | Build **at least one consumer** (e.g. `examples/demo_service`) against the change; confirm it still compiles and links |
 | Routing macro change | Compile a consumer's endpoint TUs; a macro regression only surfaces at instantiation, not in the service runtime alone |
 | Settings YAML change | Regenerate (`boxpp_service_settings_codegen`), rebuild a consumer, and update every consumer's settings JSON if the change is breaking |
-| Redis-guarded code | Build **both** `BOXPP_WITH_REDIS=ON` and `OFF` — the OFF build must still compile |
 
 Because this is a foundation library, "compiles in isolation" is necessary but not
 sufficient: the macros and templates are only fully instantiated inside a consumer.

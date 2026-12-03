@@ -1,12 +1,15 @@
 #include <boxpp/service/RedisClient.hpp>
 
+#include <chrono>
+#include <stdexcept>
+
 #include <spdlog/spdlog.h>
 
 namespace boxpp
 {
 
 RedisClient::RedisClient(RedisSettings::CPtr settings)
-  : host_(settings->host()), port_(settings->port()), password_(settings->password()), db_(settings->db()), poolSize_(settings->pool_size())
+  : settings_(std::move(settings))
 {
 }
 
@@ -17,81 +20,69 @@ RedisClient::~RedisClient()
 
 bool RedisClient::connect()
 {
+  sw::redis::ConnectionOptions connection;
+  connection.host            = settings_->host();
+  connection.port            = settings_->port();
+  connection.db              = settings_->db();
+  connection.connect_timeout = std::chrono::seconds(5);
+  if (!settings_->password().empty())
+  {
+    connection.password = settings_->password();
+  }
+
+  sw::redis::ConnectionPoolOptions pool;
+  pool.size         = settings_->pool_size() > 0 ? settings_->pool_size() : 1;
+  pool.wait_timeout = std::chrono::seconds(5); // a command waits at most this long for a free connection
+
   try
   {
-    // Connect to Redis server
-    client_.connect(host_,
-                    port_,
-                    [this](const std::string& host, std::size_t port, cpp_redis::connect_state status)
-                    {
-                      if (status == cpp_redis::connect_state::dropped)
-                      {
-                        spdlog::error("Redis connection dropped: {}:{}", host, port);
-                        connected_ = false;
-                      }
-                    });
-
-    // Authenticate if password is provided
-    if (!password_.empty())
-    {
-      auto reply = client_.auth(password_);
-      client_.sync_commit();
-
-      if (reply.get().is_error())
-      {
-        spdlog::error("Redis authentication failed: {}", reply.get().as_string());
-        return false;
-      }
-    }
-
-    // Select database
-    if (db_ != 0)
-    {
-      auto reply = client_.select(db_);
-      client_.sync_commit();
-
-      if (reply.get().is_error())
-      {
-        spdlog::error("Redis database selection failed: {}", reply.get().as_string());
-        return false;
-      }
-    }
-
-    // Test connection with PING
-    auto reply = client_.ping();
-    client_.sync_commit();
-
-    if (reply.get().is_error())
-    {
-      spdlog::error("Redis PING failed: {}", reply.get().as_string());
-      return false;
-    }
-
-    connected_ = true;
-    spdlog::info("Redis connection established: {}:{} (db: {})", host_, port_, db_);
+    auto redis = std::make_unique<sw::redis::Redis>(connection, pool);
+    redis->ping(); // the pool connects lazily: make sure the server is there now
+    redis_ = std::move(redis);
+    spdlog::info("Redis connection pool established: {}:{} (db: {}, pool size: {})",
+                 connection.host,
+                 connection.port,
+                 connection.db,
+                 pool.size);
     return true;
   }
-  catch (const std::exception& e)
+  catch (const sw::redis::Error& e)
   {
-    spdlog::error("Failed to connect to Redis: {}", e.what());
-    connected_ = false;
+    spdlog::error("Failed to connect to Redis at {}:{} (db: {}): {}", connection.host, connection.port, connection.db, e.what());
     return false;
   }
 }
 
 void RedisClient::disconnect()
 {
-  if (connected_)
+  if (redis_)
   {
-    client_.disconnect();
-    connected_ = false;
-    spdlog::info("Redis connection closed");
+    redis_.reset();
+    spdlog::info("Redis connection pool closed");
   }
 }
 
 bool RedisClient::isConnected() const
 {
-  return connected_;
+  return static_cast<bool>(redis_);
+}
+
+sw::redis::Redis& RedisClient::getClient()
+{
+  if (!redis_)
+  {
+    throw std::logic_error("RedisClient::getClient() before connect() succeeded");
+  }
+  return *redis_;
+}
+
+const sw::redis::Redis& RedisClient::getClient() const
+{
+  if (!redis_)
+  {
+    throw std::logic_error("RedisClient::getClient() before connect() succeeded");
+  }
+  return *redis_;
 }
 
 } // namespace boxpp

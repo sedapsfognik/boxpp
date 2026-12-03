@@ -45,26 +45,9 @@ void addEntries(Registry& registry,
 
 } // namespace
 
-BaseService::~BaseService()
-{
-  // start() can fail after some RabbitMQ event loops are running (a later
-  // resource did not come up) and then stop() never runs: stop and join them
-  // here, or destroying a joinable std::thread terminates the process.
-  for (auto& e : rabbitmq_)
-  {
-    if (e.resource)
-    {
-      e.resource->stopEventLoop();
-    }
-  }
-  for (auto& t : rabbitmqEventThreads_)
-  {
-    if (t.joinable())
-    {
-      t.join();
-    }
-  }
-}
+// Every resource stops its own threads when destroyed, also when start()
+// failed half-way and stop() never ran.
+BaseService::~BaseService() = default;
 
 bool BaseService::collectResources()
 {
@@ -85,13 +68,6 @@ bool BaseService::collectResources()
   check("rabbitmq", declared_.rabbitmq, configuredNames(settings_->rabbitmq()));
   check("websocket", declared_.websocket, configuredNames(settings_->websocket()));
   check("tgbot", declared_.tgbot, configuredNames(settings_->tgbot()));
-#ifndef BOXPP_WITH_REDIS
-  if (!declared_.redis.empty())
-  {
-    errors.push_back("the service declares redis resources but the boxpp service runtime was built without "
-                     "Redis support (BOXPP_WITH_REDIS=OFF)");
-  }
-#endif
   if (!errors.empty())
   {
     spdlog::error("Service '{}' settings do not match its declared resources:", serviceName_);
@@ -105,9 +81,7 @@ bool BaseService::collectResources()
   addEntries(http_, settings_, settings_->http());
   addEntries(mysql_, settings_, settings_->mysql());
   addEntries(postgres_, settings_, settings_->postgres());
-#ifdef BOXPP_WITH_REDIS
   addEntries(redis_, settings_, settings_->redis());
-#endif
   addEntries(rabbitmq_, settings_, settings_->rabbitmq());
   addEntries(websocket_, settings_, settings_->websocket());
   addEntries(tgbot_, settings_, settings_->tgbot());
@@ -150,7 +124,6 @@ void BaseService::logSettings() const
                  e.settings->user(),
                  e.settings->pool_size());
   }
-#ifdef BOXPP_WITH_REDIS
   for (const auto& e : redis_)
   {
     spdlog::info("  redis     '{}': {}:{} db={} pool={}",
@@ -160,7 +133,6 @@ void BaseService::logSettings() const
                  e.settings->db(),
                  e.settings->pool_size());
   }
-#endif
   for (const auto& e : rabbitmq_)
   {
     spdlog::info("  rabbitmq  '{}': {}:{} vhost={}", e.name, e.settings->host(), e.settings->port(), e.settings->vhost());
@@ -223,7 +195,6 @@ bool BaseService::start()
     }
   }
 
-#ifdef BOXPP_WITH_REDIS
   for (auto& e : redis_)
   {
     e.resource = std::make_unique<RedisClient>(e.settings);
@@ -233,10 +204,9 @@ bool BaseService::start()
       return false;
     }
   }
-#endif
 
-  // --- RabbitMQ: connect every connection, register consumers, then run one
-  // event loop per connection. ---
+  // --- RabbitMQ: connect every connection, register consumers, then start each
+  // connection's event loop (its own thread). ---
   for (auto& e : rabbitmq_)
   {
     e.resource = std::make_unique<RmqClient>(e.settings);
@@ -251,9 +221,11 @@ bool BaseService::start()
     setupRmqRoutes();
     for (auto& e : rabbitmq_)
     {
-      RmqClient* client = e.resource.get();
-      rabbitmqEventThreads_.emplace_back([client]() { client->runEventLoop(); });
-      spdlog::info("[rmq] '{}' event loop started", e.name);
+      if (!e.resource->start())
+      {
+        spdlog::error("Failed to start RabbitMQ '{}'", e.name);
+        return false;
+      }
     }
   }
 
@@ -356,21 +328,7 @@ void BaseService::stop()
     }
   }
 
-  // Stop every RabbitMQ event loop and wait for the threads.
-  for (auto& e : rabbitmq_)
-  {
-    if (e.resource)
-    {
-      e.resource->stopEventLoop();
-    }
-  }
-  for (auto& t : rabbitmqEventThreads_)
-  {
-    if (t.joinable())
-    {
-      t.join();
-    }
-  }
+  // Stop every RabbitMQ connection: its event loop, then the connection.
   for (auto& e : rabbitmq_)
   {
     if (e.resource)
@@ -399,7 +357,6 @@ void BaseService::stop()
   chronScheduler_.stop();
 
   // Disconnect the stores last: handlers that were still running could use them.
-#ifdef BOXPP_WITH_REDIS
   for (auto& e : redis_)
   {
     if (e.resource)
@@ -407,7 +364,6 @@ void BaseService::stop()
       e.resource->disconnect();
     }
   }
-#endif
   for (auto& e : mysql_)
   {
     if (e.resource)

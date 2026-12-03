@@ -1,6 +1,7 @@
-#include <boxpp/adapters/redis/cpp_redis/redis_hash_reader.hpp>
+#include <boxpp/adapters/redis/redis_plus_plus/redis_hash_reader.hpp>
 
 #include <charconv>
+#include <iterator>
 #include <limits>
 #include <string>
 #include <vector>
@@ -96,46 +97,20 @@ std::optional<std::string> parseDouble(std::string_view fieldName, const std::st
 
 // =============================================================================
 
-RedisHashReader::RedisHashReader(cpp_redis::client& client, std::string key) noexcept : key_(std::move(key))
+RedisHashReader::RedisHashReader(sw::redis::Redis& redis, std::string key) noexcept : key_(std::move(key))
 {
   try
   {
-    auto future = client.hgetall(key_);
-    client.sync_commit();
-    const auto& reply = future.get();
-
-    if (reply.is_error())
-    {
-      connectionError_ = "HGETALL " + key_ + " failed: " + reply.as_string();
-      return;
-    }
-    if (reply.is_null())
+    redis.hgetall(key_, std::inserter(hash_, hash_.end()));
+    // Redis deletes a hash with its last field: an empty reply is a missing key.
+    if (hash_.empty())
     {
       connectionError_ = "HGETALL " + key_ + ": key does not exist";
-      return;
-    }
-    if (!reply.is_array())
-    {
-      connectionError_ = "HGETALL " + key_ + " returned unexpected reply type";
-      return;
-    }
-
-    const auto& arr = reply.as_array();
-    // Modern Redis returns an empty array (not null) for non-existent keys.
-    if (arr.empty())
-    {
-      connectionError_ = "HGETALL " + key_ + ": key does not exist";
-      return;
-    }
-    // HGETALL returns a flat array: [field1, value1, field2, value2, ...]
-    for (std::size_t i = 0; i + 1 < arr.size(); i += 2)
-    {
-      hash_.emplace(arr[i].as_string(), arr[i + 1].as_string());
     }
   }
   catch (const std::exception& e)
   {
-    connectionError_ = "HGETALL " + key_ + " threw: " + e.what();
+    connectionError_ = "HGETALL " + key_ + " failed: " + e.what();
   }
   catch (...)
   {
@@ -271,7 +246,8 @@ std::optional<std::string> RedisHashReader::getStringField(std::string_view fiel
   if (connectionError_) return connectionError_;
   const auto* raw = findField(fieldName);
   if (!raw) { value = std::nullopt; return std::nullopt; }
-  // Decode the empty-string sentinel written by RedisHashWriter.
+  // An empty string is stored as is. Hashes written by the cpp_redis-based
+  // writer hold a \x01 sentinel for it instead (its HMSET hung on empty values).
   value = (*raw == "\x01") ? "" : *raw;
   return std::nullopt;
 }

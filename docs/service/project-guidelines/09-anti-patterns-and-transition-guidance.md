@@ -7,7 +7,6 @@ not force repo-wide rewrites.
 | --- | --- | --- |
 | A resource used by a string name (`getRedis("cahce")`) or made "optional" (checked at runtime, fallback when absent) | A typo throws at runtime; an optional cache/DB hides a misconfiguration | Declare it in the spec's `resources:` and use the generated accessor (`cacheRedis()`); every declared resource is required, `start()` refuses missing ones |
 | Trusting `docs/ServiceStructure.md` over code for lifecycle | Its `start()`-runs-server/waits-for-signals prose does not match `BaseService::start()` | Verify against `service/src/BaseService.cpp` + `HttpService.hpp`; fix drift deliberately and update both docs |
-| Adding Redis code outside `#ifdef BOXPP_WITH_REDIS` | Breaks consumers that force Redis OFF | Guard every Redis include/member/accessor; build the OFF config before handoff |
 | Hand-editing files under `generated/` or `*.pb.*` | Overwritten on next configure; diverges from the spec | Edit the YAML spec or the generator in `tools/`, then regenerate |
 | Renaming/removing a settings field in a "cleanup" | Breaks every consumer's settings JSON | Treat as a breaking contract change; call it out and coordinate consumers; prefer additive optional fields |
 | Making `HttpResult` copyable/movable or adding members to route helpers | Routing macros rely on the deleted ops and empty-derived `reinterpret_cast` | Keep `HttpResult` non-copy/non-move; keep route helpers stateless |

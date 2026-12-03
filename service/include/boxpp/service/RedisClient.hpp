@@ -5,16 +5,26 @@
 
 #include <settings/RedisSettings.hpp>
 
-#include <cpp_redis/cpp_redis>
+#include <sw/redis++/redis++.h>
 
 namespace boxpp
 {
 
 /**
- * @brief Redis client wrapper with connection pooling
+ * @brief A Redis resource: a redis-plus-plus connection pool
  *
- * Manages Redis connections using the cppredis library.
- * Provides thread-safe access to Redis operations.
+ * One per `resources.redis` name (see Resources.hpp). connect() creates a pool
+ * of `pool_size` connections to the configured server and database and checks
+ * it with PING. getClient() is the sw::redis::Redis object, safe to use from
+ * any thread (handlers, chron jobs): every command borrows a connection from
+ * the pool for its duration.
+ *
+ *   auto& redis = cacheRedis().getClient();
+ *   redis.set("key", "value");
+ *   auto count = redis.incr("counter");
+ *
+ * The redis/redis_plus_plus adapters read and write models as Redis hashes:
+ * RedisHashReader(redis, key), RedisHashWriter(redis, key).
  */
 class RedisClient
 {
@@ -25,36 +35,22 @@ public:
   RedisClient(const RedisClient&)            = delete;
   RedisClient& operator=(const RedisClient&) = delete;
 
-  /**
-   * @brief Connect to Redis server
-   * @return true if connection successful, false otherwise
-   */
+  /// Creates the pool and checks it with PING; false (error logged) when the
+  /// server cannot be reached or rejects the password / database.
   bool connect();
 
-  /**
-   * @brief Disconnect from Redis server
-   */
+  /// Closes every pooled connection.
   void disconnect();
 
   bool isConnected() const;
 
-  cpp_redis::client& getClient()
-  {
-    return client_;
-  }
-  const cpp_redis::client& getClient() const
-  {
-    return client_;
-  }
+  /// The pool. Throws std::logic_error before connect() succeeded.
+  sw::redis::Redis& getClient();
+  const sw::redis::Redis& getClient() const;
 
 private:
-  std::string host_;
-  std::size_t port_;
-  std::string password_;
-  int32_t db_;
-  std::size_t poolSize_;
-  cpp_redis::client client_;
-  bool connected_ = false;
+  RedisSettings::CPtr settings_;
+  std::unique_ptr<sw::redis::Redis> redis_;
 };
 
 } // namespace boxpp

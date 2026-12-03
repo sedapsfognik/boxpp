@@ -71,7 +71,7 @@ factories.
 
 Adapter folders are named **source first, then library**:
 `adapters/<where the data comes from>/<library>/` — `adapters/json/nlohmann/`,
-`adapters/json/rapidjson/`, `adapters/redis/cpp_redis/`, `adapters/mysql/sqlpp/`,
+`adapters/json/rapidjson/`, `adapters/redis/redis_plus_plus/`, `adapters/mysql/sqlpp/`,
 `adapters/postgres/sqlpp/`. A new source or library gets its own folder; code shared by
 several sources lives in `adapters/detail/` and is not public API.
 

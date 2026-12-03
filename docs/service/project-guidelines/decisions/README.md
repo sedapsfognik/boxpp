@@ -21,8 +21,9 @@ NNNN-short-slug.md
   `m_` prefixes). See `10-code-conventions`.
 - **`HttpServiceBase` is intentionally in the global namespace** and the `BOXPP_*`
   routing macros are unqualified. Not scheduled for a repo-wide namespace change.
-- **Redis is an opt-out feature** via `BOXPP_WITH_REDIS` (default ON);
-  consumers may force it OFF, so all Redis code stays behind the `#ifdef`.
+- **Redis is an ordinary dependency** (Conan's `redis-plus-plus`), like every other
+  client library. It used to be an opt-out feature (`BOXPP_WITH_REDIS`) because
+  its former client, cpp_redis, was not a Conan package; there is no `#ifdef` for it.
 - **Generated settings are the settings contract**; the service runtime compiles
   against `service/settings/*.yaml`. Contract changes are treated as versioned,
   potentially breaking changes for every service's settings JSON.

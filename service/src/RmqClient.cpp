@@ -1,4 +1,6 @@
 #include <boxpp/service/RmqClient.hpp>
+
+#include <chrono>
 #include <sstream>
 #include <stdexcept>
 
@@ -77,14 +79,16 @@ bool RmqClient::connect()
 
 void RmqClient::disconnect()
 {
+  // Stop and join the loop before taking the lock: a consumer still running
+  // on the loop thread may call into the client.
+  stop();
+
   std::lock_guard<std::mutex> lock(mutex_);
 
   if (!connected_)
   {
     return;
   }
-
-  stopEventLoop();
 
   try
   {
@@ -396,36 +400,50 @@ bool RmqClient::nack(uint64_t deliveryTag, bool requeue)
   }
 }
 
-void RmqClient::runEventLoop()
+bool RmqClient::start()
 {
-  if (!eventBase_)
+  if (!connected_ || !eventBase_)
   {
-    spdlog::error("Event base not initialized");
+    spdlog::error("[rmq] '{}': start() before connect()", settings_->name());
+    return false;
+  }
+  if (loopThread_.joinable())
+  {
+    return true;
+  }
+  running_ = true;
+  loopThread_ = std::thread([this]() { eventLoop(); });
+  return true;
+}
+
+void RmqClient::stop()
+{
+  if (!loopThread_.joinable())
+  {
     return;
   }
+  running_ = false;
+  if (eventBase_)
+  {
+    event_base_loopbreak(eventBase_);
+  }
+  loopThread_.join();
+}
 
-  running_ = true;
-  spdlog::info("Starting RabbitMQ event loop");
+bool RmqClient::isRunning() const
+{
+  return running_;
+}
 
+void RmqClient::eventLoop()
+{
+  spdlog::info("[rmq] '{}' event loop started", settings_->name());
   while (running_)
   {
     event_base_loop(eventBase_, EVLOOP_NONBLOCK);
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
-
-  spdlog::info("RabbitMQ event loop stopped");
-}
-
-void RmqClient::stopEventLoop()
-{
-  if (running_)
-  {
-    running_ = false;
-    if (eventBase_)
-    {
-      event_base_loopbreak(eventBase_);
-    }
-  }
+  spdlog::info("[rmq] '{}' event loop stopped", settings_->name());
 }
 
 } // namespace boxpp

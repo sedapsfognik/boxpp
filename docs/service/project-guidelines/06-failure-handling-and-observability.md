@@ -22,7 +22,7 @@ every configured dependency connected.
 | Client | On connect failure | Notes for reviewers |
 | --- | --- | --- |
 | `MysqlClient::connect()` | catches `sqlpp::exception` / `std::exception`, logs, clears the pool, returns `false` | Builds `pool_size` connections eagerly; `acquireConnection()` **blocks** (condition variable) when the pool is exhausted — a leaked `MysqlConnectionGuard` can deadlock other requests |
-| `RmqClient::connect()` | catches `std::exception`, logs, returns `false` | Sets `connected_ = true` after building channel objects; the caller must run `runEventLoop()` on a dedicated thread. Publish/ack/nack are the durability levers |
+| `RmqClient::connect()` | catches `std::exception`, logs, returns `false` | Sets `connected_ = true` after building channel objects; `start()` then runs the event loop on the client's own thread. Publish/ack/nack are the durability levers |
 | `RedisClient::connect()` | catches, logs, returns `false`; also verifies with AUTH/SELECT/PING | Connection-dropped callback sets `connected_ = false` |
 
 `MysqlConnectionGuard` is RAII: it returns the connection to the pool in its

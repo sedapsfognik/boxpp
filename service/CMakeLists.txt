@@ -1,7 +1,7 @@
 # =============================================================================
 # boxpp service runtime — boxpp_service / boxpp::service
 # =============================================================================
-# Lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, optional Redis, MySQL, PostgreSQL,
+# Lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, Redis, MySQL, PostgreSQL,
 # Telegram bot, scheduler, routing macros and auth, built on boxpp::core.
 # The runtime's settings models (settings/*.yaml) are generated here.
 # =============================================================================
@@ -43,27 +43,7 @@ find_package(Libevent REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(protobuf REQUIRED)
 find_package(Boost REQUIRED)
-
-option(BOXPP_WITH_REDIS "Build the boxpp service runtime with Redis support (cpp_redis + tacopie)" ON)
-
-if(BOXPP_WITH_REDIS)
-    # Find cpp_redis
-    find_path(CPP_REDIS_INCLUDE_DIR
-        NAMES cpp_redis/cpp_redis
-        HINTS
-            $ENV{HOME}/.local/include
-            /usr/local/include
-            /opt/homebrew/include
-    )
-
-    find_library(CPP_REDIS_LIBRARY
-        NAMES cpp_redis
-        HINTS
-            $ENV{HOME}/.local/lib
-            /usr/local/lib
-            /opt/homebrew/lib
-    )
-endif()
+find_package(redis++ CONFIG REQUIRED)
 
 # =============================================================================
 # Runtime settings (settings/*.yaml → generated/cpp/settings/)
@@ -120,27 +100,15 @@ add_dependencies(boxpp_service_settings boxpp_service_settings_codegen)
 # =============================================================================
 file(GLOB BOXPP_SERVICE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
-# Exclude RedisClient.cpp when Redis support is disabled (it includes cpp_redis headers)
-if(NOT BOXPP_WITH_REDIS)
-    list(FILTER BOXPP_SERVICE_SOURCES EXCLUDE REGEX "RedisClient\\.cpp$")
-endif()
-
 add_library(boxpp_service OBJECT
     ${BOXPP_SERVICE_SOURCES}
     $<TARGET_OBJECTS:boxpp_service_settings>
 )
 add_library(boxpp::service ALIAS boxpp_service)
 
-target_compile_definitions(boxpp_service PUBLIC
-    $<$<BOOL:${BOXPP_WITH_REDIS}>:BOXPP_WITH_REDIS>
-)
-
 target_include_directories(boxpp_service PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
-if(BOXPP_WITH_REDIS AND CPP_REDIS_INCLUDE_DIR)
-    target_include_directories(boxpp_service PUBLIC ${CPP_REDIS_INCLUDE_DIR})
-endif()
 
 target_link_libraries(boxpp_service PUBLIC
     boxpp_service_settings
@@ -159,7 +127,5 @@ target_link_libraries(boxpp_service PUBLIC
     OpenSSL::Crypto
     protobuf::libprotobuf
     Boost::headers
+    ${BOXPP_REDIS_TARGET}
 )
-if(BOXPP_WITH_REDIS)
-    target_link_libraries(boxpp_service PUBLIC ${CPP_REDIS_LIBRARY})
-endif()

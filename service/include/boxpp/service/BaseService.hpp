@@ -4,10 +4,8 @@
 #include <boxpp/service/MysqlClient.hpp>
 #include <boxpp/service/PostgresClient.hpp>
 #include <boxpp/service/Resources.hpp>
-#include <boxpp/service/RmqClient.hpp>
-#ifdef BOXPP_WITH_REDIS
 #include <boxpp/service/RedisClient.hpp>
-#endif
+#include <boxpp/service/RmqClient.hpp>
 #include <boxpp/service/WsServer.hpp>
 #include <boxpp/service/TgBotClient.hpp>
 #include <boxpp/service/HttpService.hpp>
@@ -16,7 +14,6 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <vector>
 
 #include <settings/BaseSettings.hpp>
@@ -141,12 +138,14 @@ public:
     return postgres_.settings(name, serviceName_);
   }
 
-#ifdef BOXPP_WITH_REDIS
   RedisClient& getRedis(std::string_view name) const
   {
     return redis_.get(name, serviceName_);
   }
-#endif
+  RedisSettings::CPtr getRedisSettings(std::string_view name) const
+  {
+    return redis_.settings(name, serviceName_);
+  }
 
   RmqClient& getRmq(std::string_view name) const
   {
@@ -229,14 +228,11 @@ private:
   NamedResources<HttpServiceBase, HttpSettings> http_{ "http" };
   NamedResources<MysqlClient, DbSettings> mysql_{ "mysql" };
   NamedResources<PostgresClient, DbSettings> postgres_{ "postgres" };
-#ifdef BOXPP_WITH_REDIS
   NamedResources<RedisClient, RedisSettings> redis_{ "redis" };
-#endif
   NamedResources<RmqClient, RmqSettings> rabbitmq_{ "rabbitmq" };
   NamedResources<WsServer, WsSettings> websocket_{ "websocket" };
   NamedResources<TgBotClient, TgBotSettings> tgbot_{ "tgbot" };
   ChronScheduler chronScheduler_;
-  std::vector<std::thread> rabbitmqEventThreads_;
 };
 
 } // namespace boxpp
