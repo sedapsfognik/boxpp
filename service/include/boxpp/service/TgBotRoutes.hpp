@@ -147,7 +147,7 @@ template<typename SettingsPtr> inline bool boxpp_tg_log_messages_enabled(const S
       {                                                                                           \
         boxpp::ScopedHandlerLog boxppHandlerLog_("tgbot", boxppTgLabel_);                         \
         if (boxpp_tg_log_commands_enabled(boxppTgSettings_))                                      \
-          spdlog::info("[tgbot] command=/{} from={}", boxppTgLabel_, msg.fromUser);               \
+          spdlog::info("[tgbot] command={} from={}", boxppTgLabel_, msg.fromUser);                \
         boxppTgHandler_(boxppTgSelf_, msg);                                                       \
       });                                                                                         \
   }                                                                                               \

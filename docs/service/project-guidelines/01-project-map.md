@@ -23,6 +23,7 @@ service/
     CrashHandler.hpp       # boxpp::CrashHandler — minimal signal-based crash dumps
     MysqlClient.hpp        # boxpp::MysqlClient + MysqlConnectionGuard (sqlpp11 pool; a `mysql` settings entry)
     Resources.hpp          # named resources: DeclaredResources, NamedResources, the spec/settings name check
+    LogPreview.hpp         # boxpp_body_preview: bodies in log lines (UTF-8 kept, control bytes escaped)
     PostgresClient.hpp     # boxpp::PostgresClient + PostgresConnectionGuard (sqlpp11 pool; `postgres` settings)
     RedisClient.hpp        # boxpp::RedisClient (cpp_redis) — behind BOXPP_WITH_REDIS
   src/                     # Implementations for the classes above (macros are header-only)

@@ -2,6 +2,7 @@
 
 #include <boxpp/service/ApiKeyAuthorization.hpp>
 #include <boxpp/service/JwtAuthorization.hpp>
+#include <boxpp/service/LogPreview.hpp>
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -221,39 +222,11 @@ inline std::string boxpp_make_error_response(const std::string& error, double ha
 //   log_401      — Unauthorized (auth failures)             @ warn
 //   log_404      — Not Found (no matching route)            @ warn
 //   log_500      — Internal Server Error (uncaught throws)  @ error
-// Bodies are previewed (non-printable bytes escaped as \xHH, capped at 8 KB).
+// Bodies are previewed by boxpp_body_preview (LogPreview.hpp): text in any
+// language stays readable, control bytes and invalid UTF-8 are escaped as \xHH,
+// capped at 8 KB.
 // Headers are deliberately never logged to avoid leaking auth tokens.
 // ---------------------------------------------------------------------------
-inline std::string boxpp_body_preview(const std::string& body, std::string::size_type maxLen = 8192)
-{
-  std::string out;
-  const std::string::size_type n = body.size() < maxLen ? body.size() : maxLen;
-  out.reserve(n + 32);
-  for (std::string::size_type i = 0; i < n; ++i)
-  {
-    const unsigned char c = static_cast<unsigned char>(body[i]);
-    if (c == '\n' || c == '\t' || (c >= 0x20 && c < 0x7f))
-    {
-      out.push_back(static_cast<char>(c));
-    }
-    else
-    {
-      static const char hex[] = "0123456789abcdef";
-      out.push_back('\\');
-      out.push_back('x');
-      out.push_back(hex[c >> 4]);
-      out.push_back(hex[c & 0x0f]);
-    }
-  }
-  if (body.size() > maxLen)
-  {
-    out += "...(";
-    out += std::to_string(body.size());
-    out += " bytes total)";
-  }
-  return out;
-}
-
 inline void boxpp_log_http_request(bool enabled, std::string_view method, std::string_view path, const std::string& body, const std::string& clientIp = {})
 {
   if (!enabled)

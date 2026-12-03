@@ -141,6 +141,8 @@ locals {
         name            = "main"
         token           = var.telegram_bot_token
         polling_timeout = 30
+        log_commands    = true
+        log_messages    = true
       }]
     }
   )
