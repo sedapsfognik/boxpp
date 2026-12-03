@@ -6,6 +6,39 @@
 namespace boxpp
 {
 
+namespace
+{
+
+// The value as quoted in an error message: at most 64 characters, so a huge
+// rejected value does not become a huge error message (and log line).
+std::string quoteValue(const std::string& v)
+{
+  constexpr std::size_t kMax = 64;
+  if (v.size() <= kMax)
+  {
+    return "'" + v + "'";
+  }
+  return "'" + v.substr(0, kMax) + "...' (" + std::to_string(v.size()) + " characters)";
+}
+
+// regex_match that never throws: Boost.Regex reports a pattern whose matching
+// would backtrack too much with an exception instead of hanging.
+bool matches(const std::string& v, const boost::regex& re, bool& failed) noexcept
+{
+  try
+  {
+    failed = false;
+    return boost::regex_match(v, re);
+  }
+  catch (...)
+  {
+    failed = true;
+    return false;
+  }
+}
+
+} // namespace
+
 StringFieldValidator::StringFieldValidator(const std::string& fieldName,
                                            std::optional<std::string> regexPattern,
                                            std::optional<size_t> minLength,
@@ -30,11 +63,11 @@ bool StringFieldValidator::setPattern(const std::string& regexPattern)
 {
   try
   {
-    regex_   = std::make_unique<std::regex>(regexPattern);
+    regex_   = std::make_unique<boost::regex>(regexPattern, boost::regex::ECMAScript);
     pattern_ = regexPattern;
     return true;
   }
-  catch (const std::regex_error& e)
+  catch (const boost::regex_error&)
   {
     return false;
   }
@@ -124,10 +157,16 @@ std::optional<std::string> StringFieldValidator::validate(const IDataReader& ada
 
     if (pattern_ && regex_)
     {
-      if (!std::regex_match(v, *regex_))
+      bool boxppRegexFailed = false;
+      if (!matches(v, *regex_, boxppRegexFailed))
       {
         std::ostringstream oss;
-        oss << "Field '" << fieldName << "' value '" << v << "' does not match pattern '" << pattern_.value() << "'";
+        if (boxppRegexFailed)
+        {
+          oss << "Field '" << fieldName << "' value could not be checked against pattern '" << pattern_.value() << "'";
+          return oss.str();
+        }
+        oss << "Field '" << fieldName << "' value " << quoteValue(v) << " does not match pattern '" << pattern_.value() << "'";
         if (example_)
         {
           oss << ". Example: \"" << example_.value() << "\"";
@@ -178,10 +217,16 @@ std::optional<std::string> StringFieldValidator::validateValue(const std::string
 
     if (pattern_ && regex_)
     {
-      if (!std::regex_match(value, *regex_))
+      bool boxppRegexFailed = false;
+      if (!matches(value, *regex_, boxppRegexFailed))
       {
         std::ostringstream oss;
-        oss << "Field '" << fieldName << "' value '" << value << "' does not match pattern '" << pattern_.value() << "'";
+        if (boxppRegexFailed)
+        {
+          oss << "Field '" << fieldName << "' value could not be checked against pattern '" << pattern_.value() << "'";
+          return oss.str();
+        }
+        oss << "Field '" << fieldName << "' value " << quoteValue(value) << " does not match pattern '" << pattern_.value() << "'";
         if (example_)
         {
           oss << ". Example: \"" << example_.value() << "\"";

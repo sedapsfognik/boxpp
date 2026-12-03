@@ -57,6 +57,9 @@ endif()
 # redis-plus-plus (Conan) for the redis/redis_plus_plus adapters. Its target is
 # redis++::redis++_static for a static build, redis++::redis++ for a shared one.
 find_package(redis++ CONFIG REQUIRED)
+# Boost.Regex (header-only) for pattern validation: libstdc++'s std::regex
+# overflows the stack on long input.
+find_package(Boost REQUIRED)
 if(TARGET redis++::redis++_static)
     set(BOXPP_REDIS_TARGET redis++::redis++_static CACHE INTERNAL "redis-plus-plus target")
 else()
@@ -146,7 +149,7 @@ if(BOXPP_BUILD_CURL_TRANSPORT)
     message(STATUS "[boxpp] Building CurlTransport and ServiceProcess")
 endif()
 
-target_link_libraries(boxpp_core PUBLIC ${BOXPP_REDIS_TARGET})
+target_link_libraries(boxpp_core PUBLIC ${BOXPP_REDIS_TARGET} Boost::headers)
 
 # =============================================================================
 # Tests

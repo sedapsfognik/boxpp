@@ -25,6 +25,8 @@ examples + tests); `core/conanfile.txt` lists only what `core/` needs:
 | `protobuf` | 3.21.12 | protobuf adapters + `protoc` for `.proto` codegen |
 | `pistache` | 0.4.25 | HTTP header/form-data/url-params adapters (brings OpenSSL, libevent) |
 | `gtest` | 1.14.0 | test executable (`[test_requires]`) |
+| `boost` | 1.82.0 | Boost.Regex (header-only) for `pattern` validation — never `std::regex`: libstdc++'s recurses per character and crashed the process on a ~100 KB value |
+| `redis-plus-plus` | 1.3.15 | Redis adapters (`adapters/redis/redis_plus_plus`) |
 
 Static libraries by default (`shared=False`). libcurl is **not** in
 `core/conanfile.txt` (the root `conanfile.txt` does provide it);

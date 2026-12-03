@@ -2,8 +2,13 @@
 
 #include <memory>
 #include <optional>
-#include <regex>
 #include <string>
+
+// Boost.Regex, not std::regex: libstdc++'s std::regex recurses per matched
+// character and overflows the stack on long input (a ~100 KB value crashed the
+// process). Boost.Regex matches without recursion, with the same ECMAScript
+// syntax (lookaheads included).
+#include <boost/regex.hpp>
 
 #include <boxpp/adapters/data_reader.hpp>
 #include <boxpp/validators/field/field_validator_base.hpp>
@@ -15,7 +20,7 @@ class StringFieldValidator : public FieldValidatorBase
 {
 private:
   std::optional<std::string> pattern_;
-  std::unique_ptr<std::regex> regex_;
+  std::unique_ptr<boost::regex> regex_;
   std::optional<size_t> minLength_;
   std::optional<size_t> maxLength_;
   std::optional<std::string> example_;

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <optional>
-#include <regex>
 #include <string>
 
 #include <boxpp/adapters/data_reader.hpp>
@@ -19,8 +18,6 @@ public:
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept override;
 
-private:
-  static const std::regex& getUuidRegex();
 };
 
 } // namespace boxpp

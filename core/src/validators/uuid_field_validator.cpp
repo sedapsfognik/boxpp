@@ -7,15 +7,33 @@ UuidFieldValidator::UuidFieldValidator(const std::string& fieldName, bool isOpti
 {
 }
 
-const std::regex& UuidFieldValidator::getUuidRegex()
+namespace
 {
-  // RFC 4122 standard format: 8-4-4-4-12 with hyphens (case insensitive)
-  static const std::regex uuidRegex(
-    "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{"
-    "4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
-    std::regex::icase);
-  return uuidRegex;
+
+bool isHex(char c) noexcept
+{
+  return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
 }
+
+// RFC 4122 text form: 8-4-4-4-12 hexadecimal digits with hyphens, any case.
+bool isUuidText(const std::string& s) noexcept
+{
+  if (s.size() != 36)
+  {
+    return false;
+  }
+  for (std::size_t i = 0; i < s.size(); ++i)
+  {
+    const bool hyphen = (i == 8 || i == 13 || i == 18 || i == 23);
+    if (hyphen ? s[i] != '-' : !isHex(s[i]))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+} // namespace
 
 std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapter) const noexcept
 {
@@ -64,18 +82,11 @@ std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapt
     return "Field '" + fieldName_ + "' cannot be empty";
   }
 
-  try
+  if (!isUuidText(v))
   {
-    if (!std::regex_match(v, getUuidRegex()))
-    {
-      return "Field '" + fieldName_ +
-             "' must be a valid UUID (format: "
-             "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)";
-    }
-  }
-  catch (const std::regex_error&)
-  {
-    return "Field '" + fieldName_ + "' UUID validation error";
+    return "Field '" + fieldName_ +
+           "' must be a valid UUID (format: "
+           "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)";
   }
 
   return std::nullopt;
