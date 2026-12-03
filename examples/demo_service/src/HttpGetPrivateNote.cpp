@@ -16,12 +16,6 @@ BOXPP_GET_WITH_PATH(DemoService, "/private/notes/:public_id",
                     NoteRef, query)
 // clang-format on
 {
-  if (!demo::storage::hasNotesDatabase(*this))
-  {
-    return HttpResult<Note>(Pistache::Http::Code::Service_Unavailable,
-                            std::string("no database configured: add a 'postgres' or 'db' settings section"));
-  }
-
   auto found = demo::storage::findNote(*this, query->public_id());
   if (!found)
   {

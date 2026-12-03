@@ -405,6 +405,7 @@ function(boxpp_generate_protocol)
             COMMAND ${CMAKE_COMMAND} -E touch ${SVC_GEN_DIR}/endpoints_stamp
             DEPENDS
                 ${BOXPP_TOOLS_DIR}/service_code_generator.py
+                ${BOXPP_TOOLS_DIR}/boxpp_resources.py
                 ${BOXPP_TYPE_DEPENDS}
                 ${SERVICE_SPEC}
             COMMENT "[boxpp codegen] Generating service interface: ${SERVICE_NAME}"

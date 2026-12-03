@@ -14,30 +14,71 @@ class MyService : public HttpServiceBase, public boxpp::BaseService { ... };
 | Layer | Header | Responsibility |
 | --- | --- | --- |
 | `HttpServiceBase` (global ns) | `HttpService.hpp` | Owns the Pistache `Http::Endpoint` + `Rest::Router`; `init(threads)`, `start()`, `shutdown()`; pure-virtual `setupRoutes()` |
-| `boxpp::BaseService` | `BaseService.hpp` | Owns settings, `Logger`, `ServiceLifecycle`, and (lazily) `MysqlClient`/`RedisClient`/`RmqClient`; pure-virtual `onInit()` / `onShutdown()` |
+| `boxpp::BaseService` | `BaseService.hpp` | Owns settings, `Logger`, `ServiceLifecycle` and the named resources (HTTP servers, MySQL/PostgreSQL/Redis clients, RabbitMQ connections, WebSocket servers, Telegram bots), created in `start()`; pure-virtual `onInit()` / `onShutdown()` |
 | Generated `MyService` interface | `boxpp_generate_protocol()` codegen | Endpoint handler declarations + `setupRoutes()` body |
 | Hand-written impl | consumer `src/` | Handler bodies + `onInit`/`onShutdown` |
 
 ## `boxpp::BaseService`
 
 ```cpp
-explicit BaseService(
-    BaseSettings::CPtr baseSettings,
-    std::optional<AuthSettings::CPtr>       authSettings     = std::nullopt,
-    std::optional<RedisSettings::CPtr>      redisSettings    = std::nullopt,
-    std::optional<DbSettings::CPtr>         dbSettings       = std::nullopt,
-    std::optional<::RabbitMQSettings::CPtr> rabbitMQSettings = std::nullopt);
+BaseService(Settings::CPtr settings, DeclaredResources declared);
 ```
 
-- Only `BaseSettings` is mandatory; the rest are optional blocks. The constructor
-  eagerly builds the `Logger` (in `logs_folder`, prefixed with `service_name`) and
-  the `ServiceLifecycle` (with `crash_dumps_folder`).
-- **The infra clients are NOT built in the constructor.** They are constructed
-  inside `start()`, and only when the matching optional settings block was supplied
-  (see below).
-- Note the constructor takes the settings blocks **individually**, not the aggregate
-  `Settings`. It does **not** take `HttpSettings` — the HTTP port is consumed by the
-  generated service layer via `HttpServiceBase`.
+The generated service calls it as `BaseService(std::move(settings), declaredResources())`.
+`settings` is the whole validated `Settings` aggregate. `declared` lists the names the
+service spec declares in its `resources:` block. The constructor builds the `Logger`
+and the `ServiceLifecycle` from `settings->base()`. No resource is created here.
+
+### Named resources (`Resources.hpp`)
+
+A service uses any number of resources of each kind: `http`, `mysql`, `postgres`,
+`redis`, `rabbitmq`, `websocket`, `tgbot`. Each resource has a name.
+
+- **Spec.** `resources: {postgres: [orders], redis: [cache, sessions], http: [public, admin]}`.
+- **Settings.** One list per kind, with one entry per declared name:
+  `"redis": [{"name": "cache", …}, {"name": "sessions", …}]`.
+- **Required.** A declared resource is required. There is no optional resource:
+  if a service uses a cache, the cache must be there. `start()` refuses to start on:
+  - a declared name that has no settings entry
+  - a settings entry whose name the spec does not declare
+  - two settings entries with the same name
+
+  It logs every mismatch before it connects anything.
+- **Endpoints.** Each endpoint names the resource it runs on:
+  - `server:` for `http/…` and `ws/…`
+  - `connection:` for `rmq/…`, plus `response.connection:` for where the response is
+    published (it defaults to the consuming connection)
+  - `bot:` for `tgbot/…`
+
+  The name may be left out when exactly one resource of that kind is declared. The
+  generator rejects an unknown name, and an ambiguous or missing one.
+- **Per-resource settings.** An endpoint uses its own server's or bot's settings:
+  the HTTP API key / JWT key and log flags, the WS and Telegram log flags.
+
+### Accessors
+
+By name, on `BaseService` (an unknown name throws `std::logic_error` naming the service and what it declares):
+
+```cpp
+HttpServiceBase& getHttpServer(std::string_view name) const;  HttpSettings::CPtr  getHttpSettings(name) const;
+MysqlClient&     getMysql(std::string_view name) const;       DbSettings::CPtr    getMysqlSettings(name) const;
+PostgresClient&  getPostgres(std::string_view name) const;    DbSettings::CPtr    getPostgresSettings(name) const;
+RedisClient&     getRedis(std::string_view name) const;       // #ifdef BOXPP_WITH_REDIS
+RmqClient&       getRmq(std::string_view name) const;         RmqSettings::CPtr   getRmqSettings(name) const;
+WsServer&        getWsServer(std::string_view name) const;    WsSettings::CPtr    getWsSettings(name) const;
+TgBotClient&     getTgBot(std::string_view name) const;       TgBotSettings::CPtr getTgBotSettings(name) const;
+```
+
+The generated service also has one typed accessor per declared name. A typo in the name
+is then a compile error, so prefer these in handlers:
+`ordersPostgres()`, `cacheRedis()`, `adminHttp()`, `busRmq()`, `publicWs()`, `supportTgBot()`.
+
+The name is turned into camelCase and the kind is appended. Inside a Telegram handler,
+`bot()` returns the bot that received the message.
+
+Other accessors:
+- `getSettings()`, `getBaseSettings()`, `getDeclaredResources()`
+- `getLogger()`, `getServiceName()`, `getChronScheduler()`, `isShutdownRequested()`
 
 Pure-virtual extension points (override in the consumer):
 
@@ -46,66 +87,39 @@ virtual bool onInit()  = 0;   // return false to abort startup
 virtual void onShutdown() = 0;
 ```
 
-Accessors: `getBaseSettings()`, `getAuthSettings()`, `getRedisSettings()`,
-`getDbSettings()`, `getRmqClientSettings()` (optional ones return `nullptr` when the
-block was absent), `getLogger()`, `getServiceName()`, `isShutdownRequested()`, and
-the client accessors below.
+### `start()`
 
-### `start()` — what it actually does
-
-From `service/src/BaseService.cpp`, `start()`:
-
-1. `lifecycle_.initialize()` (crash handler + signal handlers). Returns `false` if
-   that fails.
-2. Registers a shutdown callback that calls `this->onShutdown()`.
-3. Logs the loaded settings (name, threads, crash/log folders; JWT TTL, DB host/port
-   if present).
-4. If `dbSettings_` present: builds `MysqlClient` and calls `connect()`; returns
-   `false` on failure. Then, if `postgresSettings_` (the `postgres` section) is
-   present: builds `PostgresClient` and calls `connect()`; returns `false` on failure.
-5. If `redisSettings_` present (and Redis compiled in): builds `RedisClient` and
-   `connect()`; returns `false` on failure.
-6. If `rabbitMQSettings_` present: builds `RmqClient` and `connect()`; returns
-   `false` on failure.
-7. Calls `onInit()`; returns `false` if it returns `false`.
-8. Returns `true`.
-
-> **Drift alert (code wins).** `docs/ServiceStructure.md` claims
-> `BaseService::start()` "orchestrates: onInit() → run server → onShutdown()" and
-> "waits for signals," and shows `main.cpp` doing `int exitCode = service->start();`.
-> The real `BaseService::start()` returns `bool` and does **not** run the HTTP serve
-> loop or block on signals. The blocking HTTP loop lives in
-> `HttpServiceBase::start()` → `httpEndpoint_->serve()`, which a consumer invokes
-> from its `onInit()`. Because `serve()` is blocking, calling it directly inside
-> `onInit()` means the code after `onInit()` in `BaseService::start()` never runs.
-> When changing lifecycle, verify the real call graph in code; do not trust the
-> `docs/ServiceStructure.md` prose. Reconciling this drift (e.g. documenting a threaded
-> serve, or moving the serve loop) is a legitimate improvement — do it deliberately
-> and update both this file and `docs/ServiceStructure.md`.
+1. `lifecycle_.initialize()` (crash handler and signal handlers).
+2. Checks the settings against the declared resources. On any mismatch it logs every
+   problem and returns `false`.
+3. Logs each resource by name. Passwords and tokens are left out.
+4. Connects every MySQL, PostgreSQL and Redis resource. The first failure returns `false`.
+5. RabbitMQ: connects every connection, calls `setupRmqRoutes()` once, then starts one
+   event-loop thread per connection.
+6. WebSocket: creates every server, calls `setupWsRoutes()`, then starts every server.
+7. Telegram: creates every bot, calls `setupTgBotRoutes()`, then starts every bot. A
+   failed `getMe` returns `false`.
+8. Chron: `setupChronRoutes()` and `chronScheduler_.start()`.
+9. HTTP: creates every server, calls `setupHttpRoutes()`, then binds and starts each
+   server on its own port.
+10. Calls `onInit()`. Every resource is already up at this point.
+11. Waits for a shutdown signal, then calls `stop()`.
 
 ### `stop()`
 
-Idempotent (guards on `shutdownCalled_`): calls `onShutdown()`, disconnects Redis,
-MySQL and PostgreSQL, and runs `lifecycle_.cleanup()`. Note it does **not** disconnect
-RabbitMQ (the `RmqClient` destructor does that). Preserve this idempotency if
-you touch it.
+Idempotent. It runs these steps in order:
 
-### Client accessors — sharp edge
+1. `onShutdown()`
+2. stops the bots
+3. stops every RMQ event loop, joins the threads, and disconnects
+4. stops the WS servers
+5. stops the HTTP servers
+6. stops the chron scheduler
+7. disconnects Redis, MySQL and PostgreSQL
+8. `lifecycle_.cleanup()`
 
-```cpp
-MysqlClient    &getMysql();       // returns *mysql_
-PostgresClient &getPostgres();    // returns *postgres_
-RmqClient &getRmqClient();    // returns *rabbitmq_
-RedisClient    &getRedis();       // #ifdef BOXPP_WITH_REDIS; returns *redis_
-```
-
-These dereference `unique_ptr`s that are **only** populated when the matching
-settings block was provided and `start()` succeeded. Calling `getMysql()` /
-`getRmqClient()` / `getRedis()` when the block was omitted is a **null dereference**.
-Consumers must gate on presence (`getDbSettings() != nullptr`, etc.) or on their own
-knowledge that the block is configured. When adding a new owned client, follow the
-same "settings present → construct in `start()` → accessor" pattern and document the
-precondition.
+If `start()` fails after some RabbitMQ loops are already running, the destructor stops
+and joins them.
 
 ## `boxpp::ServiceLifecycle`
 
@@ -163,7 +177,7 @@ const std::shared_ptr<T> &getModel() const; const std::optional<std::string> &ge
 | Client | Header | Connect model | Notes |
 | --- | --- | --- | --- |
 | `MysqlClient` + `MysqlConnectionGuard` | `MysqlClient.hpp` | `connect()` eagerly builds a fixed pool of `pool_size` sqlpp11 connections | `acquireConnection()` blocks when the pool is exhausted; guard releases on scope exit; `auto_reconnect=false` by design |
-| `PostgresClient` + `PostgresConnectionGuard` | `PostgresClient.hpp` | Same pool model as `MysqlClient`, configured by the optional `postgres` settings section (a `DbSettings`) | `isPostgresEnabled()` / `getPostgres()`; `BaseService`'s constructor takes the settings as a defaulted last parameter, so existing callers compile unchanged |
+| `PostgresClient` + `PostgresConnectionGuard` | `PostgresClient.hpp` | Same pool model as `MysqlClient`; one per `postgres` settings entry (a `DbSettings`) | `getPostgres(name)` / the generated `<name>Postgres()` |
 | `RmqClient` | `RmqClient.hpp` | `connect()` builds the AMQP address + channel; the caller drives `runEventLoop()` on its own thread | non-copyable; declare/consume/publish/ack/nack API; TLS/heartbeat from settings |
 | `RedisClient` | `RedisClient.hpp` | `connect()` connects, optional AUTH, `SELECT db`, `PING` sanity check | only when `BOXPP_WITH_REDIS`; exposes raw `cpp_redis::client&` |
 | `Logger` | `Logger.hpp` | Constructed in `BaseService`; registers itself as spdlog default | log through `spdlog::info/warn/error`, not the instance |

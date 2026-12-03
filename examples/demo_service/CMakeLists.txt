@@ -11,7 +11,7 @@
 #   CHRON   src/ChronDemoHeartbeat.cpp
 #   TGBOT   src/TgStartCommand.cpp, src/TgMessageEchoText.cpp
 #   SQL     src/HttpPostPrivateNotes.cpp, src/HttpGetPrivateNotes.cpp
-#           → src/storage/NotesStorage.cpp (MySQL or PostgreSQL, by settings)
+#           → src/storage/NotesStorage.cpp (PostgreSQL `notes` + MySQL `audit`)
 # Spec: protocol/spec/service/DemoService.yaml
 # Run:  ./demo_service config/settings.example.json
 # =============================================================================

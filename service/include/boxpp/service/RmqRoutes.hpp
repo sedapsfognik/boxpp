@@ -46,6 +46,15 @@ inline BoxppRmqSpec boxpp_parse_rmq_spec(const char* spec)
 }
 
 // ---------------------------------------------------------------------------
+// The RabbitMQ connection an endpoint consumes on, and the one its response is
+// published on — names from the service spec's resources.rabbitmq, set by the
+// generated endpoint header (`connection:` / `response.connection:`).
+// ---------------------------------------------------------------------------
+#define BOXPP_RMQ_CURRENT_CONNECTION BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _CONNECTION))
+#define BOXPP_RMQ_CURRENT_RESPONSE_CONNECTION                                                                          \
+  BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_CONNECTION))
+
+// ---------------------------------------------------------------------------
 // Body validation helper: parse JSON message into a typed model
 // Returns {model, nullopt} on success, {nullptr, error} on failure.
 // ---------------------------------------------------------------------------
@@ -87,9 +96,9 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_rmq_p
       }                                                                                                                                                       \
       std::string boxppRmqBody_ = boxpp_serialize_model<BoxppRmqRespType_, BoxppRmqRespVal_>(*(result).getModel(), boxppRmqMime_);                           \
       boxppRmqBody_ = boxpp_inject_debug_data(boxppRmqBody_, (boxppRmqHandlerMs_));                                                                          \
-      (service)->getRmqClient().publish(boxppRmqExch_, boxppRmqRK_, boxppRmqBody_);                                                                           \
+      (service)->getRmq(BOXPP_RMQ_CURRENT_RESPONSE_CONNECTION).publish(boxppRmqExch_, boxppRmqRK_, boxppRmqBody_);                                                                  \
     }                                                                                                                                                         \
-    (service)->getRmqClient().ack((deliveryTag));                                                                                                              \
+    (service)->getRmq(BOXPP_RMQ_CURRENT_CONNECTION).ack((deliveryTag));                                                                                                         \
   } while (0)
 // clang-format on
 
@@ -103,6 +112,7 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_rmq_p
   {                                                                                                                    \
     BoxppRmqSpec              spec;                                                                                    \
     ServiceType##_RmqHandlerFn handler;                                                                               \
+    std::string               connection; /* resources.rabbitmq name */                                               \
   };                                                                                                                   \
   inline std::vector<ServiceType##_RmqRouteDef>& RegistryName()                                                       \
   {                                                                                                                    \
@@ -140,10 +150,11 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_rmq_p
     auto boxppRmqSpec_    = boxppRmqRoute_.spec;                                                                      \
     auto boxppRmqHandler_ = boxppRmqRoute_.handler;                                                                   \
     ServiceType* boxppRmqSelf_ = this;                                                                                \
-    getRmqClient().declareExchange(boxppRmqSpec_.exchange, "topic");                                                   \
-    getRmqClient().declareQueue(boxppRmqSpec_.queue, /*durable=*/true);                                                \
-    getRmqClient().bindQueue(boxppRmqSpec_.queue, boxppRmqSpec_.exchange, boxppRmqSpec_.routingKey);                   \
-    getRmqClient().consume(                                                                                             \
+    boxpp::RmqClient& boxppRmqClient_ = getRmq(boxppRmqRoute_.connection);                                            \
+    boxppRmqClient_.declareExchange(boxppRmqSpec_.exchange, "topic");                                                  \
+    boxppRmqClient_.declareQueue(boxppRmqSpec_.queue, /*durable=*/true);                                               \
+    boxppRmqClient_.bindQueue(boxppRmqSpec_.queue, boxppRmqSpec_.exchange, boxppRmqSpec_.routingKey);                  \
+    boxppRmqClient_.consume(                                                                                            \
       boxppRmqSpec_.queue,                                                                                            \
       [boxppRmqSelf_, boxppRmqHandler_, boxppRmqLabel_ = boxppRmqSpec_.queue](const std::string& msg, const std::string&, uint64_t tag)                    \
       {                                                                                                               \
@@ -185,14 +196,15 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_rmq_p
             auto [BOXPP_PASS_##type1, boxppBodyErr_] = boxpp_rmq_parse_body<model1, model1##Validator>(message);     \
             if (boxppBodyErr_)                                                                                                                                 \
             {                                                                                                                                                  \
-              self->getRmqClient().nack(deliveryTag, /*requeue=*/false);                                                                                        \
+              self->getRmq(BOXPP_RMQ_CURRENT_CONNECTION).nack(deliveryTag, /*requeue=*/false);                                                                                      \
               return;                                                                                                                                          \
             }                                                                                                                                                  \
             auto boxpp_rmq_t0_         = std::chrono::steady_clock::now();                                                                        \
             auto result                  = reinterpret_cast<BOXPP_CONCAT(RmqRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1); \
             auto boxpp_rmq_handler_ms_   = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_rmq_t0_).count(); \
             BOXPP_SEND_RMQ_RESPONSE(result, self, deliveryTag, boxpp_rmq_handler_ms_);                                                                        \
-          } });                                                                                                                                                \
+          },                                                                                                                                                   \
+          BOXPP_RMQ_CURRENT_CONNECTION });                                                                                                                                                \
     }                                                                                                                                                          \
   };                                                                                                                                                           \
   static BOXPP_CONCAT(RmqRouteReg_, __LINE__) BOXPP_CONCAT(rmqRouteRegInstance_, __LINE__);                                                                    \

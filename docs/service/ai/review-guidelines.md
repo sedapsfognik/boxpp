@@ -32,8 +32,9 @@ Core/codegen reviews use `docs/core/ai/review-guidelines.md`. Load the deeper
 
 ## Common Findings
 
-- Client accessor (`getMysql`/`getRmqClient`/`getRedis`) used without the settings
-  block → null deref.
+- A resource accessed by string name where a generated accessor exists, a resource
+  not declared in the spec's `resources:`, or a runtime "is it configured?" fallback
+  (every declared resource is required).
 - Docs/PR claim `start()` blocks/serves/waits-for-signals per `docs/ServiceStructure.md`,
   contradicting `service/src/BaseService.cpp`.
 - Redis code added outside `#ifdef BOXPP_WITH_REDIS`; OFF build breaks.

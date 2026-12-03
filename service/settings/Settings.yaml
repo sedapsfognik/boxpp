@@ -1,33 +1,38 @@
 name: Settings
 type: object
 description: >
-  Service settings aggregating all base-service subsystems. Optional sections
-  may be omitted from the configuration file to disable that subsystem: when a
-  section is absent the corresponding client/server is never created and its
-  accessor on BaseService throws if used (see isXxxEnabled()).
+  Service settings. `base` is always required. Every other section is a list of
+  named resources of one kind (`http`, `mysql`, `postgres`, `redis`,
+  `rabbitmq`, `websocket`, `tgbot`); each entry's `name` is one of the names the
+  service spec declares for that kind in its `resources:` block.
+
+  The spec decides what must be configured: every declared resource needs an
+  entry, and an entry the spec does not declare is an error, so the service
+  refuses to start on a missing or misspelled resource instead of running
+  without it. A kind the service does not use is left out.
 
 properties:
   base:
     type: BaseSettings
     description: Core service settings (required)
   http:
-    type: optional<HttpSettings>
-    description: HTTP server settings (port, threads, nested auth) — omit to disable the HTTP server
-  redis:
-    type: optional<RedisSettings>
-    description: Redis connection settings — omit to disable Redis
-  db:
-    type: optional<DbSettings>
-    description: MySQL connection settings — omit to disable MySQL
+    type: optional<array<HttpSettings>>
+    description: HTTP servers, one per declared `resources.http` name
+  mysql:
+    type: optional<array<DbSettings>>
+    description: MySQL databases, one per declared `resources.mysql` name
   postgres:
-    type: optional<DbSettings>
-    description: PostgreSQL connection settings — omit to disable PostgreSQL
+    type: optional<array<DbSettings>>
+    description: PostgreSQL databases, one per declared `resources.postgres` name
+  redis:
+    type: optional<array<RedisSettings>>
+    description: Redis instances, one per declared `resources.redis` name
   rabbitmq:
-    type: optional<RmqSettings>
-    description: RabbitMQ connection settings — omit to disable RabbitMQ
+    type: optional<array<RmqSettings>>
+    description: RabbitMQ connections, one per declared `resources.rabbitmq` name
   websocket:
-    type: optional<WsSettings>
-    description: WebSocket server settings — omit to disable the WS server
+    type: optional<array<WsSettings>>
+    description: WebSocket servers, one per declared `resources.websocket` name
   tgbot:
-    type: optional<TgBotSettings>
-    description: Telegram bot settings — omit to disable the bot
+    type: optional<array<TgBotSettings>>
+    description: Telegram bots, one per declared `resources.tgbot` name

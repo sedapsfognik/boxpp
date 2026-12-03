@@ -1,19 +1,22 @@
 #pragma once
 
-// sqlpp11 definition of the notes table — what sqlpp11-ddl2cpp generates
-// (condensed with a macro here). One definition serves both databases: the
-// schema in NotesStorage.cpp uses matching column types on MySQL and PostgreSQL.
+// sqlpp11 definitions of the demo's tables — what sqlpp11-ddl2cpp generates
+// (condensed with a macro here). Schemas: NotesStorage.cpp.
 //
-//   column      MySQL                 PostgreSQL       model field (types)
-//   id          BIGINT AUTO_INCREMENT BIGSERIAL        NoteId     (spec/types)
-//   public_id   CHAR(36)              UUID             uuid       (boxpp::Uuid)
-//   text        VARCHAR(1024)         VARCHAR(1024)    NoteText   (spec/types)
-//   pinned      BOOLEAN (TINYINT(1))  BOOLEAN          boolean
-//   attachment  MEDIUMTEXT NULL       TEXT NULL        base64     (boxpp::Base64)
-//   remind_in   BIGINT NULL           BIGINT NULL      ms         (std::chrono::milliseconds)
-//   created_at  DATETIME(3)           TIMESTAMPTZ(3)   timestamp  (system_clock::time_point)
+// notes — PostgreSQL `notes` database:
+//   column      PostgreSQL       model field (types)
+//   id          BIGSERIAL        NoteId     (spec/types)
+//   public_id   UUID             uuid       (boxpp::Uuid)
+//   text        VARCHAR(1024)    NoteText   (spec/types)
+//   pinned      BOOLEAN          boolean
+//   attachment  TEXT NULL        base64     (boxpp::Base64)
+//   remind_in   BIGINT NULL      ms         (std::chrono::milliseconds)
+//   created_at  TIMESTAMPTZ(3)   timestamp  (system_clock::time_point)
 //
-// The model fields carry the types; the table only knows the wire primitives.
+// note_audit — MySQL `audit` database: one row per stored note.
+//   id BIGINT AUTO_INCREMENT, note_public_id CHAR(36), action VARCHAR(16), at DATETIME(3)
+//
+// The model fields carry the types; the tables only know the wire primitives.
 
 #include <sqlpp11/char_sequence.h>
 #include <sqlpp11/data_types.h>
@@ -75,6 +78,38 @@ struct Notes : sqlpp::table_t<Notes, Notes_::Id, Notes_::PublicId, Notes_::Text,
       const T& operator()() const
       {
         return notes;
+      }
+    };
+  };
+};
+
+namespace NoteAudit_
+{
+
+DEMO_NOTES_COLUMN(Id, "id", id, sqlpp::bigint, sqlpp::tag::must_not_insert, sqlpp::tag::must_not_update)
+DEMO_NOTES_COLUMN(NotePublicId, "note_public_id", notePublicId, sqlpp::varchar, sqlpp::tag::require_insert)
+DEMO_NOTES_COLUMN(Action, "action", action, sqlpp::varchar, sqlpp::tag::require_insert)
+DEMO_NOTES_COLUMN(At, "at", at, sqlpp::time_point, sqlpp::tag::must_not_insert, sqlpp::tag::must_not_update)
+
+} // namespace NoteAudit_
+
+struct NoteAudit : sqlpp::table_t<NoteAudit, NoteAudit_::Id, NoteAudit_::NotePublicId, NoteAudit_::Action, NoteAudit_::At>
+{
+  struct _alias_t
+  {
+    static constexpr const char _literal[] = "note_audit";
+    using _name_t                          = sqlpp::make_char_sequence<sizeof(_literal), _literal>;
+    template<typename T>
+    struct _member_t
+    {
+      T noteAudit;
+      T& operator()()
+      {
+        return noteAudit;
+      }
+      const T& operator()() const
+      {
+        return noteAudit;
       }
     };
   };

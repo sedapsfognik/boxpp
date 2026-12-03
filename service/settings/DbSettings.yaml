@@ -1,10 +1,17 @@
 name: DbSettings
 type: object
 description: >
-  SQL database connection settings. Used by the `db` (MySQL) and `postgres`
-  (PostgreSQL) sections of the service settings.
+  SQL database connection settings — one entry of the `mysql` or `postgres`
+  list in the service settings.
 
 properties:
+  name:
+    type: string
+    pattern: "[a-z][a-z0-9_]*"
+    maxLength: 64
+    description: >
+      The resource's name — one of the names the service spec declares for
+      this kind in its `resources:` block (e.g. `notes`, `cache`, `public`).
   host:
     type: string
     description: Database host address

@@ -11,10 +11,5 @@ using boxpp::HttpResult;
 BOXPP_GET(DemoService, "/private/notes")
 // clang-format on
 {
-  if (!demo::storage::hasNotesDatabase(*this))
-  {
-    return HttpResult<NoteList>(Pistache::Http::Code::Service_Unavailable,
-                                std::string("no database configured: add a 'postgres' or 'db' settings section"));
-  }
   return HttpResult<NoteList>(demo::storage::listNotes(*this));
 }

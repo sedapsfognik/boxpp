@@ -24,8 +24,11 @@ Project rules:
   `settings/*.hpp` headers exist only in the build tree.
 - Trust **code** over `docs/ServiceStructure.md`; verify lifecycle claims (what
   `BaseService::start()` does) in `service/src/BaseService.cpp`.
-- Never call `getMysql()`/`getRmqClient()`/`getRedis()` unless the matching settings
-  block is configured.
+- Resources (HTTP servers, MySQL/PostgreSQL/Redis, RabbitMQ connections, WebSocket
+  servers, Telegram bots) are declared by name in the service spec's `resources:`
+  and configured by name in the settings; `start()` refuses a mismatch. Use the
+  generated typed accessors (`ordersPostgres()`, `cacheRedis()`) over
+  `getPostgres("orders")`; never make a resource optional.
 - Keep all Redis code behind `#ifdef BOXPP_WITH_REDIS`; the OFF build must
   compile.
 - Treat `service/settings/*.yaml` as a versioned contract; breaking changes affect

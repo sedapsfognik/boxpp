@@ -21,7 +21,8 @@ service/
     ApiKeyAuthorization.hpp# BOXPP_AUTHORIZE_API_KEY macro
     Logger.hpp             # boxpp::Logger — spdlog wrapper (registers default logger)
     CrashHandler.hpp       # boxpp::CrashHandler — minimal signal-based crash dumps
-    MysqlClient.hpp        # boxpp::MysqlClient + MysqlConnectionGuard (sqlpp11 pool; `db` settings)
+    MysqlClient.hpp        # boxpp::MysqlClient + MysqlConnectionGuard (sqlpp11 pool; a `mysql` settings entry)
+    Resources.hpp          # named resources: DeclaredResources, NamedResources, the spec/settings name check
     PostgresClient.hpp     # boxpp::PostgresClient + PostgresConnectionGuard (sqlpp11 pool; `postgres` settings)
     RedisClient.hpp        # boxpp::RedisClient (cpp_redis) — behind BOXPP_WITH_REDIS
   src/                     # Implementations for the classes above (macros are header-only)

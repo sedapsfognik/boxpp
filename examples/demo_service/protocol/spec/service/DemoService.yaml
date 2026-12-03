@@ -8,12 +8,27 @@ info:
     Reference service shipped with boxpp. Demonstrates one endpoint per
     transport — HTTP (public + authorized), WebSocket, RabbitMQ, chron
     (scheduled jobs) and the Telegram bot (commands + typed messages) — and
-    SQL storage (notes) on MySQL or PostgreSQL.
+    SQL storage: notes in PostgreSQL, an audit trail in MySQL.
     Copy any endpoint declaration + its handler .cpp as a starting point for
     your own service.
 
+# Every resource the service uses, by name. Each needs an entry with that name
+# in the settings file (a list per kind); the service refuses to start on a
+# missing or undeclared one. The generated DemoService has a typed accessor per
+# name: publicHttp(), notesPostgres(), auditMysql(), cacheRedis(), busRmq(),
+# publicWs(), mainTgBot().
+resources:
+  http: [public, admin]   # public: health; admin: everything behind the API key
+  postgres: [notes]       # the notes
+  mysql: [audit]          # one audit row per stored note
+  redis: [cache]          # the heartbeat counter
+  rabbitmq: [bus]
+  websocket: [public]
+  tgbot: [main]
+
 http/get/public/health:
   summary: "Health check"
+  server: public
   description: "Returns the service running status. No authorization."
   operationId: handleHttpDemoHealth
   responses:
@@ -23,6 +38,7 @@ http/get/public/health:
         $ref: "HealthResponse"
 
 http/get/private/echo:
+  server: admin
   summary: "Echo a text back (API-key protected)"
   description: >
     Demonstrates an authorized HTTP endpoint with a JSON body and a required
@@ -41,13 +57,13 @@ http/get/private/echo:
     type: api_key
 
 http/post/private/notes:
+  server: admin
   summary: "Store a note (API-key protected)"
   description: >
-    Demonstrates SQL storage. Validates the CreateNoteRequest body, INSERTs it
-    into the demo_notes table and returns the stored Note (with its generated
-    id) read back from the database. The database is PostgreSQL when the
-    `postgres` settings section is configured, otherwise MySQL (`db`); the
-    handler does not know which.
+    Demonstrates SQL storage on two databases. Validates the CreateNoteRequest
+    body, INSERTs it into the notes table of the `notes` PostgreSQL database,
+    records the creation in the `audit` MySQL database and returns the stored
+    Note (with its generated id) read back from PostgreSQL.
   operationId: handleHttpDemoCreateNote
   parameters:
     - application/json: CreateNoteRequest
@@ -58,28 +74,26 @@ http/post/private/notes:
       description: "Bad request — invalid note"
     "500":
       description: "Database error"
-    "503":
-      description: "No database configured"
   authorization:
     type: api_key
 
 http/get/private/notes:
+  server: admin
   summary: "List stored notes (API-key protected)"
   description: >
     Demonstrates reading a whole SQL result set into a list model: SELECTs
-    every row of demo_notes, oldest first, as a NoteList.
+    every row of the notes table, oldest first, as a NoteList.
   operationId: handleHttpDemoListNotes
   responses:
     "200":
       application/json: NoteList
     "500":
       description: "Database error"
-    "503":
-      description: "No database configured"
   authorization:
     type: api_key
 
 http/get/private/notes/{public_id}:
+  server: admin
   summary: "Get one note by its public id (API-key protected)"
   description: >
     Demonstrates derived types in a path and a header: public_id (a uuid) is
@@ -97,8 +111,6 @@ http/get/private/notes/{public_id}:
       description: "public_id or X-Request-Id is not a UUID"
     "404":
       description: "No note with that public id"
-    "503":
-      description: "No database configured"
   authorization:
     type: api_key
 

@@ -3,15 +3,14 @@
 # Start with:
 #   docker compose -f examples/demo_service/docker/docker-compose.yml up -d --build
 #
-# The demo stores its notes (/private/notes) in MySQL by default. To run it on
-# PostgreSQL instead, start it with the PostgreSQL settings:
-#   DEMO_SETTINGS=./settings.docker.postgres.json \
-#     docker compose -f examples/demo_service/docker/docker-compose.yml up -d --build
+# The settings (settings.docker.json) have an entry for every resource the
+# service spec declares; the service refuses to start without one. The `main`
+# Telegram bot needs a real token there.
 #
 # Services:
-#   redis         — Redis 7 (WS/HTTP handlers and chron jobs can use it)
-#   mysql         — MySQL 8 (`db` section of settings)
-#   postgres      — PostgreSQL 16 (`postgres` section of settings)
+#   redis         — Redis 7 (`cache`: the heartbeat counter)
+#   mysql         — MySQL 8 (`audit`: one row per stored note)
+#   postgres      — PostgreSQL 16 (`notes`: the notes)
 #   rabbitmq      — RabbitMQ 3 with management UI on :15672 (rmq endpoints)
 #   demo_service  — the app; waits for every dependency to be healthy
 #
@@ -99,7 +98,8 @@ services:
     restart: unless-stopped
     command: [/app/demo_service, /app/config/settings.json]
     ports:
-      - 9080:9080   # HTTP
+      - 9080:9080   # HTTP `public` (health)
+      - 9081:9081   # HTTP `admin` (echo, notes — API key)
       - 9002:9002   # WebSocket
     volumes:
       - ${DEMO_SETTINGS:-./settings.docker.json}:/app/config/settings.json:ro

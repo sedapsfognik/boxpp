@@ -16,6 +16,7 @@
 #include <vector>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
+#include <settings/HttpSettings.hpp>
 #include <nlohmann/json.hpp>
 #include <pistache/router.h>
 
@@ -285,15 +286,24 @@ inline void boxpp_log_http_response(bool enabled, int httpCode, const std::strin
   }
 }
 
-// Per-category HTTP logging flag helpers. Templated so they are only
-// instantiated where the service type is complete (route-macro call sites),
-// keeping this header free of BaseService. All rely on getHttpSettings().
-template<typename Service> inline bool boxpp_http_log_request_enabled(const Service* s) { const auto c = s->getHttpSettings(); return c && c->log_request().value_or(false); }
-template<typename Service> inline bool boxpp_http_log_200_enabled(const Service* s)     { const auto c = s->getHttpSettings(); return c && c->log_200().value_or(false);     }
-template<typename Service> inline bool boxpp_http_log_400_enabled(const Service* s)     { const auto c = s->getHttpSettings(); return c && c->log_400().value_or(false);     }
-template<typename Service> inline bool boxpp_http_log_401_enabled(const Service* s)     { const auto c = s->getHttpSettings(); return c && c->log_401().value_or(false);     }
-template<typename Service> inline bool boxpp_http_log_404_enabled(const Service* s)     { const auto c = s->getHttpSettings(); return c && c->log_404().value_or(false);     }
-template<typename Service> inline bool boxpp_http_log_500_enabled(const Service* s)     { const auto c = s->getHttpSettings(); return c && c->log_500().value_or(false);     }
+// The settings of the HTTP server handling the current request. A service may
+// run several HTTP servers (resources.http), each with its own logging flags
+// and keys; the route lambda bound to a server sets this before running the
+// handler, which runs synchronously on that server's worker thread.
+inline HttpSettings::CPtr& boxpp_thread_http_settings()
+{
+  thread_local HttpSettings::CPtr settings;
+  return settings;
+}
+
+// Per-category HTTP logging flag helpers, for the server handling the current
+// request. The service parameter is kept for the call sites' sake.
+template<typename Service> inline bool boxpp_http_log_request_enabled(const Service*) { const auto& c = boxpp_thread_http_settings(); return c && c->log_request().value_or(false); }
+template<typename Service> inline bool boxpp_http_log_200_enabled(const Service*)     { const auto& c = boxpp_thread_http_settings(); return c && c->log_200().value_or(false);     }
+template<typename Service> inline bool boxpp_http_log_400_enabled(const Service*)     { const auto& c = boxpp_thread_http_settings(); return c && c->log_400().value_or(false);     }
+template<typename Service> inline bool boxpp_http_log_401_enabled(const Service*)     { const auto& c = boxpp_thread_http_settings(); return c && c->log_401().value_or(false);     }
+template<typename Service> inline bool boxpp_http_log_404_enabled(const Service*)     { const auto& c = boxpp_thread_http_settings(); return c && c->log_404().value_or(false);     }
+template<typename Service> inline bool boxpp_http_log_500_enabled(const Service*)     { const auto& c = boxpp_thread_http_settings(); return c && c->log_500().value_or(false);     }
 
 // Selects the per-category enabled flag based on the HTTP status code.
 template<typename Service>
@@ -387,6 +397,12 @@ boxpp_handle_not_found(const Service* self, const Pistache::Rest::Request& req, 
 // multiple routes (e.g. overloaded handlers with different body models).
 #define BOXPP_CONCAT_INNER(a, b) a##b
 #define BOXPP_CONCAT(a, b) BOXPP_CONCAT_INNER(a, b)
+
+// The HTTP server an endpoint is served on — a resources.http name from the
+// service spec, set by the generated endpoint header (`server:`). A route
+// macro used without an endpoint header gets "": the service's only server.
+#define BOXPP_HTTP_CURRENT_SERVER BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _SERVER))
+#define BOXPP_ENDPOINT_BOXPP_CURRENT_ENDPOINT_SERVER ""
 
 // Validation code generators for each parameter type
 #define BOXPP_VALIDATE_headers(Model, req, res)                                                                                                                \
@@ -529,6 +545,7 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
     Pistache::Http::Method method;                                                                                                                             \
     const char* path;                                                                                                                                          \
     ServiceType##_HandlerFn handler;                                                                                                                           \
+    const char* server = ""; /* resources.http name; "" = the only server */                                                                                    \
   };                                                                                                                                                           \
   inline std::vector<ServiceType##_RouteDef>& RegistryName()                                                                                                   \
   {                                                                                                                                                            \
@@ -569,19 +586,41 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
   {                                                                                                                                                            \
     return ServiceType##Routes();                                                                                                                              \
   }                                                                                                                                                            \
+  inline void addRoute(const char* server, ServiceType##_RouteDef route)                                                                                       \
+  {                                                                                                                                                            \
+    route.server = server;                                                                                                                                     \
+    ServiceType##Routes().push_back(std::move(route));                                                                                                         \
+  }                                                                                                                                                            \
   }
 
 // Helper to bind all registered routes to a router
 // Used in the generated setupHttpRoutes() implementation
-#define BOXPP_BIND_REGISTERED_HTTP_ROUTES(ServiceType, router)                                                                                                 \
+// Binds the routes of one HTTP server (a resources.http name): the generated
+// setupHttpRoutes() calls it once per server the service declares.
+#define BOXPP_BIND_REGISTERED_HTTP_ROUTES(ServiceType, router, serverName)                                                                                     \
+  {                                                                                                                                                            \
+  const std::string boxppHttpServer_ = (serverName);                                                                                                           \
+  const HttpSettings::CPtr boxppHttpSettings_ = getHttpSettings(boxppHttpServer_);                                                                             \
+  const bool boxppHttpOnlyServer_ = getDeclaredResources().http.size() == 1;                                                                                   \
   for (const auto& route : ServiceType##Routes())                                                                                                              \
   {                                                                                                                                                            \
+    if (route.server[0] == '\0' && !boxppHttpOnlyServer_)                                                                                                      \
+    {                                                                                                                                                          \
+      spdlog::warn("[http] {} {} names no server and the service has several; not bound to '{}'",                                                              \
+                   boxpp_http_method_name(route.method), route.path, boxppHttpServer_);                                                                        \
+      continue;                                                                                                                                                \
+    }                                                                                                                                                          \
+    if (route.server[0] != '\0' && boxppHttpServer_ != route.server)                                                                                           \
+    {                                                                                                                                                          \
+      continue;                                                                                                                                                \
+    }                                                                                                                                                          \
     router.addRoute(                                                                                                                                           \
       route.method,                                                                                                                                            \
       route.path,                                                                                                                                              \
-      [this, &route](const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                                                   \
+      [this, &route, boxppHttpSettings_](const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                               \
         -> Pistache::Rest::Route::Result                                                                                                                       \
       {                                                                                                                                                        \
+        boxpp_thread_http_settings() = boxppHttpSettings_;                                                                                                     \
         boxpp_thread_request_uuid() = boxpp_extract_request_uuid(req);                                                                                        \
         boxpp::ScopedHandlerLog boxppHandlerLog_(                                                                                                              \
           "http", std::string(boxpp_http_method_name(route.method)) + " " + route.path);                                                                       \
@@ -606,8 +645,12 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
       });                                                                                                                                                      \
   }                                                                                                                                                            \
   router.addNotFoundHandler(                                                                                                                                   \
-    [this](const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                                                             \
-    { return boxpp_handle_not_found(this, req, std::move(res)); });
+    [this, boxppHttpSettings_](const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                                         \
+    {                                                                                                                                                          \
+      boxpp_thread_http_settings() = boxppHttpSettings_;                                                                                                       \
+      return boxpp_handle_not_found(this, req, std::move(res));                                                                                                \
+    });                                                                                                                                                        \
+  }
 
 // Typed handlers: an exception thrown by the handler body becomes a 500
 // HttpResult, sent through the normal response path while the route lambda
@@ -678,7 +721,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   {                                                                                                                                                            \
     BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
     {                                                                                                                                                          \
-      boxpp_route_ctx::currentRegistry().push_back(                                                                                                            \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
         { Pistache::Http::Method::Get,                                                                                                                         \
           path,                                                                                                                                                \
           [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
@@ -705,7 +748,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   {                                                                                                                                                            \
     BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
     {                                                                                                                                                          \
-      boxpp_route_ctx::currentRegistry().push_back(                                                                                                            \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
         { Pistache::Http::Method::Get,                                                                                                                         \
           path,                                                                                                                                                \
           [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
@@ -737,7 +780,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   {                                                                                                                                                            \
     BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
     {                                                                                                                                                          \
-      boxpp_route_ctx::currentRegistry().push_back(                                                                                                            \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
         { Pistache::Http::Method::Get,                                                                                                                         \
           path,                                                                                                                                                \
           [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
@@ -771,7 +814,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   {                                                                                                                                                            \
     BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
     {                                                                                                                                                          \
-      boxpp_route_ctx::currentRegistry().push_back(                                                                                                            \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
         { Pistache::Http::Method::Get,                                                                                                                         \
           path,                                                                                                                                                \
           [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
@@ -803,7 +846,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   {                                                                                                                                                            \
     BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
     {                                                                                                                                                          \
-      boxpp_route_ctx::currentRegistry().push_back(                                                                                                            \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
         { Pistache::Http::Method::Post,                                                                                                                        \
           path,                                                                                                                                                \
           [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
@@ -833,7 +876,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   {                                                                                                                                                            \
     BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
     {                                                                                                                                                          \
-      boxpp_route_ctx::currentRegistry().push_back(                                                                                                            \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
         { Pistache::Http::Method::Post,                                                                                                                        \
           path,                                                                                                                                                \
           [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
@@ -865,7 +908,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   {                                                                                                                                                            \
     BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
     {                                                                                                                                                          \
-      boxpp_route_ctx::currentRegistry().push_back(                                                                                                            \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
         { Pistache::Http::Method::Post,                                                                                                                        \
           path,                                                                                                                                                \
           [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
@@ -900,7 +943,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   {                                                                                                                                                              \
     BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                          \
     {                                                                                                                                                            \
-      boxpp_route_ctx::currentRegistry().push_back(                                                                                                              \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                   \
         { Pistache::Http::Method::Post,                                                                                                                          \
           path,                                                                                                                                                  \
           [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                      \
@@ -939,7 +982,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   {                                                                                                                                                            \
     BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
     {                                                                                                                                                          \
-      boxpp_route_ctx::currentRegistry().push_back(                                                                                                            \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
         { Pistache::Http::Method::Post,                                                                                                                        \
           path,                                                                                                                                                \
           [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \
@@ -1093,7 +1136,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   {                                                                                                                                                            \
     BOXPP_CONCAT(RouteReg_, __LINE__)()                                                                                                                        \
     {                                                                                                                                                          \
-      boxpp_route_ctx::currentRegistry().push_back(                                                                                                            \
+      boxpp_route_ctx::addRoute(BOXPP_HTTP_CURRENT_SERVER,                                                                                 \
         { Pistache::Http::Method::Get,                                                                                                                         \
           path,                                                                                                                                                \
           [](boxpp_route_ctx::CurrentService* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                    \

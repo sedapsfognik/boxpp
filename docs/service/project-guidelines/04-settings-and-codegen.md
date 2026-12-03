@@ -49,7 +49,7 @@ Specs live in `service/settings/`. Current shape:
 | `RmqSettings.yaml` | `RmqSettings` | `host`, `port` (u16), `vhost`, `username`, `password`, `tls` (bool), `heartbeat` (u16), optional `exchange_type` |
 | `WsSettings.yaml` | `WsSettings` | `host`, `port` (u16), `tls` (bool), `threads_count` (u16), optional `log_request` / `log_response` |
 | `TgBotSettings.yaml` | `TgBotSettings` | `token`, `polling_timeout` (u16), optional `allowed_user_ids`, `log_commands`, `log_messages` |
-| `Settings.yaml` | `Settings` (aggregate) | `base` (required) + optional `http`, `redis`, `db`, `rabbitmq`, `websocket`, `tgbot` |
+| `Settings.yaml` | `Settings` (aggregate) | `base` (required) + one list per resource kind: `http`, `mysql`, `postgres`, `redis`, `rabbitmq`, `websocket`, `tgbot`. Each entry has a `name`, and the names must match the spec's `resources:` (see `03-public-api-and-lifecycle.md`) |
 
 Notes:
 

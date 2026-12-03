@@ -15,9 +15,9 @@
 //   #include "generated/cpp/service/MyService/endpoints/TgCommandStart.hpp"
 //   BOXPP_TG_COMMAND(MyService)
 //   {
-//     // `this` is MyService* — getRedis(), getTgBot(), getSettings(), ...
+//     // `this` is MyService* — bot() (this endpoint's bot), cacheRedis(), getSettings(), ...
 //     // `msg` is const boxpp::TgMessage& — msg.chatId, msg.fromUser, msg.text, ...
-//     getTgBot().sendMessage(msg.chatId, "Hello!");
+//     bot().sendMessage(msg.chatId, "Hello!");
 //   }
 //
 //   // message handler — text parsed into a model OUTSIDE the body
@@ -25,7 +25,7 @@
 //   BOXPP_TG_MESSAGE(MyService, PercentPerPlayer, msg)
 //   {
 //     // `model` is the parsed+validated PercentPerPlayer; `msg` is the TgMessage
-//     getTgBot().sendMessage(msg.chatId, "luck for " + std::to_string(model.player_id()));
+//     bot().sendMessage(msg.chatId, "luck for " + std::to_string(model.player_id()));
 //   }
 //
 // Start / end / execution time are logged automatically around every handler.
@@ -77,11 +77,13 @@ boxpp_tg_parse_message_sss(const std::string& text)
   {                                                                                                    \
     std::string               command;                                                                 \
     ServiceType##_TgHandlerFn handler;                                                                 \
+    std::string               bot; /* resources.tgbot name */                                          \
   };                                                                                                   \
   struct ServiceType##_TgMessageRouteDef                                                               \
   {                                                                                                    \
     std::string                      label;                                                            \
     ServiceType##_TgMessageHandlerFn handler;                                                          \
+    std::string                      bot; /* resources.tgbot name */                                   \
   };                                                                                                   \
   inline std::vector<ServiceType##_TgCommandRouteDef>& CommandRegistry()                               \
   {                                                                                                    \
@@ -117,8 +119,14 @@ boxpp_tg_parse_message_sss(const std::string& text)
   }                                                                                                    \
   }
 
-template<typename Service> inline bool boxpp_tg_log_commands_enabled(const Service* s) { const auto c = s->getTgBotSettings(); return c && c->log_commands().value_or(false); }
-template<typename Service> inline bool boxpp_tg_log_messages_enabled(const Service* s) { const auto c = s->getTgBotSettings(); return c && c->log_messages().value_or(false); }
+// Logging flags of one bot (its TgBotSettings).
+template<typename SettingsPtr> inline bool boxpp_tg_log_commands_enabled(const SettingsPtr& c) { return c && c->log_commands().value_or(false); }
+template<typename SettingsPtr> inline bool boxpp_tg_log_messages_enabled(const SettingsPtr& c) { return c && c->log_messages().value_or(false); }
+
+// The bot an endpoint belongs to — a resources.tgbot name from the service
+// spec, set by the generated endpoint header (`bot:`). Inside a handler body,
+// bot() is that bot: bot().sendMessage(msg.chatId, "…").
+#define BOXPP_TG_CURRENT_BOT BOXPP_CONCAT(BOXPP_TG_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_TG_ENDPOINT, _BOT))
 
 // ---------------------------------------------------------------------------
 // BOXPP_BIND_REGISTERED_TG_ROUTES
@@ -132,13 +140,13 @@ template<typename Service> inline bool boxpp_tg_log_messages_enabled(const Servi
   for (const auto& boxppTgCmd_ : ServiceType##TgCommandRoutes())                                  \
   {                                                                                               \
     ServiceType* boxppTgSelf_ = this;                                                             \
-    getTgBot().onCommand(                                                                         \
+    getTgBot(boxppTgCmd_.bot).onCommand(                                                          \
       boxppTgCmd_.command,                                                                        \
-      [boxppTgSelf_, boxppTgHandler_ = boxppTgCmd_.handler, boxppTgLabel_ = boxppTgCmd_.command]( \
-        const boxpp::TgMessage& msg)                                                              \
+      [boxppTgSelf_, boxppTgHandler_ = boxppTgCmd_.handler, boxppTgLabel_ = boxppTgCmd_.command,  \
+       boxppTgSettings_ = getTgBotSettings(boxppTgCmd_.bot)](const boxpp::TgMessage& msg)         \
       {                                                                                           \
         boxpp::ScopedHandlerLog boxppHandlerLog_("tgbot", boxppTgLabel_);                         \
-        if (boxpp_tg_log_commands_enabled(boxppTgSelf_))                                          \
+        if (boxpp_tg_log_commands_enabled(boxppTgSettings_))                                      \
           spdlog::info("[tgbot] command=/{} from={}", boxppTgLabel_, msg.fromUser);               \
         boxppTgHandler_(boxppTgSelf_, msg);                                                       \
       });                                                                                         \
@@ -146,10 +154,11 @@ template<typename Service> inline bool boxpp_tg_log_messages_enabled(const Servi
   for (const auto& boxppTgMsg_ : ServiceType##TgMessageRoutes())                                  \
   {                                                                                               \
     ServiceType* boxppTgSelf_ = this;                                                             \
-    getTgBot().onMessage(                                                                         \
-      [boxppTgSelf_, boxppTgHandler_ = boxppTgMsg_.handler](const boxpp::TgMessage& msg) -> bool  \
+    getTgBot(boxppTgMsg_.bot).onMessage(                                                          \
+      [boxppTgSelf_, boxppTgHandler_ = boxppTgMsg_.handler,                                       \
+       boxppTgSettings_ = getTgBotSettings(boxppTgMsg_.bot)](const boxpp::TgMessage& msg) -> bool \
       {                                                                                           \
-        if (boxpp_tg_log_messages_enabled(boxppTgSelf_))                                         \
+        if (boxpp_tg_log_messages_enabled(boxppTgSettings_))                                      \
           spdlog::info("[tgbot] message from={} text={}", msg.fromUser, boxpp_body_preview(msg.text)); \
         return boxppTgHandler_(boxppTgSelf_, msg);                                                \
       });                                                                                         \
@@ -170,6 +179,7 @@ template<typename Service> inline bool boxpp_tg_log_messages_enabled(const Servi
   {                                                                                            \
   struct BOXPP_CONCAT(TgCommandHelper_, __LINE__) : boxpp_tg_route_ctx::CurrentService         \
   {                                                                                            \
+    boxpp::TgBotClient& bot() { return this->getTgBot(BOXPP_TG_CURRENT_BOT); } \
     void handler(const boxpp::TgMessage& msg);                                                 \
   };                                                                                           \
   struct BOXPP_CONCAT(TgCommandReg_, __LINE__)                                                 \
@@ -181,7 +191,8 @@ template<typename Service> inline bool boxpp_tg_log_messages_enabled(const Servi
           [](boxpp_tg_route_ctx::CurrentService* self, const boxpp::TgMessage& msg)            \
           {                                                                                    \
             reinterpret_cast<BOXPP_CONCAT(TgCommandHelper_, __LINE__)*>(self)->handler(msg);   \
-          } });                                                                                \
+          },                                                                                \
+          BOXPP_TG_CURRENT_BOT });                                                                                \
     }                                                                                          \
   };                                                                                           \
   static BOXPP_CONCAT(TgCommandReg_, __LINE__) BOXPP_CONCAT(tgCommandRegInstance_, __LINE__);  \
@@ -205,13 +216,13 @@ template<typename Service> inline bool boxpp_tg_log_messages_enabled(const Servi
 //   {
 //     // `model` is const PercentPerPlayer&  (already parsed + validated)
 //     // `msg`   is const boxpp::TgMessage&  (msg.chatId, msg.fromUser, msg.text)
-//     getTgBot().sendMessage(msg.chatId, std::to_string(model.player_id()));
+//     bot().sendMessage(msg.chatId, std::to_string(model.player_id()));
 //   }
 //
 //   // Legacy catch-all: runs for any non-command text (no parsing).
 //   BOXPP_TG_MESSAGE(MyService)
 //   {
-//     getTgBot().sendMessage(msg.chatId, "You said: " + msg.text);
+//     bot().sendMessage(msg.chatId, "You said: " + msg.text);
 //   }
 //
 // When several typed handlers are registered, the dispatcher tries each in
@@ -226,6 +237,7 @@ template<typename Service> inline bool boxpp_tg_log_messages_enabled(const Servi
   {                                                                                            \
   struct BOXPP_CONCAT(TgMessageHelper_, __LINE__) : boxpp_tg_route_ctx::CurrentService         \
   {                                                                                            \
+    boxpp::TgBotClient& bot() { return this->getTgBot(BOXPP_TG_CURRENT_BOT); } \
     void handler(const boxpp::TgMessage& msg);                                                 \
   };                                                                                           \
   struct BOXPP_CONCAT(TgMessageReg_, __LINE__)                                                 \
@@ -239,7 +251,8 @@ template<typename Service> inline bool boxpp_tg_log_messages_enabled(const Servi
             boxpp::ScopedHandlerLog boxppHandlerLog_("tgbot", "message");                      \
             reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(msg);   \
             return true;                                                                       \
-          } });                                                                                \
+          },                                                                                \
+          BOXPP_TG_CURRENT_BOT });                                                                                \
     }                                                                                          \
   };                                                                                           \
   static BOXPP_CONCAT(TgMessageReg_, __LINE__) BOXPP_CONCAT(tgMessageRegInstance_, __LINE__);  \
@@ -254,6 +267,7 @@ template<typename Service> inline bool boxpp_tg_log_messages_enabled(const Servi
   {                                                                                                                \
   struct BOXPP_CONCAT(TgMessageHelper_, __LINE__) : boxpp_tg_route_ctx::CurrentService                             \
   {                                                                                                                \
+    boxpp::TgBotClient& bot() { return this->getTgBot(BOXPP_TG_CURRENT_BOT); } \
     void handler(const ModelType& model, const boxpp::TgMessage& msgVar);                                         \
   };                                                                                                               \
   struct BOXPP_CONCAT(TgMessageReg_, __LINE__)                                                                     \
@@ -273,7 +287,8 @@ template<typename Service> inline bool boxpp_tg_log_messages_enabled(const Servi
             boxpp::ScopedHandlerLog boxppHandlerLog_("tgbot", "message/" #ModelType);                             \
             reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(*boxppModel_, boxppTgMsg_); \
             return true;                                                                                           \
-          } });                                                                                                    \
+          },                                                                                                    \
+          BOXPP_TG_CURRENT_BOT });                                                                                                    \
     }                                                                                                              \
   };                                                                                                              \
   static BOXPP_CONCAT(TgMessageReg_, __LINE__) BOXPP_CONCAT(tgMessageRegInstance_, __LINE__);                      \

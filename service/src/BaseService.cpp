@@ -1,14 +1,7 @@
 #include <boxpp/service/BaseService.hpp>
-#include <boxpp/service/MysqlClient.hpp>
-#include <boxpp/service/PostgresClient.hpp>
-#include <boxpp/service/RmqClient.hpp>
-#ifdef BOXPP_WITH_REDIS
-#include <boxpp/service/RedisClient.hpp>
-#endif
-#include <boxpp/service/WsServer.hpp>
-#include <boxpp/service/TgBotClient.hpp>
 
 #include <chrono>
+#include <optional>
 #include <thread>
 
 #include <spdlog/spdlog.h>
@@ -16,97 +9,173 @@
 namespace boxpp
 {
 
-BaseService::~BaseService() = default;
+namespace
+{
+
+template<typename SettingsT>
+std::vector<std::string> configuredNames(const std::optional<std::vector<SettingsT>>& entries)
+{
+  std::vector<std::string> names;
+  if (entries)
+  {
+    for (const auto& e : *entries)
+    {
+      names.push_back(e.name());
+    }
+  }
+  return names;
+}
+
+// Each entry's settings as a CPtr that shares ownership with the whole
+// Settings object (aliasing constructor): no copies, and it lives as long as
+// the service does.
+template<typename SettingsT, typename Registry>
+void addEntries(Registry& registry,
+                const Settings::CPtr& owner,
+                const std::optional<std::vector<SettingsT>>& entries)
+{
+  if (entries)
+  {
+    for (const auto& e : *entries)
+    {
+      registry.add(e.name(), std::shared_ptr<const SettingsT>(owner, &e));
+    }
+  }
+}
+
+} // namespace
+
+BaseService::~BaseService()
+{
+  // start() can fail after some RabbitMQ event loops are running (a later
+  // resource did not come up) and then stop() never runs: stop and join them
+  // here, or destroying a joinable std::thread terminates the process.
+  for (auto& e : rabbitmq_)
+  {
+    if (e.resource)
+    {
+      e.resource->stopEventLoop();
+    }
+  }
+  for (auto& t : rabbitmqEventThreads_)
+  {
+    if (t.joinable())
+    {
+      t.join();
+    }
+  }
+}
+
+bool BaseService::collectResources()
+{
+  std::vector<std::string> errors;
+  auto check = [&errors](const std::string& kind,
+                         const std::vector<std::string>& declared,
+                         const std::vector<std::string>& configured)
+  {
+    for (auto& e : checkResourceNames(kind, declared, configured))
+    {
+      errors.push_back(std::move(e));
+    }
+  };
+  check("http", declared_.http, configuredNames(settings_->http()));
+  check("mysql", declared_.mysql, configuredNames(settings_->mysql()));
+  check("postgres", declared_.postgres, configuredNames(settings_->postgres()));
+  check("redis", declared_.redis, configuredNames(settings_->redis()));
+  check("rabbitmq", declared_.rabbitmq, configuredNames(settings_->rabbitmq()));
+  check("websocket", declared_.websocket, configuredNames(settings_->websocket()));
+  check("tgbot", declared_.tgbot, configuredNames(settings_->tgbot()));
+#ifndef BOXPP_WITH_REDIS
+  if (!declared_.redis.empty())
+  {
+    errors.push_back("the service declares redis resources but the boxpp service runtime was built without "
+                     "Redis support (BOXPP_WITH_REDIS=OFF)");
+  }
+#endif
+  if (!errors.empty())
+  {
+    spdlog::error("Service '{}' settings do not match its declared resources:", serviceName_);
+    for (const auto& e : errors)
+    {
+      spdlog::error("  - {}", e);
+    }
+    return false;
+  }
+
+  addEntries(http_, settings_, settings_->http());
+  addEntries(mysql_, settings_, settings_->mysql());
+  addEntries(postgres_, settings_, settings_->postgres());
+#ifdef BOXPP_WITH_REDIS
+  addEntries(redis_, settings_, settings_->redis());
+#endif
+  addEntries(rabbitmq_, settings_, settings_->rabbitmq());
+  addEntries(websocket_, settings_, settings_->websocket());
+  addEntries(tgbot_, settings_, settings_->tgbot());
+  return true;
+}
 
 void BaseService::logSettings() const
 {
+  const auto base = settings_->base();
   spdlog::info("Settings loaded successfully:");
-  spdlog::info("  Service Name: {}", baseSettings_->service_name());
-  spdlog::info("  Crash Dumps:  {}", baseSettings_->crash_dumps_folder());
-  spdlog::info("  Logs Folder:  {}", baseSettings_->logs_folder());
+  spdlog::info("  Service Name: {}", base->service_name());
+  spdlog::info("  Crash Dumps:  {}", base->crash_dumps_folder());
+  spdlog::info("  Logs Folder:  {}", base->logs_folder());
 
-  if (httpSettings_)
+  for (const auto& e : http_)
   {
-    spdlog::info("  HTTP:      port={} threads={} jwt_ttl={}s",
-                 httpSettings_->service_port(),
-                 httpSettings_->threads_count(),
-                 httpSettings_->jwt_ttl());
+    spdlog::info("  http      '{}': port={} threads={} jwt_ttl={}s",
+                 e.name,
+                 e.settings->service_port(),
+                 e.settings->threads_count(),
+                 e.settings->jwt_ttl());
   }
-  else
+  for (const auto& e : mysql_)
   {
-    spdlog::info("  HTTP:      disabled (no 'http' settings)");
+    spdlog::info("  mysql     '{}': {}:{} database={} user={} pool={}",
+                 e.name,
+                 e.settings->host(),
+                 e.settings->port(),
+                 e.settings->database(),
+                 e.settings->user(),
+                 e.settings->pool_size());
   }
-
-  if (redisSettings_)
+  for (const auto& e : postgres_)
   {
-    spdlog::info("  Redis:     {}:{} db={} pool={}",
-                 redisSettings_->host(),
-                 redisSettings_->port(),
-                 redisSettings_->db(),
-                 redisSettings_->pool_size());
+    spdlog::info("  postgres  '{}': {}:{} database={} user={} pool={}",
+                 e.name,
+                 e.settings->host(),
+                 e.settings->port(),
+                 e.settings->database(),
+                 e.settings->user(),
+                 e.settings->pool_size());
   }
-  else
+#ifdef BOXPP_WITH_REDIS
+  for (const auto& e : redis_)
   {
-    spdlog::info("  Redis:     disabled (no 'redis' settings)");
+    spdlog::info("  redis     '{}': {}:{} db={} pool={}",
+                 e.name,
+                 e.settings->host(),
+                 e.settings->port(),
+                 e.settings->db(),
+                 e.settings->pool_size());
   }
-
-  if (dbSettings_)
+#endif
+  for (const auto& e : rabbitmq_)
   {
-    spdlog::info("  MySQL:     {}:{} database={} user={}",
-                 dbSettings_->host(),
-                 dbSettings_->port(),
-                 dbSettings_->database(),
-                 dbSettings_->user());
+    spdlog::info("  rabbitmq  '{}': {}:{} vhost={}", e.name, e.settings->host(), e.settings->port(), e.settings->vhost());
   }
-  else
+  for (const auto& e : websocket_)
   {
-    spdlog::info("  MySQL:     disabled (no 'db' settings)");
+    spdlog::info("  websocket '{}': {}:{} threads={}",
+                 e.name,
+                 e.settings->host(),
+                 e.settings->port(),
+                 e.settings->threads_count());
   }
-
-  if (postgresSettings_)
+  for (const auto& e : tgbot_)
   {
-    spdlog::info("  Postgres:  {}:{} database={} user={}",
-                 postgresSettings_->host(),
-                 postgresSettings_->port(),
-                 postgresSettings_->database(),
-                 postgresSettings_->user());
-  }
-  else
-  {
-    spdlog::info("  Postgres:  disabled (no 'postgres' settings)");
-  }
-
-  if (rabbitMQSettings_)
-  {
-    spdlog::info("  RabbitMQ:  {}:{} vhost={}",
-                 rabbitMQSettings_->host(),
-                 rabbitMQSettings_->port(),
-                 rabbitMQSettings_->vhost());
-  }
-  else
-  {
-    spdlog::info("  RabbitMQ:  disabled (no 'rabbitmq' settings)");
-  }
-
-  if (wsSettings_)
-  {
-    spdlog::info("  WebSocket: {}:{} threads={}",
-                 wsSettings_->host(),
-                 wsSettings_->port(),
-                 wsSettings_->threads_count());
-  }
-  else
-  {
-    spdlog::info("  WebSocket: disabled (no 'websocket' settings)");
-  }
-
-  if (tgBotSettings_)
-  {
-    spdlog::info("  Telegram:  enabled (polling_timeout={}s)", tgBotSettings_->polling_timeout());
-  }
-  else
-  {
-    spdlog::info("  Telegram:  disabled (no 'tgbot' settings)");
+    spdlog::info("  tgbot     '{}': polling_timeout={}s", e.name, e.settings->polling_timeout());
   }
 }
 
@@ -121,85 +190,103 @@ bool BaseService::start()
     return false;
   }
 
+  // Every declared resource must be configured, and nothing undeclared may be:
+  // a missing or misspelled resource stops the service here, before anything
+  // connects.
+  if (!collectResources())
+  {
+    return false;
+  }
+
   logSettings();
 
-  // Each subsystem below is created, wired and started inside a single block
-  // guarded by the presence of its settings section — no settings, no
-  // subsystem. Every configured subsystem is brought up first so that the
-  // service-specific onInit() hook (called last, below) may use any of them.
+  // Every resource is brought up first so that onInit() (called last) may use
+  // any of them. Stores first, then the transports that call handlers.
 
-  // --- MySQL ---
-  if (dbSettings_)
+  for (auto& e : mysql_)
   {
-    mysql_ = std::make_unique<MysqlClient>(dbSettings_);
-    if (!mysql_->connect())
+    e.resource = std::make_unique<MysqlClient>(e.settings);
+    if (!e.resource->connect())
     {
-      spdlog::error("Failed to connect to MySQL");
+      spdlog::error("Failed to connect to MySQL '{}'", e.name);
       return false;
     }
   }
 
-  // --- PostgreSQL ---
-  if (postgresSettings_)
+  for (auto& e : postgres_)
   {
-    postgres_ = std::make_unique<PostgresClient>(postgresSettings_);
-    if (!postgres_->connect())
+    e.resource = std::make_unique<PostgresClient>(e.settings);
+    if (!e.resource->connect())
     {
-      spdlog::error("Failed to connect to PostgreSQL");
+      spdlog::error("Failed to connect to PostgreSQL '{}'", e.name);
       return false;
     }
   }
 
-  // --- Redis ---
-  if (redisSettings_)
-  {
 #ifdef BOXPP_WITH_REDIS
-    redis_ = std::make_unique<RedisClient>(redisSettings_);
-    if (!redis_->connect())
+  for (auto& e : redis_)
+  {
+    e.resource = std::make_unique<RedisClient>(e.settings);
+    if (!e.resource->connect())
     {
-      spdlog::error("Failed to connect to Redis");
+      spdlog::error("Failed to connect to Redis '{}'", e.name);
       return false;
     }
-#else
-    spdlog::error("'redis' settings present but the boxpp service runtime was built without Redis support "
-                  "(BOXPP_WITH_REDIS=OFF)");
-    return false;
+  }
 #endif
-  }
 
-  // --- RabbitMQ: connect, register consumers, run the event loop ---
-  if (rabbitMQSettings_)
+  // --- RabbitMQ: connect every connection, register consumers, then run one
+  // event loop per connection. ---
+  for (auto& e : rabbitmq_)
   {
-    rabbitmq_ = std::make_unique<RmqClient>(rabbitMQSettings_);
-    if (!rabbitmq_->connect())
+    e.resource = std::make_unique<RmqClient>(e.settings);
+    if (!e.resource->connect())
     {
-      spdlog::error("Failed to connect to RabbitMQ");
+      spdlog::error("Failed to connect to RabbitMQ '{}'", e.name);
       return false;
     }
+  }
+  if (!rabbitmq_.empty())
+  {
     setupRmqRoutes();
-    rabbitmqEventThread_ = std::thread([this]() { rabbitmq_->runEventLoop(); });
-    spdlog::info("RabbitMQ event loop started");
-  }
-
-  // --- WebSocket: create, register handlers, start serving ---
-  if (wsSettings_)
-  {
-    wsServer_ = std::make_unique<WsServer>(wsSettings_);
-    setupWsRoutes();
-    wsServer_->start();
-    spdlog::info("[ws] server started on port {}", wsSettings_->port());
-  }
-
-  // --- Telegram bot: create, register commands, start long-polling ---
-  if (tgBotSettings_)
-  {
-    tgBot_ = std::make_unique<TgBotClient>(tgBotSettings_);
-    // Register the service's command handlers (declared via BOXPP_TG_COMMAND).
-    setupTgBotRoutes();
-    if (!tgBot_->start())
+    for (auto& e : rabbitmq_)
     {
-      spdlog::error("Failed to start Telegram bot");
-      return false;
+      RmqClient* client = e.resource.get();
+      rabbitmqEventThreads_.emplace_back([client]() { client->runEventLoop(); });
+      spdlog::info("[rmq] '{}' event loop started", e.name);
+    }
+  }
+
+  // --- WebSocket: create every server, register handlers, start serving ---
+  for (auto& e : websocket_)
+  {
+    e.resource = std::make_unique<WsServer>(e.settings);
+  }
+  if (!websocket_.empty())
+  {
+    setupWsRoutes();
+    for (auto& e : websocket_)
+    {
+      e.resource->start();
+      spdlog::info("[ws] '{}' server started on port {}", e.name, e.settings->port());
+    }
+  }
+
+  // --- Telegram bots: create, register handlers, start long-polling ---
+  for (auto& e : tgbot_)
+  {
+    e.resource = std::make_unique<TgBotClient>(e.settings);
+  }
+  if (!tgbot_.empty())
+  {
+    setupTgBotRoutes();
+    for (auto& e : tgbot_)
+    {
+      if (!e.resource->start())
+      {
+        spdlog::error("Failed to start Telegram bot '{}'", e.name);
+        return false;
+      }
     }
   }
 
@@ -207,21 +294,26 @@ bool BaseService::start()
   setupChronRoutes();
   chronScheduler_.start();
 
-  // --- HTTP: create, register routes, bind the endpoint and start serving on
-  // background worker threads (non-blocking, like every other subsystem). ---
-  if (httpSettings_)
+  // --- HTTP: create every server, register routes, bind and serve on
+  // background worker threads (non-blocking). ---
+  for (auto& e : http_)
   {
-    httpServer_ = std::make_unique<HttpServiceBase>();
+    e.resource = std::make_unique<HttpServiceBase>();
+  }
+  if (!http_.empty())
+  {
     setupHttpRoutes();
-    httpServer_->init(Pistache::Address(Pistache::Ipv4::any(), Pistache::Port(httpSettings_->service_port())),
-                      httpSettings_->threads_count());
-    httpServer_->start(); // non-blocking: serves on its own worker threads
-    spdlog::info("[http] server listening on port {}", httpSettings_->service_port());
+    for (auto& e : http_)
+    {
+      e.resource->init(Pistache::Address(Pistache::Ipv4::any(), Pistache::Port(e.settings->service_port())),
+                       e.settings->threads_count());
+      e.resource->start();
+      spdlog::info("[http] '{}' listening on port {}", e.name, e.settings->service_port());
+    }
   }
 
-  // Service-specific initialization (user hook), called LAST — every configured
-  // subsystem is already created, wired and running, so onInit() may use any of
-  // them (query DB/Redis, publish over RabbitMQ/WebSocket, schedule work, ...).
+  // Service-specific initialization (user hook), called LAST — every resource
+  // is already created, wired and running.
   spdlog::info("Calling onInit() for service initialization");
   if (!onInit())
   {
@@ -231,16 +323,13 @@ bool BaseService::start()
 
   spdlog::info("Service '{}' started successfully", serviceName_);
 
-  // Run until a shutdown signal is received. This wait loop is the single
-  // mechanism that keeps the process alive; it is independent of any individual
-  // subsystem — in particular it does NOT rely on the HTTP server. Every
-  // subsystem (HTTP included) runs on its own background threads until then.
+  // Run until a shutdown signal is received. Every resource runs on its own
+  // background threads until then.
   while (!isShutdownRequested())
   {
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
   }
 
-  // Shutdown was requested → tear everything down (onShutdown() runs first).
   stop();
   return true;
 }
@@ -255,58 +344,83 @@ void BaseService::stop()
 
   spdlog::info("Stopping service '{}'", serviceName_);
 
-  // User cleanup first, while every subsystem is still alive.
+  // User cleanup first, while every resource is still alive.
   onShutdown();
 
-  // Stop the Telegram bot long-poll first so no new commands arrive mid-teardown.
-  if (tgBot_)
+  // Stop the Telegram long-polls first so no new commands arrive mid-teardown.
+  for (auto& e : tgbot_)
   {
-    tgBot_->stop();
+    if (e.resource)
+    {
+      e.resource->stop();
+    }
   }
 
-  // Stop the RabbitMQ event loop and wait for its thread.
-  if (rabbitmq_)
+  // Stop every RabbitMQ event loop and wait for the threads.
+  for (auto& e : rabbitmq_)
   {
-    rabbitmq_->stopEventLoop();
+    if (e.resource)
+    {
+      e.resource->stopEventLoop();
+    }
   }
-  if (rabbitmqEventThread_.joinable())
+  for (auto& t : rabbitmqEventThreads_)
   {
-    rabbitmqEventThread_.join();
+    if (t.joinable())
+    {
+      t.join();
+    }
   }
-  if (rabbitmq_)
+  for (auto& e : rabbitmq_)
   {
-    rabbitmq_->disconnect();
+    if (e.resource)
+    {
+      e.resource->disconnect();
+    }
   }
 
-  // Stop the WebSocket server.
-  if (wsServer_)
+  for (auto& e : websocket_)
   {
-    wsServer_->stop();
+    if (e.resource)
+    {
+      e.resource->stop();
+    }
   }
 
-  // Stop the HTTP server (idempotent; also unblocks serve() if still running).
-  if (httpServer_)
+  for (auto& e : http_)
   {
-    httpServer_->shutdown();
+    if (e.resource)
+    {
+      e.resource->shutdown();
+    }
   }
 
   // Stop the chron scheduler (joins its worker thread).
   chronScheduler_.stop();
 
-  // Disconnect from databases.
+  // Disconnect the stores last: handlers that were still running could use them.
 #ifdef BOXPP_WITH_REDIS
-  if (redis_)
+  for (auto& e : redis_)
   {
-    redis_->disconnect();
+    if (e.resource)
+    {
+      e.resource->disconnect();
+    }
   }
 #endif
-  if (mysql_)
+  for (auto& e : mysql_)
   {
-    mysql_->disconnect();
+    if (e.resource)
+    {
+      e.resource->disconnect();
+    }
   }
-  if (postgres_)
+  for (auto& e : postgres_)
   {
-    postgres_->disconnect();
+    if (e.resource)
+    {
+      e.resource->disconnect();
+    }
   }
 
   lifecycle_.cleanup();

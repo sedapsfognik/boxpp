@@ -3,6 +3,7 @@
 #include <boxpp/service/Logger.hpp>
 #include <boxpp/service/MysqlClient.hpp>
 #include <boxpp/service/PostgresClient.hpp>
+#include <boxpp/service/Resources.hpp>
 #include <boxpp/service/RmqClient.hpp>
 #ifdef BOXPP_WITH_REDIS
 #include <boxpp/service/RedisClient.hpp>
@@ -13,15 +14,17 @@
 #include <boxpp/service/ChronScheduler.hpp>
 #include <boxpp/service/ServiceLifecycle.hpp>
 #include <memory>
-#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <vector>
 
 #include <settings/BaseSettings.hpp>
 #include <settings/DbSettings.hpp>
 #include <settings/HttpSettings.hpp>
 #include <settings/RmqSettings.hpp>
 #include <settings/RedisSettings.hpp>
+#include <settings/Settings.hpp>
 #include <settings/TgBotSettings.hpp>
 #include <settings/WsSettings.hpp>
 
@@ -31,8 +34,12 @@ namespace boxpp
 /**
  * @brief Abstract base class for all services
  *
- * Integrates ServiceLifecycle, Logger, and provides virtual hooks for
- * service-specific initialization and shutdown logic.
+ * Integrates ServiceLifecycle, Logger and the service's named resources (see
+ * Resources.hpp): HTTP servers, MySQL and PostgreSQL databases, Redis
+ * instances, RabbitMQ connections, WebSocket servers and Telegram bots. The
+ * generated service passes the names its spec declares; start() checks them
+ * against the settings, creates every resource, registers the routes, calls
+ * onInit() and serves until shutdown.
  *
  * Derived classes should:
  * 1. Override onInit() for service-specific initialization
@@ -43,25 +50,12 @@ namespace boxpp
 class BaseService
 {
 public:
-  explicit BaseService(BaseSettings::CPtr baseSettings,
-                       HttpSettings::CPtr httpSettings,
-                       RedisSettings::CPtr redisSettings,
-                       DbSettings::CPtr dbSettings,
-                       RmqSettings::CPtr rabbitMQSettings,
-                       WsSettings::CPtr wsSettings,
-                       TgBotSettings::CPtr tgBotSettings,
-                       DbSettings::CPtr postgresSettings = nullptr)
-    : baseSettings_(baseSettings)
-    , httpSettings_(httpSettings)
-    , redisSettings_(redisSettings)
-    , dbSettings_(dbSettings)
-    , rabbitMQSettings_(rabbitMQSettings)
-    , wsSettings_(wsSettings)
-    , tgBotSettings_(tgBotSettings)
-    , postgresSettings_(postgresSettings)
-    , logger_(baseSettings->logs_folder(), baseSettings->service_name())
-    , lifecycle_(baseSettings->crash_dumps_folder())
-    , serviceName_(baseSettings->service_name())
+  BaseService(Settings::CPtr settings, DeclaredResources declared)
+    : settings_(std::move(settings))
+    , declared_(std::move(declared))
+    , logger_(settings_->base()->logs_folder(), settings_->base()->service_name())
+    , lifecycle_(settings_->base()->crash_dumps_folder())
+    , serviceName_(settings_->base()->service_name())
   {
   }
 
@@ -70,17 +64,18 @@ public:
   /**
    * @brief Start the service
    *
-   * Initializes the lifecycle (crash handler, signals),
-   * calls onInit(), and returns control to the caller.
+   * Checks the settings against the declared resources, initializes the
+   * lifecycle (crash handler, signals), creates every resource, registers the
+   * routes, calls onInit() and serves until a shutdown signal.
    *
-   * @return true if initialization successful, false otherwise
+   * @return true after a clean shutdown, false if the service could not start
    */
   bool start();
 
   /**
    * @brief Stop the service
    *
-   * Calls onShutdown() if not already called, then cleans up lifecycle.
+   * Calls onShutdown() if not already called, then stops every resource.
    */
   void stop();
 
@@ -88,44 +83,19 @@ public:
 
   const std::string& getServiceName() const;
 
+  const Settings::CPtr& getSettings() const
+  {
+    return settings_;
+  }
+
   BaseSettings::CPtr getBaseSettings() const
   {
-    return baseSettings_;
+    return settings_->base();
   }
 
-  HttpSettings::CPtr getHttpSettings() const
+  const DeclaredResources& getDeclaredResources() const
   {
-    return httpSettings_;
-  }
-
-  WsSettings::CPtr getWsSettings() const
-  {
-    return wsSettings_;
-  }
-
-  TgBotSettings::CPtr getTgBotSettings() const
-  {
-    return tgBotSettings_;
-  }
-
-  RedisSettings::CPtr getRedisSettings() const
-  {
-    return redisSettings_;
-  }
-
-  DbSettings::CPtr getDbSettings() const
-  {
-    return dbSettings_;
-  }
-
-  DbSettings::CPtr getPostgresSettings() const
-  {
-    return postgresSettings_;
-  }
-
-  RmqSettings::CPtr getRmqClientSettings() const
-  {
-    return rabbitMQSettings_;
+    return declared_;
   }
 
   Logger& getLogger()
@@ -138,195 +108,71 @@ public:
   }
 
   // -------------------------------------------------------------------------
-  // Optional subsystems.
-  //
-  // The HTTP server, Redis, MySQL, PostgreSQL, RabbitMQ and the WebSocket server are each
-  // created only when their settings section is present in the configuration
-  // file. Use the isXxxEnabled() queries to check availability; the getXxx()
-  // accessors throw std::logic_error if the subsystem was not configured,
-  // turning a silent null dereference into a clear, actionable error.
+  // Named resources. `name` is one the service spec declares in `resources:`;
+  // the generated service also has a typed accessor per name (e.g.
+  // notesPostgres() for getPostgres("notes")). An unknown name throws
+  // std::logic_error.
   // -------------------------------------------------------------------------
 
-  bool isHttpEnabled() const
+  HttpServiceBase& getHttpServer(std::string_view name) const
   {
-    return static_cast<bool>(httpServer_);
+    return http_.get(name, serviceName_);
+  }
+  HttpSettings::CPtr getHttpSettings(std::string_view name) const
+  {
+    return http_.settings(name, serviceName_);
   }
 
-  bool isRedisEnabled() const
+  MysqlClient& getMysql(std::string_view name) const
   {
-#ifdef BOXPP_WITH_REDIS
-    return static_cast<bool>(redis_);
-#else
-    return false;
-#endif
+    return mysql_.get(name, serviceName_);
+  }
+  DbSettings::CPtr getMysqlSettings(std::string_view name) const
+  {
+    return mysql_.settings(name, serviceName_);
   }
 
-  bool isMysqlEnabled() const
+  PostgresClient& getPostgres(std::string_view name) const
   {
-    return static_cast<bool>(mysql_);
+    return postgres_.get(name, serviceName_);
   }
-
-  bool isPostgresEnabled() const
+  DbSettings::CPtr getPostgresSettings(std::string_view name) const
   {
-    return static_cast<bool>(postgres_);
-  }
-
-  bool isRmqEnabled() const
-  {
-    return static_cast<bool>(rabbitmq_);
-  }
-
-  bool isWsEnabled() const
-  {
-    return static_cast<bool>(wsServer_);
-  }
-
-  bool isTgBotEnabled() const
-  {
-    return static_cast<bool>(tgBot_);
-  }
-
-  HttpServiceBase& getHttpServer()
-  {
-    if (!httpServer_)
-    {
-      throw std::logic_error("getHttpServer() called but the HTTP server is not configured (no 'http' settings) for "
-                             "service '" +
-                             serviceName_ + "'");
-    }
-    return *httpServer_;
-  }
-  const HttpServiceBase& getHttpServer() const
-  {
-    if (!httpServer_)
-    {
-      throw std::logic_error("getHttpServer() called but the HTTP server is not configured (no 'http' settings) for "
-                             "service '" +
-                             serviceName_ + "'");
-    }
-    return *httpServer_;
+    return postgres_.settings(name, serviceName_);
   }
 
 #ifdef BOXPP_WITH_REDIS
-  RedisClient& getRedis()
+  RedisClient& getRedis(std::string_view name) const
   {
-    if (!redis_)
-    {
-      throw std::logic_error("getRedis() called but Redis is not configured (no 'redis' settings) for service '" +
-                             serviceName_ + "'");
-    }
-    return *redis_;
-  }
-  const RedisClient& getRedis() const
-  {
-    if (!redis_)
-    {
-      throw std::logic_error("getRedis() called but Redis is not configured (no 'redis' settings) for service '" +
-                             serviceName_ + "'");
-    }
-    return *redis_;
+    return redis_.get(name, serviceName_);
   }
 #endif
 
-  MysqlClient& getMysql()
+  RmqClient& getRmq(std::string_view name) const
   {
-    if (!mysql_)
-    {
-      throw std::logic_error("getMysql() called but MySQL is not configured (no 'db' settings) for service '" +
-                             serviceName_ + "'");
-    }
-    return *mysql_;
+    return rabbitmq_.get(name, serviceName_);
   }
-  const MysqlClient& getMysql() const
+  RmqSettings::CPtr getRmqSettings(std::string_view name) const
   {
-    if (!mysql_)
-    {
-      throw std::logic_error("getMysql() called but MySQL is not configured (no 'db' settings) for service '" +
-                             serviceName_ + "'");
-    }
-    return *mysql_;
+    return rabbitmq_.settings(name, serviceName_);
   }
 
-  PostgresClient& getPostgres()
+  WsServer& getWsServer(std::string_view name) const
   {
-    if (!postgres_)
-    {
-      throw std::logic_error("getPostgres() called but PostgreSQL is not configured (no 'postgres' settings) for service '" +
-                             serviceName_ + "'");
-    }
-    return *postgres_;
+    return websocket_.get(name, serviceName_);
   }
-  const PostgresClient& getPostgres() const
+  WsSettings::CPtr getWsSettings(std::string_view name) const
   {
-    if (!postgres_)
-    {
-      throw std::logic_error("getPostgres() called but PostgreSQL is not configured (no 'postgres' settings) for service '" +
-                             serviceName_ + "'");
-    }
-    return *postgres_;
+    return websocket_.settings(name, serviceName_);
   }
 
-  RmqClient& getRmqClient()
+  TgBotClient& getTgBot(std::string_view name) const
   {
-    if (!rabbitmq_)
-    {
-      throw std::logic_error("getRmqClient() called but RabbitMQ is not configured (no 'rabbitmq' settings) for "
-                             "service '" +
-                             serviceName_ + "'");
-    }
-    return *rabbitmq_;
+    return tgbot_.get(name, serviceName_);
   }
-  const RmqClient& getRmqClient() const
+  TgBotSettings::CPtr getTgBotSettings(std::string_view name) const
   {
-    if (!rabbitmq_)
-    {
-      throw std::logic_error("getRmqClient() called but RabbitMQ is not configured (no 'rabbitmq' settings) for "
-                             "service '" +
-                             serviceName_ + "'");
-    }
-    return *rabbitmq_;
-  }
-
-  WsServer& getWsServer()
-  {
-    if (!wsServer_)
-    {
-      throw std::logic_error("getWsServer() called but the WebSocket server is not configured (no 'websocket' "
-                             "settings) for service '" +
-                             serviceName_ + "'");
-    }
-    return *wsServer_;
-  }
-  const WsServer& getWsServer() const
-  {
-    if (!wsServer_)
-    {
-      throw std::logic_error("getWsServer() called but the WebSocket server is not configured (no 'websocket' "
-                             "settings) for service '" +
-                             serviceName_ + "'");
-    }
-    return *wsServer_;
-  }
-
-  TgBotClient& getTgBot()
-  {
-    if (!tgBot_)
-    {
-      throw std::logic_error("getTgBot() called but the Telegram bot is not configured (no 'tgbot' settings) for "
-                             "service '" +
-                             serviceName_ + "'");
-    }
-    return *tgBot_;
-  }
-  const TgBotClient& getTgBot() const
-  {
-    if (!tgBot_)
-    {
-      throw std::logic_error("getTgBot() called but the Telegram bot is not configured (no 'tgbot' settings) for "
-                             "service '" +
-                             serviceName_ + "'");
-    }
-    return *tgBot_;
+    return tgbot_.settings(name, serviceName_);
   }
 
   ChronScheduler& getChronScheduler()
@@ -342,8 +188,7 @@ protected:
   /**
    * @brief Service-specific initialization hook
    *
-   * Called after lifecycle initialization (logger, crash handler, signals).
-   * Override this to perform service-specific setup.
+   * Called last in start(), when every resource is created and running.
    *
    * @return true if initialization successful, false otherwise
    */
@@ -352,48 +197,46 @@ protected:
   /**
    * @brief Service-specific shutdown hook
    *
-   * Called when shutdown is requested (signal or explicit call).
-   * Override this to perform service-specific cleanup.
+   * Called first in stop(), while every resource is still alive.
    */
   virtual void onShutdown() = 0;
 
-  // Route-registration hooks, implemented by the generated service for each
-  // subsystem it declares (HTTP/RMQ/WS/chron). start() invokes each one only
-  // when that subsystem's settings are present (chron is always registered);
-  // the no-op defaults mean a service without a given subsystem needs no
-  // override.
+  // Route-registration hooks, implemented by the generated service: each binds
+  // every endpoint of its kind to the resource the endpoint names (`server:`,
+  // `connection:`, `bot:` in the spec). start() calls each once, after the
+  // kind's resources are created and before they start serving.
   virtual void setupHttpRoutes() {}
   virtual void setupRmqRoutes() {}
   virtual void setupWsRoutes() {}
   virtual void setupTgBotRoutes() {}
   virtual void setupChronRoutes() {}
 
-  // Log every configured subsystem (and which ones are disabled) at startup.
+  // Log every configured resource at startup (passwords and tokens left out).
   void logSettings() const;
 
-  BaseSettings::CPtr baseSettings_;
-  HttpSettings::CPtr httpSettings_;
-  RedisSettings::CPtr redisSettings_;
-  DbSettings::CPtr dbSettings_;
-  RmqSettings::CPtr rabbitMQSettings_;
-  WsSettings::CPtr wsSettings_;
-  TgBotSettings::CPtr tgBotSettings_;
-  DbSettings::CPtr postgresSettings_;
+private:
+  // Checks the settings against declared_ and fills the registries with each
+  // resource's name and settings; false (errors logged) on any mismatch.
+  bool collectResources();
+
+  Settings::CPtr settings_;
+  DeclaredResources declared_;
   Logger logger_;
   ServiceLifecycle lifecycle_;
   std::string serviceName_;
   bool shutdownCalled_ = false;
-  std::unique_ptr<HttpServiceBase> httpServer_;
+
+  NamedResources<HttpServiceBase, HttpSettings> http_{ "http" };
+  NamedResources<MysqlClient, DbSettings> mysql_{ "mysql" };
+  NamedResources<PostgresClient, DbSettings> postgres_{ "postgres" };
 #ifdef BOXPP_WITH_REDIS
-  std::unique_ptr<RedisClient> redis_;
+  NamedResources<RedisClient, RedisSettings> redis_{ "redis" };
 #endif
-  std::unique_ptr<MysqlClient> mysql_;
-  std::unique_ptr<PostgresClient> postgres_;
-  std::unique_ptr<RmqClient> rabbitmq_;
-  std::unique_ptr<WsServer> wsServer_;
-  std::unique_ptr<TgBotClient> tgBot_;
+  NamedResources<RmqClient, RmqSettings> rabbitmq_{ "rabbitmq" };
+  NamedResources<WsServer, WsSettings> websocket_{ "websocket" };
+  NamedResources<TgBotClient, TgBotSettings> tgbot_{ "tgbot" };
   ChronScheduler chronScheduler_;
-  std::thread rabbitmqEventThread_;
+  std::vector<std::thread> rabbitmqEventThreads_;
 };
 
 } // namespace boxpp

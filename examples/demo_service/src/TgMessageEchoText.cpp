@@ -11,5 +11,5 @@
 BOXPP_TG_MESSAGE(DemoService, EchoText, msg)
 // clang-format on
 {
-  getTgBot().sendMessage(msg.chatId, "echo: " + model.text());
+  bot().sendMessage(msg.chatId, "echo: " + model.text());
 }

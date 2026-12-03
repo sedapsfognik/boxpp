@@ -15,6 +15,9 @@ import re
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from boxpp_resources import ENDPOINT_FIELD, KINDS, accessor_name, load_resources, resolve  # noqa: E402
+
 
 def _load_service_spec(path: Path) -> Dict:
     """Load and parse service specification from YAML file."""
@@ -38,6 +41,8 @@ def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
     if "operations" in spec and isinstance(spec["operations"], list):
         for op in spec["operations"]:
             if isinstance(op, dict) and "name" in op:
+                op = dict(op)
+                op["server"] = resolve(load_resources(spec), "http", op.get("server"), "server", op["name"])
                 operations.append(op)
         return operations
     
@@ -159,6 +164,7 @@ def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
             "kind": kind,
             "method": method,
             "path": path,
+            "server": resolve(load_resources(spec), "http", op.get("server"), "server", key),
         }
         if body_model:
             operation["bodyModel"] = body_model
@@ -330,6 +336,7 @@ def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
                 "kind": kind,
                 "method": method.lower(),
                 "path": path,
+                "server": resolve(load_resources(spec), "http", op.get("server"), "server", f"{method} {path}"),
             }
             if body_model:
                 operation["bodyModel"] = body_model
@@ -416,7 +423,8 @@ def _collect_ws_operations(spec: Dict) -> List[Dict]:
                 if mime.startswith("application/") and isinstance(model, str):
                     response_model = model
                     break
-        ops.append({"name": op_id, "path": "/" + path, "bodyModel": body_model, "responseModel": response_model})
+        ops.append({"name": op_id, "path": "/" + path, "bodyModel": body_model, "responseModel": response_model,
+                    "server": resolve(load_resources(spec), "websocket", op.get("server"), "server", key)})
     return ops
 
 
@@ -450,10 +458,18 @@ def _collect_rmq_operations(spec: Dict) -> List[Dict]:
                 if mime.startswith("application/") and isinstance(model, str):
                     response_model = model
                     break
+        resources = load_resources(spec)
+        connection = resolve(resources, "rabbitmq", op.get("connection"), "connection", key)
+        response_connection = connection
+        if isinstance(response, dict) and response.get("connection") is not None:
+            response_connection = resolve(resources, "rabbitmq", response.get("connection"),
+                                          "response.connection", key)
         ops.append({
             "name": op_id,
             "key": key,
             "rest": rest,
+            "connection": connection,
+            "responseConnection": response_connection,
             "bodyModel": body_model,
             "responseModel": response_model,
             "exchange": exchange,
@@ -658,6 +674,9 @@ def generate_ws_endpoint_header(spec: Dict, op: Dict) -> str:
         f"// WebSocket URL path this handler listens on",
         f'#define BOXPP_WS_ENDPOINT_{op_id}_PATH "{path}"',
         "",
+        f"// WebSocket server (resources.websocket) this handler is served on",
+        f'#define BOXPP_WS_ENDPOINT_{op_id}_SERVER "{op["server"]}"',
+        "",
     ]
     return "\n".join(lines)
 
@@ -705,6 +724,10 @@ def generate_rmq_endpoint_header(spec: Dict, op: Dict) -> str:
         "",
         f"// Response content type",
         f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_MIME "application/json"',
+        "",
+        f"// RabbitMQ connections (resources.rabbitmq): consumed on, response published on",
+        f'#define BOXPP_ENDPOINT_{op_id}_CONNECTION "{op["connection"]}"',
+        f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_CONNECTION "{op["responseConnection"]}"',
     ]
     if exchange:
         lines += [
@@ -788,7 +811,8 @@ def _collect_tgbot_operations(spec: Dict) -> List[Dict]:
         rest = key[len("tgbot/"):]
         if rest == "message":
             op_id = op.get("operationId", "handleTgMessage")
-            ops.append({"name": op_id, "kind": "message", "command": None, "model": None})
+            ops.append({"name": op_id, "kind": "message", "command": None, "model": None,
+                        "bot": resolve(load_resources(spec), "tgbot", op.get("bot"), "bot", key)})
         elif rest.startswith("message/"):
             model = rest[len("message/"):].strip("/")
             # `parameters: - application/sss: <Model>` is authoritative when present.
@@ -801,7 +825,8 @@ def _collect_tgbot_operations(spec: Dict) -> List[Dict]:
                 )
             default_id = "handle" + model + "TgMessage"
             op_id = op.get("operationId", default_id)
-            ops.append({"name": op_id, "kind": "message", "command": None, "model": model})
+            ops.append({"name": op_id, "kind": "message", "command": None, "model": model,
+                        "bot": resolve(load_resources(spec), "tgbot", op.get("bot"), "bot", key)})
         elif rest.startswith("command/"):
             name = rest[len("command/"):].strip("/")
             if not name:
@@ -812,7 +837,8 @@ def _collect_tgbot_operations(spec: Dict) -> List[Dict]:
                 p.capitalize() for p in re.split(r"[^0-9A-Za-z]+", name) if p
             )
             op_id = op.get("operationId", default_id)
-            ops.append({"name": op_id, "kind": "command", "command": "/" + name, "model": None})
+            ops.append({"name": op_id, "kind": "command", "command": "/" + name, "model": None,
+                        "bot": resolve(load_resources(spec), "tgbot", op.get("bot"), "bot", key)})
         else:
             raise ValueError(
                 f"unknown tgbot spec key '{key}' "
@@ -874,6 +900,9 @@ def generate_tgbot_endpoint_header(spec: Dict, op: Dict) -> str:
         "",
         f"// Endpoint identifier for {op_id} — {ident_comment}",
         f"#define BOXPP_CURRENT_TG_ENDPOINT {op_id}",
+        "",
+        "// Telegram bot (resources.tgbot) this handler belongs to",
+        f'#define BOXPP_TG_ENDPOINT_{op_id}_BOT "{op["bot"]}"',
     ]
     if kind == "command":
         lines += [
@@ -965,23 +994,25 @@ def generate_header(spec: Dict) -> str:
     
     methods_block = "\n".join(method_decls)
 
-    # Emit extra setup methods if ws/rmq/chron operations exist in spec
-    has_rmq = any(isinstance(k, str) and k.startswith("rmq/") for k in spec)
-    has_ws = any(isinstance(k, str) and k.startswith("ws/") for k in spec)
+    # Route-setup overrides for the kinds the service declares resources of
+    resources = load_resources(spec, str(service_name))
     has_chron = any(isinstance(k, str) and k.startswith("chron/") for k in spec)
     extra_setup = ""
-    if has_rmq:
-        extra_setup += "  void setupRmqRoutes() override;\n"
-    if has_ws:
-        extra_setup += "  void setupWsRoutes() override;\n"
+    for kind, hook in (("http", "setupHttpRoutes"), ("rabbitmq", "setupRmqRoutes"),
+                       ("websocket", "setupWsRoutes"), ("tgbot", "setupTgBotRoutes")):
+        if resources[kind]:
+            extra_setup += f"  void {hook}() override;\n"
     if has_chron:
         extra_setup += "  void setupChronRoutes() override;\n"
+
+    accessors_block = _resource_accessors(resources, str(service_name))
 
     return f"""// Auto-generated by service_code_generator v{__version__} — DO NOT EDIT
 #pragma once
 
 {base_include_line}
 #include <boxpp/service/BaseService.hpp>
+#include <boxpp/service/Resources.hpp>
 #include \"generated/cpp/settings/Settings.hpp\"
 #include <memory>
 
@@ -989,21 +1020,45 @@ def generate_header(spec: Dict) -> str:
  public:
   explicit {service_name}(Settings::CPtr settings);
 
-  void setupHttpRoutes() override;
-  void setupTgBotRoutes() override;
-{extra_setup}
-  Settings::CPtr getSettings() const {{ return settings_; }}
+  /// The resources the spec declares (`resources:`); BaseService::start()
+  /// requires a settings entry for each of them, and nothing else.
+  static const boxpp::DeclaredResources& declaredResources();
 
+{accessors_block}
+{extra_setup}
 {methods_block}
 
  protected:
   bool onInit() override;
   void onShutdown() override;
-
- private:
-  Settings::CPtr settings_;
 }};
 """
+
+
+def _resource_accessors(resources: Dict[str, List[str]], service_name: str) -> str:
+    """One typed accessor per declared resource: notesPostgres() → getPostgres("notes")."""
+    lines: List[str] = []
+    seen: Dict[str, str] = {}
+    for kind, (cpp_type, _suffix, getter) in KINDS.items():
+        names = resources[kind]
+        if not names:
+            continue
+        lines.append(f"  // resources.{kind}")
+        for name in names:
+            acc = accessor_name(name, kind)
+            if acc in seen:
+                raise ValueError(f"{service_name}: resources {seen[acc]} and {kind} '{name}' both make the "
+                                 f"accessor {acc}() — rename one")
+            seen[acc] = f"{kind} '{name}'"
+            line = f'  {cpp_type}& {acc}() const {{ return {getter}("{name}"); }}'
+            if kind == "redis":
+                line = f"#ifdef BOXPP_WITH_REDIS\n{line}\n#endif"
+            lines.append(line)
+    return "\n".join(lines) + ("\n" if lines else "")
+
+
+def _cpp_string_list(names: List[str]) -> str:
+    return "{" + ", ".join(f'"{n}"' for n in names) + "}"
 
 
 def generate_impl(spec: Dict) -> str:
@@ -1012,95 +1067,67 @@ def generate_impl(spec: Dict) -> str:
     if not service_name:
         raise ValueError("Service specification must include 'name'")
 
-    has_rmq = any(isinstance(k, str) and k.startswith("rmq/") for k in spec)
-    has_ws = any(isinstance(k, str) and k.startswith("ws/") for k in spec)
+    resources = load_resources(spec, str(service_name))
     has_chron = any(isinstance(k, str) and k.startswith("chron/") for k in spec)
 
     extra_includes = ""
-    if has_rmq:
+    if resources["rabbitmq"]:
         extra_includes += '#include <boxpp/service/RmqRoutes.hpp>\n'
-    if has_ws:
+    if resources["websocket"]:
         extra_includes += '#include <boxpp/service/WsRoutes.hpp>\n'
     if has_chron:
         extra_includes += '#include <boxpp/service/ChronRoutes.hpp>\n'
-    # Telegram handlers (commands + message) are declared in the spec; the bind
-    # macro is always emitted (a no-op when the registries are empty).
-    extra_includes += '#include <boxpp/service/TgBotRoutes.hpp>\n'
-    # spdlog is used to warn when routes/handlers are declared for a subsystem
-    # whose settings are absent (HTTP/RMQ/WS are optional, disabled at runtime).
-    extra_includes += "#include <spdlog/spdlog.h>\n"
+    if resources["tgbot"]:
+        extra_includes += '#include <boxpp/service/TgBotRoutes.hpp>\n'
 
     extra_context = ""
-    if has_rmq:
+    if resources["rabbitmq"]:
         extra_context += f"BOXPP_RMQ_ROUTES_CONTEXT({service_name})\n"
-    if has_ws:
+    if resources["websocket"]:
         extra_context += f"BOXPP_WS_ROUTES_CONTEXT({service_name})\n"
     if has_chron:
         extra_context += f"BOXPP_CHRON_ROUTES_CONTEXT({service_name})\n"
-    # Telegram command registry context is always defined.
-    extra_context += f"BOXPP_TG_ROUTES_CONTEXT({service_name})\n"
+    if resources["tgbot"]:
+        extra_context += f"BOXPP_TG_ROUTES_CONTEXT({service_name})\n"
+
+    declared = ",\n".join(f"      .{kind} = {_cpp_string_list(resources[kind])}" for kind in KINDS)
 
     extra_setup = ""
-    if has_rmq:
+    if resources["http"]:
+        extra_setup += f"""
+void {service_name}::setupHttpRoutes() {{
+  // Each endpoint is bound to the HTTP server its spec names (`server:`).
+  using namespace Pistache::Rest;
+  for (const auto& boxppServerName_ : declaredResources().http) {{
+    BOXPP_BIND_REGISTERED_HTTP_ROUTES({service_name}, getHttpServer(boxppServerName_).getRouter(), boxppServerName_);
+  }}
+}}
+"""
+    if resources["rabbitmq"]:
         extra_setup += f"""
 void {service_name}::setupRmqRoutes() {{
-  // RabbitMQ is optional: when no 'rabbitmq' settings are configured the client
-  // is never created. Skip registration (warning if handlers were declared) so
-  // the binding macros never dereference a null client.
-  if (!isRmqEnabled()) {{
-    if (!{service_name}RmqRoutes().empty()) {{
-      spdlog::warn("[{service_name}] {{}} RMQ handler(s) declared but 'rabbitmq' settings are absent; "
-                   "not registering them.",
-                   {service_name}RmqRoutes().size());
-    }}
-    return;
-  }}
+  // Each consumer runs on the RabbitMQ connection its spec names (`connection:`).
   BOXPP_BIND_REGISTERED_RMQ_ROUTES({service_name});
 }}
 """
-    if has_ws:
+    if resources["websocket"]:
         extra_setup += f"""
 void {service_name}::setupWsRoutes() {{
-  // WebSocket is optional: when no 'websocket' settings are configured the
-  // server is never created. Skip registration (warning if handlers were
-  // declared) so the binding macros never dereference a null server.
-  if (!isWsEnabled()) {{
-    if (!{service_name}WsRoutes().empty()) {{
-      spdlog::warn("[{service_name}] {{}} WebSocket handler(s) declared but 'websocket' settings are "
-                   "absent; not registering them.",
-                   {service_name}WsRoutes().size());
-    }}
-    return;
-  }}
+  // Each handler is served on the WebSocket server its spec names (`server:`).
   BOXPP_BIND_REGISTERED_WS_ROUTES({service_name});
+}}
+"""
+    if resources["tgbot"]:
+        extra_setup += f"""
+void {service_name}::setupTgBotRoutes() {{
+  // Each handler belongs to the bot its spec names (`bot:`).
+  BOXPP_BIND_REGISTERED_TG_ROUTES({service_name});
 }}
 """
     if has_chron:
         extra_setup += f"""
 void {service_name}::setupChronRoutes() {{
   BOXPP_BIND_REGISTERED_CHRON_ROUTES({service_name});
-}}
-"""
-
-    # setupTgBotRoutes() is always emitted: Telegram handlers are declared in
-    # the spec (tgbot/command/<name>, tgbot/message) and registered via the
-    # generated endpoint headers; the bind is a no-op when the registries are
-    # empty.
-    extra_setup += f"""
-void {service_name}::setupTgBotRoutes() {{
-  // The Telegram bot is optional: when no 'tgbot' settings are configured the
-  // client is never created. Skip registration (warning if handlers were
-  // declared) so the binding macros never dereference a null client.
-  if (!isTgBotEnabled()) {{
-    const auto boxppTgDeclared = {service_name}TgCommandRoutes().size() + {service_name}TgMessageRoutes().size();
-    if (boxppTgDeclared > 0) {{
-      spdlog::warn("[{service_name}] {{}} Telegram handler(s) declared but 'tgbot' settings are absent; "
-                   "not registering them.",
-                   boxppTgDeclared);
-    }}
-    return;
-  }}
-  BOXPP_BIND_REGISTERED_TG_ROUTES({service_name});
 }}
 """
 
@@ -1112,27 +1139,17 @@ void {service_name}::setupTgBotRoutes() {{
 #include <boxpp/service/HttpRoutes.hpp>
 {extra_includes}
 {service_name}::{service_name}(Settings::CPtr settings)
-    : BaseService(settings->base(), settings->http(), settings->redis(), settings->db(), settings->rabbitmq(), settings->websocket(), settings->tgbot(), settings->postgres()),
-      settings_(settings) {{}}
+    : BaseService(std::move(settings), declaredResources()) {{}}
+
+const boxpp::DeclaredResources& {service_name}::declaredResources() {{
+  static const boxpp::DeclaredResources declared{{
+{declared},
+  }};
+  return declared;
+}}
 
 BOXPP_ROUTES_CONTEXT({service_name})
-{extra_context}
-void {service_name}::setupHttpRoutes() {{
-  // HTTP is optional: when no 'http' settings are configured the server is
-  // never created. Skip registration (warning if routes were declared) so the
-  // binding macros never touch a null router.
-  if (!isHttpEnabled()) {{
-    if (!{service_name}Routes().empty()) {{
-      spdlog::warn("[{service_name}] {{}} HTTP route(s) declared but 'http' settings are absent; "
-                   "not registering them.",
-                   {service_name}Routes().size());
-    }}
-    return;
-  }}
-  using namespace Pistache::Rest;
-  BOXPP_BIND_REGISTERED_HTTP_ROUTES({service_name}, getHttpServer().getRouter());
-}}
-{extra_setup}"""
+{extra_context}{extra_setup}"""
 
 
 def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
@@ -1276,6 +1293,10 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     # Add endpoint identifier for authorization
     header_content += f"\n// Endpoint identifier for {op_name}\n"
     header_content += f"#define BOXPP_CURRENT_ENDPOINT {op_name}\n"
+
+    # The HTTP server (resources.http) this endpoint is served on
+    header_content += f"\n// HTTP server (resources.http) this endpoint is served on\n"
+    header_content += f'#define BOXPP_ENDPOINT_{op_name}_SERVER "{operation["server"]}"\n'
     
     # Add authorization injector macro if authorization is required  
     if auth_type:
@@ -1284,7 +1305,7 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
         if auth_type in ["jwt", "api_key"]:
             header_content += f"// Automatically validates authorization using HttpSettings\n"
             header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) \\\n"
-            header_content += f"  BOXPP_AUTH_{auth_type}(req, res, service->getHttpSettings())\n"
+            header_content += f"  BOXPP_AUTH_{auth_type}(req, res, service->getHttpSettings(BOXPP_ENDPOINT_{op_name}_SERVER))\n"
         else:
             header_content += f"// Automatically validates authorization using BaseSettings\n"
             header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) \\\n"

@@ -1546,7 +1546,7 @@ needs — each usable from any handler and configured through the generated
 | **Lifecycle hooks** | `BaseService` / `ServiceLifecycle` | `onInit` / `onShutdown` for wiring dependencies and graceful teardown. |
 | **Structured logging** | `Logger` (spdlog) | Rotating file + console logging; handler entry/exit and timings logged automatically. |
 | **Crash handling** | `CrashHandler` | Signal handlers that write a crash dump/backtrace on fault. |
-| **MySQL** | `MysqlClient` (`db` settings) | Pooled MySQL access (sqlpp11) — pairs with the [MySQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11) to read/write validated models. |
+| **MySQL** | `MysqlClient` (`mysql` settings) | Pooled MySQL access (sqlpp11) — pairs with the [MySQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11) to read/write validated models. |
 | **PostgreSQL** | `PostgresClient` (`postgres` settings) | Pooled PostgreSQL access (sqlpp11) — pairs with the [PostgreSQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11). |
 | **Redis** | `RedisClient` | Redis access — pairs with the [Redis adapters](#redishashreader). |
 | **RabbitMQ** | `RmqClient` | AMQP consume/publish backing the `rmq/` endpoints. |
@@ -1558,6 +1558,40 @@ needs — each usable from any handler and configured through the generated
 Because `Settings` is itself a boxpp model, misconfiguration is caught at startup
 with the same detailed error reports as request validation — a missing DB host or a
 malformed JWT key fails loudly instead of at first use.
+
+### Named resources
+
+A service can use as many resources of each kind as it needs. Each one has a name,
+declared in the service spec:
+
+```yaml
+# spec/service/OrdersService.yaml
+resources:
+  http: [public, admin]       # two HTTP servers, each with its own port and API key
+  postgres: [orders]
+  mysql: [legacy]
+  redis: [cache, sessions]
+  rabbitmq: [bus, partners]
+  websocket: [live]
+  tgbot: [support]
+
+http/get/private/orders:
+  server: admin               # http/ws: server; rmq: connection; tgbot: bot
+  ...
+```
+
+```json
+"redis": [ { "name": "cache", "host": "…", "db": 0, … },
+           { "name": "sessions", "host": "…", "db": 1, … } ]
+```
+
+- **Typed accessors.** The generated service gets one accessor per name: `ordersPostgres()`,
+  `cacheRedis()`, `partnersRmq()`, `adminHttp()`. Each endpoint is bound to the resource
+  it names. The name may be left out when the service declares only one resource of
+  that kind.
+- **Every declared resource is required.** The service refuses to start on a resource
+  missing from the settings, or on a settings entry the spec does not declare. It
+  never runs without its cache.
 
 ### Header Specification
 

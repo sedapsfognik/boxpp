@@ -7,6 +7,13 @@ description: >
   auth only applies to HTTP endpoints.
 
 properties:
+  name:
+    type: string
+    pattern: "[a-z][a-z0-9_]*"
+    maxLength: 64
+    description: >
+      The resource's name — one of the names the service spec declares for
+      this kind in its `resources:` block (e.g. `notes`, `cache`, `public`).
   service_port:
     type: u16
     description: HTTP service port number

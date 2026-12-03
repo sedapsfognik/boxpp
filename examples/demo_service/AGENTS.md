@@ -23,5 +23,9 @@ rules are in the root `AGENTS.md`.
   ```
 
   (run without `-d` so the logs stay in the terminal, or follow with `docker compose logs -f`).
-  The notes endpoints (`/private/notes`) use MySQL by default; to run them on
-  PostgreSQL, prefix the command with `DEMO_SETTINGS=./settings.docker.postgres.json`.
+  The service refuses to start unless every resource its spec declares
+  (`resources:` in `protocol/spec/service/DemoService.yaml`) has an entry in
+  the settings — including the `main` Telegram bot, so put a real bot token in
+  `docker/settings.docker.json` (`tgbot[0].token`) before starting it.
+  Ports: 9080 `public` HTTP (health), 9081 `admin` HTTP (echo, notes; API key),
+  9002 WebSocket.

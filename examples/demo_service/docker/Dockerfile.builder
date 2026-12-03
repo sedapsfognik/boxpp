@@ -11,7 +11,7 @@
 #   docker build -f examples/demo_service/docker/Dockerfile.builder --target builder -t demo-service-builder .
 #
 # Run:
-#   docker run -p 9080:9080 -v ./examples/demo_service/config:/app/config demo-service
+#   docker run -p 9080:9080 -p 9081:9081 -v ./examples/demo_service/config:/app/config demo-service
 # =============================================================================
 
 FROM ubuntu:24.04 AS builder
@@ -169,7 +169,7 @@ COPY --chown=appuser:appuser examples/demo_service/config/settings.example.json 
 
 USER appuser
 
-EXPOSE 9080 9002
+EXPOSE 9080 9081 9002
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
     CMD curl -f http://localhost:9080/public/health || exit 1
