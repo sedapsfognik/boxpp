@@ -23,26 +23,6 @@ int decodeChar(char c) noexcept
   return -1;
 }
 
-// Standard base64 with '=' padding — the same rule as spec/types/base64.yaml's pattern.
-bool isBase64Text(const std::string& s) noexcept
-{
-  if (s.size() % 4 != 0)
-  {
-    return false;
-  }
-  std::size_t padding = 0;
-  if (!s.empty() && s[s.size() - 1] == '=')
-    padding = (s.size() >= 2 && s[s.size() - 2] == '=') ? 2 : 1;
-  for (std::size_t i = 0; i < s.size() - padding; ++i)
-  {
-    if (decodeChar(s[i]) < 0)
-    {
-      return false;
-    }
-  }
-  return true;
-}
-
 std::string encodeBytes(const uint8_t* data, std::size_t size)
 {
   std::string out;
@@ -76,32 +56,24 @@ std::string encodeBytes(const uint8_t* data, std::size_t size)
 
 } // namespace
 
-ValueResult<Base64> Base64::create(std::string value) noexcept
+Base64 encodeBase64(const std::vector<uint8_t>& bytes)
 {
-  if (!isBase64Text(value))
-  {
-    return { std::nullopt, std::string("must be base64 text (A-Z a-z 0-9 + /, length a multiple of 4, '=' padding)") };
-  }
-  return { Base64(std::move(value)), std::nullopt };
+  return detail::StrongTypeAccess::make<Base64>(encodeBytes(bytes.data(), bytes.size()));
 }
 
-Base64 Base64::encode(const std::vector<uint8_t>& bytes)
+Base64 encodeBase64(std::string_view bytes)
 {
-  return Base64(encodeBytes(bytes.data(), bytes.size()));
+  return detail::StrongTypeAccess::make<Base64>(encodeBytes(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()));
 }
 
-Base64 Base64::encode(std::string_view bytes)
+std::vector<uint8_t> decodeBase64(const Base64& text)
 {
-  return Base64(encodeBytes(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()));
-}
-
-std::vector<uint8_t> Base64::decode() const
-{
+  const std::string& value = text.value();
   std::vector<uint8_t> out;
-  out.reserve(value_.size() / 4 * 3);
+  out.reserve(value.size() / 4 * 3);
   uint32_t buffer = 0;
   int bits        = 0;
-  for (const char c : value_)
+  for (const char c : value)
   {
     const int v = decodeChar(c);
     if (v < 0)

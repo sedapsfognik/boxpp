@@ -70,7 +70,7 @@ boxpp::CreateResult<Note> createNote(DemoService& service, const CreateNoteReque
       // The request's fields (text, pinned, attachment, remind_in) come from
       // the model; the public id is the service's, created here.
       boxpp::PostgresSqlppRowWriter writer(*conn, notes);
-      writer.setStringField("public_id", boxpp::Uuid::generate().value());
+      writer.setStringField("public_id", boxpp::generateUuid().value());
       const auto written = CreateNoteRequestValidator::write(request, writer);
       if (written.error)
       {

@@ -3,8 +3,6 @@ type: string
 description: >
   A UUID in the standard 8-4-4-4-12 hexadecimal form, e.g.
   550e8400-e29b-41d4-a716-446655440000 (any letter case). In C++ it is
-  boxpp::Uuid; boxpp::Uuid::generate() makes a random (version 4) one.
+  boxpp::Uuid, generated from this spec; boxpp::generateUuid() makes a random
+  (version 4) one.
 pattern: "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-cpp:
-  class: boxpp::Uuid
-  include: "<boxpp/types/uuid.hpp>"

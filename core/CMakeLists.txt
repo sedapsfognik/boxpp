@@ -121,6 +121,34 @@ set(BOXPP_SOURCES
 add_library(boxpp_core ${BOXPP_SOURCES})
 add_library(boxpp::core ALIAS boxpp_core)
 
+# boxpp's own strong types (spec/types: uuid, base64) — generated once, into
+# namespace boxpp, from their specs: <boxpp/types/generated/<name>.hpp>, included
+# through <boxpp/types/<name>.hpp>, which adds their free functions. Every
+# protocol uses these (projects never generate them again).
+file(GLOB BOXPP_CORE_TYPE_SPECS "${BOXPP_ROOT_DIR}/spec/types/*.yaml")
+set(BOXPP_CORE_TYPES_ROOT "${CMAKE_CURRENT_BINARY_DIR}/boxpp_types_generated")
+set(BOXPP_CORE_TYPES_DIR "${BOXPP_CORE_TYPES_ROOT}/boxpp/types/generated")
+execute_process(
+    COMMAND python3 "${BOXPP_TOOLS_DIR}/type_code_generator.py" --boxpp "${BOXPP_CORE_TYPES_DIR}" --list
+    OUTPUT_VARIABLE BOXPP_CORE_TYPE_HEADERS
+    RESULT_VARIABLE _boxpp_types_rc
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT _boxpp_types_rc EQUAL 0)
+    message(FATAL_ERROR "[boxpp] listing boxpp's own types failed")
+endif()
+string(REPLACE "\n" ";" BOXPP_CORE_TYPE_HEADERS "${BOXPP_CORE_TYPE_HEADERS}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${BOXPP_CORE_TYPE_SPECS})
+add_custom_command(
+    OUTPUT ${BOXPP_CORE_TYPE_HEADERS}
+    COMMAND python3 "${BOXPP_TOOLS_DIR}/type_code_generator.py" --boxpp "${BOXPP_CORE_TYPES_DIR}"
+    DEPENDS ${BOXPP_CORE_TYPE_SPECS}
+            "${BOXPP_TOOLS_DIR}/type_code_generator.py"
+            "${BOXPP_TOOLS_DIR}/boxpp_types.py"
+    COMMENT "[boxpp codegen] boxpp's own types (spec/types)")
+add_custom_target(boxpp_core_types_codegen DEPENDS ${BOXPP_CORE_TYPE_HEADERS})
+add_dependencies(boxpp_core boxpp_core_types_codegen)
+target_include_directories(boxpp_core PUBLIC $<BUILD_INTERFACE:${BOXPP_CORE_TYPES_ROOT}>)
+
 target_compile_features(boxpp_core PUBLIC cxx_std_17)
 
 target_include_directories(boxpp_core

@@ -1,64 +1,18 @@
 #pragma once
 
-#include <cstddef>
-#include <functional>
-#include <string>
+// boxpp's `uuid` type (spec/types/uuid.yaml).
+//
+// The class, boxpp::Uuid, is generated from the spec when boxpp core is built:
+// Uuid::create(text) validates the 8-4-4-4-12 form (any letter case) and keeps
+// the text as given, value() returns it. Like every strong type it converts to
+// or from nothing else.
 
-#include <boxpp/types/strong_type.hpp>
+#include <boxpp/types/generated/uuid.hpp>
 
 namespace boxpp
 {
 
-/// A UUID — boxpp's `uuid` type (spec/types/uuid.yaml).
-///
-/// Text in the standard 8-4-4-4-12 hexadecimal form on the wire and in value().
-/// Only create() (validates the form) and generate() make one; there is no
-/// conversion to or from any other type.
-class Uuid final
-{
-public:
-  using value_type = std::string;
-
-  /// Validates the 8-4-4-4-12 form (any letter case); the text is kept as given.
-  static ValueResult<Uuid> create(std::string value) noexcept;
-
-  /// A new random UUID (version 4, RFC 9562), in lower case.
-  static Uuid generate();
-
-  const std::string& value() const noexcept
-  {
-    return value_;
-  }
-
-  bool operator==(const Uuid& other) const noexcept
-  {
-    return value_ == other.value_;
-  }
-  bool operator!=(const Uuid& other) const noexcept
-  {
-    return value_ != other.value_;
-  }
-  bool operator<(const Uuid& other) const noexcept
-  {
-    return value_ < other.value_;
-  }
-
-private:
-  friend struct detail::StrongTypeAccess;
-  explicit Uuid(std::string value) noexcept : value_(std::move(value))
-  {
-  }
-
-  std::string value_;
-};
+/// A new random UUID (version 4, RFC 9562), in lower case.
+Uuid generateUuid();
 
 } // namespace boxpp
-
-template<>
-struct std::hash<boxpp::Uuid>
-{
-  std::size_t operator()(const boxpp::Uuid& v) const noexcept
-  {
-    return std::hash<std::string>{}(v.value());
-  }
-};

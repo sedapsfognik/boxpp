@@ -76,6 +76,7 @@ used.
 | --- | --- |
 | `boxpp_core` / `boxpp::core` | the static library |
 | `boxpp_core_tests` | GTest executable (only when `BOXPP_BUILD_TESTS=ON`), built at `build/core/boxpp_core_tests` |
+| `boxpp_core_types_codegen` | generates boxpp's own strong types (`spec/types`: `uuid`, `base64`) into `boxpp::` (`<boxpp/types/generated/…>`) |
 | `boxpp_core_tests_enum_codegen`, `boxpp_core_tests_models_codegen`, `boxpp_core_tests_proto_gen` | `ALL` targets that regenerate test code from `core/tests/spec/` |
 | `boxpp_core_format` | `ALL` target running clang-format over library + hand-written + generated sources |
 

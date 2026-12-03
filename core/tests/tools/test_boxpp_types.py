@@ -44,9 +44,10 @@ def _load(files):
 class TestBoxppTypes(unittest.TestCase):
     def test_boxpp_ships_uuid_base64_timestamp_ms(self):
         reg = load_registry()
-        self.assertEqual(reg.get("uuid").kind, "provided")
-        self.assertEqual(reg.get("uuid").cpp_class, "boxpp::Uuid")
-        self.assertEqual(reg.get("base64").cpp_class, "boxpp::Base64")
+        self.assertEqual(reg.get("uuid").kind, "strong")
+        self.assertEqual(reg.get("uuid").cpp_class, "Uuid")
+        self.assertTrue(reg.get("uuid").is_boxpp)
+        self.assertEqual(reg.get("base64").cpp_class, "Base64")
         self.assertEqual(reg.get("timestamp").kind, "representation")
         self.assertEqual(reg.get("timestamp").root, "i64")
         self.assertEqual(reg.get("ms").rep_type, "std::chrono::milliseconds")
@@ -73,7 +74,7 @@ class TestFixtures(unittest.TestCase):
         self.assertEqual(t.max_length, 8)
         self.assertEqual(t.min_length, 1)
 
-    def test_derived_from_provided_and_representation(self):
+    def test_derived_from_boxpp_strong_and_representation(self):
         self.assertEqual(self.reg.get("SessionId").root, "string")
         self.assertEqual(self.reg.get("SessionId").kind, "strong")
         deadline = self.reg.get("Deadline")
@@ -90,14 +91,20 @@ class TestFixtures(unittest.TestCase):
         self.assertEqual(strong["gen_type"], "demo::UserId")
         self.assertEqual(strong["include"], '"types/UserId.hpp"')
         self.assertEqual(strong["unwrap"], "{value}.value()")
-        provided = self.reg.field_cpp("uuid", "demo")
-        self.assertEqual(provided["gen_type"], "boxpp::Uuid")
+        boxpp_own = self.reg.field_cpp("uuid", "demo")       # generated once into boxpp::, not per project
+        self.assertEqual(boxpp_own["gen_type"], "boxpp::Uuid")
+        self.assertEqual(boxpp_own["include"], "<boxpp/types/uuid.hpp>")
+        self.assertEqual(boxpp_own["strong"], "boxpp::Uuid")
         rep = self.reg.field_cpp("ms", "demo")
         self.assertEqual(rep["gen_type"], "std::chrono::milliseconds")
         self.assertEqual(rep["strong"], "")
 
 
 class TestErrors(unittest.TestCase):
+    def test_cpp_class_is_not_supported(self):
+        with self.assertRaisesRegex(TypeSpecError, "cpp.class' is not supported"):
+            _load({"Token.yaml": "name: Token\ntype: string\ncpp:\n  class: my::Token\n  include: <my/token.hpp>\n"})
+
     def test_widening_minimum(self):
         with self.assertRaisesRegex(TypeSpecError, "minimum 0 widens"):
             _load({"id.yaml": "name: id\ntype: u64\nminimum: 1\n",

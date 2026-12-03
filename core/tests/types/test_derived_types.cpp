@@ -145,7 +145,7 @@ TEST(BoxppUuidTest, GenerateMakesVersion4Uuids)
   std::unordered_set<boxpp::Uuid> seen;
   for (int i = 0; i < 1000; ++i)
   {
-    const auto u = boxpp::Uuid::generate();
+    const auto u = boxpp::generateUuid();
     ASSERT_TRUE(boxpp::Uuid::create(u.value()).ok()) << u.value();
     EXPECT_EQ(u.value()[14], '4') << u.value();                                 // version
     EXPECT_NE(std::string("89ab").find(u.value()[19]), std::string::npos) << u.value(); // variant
@@ -164,13 +164,13 @@ TEST(BoxppBase64Test, EncodeDecodeRoundTrip)
                                    std::string("foob"), std::string("fooba"), std::string("foobar"),
                                    std::string("\x00\xff\x10", 3) })
   {
-    const auto b64 = boxpp::Base64::encode(bytes);
+    const auto b64 = boxpp::encodeBase64(bytes);
     EXPECT_TRUE(boxpp::Base64::create(b64.value()).ok()) << b64.value();
-    const auto decoded = b64.decode();
+    const auto decoded = boxpp::decodeBase64(b64);
     EXPECT_EQ(std::string(decoded.begin(), decoded.end()), bytes);
   }
-  EXPECT_EQ(boxpp::Base64::encode(std::string("foobar")).value(), "Zm9vYmFy");
-  EXPECT_EQ(boxpp::Base64::encode(std::string("fo")).value(), "Zm8=");
+  EXPECT_EQ(boxpp::encodeBase64(std::string("foobar")).value(), "Zm9vYmFy");
+  EXPECT_EQ(boxpp::encodeBase64(std::string("fo")).value(), "Zm8=");
 }
 
 TEST(BoxppBase64Test, CreateValidatesTheText)
@@ -231,7 +231,7 @@ TEST(TypedRecordTest, ReadsStrongTypesFromJson)
   EXPECT_EQ(rec->session().value(), "550e8400-e29b-41d4-a716-446655440000");
   EXPECT_EQ(rec->request_id().value(), "123e4567-e89b-42d3-a456-426614174000");
   ASSERT_TRUE(rec->avatar().has_value());
-  const auto bytes = rec->avatar()->decode();
+  const auto bytes = boxpp::decodeBase64(*rec->avatar());
   EXPECT_EQ(std::string(bytes.begin(), bytes.end()), "foobar");
   EXPECT_EQ(rec->slug().value(), "abc");
   EXPECT_DOUBLE_EQ(rec->share().value(), 25.5);
@@ -302,8 +302,8 @@ TEST(TypedRecordTest, CreateFromMemoryTakesStrongTypesAndChecksFieldNarrowing)
     return TypedRecordValidator::create(*boxpp::UserId::create(1).value,
                                         std::nullopt,
                                         *boxpp::SessionId::create("550e8400-e29b-41d4-a716-446655440000").value,
-                                        boxpp::Uuid::generate(),
-                                        boxpp::Base64::encode(std::string("hi")),
+                                        boxpp::generateUuid(),
+                                        boxpp::encodeBase64(std::string("hi")),
                                         *boxpp::ShortSlug::create("ok").value,
                                         *boxpp::Percent::create(share).value,
                                         *boxpp::Enabled::create(false).value,

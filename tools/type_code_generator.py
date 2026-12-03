@@ -3,6 +3,7 @@
 """Generates the C++ strong types of a project's spec/types/*.yaml.
 
     python3 type_code_generator.py <spec/types dir> <output dir> --namespace=<ns> [--stamp=<file>]
+    python3 type_code_generator.py --boxpp <output dir> [--list]
 
 For every *strong* type (a derived type without a `cpp:` block) it writes
 <output dir>/<Pascal(name)>.hpp:
@@ -23,9 +24,12 @@ For every *strong* type (a derived type without a `cpp:` block) it writes
 There are no conversions to or from any other type — not even its parent: a
 NoteId and a TableId are different types even though both are u64.
 
-boxpp's own types (uuid, base64, timestamp, ms) are not generated here: uuid
-and base64 are hand-written (boxpp::Uuid, boxpp::Base64), timestamp and ms use
-std::chrono types.
+A project's run skips boxpp's own types. `--boxpp` generates those instead —
+once, by boxpp core, into namespace boxpp, as <output dir>/<name>.hpp
+(uuid.hpp → boxpp::Uuid, base64.hpp → boxpp::Base64), included through
+<boxpp/types/<name>.hpp>, which adds their free functions. timestamp and ms
+are std::chrono types (representations), not classes. `--list` prints the
+files `--boxpp` writes, without writing them.
 """
 
 from __future__ import annotations
@@ -151,9 +155,32 @@ def generate_header(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
     return "".join(out)
 
 
+def _boxpp_types(registry: TypeRegistry) -> List[TypeInfo]:
+    return [t for t in sorted(registry.types.values(), key=lambda x: x.name) if t.is_boxpp and t.kind == "strong"]
+
+
+def main_boxpp(out_dir: Path, list_only: bool) -> int:
+    registry = load_registry_or_exit()
+    types = _boxpp_types(registry)
+    if list_only:
+        for t in types:
+            print(out_dir / f"{t.name}.hpp")
+        return 0
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for t in types:
+        (out_dir / f"{t.name}.hpp").write_text(generate_header(t, registry, "boxpp"), encoding="utf-8")
+        print(f"Generated: {out_dir / (t.name + '.hpp')}")
+    return 0
+
+
 def main(argv: List[str]) -> int:
     args = [a for a in argv[1:] if not a.startswith("--")]
     opts = dict(a[2:].split("=", 1) for a in argv[1:] if a.startswith("--") and "=" in a)
+    if "--boxpp" in argv[1:]:
+        if len(args) != 1:
+            print(__doc__)
+            return 1
+        return main_boxpp(Path(args[0]), "--list" in argv[1:])
     if len(args) != 2:
         print(__doc__)
         return 1

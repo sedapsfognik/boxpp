@@ -18,15 +18,22 @@ value of its parent.
 
 How a type looks in C++ (`TypeInfo.kind`):
 
-    "strong"          a generated strong class (default): <Pascal(name)> in the
-                      project namespace, header "types/<Pascal(name)>.hpp".
-                      create(value) validates, .value() extracts. No implicit
-                      conversions to or from any other type.
-    "provided"        a strong class boxpp already ships (spec `cpp.class`),
-                      e.g. boxpp::Uuid — same contract, hand-written.
-    "representation"  an existing C++ type (spec `cpp.type` + `cpp.from` /
-                      `cpp.to` expressions), e.g. timestamp →
+    "strong"          a generated strong class (default, no `cpp:` block):
+                      <Pascal(name)>. create(value) validates, .value()
+                      extracts. No implicit conversions to or from any other
+                      type. A project's types are generated into the project
+                      namespace ("types/<Pascal(name)>.hpp"); boxpp's own
+                      (uuid, base64) once, into boxpp:: by boxpp core
+                      (<boxpp/types/<name>.hpp>, which may add free functions,
+                      e.g. boxpp::generateUuid()).
+    "representation"  an existing C++ type whose shape differs from the wire
+                      value (spec `cpp.type` + `cpp.from` / `cpp.to`
+                      expressions), e.g. timestamp →
                       std::chrono::system_clock::time_point. No class.
+
+A spec has a `cpp:` block only for a representation: when the C++ value is not
+the wire value. Behaviour beyond holding a value (generating a UUID, decoding
+base64) belongs in free functions next to the generated class.
 
 A strong type may also derive from a "representation" type (e.g. a
 `Deadline` derived from `timestamp`): its value() is then that C++ type.
@@ -73,6 +80,8 @@ INTEGER_PRIMITIVES = {"i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64"}
 FLOAT_PRIMITIVES = {"f32", "f64"}
 
 BOXPP_TYPES_DIR = Path(__file__).resolve().parent.parent / "spec" / "types"
+# Hand-written headers that include a boxpp type's generated class and add its free functions.
+BOXPP_TYPE_HEADERS_DIR = Path(__file__).resolve().parent.parent / "core" / "include" / "boxpp" / "types"
 
 _NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CONSTRAINT_KEYS = ("minimum", "maximum", "minLength", "maxLength", "pattern")
@@ -103,12 +112,12 @@ class TypeInfo:
     min_length: Optional[int] = None
     max_length: Optional[int] = None
     patterns: List[str] = field(default_factory=list)
-    kind: str = "strong"             # strong | provided | representation
-    cpp_class: str = ""              # provided: the class; strong: Pascal(name) (namespace added by the generator)
+    kind: str = "strong"             # strong | representation
+    cpp_class: str = ""              # strong: Pascal(name) (namespace added by the generator)
     rep_type: str = ""               # representation: the C++ type
     rep_from: str = ""               # representation: wire value → rep ({value})
     rep_to: str = ""                 # representation: rep → wire value ({value})
-    include: str = ""                # provided/representation: include directive content
+    include: str = ""                # representation: include directive content
     chain: List[str] = field(default_factory=list)          # [self, parent, …, root]
 
     # -- C++ views --------------------------------------------------------
@@ -160,6 +169,20 @@ class TypeRegistry:
 
     # -- C++ for a field of this type (used by the model generator) -------
 
+    @staticmethod
+    def strong_class(t: "TypeInfo", namespace: str):
+        """(qualified class, include) of a strong type.
+
+        boxpp's own types are generated once into boxpp:: by boxpp core; their
+        header is <boxpp/types/<name>.hpp> when boxpp has one (it adds free
+        functions), else the generated one.
+        """
+        if t.is_boxpp:
+            facade = BOXPP_TYPE_HEADERS_DIR / f"{t.name}.hpp"
+            include = f"<boxpp/types/{t.name}.hpp>" if facade.exists() else f"<boxpp/types/generated/{t.name}.hpp>"
+            return f"boxpp::{t.cpp_class}", include
+        return f"{namespace}::{t.cpp_class}", f"\"types/{t.cpp_class}.hpp\""
+
     def field_cpp(self, name: str, namespace: str) -> Dict[str, str]:
         """gen_type / wrap / unwrap / include for a model field of type `name`.
 
@@ -170,11 +193,10 @@ class TypeRegistry:
         if t.kind == "representation":
             return {"gen_type": t.rep_type, "wrap": t.rep_from, "unwrap": t.rep_to,
                     "include": t.include, "strong": ""}
-        cls = t.cpp_class if t.kind == "provided" else f"{namespace}::{t.cpp_class}"
+        cls, include = self.strong_class(t, namespace)
         rep = self.nearest_representation(t.parent)
         to_value = rep.rep_from if rep else "{value}"     # wire → value()
         from_value = rep.rep_to if rep else "{value}"     # value() → wire
-        include = t.include if t.kind == "provided" else f"\"types/{t.cpp_class}.hpp\""
         return {
             "gen_type": cls,
             "wrap": f"boxpp::detail::StrongTypeAccess::make<{cls}>({to_value})",
@@ -216,10 +238,10 @@ def _read_type_spec(path: Path, is_boxpp: bool) -> Optional[TypeInfo]:
         if not isinstance(cpp, dict):
             raise TypeSpecError(f"{path}: 'cpp' must be a mapping")
         if "class" in cpp:
-            info.kind = "provided"
-            info.cpp_class = str(cpp["class"])
-            info.include = str(cpp.get("include", ""))
-        elif "type" in cpp:
+            raise TypeSpecError(f"{path}: 'cpp.class' is not supported: a type without a `cpp:` block is generated "
+                                f"as a strong class; put behaviour in free functions. `cpp:` is only for a C++ "
+                                f"representation that differs from the wire value (cpp.type, cpp.from, cpp.to)")
+        if "type" in cpp:
             info.kind = "representation"
             info.rep_type = str(cpp["type"])
             info.rep_from = str(cpp.get("from", ""))
@@ -228,7 +250,7 @@ def _read_type_spec(path: Path, is_boxpp: bool) -> Optional[TypeInfo]:
             if "{value}" not in info.rep_from or "{value}" not in info.rep_to:
                 raise TypeSpecError(f"{path}: cpp.from and cpp.to must contain the {{value}} placeholder")
         else:
-            raise TypeSpecError(f"{path}: 'cpp' needs either 'class' (a provided strong type) or 'type' (a representation)")
+            raise TypeSpecError(f"{path}: 'cpp' needs 'type', 'from' and 'to' (a C++ representation of the wire value)")
     if info.kind == "strong":
         info.cpp_class = pascal(name)
     return info

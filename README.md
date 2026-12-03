@@ -890,17 +890,22 @@ work within one type. Model getters return the strong type
 
 | Type | Wire | C++ |
 | --- | --- | --- |
-| `uuid` | `string`, 8-4-4-4-12 hex | `boxpp::Uuid` — `create()`, `generate()` (random v4), `value()` |
-| `base64` | `string`, standard base64 with padding | `boxpp::Base64` — `create()`, `encode(bytes)`, `decode()`, `value()` |
+| `uuid` | `string`, 8-4-4-4-12 hex | `boxpp::Uuid` — `create()`, `value()`; `boxpp::generateUuid()` (random v4) |
+| `base64` | `string`, standard base64 with padding | `boxpp::Base64` — `create()`, `value()`; `boxpp::encodeBase64(bytes)`, `boxpp::decodeBase64(b64)` |
 | `timestamp` | `i64`, milliseconds since the Unix epoch | `std::chrono::system_clock::time_point` |
 | `ms` | `i64`, milliseconds | `std::chrono::milliseconds` |
+
+`uuid` and `base64` are plain specs like your own (a `string` and a `pattern`):
+boxpp core generates their classes once, into `boxpp::`, so every protocol shares
+the same `boxpp::Uuid`; `<boxpp/types/uuid.hpp>` adds the free functions.
 
 Types can derive from these too: `SessionId: type: uuid` keeps the UUID pattern;
 `Deadline: type: timestamp` is a strong type whose `value()` is a `time_point`;
 `TurnTimeout: type: ms, minimum: 1000` checks the milliseconds.
 
-`timestamp` and `ms` show the third kind of type: one represented by an
-existing C++ type instead of a generated class:
+`timestamp` and `ms` show the other kind of type: one represented by an
+existing C++ type whose shape differs from the wire value, instead of a
+generated class. Only such a type has a `cpp:` block:
 
 ```yaml
 name: ms

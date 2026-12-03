@@ -1,70 +1,26 @@
 #pragma once
 
-#include <cstddef>
+// boxpp's `base64` type (spec/types/base64.yaml).
+//
+// The class, boxpp::Base64, is generated from the spec when boxpp core is
+// built: Base64::create(text) validates standard base64 text with '=' padding
+// ("" — no data — is valid), value() returns the text, which is what travels
+// on the wire. The functions below convert between it and bytes.
+
+#include <boxpp/types/generated/base64.hpp>
+
 #include <cstdint>
-#include <functional>
-#include <string>
 #include <string_view>
 #include <vector>
-
-#include <boxpp/types/strong_type.hpp>
 
 namespace boxpp
 {
 
-/// Binary data as base64 text — boxpp's `base64` type (spec/types/base64.yaml).
-///
-/// value() is the encoded text (standard alphabet, '=' padding), which is what
-/// travels on the wire. encode() builds one from bytes, decode() gives the
-/// bytes back. Only create() (validates the text) and encode() make one.
-class Base64 final
-{
-public:
-  using value_type = std::string;
+/// The bytes as base64 text.
+Base64 encodeBase64(const std::vector<uint8_t>& bytes);
+Base64 encodeBase64(std::string_view bytes);
 
-  /// Validates standard base64 text with padding; "" (no data) is valid.
-  static ValueResult<Base64> create(std::string value) noexcept;
-
-  static Base64 encode(const std::vector<uint8_t>& bytes);
-  static Base64 encode(std::string_view bytes);
-
-  /// The decoded bytes (always succeeds: the text was validated).
-  std::vector<uint8_t> decode() const;
-
-  const std::string& value() const noexcept
-  {
-    return value_;
-  }
-
-  bool operator==(const Base64& other) const noexcept
-  {
-    return value_ == other.value_;
-  }
-  bool operator!=(const Base64& other) const noexcept
-  {
-    return value_ != other.value_;
-  }
-  bool operator<(const Base64& other) const noexcept
-  {
-    return value_ < other.value_;
-  }
-
-private:
-  friend struct detail::StrongTypeAccess;
-  explicit Base64(std::string value) noexcept : value_(std::move(value))
-  {
-  }
-
-  std::string value_;
-};
+/// The bytes the text encodes (always succeeds: a Base64 holds valid text).
+std::vector<uint8_t> decodeBase64(const Base64& text);
 
 } // namespace boxpp
-
-template<>
-struct std::hash<boxpp::Base64>
-{
-  std::size_t operator()(const boxpp::Base64& v) const noexcept
-  {
-    return std::hash<std::string>{}(v.value());
-  }
-};

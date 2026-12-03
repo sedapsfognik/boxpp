@@ -2,9 +2,7 @@ name: base64
 type: string
 description: >
   Binary data as standard base64 text (RFC 4648 alphabet A–Z a–z 0–9 + /, with
-  '=' padding). In C++ it is boxpp::Base64: Base64::encode(bytes) builds one,
-  decode() returns the bytes.
+  '=' padding). In C++ it is boxpp::Base64, generated from this spec;
+  boxpp::encodeBase64(bytes) builds one, boxpp::decodeBase64(b64) returns the
+  bytes.
 pattern: "(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?"
-cpp:
-  class: boxpp::Base64
-  include: "<boxpp/types/base64.hpp>"

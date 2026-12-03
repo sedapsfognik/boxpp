@@ -90,11 +90,16 @@ protobuf, headers, JS/QML/C++ clients) resolves field types through it.
     type** (owner's decision: a `NoteId` is never an `id` or a `TableId`).
     Generated validators build them through `boxpp::detail::StrongTypeAccess`
     after validating the wire value.
-  - `provided` — spec `cpp.class` (+ `include`): a hand-written strong type with
-    the same contract (`boxpp::Uuid`, `boxpp::Base64` in
-    `core/include/boxpp/types/`).
+    boxpp's own strong types (`uuid`, `base64`) are generated the same way, once,
+    by boxpp core (`type_code_generator.py --boxpp`) into `boxpp::`
+    (`<boxpp/types/generated/<name>.hpp>`); protocols never generate them. The
+    hand-written `<boxpp/types/<name>.hpp>` includes the class and adds free
+    functions (`generateUuid()`, `encodeBase64()`, `decodeBase64()`).
+    `cpp.class` is rejected: behaviour goes in free functions, never in a
+    hand-written copy of a class the spec already describes.
   - `representation` — spec `cpp.type`, `cpp.from`, `cpp.to`, `cpp.include`: an
-    existing C++ type (`std::chrono::…`), no class. Must derive from a primitive.
+    existing C++ type whose shape differs from the wire value (`std::chrono::…`),
+    no class. The only kind with a `cpp:` block. Must derive from a primitive.
     A strong type derived from it gets that C++ type as `value_type`.
 - **Model generator:** a derived-type field reuses the external-type path (read
   the primitive, wrap; unwrap to write) and is validated in `createFromMemory`
