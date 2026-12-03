@@ -1,0 +1,7 @@
+name: Start
+type: MainCommand
+description: Greet and list the commands
+
+properties:
+  command:
+    const: start

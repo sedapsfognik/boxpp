@@ -21,7 +21,10 @@ namespace boxpp
 ///
 /// Arity is strict: if the number of tokens does not equal the number of field
 /// names, the reader records an error and every field-read method returns it, so
-/// the validator fails with a clear "expected N value(s), got M" message.
+/// the validator fails with a clear "expected N value(s), got M" message. With
+/// lastTakesRest, the last field takes the rest of the line instead (from its
+/// first token to the end, inner spacing kept): "/refund 12 broken box" →
+/// order_id "12", reason "broken box".
 ///
 /// Nested objects and arrays are not supported by a flat token list and always
 /// return an error.
@@ -35,7 +38,7 @@ class SpaceSeparatedStringReader : public IDataReader
 public:
   /// Tokenizes @p text on whitespace and binds the tokens to @p fieldNames by
   /// position. Never throws.
-  SpaceSeparatedStringReader(std::string text, std::vector<std::string> fieldNames) noexcept;
+  SpaceSeparatedStringReader(std::string text, std::vector<std::string> fieldNames, bool lastTakesRest = false) noexcept;
 
   std::string_view getMimeType() const override;
 

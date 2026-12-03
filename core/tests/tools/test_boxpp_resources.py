@@ -113,13 +113,15 @@ class TestGeneratedService(unittest.TestCase):
             "rmq/orders_queue@orders/orders.created": {
                 "operationId": "handleCreated", "connection": "bus",
                 "response": {"type": "publish", "connection": "partners", "exchange": "p", "routingKey": "k"}},
-            "tgbot/command/start": {"operationId": "handleStart", "bot": "support"},
+            "tgbot/support/Hello": {"operationId": "handleStart", "parameters": [{"application/sss": "Hello"}]},
         })
 
     @classmethod
     def setUpClass(cls):
         cls.models = _Models({"LiveMessage.yaml": _family("LiveMessage"),
-                              "OrderUpdate.yaml": _message("OrderUpdate", "LiveMessage", 7)})
+                              "OrderUpdate.yaml": _message("OrderUpdate", "LiveMessage", 7),
+                              "SupportCommand.yaml": _commands("SupportCommand"),
+                              "Hello.yaml": _command("Hello", "SupportCommand", "start")})
         cls.SPEC = cls.models.attach(dict(cls.SPEC))
 
     @classmethod
@@ -183,7 +185,11 @@ class TestGeneratedService(unittest.TestCase):
         self.assertIn("#define BOXPP_WS_ENDPOINT_handleLive_TYPE_ID 7", header)
         self.assertIn("`type_id: const 7` in the OrderUpdate spec (LiveMessage family)", header)
         tg = gen._collect_tgbot_operations(self.SPEC)[0]
-        self.assertIn('#define BOXPP_TG_ENDPOINT_handleStart_BOT "support"', gen.generate_tgbot_endpoint_header(self.SPEC, tg))
+        tg_header = gen.generate_tgbot_endpoint_header(self.SPEC, tg)
+        self.assertIn('#define BOXPP_TG_ENDPOINT_handleStart_BOT "support"', tg_header)
+        self.assertIn('#define BOXPP_TG_ENDPOINT_handleStart_COMMAND "start"', tg_header)
+        self.assertIn('#define BOXPP_TG_ENDPOINT_handleStart_DESCRIPTION "Hello"', tg_header)
+        self.assertIn('#include "generated/cpp/models/HelloValidator.hpp"', tg_header)
 
     def test_endpoint_without_its_kind_declared(self):
         with self.assertRaisesRegex(ResourceSpecError, "needs a http resource"):
@@ -193,7 +199,6 @@ class TestGeneratedService(unittest.TestCase):
         for spec, collect in [
             (_spec({"rabbitmq": ["bus"]}, **{"rmq/q@x/k": {"operationId": "h"}}), gen._collect_rmq_operations),
             (_spec({"http": ["main"]}, **{"http/get/health": _HEALTH}), gen._collect_operations),
-            (_spec({"tgbot": ["main"]}, **{"tgbot/command/start": {"operationId": "h"}}), gen._collect_tgbot_operations),
         ]:
             with self.assertRaisesRegex(ResourceSpecError, "say which .* resource"):
                 collect(spec)
@@ -213,6 +218,25 @@ def _family(name, field="type_id"):
 def _message(name, family, type_id=None, field="type_id"):
     const = f"  {field}:\n    const: {type_id}\n" if type_id is not None else ""
     return f"name: {name}\ntype: {family}\nproperties:\n{const}  text:\n    type: string\n"
+
+
+def _commands(name):
+    return f"""
+        name: {name}
+        type: object
+        properties:
+          command:
+            type: string
+            pattern: "^[a-z0-9_]{{1,32}}$"
+            unique: override
+        """
+
+
+def _command(name, family, command=None, description=None, fields=""):
+    const = f"  command:\n    const: {command}\n" if command is not None else ""
+    desc = f"description: {description or name}\n" if description != "" else ""
+    props = f"properties:\n{const}{fields}" if const or fields else ""
+    return f"name: {name}\ntype: {family}\n{desc}{props}"
 
 
 class _Models:
@@ -254,7 +278,7 @@ class TestMessageTypes(unittest.TestCase):
             "NotesPage.yaml": _message("NotesPage", "AdminMessage", 1),
             "Plain.yaml": "name: Plain\ntype: object\nproperties:\n  x:\n    type: bool\n",
         })
-        self.assertEqual({n: (t.family, t.field, t.type_id) for n, t in types.items()}, {
+        self.assertEqual({n: (t.family, t.field, t.value) for n, t in types.items()}, {
             "PublicMessage": ("PublicMessage", "type_id", None),
             "AdminMessage": ("AdminMessage", "type_id", None),
             "Echo": ("PublicMessage", "type_id", 1),
@@ -268,8 +292,8 @@ class TestMessageTypes(unittest.TestCase):
             "NoteMessage.yaml": _message("NoteMessage", "PublicMessage"),
             "GetNote.yaml": "name: GetNote\ntype: NoteMessage\nproperties:\n  type_id:\n    const: 3\n",
         })
-        self.assertEqual((types["GetNote"].family, types["GetNote"].type_id), ("PublicMessage", 3))
-        self.assertIsNone(types["NoteMessage"].type_id)
+        self.assertEqual((types["GetNote"].family, types["GetNote"].value), ("PublicMessage", 3))
+        self.assertIsNone(types["NoteMessage"].value)
 
     def test_a_type_id_is_unique_within_its_family(self):
         with self.assertRaisesRegex(ValueError, "type_id 1 is already Echo's — within the PublicMessage family"):
@@ -341,6 +365,92 @@ class TestWsMessages(unittest.TestCase):
         self.assertRejected({"ws/public": _handler("Echo")}, "`ws/<server>/<Model>`")
         self.assertRejected({"ws/public/x/Echo": _handler("Echo")}, "`ws/<server>/<Model>`")
         self.assertRejected({"ws/nope/Echo": _handler("Echo")}, "not a declared websocket resource")
+
+
+class TestTgMessages(unittest.TestCase):
+    """tgbot/<bot>/<Model>: a command of the bot's family; tgbot/<bot>/text: plain text."""
+
+    MODELS = {
+        "MainCommand.yaml": _commands("MainCommand"),
+        "SupportCommand.yaml": _commands("SupportCommand"),
+        "Start.yaml": _command("Start", "MainCommand", "start", "Greet"),
+        "Refund.yaml": _command("Refund", "MainCommand", "refund", "Refund an order",
+                                "  order_id:\n    type: u64\n  reason:\n    type: string\n"),
+        "Lookup.yaml": _command("Lookup", "MainCommand", "lookup", "Look up",
+                                "  id:\n    type: uuid\n"),
+        "Welcome.yaml": _command("Welcome", "SupportCommand", "start", "Welcome"),
+        "Quiet.yaml": _command("Quiet", "MainCommand", "quiet", ""),
+        "Open.yaml": _command("Open", "MainCommand"),
+        "Ping.yaml": _message("Ping", "LiveMessage", 1),
+        "LiveMessage.yaml": _family("LiveMessage"),
+        "Words.yaml": "name: Words\ntype: object\nproperties:\n  text:\n    type: string\n",
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.models = _Models(cls.MODELS)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.models.close()
+
+    def collect(self, **keys):
+        spec = self.models.attach(_spec({"tgbot": ["main", "support"]}, **keys))
+        return gen._collect_tgbot_operations(spec)
+
+    def test_two_bots_with_their_families(self):
+        ops = self.collect(**{
+            "tgbot/main/Start": {"parameters": [{"application/sss": "Start"}]},
+            "tgbot/main/Refund": {"operationId": "handleRefund"},
+            "tgbot/main/text": {"parameters": [{"application/sss": "Words"}]},
+            "tgbot/support/Welcome": {},
+        })
+        self.assertEqual([(o["bot"], o["kind"], o["command"], o["model"], o["usage"], o["restOfLine"]) for o in ops], [
+            ("main", "command", "start", "Start", "/start", False),
+            ("main", "command", "refund", "Refund", "/refund <order_id> <reason…>", True),
+            ("main", "text", "", "Words", "<text…>", True),
+            ("support", "command", "start", "Welcome", "/start", False),
+        ])
+        self.assertEqual([o["name"] for o in ops], ["handleTgMainStart", "handleRefund", "handleTgMainText",
+                                                     "handleTgSupportWelcome"])
+        self.assertEqual([gen._tgbot_key_to_filename(o) for o in ops],
+                         ["TgMainStart", "TgMainRefund", "TgMainText", "TgSupportWelcome"])
+        self.assertEqual(ops[1]["description"], "Refund an order")
+
+    def test_a_pattern_type_is_one_word(self):
+        op = self.collect(**{"tgbot/main/Lookup": {}})[0]
+        self.assertEqual((op["usage"], op["restOfLine"]), ("/lookup <id>", False))
+
+    def test_untyped_text(self):
+        op = self.collect(**{"tgbot/main/text": {"operationId": "h"}})[0]
+        self.assertEqual((op["kind"], op["model"], op["usage"]), ("text", None, ""))
+
+    def assertRejected(self, keys, message):
+        with self.assertRaisesRegex(ValueError, message):
+            self.collect(**keys)
+
+    def test_rules(self):
+        self.assertRejected({"tgbot/main/Start": {}, "tgbot/main/Welcome": {}},
+                            "Welcome is a SupportCommand, but the 'main' bot takes MainCommand")
+        self.assertRejected({"tgbot/main/Words": {}}, "Words is not a message")
+        self.assertRejected({"tgbot/main/Ping": {}}, "told apart by an integer")
+        self.assertRejected({"tgbot/main/Open": {}}, "leaves command open")
+        self.assertRejected({"tgbot/main/Quiet": {}}, "needs a `description:`")
+        self.assertRejected({"tgbot/main/Start": {"bot": "main"}}, "`bot:` belongs in the key")
+        self.assertRejected({"tgbot/main/Start": {"parameters": [{"application/sss": "Refund"}]}}, "same model")
+        self.assertRejected({"tgbot/main/text": {"parameters": [{"application/sss": "Start"}]}}, "plain text takes a model of no family")
+        self.assertRejected({"tgbot/main/text": {"parameters": [{"application/sss": "Nope"}]}}, "not a model")
+        self.assertRejected({"tgbot/main/start": {}}, "PascalCase")
+        self.assertRejected({"tgbot/command/start": {}}, "are gone")
+        self.assertRejected({"tgbot/message/Words": {}}, "are gone")
+        self.assertRejected({"tgbot/message": {}}, "are gone")
+        self.assertRejected({"tgbot/main": {}}, "`tgbot/<bot>/<Model>`")
+        self.assertRejected({"tgbot/nope/Start": {}}, "not a declared tgbot resource")
+
+    def test_ws_rejects_a_string_family(self):
+        spec = self.models.attach(_spec({"websocket": ["live"]}, **{"ws/live/Start": _handler("Start")}))
+        with self.assertRaisesRegex(ValueError, "told apart by a string"):
+            gen._collect_ws_operations(spec)
 
 if __name__ == "__main__":
     unittest.main()

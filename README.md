@@ -124,7 +124,7 @@ The demo service can also be built and run in Docker from the repository root:
 
 ```bash
 docker build -f examples/demo_service/docker/Dockerfile.builder -t demo-service .
-export TF_VAR_tgbot_tokens='{main="<a Telegram bot token>"}'   # the demo declares a bot `main`
+export TF_VAR_tgbot_tokens='{main="<a bot token>", support="<another bot token>"}'   # the demo's two bots
 tools/boxpp-terraform -chdir=examples/demo_service/infra/local init
 tools/boxpp-terraform -chdir=examples/demo_service/infra/local apply
 ```
@@ -963,13 +963,15 @@ valid `CreateNoteRequest`:
 - replace its type by a [derived type](#derived-types) of it (`u64` → `NoteId`,
   `string` → `uuid`);
 - change `description` / `example`;
-- fix an integer field with `const: N` — the tightest narrowing there is; the
-  class then has it as a constant (`kTypeId`, a static `type_id()`), not a member.
+- fix an integer or string field with `const:` — the tightest narrowing there
+  is; the class then has it as a constant (`kTypeId`, a static `type_id()`), not
+  a member.
 
-A field declared `unique: override` (an integer field) makes its model the base of
-a **family**: every model derived from it overrides the field with its own
-`const:`, no two the same within the family. That is how WebSocket messages get
-their `type_id` ([WebSocket](#websocket-servers-typed-messages)).
+A field declared `unique: override` (an integer or string field) makes its model
+the base of a **family**: every model derived from it overrides the field with its
+own `const:`, no two the same within the family. That is how WebSocket messages
+get their `type_id` ([WebSocket](#websocket-servers-typed-messages)) and Telegram
+commands their command ([Telegram](#telegram-bots-command-families)).
 
 Removing a field, widening anything, switching between array and non-array, or
 changing a nested model / enum type is a generator error.
@@ -1600,22 +1602,67 @@ chron/demo_heartbeat:
     runOnStart: true
 ```
 
-#### Telegram bot (commands + typed messages)
+#### Telegram bots (command families)
 
-Handles slash-commands and free-form chat messages. A typed message is parsed and
-validated as a model via the whitespace reader (`application/sss`) before the
-handler runs — see [SpaceSeparatedStringReader](#spaceseparatedstringreader).
+Each `resources.tgbot` name is a bot with its own token. A bot takes the
+messages of one **family**, just like a WebSocket server: the family base
+declares a string field `unique: override`, and every command derived from it
+fixes that field with `const:` — what follows the `/`. The command's
+`description` is its text in the bot's menu:
 
 ```yaml
-tgbot/command/start:
-  bot: main                        # the resources.tgbot bot (always written out)
-  operationId: handleDemoTgStart
+# spec/models/telegram/SupportCommand.yaml   # spec/models/telegram/LatestNotes.yaml
+name: SupportCommand                          name: LatestNotes
+type: object                                  type: SupportCommand
+properties:                                   description: List the latest stored notes
+  command:                                    properties:
+    type: string                                command:
+    pattern: "^[a-z0-9_]{1,32}$"                  const: notes
+    unique: override                            limit:
+                                                  type: u32
+                                                  maximum: 20
+```
 
-tgbot/message/EchoText:
-  bot: main
-  operationId: handleDemoTgEchoText
+The service spec says which bot takes which command, `tgbot/<bot>/<Model>`, and
+optionally the bot's handler for plain text (not a command), `tgbot/<bot>/text`:
+
+```yaml
+resources:
+  tgbot: [main, support]
+
+tgbot/support/LatestNotes:          # "/notes 5" on the support bot
+  operationId: handleTgSupportLatestNotes
   parameters:
-    - application/sss: EchoText     # space-separated → validated model
+    - application/sss: LatestNotes
+
+tgbot/main/text:                    # any text that is not a command, on the main bot
+  operationId: handleTgMainText
+  parameters:
+    - application/sss: EchoText     # optional: without it the handler reads msg.text
+```
+
+- The command selects the handler; its arguments are parsed into the model (one
+  space-separated value per field, in order — when the last field is free text it
+  takes the rest of the line: `/say hello  there`) and validated before the body
+  runs. Arguments that do not validate are answered with the error and a usage
+  line generated from the model (`Usage: /notes <limit>`).
+- An unknown command is answered with the bot's commands; so is plain text when
+  the bot has no text handler. `/cmd@OtherBot` in a group is left to that bot.
+- On start each bot publishes its commands and their descriptions as its menu
+  (`setMyCommands`), so the menu in the Telegram app is always the spec's.
+- The generator checks it all: a command that is not in a family, leaves the
+  field open, is not a Telegram command (`[a-z0-9_]{1,32}`), has no description
+  (or one over 256 characters) or joins a bot of another family is an error.
+  Families number independently: both demo bots have a `/start`.
+
+```cpp
+#include "generated/cpp/service/DemoService/endpoints/TgSupportLatestNotes.hpp"
+
+BOXPP_TG_MESSAGE(DemoService, LatestNotes, msg)   // model: the validated LatestNotes
+{
+  auto notes = demo::storage::latestNotes(*this, model.limit());
+  bot().sendMessage(msg.chatId, …);               // bot(): the bot that received it
+}
 ```
 
 ### Service Runtime Features
@@ -1634,7 +1681,7 @@ needs — each usable from any handler and configured through the generated
 | **Redis** | `RedisClient` | Redis access — pairs with the [Redis adapters](#redishashreader). |
 | **RabbitMQ** | `RmqClient` | AMQP consume/publish backing the `rmq/` endpoints. |
 | **WebSocket server** | `WsServer` | Connection handling backing the `ws/` endpoints. |
-| **Telegram bot** | `TgBotClient` | Long-polling bot backing the `tgbot/` command + message endpoints. |
+| **Telegram bots** | `TgBotClient` | One long-polling bot per `resources.tgbot` name, backing its `tgbot/<bot>/…` commands; publishes their menu. |
 | **Scheduler** | `ChronScheduler` | Interval/cron job runner backing the `chron/` endpoints; non-overlapping execution. |
 | **Typed settings** | generated `Settings` | Service config (ports, DB/Redis/RMQ creds, JWT keys) loaded and **validated** like any boxpp model. |
 
@@ -1659,7 +1706,7 @@ resources:
   tgbot: [support]
 
 http/get/private/orders:
-  server: admin               # http/ws: server; rmq: connection; tgbot: bot
+  server: admin               # http: server; rmq: connection; ws/tgbot: in the key
   ...
 ```
 

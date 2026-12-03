@@ -4,10 +4,12 @@
 // constant of the model (kTypeId, a static type_id()), not a member: reading
 // may leave it out, and when given it must be the constant; writing includes it.
 
+#include "models/GreetValidator.hpp"
 #include "models/JoinTableValidator.hpp"
 #include "models/LeaveTableValidator.hpp"
 #include "models/TableMessageValidator.hpp"
 
+#include <string_view>
 #include <type_traits>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
@@ -20,6 +22,9 @@ static_assert(JoinTable::type_id() == 1);
 static_assert(std::is_same_v<decltype(JoinTable::kTypeId), const uint32_t>);
 // The family base leaves it open: an ordinary field there.
 static_assert(std::is_same_v<decltype(std::declval<TableMessage>().type_id()), uint32_t>);
+// A string family (BotCommand.yaml, the Telegram kind): the const is a string_view.
+static_assert(Greet::kCommand == "greet");
+static_assert(std::is_same_v<decltype(Greet::command()), std::string_view>);
 
 namespace
 {
@@ -76,4 +81,24 @@ TEST(MessageFamiliesTest, UpcastToTheFamilyCarriesTheConst)
   auto base = JoinTableValidator::toTableMessage(*join);
   ASSERT_TRUE(base);
   EXPECT_EQ(base->type_id(), 1u);
+}
+
+TEST(MessageFamiliesTest, AStringConst)
+{
+  auto [greet, err] = fromJson<GreetValidator>({ { "name", "Ann" } });
+  ASSERT_TRUE(greet) << err.value_or("");
+  EXPECT_EQ(greet->command(), "greet");
+
+  auto [bad, badErr] = fromJson<GreetValidator>({ { "command", "wave" }, { "name", "Ann" } });
+  EXPECT_FALSE(bad);
+  ASSERT_TRUE(badErr.has_value());
+  EXPECT_NE(badErr->find("[command] must be greet"), std::string::npos) << *badErr;
+
+  auto written = GreetValidator::write<nlohmann::json>(*greet, "application/json");
+  ASSERT_FALSE(written.error.has_value()) << *written.error;
+  EXPECT_EQ(*written.data, (nlohmann::json{ { "command", "greet" }, { "name", "Ann" } }));
+
+  auto base = GreetValidator::toBotCommand(*greet);
+  ASSERT_TRUE(base);
+  EXPECT_EQ(base->command(), "greet");
 }

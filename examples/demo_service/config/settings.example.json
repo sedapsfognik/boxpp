@@ -99,7 +99,12 @@
   "tgbot": [
     {
       "name": "main",
-      "token": "REPLACE-WITH-YOUR-BOT-TOKEN",
+      "token": "REPLACE-WITH-THE-MAIN-BOT-TOKEN",
+      "polling_timeout": 30
+    },
+    {
+      "name": "support",
+      "token": "REPLACE-WITH-THE-SUPPORT-BOT-TOKEN",
       "polling_timeout": 30
     }
   ]

@@ -12,6 +12,7 @@ from pathlib import Path
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
+import json
 import re
 
 import yaml
@@ -39,33 +40,93 @@ class MessageType:
     """A model in a family of messages (see tools/boxpp_models.py)."""
     model: str
     family: str              # the model that declares the `unique: override` field
-    field: str               # that field, e.g. type_id
-    type_id: Optional[int]   # the model's `const:`; None where it is left open (the base, an intermediate)
+    field: str               # that field: type_id (WebSocket), command (Telegram), …
+    value: object            # the model's `const:` (int or str); None where it is left open
     path: str
+    kind: str = "integer"    # the field's kind: "integer" or "string"
+    description: str = ""
+    args: Tuple[Tuple[str, bool], ...] = ()   # the other fields in order: (name, is a string)
+    include: str = ""        # generated/cpp/models/<include>.hpp
+
+
+@dataclass(frozen=True)
+class ModelInfo:
+    """What the service generator needs to know of a model."""
+    model: str
+    path: str
+    description: str
+    args: Tuple[Tuple[str, bool], ...]   # fields that are not `const:`, in order: (name, is a string)
+    include: str
+
+
+_PROTOCOLS: Dict[str, Tuple] = {}
+
+
+def _protocol(spec: Dict):
+    """(registry, model index, flattened models, models dir) of the spec's protocol; None without a spec path."""
+    from boxpp_models import find_spec_root, flatten_model, index_models  # noqa: E402
+    from boxpp_types import TypeSpecError, load_registry  # noqa: E402
+    spec_path = spec.get(_SPEC_PATH_KEY)
+    if not spec_path:
+        return None
+    if spec_path not in _PROTOCOLS:
+        try:
+            registry = load_registry(spec_path)
+            root = find_spec_root(Path(spec_path))
+            index = index_models(root, registry)
+            flats = {name: flatten_model(path, registry, index) for name, path in sorted(index.items())}
+        except TypeSpecError as exc:
+            raise ValueError(str(exc)) from exc
+        _PROTOCOLS[spec_path] = (registry, index, flats, root / "models")
+    return _PROTOCOLS[spec_path]
+
+
+def _is_string_field(props: Dict, registry) -> bool:
+    """Free text: a string, or a string type without a pattern (a uuid is one word, a NoteText is not)."""
+    from boxpp_models import parse_field_type  # noqa: E402
+    optional, array, base = parse_field_type(str(props.get("type", "string")))
+    if optional or array or props.get("pattern"):
+        return False
+    if base == "string":
+        return True
+    t = registry.get(base)
+    return t is not None and t.root == "string" and not t.combined_pattern()
+
+
+def model_info(spec: Dict, model: str) -> Optional[ModelInfo]:
+    proto = _protocol(spec)
+    if proto is None or model not in proto[2]:
+        return None
+    registry, index, flats, models_dir = proto
+    flat = flats[model]
+    path = Path(index[model])
+    try:
+        include = str(path.relative_to(models_dir).with_suffix(""))
+    except ValueError:
+        include = model
+    args = tuple((f, _is_string_field(props, registry))
+                 for f, props in flat.data["properties"].items() if "const" not in props)
+    description = " ".join(str(flat.data.get("description") or "").split())
+    return ModelInfo(model, str(path), description, args, include)
 
 
 def message_types(spec: Dict) -> Dict[str, MessageType]:
     """Every model of the protocol that belongs to a family of messages, by name.
 
-    A family is a model with an integer field `unique: override`; every model
-    derived from it is in the family and overrides that field with `const: N`.
-    N is the message's type_id on the wire — unique within the family (another
-    family may use the same numbers).
+    A family is a model with an integer or string field `unique: override`;
+    every model derived from it is in the family and overrides that field with
+    `const:`. The const tells the family's messages apart — the WebSocket
+    envelope's type_id, a Telegram bot's command — and is unique within the
+    family (another family may use the same values).
     """
-    from boxpp_models import find_spec_root, flatten_model, index_models, load_spec  # noqa: E402
-    from boxpp_types import TypeSpecError, load_registry  # noqa: E402
-    spec_path = spec.get(_SPEC_PATH_KEY)
-    if not spec_path:
+    from boxpp_models import const_kind, load_spec  # noqa: E402
+    proto = _protocol(spec)
+    if proto is None:
         return {}
-    try:
-        registry = load_registry(spec_path)
-        index = index_models(find_spec_root(Path(spec_path)), registry)
-        flats = {name: flatten_model(path, registry, index) for name, path in sorted(index.items())}
-    except TypeSpecError as exc:
-        raise ValueError(str(exc)) from exc
+    registry, index, flats, _ = proto
 
     out: Dict[str, MessageType] = {}
-    owners: Dict[Tuple[str, int], str] = {}
+    owners: Dict[Tuple[str, object], str] = {}
     for name, flat in flats.items():
         fields = [f for f, p in flat.data["properties"].items() if p.get("unique") == "override"]
         if not fields:
@@ -75,16 +136,19 @@ def message_types(spec: Dict) -> Dict[str, MessageType]:
             raise ValueError(f"{path}: {name} has {len(fields)} `unique: override` fields ({', '.join(fields)}) — "
                              f"a message belongs to one family, with one type field")
         field = fields[0]
+        props = flat.data["properties"][field]
         # The family: the model in the chain that declares the field (`unique:` can't be re-declared).
         family = next(m for m in reversed(flat.chain)
                       if field in (load_spec(index[m]).get("properties") or {}))
-        type_id = flat.data["properties"][field].get("const")
-        if type_id is not None:
-            if (family, type_id) in owners:
-                raise ValueError(f"{path}: {field} {type_id} is already {owners[(family, type_id)]}'s — within the "
+        value = props.get("const")
+        if value is not None:
+            if (family, value) in owners:
+                raise ValueError(f"{path}: {field} {value} is already {owners[(family, value)]}'s — within the "
                                  f"{family} family every message has its own {field}")
-            owners[(family, type_id)] = name
-        out[name] = MessageType(name, family, field, type_id, path)
+            owners[(family, value)] = name
+        info = model_info(spec, name)
+        out[name] = MessageType(name, family, field, value, path, const_kind(props) or "integer",
+                                info.description, info.args, info.include)
     return out
 
 
@@ -519,9 +583,15 @@ def _collect_ws_operations(spec: Dict, messages: Optional[Dict[str, MessageType]
         if message is None:
             raise ValueError(f"{key}: {model} is not a message — derive it from a family base (a model with a "
                              f"field like `type_id: {{type: u32, unique: override}}`) and fix that field with `const:`")
-        if message.type_id is None:
+        if message.kind != "integer":
+            raise ValueError(f"{key}: {model} is a {message.family}, whose messages are told apart by a string "
+                             f"({message.field}) — a WebSocket message's type_id is an integer field")
+        if message.value is None:
             raise ValueError(f"{key}: {model} leaves {message.field} open — fix it in its spec "
                              f"(`{message.field}: {{const: <n>}}`); it is the message's type_id on the wire")
+        if not 1 <= message.value <= 0xFFFFFFFF:
+            raise ValueError(f"{key}: {model}'s {message.field} {message.value} is not a type_id — "
+                             f"1 to 4294967295 (a u32 on the wire)")
         if server in server_family and server_family[server][0] != message.family:
             family, other = server_family[server]
             raise ValueError(f"{key}: {model} is a {message.family}, but the '{server}' server takes {family} "
@@ -533,7 +603,7 @@ def _collect_ws_operations(spec: Dict, messages: Optional[Dict[str, MessageType]
             "key": key,
             "path": "/" + server,
             "server": server,
-            "typeId": message.type_id,
+            "typeId": message.value,
             "typeField": message.field,
             "family": message.family,
             "bodyModel": model,
@@ -909,126 +979,155 @@ def generate_chron_endpoint_header(spec: Dict, op: Dict) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _collect_tgbot_operations(spec: Dict) -> List[Dict]:
-    """Extract Telegram bot operations from spec.
+_TG_COMMAND = re.compile(r"[a-z0-9_]{1,32}")
 
-    Spec keys:
-      tgbot/command/<name>   -> a command handler that responds to "/<name>"
-      tgbot/message          -> the catch-all handler for non-command text
-      tgbot/message/<Model>  -> a typed handler; the inbound text is parsed as a
-                                space-separated string into <Model> (declared as
-                                `parameters: - application/sss: <Model>`) outside
-                                the business-logic handler.
+
+def _tg_usage(command: str, args, rest_of_line: bool) -> str:
+    """"/refund <order_id> <reason…>" — the reply to arguments that do not validate."""
+    words = [f"<{name}{'…' if rest_of_line and i == len(args) - 1 else ''}>" for i, (name, _) in enumerate(args)]
+    return " ".join(([f"/{command}"] if command else []) + words)
+
+
+def _collect_tgbot_operations(spec: Dict, messages: Optional[Dict[str, MessageType]] = None) -> List[Dict]:
+    """`tgbot/<bot>/<Model>` keys: a command the Telegram bot <bot> takes.
+
+    <bot> is a resources.tgbot name. <Model> is a message of the bot's family:
+    a base model with a string field `unique: override` (e.g. `command`); each
+    message fixes it with `const: <command>`. "/<command> <args>" runs the
+    handler with <args> parsed (space-separated, the last string field takes the
+    rest of the line) and validated as <Model>. A bot takes the messages of one
+    family. `tgbot/<bot>/text` is the bot's handler for plain text (not a
+    command), optionally parsed into a model (`application/sss: <Model>`).
     """
-    ops = []
+    resources = load_resources(spec)
+    if messages is None:
+        messages = message_types(spec)
+    ops: List[Dict] = []
+    bot_family: Dict[str, Tuple[str, str]] = {}
     for key, op in spec.items():
         if not isinstance(key, str) or not key.startswith("tgbot/"):
             continue
+        parts = key[len("tgbot/"):].split("/")
+        if len(parts) == 2 and parts[0] in ("command", "message") and parts[0] not in resources["tgbot"] \
+                or parts == ["message"]:
+            raise ValueError(f"{key}: `tgbot/command/…` and `tgbot/message/…` are gone — a command is a message "
+                             f"of the bot's family (`tgbot/<bot>/<Model>`), plain text is `tgbot/<bot>/text`")
+        if len(parts) != 2:
+            raise ValueError(f"{key}: a Telegram message type is `tgbot/<bot>/<Model>` (or `tgbot/<bot>/text` for "
+                             f"plain text) — <bot> a resources.tgbot name")
+        bot, model = parts
+        bot = resolve(resources, "tgbot", bot, "the key's <bot>", key)
         if not isinstance(op, dict):
+            raise ValueError(f"{key}: a Telegram message type is a mapping")
+        if "bot" in op:
+            raise ValueError(f"{key}: `bot:` belongs in the key (`tgbot/<bot>/<Model>`), not in the handler")
+        sss = [p["application/sss"] for p in (op.get("parameters") or [])
+               if isinstance(p, dict) and "application/sss" in p]
+        param_model = sss[0] if sss else None
+
+        if model == "text":
+            info = model_info(spec, param_model) if param_model else None
+            if param_model and info is None:
+                raise ValueError(f"{key}: {param_model} is not a model of the protocol")
+            if param_model in messages:
+                raise ValueError(f"{key}: {param_model} is a {messages[param_model].family} message, told apart by "
+                                 f"its {messages[param_model].field} — plain text takes a model of no family")
+            args = info.args if info else ()
+            rest = bool(args) and args[-1][1]
+            ops.append({
+                "name": op.get("operationId", f"handleTg{_pascal_words(bot)}Text"),
+                "key": key, "bot": bot, "kind": "text", "command": "", "model": param_model,
+                "description": "", "usage": _tg_usage("", args, rest) if info else "",
+                "restOfLine": rest, "include": info.include if info else "",
+            })
             continue
-        rest = key[len("tgbot/"):]
-        if rest == "message":
-            op_id = op.get("operationId", "handleTgMessage")
-            ops.append({"name": op_id, "kind": "message", "command": None, "model": None,
-                        "bot": resolve(load_resources(spec), "tgbot", op.get("bot"), "bot", key)})
-        elif rest.startswith("message/"):
-            model = rest[len("message/"):].strip("/")
-            # `parameters: - application/sss: <Model>` is authoritative when present.
-            for p in (op.get("parameters") or []):
-                if isinstance(p, dict) and "application/sss" in p:
-                    model = p["application/sss"]
-            if not model:
-                raise ValueError(
-                    f"tgbot spec key '{key}' must name a model (tgbot/message/<Model>)"
-                )
-            default_id = "handle" + model + "TgMessage"
-            op_id = op.get("operationId", default_id)
-            ops.append({"name": op_id, "kind": "message", "command": None, "model": model,
-                        "bot": resolve(load_resources(spec), "tgbot", op.get("bot"), "bot", key)})
-        elif rest.startswith("command/"):
-            name = rest[len("command/"):].strip("/")
-            if not name:
-                raise ValueError(
-                    f"tgbot spec key '{key}' must name a command (tgbot/command/<name>)"
-                )
-            default_id = "handleTgCommand" + "".join(
-                p.capitalize() for p in re.split(r"[^0-9A-Za-z]+", name) if p
-            )
-            op_id = op.get("operationId", default_id)
-            ops.append({"name": op_id, "kind": "command", "command": "/" + name, "model": None,
-                        "bot": resolve(load_resources(spec), "tgbot", op.get("bot"), "bot", key)})
-        else:
-            raise ValueError(
-                f"unknown tgbot spec key '{key}' "
-                f"(use 'tgbot/command/<name>', 'tgbot/message' or 'tgbot/message/<Model>')"
-            )
+
+        if not _WS_MODEL.fullmatch(model):
+            raise ValueError(f"{key}: '{model}' must be the message's model name (PascalCase), or `text`")
+        if param_model is not None and param_model != model:
+            raise ValueError(f"{key}: parameters name {param_model}, but the key names {model}: they must be the same model")
+        message = messages.get(model)
+        if message is None:
+            raise ValueError(f"{key}: {model} is not a message — derive it from the bot's family base (a model with "
+                             f"a field like `command: {{type: string, unique: override}}`) and fix that field with "
+                             f"`const: <command>`")
+        if message.kind != "string":
+            raise ValueError(f"{key}: {model} is a {message.family}, whose messages are told apart by an integer "
+                             f"({message.field}) — a Telegram message is told apart by its command, a string field")
+        if message.value is None:
+            raise ValueError(f"{key}: {model} leaves {message.field} open — fix it in its spec "
+                             f"(`{message.field}: {{const: <command>}}`)")
+        command = str(message.value)
+        if not _TG_COMMAND.fullmatch(command):
+            raise ValueError(f"{key}: '{command}' is not a Telegram command — 1 to 32 of a-z, 0-9 and _ "
+                             f"(add `pattern: \"^[a-z0-9_]{{1,32}}$\"` to {message.family}.{message.field})")
+        if bot in bot_family and bot_family[bot][0] != message.family:
+            family, other = bot_family[bot]
+            raise ValueError(f"{key}: {model} is a {message.family}, but the '{bot}' bot takes {family} "
+                             f"messages ({other}) — one bot, one family of messages")
+        bot_family.setdefault(bot, (message.family, key))
+        if not message.description:
+            raise ValueError(f"{key}: {model} needs a `description:` — it is /{command}'s text in the bot's menu")
+        if len(message.description) > 256:
+            raise ValueError(f"{key}: {model}'s description is {len(message.description)} characters — the bot "
+                             f"menu takes at most 256")
+        rest = bool(message.args) and message.args[-1][1]
+        ops.append({
+            "name": op.get("operationId", f"handleTg{_pascal_words(bot)}{model}"),
+            "key": key, "bot": bot, "kind": "command", "command": command, "model": model,
+            "description": message.description, "usage": _tg_usage(command, message.args, rest),
+            "restOfLine": rest, "include": message.include,
+        })
     return ops
 
 
 def _tgbot_key_to_filename(op: Dict) -> str:
-    """Filename prefix for a tgbot endpoint header.
+    """Endpoint header name: tgbot/main/Echo -> TgMainEcho, tgbot/main/text -> TgMainText."""
+    return "Tg" + _pascal_words(op["bot"]) + (op["model"] if op["kind"] == "command" else "Text")
 
-    Examples:
-      tgbot/command/start           -> TgCommandStart
-      tgbot/message                 -> TgMessage
-      tgbot/message/PercentPerPlayer -> TgMessagePercentPerPlayer
-    """
-    if op["kind"] == "message":
-        model = op.get("model")
-        return "TgMessage" + (model or "")
-    name = op["command"].lstrip("/")
-    parts = [p for p in re.split(r"[^0-9A-Za-z]+", name) if p]
-    return "TgCommand" + "".join(p.capitalize() for p in parts)
+
+def _cpp_str(text: str) -> str:
+    return json.dumps(text, ensure_ascii=False)
 
 
 def generate_tgbot_endpoint_header(spec: Dict, op: Dict) -> str:
-    """Generate a Telegram bot endpoint header (command or message)."""
+    """A Telegram endpoint header: the bot, the command and its menu text, the usage."""
     service_name = spec.get("name")
     op_id = op["name"]
-    kind = op["kind"]
-    model = op.get("model")
-
-    if kind == "message":
-        if model:
-            spec_key = "tgbot/message/" + model
-            ident_comment = f"the '{model}' space-separated message handler"
-        else:
-            spec_key = "tgbot/message"
-            ident_comment = "the catch-all handler for text that matched no command"
-    else:
-        spec_key = "tgbot/command/" + op["command"].lstrip("/")
-        ident_comment = f"the {op['command']} command handler"
-
     includes = [
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
         '#include <boxpp/service/TgBotRoutes.hpp>',
     ]
-    # A typed message handler needs the model's validator (the macro parses the
-    # inbound text into <Model> via <Model>Validator, outside the handler body).
-    if kind == "message" and model:
-        includes.append(f'#include "generated/cpp/models/{model}Validator.hpp"')
-
+    # The macro parses the text into <Model> via <Model>Validator, outside the handler body.
+    if op["model"]:
+        includes.append(f'#include "generated/cpp/models/{op["include"]}.hpp"')
+        includes.append(f'#include "generated/cpp/models/{op["include"]}Validator.hpp"')
+    what = (f"/{op['command']} — the {op['model']} message" if op["kind"] == "command"
+            else "plain text (not a command)" + (f", parsed into {op['model']}" if op["model"] else ""))
+    label = f"{op['bot']}/{op['model'] if op['kind'] == 'command' else 'text'}"
     lines = [
         "#pragma once",
         "",
         f"// Auto-generated Telegram endpoint header for {service_name} — DO NOT EDIT",
-        f"// Spec: {spec_key}",
+        f"// Spec: {op['key']} — {what} on bot '{op['bot']}'",
         "",
         *includes,
         "",
-        f"// Endpoint identifier for {op_id} — {ident_comment}",
         f"#define BOXPP_CURRENT_TG_ENDPOINT {op_id}",
         "",
-        "// Telegram bot (resources.tgbot) this handler belongs to",
+        "// The bot (resources.tgbot) — the <bot> of the key",
         f'#define BOXPP_TG_ENDPOINT_{op_id}_BOT "{op["bot"]}"',
+        "// The command without '/' (the model's const); empty for the plain-text handler",
+        f'#define BOXPP_TG_ENDPOINT_{op_id}_COMMAND "{op["command"]}"',
+        "// The command's text in the bot's menu (the model's description)",
+        f"#define BOXPP_TG_ENDPOINT_{op_id}_DESCRIPTION {_cpp_str(op['description'])}",
+        "// Shown with the error when the arguments do not validate",
+        f"#define BOXPP_TG_ENDPOINT_{op_id}_USAGE {_cpp_str(op['usage'])}",
+        "// Whether the last field (a string) takes the rest of the line",
+        f"#define BOXPP_TG_ENDPOINT_{op_id}_REST_OF_LINE {'true' if op['restOfLine'] else 'false'}",
+        f'#define BOXPP_TG_ENDPOINT_{op_id}_LABEL "{label}"',
+        "",
     ]
-    if kind == "command":
-        lines += [
-            "",
-            "// Telegram command this handler responds to (with leading '/')",
-            f'#define BOXPP_TG_ENDPOINT_{op_id}_COMMAND "{op["command"]}"',
-        ]
-    lines.append("")
     return "\n".join(lines)
 
 
@@ -1235,7 +1334,7 @@ void {service_name}::setupWsRoutes() {{
     if resources["tgbot"]:
         extra_setup += f"""
 void {service_name}::setupTgBotRoutes() {{
-  // Each handler belongs to the bot its spec names (`bot:`).
+  // Each handler belongs to the bot its key names (`tgbot/<bot>/<Model>`).
   BOXPP_BIND_REGISTERED_TG_ROUTES({service_name});
 }}
 """

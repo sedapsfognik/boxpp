@@ -1,0 +1,13 @@
+name: Say
+type: MainCommand
+description: Say a text back
+
+properties:
+  command:
+    const: say
+  text:
+    type: string
+    minLength: 1
+    maxLength: 4096
+    description: The text — the rest of the line, spaces and all
+    example: "hello there"

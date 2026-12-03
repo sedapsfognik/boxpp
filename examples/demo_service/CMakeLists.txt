@@ -10,7 +10,8 @@
 #           src/WsAdminNotesPage.cpp, src/WsAdminCreateNote.cpp (server `admin`)
 #   RMQ     src/RmqDemoEchoQueue.cpp
 #   CHRON   src/ChronDemoHeartbeat.cpp
-#   TGBOT   src/TgStartCommand.cpp, src/TgMessageEchoText.cpp
+#   TGBOT   src/TgMainStart.cpp, src/TgMainSay.cpp, src/TgMainShowNote.cpp, src/TgMainText.cpp (bot `main`),
+#           src/TgSupportWelcome.cpp, src/TgSupportLatestNotes.cpp (bot `support`)
 #   SQL     src/HttpPostPrivateNotes.cpp, src/HttpGetPrivateNotes.cpp
 #           → src/storage/NotesStorage.cpp (PostgreSQL `notes` + MySQL `audit`)
 #   DB      db/<resource>/migrations (dbmate) → db/<resource>/schema.sql → generated sqlpp11 tables

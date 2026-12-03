@@ -254,17 +254,27 @@ class TestConstAndUnique(unittest.TestCase):
         self.assertRejected("type_id:\n  const: \"1\"\n", "must be an integer")
         self.assertRejected("type_id:\n  const: true\n", "must be an integer")
         self.assertRejected("type_id:\n  unique: override\n", "belongs where the field is declared")
-        self.assertRejected("name:\n  type: string\n  const: 1\n", "needs a required integer field")
+        self.assertRejected("tags:\n  type: array<string>\n  const: 1\n", "needs a required integer")
 
     def test_unique_rules(self):
         base = lambda extra: _MESSAGE.replace("    unique: override\n", extra)  # noqa: E731
         self.assertRejected("x:\n  type: bool\n", "can only be `override`", base("    unique: true\n"))
         self.assertRejected("x:\n  type: bool\n", "it is left open here",
                             base("    unique: override\n    const: 1\n"))
-        self.assertRejected("x:\n  type: bool\n", "needs a required integer field",
+        self.assertRejected("x:\n  type: bool\n", "needs a required integer",
                             _MESSAGE.replace("type: u32", "type: optional<u32>"))
-        self.assertRejected("x:\n  type: bool\n", "needs a required integer field",
-                            _MESSAGE.replace("type: u32", "type: string").replace("    maximum: 1000\n", ""))
+        self.assertRejected("x:\n  type: bool\n", "needs a required integer",
+                            _MESSAGE.replace("type: u32", "type: f64"))
+
+    def test_a_string_family(self):
+        base = ("name: Message\ntype: object\nproperties:\n  command:\n    type: string\n"
+                "    pattern: \"^[a-z0-9_]{1,32}$\"\n    unique: override\n")
+        flat = _flatten_message("command:\n  const: echo\n", base)
+        self.assertEqual(flat.data["properties"]["command"]["const"], "echo")
+        self.assertRejected("command:\n  const: Echo!\n", "does not match the field's pattern", base)
+        self.assertRejected("command:\n  const: 7\n", "must be a string", base)
+        self.assertRejected("command:\n  const: ''\n", "outside the field's length",
+                            base.replace("    unique", "    minLength: 1\n    unique"))
 
     def test_a_child_cannot_change_an_inherited_const(self):
         child = "name: Ping\ntype: Message\nproperties:\n  type_id:\n    const: 1\n"

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <boxpp/service/TgText.hpp>
 #include <settings/TgBotSettings.hpp>
 
 #include <atomic>
@@ -24,7 +25,8 @@ struct TgMessage
   std::int64_t fromId   = 0;   ///< Sender user id
   std::string  fromUser;       ///< Sender @username (falls back to first_name)
   std::string  text;           ///< Raw message text
-  std::string  command;        ///< Command without the leading '/' (e.g. "start"), empty if not a command
+  std::string  command;        ///< Command without '/' and "@bot", lower case (e.g. "start"); empty if not a command
+  std::string  args;           ///< The text after the command (trimmed); the whole text when not a command
 };
 
 /**
@@ -34,18 +36,18 @@ struct TgMessage
  * library is required. The poll loop runs on its own background thread, so
  * start() is non-blocking, mirroring WsServer / RmqClient.
  *
- * Register handlers with onCommand()/onMessage() BEFORE start(). Every inbound
- * message is logged; a matching command handler runs, otherwise the registered
- * message handler(s) run. sendMessage() is thread-safe.
+ * Register handlers with onCommand()/onText() BEFORE start(). Every inbound
+ * message is logged. A command ("/echo hi") runs its handler; an unknown command
+ * is answered with the bot's commands. Plain text runs the text handler, or is
+ * answered with the bot's commands when there is none. start() publishes the
+ * commands and their descriptions as the bot's menu (setMyCommands).
+ * sendMessage() is thread-safe.
  */
 class TgBotClient
 {
 public:
   using CommandCallback = std::function<void(const TgMessage&)>;
-  /// A message handler returns true if it accepted (handled) the message, or
-  /// false to let the next registered handler try. This lets several typed
-  /// handlers coexist, each claiming only the messages whose model it parses.
-  using MessageCallback = std::function<bool(const TgMessage&)>;
+  using TextCallback    = std::function<void(const TgMessage&)>;
 
   explicit TgBotClient(TgBotSettings::CPtr settings);
   ~TgBotClient();
@@ -54,18 +56,20 @@ public:
   TgBotClient& operator=(const TgBotClient&) = delete;
 
   /**
-   * @brief Register a handler for a single command. A leading '/' is optional
-   * ("/start" and "start" are equivalent). Must be called before start().
+   * @brief Register the handler of a command. A leading '/' is optional
+   * ("/start" and "start" are equivalent). The description is the command's
+   * text in the bot's menu. Must be called before start().
    */
-  void onCommand(const std::string& command, CommandCallback cb);
+  void onCommand(const std::string& command, const std::string& description, CommandCallback cb);
 
   /**
-   * @brief Register a handler for inbound text messages that did not match a
-   * command. May be called more than once; handlers are tried in registration
-   * order and the first that returns true (accepted the message) wins. Must be
-   * called before start().
+   * @brief Register the handler of plain text (a message that is not a
+   * command). A bot has at most one. Must be called before start().
    */
-  void onMessage(MessageCallback cb);
+  void onText(TextCallback cb);
+
+  /// The bot's commands and their descriptions, in command order.
+  TgMenu menu() const;
 
   /**
    * @brief Whether a handler is already registered for the given command.
@@ -111,9 +115,18 @@ private:
   std::thread         pollThread_;
   std::int64_t        offset_ = 0;   ///< next getUpdates offset (ack cursor)
 
-  mutable std::mutex                     mutex_;
-  std::map<std::string, CommandCallback> commandHandlers_;
-  std::vector<MessageCallback>           messageHandlers_;
+  void publishMenu();
+
+  struct Command
+  {
+    std::string     description;
+    CommandCallback handler;
+  };
+
+  mutable std::mutex             mutex_;
+  std::map<std::string, Command> commands_;
+  TextCallback                   textHandler_;
+  std::string                    username_; ///< the bot's @username (getMe), for "/cmd@bot"
 };
 
 } // namespace boxpp

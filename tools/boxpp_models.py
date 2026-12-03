@@ -21,14 +21,16 @@ only narrow what it inherits):
   - it may not remove a field, widen anything, change a field between array and
     non-array, or change a nested model / enum type;
   - descriptions and examples may be overridden freely;
-  - an inherited integer field may be fixed with `const: N` — the tightest
-    narrowing there is; the generated class has `static constexpr kField = N`
-    instead of a member.
+  - an inherited integer or string field may be fixed with `const:` — the
+    tightest narrowing there is; the generated class has
+    `static constexpr kField = …` instead of a member.
 
-A family of messages: a model declares an integer field `unique: override`
-(e.g. `type_id: {type: u32, unique: override}`) and every model derived from it
-overrides that field with its own `const:` — no two the same within the family
-(checked where the family is used, see service_code_generator.message_types).
+A family of messages: a model declares an integer or string field
+`unique: override` (e.g. `type_id: {type: u32, unique: override}` for WebSocket,
+`command: {type: string, unique: override}` for a Telegram bot) and every model
+derived from it overrides that field with its own `const:` — no two the same
+within the family (checked where the family is used, see
+service_code_generator.message_types).
 
 The generators see the flattened model (`flatten_model()`): an ordinary
 `type: object` spec. Protobuf numbers stay stable under derivation: the root
@@ -166,22 +168,48 @@ def _base_narrows(parent: str, child: str, registry: TypeRegistry) -> bool:
 UNIQUE_OVERRIDE = "override"
 
 
-def _plain_integer(props: Dict) -> bool:
-    """A required, non-array field of an integer primitive type (u32, i64, …)."""
+def const_kind(props: Dict) -> Optional[str]:
+    """"integer" / "string" for a field that can be `const:` / `unique: override`
+    (required, non-array, an integer primitive or `string`); None otherwise."""
     optional, array, base = parse_field_type(str(props.get("type", "string")))
-    return not optional and not array and base in INTEGER_PRIMITIVES
+    if optional or array:
+        return None
+    if base in INTEGER_PRIMITIVES:
+        return "integer"
+    return "string" if base == "string" else None
+
+
+_CONST_FIELD = "a required integer (u32, i64, …) or string field"
 
 
 def _check_const(name: str, value, props: Dict, where: str) -> None:
-    if not _plain_integer(props):
-        raise ModelSpecError(f"{where}: field '{name}' `const:` needs a required integer field (u32, i64, …), "
+    kind = const_kind(props)
+    if kind is None:
+        raise ModelSpecError(f"{where}: field '{name}' `const:` needs {_CONST_FIELD}, "
                              f"not {props.get('type', 'string')}")
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ModelSpecError(f"{where}: field '{name}' `const:` must be an integer, not {value!r}")
-    lo, hi = props.get("minimum"), props.get("maximum")
-    if (lo is not None and value < lo) or (hi is not None and value > hi):
-        raise ModelSpecError(f"{where}: field '{name}' const {value} is outside the field's range "
+    if kind == "integer":
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ModelSpecError(f"{where}: field '{name}' `const:` must be an integer, not {value!r}")
+        lo, hi = props.get("minimum"), props.get("maximum")
+        if (lo is not None and value < lo) or (hi is not None and value > hi):
+            raise ModelSpecError(f"{where}: field '{name}' const {value} is outside the field's range "
+                                 f"[{lo if lo is not None else '…'}, {hi if hi is not None else '…'}]")
+        return
+    if not isinstance(value, str):
+        raise ModelSpecError(f"{where}: field '{name}' `const:` must be a string, not {value!r}")
+    lo, hi = props.get("minLength"), props.get("maxLength")
+    if (lo is not None and len(value) < lo) or (hi is not None and len(value) > hi):
+        raise ModelSpecError(f"{where}: field '{name}' const '{value}' is outside the field's length "
                              f"[{lo if lo is not None else '…'}, {hi if hi is not None else '…'}]")
+    pattern = props.get("pattern")
+    if pattern:
+        try:
+            matches = re.fullmatch(str(pattern), value) is not None
+        except re.error:
+            matches = True  # an ECMAScript-only pattern: the C++ validator checks it
+        if not matches:
+            raise ModelSpecError(f"{where}: field '{name}' const '{value}' does not match the field's "
+                                 f"pattern {pattern}")
 
 
 def _check_own_field(name: str, props: Dict, where: str) -> None:
@@ -190,9 +218,9 @@ def _check_own_field(name: str, props: Dict, where: str) -> None:
         if props["unique"] != UNIQUE_OVERRIDE:
             raise ModelSpecError(f"{where}: field '{name}' `unique:` can only be `override` — every derived "
                                  f"model overrides the field with its own `const:`, no two the same")
-        if not _plain_integer(props):
-            raise ModelSpecError(f"{where}: field '{name}' `unique: override` needs a required integer field "
-                                 f"(u32, i64, …), not {props.get('type', 'string')}")
+        if const_kind(props) is None:
+            raise ModelSpecError(f"{where}: field '{name}' `unique: override` needs {_CONST_FIELD}, "
+                                 f"not {props.get('type', 'string')}")
         if "const" in props:
             raise ModelSpecError(f"{where}: field '{name}' is `unique: override` — it is left open here and "
                                  f"each derived model fixes it with `const:`")

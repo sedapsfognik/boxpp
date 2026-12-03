@@ -45,10 +45,11 @@ A service uses any number of resources of each kind: `http`, `mysql`, `postgres`
 
   It logs every mismatch before it connects anything.
 - **Endpoints.** Each endpoint names the resource it runs on:
-  - `server:` for `http/…` and `ws/…`
+  - `server:` for `http/…`
   - `connection:` for `rmq/…`, plus `response.connection:` for where the response is
     published (it defaults to the consuming connection)
-  - `bot:` for `tgbot/…`
+  - WebSocket and Telegram name theirs in the key: `ws/<server>/<Model>`,
+    `tgbot/<bot>/<Model>`
 
   The name is always written out, also when only one resource of that kind is
   declared (for the reviewer). The generator rejects an unknown or missing name.
@@ -57,6 +58,13 @@ A service uses any number of resources of each kind: `http`, `mysql`, `postgres`
   model with a `unique: override` integer field that each message fixes with
   `const:` (the envelope's type_id, unique within the family); one server takes
   one family (`service_code_generator.message_types` / `_collect_ws_operations`).
+  A Telegram command is the same with a string field: `tgbot/<bot>/<Model>`,
+  `<Model>` fixing its family's `unique: override` command field with
+  `const: <command>` (`[a-z0-9_]{1,32}`), its `description` being the menu text;
+  one bot takes one family, `tgbot/<bot>/text` is its plain-text handler
+  (`_collect_tgbot_operations`). `TgBotClient` parses the text (`TgText.hpp`),
+  runs the command's handler or answers with the menu, and publishes the menu
+  on start (`setMyCommands`).
 - **Per-resource settings.** An endpoint uses its own server's or bot's settings:
   the HTTP API key / JWT key and log flags, the WS and Telegram log flags.
 

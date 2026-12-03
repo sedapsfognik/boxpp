@@ -24,7 +24,7 @@ resources:
   redis: [cache]          # the heartbeat counter
   rabbitmq: [bus]
   websocket: [public, admin]  # public: echo, notes by id; admin: store notes, latest notes
-  tgbot: [main]
+  tgbot: [main, support]   # main: /start, /say, /note + plain text; support: /start, /notes
 
 http/get/public/health:
   summary: "Health check"
@@ -194,22 +194,56 @@ chron/demo_heartbeat:
     #   cron: "*/5 * * * *"
     runOnStart: true
 
-tgbot/command/start:
-  summary: "Handle the /start command"
-  description: >
-    Responds to the Telegram /start command with a greeting. The handler body
-    holds business logic only; start, end, and execution time are logged
-    automatically.
-  bot: main
-  operationId: handleDemoTgStart
+# Telegram: tgbot/<bot>/<Model>. <bot> is a resources.tgbot name; <Model> is a
+# command of the family the bot takes (models/telegram: MainCommand for `main`,
+# SupportCommand for `support`), the `const:` of its `command` field being what
+# follows the /. "/say hello there" runs the Say handler with the arguments
+# parsed (space-separated; the last string field takes the rest of the line)
+# and validated. On start each bot publishes its commands, with the models'
+# descriptions, as its menu. tgbot/<bot>/text takes plain text (not a command).
 
-tgbot/message/EchoText:
-  summary: "Echo any chat message back"
+tgbot/main/Start:
+  summary: "/start — greet"
+  description: Greets the user and lists the bot's commands.
+  operationId: handleTgMainStart
+  parameters:
+    - application/sss: Start
+
+tgbot/main/Say:
+  summary: "/say <text…> — say it back"
+  description: Replies with the text, spaces and all.
+  operationId: handleTgMainSay
+  parameters:
+    - application/sss: Say
+
+tgbot/main/ShowNote:
+  summary: "/note <public_id> — show a note"
   description: >
-    Demonstrates a typed Telegram message handler. The inbound text is parsed
-    and validated as an EchoText model (application/sss) before the handler
-    body runs.
-  bot: main
+    Reads the note from the `notes` database; an unknown public id is answered
+    as such, one that is not a UUID with the usage.
+  operationId: handleTgMainShowNote
+  parameters:
+    - application/sss: ShowNote
+
+tgbot/main/text:
+  summary: "Plain text — echo it"
+  description: >
+    Any text that is not a command, parsed and validated as an EchoText (its one
+    field takes the whole text) and echoed back.
+  operationId: handleTgMainText
   parameters:
     - application/sss: EchoText
-  operationId: handleDemoTgEchoText
+
+tgbot/support/Welcome:
+  summary: "/start — greet"
+  description: Greets the user and lists the support bot's commands.
+  operationId: handleTgSupportWelcome
+  parameters:
+    - application/sss: Welcome
+
+tgbot/support/LatestNotes:
+  summary: "/notes <limit> — the latest notes"
+  description: Lists the newest `limit` notes; the bot has no plain-text handler.
+  operationId: handleTgSupportLatestNotes
+  parameters:
+    - application/sss: LatestNotes

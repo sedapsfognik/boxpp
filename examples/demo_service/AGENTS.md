@@ -26,7 +26,7 @@ rules are in the root `AGENTS.md`.
 
   ```sh
   docker build -f examples/demo_service/docker/Dockerfile.builder -t demo-service --progress=plain .
-  export TF_VAR_tgbot_tokens='{main="<token of the main bot>"}'
+  export TF_VAR_tgbot_tokens='{main="<token of the main bot>", support="<token of the support bot>"}'
   tools/boxpp-terraform -chdir=examples/demo_service/infra/local init
   tools/boxpp-terraform -chdir=examples/demo_service/infra/local apply
   ```

@@ -120,3 +120,33 @@ TEST(SpaceSeparatedStringReaderTest, IntRangeOverflowIsError) {
   ASSERT_TRUE(err.has_value());
   EXPECT_NE(err.value().find("out of range"), std::string::npos);
 }
+
+// With lastTakesRest the last field takes the rest of the line (a Telegram
+// command's free-text argument: "/refund 12 broken  box").
+TEST(SpaceSeparatedStringReaderTest, LastTakesTheRestOfTheLine) {
+  SpaceSeparatedStringReader reader("  12 broken  box \t", {"order_id", "reason"}, /*lastTakesRest=*/true);
+
+  std::optional<uint64_t> orderId;
+  std::optional<std::string> reason;
+  EXPECT_FALSE(reader.getUInt64Field("order_id", orderId));
+  EXPECT_FALSE(reader.getStringField("reason", reason));
+  EXPECT_EQ(orderId, 12u);
+  EXPECT_EQ(reason, "broken  box"); // inner spacing kept, the ends trimmed
+}
+
+TEST(SpaceSeparatedStringReaderTest, LastTakesRestStillNeedsEveryField) {
+  SpaceSeparatedStringReader one("12", {"order_id", "reason"}, /*lastTakesRest=*/true);
+  std::optional<uint64_t> orderId;
+  EXPECT_TRUE(one.getUInt64Field("order_id", orderId).has_value()); // "Expected 2 value(s), got 1"
+
+  SpaceSeparatedStringReader exact("hello", {"text"}, /*lastTakesRest=*/true);
+  std::optional<std::string> text;
+  EXPECT_FALSE(exact.getStringField("text", text));
+  EXPECT_EQ(text, "hello");
+}
+
+TEST(SpaceSeparatedStringReaderTest, WithoutLastTakesRestExtraTokensAreAnError) {
+  SpaceSeparatedStringReader reader("12 broken box", {"order_id", "reason"});
+  std::optional<uint64_t> orderId;
+  EXPECT_TRUE(reader.getUInt64Field("order_id", orderId).has_value());
+}

@@ -108,7 +108,7 @@ class FieldConstraint:
     min_length: Optional[int] = None
     max_length: Optional[int] = None
     expected_bool: Optional[bool] = None
-    const_value: Optional[int] = None  # `const: N` — a constant of the model, not a member
+    const_value: Optional[str] = None  # `const: …` (raw spec text) — a constant of the model, not a member
     enum_values: List[str] = field(default_factory=list)
     enum_ref: str = ""  # Reference to enum type name
     ref_type: str = ""  # Reference to object/model type name
@@ -137,6 +137,19 @@ def _split_consts(defn: "SwaggerObjectDef") -> None:
     """Move the `const: N` fields out of the members: the model has them as constants."""
     defn.consts = [f for f in defn.fields if f.const_value is not None]
     defn.fields = [f for f in defn.fields if f.const_value is None]
+
+
+def _const_is_string(f: FieldConstraint) -> bool:
+    return _get_primitive_type_name(f.type) == "std::string"
+
+
+def _const_cpp_type(f: FieldConstraint) -> str:
+    return "std::string_view" if _const_is_string(f) else _get_primitive_type_name(f.type)
+
+
+def _const_literal(f: FieldConstraint) -> str:
+    """The const as a C++ literal: "echo" or 7."""
+    return f'"{_escape_string(f.const_value)}"' if _const_is_string(f) else str(int(f.const_value))
 
 
 def _const_name(f: FieldConstraint) -> str:
@@ -336,7 +349,9 @@ def _parse_yaml_property(field_name: str, prop_lines: List[str]) -> FieldConstra
             except Exception:
                 pass
         elif key == "const":
-            c.const_value = int(value)
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            c.const_value = value
         elif key == "default":
             if value == "true":
                 c.expected_bool = True
@@ -1226,7 +1241,9 @@ def _generate_upcast(defn: SwaggerObjectDef) -> Tuple[str, str]:
     model = defn.object_name
     validator = f"{model}Validator"
     by_name = {f.field_name: f for f in defn.fields + defn.consts}
-    args = [_upcast_arg(by_name[bf.field_name], bf) for bf in _create_param_fields(_derivation_parent_def)]
+    consts = {c.field_name for c in defn.consts if _const_is_string(c)}
+    args = [f"std::string(model.{bf.field_name}())" if bf.field_name in consts else _upcast_arg(by_name[bf.field_name], bf)
+            for bf in _create_param_fields(_derivation_parent_def)]
     decl = (f"    /// The {parent} this {model} derives from (spec `type: {parent}`). Every {model} is a\n"
             f"    /// valid {parent}, so this always succeeds; it is the only conversion between them.\n"
             f"    static std::shared_ptr<{parent}> to{parent}(const {model}& model);\n\n")
@@ -2169,6 +2186,8 @@ def _generate_object_header(defn: SwaggerObjectDef) -> str:
     out.append("#include <vector>\n")
     out.append("#include <cstdint>\n")
     out.append("#include <utility>\n")
+    if any(_const_is_string(c) for c in defn.consts):
+        out.append("#include <string_view>\n")
     if any(f.type == "integer_enum" for f in defn.fields):
         out.append("#include <type_traits>\n")
     for dep in deps:
@@ -2199,9 +2218,9 @@ def _generate_object_header(defn: SwaggerObjectDef) -> str:
     out.append(f"    using CPtr = std::shared_ptr<const {class_name}>;\n")
     out.append("\n")
     for c in defn.consts:
-        cpp = _get_primitive_type_name(c.type)
+        cpp = _const_cpp_type(c)
         out.append(f"    /// `{c.field_name}: const {c.const_value}` in the spec — the same for every {class_name}.\n")
-        out.append(f"    static constexpr {cpp} {_const_name(c)} = {c.const_value};\n")
+        out.append(f"    static constexpr {cpp} {_const_name(c)} = {_const_literal(c)};\n")
         out.append(f"    static constexpr {cpp} {c.field_name}() noexcept {{ return {_const_name(c)}; }}\n")
     if defn.consts:
         out.append("\n")
@@ -2814,7 +2833,8 @@ def _generate_write_impl(defn: SwaggerObjectDef) -> str:
         lines.append("    boxpp::ErrorList errors;\n\n")
 
     for c in defn.consts:
-        lines.append(f"    if (auto err = {_build_writer_call(c, model_name + '::' + _const_name(c))}) {{\n")
+        value = f"std::string({model_name}::{_const_name(c)})" if _const_is_string(c) else f"{model_name}::{_const_name(c)}"
+        lines.append(f"    if (auto err = {_build_writer_call(c, value)}) {{\n")
         lines.append(f"        errors.add(err.value());\n")
         lines.append("    }\n")
 

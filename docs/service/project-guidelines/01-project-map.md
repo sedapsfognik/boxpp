@@ -17,7 +17,7 @@ service/
     WsEnvelope.hpp         # the {type_id, id, data} message envelope, replies and error replies
     RmqClient.hpp, RmqRoutes.hpp, RmqResult.hpp       # RabbitMQ client (AMQP-CPP + libevent) + BOXPP_RMQ routes
     ChronScheduler.hpp, ChronRoutes.hpp, ChronResult.hpp  # scheduler + BOXPP_CHRON jobs
-    TgBotClient.hpp, TgBotRoutes.hpp                  # Telegram bot + BOXPP_TG_* routes
+    TgBotClient.hpp, TgBotRoutes.hpp, TgText.hpp      # Telegram bots: commands by family, menu, BOXPP_TG_MESSAGE
     JwtAuthorization.hpp   # BOXPP_AUTHORIZE_JWT macro + HMAC-SHA512 helpers
     ApiKeyAuthorization.hpp# BOXPP_AUTHORIZE_API_KEY macro
     Logger.hpp             # boxpp::Logger — spdlog wrapper (registers default logger)

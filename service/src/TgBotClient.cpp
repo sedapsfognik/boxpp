@@ -53,34 +53,60 @@ TgBotClient::~TgBotClient()
 namespace
 {
 
-// Commands are keyed without the leading '/'. Accept either form from callers.
+// Commands are keyed without the leading '/', lower case. Accept either form from callers.
 std::string normalizeCommand(const std::string& command)
 {
-  if (!command.empty() && command.front() == '/')
-  {
-    return command.substr(1);
-  }
-  return command;
+  return detail::tgLower(!command.empty() && command.front() == '/' ? command.substr(1) : command);
 }
 
 } // namespace
 
-void TgBotClient::onCommand(const std::string& command, CommandCallback cb)
+void TgBotClient::onCommand(const std::string& command, const std::string& description, CommandCallback cb)
 {
   std::lock_guard<std::mutex> lock(mutex_);
-  commandHandlers_[normalizeCommand(command)] = std::move(cb);
+  commands_[normalizeCommand(command)] = Command{ description, std::move(cb) };
 }
 
-void TgBotClient::onMessage(MessageCallback cb)
+void TgBotClient::onText(TextCallback cb)
 {
   std::lock_guard<std::mutex> lock(mutex_);
-  messageHandlers_.push_back(std::move(cb));
+  textHandler_ = std::move(cb);
 }
 
 bool TgBotClient::hasCommand(const std::string& command) const
 {
   std::lock_guard<std::mutex> lock(mutex_);
-  return commandHandlers_.find(normalizeCommand(command)) != commandHandlers_.end();
+  return commands_.find(normalizeCommand(command)) != commands_.end();
+}
+
+TgMenu TgBotClient::menu() const
+{
+  std::lock_guard<std::mutex> lock(mutex_);
+  TgMenu out;
+  for (const auto& [command, c] : commands_)
+  {
+    out.emplace_back(command, c.description.empty() ? command : c.description);
+  }
+  return out;
+}
+
+void TgBotClient::publishMenu()
+{
+  nlohmann::json commands = nlohmann::json::array();
+  for (const auto& [command, description] : menu())
+  {
+    commands.push_back({ { "command", command }, { "description", description } });
+  }
+  const std::string resp = apiPost("setMyCommands", nlohmann::json{ { "commands", commands } }.dump(), 10000);
+  const auto        j    = nlohmann::json::parse(resp, nullptr, /*allow_exceptions=*/false);
+  if (j.is_object() && j.value("ok", false))
+  {
+    spdlog::info("[tgbot] @{} menu: {} command(s)", username_, commands.size());
+  }
+  else
+  {
+    spdlog::warn("[tgbot] @{} setMyCommands failed: {}", username_, resp);
+  }
 }
 
 bool TgBotClient::start()
@@ -110,9 +136,8 @@ bool TgBotClient::start()
       return false;
     }
     const auto& result = j["result"];
-    spdlog::info("[tgbot] connected as @{} (id={})",
-                 result.value("username", std::string{ "?" }),
-                 result.value("id", static_cast<std::int64_t>(0)));
+    username_          = result.value("username", std::string{});
+    spdlog::info("[tgbot] connected as @{} (id={})", username_, result.value("id", static_cast<std::int64_t>(0)));
   }
   catch (const std::exception& e)
   {
@@ -121,6 +146,7 @@ bool TgBotClient::start()
     return false;
   }
 
+  publishMenu();
   pollThread_ = std::thread([this]() { pollLoop(); });
   return true;
 }
@@ -195,16 +221,13 @@ void TgBotClient::pollLoop()
         }
         msg.text = m.value("text", std::string{});
 
-        if (!msg.text.empty() && msg.text.front() == '/')
+        const TgText parsed = parseTgText(msg.text);
+        if (tgForAnotherBot(parsed, username_))
         {
-          std::string cmd     = msg.text.substr(1);
-          const auto  cut     = cmd.find_first_of(" @"); // strip args and "@botname"
-          if (cut != std::string::npos)
-          {
-            cmd = cmd.substr(0, cut);
-          }
-          msg.command = cmd;
+          continue; // "/cmd@other_bot" in a group: not ours to answer
         }
+        msg.command = parsed.command;
+        msg.args    = parsed.args;
 
         dispatch(msg);
       }
@@ -244,40 +267,37 @@ void TgBotClient::dispatch(const TgMessage& msg)
     return;
   }
 
-  CommandCallback              cmdCb;
-  std::vector<MessageCallback> msgCbs;
+  // A command runs its handler; plain text runs the text handler. Without one,
+  // the reply lists the bot's commands.
+  std::function<void(const TgMessage&)> handler;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!msg.command.empty())
     {
-      const auto it = commandHandlers_.find(msg.command);
-      if (it != commandHandlers_.end())
+      const auto it = commands_.find(msg.command);
+      if (it != commands_.end())
       {
-        cmdCb = it->second;
+        handler = it->second.handler;
       }
     }
-    // The message handler(s) are a fallback for text that matched no command.
-    if (!cmdCb)
+    else
     {
-      msgCbs = messageHandlers_;
+      handler = textHandler_;
     }
   }
 
-  if (cmdCb)
+  if (handler)
   {
-    cmdCb(msg);
+    handler(msg);
+  }
+  else if (!msg.command.empty())
+  {
+    spdlog::info("[tgbot] @{}: unknown command /{}", username_, msg.command);
+    sendMessage(msg.chatId, tgUnknownCommandReply(msg.command, menu()));
   }
   else
   {
-    // Typed handlers self-select by trying to parse the text as their model;
-    // the first that accepts (returns true) handles it, the rest are skipped.
-    for (auto& cb : msgCbs)
-    {
-      if (cb(msg))
-      {
-        break;
-      }
-    }
+    sendMessage(msg.chatId, tgNotACommandReply(menu()));
   }
 }
 

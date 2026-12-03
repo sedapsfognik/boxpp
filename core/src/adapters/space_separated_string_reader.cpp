@@ -6,6 +6,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace boxpp
 {
@@ -98,21 +99,42 @@ std::optional<std::string> parseDouble(std::string_view fieldName, const std::st
 
 // =============================================================================
 
-SpaceSeparatedStringReader::SpaceSeparatedStringReader(std::string text, std::vector<std::string> fieldNames) noexcept
+SpaceSeparatedStringReader::SpaceSeparatedStringReader(std::string text, std::vector<std::string> fieldNames, bool lastTakesRest) noexcept
 {
-  std::vector<std::string> tokens;
+  // Tokens split on runs of ASCII whitespace, with where each one starts and ends.
+  std::vector<std::string>                         tokens;
+  std::vector<std::pair<std::size_t, std::size_t>> spans;
   try
   {
-    std::istringstream iss(text);
-    std::string        token;
-    while (iss >> token)
+    const auto isSpace = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
+    std::size_t i      = 0;
+    while (i < text.size())
     {
-      tokens.push_back(token);
+      while (i < text.size() && isSpace(text[i]))
+      {
+        ++i;
+      }
+      const std::size_t start = i;
+      while (i < text.size() && !isSpace(text[i]))
+      {
+        ++i;
+      }
+      if (i > start)
+      {
+        tokens.push_back(text.substr(start, i - start));
+        spans.emplace_back(start, i);
+      }
+    }
+    if (lastTakesRest && !fieldNames.empty() && tokens.size() > fieldNames.size())
+    {
+      const std::size_t last = fieldNames.size() - 1;
+      tokens[last]           = text.substr(spans[last].first, spans.back().second - spans[last].first);
+      tokens.resize(fieldNames.size());
     }
   }
   catch (...)
   {
-    // istringstream extraction is noexcept in practice for std::string; guard anyway.
+    // std::string allocation only; leave the tokens as far as they got.
   }
 
   if (tokens.size() != fieldNames.size())
