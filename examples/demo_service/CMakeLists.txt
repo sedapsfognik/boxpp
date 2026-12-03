@@ -8,7 +8,8 @@
 #   HTTP    src/HttpGetHealth.cpp, src/HttpGetPrivateEcho.cpp
 #   WS      src/WsPublicEcho.cpp, src/WsPublicGetNote.cpp (server `public`),
 #           src/WsAdminNotesPage.cpp, src/WsAdminCreateNote.cpp (server `admin`)
-#   RMQ     src/RmqDemoEchoQueue.cpp
+#   RMQ     src/RmqDemoCommandsEchoCommand.cpp, src/RmqDemoCommandsStoreNote.cpp (queue `demo_commands`),
+#           src/RmqDemoEventsEchoed.cpp, src/RmqDemoEventsNoteStored.cpp (queue `demo_events`)
 #   CHRON   src/ChronDemoHeartbeat.cpp
 #   TGBOT   src/TgMainStart.cpp, src/TgMainSay.cpp, src/TgMainShowNote.cpp, src/TgMainText.cpp (bot `main`),
 #           src/TgSupportWelcome.cpp, src/TgSupportLatestNotes.cpp (bot `support`)

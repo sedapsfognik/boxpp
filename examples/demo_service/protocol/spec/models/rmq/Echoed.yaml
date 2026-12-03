@@ -1,0 +1,11 @@
+name: Echoed
+type: DemoEvent
+description: A text was echoed
+
+properties:
+  event:
+    const: echoed
+  text:
+    type: string
+    description: The echoed text
+    example: "hello"

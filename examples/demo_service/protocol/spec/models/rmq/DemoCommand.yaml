@@ -1,0 +1,13 @@
+name: DemoCommand
+type: object
+description: >
+  The family of messages the demo_commands queue takes. Every message derived
+  from it fixes type_id with its own `const:`; the consumer reads type_id from
+  the body to pick the handler. Nothing here says where the messages travel:
+  the queue's bindings in the service spec do.
+
+properties:
+  type_id:
+    type: u32
+    unique: override        # each derived message overrides it with its own const
+    description: The message's type — the value the consumer dispatches on

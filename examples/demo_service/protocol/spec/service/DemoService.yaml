@@ -162,23 +162,66 @@ ws/admin/CreateNote:
   response:
     application/json: Note
 
-rmq/demo_echo_queue@demo.events/demo.echo.request:
+# RabbitMQ: rmq/<connection>/<queue> declares a queue on a resources.rabbitmq
+# connection and binds it (`bindings:`, wildcards allowed);
+# rmq/<connection>/<queue>/<Model> is a message it takes. The body is the
+# model's JSON. A queue with several messages takes one family (models/rmq):
+# the consumer reads the family's field from the body — demo_commands'
+# type_id, demo_events' event — to pick the handler. Where a message travels
+# is said here, never in the model. The two queues chain: the commands'
+# responses are the events.
+
+rmq/bus/demo_commands:
+  summary: "Commands to the demo"
+  bindings:
+    - exchange: demo.events
+      routingKey: demo.commands.#
+
+rmq/bus/demo_commands/EchoCommand:
   summary: "Echo a text back over RabbitMQ"
   description: >
-    Consumes messages from demo_echo_queue, bound to the demo.events exchange
-    on the demo.echo.request routing key. Validates the JSON payload as
-    EchoRequest and publishes an EchoResponse to demo.events /
-    demo.echo.response. Messages that fail body validation are nacked
-    (not requeued).
-  connection: bus
-  operationId: handleDemoRmqEcho
+    {"type_id": 1, "text": "…"} → publishes an Echoed event to demo.events /
+    demo.events.echoed.
+  operationId: handleRmqEcho
   parameters:
-    - application/json: EchoRequest
+    - application/json: EchoCommand
   response:
-    type: publish
     exchange: demo.events
-    routingKey: demo.echo.response
-    application/json: EchoResponse
+    routingKey: demo.events.echoed
+    application/json: Echoed
+
+rmq/bus/demo_commands/StoreNote:
+  summary: "Store a note over RabbitMQ"
+  description: >
+    {"type_id": 2, "note": {…}} → stores the note (PostgreSQL `notes`, audit
+    row in MySQL `audit`) and publishes a NoteStored event to demo.events /
+    demo.events.note_stored.
+  operationId: handleRmqStoreNote
+  parameters:
+    - application/json: StoreNote
+  response:
+    exchange: demo.events
+    routingKey: demo.events.note_stored
+    application/json: NoteStored
+
+rmq/bus/demo_events:
+  summary: "The demo's own events, consumed back"
+  bindings:
+    - exchange: demo.events
+      routingKey: demo.events.#
+
+rmq/bus/demo_events/Echoed:
+  summary: "Log an echo"
+  operationId: handleRmqEchoed
+  parameters:
+    - application/json: Echoed
+
+rmq/bus/demo_events/NoteStored:
+  summary: "Count a stored note"
+  description: Increments `demo:notes_stored` in the `cache` Redis.
+  operationId: handleRmqNoteStored
+  parameters:
+    - application/json: NoteStored
 
 chron/demo_heartbeat:
   summary: "Periodic heartbeat job"

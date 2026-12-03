@@ -46,10 +46,10 @@ A service uses any number of resources of each kind: `http`, `mysql`, `postgres`
   It logs every mismatch before it connects anything.
 - **Endpoints.** Each endpoint names the resource it runs on:
   - `server:` for `http/…`
-  - `connection:` for `rmq/…`, plus `response.connection:` for where the response is
-    published (it defaults to the consuming connection)
-  - WebSocket and Telegram name theirs in the key: `ws/<server>/<Model>`,
-    `tgbot/<bot>/<Model>`
+  - WebSocket, Telegram and RabbitMQ name theirs in the key: `ws/<server>/<Model>`,
+    `tgbot/<bot>/<Model>`, `rmq/<connection>/<queue>/<Model>` (plus
+    `response.connection:` for where an RMQ response is published; it defaults
+    to the consuming connection)
 
   The name is always written out, also when only one resource of that kind is
   declared (for the reviewer). The generator rejects an unknown or missing name.
@@ -65,6 +65,13 @@ A service uses any number of resources of each kind: `http`, `mysql`, `postgres`
   (`_collect_tgbot_operations`). `TgBotClient` parses the text (`TgText.hpp`),
   runs the command's handler or answers with the menu, and publishes the menu
   on start (`setMyCommands`).
+  A RabbitMQ queue is `rmq/<connection>/<queue>` with its `bindings:`
+  (exchange + routing key, wildcards allowed); each message it takes is
+  `rmq/<connection>/<queue>/<Model>`. Several messages on a queue are one
+  family (any integer or string `unique: override` field, read from the body);
+  routing keys live in the spec, never in models. One consumer per queue
+  (`BOXPP_BIND_REGISTERED_RMQ_ROUTES` with the generated `RmqQueueDef` table,
+  `RmqDispatch.hpp`); a handler without `response:` returns `boxpp::RmqAck`.
 - **Per-resource settings.** An endpoint uses its own server's or bot's settings:
   the HTTP API key / JWT key and log flags, the WS and Telegram log flags.
 

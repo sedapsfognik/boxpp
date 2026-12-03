@@ -15,7 +15,8 @@ namespace boxpp
  * Strategy::Publish  — override and publish to an explicit exchange/routingKey
  *                      supplied at construction time.
  *
- * Use RmqResult<T>::makeError() to signal a handler failure (message is nacked).
+ * Use RmqResult<T>::makeError() to signal a handler failure: the message is
+ * nacked (not requeued) and nothing is published.
  */
 template<typename T>
 class RmqResult
@@ -90,5 +91,39 @@ private:
   std::string        routingKey_;
   std::optional<std::string> error_;
 };
+
+/**
+ * @brief The result of a handler without a `response:` — the message is acked
+ * (ok()) or nacked without requeue (makeError()). Spelled boxpp::RmqAck.
+ */
+template<>
+class RmqResult<void>
+{
+public:
+  static RmqResult<void> ok()
+  {
+    return RmqResult<void>();
+  }
+  static RmqResult<void> makeError(std::string error)
+  {
+    RmqResult<void> r;
+    r.error_ = std::move(error);
+    return r;
+  }
+  bool isError() const
+  {
+    return error_.has_value();
+  }
+  const std::optional<std::string>& getError() const
+  {
+    return error_;
+  }
+
+private:
+  RmqResult() = default;
+  std::optional<std::string> error_;
+};
+
+using RmqAck = RmqResult<void>;
 
 } // namespace boxpp

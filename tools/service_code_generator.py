@@ -612,53 +612,166 @@ def _collect_ws_operations(spec: Dict, messages: Optional[Dict[str, MessageType]
     return ops
 
 
-def _collect_rmq_operations(spec: Dict) -> List[Dict]:
-    """Extract RMQ operations from spec (rmq/... entries)."""
-    ops = []
+_RMQ_NAME = re.compile(r"[A-Za-z0-9_.:-]+")              # a queue or exchange name
+_RMQ_EXACT_KEY = re.compile(r"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*")  # a routing key to publish on
+
+
+def _rmq_split(key: str) -> List[str]:
+    rest = key[len("rmq/"):]
+    if "@" in rest or (rest.count("/") < 1):
+        raise ValueError(f"{key}: `rmq/<queue>@<exchange>/<routing key>` keys are gone — a queue is "
+                         f"`rmq/<connection>/<queue>` with its `bindings:`, and each message it takes is "
+                         f"`rmq/<connection>/<queue>/<Model>`")
+    return rest.split("/")
+
+
+def _collect_rmq_queues(spec: Dict) -> Dict[Tuple[str, str], Dict]:
+    """`rmq/<connection>/<queue>` keys: a queue the service consumes, with its bindings.
+
+    The queue is declared on the connection (a resources.rabbitmq name) and bound
+    to each `bindings:` entry (`exchange` + `routingKey`, wildcards allowed);
+    the messages it takes are `rmq/<connection>/<queue>/<Model>` keys.
+    """
+    resources = load_resources(spec)
+    queues: Dict[Tuple[str, str], Dict] = {}
     for key, op in spec.items():
         if not isinstance(key, str) or not key.startswith("rmq/"):
             continue
-        if not isinstance(op, dict):
+        parts = _rmq_split(key)
+        if len(parts) != 2:
             continue
-        rest = key[4:]  # strip "rmq/"
-        op_id = op.get("operationId", f"handleRmq_{rest.replace('.', '_').replace('/', '_').replace('@', '_')}")
-        body_model = None
-        response_model = None
-        exchange = None
-        routing_key = None
-        params = op.get("parameters") or []
-        for p in params:
-            if not isinstance(p, dict):
-                continue
-            for mime, model in p.items():
-                if mime.startswith("application/") and isinstance(model, str):
-                    body_model = model
-                    break
-        response = op.get("response") or {}
-        if isinstance(response, dict):
-            exchange = response.get("exchange")
-            routing_key = response.get("routingKey")
-            for mime, model in response.items():
-                if mime.startswith("application/") and isinstance(model, str):
-                    response_model = model
-                    break
-        resources = load_resources(spec)
-        connection = resolve(resources, "rabbitmq", op.get("connection"), "connection", key)
+        connection, queue = parts
+        connection = resolve(resources, "rabbitmq", connection, "the key's <connection>", key)
+        if not _RMQ_NAME.fullmatch(queue):
+            raise ValueError(f"{key}: '{queue}' is not a queue name (letters, digits, _ . : -)")
+        if not isinstance(op, dict):
+            raise ValueError(f"{key}: a queue is a mapping with its `bindings:`")
+        extra = sorted(set(op) - {"bindings", "summary", "description"})
+        if extra:
+            raise ValueError(f"{key}: a queue holds its `bindings:` only ({', '.join(extra)}) — each message it "
+                             f"takes is `rmq/<connection>/<queue>/<Model>`")
+        bindings = op.get("bindings")
+        if not isinstance(bindings, list) or not bindings:
+            raise ValueError(f"{key}: `bindings:` lists where the queue takes messages from: "
+                             f"- {{exchange: <exchange>, routingKey: <key, wildcards allowed>}}")
+        out = []
+        for b in bindings:
+            if not isinstance(b, dict) or set(b) != {"exchange", "routingKey"} \
+                    or not all(isinstance(b[k], str) and b[k] for k in ("exchange", "routingKey")):
+                raise ValueError(f"{key}: a binding is {{exchange: <exchange>, routingKey: <key>}}, not {b!r}")
+            if not _RMQ_NAME.fullmatch(b["exchange"]):
+                raise ValueError(f"{key}: '{b['exchange']}' is not an exchange name")
+            out.append((b["exchange"], b["routingKey"]))
+        queues[(connection, queue)] = {"key": key, "connection": connection, "queue": queue, "bindings": out,
+                                       "messages": [], "field": ""}
+    return queues
+
+
+def _collect_rmq_operations(spec: Dict, messages: Optional[Dict[str, MessageType]] = None,
+                            queues: Optional[Dict[Tuple[str, str], Dict]] = None) -> List[Dict]:
+    """`rmq/<connection>/<queue>/<Model>` keys: a message the queue takes.
+
+    The body is the <Model>'s JSON. A queue that takes several messages takes
+    a family: a base model with a `unique: override` field (an integer or a
+    string, named as you like) that each message fixes with `const:`; the
+    consumer reads that field from the body to pick the handler. A queue that
+    takes one message may take any model. `response:` publishes the handler's
+    result: `exchange`, `routingKey`, the model, optionally `connection`.
+    """
+    resources = load_resources(spec)
+    if messages is None:
+        messages = message_types(spec)
+    if queues is None:
+        queues = _collect_rmq_queues(spec)
+    ops: List[Dict] = []
+    for key, op in spec.items():
+        if not isinstance(key, str) or not key.startswith("rmq/"):
+            continue
+        parts = _rmq_split(key)
+        if len(parts) == 2:
+            continue
+        if len(parts) != 3:
+            raise ValueError(f"{key}: a RabbitMQ message is `rmq/<connection>/<queue>/<Model>` "
+                             f"(the queue itself is `rmq/<connection>/<queue>`)")
+        connection, queue, model = parts
+        connection = resolve(resources, "rabbitmq", connection, "the key's <connection>", key)
+        q = queues.get((connection, queue))
+        if q is None:
+            raise ValueError(f"{key}: there is no queue `rmq/{connection}/{queue}` — declare it with its `bindings:`")
+        if not _WS_MODEL.fullmatch(model):
+            raise ValueError(f"{key}: '{model}' must be the message's model name (PascalCase)")
+        if not isinstance(op, dict):
+            raise ValueError(f"{key}: a RabbitMQ message is a mapping")
+        if "connection" in op:
+            raise ValueError(f"{key}: `connection:` belongs in the key (`rmq/<connection>/<queue>/<Model>`), "
+                             f"not in the handler")
+        body_model = _first_json_model(op.get("parameters") or [])
+        if body_model is not None and body_model != model:
+            raise ValueError(f"{key}: parameters name {body_model}, but the key names {model}: they must be the same model")
+        info = model_info(spec, model)
+        if info is None and _SPEC_PATH_KEY in spec:
+            raise ValueError(f"{key}: {model} is not a model of the protocol")
+
+        response = op.get("response")
+        response_model = exchange = routing_key = None
         response_connection = connection
-        if isinstance(response, dict) and response.get("connection") is not None:
-            response_connection = resolve(resources, "rabbitmq", response.get("connection"),
-                                          "response.connection", key)
+        if response is not None:
+            if not isinstance(response, dict):
+                raise ValueError(f"{key}: `response:` is {{exchange, routingKey, application/json: <Model>}}")
+            response_model = _first_json_model(response)
+            exchange, routing_key = response.get("exchange"), response.get("routingKey")
+            if not response_model or not exchange or not routing_key:
+                raise ValueError(f"{key}: `response:` needs `exchange:`, `routingKey:` and the model "
+                                 f"(`application/json: <Model>`)")
+            if not _RMQ_EXACT_KEY.fullmatch(str(routing_key)):
+                raise ValueError(f"{key}: response routingKey '{routing_key}' must be an exact key — a message "
+                                 f"is published on one key, no * or #")
+            if response.get("connection") is not None:
+                response_connection = resolve(resources, "rabbitmq", response["connection"],
+                                              "response.connection", key)
+        response_info = model_info(spec, response_model) if response_model else None
+
+        q["messages"].append((model, key))
         ops.append({
-            "name": op_id,
+            "name": op.get("operationId", f"handleRmq{_pascal_words(queue)}{model}"),
             "key": key,
-            "rest": rest,
             "connection": connection,
-            "responseConnection": response_connection,
-            "bodyModel": body_model,
+            "queue": queue,
+            "bodyModel": model,
+            "include": info.include if info else f"requests/{model}",
+            "discriminator": "",
+            "label": f"{queue}/{model}",
             "responseModel": response_model,
+            "responseInclude": response_info.include if response_info else (response_model or ""),
+            "responseConnection": response_connection,
             "exchange": exchange,
             "routingKey": routing_key,
         })
+
+    # Per queue: one message may be any model; several are one family, told apart by its field.
+    by_key = {op["key"]: op for op in ops}
+    for q in queues.values():
+        if not q["messages"]:
+            raise ValueError(f"{q['key']}: the queue takes no messages — add `rmq/{q['connection']}/{q['queue']}/<Model>`")
+        typed = [(m, k, messages.get(m)) for m, k in q["messages"]]
+        if len(typed) == 1 and (typed[0][2] is None or typed[0][2].value is None):
+            continue
+        family = None
+        for model, key, message in typed:
+            if message is None:
+                raise ValueError(f"{key}: the queue {q['queue']} takes {len(typed)} messages, so they are one family "
+                                 f"— derive {model} from a base with a `unique: override` field and fix it with `const:`")
+            if message.value is None:
+                raise ValueError(f"{key}: {model} leaves {message.field} open — fix it in its spec "
+                                 f"(`{message.field}: {{const: …}}`); it tells the queue's messages apart")
+            if family is None:
+                family = (message.family, model)
+            elif message.family != family[0]:
+                raise ValueError(f"{key}: {model} is a {message.family}, but the queue {q['queue']} takes "
+                                 f"{family[0]} messages ({family[1]}) — one queue, one family of messages")
+            q["field"] = message.field
+            by_key[key]["discriminator"] = json.dumps(message.value, ensure_ascii=False)
+            by_key[key]["field"] = message.field
     return ops
 
 
@@ -667,26 +780,9 @@ def _ws_key_to_filename(op: Dict) -> str:
     return "Ws" + _pascal_words(op["server"]) + op["bodyModel"]
 
 
-def _rmq_key_to_filename(rest: str) -> str:
-    """Convert RMQ rest key to PascalCase filename, e.g. rng_deal_deck_queue@game.events/rng.deal.deck.request -> RmqRngDealDeckQueueGameEventsDealDeckRequest."""
-    # rest = "queue_name@exchange/routing.key"
-    if "@" in rest:
-        queue_part, after_at = rest.split("@", 1)
-    else:
-        queue_part, after_at = rest, ""
-    def pascal(s: str, sep: str) -> str:
-        return "".join(p.capitalize() for p in s.split(sep) if p)
-    queue_pascal = pascal(queue_part, "_")
-    # after_at = "game.events/rng.deal.deck.request"
-    after_parts = [p for p in after_at.split("/") if p]
-    remaining_pascal_parts = []
-    for i, p in enumerate(after_parts):
-        segs = [s for s in p.split(".") if s]
-        if i == len(after_parts) - 1 and len(segs) > 1:
-            # routing key: drop first segment (service prefix, e.g. "rng")
-            segs = segs[1:]
-        remaining_pascal_parts.append("".join(s.capitalize() for s in segs))
-    return "Rmq" + queue_pascal + "".join(remaining_pascal_parts)
+def _rmq_key_to_filename(op: Dict) -> str:
+    """Endpoint header name: rmq/bus/demo_commands/StoreNote -> RmqDemoCommandsStoreNote."""
+    return "Rmq" + _pascal_words(op["queue"]) + op["bodyModel"]
 
 
 # ---------------------------------------------------------------------------
@@ -870,62 +966,80 @@ def generate_ws_endpoint_header(spec: Dict, op: Dict) -> str:
 
 
 def generate_rmq_endpoint_header(spec: Dict, op: Dict) -> str:
-    """Generate RMQ endpoint header."""
+    """A RabbitMQ endpoint header: the queue, how its message is told apart, the response."""
     service_name = spec.get("name")
     op_id = op["name"]
-    key = op["key"]
-    body_model = op.get("bodyModel")
+    body_model = op["bodyModel"]
     response_model = op.get("responseModel")
-    exchange = op.get("exchange", "")
-    routing_key = op.get("routingKey", "")
-
     lines = [
         "#pragma once",
         "",
         f"// Auto-generated RMQ endpoint header for {service_name} — DO NOT EDIT",
-        f"// Spec: {key}",
+        f"// Spec: {op['key']} — the {body_model} message on queue '{op['queue']}' (connection '{op['connection']}')",
         "",
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
         '#include <boxpp/service/RmqRoutes.hpp>',
         '#include <boxpp/service/RmqResult.hpp>',
+        f'#include "generated/cpp/models/{op["include"]}.hpp"',
+        f'#include "generated/cpp/models/{op["include"]}Validator.hpp"',
     ]
-    if body_model:
-        lines.append(f'#include "generated/cpp/models/requests/{body_model}.hpp"')
-        lines.append(f'#include "generated/cpp/models/requests/{body_model}Validator.hpp"')
     if response_model:
-        lines.append(f'#include "generated/cpp/models/{response_model}.hpp"')
-        lines.append(f'#include "generated/cpp/models/{response_model}Validator.hpp"')
-    lines.append('#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>')
+        lines.append(f'#include "generated/cpp/models/{op["responseInclude"]}.hpp"')
+        lines.append(f'#include "generated/cpp/models/{op["responseInclude"]}Validator.hpp"')
     lines += [
+        '#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>',
         "",
-        f"// Endpoint identifier for {op_id}",
         f"#define BOXPP_CURRENT_ENDPOINT {op_id}",
+        "",
+        "// The connection (resources.rabbitmq) and queue it is consumed from — the key's <connection>/<queue>",
+        f'#define BOXPP_ENDPOINT_{op_id}_CONNECTION "{op["connection"]}"',
+        f'#define BOXPP_ENDPOINT_{op_id}_QUEUE "{op["queue"]}"',
     ]
+    if op["discriminator"]:
+        lines += [
+            f"// The queue's messages are told apart by the body's `{op['field']}`: {body_model}'s const, as JSON",
+            f"#define BOXPP_ENDPOINT_{op_id}_DISCRIMINATOR {_cpp_str(op['discriminator'])}",
+        ]
+    else:
+        lines += [
+            "// The queue takes this one message: no field tells it apart",
+            f'#define BOXPP_ENDPOINT_{op_id}_DISCRIMINATOR ""',
+        ]
+    lines.append(f'#define BOXPP_ENDPOINT_{op_id}_LABEL "{op["label"]}"')
     if response_model:
         lines += [
             "",
-            f"// Response type for this endpoint",
+            f"// The response: published on {op['exchange']} / {op['routingKey']} (connection '{op['responseConnection']}')",
             f"#define BOXPP_ENDPOINT_{op_id}_RESPONSE_TYPE {response_model}",
             f"#define BOXPP_ENDPOINT_{op_id}_RESPONSE_VALIDATOR {response_model}Validator",
+            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_MIME "application/json"',
+            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_CONNECTION "{op["responseConnection"]}"',
+            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_EXCHANGE "{op["exchange"]}"',
+            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_ROUTING_KEY "{op["routingKey"]}"',
         ]
-    lines += [
-        "",
-        f"// Response content type",
-        f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_MIME "application/json"',
-        "",
-        f"// RabbitMQ connections (resources.rabbitmq): consumed on, response published on",
-        f'#define BOXPP_ENDPOINT_{op_id}_CONNECTION "{op["connection"]}"',
-        f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_CONNECTION "{op["responseConnection"]}"',
-    ]
-    if exchange:
+    else:
         lines += [
             "",
-            f"// Publish target for RMQ response",
-            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_EXCHANGE "{exchange}"',
-            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_ROUTING_KEY "{routing_key}"',
+            "// No `response:` — the handler returns boxpp::RmqAck (ok / error); nothing is published",
+            f"#define BOXPP_ENDPOINT_{op_id}_RESPONSE_TYPE void",
+            f"#define BOXPP_ENDPOINT_{op_id}_RESPONSE_VALIDATOR void",
+            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_CONNECTION ""',
+            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_EXCHANGE ""',
+            f'#define BOXPP_ENDPOINT_{op_id}_RESPONSE_ROUTING_KEY ""',
         ]
     lines.append("")
     return "\n".join(lines)
+
+
+def _rmq_queue_table(spec: Dict) -> str:
+    """The queues for BOXPP_BIND_REGISTERED_RMQ_ROUTES: connection, queue, field, bindings."""
+    queues = _collect_rmq_queues(spec)
+    _collect_rmq_operations(spec, queues=queues)  # fills each queue's messages and field
+    rows = []
+    for q in queues.values():
+        bindings = ", ".join(f'{{ "{e}", "{k}" }}' for e, k in q["bindings"])
+        rows.append(f'    {{ "{q["connection"]}", "{q["queue"]}", "{q["field"]}", {{ {bindings} }} }},')
+    return "\n".join(rows)
 
 
 def generate_chron_endpoint_header(spec: Dict, op: Dict) -> str:
@@ -1320,8 +1434,11 @@ void {service_name}::setupHttpRoutes() {{
     if resources["rabbitmq"]:
         extra_setup += f"""
 void {service_name}::setupRmqRoutes() {{
-  // Each consumer runs on the RabbitMQ connection its spec names (`connection:`).
-  BOXPP_BIND_REGISTERED_RMQ_ROUTES({service_name});
+  // One consumer per queue (rmq/<connection>/<queue>): declared, bound as its
+  // spec says, dispatching each message by the queue's family field.
+  BOXPP_BIND_REGISTERED_RMQ_ROUTES({service_name}, (std::vector<boxpp::RmqQueueDef>{{
+{_rmq_queue_table(spec)}
+  }}));
 }}
 """
     if resources["websocket"]:
@@ -1729,7 +1846,7 @@ def main(argv: List[str]) -> int:
 
         # Generate RMQ endpoint headers
         for rmq_op in _collect_rmq_operations(spec):
-            rmq_filename = _rmq_key_to_filename(rmq_op["rest"]) + ".hpp"
+            rmq_filename = _rmq_key_to_filename(rmq_op) + ".hpp"
             rmq_header = generate_rmq_endpoint_header(spec, rmq_op)
             rmq_path = endpoints_dir / rmq_filename
             tmp_rmq_path = rmq_path.with_suffix(rmq_path.suffix + ".tmp")

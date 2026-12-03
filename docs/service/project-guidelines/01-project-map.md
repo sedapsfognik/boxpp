@@ -15,7 +15,8 @@ service/
     HttpResult.hpp         # boxpp::HttpResult<T> — typed HTTP handler return
     WsServer.hpp, WsRoutes.hpp, WsResult.hpp          # WebSocket servers (path /<server>), type_id dispatch, BOXPP_WS handlers
     WsEnvelope.hpp         # the {type_id, id, data} message envelope, replies and error replies
-    RmqClient.hpp, RmqRoutes.hpp, RmqResult.hpp       # RabbitMQ client (AMQP-CPP + libevent) + BOXPP_RMQ routes
+    RmqClient.hpp, RmqRoutes.hpp, RmqResult.hpp,      # RabbitMQ client (AMQP-CPP + libevent), BOXPP_RMQ routes,
+    RmqDispatch.hpp                                   # one consumer per queue, dispatch by the family field
     ChronScheduler.hpp, ChronRoutes.hpp, ChronResult.hpp  # scheduler + BOXPP_CHRON jobs
     TgBotClient.hpp, TgBotRoutes.hpp, TgText.hpp      # Telegram bots: commands by family, menu, BOXPP_TG_MESSAGE
     JwtAuthorization.hpp   # BOXPP_AUTHORIZE_JWT macro + HMAC-SHA512 helpers

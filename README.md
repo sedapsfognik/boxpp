@@ -1569,24 +1569,70 @@ BOXPP_WS(DemoService, GetNote, body)      // body: the validated GetNote
 }
 ```
 
-#### RabbitMQ (consume + publish)
+#### RabbitMQ (queues, typed messages)
 
-Binds a queue to an exchange/routing-key, validates each message body, and
-optionally publishes a validated response. Bodies that fail validation are nacked
-(not requeued).
+A queue is declared on a `resources.rabbitmq` connection with its bindings;
+each message it takes is a key under it. Where messages travel — exchanges,
+routing keys — is said here, never in the models, so a model can travel
+anywhere:
 
 ```yaml
-rmq/demo_echo_queue@demo.events/demo.echo.request:
-  connection: bus                  # the resources.rabbitmq connection (always written out)
-  operationId: handleDemoRmqEcho
+rmq/bus/demo_commands:                   # rmq/<connection>/<queue>
+  bindings:
+    - exchange: demo.events
+      routingKey: demo.commands.#        # wildcards are fine
+
+rmq/bus/demo_commands/StoreNote:         # rmq/<connection>/<queue>/<Model>
+  operationId: handleRmqStoreNote
   parameters:
-    - application/json: EchoRequest
-  response:
-    type: publish
+    - application/json: StoreNote
+  response:                              # optional: publish the handler's result
     exchange: demo.events
-    routingKey: demo.echo.response
-    application/json: EchoResponse
+    routingKey: demo.events.note_stored
+    application/json: NoteStored
+    # connection: partners               # defaults to the consuming connection
 ```
+
+The body is the message's JSON. A queue that takes several messages takes one
+**family** ([derived models](#derived-models)): a base model with a
+`unique: override` field — an integer or a string, named as you like — that
+each message fixes with `const:`. The consumer reads that field from the body
+to pick the handler:
+
+```yaml
+# spec/models/rmq/DemoCommand.yaml        # spec/models/rmq/StoreNote.yaml
+name: DemoCommand                          name: StoreNote
+type: object                               type: DemoCommand
+properties:                                properties:
+  type_id:                                   type_id:
+    type: u32                                  const: 2
+    unique: override                         note:
+                                               type: CreateNoteRequest
+```
+
+`{"type_id": 2, "note": {…}}` runs the StoreNote handler (generated writers
+always write the const, so boxpp publishers include it). A queue with a single
+message takes any model, no field needed. One consumer serves each queue; a
+body that does not parse or validate, lacks the field, has an unknown value, or
+whose handler returns an error is nacked (not requeued) and logged; otherwise
+the response (if any) is published and the message acked. The generator checks
+the rest: a queue key needs bindings and messages, a message needs its queue,
+and several messages on a queue are one family with their field fixed.
+
+```cpp
+#include "generated/cpp/service/DemoService/endpoints/RmqDemoCommandsStoreNote.hpp"
+
+BOXPP_RMQ(DemoService, StoreNote, body)    // body: the validated StoreNote
+{
+  auto stored = demo::storage::createNote(*this, *body->note());
+  if (!stored.model)
+    return RmqResult<NoteStored>::makeError(stored.error.value_or("database error"));  // nacked
+  return RmqResult<NoteStored>(NoteStoredValidator::create(stored.model).model);       // published, acked
+}
+```
+
+Without `response:` the handler returns `boxpp::RmqAck::ok()` or
+`RmqAck::makeError(…)`.
 
 #### Chron (scheduled jobs)
 
@@ -1679,7 +1725,7 @@ needs — each usable from any handler and configured through the generated
 | **MySQL** | `MysqlClient` (`mysql` settings) | Pooled MySQL access (sqlpp11) — pairs with the [MySQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11) to read/write validated models. |
 | **PostgreSQL** | `PostgresClient` (`postgres` settings) | Pooled PostgreSQL access (sqlpp11) — pairs with the [PostgreSQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11). |
 | **Redis** | `RedisClient` | Redis access — pairs with the [Redis adapters](#redishashreader). |
-| **RabbitMQ** | `RmqClient` | AMQP consume/publish backing the `rmq/` endpoints. |
+| **RabbitMQ** | `RmqClient` | AMQP consume/publish backing the `rmq/<connection>/<queue>` queues: one consumer per queue, dispatching by the family field. |
 | **WebSocket server** | `WsServer` | Connection handling backing the `ws/` endpoints. |
 | **Telegram bots** | `TgBotClient` | One long-polling bot per `resources.tgbot` name, backing its `tgbot/<bot>/…` commands; publishes their menu. |
 | **Scheduler** | `ChronScheduler` | Interval/cron job runner backing the `chron/` endpoints; non-overlapping execution. |
@@ -1706,7 +1752,7 @@ resources:
   tgbot: [support]
 
 http/get/private/orders:
-  server: admin               # http: server; rmq: connection; ws/tgbot: in the key
+  server: admin               # http: server; ws, tgbot and rmq name theirs in the key
   ...
 ```
 

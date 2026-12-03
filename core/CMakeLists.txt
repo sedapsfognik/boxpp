@@ -377,7 +377,8 @@ if(BOXPP_BUILD_TESTS)
     )
     # The service runtime's dependency-free headers (boxpp/service/Resources.hpp:
     # the spec ↔ settings resource-name check; LogPreview.hpp: bodies in logs;
-    # WsEnvelope.hpp: the WebSocket message envelope; TgText.hpp: how a Telegram bot reads a message)
+    # WsEnvelope.hpp: the WebSocket message envelope; TgText.hpp: how a Telegram bot
+    # reads a message; RmqDispatch.hpp: how a RabbitMQ queue picks a handler)
     # are unit-tested here too; tests include only those, never a header that
     # needs Pistache/AMQP/sqlpp.
     target_include_directories(boxpp_core_tests PRIVATE ${BOXPP_ROOT_DIR}/service/include)

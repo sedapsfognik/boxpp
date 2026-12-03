@@ -139,7 +139,8 @@ see the module docstring.
   without `const:`; a child cannot re-declare it) makes the model a family base.
   Family membership and per-family uniqueness of the consts are checked by
   `service_code_generator.message_types()`, where WebSocket messages (integer
-  type_id) and Telegram commands (string command) use them.
+  type_id), Telegram commands (string command) and RabbitMQ queues (any integer
+  or string field, read from the body) use them.
 - CMake: a derived spec's codegen depends on every model spec
   (`_boxpp_model_extra_depends` in `cmake/BoxppCodegen.cmake`).
 - Fixtures/tests: `core/tests/spec/models/{Animal,Dog,Puppy}.yaml`,

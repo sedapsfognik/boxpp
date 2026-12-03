@@ -70,7 +70,7 @@ class TestResolve(unittest.TestCase):
 
     def test_the_name_is_required_even_for_the_only_one(self):
         with self.assertRaisesRegex(ResourceSpecError, "say which rabbitmq resource .*`connection:`"):
-            resolve(self.res, "rabbitmq", None, "connection", "rmq/q@x/k")
+            resolve(self.res, "rabbitmq", None, "connection", "rmq/bus/q")
 
     def test_named(self):
         self.assertEqual(resolve(self.res, "http", "admin", "server", "http/get/x"), "admin")
@@ -110,9 +110,11 @@ class TestGeneratedService(unittest.TestCase):
             "ws/live/OrderUpdate": {"operationId": "handleLive",
                                     "parameters": [{"application/json": "OrderUpdate"}],
                                     "response": {"application/json": "OrderAck"}},
-            "rmq/orders_queue@orders/orders.created": {
-                "operationId": "handleCreated", "connection": "bus",
-                "response": {"type": "publish", "connection": "partners", "exchange": "p", "routingKey": "k"}},
+            "rmq/bus/orders_queue": {"bindings": [{"exchange": "orders", "routingKey": "orders.created"}]},
+            "rmq/bus/orders_queue/OrderCreated": {
+                "operationId": "handleCreated",
+                "response": {"connection": "partners", "exchange": "p", "routingKey": "k",
+                             "application/json": "OrderAck"}},
             "tgbot/support/Hello": {"operationId": "handleStart", "parameters": [{"application/sss": "Hello"}]},
         })
 
@@ -121,7 +123,9 @@ class TestGeneratedService(unittest.TestCase):
         cls.models = _Models({"LiveMessage.yaml": _family("LiveMessage"),
                               "OrderUpdate.yaml": _message("OrderUpdate", "LiveMessage", 7),
                               "SupportCommand.yaml": _commands("SupportCommand"),
-                              "Hello.yaml": _command("Hello", "SupportCommand", "start")})
+                              "Hello.yaml": _command("Hello", "SupportCommand", "start"),
+                              "OrderCreated.yaml": "name: OrderCreated\ntype: object\nproperties:\n  id:\n    type: u64\n",
+                              "OrderAck.yaml": "name: OrderAck\ntype: object\nproperties:\n  id:\n    type: u64\n"})
         cls.SPEC = cls.models.attach(dict(cls.SPEC))
 
     @classmethod
@@ -172,9 +176,10 @@ class TestGeneratedService(unittest.TestCase):
         self.assertIn('#define BOXPP_ENDPOINT_handleCreated_RESPONSE_CONNECTION "partners"', header)
 
     def test_rmq_response_defaults_to_the_consuming_connection(self):
-        spec = _spec({"rabbitmq": ["bus"]}, **{"rmq/q@x/k": {"operationId": "h", "connection": "bus",
-                                                              "response": {"exchange": "e"}}})
-        op = gen._collect_rmq_operations(spec)[0]
+        spec = _spec({"rabbitmq": ["bus"]}, **{
+            "rmq/bus/q": {"bindings": [{"exchange": "x", "routingKey": "k"}]},
+            "rmq/bus/q/OrderCreated": {"response": {"exchange": "e", "routingKey": "r", "application/json": "OrderAck"}}})
+        op = gen._collect_rmq_operations(spec, {})[0]
         self.assertEqual((op["connection"], op["responseConnection"]), ("bus", "bus"))
 
     def test_ws_and_tgbot(self):
@@ -197,7 +202,6 @@ class TestGeneratedService(unittest.TestCase):
 
     def test_endpoint_without_its_resource_name(self):
         for spec, collect in [
-            (_spec({"rabbitmq": ["bus"]}, **{"rmq/q@x/k": {"operationId": "h"}}), gen._collect_rmq_operations),
             (_spec({"http": ["main"]}, **{"http/get/health": _HEALTH}), gen._collect_operations),
         ]:
             with self.assertRaisesRegex(ResourceSpecError, "say which .* resource"):
@@ -451,6 +455,97 @@ class TestTgMessages(unittest.TestCase):
         spec = self.models.attach(_spec({"websocket": ["live"]}, **{"ws/live/Start": _handler("Start")}))
         with self.assertRaisesRegex(ValueError, "told apart by a string"):
             gen._collect_ws_operations(spec)
+
+
+class TestRmqQueues(unittest.TestCase):
+    """rmq/<connection>/<queue>: a queue and its bindings; rmq/<connection>/<queue>/<Model>: a message it takes."""
+
+    MODELS = {
+        "DemoCommand.yaml": _family("DemoCommand"),
+        "EchoCommand.yaml": _message("EchoCommand", "DemoCommand", 1),
+        "StoreNote.yaml": _message("StoreNote", "DemoCommand", 2),
+        "OpenCommand.yaml": _message("OpenCommand", "DemoCommand"),
+        "DemoEvent.yaml": _commands("DemoEvent").replace("command:", "event:"),
+        "Echoed.yaml": "name: Echoed\ntype: DemoEvent\nproperties:\n  event:\n    const: echoed\n",
+        "Plain.yaml": "name: Plain\ntype: object\nproperties:\n  x:\n    type: bool\n",
+        "Other.yaml": "name: Other\ntype: object\nproperties:\n  y:\n    type: bool\n",
+    }
+    QUEUE = {"bindings": [{"exchange": "demo.events", "routingKey": "demo.commands.#"}]}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.models = _Models(cls.MODELS)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.models.close()
+
+    def spec(self, **keys):
+        return self.models.attach(_spec({"rabbitmq": ["bus", "partners"]}, **keys))
+
+    def collect(self, **keys):
+        return gen._collect_rmq_operations(self.spec(**keys))
+
+    def test_two_queues_two_families(self):
+        keys = {
+            "rmq/bus/demo_commands": self.QUEUE,
+            "rmq/bus/demo_commands/EchoCommand": {"response": {"exchange": "demo.events", "routingKey": "demo.events.echoed",
+                                                                "application/json": "Echoed"}},
+            "rmq/bus/demo_commands/StoreNote": {"operationId": "handleStore"},
+            "rmq/partners/demo_events": {"bindings": [{"exchange": "demo.events", "routingKey": "demo.events.#"},
+                                                      {"exchange": "other", "routingKey": "*.echoed"}]},
+            "rmq/partners/demo_events/Echoed": {},
+        }
+        ops = self.collect(**keys)
+        self.assertEqual([(o["connection"], o["queue"], o["bodyModel"], o["discriminator"]) for o in ops], [
+            ("bus", "demo_commands", "EchoCommand", "1"),
+            ("bus", "demo_commands", "StoreNote", "2"),
+            ("partners", "demo_events", "Echoed", '"echoed"'),
+        ])
+        self.assertEqual([o["name"] for o in ops], ["handleRmqDemoCommandsEchoCommand", "handleStore",
+                                                     "handleRmqDemoEventsEchoed"])
+        self.assertEqual(gen._rmq_key_to_filename(ops[1]), "RmqDemoCommandsStoreNote")
+        echo = gen.generate_rmq_endpoint_header(self.spec(**keys), ops[0])
+        self.assertIn('#define BOXPP_ENDPOINT_handleRmqDemoCommandsEchoCommand_DISCRIMINATOR "1"', echo)
+        self.assertIn('#define BOXPP_ENDPOINT_handleRmqDemoCommandsEchoCommand_RESPONSE_ROUTING_KEY "demo.events.echoed"', echo)
+        echoed = gen.generate_rmq_endpoint_header(self.spec(**keys), ops[2])
+        self.assertIn('#define BOXPP_ENDPOINT_handleRmqDemoEventsEchoed_DISCRIMINATOR "\\"echoed\\""', echoed)
+        self.assertIn("#define BOXPP_ENDPOINT_handleRmqDemoEventsEchoed_RESPONSE_TYPE void", echoed)
+        table = gen._rmq_queue_table(self.spec(**keys))
+        self.assertIn('{ "bus", "demo_commands", "type_id", { { "demo.events", "demo.commands.#" } } },', table)
+        self.assertIn('{ "partners", "demo_events", "event", { { "demo.events", "demo.events.#" }, '
+                      '{ "other", "*.echoed" } } },', table)
+
+    def test_a_one_message_queue_takes_any_model(self):
+        ops = self.collect(**{"rmq/bus/q": self.QUEUE, "rmq/bus/q/Plain": {}})
+        self.assertEqual(ops[0]["discriminator"], "")
+        self.assertIn('{ "bus", "q", "", ', gen._rmq_queue_table(self.spec(**{"rmq/bus/q": self.QUEUE,
+                                                                             "rmq/bus/q/Plain": {}})))
+
+    def assertRejected(self, keys, message):
+        with self.assertRaisesRegex(ValueError, message):
+            self.collect(**keys)
+
+    def test_rules(self):
+        q = {"rmq/bus/q": self.QUEUE}
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {}, "rmq/bus/q/Other": {}}), "so they are one family")
+        self.assertRejected(dict(q, **{"rmq/bus/q/EchoCommand": {}, "rmq/bus/q/Echoed": {}}),
+                            "Echoed is a DemoEvent, but the queue q takes DemoCommand")
+        self.assertRejected(dict(q, **{"rmq/bus/q/EchoCommand": {}, "rmq/bus/q/OpenCommand": {}}), "leaves type_id open")
+        self.assertRejected(q, "takes no messages")
+        self.assertRejected({"rmq/bus/q/Plain": {}}, "there is no queue `rmq/bus/q`")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"connection": "bus"}}), "`connection:` belongs in the key")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"parameters": [{"application/json": "Other"}]}}), "same model")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Nope": {}}), "not a model of the protocol")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"response": {"exchange": "e", "routingKey": "a.*",
+                                                                        "application/json": "Other"}}}), "exact key")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"response": {"exchange": "e"}}}), "needs `exchange:`, `routingKey:`")
+        self.assertRejected({"rmq/bus/q": {}}, "`bindings:`")
+        self.assertRejected({"rmq/bus/q": {"bindings": [{"exchange": "e"}]}}, "a binding is")
+        self.assertRejected({"rmq/bus/q": dict(self.QUEUE, operationId="h")}, "holds its `bindings:` only")
+        self.assertRejected({"rmq/orders_queue@orders/orders.created": {}}, "are gone")
+        self.assertRejected({"rmq/bus/q/x/Plain": {}}, "`rmq/<connection>/<queue>/<Model>`")
+        self.assertRejected({"rmq/nope/q": self.QUEUE}, "not a declared rabbitmq resource")
 
 if __name__ == "__main__":
     unittest.main()
