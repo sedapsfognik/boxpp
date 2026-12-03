@@ -1620,7 +1620,7 @@ my_service/
   `tools/boxpp_db.py new <service> orders add_status` creates one.
 - **The snapshot** (`tools/boxpp_db.py snapshot <service>`) applies the
   migrations to a throwaway database of the pinned version
-  (`infra/images.json`) and dumps its schema with the database's own tools.
+  (`service/infra/images.json`) and dumps its schema with the database's own tools.
   It is committed with the migration, so a schema change is a readable SQL
   diff in review; `tools/boxpp_db.py check <service>` fails when it is stale.
 - **The sqlpp11 tables** are generated at build time from the snapshot by
@@ -1628,7 +1628,7 @@ my_service/
   `#include "db/orders.h"` → `db::orders::Orders`. Nothing generated is
   committed, and the build needs no database.
 - **Infrastructure** is Terraform. boxpp ships modules
-  (`infra/modules/docker/{postgres,mysql,redis,rabbitmq,migrations,service}`);
+  (`service/infra/modules/docker/{postgres,mysql,redis,rabbitmq,migrations,service}`);
   a service's `infra/local` instantiates one per declared resource, applies
   each database's migrations, renders the service's settings from the
   resources' outputs (names matching `resources:`), and runs the service.

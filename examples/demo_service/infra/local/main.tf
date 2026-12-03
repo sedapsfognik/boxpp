@@ -37,21 +37,21 @@ resource "docker_network" "this" {
 # --- resources.postgres / resources.mysql: the service's own databases -------
 
 module "notes" {
-  source  = "../../../../infra/modules/docker/postgres"
+  source  = "../../../../service/infra/modules/docker/postgres"
   name    = "notes"
   prefix  = local.prefix
   network = docker_network.this.name
 }
 
 module "audit" {
-  source  = "../../../../infra/modules/docker/mysql"
+  source  = "../../../../service/infra/modules/docker/mysql"
   name    = "audit"
   prefix  = local.prefix
   network = docker_network.this.name
 }
 
 module "notes_migrations" {
-  source         = "../../../../infra/modules/docker/migrations"
+  source         = "../../../../service/infra/modules/docker/migrations"
   name           = "notes"
   prefix         = local.prefix
   network        = docker_network.this.name
@@ -60,7 +60,7 @@ module "notes_migrations" {
 }
 
 module "audit_migrations" {
-  source         = "../../../../infra/modules/docker/migrations"
+  source         = "../../../../service/infra/modules/docker/migrations"
   name           = "audit"
   prefix         = local.prefix
   network        = docker_network.this.name
@@ -71,14 +71,14 @@ module "audit_migrations" {
 # --- resources.redis / resources.rabbitmq -------------------------------------
 
 module "cache" {
-  source  = "../../../../infra/modules/docker/redis"
+  source  = "../../../../service/infra/modules/docker/redis"
   name    = "cache"
   prefix  = local.prefix
   network = docker_network.this.name
 }
 
 module "bus" {
-  source  = "../../../../infra/modules/docker/rabbitmq"
+  source  = "../../../../service/infra/modules/docker/rabbitmq"
   name    = "bus"
   prefix  = local.prefix
   network = docker_network.this.name
@@ -152,7 +152,7 @@ resource "random_password" "jwt" {
 }
 
 module "service" {
-  source     = "../../../../infra/modules/docker/service"
+  source     = "../../../../service/infra/modules/docker/service"
   name       = "${local.prefix}-service"
   image      = var.service_image
   command    = ["/app/demo_service", "/app/config/settings.json"]

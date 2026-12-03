@@ -18,7 +18,7 @@ so building never needs a database. Commands (only Docker is needed):
                                                                 migrations produce (for CI)
 
 Migrations are applied by dbmate; the snapshot is dumped with the database's
-own pg_dump / mysqldump, from the image pinned in infra/images.json (the one
+own pg_dump / mysqldump, from the image pinned in service/infra/images.json (the one
 the local Terraform environment runs), so it is the same on every machine.
 """
 
@@ -42,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from boxpp_resources import load_resources  # noqa: E402
 
 BOXPP_ROOT = Path(__file__).resolve().parent.parent
-IMAGES = {k: v for k, v in json.loads((BOXPP_ROOT / "infra" / "images.json").read_text()).items()
+IMAGES = {k: v for k, v in json.loads((BOXPP_ROOT / "service" / "infra" / "images.json").read_text()).items()
           if not k.startswith("_")}
 SQL_KINDS = ("postgres", "mysql")
 

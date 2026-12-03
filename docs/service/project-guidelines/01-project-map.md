@@ -27,10 +27,15 @@ service/
     RedisClient.hpp        # boxpp::RedisClient (cpp_redis) — behind BOXPP_WITH_REDIS
   src/                     # Implementations for the classes above (macros are header-only)
   settings/*.yaml          # The settings contract (BaseSettings, HttpSettings, …, Settings)
+  infra/images.json        # Pinned images: Terraform modules + tools/boxpp_db.py snapshots
+  infra/modules/docker/    # Terraform modules per resource kind (postgres, mysql, redis, rabbitmq,
+                           #   migrations, service); a service's infra/local instantiates them
   CMakeLists.txt           # settings codegen + boxpp_service OBJECT target + Redis option
   tests/E2E_TEST_PLAN.md   # Aspirational test plan; no test sources committed yet
 conanfile.txt              # (repository root) full Conan dependency set
-cmake/BoxppCodegen.cmake   # boxpp_generate_protocol(): codegen wiring for a service's protocol
+cmake/BoxppCodegen.cmake   # boxpp_generate_protocol(), boxpp_generate_sql_tables(): codegen wiring
+tools/boxpp_db.py          # a service's migrations: new / snapshot / check (db/<resource>/)
+tools/boxpp-terraform      # Terraform from its pinned image (Docker is the only prerequisite)
 docs/ServiceStructure.md   # Design overview of the boxpp service pattern (see drift notes)
 ```
 

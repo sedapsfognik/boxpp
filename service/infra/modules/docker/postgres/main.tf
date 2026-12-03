@@ -1,6 +1,7 @@
-# A MySQL database owned by one service — one container per `resources.mysql`
-# name, on the environment's Docker network. Outputs the service's settings
-# entry (DbSettings) and the URL its migrations are applied with.
+# A PostgreSQL database owned by one service — one container per
+# `resources.postgres` name, on the environment's Docker network.
+# Outputs the service's settings entry (DbSettings) and the URL its
+# migrations are applied with.
 
 terraform {
   required_providers {
@@ -10,7 +11,7 @@ terraform {
 }
 
 variable "name" {
-  description = "The resource name from the service spec (resources.mysql), e.g. audit. Also the database and user name."
+  description = "The resource name from the service spec (resources.postgres), e.g. notes. Also the database and user name."
   type        = string
 }
 
@@ -25,7 +26,7 @@ variable "network" {
 }
 
 variable "image" {
-  description = "Image; defaults to the one pinned in boxpp's infra/images.json"
+  description = "Image; defaults to the one pinned in boxpp's service/infra/images.json"
   type        = string
   default     = null
 }
@@ -36,13 +37,8 @@ variable "pool_size" {
 }
 
 locals {
-  image = coalesce(var.image, jsondecode(file("${path.module}/../../../images.json")).mysql)
-  host  = "${var.prefix}-mysql-${var.name}"
-}
-
-resource "random_password" "root" {
-  length  = 24
-  special = false
+  image = coalesce(var.image, jsondecode(file("${path.module}/../../../images.json")).postgres)
+  host  = "${var.prefix}-postgres-${var.name}"
 }
 
 resource "random_password" "password" {
@@ -64,30 +60,29 @@ resource "docker_container" "this" {
   image   = docker_image.this.image_id
   restart = "unless-stopped"
   env = [
-    "MYSQL_ROOT_PASSWORD=${random_password.root.result}",
-    "MYSQL_DATABASE=${var.name}",
-    "MYSQL_USER=${var.name}",
-    "MYSQL_PASSWORD=${random_password.password.result}",
+    "POSTGRES_DB=${var.name}",
+    "POSTGRES_USER=${var.name}",
+    "POSTGRES_PASSWORD=${random_password.password.result}",
   ]
   networks_advanced {
     name = var.network
   }
   ports {
-    internal = 3306 # a free host port, for database tools (see the outputs)
+    internal = 5432 # a free host port, for database tools (see the outputs)
   }
   volumes {
     volume_name    = docker_volume.data.name
-    container_path = "/var/lib/mysql"
+    container_path = "/var/lib/postgresql/data"
   }
   healthcheck {
-    # over TCP: the image's init phase does not listen on it
-    test     = ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u ${var.name} -p$MYSQL_PASSWORD --silent"]
+    # over TCP: the image's init phase serves only the unix socket
+    test     = ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", var.name, "-d", var.name]
     interval = "2s"
     timeout  = "5s"
-    retries  = 90
+    retries  = 60
   }
   wait         = true
-  wait_timeout = 240
+  wait_timeout = 180
 }
 
 output "settings" {
@@ -97,7 +92,7 @@ output "settings" {
   value = {
     name      = var.name
     host      = local.host
-    port      = 3306
+    port      = 5432
     user      = var.name
     password  = random_password.password.result
     database  = var.name
@@ -110,7 +105,7 @@ output "migrations_url" {
   depends_on  = [docker_container.this] # usable once the container is healthy
   description = "dbmate URL, reachable on the environment's network"
   sensitive   = true
-  value       = "mysql://${var.name}:${random_password.password.result}@${local.host}:3306/${var.name}"
+  value       = "postgres://${var.name}:${random_password.password.result}@${local.host}:5432/${var.name}?sslmode=disable"
 }
 
 output "host_port" {
