@@ -32,9 +32,7 @@ http/public/get/health:
   operationId: handleHttpDemoHealth
   responses:
     "200":
-      description: "Service is healthy"
-      schema:
-        $ref: "HealthResponse"
+      application/json: HealthResponse
 
 http/admin/get/echo:
   summary: "Echo a text back (API-key protected)"

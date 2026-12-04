@@ -98,14 +98,6 @@ def _collect_operations(spec: Dict) -> List[Dict]:
                     body_model = str(v)
                     body_consumes = k
 
-        if not body_model:
-            for p in parameters:
-                if isinstance(p, dict):
-                    schema = p.get("schema", {})
-                    if isinstance(schema, dict):
-                        ref = schema.get("$ref", "")
-                        if isinstance(ref, str) and ref.startswith("#/definitions/"):
-                            body_model = ref.rsplit("/", 1)[-1]
 
         auth_spec = op.get("authorization")
         auth_type = None
@@ -141,19 +133,6 @@ def _collect_operations(spec: Dict) -> List[Dict]:
                         operation["responseModel"] = v
                         operation["produces"] = k
                         break
-                else:
-                    rt = success.get("type")
-                    if not rt:
-                        schema = success.get("schema", {})
-                        if isinstance(schema, dict):
-                            rt = schema.get("$ref")
-                    if rt:
-                        operation["responseModel"] = str(rt)
-
-        if "produces" not in operation:
-            pl = op.get("produces")
-            if isinstance(pl, list) and pl:
-                operation["produces"] = pl[0]
 
         operation["server"] = server
         operations.append(operation)

@@ -255,7 +255,7 @@ void WalletService::onShutdown() {
 Endpoints can specify authorization requirements using the `authorization:` field:
 
 ```yaml
-post/balance:
+http/main/post/balance:
   operationId: handleGetBalance
   parameters:
     - application/x-protobuf: GetBalanceRequest
@@ -276,97 +276,39 @@ receives the service's `Settings::CPtr` for accessing keys.
 
 #### Service spec format
 
-Service `.yaml` files (e.g., `WalletService.yaml`) are **Swagger-inspired**, but simplified
-for boxpp codegen:
+Service `.yaml` files (e.g., `WalletService.yaml`) borrow a few words from Swagger
+(`parameters:`, `responses:`, `operationId:`), but they are **not** Swagger and the
+Swagger forms are rejected by the generator:
 
-- **Models live in `protocol/spec/models`**, not in `definitions:` blocks inside
-  the service spec. Service specs reference models by name via `$ref:
-  "#/definitions/ModelName"` or array shorthands (see below).
-- **Default content type** is `application/json` for both request bodies and
-  responses. You **omit** the explicit Swagger-style blocks:
-
-  ```yaml
-  consumes:
-    - application/json
-  produces:
-    - application/json
-  ```
-
-  and only add `produces` / `consumes` when using a non-JSON media type
-  (for example `text/plain` or `multipart/form-data`).
-
-- **Response model shorthand**:
-
-  Instead of the verbose Swagger form
+- **Models live in `protocol/spec/models`** and are referenced by bare name. There are
+  no `definitions:` blocks and no `$ref:`.
+- **An endpoint is a key** `http/<server>/<method>/<path>`; there is no `paths:` block.
+- **The media type is the key of the model**, both for the request body and for the
+  response. JSON and protobuf are the two body types:
 
   ```yaml
-  responses:
-    "200":
-      description: "successful operation"
-      schema:
-        $ref: "#/definitions/CreateOrderResponse"
+  http/main/post/orders:
+    parameters:
+      - application/json: CreateOrderRequest     # or application/x-protobuf: …
+      - header: X-Request-Id
+    responses:
+      "200":
+        description: "Order created"              # optional
+        application/json: CreateOrderResponse    # or application/x-protobuf: …
+      "400":
+        description: "Invalid order"
   ```
 
-  the boxpp service spec accepts the compact form
+  This is the only notation for models. The generator stops with an error on
+  `schema:` / `$ref:` / `type:` in a response, on `body:` / `in:` / `schema:`
+  parameters, and on `consumes:` / `produces:` lists.
 
-  ```yaml
-  responses:
-    "200":
-      description: "successful operation"
-      type: CreateOrderResponse
-  ```
+- **Other parameters:** `- query: <Model>` (query string, and path parameters written
+  `{name}` in the key are read into its fields of that name),
+  `- multipart/form-data: <Model>`, `- header: <Name>`.
 
-  Arrays are just regular types as well, so you can write:
-
-  ```yaml
-  responses:
-    "200":
-      description: "successful operation"
-      type: array<UserProfilesResponse>
-  ```
-
-  These are only syntactic shortcuts; they are interpreted equivalently by
-  the boxpp service generator when inferring response models (for
-  `array<Model>` it infers `Model`).
-
-- **Body parameter shorthand**:
-
-  Instead of the verbose Swagger body parameter
-
-  ```yaml
-  parameters:
-    - in: body
-      name: body
-      schema:
-        $ref: "#/definitions/EventsNames"
-  ```
-
-  you can use the compact boxpp form
-
-  ```yaml
-  parameters:
-    - body: EventsNames
-  ```
-
-  The generator treats `body: EventsNames` as a request body containing the
-  `EventsNames` model and wires it into the generated handler signature.
-
-  For array bodies, you can use:
-
-  ```yaml
-  parameters:
-    - body: array<UserNicknames>
-  ```
-
-  **Convention:** body parameter descriptions live on the model definition,
-  not in the service spec. Do not add `description:` under a `body:`
-  parameter; use `description` fields inside the corresponding model YAML
-  instead. `description:` is still encouraged for non-body parameters
-  (query, header, path).
-
-  **Convention:** body parameters are required by default. Do **not** specify
-  `required: true` under a `body:` parameter; only add `required: false` if
-  you explicitly need an optional body (rare).
+  **Convention:** body parameter descriptions live on the model definition, not in
+  the service spec. Body parameters are required.
 
 - **Header parameter convention**:
 

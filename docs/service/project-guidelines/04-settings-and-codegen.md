@@ -111,11 +111,12 @@ full reference). Key house rules a service-runtime change or a new endpoint must
 
 - Models live in `spec/models/`, referenced by name — not inline in the service
   spec.
-- Default content type is `application/json`; only add `produces`/`consumes` for
-  non-JSON media types.
-- Compact forms: `type: SomeResponse` (and `array<Model>`) for responses;
-  `body: SomeRequest` for request bodies. Body params are required by default;
-  header params are required by default (`required: false` to relax).
+- The media type is the key of the model, for the body and the response alike:
+  `- application/json: SomeRequest` and `"200": {application/json: SomeResponse}`
+  (`application/x-protobuf:` for protobuf). This is the only notation — the generator
+  rejects Swagger's `schema:`/`$ref:`, `type:` responses, `body:`/`in:` parameters and
+  `consumes:`/`produces:` lists. Body and header params are required
+  (`required: false` relaxes a header).
 - `authorization: { type: jwt | api_key }` (or omit for none) injects the auth check
   into the generated endpoint header — see `05-routing-and-serialization.md`.
 

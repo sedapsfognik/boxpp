@@ -151,13 +151,6 @@ def _collect_operations(spec: Dict) -> List[Dict]:
                     if k.startswith("application/") and isinstance(v, str):
                         operation["responseModel"] = v
                         break
-                else:
-                    # schema.$ref fallback
-                    schema = success.get("schema", {})
-                    if isinstance(schema, dict):
-                        ref = schema.get("$ref")
-                        if ref:
-                            operation["responseModel"] = str(ref)
 
         operation["server"] = server
         operations.append(operation)

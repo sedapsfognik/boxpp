@@ -156,19 +156,24 @@ HTTP_METHODS = ("get", "post", "put", "delete", "patch")
 _PATH_PARAM = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
-def _http_parameters(params) -> Dict[str, Optional[str]]:
+_BODY_NOTATION = "a request body is `- application/json: <Model>` (or `application/x-protobuf: <Model>`)"
+_RESPONSE_NOTATION = "a response is `\"200\": {application/json: <Model>}` (or `application/x-protobuf: <Model>`)"
+
+
+def _http_parameters(key: str, params) -> Dict[str, Optional[str]]:
     """The models of an HTTP endpoint's `parameters:` list."""
     found: Dict[str, Optional[str]] = {"headers": None, "body": None, "consumes": None, "multipart": None,
                                        "query": None, "path": None}
     for p in params if isinstance(params, list) else []:
         if not isinstance(p, dict):
             continue
+        for legacy in ("body", "in", "schema"):
+            if legacy in p:
+                raise ValueError(f"{key}: parameter `{legacy}:` is not read — {_BODY_NOTATION}")
         if "header" in p:
             found["headers"] = "yes"
         elif isinstance(p.get("path"), str):
             found["path"] = p["path"].strip()
-        elif isinstance(p.get("body"), str):
-            found["body"] = p["body"].strip()
         elif isinstance(p.get("application/x-protobuf"), str):
             found["body"], found["consumes"] = p["application/x-protobuf"].strip(), "application/x-protobuf"
         elif isinstance(p.get("application/json"), str):
@@ -217,7 +222,11 @@ def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
             raise ValueError(f"{key}: `server:` belongs in the key (`http/<server>/<method>/<path>`), not in the handler")
 
         op_id = op.get("operationId") or f"handleHttp{_pascal_words(server)}{method.capitalize()}{_pascal_words(path)}"
-        found = _http_parameters(op.get("parameters") or [])
+        for legacy in ("consumes", "produces"):
+            if legacy in op:
+                raise ValueError(f"{key}: `{legacy}:` is not read — the media type is the key of the body "
+                                 f"parameter and of the response (`application/x-protobuf: <Model>`)")
+        found = _http_parameters(key, op.get("parameters") or [])
         has_headers = found["headers"] is not None
         body_model, multipart_model = found["body"], found["multipart"]
         query_model, path_model = found["query"], found["path"]
@@ -281,25 +290,21 @@ def _collect_operations(spec: Dict) -> List[Dict[str, str]]:
         if isinstance(auth_spec, dict) and auth_spec.get("type"):
             operation["authType"] = auth_spec["type"]
 
-        success = (op.get("responses") or {}).get("200", {}) if isinstance(op.get("responses"), dict) else {}
-        if isinstance(success, dict):
-            for mime, value in success.items():
-                if isinstance(mime, str) and mime.startswith("application/") and isinstance(value, str):
-                    operation["responseModel"], operation["produces"] = value, mime
-                    break
-            else:
-                schema = success.get("schema")
-                legacy_type = success.get("type") or (schema.get("$ref") if isinstance(schema, dict) else None)
-                if legacy_type:
-                    operation["responseModel"] = legacy_type
-        consumes = op.get("consumes")
-        if isinstance(consumes, list) and consumes:
-            operation["consumes"] = consumes[0]
-        elif found["consumes"]:
+        responses = op.get("responses") or {}
+        if not isinstance(responses, dict):
+            raise ValueError(f"{key}: `responses:` is a mapping of status codes — {_RESPONSE_NOTATION}")
+        for status, response in responses.items():
+            if not isinstance(response, dict):
+                raise ValueError(f"{key}: response \"{status}\" is a mapping — {_RESPONSE_NOTATION}")
+            for legacy in ("schema", "type", "$ref"):
+                if legacy in response:
+                    raise ValueError(f"{key}: response \"{status}\" `{legacy}:` is not read — {_RESPONSE_NOTATION}")
+        for mime, value in (responses.get("200") or responses.get(200) or {}).items():
+            if isinstance(mime, str) and mime.startswith("application/") and isinstance(value, str):
+                operation["responseModel"], operation["produces"] = value.strip(), mime
+                break
+        if found["consumes"]:
             operation["consumes"] = found["consumes"]
-        produces = op.get("produces")
-        if "produces" not in operation and isinstance(produces, list) and produces:
-            operation["produces"] = produces[0]
         operations.append(operation)
     return operations
 

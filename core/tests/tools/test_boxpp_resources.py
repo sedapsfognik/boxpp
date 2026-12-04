@@ -222,6 +222,32 @@ class TestGeneratedService(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "`paths:` is no longer read"):
             gen._collect_operations(_spec(main, paths={}))
 
+    def test_http_models_only_in_media_type_keys(self):
+        main = {"http": ["main"]}
+        legacy_response = [
+            {"200": {"schema": {"$ref": "Health"}}},
+            {"200": {"type": "Health"}},
+            {"200": {"$ref": "Health"}},
+            {"400": {"schema": {"$ref": "Error"}}},
+        ]
+        for responses in legacy_response:
+            with self.assertRaisesRegex(ValueError, r"is not read — a response is `\"200\": \{application/json"):
+                gen._collect_operations(_spec(main, **{"http/main/get/health": {"responses": responses}}))
+        for param in ({"body": "Order"}, {"in": "body", "name": "body", "schema": {"$ref": "Order"}}):
+            with self.assertRaisesRegex(ValueError, "is not read — a request body is `- application/json"):
+                gen._collect_operations(_spec(main, **{"http/main/post/orders": {"parameters": [param]}}))
+        for legacy in ("consumes", "produces"):
+            with self.assertRaisesRegex(ValueError, f"`{legacy}:` is not read"):
+                gen._collect_operations(_spec(main, **{"http/main/get/health": dict(_HEALTH, **{legacy: ["text/plain"]})}))
+
+        ops = gen._collect_operations(_spec(main, **{
+            "http/main/post/orders": {"parameters": [{"application/x-protobuf": "Order"}],
+                                      "responses": {"200": {"description": "made", "application/json": "Receipt"},
+                                                    "400": {"description": "bad order"}}}}))
+        self.assertEqual({k: ops[0].get(k) for k in ("bodyModel", "consumes", "responseModel", "produces")},
+                         {"bodyModel": "Order", "consumes": "application/x-protobuf",
+                          "responseModel": "Receipt", "produces": "application/json"})
+
     def test_http_path_parameters_are_the_query_models_fields(self):
         spec = self.models.attach(_spec({"http": ["admin"]}, **{
             "http/admin/get/orders/{order_id}": {"parameters": [{"query": "OrderCreated"}]}}))
