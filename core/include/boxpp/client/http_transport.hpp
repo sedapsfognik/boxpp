@@ -37,13 +37,32 @@ public:
   virtual HttpClientResponse
   get(const std::string& url, const std::map<std::string, std::string>& headers, std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) = 0;
 
-  /// Perform a synchronous HTTP POST / PUT / PATCH.
+  /// Perform a synchronous HTTP DELETE (`delete` is a C++ keyword).
+  /// @param timeoutMs  Request timeout (0 = no timeout).
+  virtual HttpClientResponse
+  remove(const std::string& url, const std::map<std::string, std::string>& headers, std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) = 0;
+
+  /// Perform a synchronous HTTP POST.
   /// @param timeoutMs  Request timeout (0 = no timeout).
   virtual HttpClientResponse post(const std::string& url,
                                   const std::string& body,
                                   const std::string& contentType,
                                   const std::map<std::string, std::string>& headers,
                                   std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) = 0;
+
+  /// Perform a synchronous HTTP PUT.
+  virtual HttpClientResponse put(const std::string& url,
+                                 const std::string& body,
+                                 const std::string& contentType,
+                                 const std::map<std::string, std::string>& headers,
+                                 std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) = 0;
+
+  /// Perform a synchronous HTTP PATCH.
+  virtual HttpClientResponse patch(const std::string& url,
+                                   const std::string& body,
+                                   const std::string& contentType,
+                                   const std::map<std::string, std::string>& headers,
+                                   std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) = 0;
 };
 
 // =============================================================================

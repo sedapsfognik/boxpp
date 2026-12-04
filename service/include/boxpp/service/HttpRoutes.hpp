@@ -59,38 +59,13 @@ inline std::map<std::string, std::string> boxpp_extract_form_data(const Pistache
   return formDataMap;
 }
 
-// Helper function to serialize model using the correct writer based on MIME
-// type
-namespace boxpp_detail
-{
-inline void ensureNlohmannJsonWriterRegistered()
-{
-  static bool done = []()
-  {
-    try
-    {
-      boxpp::AdapterRegistry::instance().registerJsonWriter<nlohmann::json>("application/json",
-                                                                            [](nlohmann::json& json)
-                                                                            {
-                                                                              return std::make_unique<boxpp::NlohmannJsonWriter>(json);
-                                                                            });
-    }
-    catch (...)
-    {
-      // Already registered by the static registrar — nothing to do.
-    }
-    return true;
-  }();
-  (void)done;
-}
-} // namespace boxpp_detail
-
+// Serializes a model with the writer its MIME type names.
 template<typename Model, typename Validator>
 inline std::string boxpp_serialize_model(const Model& model, std::string_view mimeType)
 {
   if (mimeType == "application/json")
   {
-    boxpp_detail::ensureNlohmannJsonWriterRegistered();
+    boxpp::ensureNlohmannJsonWriterRegistered();
     auto writeResult = Validator::template write<nlohmann::json>(model, mimeType);
     if (writeResult.error)
     {

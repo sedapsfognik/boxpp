@@ -48,9 +48,9 @@ and live-testing it.
 - The service owns its databases. Each `resources.postgres` / `resources.mysql`
   name has its migrations in `db/<resource>/migrations` (dbmate,
   `-- migrate:up` / `-- migrate:down`).
-- Create a migration with `python3 tools/boxpp_db.py new examples/demo_service <resource> <name>`.
+- Create a migration with `tools/boxpp db new examples/demo_service <resource> <name>`.
   After adding or changing one, regenerate the snapshot with
-  `python3 tools/boxpp_db.py snapshot examples/demo_service` and commit
+  `tools/boxpp db snapshot examples/demo_service` and commit
   `db/<resource>/schema.sql` with it. `check` fails when a snapshot is stale.
 - The build generates the sqlpp11 tables (`db::<resource>::<Table>`,
   `#include "db/notes.h"`) from `schema.sql`. Never hand-write tables or

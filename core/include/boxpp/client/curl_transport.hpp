@@ -24,11 +24,27 @@ public:
                          const std::map<std::string, std::string>& headers,
                          std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) override;
 
+  HttpClientResponse remove(const std::string& url,
+                            const std::map<std::string, std::string>& headers,
+                            std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) override;
+
   HttpClientResponse post(const std::string& url,
                           const std::string& body,
                           const std::string& contentType,
                           const std::map<std::string, std::string>& headers,
                           std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) override;
+
+  HttpClientResponse put(const std::string& url,
+                         const std::string& body,
+                         const std::string& contentType,
+                         const std::map<std::string, std::string>& headers,
+                         std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) override;
+
+  HttpClientResponse patch(const std::string& url,
+                           const std::string& body,
+                           const std::string& contentType,
+                           const std::map<std::string, std::string>& headers,
+                           std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) override;
 
 private:
   static std::size_t writeCallback(char* ptr, std::size_t size, std::size_t nmemb, std::string* buf);

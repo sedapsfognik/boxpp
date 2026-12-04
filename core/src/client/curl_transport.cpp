@@ -8,6 +8,29 @@ HttpClientResponse CurlTransport::get(const std::string& url, const std::map<std
   return perform(url, "GET", {}, {}, headers, timeoutMs);
 }
 
+HttpClientResponse CurlTransport::remove(const std::string& url, const std::map<std::string, std::string>& headers, std::chrono::milliseconds timeoutMs)
+{
+  return perform(url, "DELETE", {}, {}, headers, timeoutMs);
+}
+
+HttpClientResponse CurlTransport::put(const std::string& url,
+                                      const std::string& body,
+                                      const std::string& contentType,
+                                      const std::map<std::string, std::string>& headers,
+                                      std::chrono::milliseconds timeoutMs)
+{
+  return perform(url, "PUT", body, contentType, headers, timeoutMs);
+}
+
+HttpClientResponse CurlTransport::patch(const std::string& url,
+                                        const std::string& body,
+                                        const std::string& contentType,
+                                        const std::map<std::string, std::string>& headers,
+                                        std::chrono::milliseconds timeoutMs)
+{
+  return perform(url, "PATCH", body, contentType, headers, timeoutMs);
+}
+
 HttpClientResponse CurlTransport::post(const std::string& url,
                                        const std::string& body,
                                        const std::string& contentType,
@@ -50,11 +73,14 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
   if (slist)
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist);
 
-  if (method == "POST")
+  if (method != "GET")
   {
+    // POST sets the body; any other method keeps it and renames the request.
     curl_easy_setopt(curl, CURLOPT_POST, 1L);
     curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
     curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size()));
+    if (method != "POST")
+      curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, method.c_str());
   }
 
   curl_easy_perform(curl);

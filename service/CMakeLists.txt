@@ -70,12 +70,9 @@ foreach(SETTINGS_SPEC ${BOXPP_SETTINGS_SPECS})
     add_custom_command(
         OUTPUT ${_outputs}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${BOXPP_SETTINGS_GENERATED_DIR}
-        COMMAND python3 ${BOXPP_CODEGEN_TOOLS_DIR}/model_validator_code_generator.py
-                ${SETTINGS_SPEC}
-                ${BOXPP_SETTINGS_GENERATED_DIR}
-                --include-prefix=settings/
+        COMMAND ${BOXPP_CLI} models ${SETTINGS_SPEC} -o ${BOXPP_SETTINGS_GENERATED_DIR}
         DEPENDS
-            ${BOXPP_CODEGEN_TOOLS_DIR}/model_validator_code_generator.py
+            ${BOXPP_CODEGEN_DEPENDS}
             ${SETTINGS_SPEC}
         COMMENT "[boxpp service] Generating settings for ${SETTINGS_NAME}"
     )

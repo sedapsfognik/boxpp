@@ -78,7 +78,7 @@ RUN cmake \
         -DCMAKE_CXX_FLAGS="-fdiagnostics-color=always" \
         -DBOXPP_BUILD_TESTS=ON \
         -DBOXPP_BUILD_EXAMPLES=ON && \
-    CLICOLOR_FORCE=1 cmake --build /app/build --target demo_service boxpp_core_tests -j$(nproc)
+    CLICOLOR_FORCE=1 cmake --build /app/build --target demo_service boxpp_core_tests demo_service_client_test -j$(nproc)
 
 # -----------------------------------------------------------------------------
 # Stage 1.5: Run all tests (fails the build if any test fails)
@@ -114,7 +114,8 @@ RUN redis-server --daemonize yes --loglevel warning && \
     BOXPP_TEST_POSTGRES_HOST=127.0.0.1 BOXPP_TEST_POSTGRES_USER=boxpp BOXPP_TEST_POSTGRES_PASSWORD=boxpp \
     BOXPP_TEST_POSTGRES_DATABASE=boxpp_test \
     GTEST_COLOR=1 CLICOLOR_FORCE=1 TERM=xterm-256color \
-    /app/build/core/boxpp_core_tests --gtest_color=yes
+    /app/build/core/boxpp_core_tests --gtest_color=yes && \
+    /app/build/examples/demo_service/demo_service_client_test
 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime

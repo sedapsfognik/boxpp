@@ -1,5 +1,5 @@
 {
-  "_comment": "Pinned images shared by tools/boxpp_db.py (schema snapshots) and the service/infra/modules/docker Terraform modules, so a snapshot is dumped by the same database version the service runs against locally.",
+  "_comment": "Pinned images shared by `tools/boxpp db` (schema snapshots) and the service/infra/modules/docker Terraform modules, so a snapshot is dumped by the same database version the service runs against locally.",
   "postgres": "postgres:16-alpine",
   "mysql": "mysql:8.4",
   "redis": "redis:7-alpine",

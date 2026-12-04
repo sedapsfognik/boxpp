@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 
-"""Tests for tools/boxpp_db.py (migrations, snapshots) and tools/boxpp_sql_tables.py
+"""Tests for `boxpp db` (boxpp_codegen/db.py: migrations, snapshots) and `boxpp sql-tables`
 (sqlpp11 tables from a snapshot). Docker is not needed: the parts that run
-databases are exercised by `tools/boxpp_db.py check` and the Terraform environment.
+databases are exercised by `tools/boxpp db check` and the Terraform environment.
 
     python3 -m unittest core/tests/tools/test_boxpp_db.py
 """
@@ -18,8 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "tools"))
 
-import boxpp_db  # noqa: E402
-from boxpp_sql_tables import normalize, table_names  # noqa: E402
+from boxpp_codegen import db as boxpp_db  # noqa: E402
+from boxpp_codegen.emit.sql_tables import normalize, table_names  # noqa: E402
 
 _PG_DUMP = textwrap.dedent("""\
     \\restrict abc123
@@ -136,11 +136,11 @@ class TestGenerate(unittest.TestCase):
     def test_tables_from_the_demo_snapshot(self):
         ddl2cpp = os.environ.get("BOXPP_DDL2CPP") or shutil.which("ddl2cpp")
         demo = Path(__file__).resolve().parents[3] / "examples" / "demo_service" / "db" / "notes" / "schema.sql"
-        tool = Path(__file__).resolve().parents[3] / "tools" / "boxpp_sql_tables.py"
+        tool = Path(__file__).resolve().parents[3] / "tools" / "boxpp"
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "db" / "notes"
-            subprocess.run([sys.executable, str(tool), "--ddl2cpp", ddl2cpp, "--dialect", "postgres",
-                            "--schema", str(demo), "--out", str(out), "--namespace", "db::notes"], check=True)
+            subprocess.run([sys.executable, str(tool), "sql-tables", str(demo), "-o", str(out), "--dialect", "postgres",
+                            "--namespace", "db::notes", "--ddl2cpp", ddl2cpp], check=True)
             header = Path(str(out) + ".h").read_text()
         self.assertIn("struct Notes: sqlpp::table_t<Notes", header)
         self.assertIn("sqlpp::make_traits<sqlpp::time_point>;", header)  # created_at: NOT NULL with a default

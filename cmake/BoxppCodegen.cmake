@@ -40,9 +40,15 @@
 set(BOXPP_CODEGEN_TOOLS_DIR "${CMAKE_CURRENT_LIST_DIR}/../tools" CACHE INTERNAL "boxpp generators")
 get_filename_component(BOXPP_CODEGEN_TOOLS_DIR "${BOXPP_CODEGEN_TOOLS_DIR}" ABSOLUTE)
 set(BOXPP_CODEGEN_TOOLS_DIR "${BOXPP_CODEGEN_TOOLS_DIR}" CACHE INTERNAL "boxpp generators")
+# Every generator runs as `${BOXPP_CLI} <command> …` (tools/boxpp), and every
+# codegen command depends on the command and the whole package it runs, so a
+# change to any of it regenerates everything.
+file(GLOB_RECURSE BOXPP_CODEGEN_PACKAGE CONFIGURE_DEPENDS "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp_codegen/*.py")
+set(BOXPP_CLI python3 "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp")
+set(BOXPP_CODEGEN_DEPENDS "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp" ${BOXPP_CODEGEN_PACKAGE})
 
 # Extra dependencies of a model spec: a derived model (root `type:` naming its
-# parent model, see tools/boxpp_models.py) is regenerated when any model spec
+# parent model, see tools/boxpp_codegen/spec/models.py) is regenerated when any model spec
 # changes, since an ancestor may live in any of them.
 function(_boxpp_model_extra_depends SPEC ALL_MODEL_SPECS OUT_VAR)
     file(STRINGS "${SPEC}" _ROOT_TYPE REGEX "^type:[ \t]*[A-Za-z_]")
@@ -115,7 +121,7 @@ function(boxpp_generate_protocol)
     # =========================================================================
     file(GLOB HTTP_HEADER_SPECS "${MODELS_SPEC_DIR}/http_headers/*.yaml")
     file(GLOB_RECURSE MODEL_SPECS "${MODELS_SPEC_DIR}/*.yaml")
-    # Exclude http_headers/ — those are handled by service_headers_code_generator
+    # Exclude http_headers/ — those are handled by `boxpp service-headers`
     list(FILTER MODEL_SPECS EXCLUDE REGEX "/http_headers/")
 
     # Per-service settings: spec/service/<service_name>/*Settings.yaml (e.g.
@@ -131,7 +137,7 @@ function(boxpp_generate_protocol)
     file(GLOB TYPE_SPECS "${TYPES_SPEC_DIR}/*.yaml")
     file(GLOB BOXPP_OWN_TYPE_SPECS "${BOXPP_TOOLS_DIR}/../spec/types/*.yaml")
     set(BOXPP_TYPE_DEPENDS
-        ${BOXPP_TOOLS_DIR}/boxpp_types.py
+        ${BOXPP_CODEGEN_PACKAGE}
         ${TYPE_SPECS}
         ${BOXPP_OWN_TYPE_SPECS})
 
@@ -213,16 +219,13 @@ function(boxpp_generate_protocol)
                 ${MODEL_OUTPUT_DIR}/${MODEL_NAME}Validator.cpp
                 ${MODEL_OUTPUT_DIR}/${MODEL_NAME}.hpp
             COMMAND ${CMAKE_COMMAND} -E make_directory ${MODEL_OUTPUT_DIR}
-            COMMAND python3 ${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
-                    ${MODEL_SPEC}
-                    ${MODEL_OUTPUT_DIR}
-                    --namespace=${NAMESPACE}
+            COMMAND ${BOXPP_CLI} models ${MODEL_SPEC} -o ${MODEL_OUTPUT_DIR} --namespace ${NAMESPACE}
             DEPENDS
-                ${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
-                ${BOXPP_TOOLS_DIR}/boxpp_models.py
+                ${BOXPP_CODEGEN_DEPENDS}
                 ${BOXPP_TYPE_DEPENDS}
                 ${MODEL_SPEC}
                 ${_MODEL_EXTRA_DEPENDS}
+                ${ENUM_SPECS}
             COMMENT "[boxpp codegen] Generating validators for ${MODEL_NAME}"
         )
     endforeach()
@@ -235,13 +238,9 @@ function(boxpp_generate_protocol)
     add_custom_command(
         OUTPUT ${TYPES_GENERATED_DIR}/.stamp
         COMMAND ${CMAKE_COMMAND} -E make_directory ${TYPES_GENERATED_DIR}
-        COMMAND python3 ${BOXPP_TOOLS_DIR}/type_code_generator.py
-                ${TYPES_SPEC_DIR}
-                ${TYPES_GENERATED_DIR}
-                --namespace=${NAMESPACE}
-                --stamp=${TYPES_GENERATED_DIR}/.stamp
+        COMMAND ${BOXPP_CLI} types ${TYPES_SPEC_DIR} -o ${TYPES_GENERATED_DIR} --namespace ${NAMESPACE} --stamp ${TYPES_GENERATED_DIR}/.stamp
         DEPENDS
-            ${BOXPP_TOOLS_DIR}/type_code_generator.py
+            ${BOXPP_CODEGEN_DEPENDS}
             ${BOXPP_TYPE_DEPENDS}
         COMMENT "[boxpp codegen] Generating strong types"
     )
@@ -263,12 +262,9 @@ function(boxpp_generate_protocol)
         add_custom_command(
             OUTPUT ${ENUM_OUTPUT_DIR}/${ENUM_NAME}.hpp
             COMMAND ${CMAKE_COMMAND} -E make_directory ${ENUM_OUTPUT_DIR}
-            COMMAND python3 ${BOXPP_TOOLS_DIR}/enum_code_generator.py
-                    ${ENUM_SPEC}
-                    ${ENUM_OUTPUT_DIR}
-                    --namespace=${NAMESPACE}
+            COMMAND ${BOXPP_CLI} enums ${ENUM_SPEC} -o ${ENUM_OUTPUT_DIR} --namespace ${NAMESPACE}
             DEPENDS
-                ${BOXPP_TOOLS_DIR}/enum_code_generator.py
+                ${BOXPP_CODEGEN_DEPENDS}
                 ${ENUM_SPEC}
             COMMENT "[boxpp codegen] Generating enum: ${ENUM_NAME}"
         )
@@ -280,9 +276,7 @@ function(boxpp_generate_protocol)
     set(_BOXPP_JS_ENUMS_DIR "${GENERATED_DIR}/qml/enums")
     if(EXISTS "${ENUMS_SPEC_DIR}")
         execute_process(
-            COMMAND python3 "${BOXPP_TOOLS_DIR}/js_enum_code_generator.py"
-                    "${ENUMS_SPEC_DIR}"
-                    "${_BOXPP_JS_ENUMS_DIR}/BoxppEnums.js"
+            COMMAND ${BOXPP_CLI} js-enums ${ENUMS_SPEC_DIR} -o ${_BOXPP_JS_ENUMS_DIR}/BoxppEnums.js
             RESULT_VARIABLE _JS_ENUM_RESULT
         )
         if(NOT _JS_ENUM_RESULT EQUAL 0)
@@ -295,11 +289,7 @@ function(boxpp_generate_protocol)
     # Import in app:  .import "qrc:/src/js/generated/BoxppModels.js" as M
     set(_BOXPP_QML_MODELS_DIR "${GENERATED_DIR}/qml/models")
     execute_process(
-        COMMAND python3 "${BOXPP_TOOLS_DIR}/qml_model_code_generator.py"
-                "${MODELS_SPEC_DIR}"
-                "${_BOXPP_QML_MODELS_DIR}"
-                "${ENUMS_SPEC_DIR}"
-                "${_BOXPP_QML_MODELS_DIR}/BoxppModels.js"
+        COMMAND ${BOXPP_CLI} qml-models ${MODELS_SPEC_DIR} -o ${_BOXPP_QML_MODELS_DIR} --enums ${ENUMS_SPEC_DIR} --js ${_BOXPP_QML_MODELS_DIR}/BoxppModels.js
         RESULT_VARIABLE _JS_MODELS_RESULT
     )
     if(NOT _JS_MODELS_RESULT EQUAL 0)
@@ -334,13 +324,9 @@ function(boxpp_generate_protocol)
                 ${SETTINGS_OUTPUT_DIR}/${SETTINGS_NAME}Validator.cpp
                 ${SETTINGS_OUTPUT_DIR}/${SETTINGS_NAME}.hpp
             COMMAND ${CMAKE_COMMAND} -E make_directory ${SETTINGS_OUTPUT_DIR}
-            COMMAND python3 ${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
-                    ${SETTINGS_SPEC}
-                    ${SETTINGS_OUTPUT_DIR}
-                    --include-prefix=settings/
-                    --namespace=${NAMESPACE}
+            COMMAND ${BOXPP_CLI} models ${SETTINGS_SPEC} -o ${SETTINGS_OUTPUT_DIR} --namespace ${NAMESPACE}
             DEPENDS
-                ${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
+                ${BOXPP_CODEGEN_DEPENDS}
                 ${BOXPP_TYPE_DEPENDS}
                 ${SETTINGS_SPEC}
             COMMENT "[boxpp codegen] Generating settings for ${SETTINGS_NAME}"
@@ -396,17 +382,10 @@ function(boxpp_generate_protocol)
             COMMAND ${CMAKE_COMMAND} -E rm -rf ${SVC_GEN_DIR}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${SVC_GEN_DIR}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${SVC_GEN_DIR}/endpoints
-            COMMAND python3 ${BOXPP_TOOLS_DIR}/service_code_generator.py
-                    ${SERVICE_SPEC}
-                    ${SVC_GEN_DIR}/${SERVICE_NAME}.hpp
-                    ${SVC_GEN_DIR}/${SERVICE_NAME}.cpp
-                    ${SVC_GEN_DIR}/endpoints
-                    --namespace=${NAMESPACE}
+            COMMAND ${BOXPP_CLI} service ${SERVICE_SPEC} -o ${SVC_GEN_DIR} --namespace ${NAMESPACE}
             COMMAND ${CMAKE_COMMAND} -E touch ${SVC_GEN_DIR}/endpoints_stamp
             DEPENDS
-                ${BOXPP_TOOLS_DIR}/service_code_generator.py
-                ${BOXPP_TOOLS_DIR}/boxpp_resources.py
-                ${BOXPP_TOOLS_DIR}/boxpp_models.py
+                ${BOXPP_CODEGEN_DEPENDS}
                 ${BOXPP_TYPE_DEPENDS}
                 ${SERVICE_SPEC}
                 ${MODEL_SPECS}  # WebSocket messages: families and their type_id consts
@@ -420,23 +399,18 @@ function(boxpp_generate_protocol)
         )
         list(APPEND ALL_SERVICE_CODEGEN_TARGETS ${SERVICE_NAME}_service_codegen)
 
-        # --- HTTP header models (configure-time name derivation) ---
+        # --- HTTP header models ---
+        # Their names come from the generator itself (configure time), so CMake
+        # and the generated endpoint headers agree on every endpoint.
         execute_process(
-            COMMAND python3 -c
-                "import yaml, re; \
-spec = yaml.safe_load(open('${SERVICE_SPEC}')); \
-names = [ \
-    v.get('operationId','').replace('handle','') + 'Headers' \
-    for k, v in spec.items() \
-    if re.match(r'^http/[^/]+/(get|post|put|delete|patch)(/|$)', str(k), re.I) \
-    and isinstance(v, dict) \
-    and v.get('operationId') \
-    and any('header' in p for p in v.get('parameters', []) if isinstance(p, dict)) \
-]; \
-print(';'.join(names))"
+            COMMAND ${BOXPP_CLI} service-headers ${SERVICE_SPEC} --list
             OUTPUT_VARIABLE _SVC_HEADER_MODEL_NAMES
             OUTPUT_STRIP_TRAILING_WHITESPACE
+            RESULT_VARIABLE _SVC_HEADER_LIST_RESULT
         )
+        if(NOT _SVC_HEADER_LIST_RESULT EQUAL 0)
+            message(FATAL_ERROR "[boxpp codegen] ${SERVICE_NAME}: listing the HTTP header models failed")
+        endif()
         message(STATUS "[boxpp codegen] ${SERVICE_NAME} HTTP header models: ${_SVC_HEADER_MODEL_NAMES}")
 
         set(_SVC_HEADERS_FILES "")
@@ -453,11 +427,9 @@ print(';'.join(names))"
                 # rm only this service's files (whole-dir wipe races with other services)
                 COMMAND ${CMAKE_COMMAND} -E rm -f ${_SVC_HEADERS_FILES}
                 COMMAND ${CMAKE_COMMAND} -E make_directory ${HEADERS_GENERATED_DIR}
-                COMMAND python3 ${BOXPP_TOOLS_DIR}/service_headers_code_generator.py
-                        ${SERVICE_SPEC}
-                        ${PROTOCOL_ROOT}
+                COMMAND ${BOXPP_CLI} service-headers ${SERVICE_SPEC} -o ${PROTOCOL_ROOT}
                 DEPENDS
-                    ${BOXPP_TOOLS_DIR}/service_headers_code_generator.py
+                    ${BOXPP_CODEGEN_DEPENDS}
                     ${BOXPP_TYPE_DEPENDS}
                     ${SERVICE_SPEC}
                     ${HTTP_HEADER_SPECS}
@@ -476,13 +448,9 @@ print(';'.join(names))"
         add_custom_command(
             OUTPUT ${_SVC_CLIENT_CPP}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${CLIENT_CPP_DIR}
-            COMMAND python3 ${BOXPP_TOOLS_DIR}/cpp_client_code_generator.py
-                    ${SERVICE_SPEC}
-                    ${CLIENT_CPP_DIR}
-                    ${MODELS_SPEC_DIR}
-                    --namespace=${NAMESPACE}
+            COMMAND ${BOXPP_CLI} cpp-client ${SERVICE_SPEC} -o ${CLIENT_CPP_DIR} --models ${MODELS_SPEC_DIR} --namespace ${NAMESPACE}
             DEPENDS
-                ${BOXPP_TOOLS_DIR}/cpp_client_code_generator.py
+                ${BOXPP_CODEGEN_DEPENDS}
                 ${BOXPP_TYPE_DEPENDS}
                 ${SERVICE_SPEC}
                 ${MODEL_SPECS}
@@ -491,13 +459,9 @@ print(';'.join(names))"
         add_custom_command(
             OUTPUT ${_SVC_CLIENT_JS}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${CLIENT_JS_DIR}
-            COMMAND python3 ${BOXPP_TOOLS_DIR}/js_client_code_generator.py
-                    ${SERVICE_SPEC}
-                    ${CLIENT_JS_DIR}
-                    ${MODELS_SPEC_DIR}
-                    ${ENUMS_SPEC_DIR}
+            COMMAND ${BOXPP_CLI} js-client ${SERVICE_SPEC} -o ${CLIENT_JS_DIR} --models ${MODELS_SPEC_DIR} --enums ${ENUMS_SPEC_DIR}
             DEPENDS
-                ${BOXPP_TOOLS_DIR}/js_client_code_generator.py
+                ${BOXPP_CODEGEN_DEPENDS}
                 ${BOXPP_TYPE_DEPENDS}
                 ${SERVICE_SPEC}
                 ${MODEL_SPECS}
@@ -540,13 +504,9 @@ print(';'.join(names))"
         add_custom_command(
             OUTPUT ${PROTO_FILE}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${MODELS_GENERATED_DIR}
-            COMMAND python3 ${BOXPP_TOOLS_DIR}/proto_code_generator.py
-                    ${MODEL_SPEC}
-                    ${MODELS_GENERATED_DIR}
-                    --namespace ${NAMESPACE}
+            COMMAND ${BOXPP_CLI} proto ${MODEL_SPEC} -o ${MODELS_GENERATED_DIR} --namespace ${NAMESPACE}
             DEPENDS
-                ${BOXPP_TOOLS_DIR}/proto_code_generator.py
-                ${BOXPP_TOOLS_DIR}/boxpp_models.py
+                ${BOXPP_CODEGEN_DEPENDS}
                 ${BOXPP_TYPE_DEPENDS}
                 ${MODEL_SPEC}
                 ${_PROTO_EXTRA_DEPENDS}
@@ -564,13 +524,9 @@ print(';'.join(names))"
         add_custom_command(
             OUTPUT ${PROTO_FILE}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${MODELS_GENERATED_DIR}/requests
-            COMMAND python3 ${BOXPP_TOOLS_DIR}/proto_code_generator.py
-                    ${MODEL_SPEC}
-                    ${MODELS_GENERATED_DIR}/requests
-                    --namespace ${NAMESPACE}
+            COMMAND ${BOXPP_CLI} proto ${MODEL_SPEC} -o ${MODELS_GENERATED_DIR}/requests --namespace ${NAMESPACE}
             DEPENDS
-                ${BOXPP_TOOLS_DIR}/proto_code_generator.py
-                ${BOXPP_TOOLS_DIR}/boxpp_models.py
+                ${BOXPP_CODEGEN_DEPENDS}
                 ${BOXPP_TYPE_DEPENDS}
                 ${MODEL_SPEC}
                 ${_PROTO_EXTRA_DEPENDS}
@@ -744,7 +700,7 @@ endfunction()
 #
 # For every `resources.postgres` / `resources.mysql` database the spec declares,
 # reads <DB_DIR>/<name>/schema.sql — the snapshot of what that database's
-# migrations produce (tools/boxpp_db.py snapshot) — and generates its sqlpp11
+# migrations produce (tools/boxpp db snapshot) — and generates its sqlpp11
 # table classes with sqlpp11's ddl2cpp into the build tree:
 #
 #   #include "db/notes.h"     →  db::notes::Notes, …
@@ -779,7 +735,7 @@ function(boxpp_generate_sql_tables)
     endif()
 
     execute_process(
-        COMMAND python3 "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp_resources.py" sql "${_spec}"
+        COMMAND ${BOXPP_CLI} sql-databases "${_spec}"
         OUTPUT_VARIABLE _dbs ERROR_VARIABLE _err RESULT_VARIABLE _rc
         OUTPUT_STRIP_TRAILING_WHITESPACE)
     if(NOT _rc EQUAL 0)
@@ -801,15 +757,14 @@ function(boxpp_generate_sql_tables)
         if(NOT EXISTS "${_schema}")
             message(FATAL_ERROR "boxpp_generate_sql_tables: ${_kind} '${_name}' has no ${_schema}. Add its "
                                 "migrations under ${_db_dir}/${_name}/migrations and run "
-                                "`tools/boxpp_db.py snapshot <service dir>`.")
+                                "`tools/boxpp db snapshot <service dir>`.")
         endif()
         set(_out "${_gen_root}/db/${_name}")
         add_custom_command(
             OUTPUT "${_out}.h"
-            COMMAND python3 "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp_sql_tables.py"
-                    --ddl2cpp "${BOXPP_DDL2CPP}" --dialect ${_kind}
-                    --schema "${_schema}" --out "${_out}" --namespace "db::${_name}"
-            DEPENDS "${_schema}" "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp_sql_tables.py"
+            COMMAND ${BOXPP_CLI} sql-tables "${_schema}" -o "${_out}" --dialect ${_kind}
+                    --namespace "db::${_name}" --ddl2cpp "${BOXPP_DDL2CPP}"
+            DEPENDS "${_schema}" ${BOXPP_CODEGEN_DEPENDS}
             COMMENT "[boxpp codegen] sqlpp11 tables of ${_kind} '${_name}' (db/${_name}.h)")
         list(APPEND _headers "${_out}.h")
     endforeach()

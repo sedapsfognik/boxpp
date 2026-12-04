@@ -5,7 +5,7 @@
 # the top-level project), or standalone:
 #   cmake -S examples/demo_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
 # Showcases one endpoint per transport:
-#   HTTP    src/HttpPublicGetHealth.cpp (server `public`), src/HttpAdminGetEcho.cpp (server `admin`)
+#   HTTP    src/HttpPublicGetHealth.cpp (server `public`), src/HttpAdminPostEcho.cpp (server `admin`)
 #   WS      src/WsPublicEcho.cpp, src/WsPublicGetNote.cpp (server `public`),
 #           src/WsAdminNotesPage.cpp, src/WsAdminCreateNote.cpp (server `admin`)
 #   RMQ     src/RmqDemoCommandsEchoCommand.cpp, src/RmqDemoCommandsStoreNote.cpp (queue `demo_commands`),
@@ -91,5 +91,19 @@ target_link_libraries(demo_service PRIVATE
     demo_service_endpoints
     boxpp::service
     DemoService_generated_code
+    protobuf::libprotobuf
+)
+
+# =============================================================================
+# Generated C++ client check
+# =============================================================================
+# The client boxpp generates from the spec (generated/cpp/client/), compiled and
+# driven through a recording transport. Run by the Docker build's tester stage.
+add_executable(demo_service_client_test tests/ClientTest.cpp)
+add_dependencies(demo_service_client_test DemoService_client_codegen)
+# The models only (service_protocol_validators): a client needs no service.
+target_link_libraries(demo_service_client_test PRIVATE
+    service_protocol_validators
+    boxpp::service
     protobuf::libprotobuf
 )

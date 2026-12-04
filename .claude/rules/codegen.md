@@ -11,21 +11,36 @@ paths:
 
 ## Map (`tools/`)
 
+Everything runs through one command, `tools/boxpp <command>` (`--help` lists
+them): `models`, `enums`, `proto`, `types`, `js-enums`, `qml-models`, `service`,
+`service-headers`, `cpp-client`, `js-client`, `sql-databases`, `sql-tables`, and
+`db new|snapshot|check`. Outputs are `-o <dir or file>`; `models`, `enums` and
+`proto` take several specs. `boxpp_codegen/cli.py` parses the arguments and calls
+each module's `run(...)`; a `SpecError` or `ValueError` becomes `ERROR: …` and exit
+status 1.
+
+The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
+`emit/` turns them into files, `common/` holds what every module shares.
+
 | Module | Does |
 | --- | --- |
-| `boxpp_types.py` | **The** type registry. Every generator resolves field types through it |
-| `boxpp_models.py` | Flattens derived models, checks narrowing, `const:` and `unique: override` (`flatten_model`, `const_kind`) |
-| `boxpp_resources.py` | Reads `resources:` from a service spec and resolves names (`load_resources`, `resolve`, `accessor_name`) |
-| `model_validator_code_generator.py` | Model/enum YAML → `<Model>.hpp`, `<Model>Validator.hpp`, an empty `.cpp`. Uses a hand-written YAML subset parser on purpose; don't swap it for PyYAML |
-| `type_code_generator.py` | Strong types → `generated/cpp/types/<Name>.hpp`; with `--boxpp` it writes boxpp's own (`uuid`, `base64`) |
-| `enum_code_generator.py`, `js_enum_code_generator.py` | Enums |
-| `proto_code_generator.py` | Model YAML → `.proto` (then `protoc`) |
-| `service_code_generator.py` | Service YAML → the service class, one endpoint header per key, route tables. Also validates every transport key: `_collect_operations` (HTTP), `_collect_ws_operations`, `_collect_tgbot_operations`, `_collect_rmq_queues`/`_collect_rmq_operations`, chron, `message_types()` |
-| `service_headers_code_generator.py` | HTTP `header:` parameters → header validators |
-| `cpp_client_code_generator.py`, `js_client_code_generator.py`, `qml_client_code_generator.py`, `qml_model_code_generator.py` | Clients: one class per HTTP server for C++ and TypeScript; QML still emits one class |
-| `external_type_code_generator.py` | Legacy `type: external` specs, read into the registry |
-| `boxpp_db.py` | A service's migrations: `new`, `snapshot`, `check` (`db/<resource>/`) |
-| `boxpp_sql_tables.py` | `schema.sql` → sqlpp11 table headers (`db::<resource>::<Table>`) |
+| `spec/types.py` | **The** type registry. Every generator resolves field types through it (`primitives.py` holds the root primitives, `external.py` reads legacy `type: external` specs into it) |
+| `spec/models.py` | Reads model specs (`load_spec`) and flattens derived models; checks narrowing, `const:` and `unique: override` (`flatten_model`, `const_kind`) |
+| `spec/service.py` | **The** service reader: `load_service_spec`, one function per transport key (`http_operations`, `ws_operations`, `tgbot_operations`, `rmq_queues`/`rmq_operations`, `chron_operations`), `message_types()`. Raises `ServiceSpecError` |
+| `spec/resources.py` | `resources:` of a service spec, and resolving names (`load_resources`, `resolve`, `accessor_name`). `sql_databases()` lists the SQL databases (`boxpp sql-databases`, for CMake) |
+| `spec/enums.py` | The one enum reader: `parse_enum_yaml`, `find_enum_spec` |
+| `common/` | `naming.py` (`pascal`, `camel`), `output.py` (`write_file`: atomic, only when changed; `banner`), `errors.py` (`SpecError`, the base of every spec error) |
+| `emit/models.py` | Model YAML → `<Model>.hpp`, `<Model>Validator.hpp`, an empty `.cpp`. An enum spec goes to `emit/enums.py` |
+| `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` (`run`); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
+| `emit/enums.py`, `emit/js_enums.py` | Enum headers (`generate_enum_header`), and `BoxppEnums.js` |
+| `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message (imported from the same folder), an `integer_enum` `int32`, a `string_enum` `string` |
+| `emit/service.py` | The service class, one endpoint header per key, the route tables |
+| `emit/service_headers.py` | HTTP `header:` parameters → header validators; `list_models` names them for CMake |
+| `emit/cpp_client.py`, `emit/js_client.py` | Clients: one class per HTTP server, C++ and TypeScript |
+| `emit/qml_models.py` | QML models (`<Model>.qml`, `qmldir`, `BoxppModels.js`). There is no QML client |
+| `emit/sql_tables.py` | `schema.sql` → sqlpp11 table headers (`db::<resource>::<Table>`), through sqlpp11's ddl2cpp |
+| `db.py` | A service's migrations: `new`, `snapshot`, `check` (`db/<resource>/`) |
+| `cli.py` | `tools/boxpp`: the arguments of every command |
 | `boxpp-terraform` | Runs Terraform from its pinned image |
 
 ## Wiring (`cmake/BoxppCodegen.cmake`)
@@ -40,13 +55,15 @@ paths:
   siblings as `"generated/cpp/…"`.
 - `boxpp_generate_sql_tables()` generates sqlpp11 tables from a committed
   `db/<resource>/schema.sql`.
-- Dependencies: the service codegen depends on `boxpp_models.py` and every model
-  spec, and a derived model's codegen depends on every model spec
-  (`_boxpp_model_extra_depends`). If you add a module that a generator imports,
-  add it to the `DEPENDS` list too, or edits won't trigger regeneration.
-- The inline Python scan that finds HTTP header models matches the key shape
-  `^http/[^/]+/(get|post|put|delete|patch)(/|$)`. Change it whenever the HTTP key
-  changes.
+- Every command is `COMMAND ${BOXPP_CLI} <command> …` and depends on
+  `${BOXPP_CODEGEN_DEPENDS}` (`tools/boxpp` plus every `.py` of the package, globbed),
+  so a new module needs no `DEPENDS` edit. The service codegen also depends on
+  every model spec, and a derived model's codegen on every model spec
+  (`_boxpp_model_extra_depends`). `core/CMakeLists.txt` defines the same two
+  variables for a standalone core build.
+- The HTTP header models a service has (its codegen outputs) come from
+  `boxpp service-headers <spec> --list` at configure time, so they follow
+  `spec/service.py`.
 - `core/CMakeLists.txt` generates the test fixtures (`core/tests/spec/`) into
   `core/tests/generated/`. `service/CMakeLists.txt` generates the settings from
   `service/settings/*.yaml`.
@@ -55,16 +72,18 @@ paths:
 
 - A generator failure is fatal: exit non-zero and let CMake stop. Never write
   partial output.
-- Reject a removed or wrong spec form with a `ValueError` that names the key and
-  shows the correct form (see how `_collect_operations` rejects `paths:`). Don't
-  keep fallbacks for old notations.
-- One rule lives in one place. The service generator validates a key, and the
-  client generators just read the validated shape. Shared parsing goes in a
-  `boxpp_*.py` module, not copied into four generators.
-- Keep generators runnable as `python3 <tool> <args>`, needing only PyYAML. A new
-  required tool breaks every consumer's build.
-- Generated output is formatted with `clang-format` only when it's installed. Never
-  depend on it for correctness.
+- Reject a removed or wrong spec form with a `SpecError` subclass that names the
+  key and shows the correct form (see how `http_operations` rejects `paths:`).
+  Don't keep fallbacks for old notations.
+- One rule lives in one place. `spec/` reads and validates; `emit/` only emits
+  what it is given. Every service generator reads the spec through
+  `spec/service.py`, and every spec file is read with PyYAML (`load_spec`), never
+  line by line.
+- Every generated file starts with `common.output.banner(<generator>, <spec file>)`
+  (after `.pragma library` in a QML JS file), and is written with `write_file`.
+- Generators need only Python 3 and PyYAML. A new required tool breaks every
+  consumer's build. The output is not run through `clang-format`: what the
+  generator writes is what compiles, the same on every machine.
 - The emitted file names, class shapes and macro names are a contract
   (`BOXPP_ENDPOINT_<op>_*`, `BOXPP_WS_ENDPOINT_…`, `BOXPP_TG_ENDPOINT_…`,
   `BOXPP_CHRON_ENDPOINT_…`). Renaming
@@ -72,7 +91,9 @@ paths:
 
 ## Changing a generator
 
-1. Change the generator, or the shared `boxpp_*.py` module that owns the rule.
+1. Change the generator, or the `boxpp_codegen` module that owns the rule.
+   For a refactor, snapshot first: `python3 core/tests/tools/snapshot_generators.py <dir>`
+   before and after, then `diff -r` — only intended differences may remain.
 2. Add a fixture under `core/tests/spec/` (models/, types/, enums/…) when the
    generated C++ changes.
 3. Add Python tests in `core/tests/tools/` for the new rules **and** for every

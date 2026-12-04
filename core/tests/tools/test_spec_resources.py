@@ -1,0 +1,609 @@
+#!/usr/bin/env python3
+
+"""Tests for tools/boxpp_codegen/spec/resources.py and the resources part of the service generator.
+
+    python3 -m unittest core/tests/tools/test_spec_resources.py
+"""
+
+import os
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "tools"))
+
+from boxpp_codegen.spec.resources import ResourceSpecError, accessor_name, load_resources, resolve  # noqa: E402
+from boxpp_codegen.emit import service as gen  # noqa: E402
+from boxpp_codegen.spec import service as svc  # noqa: E402
+
+
+def _spec(resources=None, **endpoints):
+    spec = {"name": "OrdersService", "type": "service"}
+    if resources is not None:
+        spec["resources"] = resources
+    spec.update(endpoints)
+    return spec
+
+
+_HEALTH = {"operationId": "handleHealth", "responses": {"200": {"description": "ok"}}}
+
+
+class TestLoadResources(unittest.TestCase):
+    def test_every_kind_is_present(self):
+        res = load_resources(_spec({"postgres": ["orders"], "redis": ["cache", "sessions"]}))
+        self.assertEqual(res["postgres"], ["orders"])
+        self.assertEqual(res["redis"], ["cache", "sessions"])
+        self.assertEqual(res["http"], [])
+        self.assertEqual(set(res), {"http", "mysql", "postgres", "redis", "rabbitmq", "websocket", "tgbot"})
+
+    def test_no_block_declares_nothing(self):
+        self.assertTrue(all(not names for names in load_resources(_spec()).values()))
+
+    def test_unknown_kind(self):
+        with self.assertRaisesRegex(ResourceSpecError, "unknown resource kind 'db'"):
+            load_resources(_spec({"db": ["main"]}))
+
+    def test_names_must_be_snake_case(self):
+        for bad in ["Main", "1st", "my-cache", ""]:
+            with self.assertRaisesRegex(ResourceSpecError, "lower_snake_case"):
+                load_resources(_spec({"redis": [bad]}))
+
+    def test_duplicate_name(self):
+        with self.assertRaisesRegex(ResourceSpecError, "twice"):
+            load_resources(_spec({"redis": ["cache", "cache"]}))
+
+    def test_list_required(self):
+        with self.assertRaisesRegex(ResourceSpecError, "non-empty list"):
+            load_resources(_spec({"redis": "cache"}))
+        with self.assertRaisesRegex(ResourceSpecError, "non-empty list"):
+            load_resources(_spec({"redis": []}))
+
+    def test_same_name_in_two_kinds_is_fine(self):
+        res = load_resources(_spec({"http": ["public"], "websocket": ["public"]}))
+        self.assertEqual(res["http"], res["websocket"])
+
+
+class TestResolve(unittest.TestCase):
+    def setUp(self):
+        self.res = load_resources(_spec({"http": ["public", "admin"], "rabbitmq": ["bus"]}))
+
+    def test_the_name_is_required_even_for_the_only_one(self):
+        with self.assertRaisesRegex(ResourceSpecError, "say which rabbitmq resource .*`connection:`"):
+            resolve(self.res, "rabbitmq", None, "connection", "rmq/bus/q")
+
+    def test_named(self):
+        self.assertEqual(resolve(self.res, "http", "admin", "server", "http/admin/get/x"), "admin")
+
+    def test_several_need_a_name(self):
+        with self.assertRaisesRegex(ResourceSpecError, "say which http resource .*`server:`"):
+            resolve(self.res, "http", None, "server", "http/admin/get/x")
+
+    def test_unknown_name(self):
+        with self.assertRaisesRegex(ResourceSpecError, "'internal' is not a declared http resource"):
+            resolve(self.res, "http", "internal", "server", "http/admin/get/x")
+
+    def test_kind_not_declared(self):
+        with self.assertRaisesRegex(ResourceSpecError, "needs a tgbot resource"):
+            resolve(self.res, "tgbot", None, "bot", "tgbot/command/start")
+
+
+class TestAccessorName(unittest.TestCase):
+    def test_names(self):
+        self.assertEqual(accessor_name("cache", "redis"), "cacheRedis")
+        self.assertEqual(accessor_name("user_cache", "redis"), "userCacheRedis")
+        self.assertEqual(accessor_name("orders", "postgres"), "ordersPostgres")
+        self.assertEqual(accessor_name("public", "websocket"), "publicWs")
+        self.assertEqual(accessor_name("main", "tgbot"), "mainTgBot")
+        self.assertEqual(accessor_name("bus", "rabbitmq"), "busRmq")
+        self.assertEqual(accessor_name("admin", "http"), "adminHttp")
+
+
+class TestGeneratedService(unittest.TestCase):
+    SPEC = _spec(
+        {"http": ["public", "admin"], "postgres": ["orders"], "redis": ["cache"],
+         "rabbitmq": ["bus", "partners"], "websocket": ["live"], "tgbot": ["support"]},
+        **{
+            "http/public/get/health": _HEALTH,
+            "http/admin/get/orders/{id}": {"operationId": "handleOrders", "parameters": [{"query": "OrderCreated"}],
+                                        "responses": {"200": {"description": "ok"}}},
+            "ws/live/OrderUpdate": {"operationId": "handleLive",
+                                    "parameters": [{"application/json": "OrderUpdate"}],
+                                    "response": {"application/json": "OrderAck"}},
+            "rmq/bus/orders_queue": {"bindings": [{"exchange": "orders", "routingKey": "orders.created"}]},
+            "rmq/bus/orders_queue/OrderCreated": {
+                "operationId": "handleCreated",
+                "response": {"connection": "partners", "exchange": "p", "routingKey": "k",
+                             "application/json": "OrderAck"}},
+            "tgbot/support/Hello": {"operationId": "handleStart", "parameters": [{"application/sss": "Hello"}]},
+        })
+
+    @classmethod
+    def setUpClass(cls):
+        cls.models = _Models({"LiveMessage.yaml": _family("LiveMessage"),
+                              "OrderUpdate.yaml": _message("OrderUpdate", "LiveMessage", 7),
+                              "SupportCommand.yaml": _commands("SupportCommand"),
+                              "Hello.yaml": _command("Hello", "SupportCommand", "start"),
+                              "OrderCreated.yaml": "name: OrderCreated\ntype: object\nproperties:\n  id:\n    type: u64\n",
+                              "OrderAck.yaml": "name: OrderAck\ntype: object\nproperties:\n  id:\n    type: u64\n"})
+        cls.SPEC = cls.models.attach(dict(cls.SPEC))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.models.close()
+
+    def test_declared_resources(self):
+        impl = gen.generate_impl(self.SPEC)
+        self.assertIn('.http = {"public", "admin"}', impl)
+        self.assertIn('.postgres = {"orders"}', impl)
+        self.assertIn('.mysql = {}', impl)
+        self.assertIn('.rabbitmq = {"bus", "partners"}', impl)
+        self.assertIn("BaseService(std::move(settings), declaredResources())", impl)
+
+    def test_typed_accessors(self):
+        header = gen.generate_header(self.SPEC)
+        self.assertIn('boxpp::PostgresClient& ordersPostgres() const { return getPostgres("orders"); }', header)
+        self.assertIn('boxpp::RmqClient& partnersRmq() const { return getRmq("partners"); }', header)
+        self.assertIn('::HttpServiceBase& adminHttp() const { return getHttpServer("admin"); }', header)
+        self.assertIn('boxpp::TgBotClient& supportTgBot() const { return getTgBot("support"); }', header)
+        self.assertIn('boxpp::RedisClient& cacheRedis() const { return getRedis("cache"); }', header)
+        self.assertNotIn("#ifdef", header)
+
+    def test_route_setup_only_for_declared_kinds(self):
+        header = gen.generate_header(_spec({"http": ["main"]}, **{"http/main/get/health": _HEALTH}))
+        self.assertIn("setupHttpRoutes() override", header)
+        self.assertNotIn("setupRmqRoutes", header)
+        self.assertNotIn("setupTgBotRoutes", header)
+
+    def test_http_servers(self):
+        ops = {op["name"]: op for op in svc.http_operations(self.SPEC)}
+        self.assertEqual(ops["handleHealth"]["server"], "public")
+        self.assertEqual(ops["handleOrders"]["server"], "admin")
+        header = gen.generate_endpoint_header(self.SPEC, ops["handleOrders"])
+        self.assertIn('#define BOXPP_ENDPOINT_handleOrders_SERVER "admin"', header)
+        self.assertIn("#define BOXPP_ENDPOINT_handleOrders_METHOD Pistache::Http::Method::Get", header)
+        self.assertIn('#define BOXPP_ENDPOINT_handleOrders_ROUTE "/orders/:id"', header)
+        self.assertIn('#define BOXPP_ENDPOINT_handleOrders_PATTERN "/orders/{id}"', header)
+        self.assertIn('#include "generated/cpp/models/OrderCreatedValidator.hpp"', header)
+        self.assertEqual(gen._http_key_to_filename(ops["handleOrders"]), "HttpAdminGetOrdersId")
+
+    def test_auth_uses_the_endpoints_server(self):
+        spec = _spec({"http": ["admin"]}, **{"http/admin/get/x": {
+            "operationId": "handleX", "authorization": {"type": "api_key"},
+            "responses": {"200": {"description": "ok"}}}})
+        op = svc.http_operations(spec)[0]
+        self.assertIn("service->getHttpSettings(BOXPP_ENDPOINT_handleX_SERVER)", gen.generate_endpoint_header(spec, op))
+
+    def test_rmq_connections(self):
+        op = svc.rmq_operations(self.SPEC)[0]
+        header = gen.generate_rmq_endpoint_header(self.SPEC, op)
+        self.assertIn('#define BOXPP_ENDPOINT_handleCreated_CONNECTION "bus"', header)
+        self.assertIn('#define BOXPP_ENDPOINT_handleCreated_RESPONSE_CONNECTION "partners"', header)
+
+    def test_rmq_response_defaults_to_the_consuming_connection(self):
+        spec = _spec({"rabbitmq": ["bus"]}, **{
+            "rmq/bus/q": {"bindings": [{"exchange": "x", "routingKey": "k"}]},
+            "rmq/bus/q/OrderCreated": {"response": {"exchange": "e", "routingKey": "r", "application/json": "OrderAck"}}})
+        op = svc.rmq_operations(spec, {})[0]
+        self.assertEqual((op["connection"], op["responseConnection"]), ("bus", "bus"))
+
+    def test_ws_and_tgbot(self):
+        ws = svc.ws_operations(self.SPEC)[0]
+        header = gen.generate_ws_endpoint_header(self.SPEC, ws)
+        self.assertIn('#define BOXPP_WS_ENDPOINT_handleLive_SERVER "live"', header)
+        self.assertIn('#define BOXPP_WS_ENDPOINT_handleLive_PATH "/live"', header)
+        self.assertIn("#define BOXPP_WS_ENDPOINT_handleLive_TYPE_ID 7", header)
+        self.assertIn("`type_id: const 7` in the OrderUpdate spec (LiveMessage family)", header)
+        tg = svc.tgbot_operations(self.SPEC)[0]
+        tg_header = gen.generate_tgbot_endpoint_header(self.SPEC, tg)
+        self.assertIn('#define BOXPP_TG_ENDPOINT_handleStart_BOT "support"', tg_header)
+        self.assertIn('#define BOXPP_TG_ENDPOINT_handleStart_COMMAND "start"', tg_header)
+        self.assertIn('#define BOXPP_TG_ENDPOINT_handleStart_DESCRIPTION "Hello"', tg_header)
+        self.assertIn('#include "generated/cpp/models/HelloValidator.hpp"', tg_header)
+
+    def test_endpoint_without_its_kind_declared(self):
+        with self.assertRaisesRegex(ResourceSpecError, "not a declared http resource"):
+            svc.http_operations(_spec({"redis": ["cache"]}, **{"http/main/get/health": _HEALTH}))
+
+    def test_http_rules(self):
+        main = {"http": ["main", "admin"]}
+        for keys, message in [
+            ({"http/get/health": _HEALTH}, "keys are gone"),
+            ({"http/main/fetch/health": _HEALTH}, "not an HTTP method"),
+            ({"http/main": _HEALTH}, "`http/<server>/<method>/<path>`"),
+            ({"http/main/get/health": dict(_HEALTH, server="main")}, "`server:` belongs in the key"),
+            ({"http/main/get/orders/{id}": _HEALTH}, "need a `query:` model"),
+            ({"http/main/get/echo": dict(_HEALTH, parameters=[{"application/json": "Echo"}])},
+             "a GET has no body"),
+            ({"http/main/delete/orders": dict(_HEALTH, parameters=[{"multipart/form-data": "Files"}])},
+             "a DELETE has no body"),
+            ({"http/nope/get/health": _HEALTH}, "not a declared http resource"),
+        ]:
+            with self.assertRaisesRegex(ValueError, message):
+                svc.http_operations(_spec(main, **keys))
+        with self.assertRaisesRegex(ValueError, "can't be named 'get'"):
+            svc.http_operations(_spec({"http": ["get"]}, **{"http/get/get/x": _HEALTH}))
+        with self.assertRaisesRegex(ValueError, "`paths:` is no longer read"):
+            svc.http_operations(_spec(main, paths={}))
+
+    def test_http_models_only_in_media_type_keys(self):
+        main = {"http": ["main"]}
+        legacy_response = [
+            {"200": {"schema": {"$ref": "Health"}}},
+            {"200": {"type": "Health"}},
+            {"200": {"$ref": "Health"}},
+            {"400": {"schema": {"$ref": "Error"}}},
+        ]
+        for responses in legacy_response:
+            with self.assertRaisesRegex(ValueError, r"is not read — a response is `\"200\": \{application/json"):
+                svc.http_operations(_spec(main, **{"http/main/get/health": {"responses": responses}}))
+        for param in ({"body": "Order"}, {"in": "body", "name": "body", "schema": {"$ref": "Order"}}):
+            with self.assertRaisesRegex(ValueError, "is not read — a request body is `- application/json"):
+                svc.http_operations(_spec(main, **{"http/main/post/orders": {"parameters": [param]}}))
+        for legacy in ("consumes", "produces"):
+            with self.assertRaisesRegex(ValueError, f"`{legacy}:` is not read"):
+                svc.http_operations(_spec(main, **{"http/main/get/health": dict(_HEALTH, **{legacy: ["text/plain"]})}))
+
+        ops = svc.http_operations(_spec(main, **{
+            "http/main/post/orders": {"parameters": [{"application/x-protobuf": "Order"}],
+                                      "responses": {"200": {"description": "made", "application/json": "Receipt"},
+                                                    "400": {"description": "bad order"}}}}))
+        self.assertEqual({k: ops[0].get(k) for k in ("bodyModel", "consumes", "responseModel", "produces")},
+                         {"bodyModel": "Order", "consumes": "application/x-protobuf",
+                          "responseModel": "Receipt", "produces": "application/json"})
+
+    def test_http_path_parameters_are_the_query_models_fields(self):
+        spec = self.models.attach(_spec({"http": ["admin"]}, **{
+            "http/admin/get/orders/{order_id}": {"parameters": [{"query": "OrderCreated"}]}}))
+        with self.assertRaisesRegex(ValueError, "OrderCreated has no field order_id"):
+            svc.http_operations(spec)
+
+    def test_the_same_path_on_two_servers(self):
+        ops = svc.http_operations(_spec({"http": ["public", "admin"]}, **{
+            "http/public/get/health": _HEALTH, "http/admin/get/health": dict(_HEALTH, operationId="handleAdminHealth")}))
+        self.assertEqual([(o["server"], o["route"]) for o in ops], [("public", "/health"), ("admin", "/health")])
+        self.assertEqual([gen._http_key_to_filename(o) for o in ops], ["HttpPublicGetHealth", "HttpAdminGetHealth"])
+
+
+def _family(name, field="type_id"):
+    return f"""
+        name: {name}
+        type: object
+        properties:
+          {field}:
+            type: u32
+            unique: override
+        """
+
+
+def _message(name, family, type_id=None, field="type_id"):
+    const = f"  {field}:\n    const: {type_id}\n" if type_id is not None else ""
+    return f"name: {name}\ntype: {family}\nproperties:\n{const}  text:\n    type: string\n"
+
+
+def _commands(name):
+    return f"""
+        name: {name}
+        type: object
+        properties:
+          command:
+            type: string
+            pattern: "^[a-z0-9_]{{1,32}}$"
+            unique: override
+        """
+
+
+def _command(name, family, command=None, description=None, fields=""):
+    const = f"  command:\n    const: {command}\n" if command is not None else ""
+    desc = f"description: {description or name}\n" if description != "" else ""
+    props = f"properties:\n{const}{fields}" if const or fields else ""
+    return f"name: {name}\ntype: {family}\n{desc}{props}"
+
+
+class _Models:
+    """A temporary spec/ tree (spec/models/*.yaml) the service spec is read from."""
+
+    def __init__(self, models):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name) / "spec"
+        (root / "models").mkdir(parents=True)
+        (root / "service").mkdir()
+        for name, text in models.items():
+            (root / "models" / name).write_text(textwrap.dedent(text), encoding="utf-8")
+        self.service_spec = root / "service" / "OrdersService.yaml"
+
+    def attach(self, spec):
+        spec[svc.SPEC_PATH_KEY] = str(self.service_spec)
+        return spec
+
+    def close(self):
+        self.tmp.cleanup()
+
+
+class TestMessageTypes(unittest.TestCase):
+    """Families: a base with a `unique: override` field; each message fixes it with `const:`."""
+
+    def types(self, models):
+        m = _Models(models)
+        try:
+            return svc.message_types(m.attach({}))
+        finally:
+            m.close()
+
+    def test_families_number_their_own_messages(self):
+        types = self.types({
+            "PublicMessage.yaml": _family("PublicMessage"),
+            "AdminMessage.yaml": _family("AdminMessage"),
+            "Echo.yaml": _message("Echo", "PublicMessage", 1),
+            "GetNote.yaml": _message("GetNote", "PublicMessage", 2),
+            "NotesPage.yaml": _message("NotesPage", "AdminMessage", 1),
+            "Plain.yaml": "name: Plain\ntype: object\nproperties:\n  x:\n    type: bool\n",
+        })
+        self.assertEqual({n: (t.family, t.field, t.value) for n, t in types.items()}, {
+            "PublicMessage": ("PublicMessage", "type_id", None),
+            "AdminMessage": ("AdminMessage", "type_id", None),
+            "Echo": ("PublicMessage", "type_id", 1),
+            "GetNote": ("PublicMessage", "type_id", 2),
+            "NotesPage": ("AdminMessage", "type_id", 1),
+        })
+
+    def test_an_intermediate_model_belongs_to_its_familys_root(self):
+        types = self.types({
+            "PublicMessage.yaml": _family("PublicMessage"),
+            "NoteMessage.yaml": _message("NoteMessage", "PublicMessage"),
+            "GetNote.yaml": "name: GetNote\ntype: NoteMessage\nproperties:\n  type_id:\n    const: 3\n",
+        })
+        self.assertEqual((types["GetNote"].family, types["GetNote"].value), ("PublicMessage", 3))
+        self.assertIsNone(types["NoteMessage"].value)
+
+    def test_a_type_id_is_unique_within_its_family(self):
+        with self.assertRaisesRegex(ValueError, "type_id 1 is already Echo's — within the PublicMessage family"):
+            self.types({"PublicMessage.yaml": _family("PublicMessage"),
+                        "Echo.yaml": _message("Echo", "PublicMessage", 1),
+                        "Ping.yaml": _message("Ping", "PublicMessage", 1)})
+
+    def test_one_type_field_per_message(self):
+        with self.assertRaisesRegex(ValueError, "2 `unique: override` fields"):
+            self.types({"A.yaml": _family("A"),
+                        "B.yaml": "name: B\ntype: A\nproperties:\n  kind:\n    type: u8\n    unique: override\n"})
+
+    def test_model_rule_errors_surface(self):
+        with self.assertRaisesRegex(ValueError, "can only be `override`"):
+            self.types({"A.yaml": _family("A").replace("unique: override", "unique: true")})
+
+
+def _ws(**keys):
+    return _spec({"websocket": ["public", "admin"]}, **keys)
+
+
+_MESSAGES = {
+    "Echo": svc.MessageType("Echo", "PublicMessage", "type_id", 1, "Echo.yaml"),
+    "GetNote": svc.MessageType("GetNote", "PublicMessage", "type_id", 2, "GetNote.yaml"),
+    "NotesPage": svc.MessageType("NotesPage", "AdminMessage", "type_id", 1, "NotesPage.yaml"),
+    "PublicMessage": svc.MessageType("PublicMessage", "PublicMessage", "type_id", None, "PublicMessage.yaml"),
+}
+
+
+def _handler(model, **extra):
+    op = {"operationId": f"handle{model}", "parameters": [{"application/json": model}],
+          "response": {"application/json": "Reply"}}
+    op.update(extra)
+    return {k: v for k, v in op.items() if v is not None}
+
+
+class TestWsMessages(unittest.TestCase):
+    def collect(self, **keys):
+        return svc.ws_operations(_ws(**keys), _MESSAGES)
+
+    def test_two_servers_two_messages_each(self):
+        ops = self.collect(**{"ws/public/Echo": _handler("Echo"), "ws/public/GetNote": _handler("GetNote"),
+                              "ws/admin/NotesPage": _handler("NotesPage")})
+        self.assertEqual([(o["path"], o["server"], o["typeId"], o["family"], o["bodyModel"]) for o in ops], [
+            ("/public", "public", 1, "PublicMessage", "Echo"),
+            ("/public", "public", 2, "PublicMessage", "GetNote"),
+            ("/admin", "admin", 1, "AdminMessage", "NotesPage"),
+        ])
+        self.assertEqual(gen._ws_key_to_filename(ops[1]), "WsPublicGetNote")
+
+    def test_default_handler_name(self):
+        op = self.collect(**{"ws/admin/NotesPage": _handler("NotesPage", operationId=None)})[0]
+        self.assertEqual(op["name"], "handleWsAdminNotesPage")
+
+    def assertRejected(self, keys, message):
+        with self.assertRaisesRegex(ValueError, message):
+            self.collect(**keys)
+
+    def test_rules(self):
+        self.assertRejected({"ws/public/Echo": _handler("Echo"), "ws/public/NotesPage": _handler("NotesPage")},
+                            "NotesPage is a AdminMessage, but the 'public' server takes PublicMessage")
+        self.assertRejected({"ws/public/Plain": _handler("Plain")}, "Plain is not a message")
+        self.assertRejected({"ws/public/PublicMessage": _handler("PublicMessage")}, "leaves type_id open")
+        self.assertRejected({"ws/public/Echo": _handler("Echo", typeId=1)}, "`typeId:` belongs in the Echo spec")
+        self.assertRejected({"ws/public/Echo": _handler("Echo", server="admin")}, "`server:` belongs in the key")
+        self.assertRejected({"ws/public/Echo": _handler("GetNote")}, "must be the same model")
+        self.assertRejected({"ws/public/Echo": _handler("Echo", response=None)}, "`response:`")
+        self.assertRejected({"ws/public/echo": _handler("echo")}, "PascalCase")
+        self.assertRejected({"ws/public": _handler("Echo")}, "`ws/<server>/<Model>`")
+        self.assertRejected({"ws/public/x/Echo": _handler("Echo")}, "`ws/<server>/<Model>`")
+        self.assertRejected({"ws/nope/Echo": _handler("Echo")}, "not a declared websocket resource")
+
+
+class TestTgMessages(unittest.TestCase):
+    """tgbot/<bot>/<Model>: a command of the bot's family; tgbot/<bot>/text: plain text."""
+
+    MODELS = {
+        "MainCommand.yaml": _commands("MainCommand"),
+        "SupportCommand.yaml": _commands("SupportCommand"),
+        "Start.yaml": _command("Start", "MainCommand", "start", "Greet"),
+        "Refund.yaml": _command("Refund", "MainCommand", "refund", "Refund an order",
+                                "  order_id:\n    type: u64\n  reason:\n    type: string\n"),
+        "Lookup.yaml": _command("Lookup", "MainCommand", "lookup", "Look up",
+                                "  id:\n    type: uuid\n"),
+        "Welcome.yaml": _command("Welcome", "SupportCommand", "start", "Welcome"),
+        "Quiet.yaml": _command("Quiet", "MainCommand", "quiet", ""),
+        "Open.yaml": _command("Open", "MainCommand"),
+        "Ping.yaml": _message("Ping", "LiveMessage", 1),
+        "LiveMessage.yaml": _family("LiveMessage"),
+        "Words.yaml": "name: Words\ntype: object\nproperties:\n  text:\n    type: string\n",
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.models = _Models(cls.MODELS)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.models.close()
+
+    def collect(self, **keys):
+        spec = self.models.attach(_spec({"tgbot": ["main", "support"]}, **keys))
+        return svc.tgbot_operations(spec)
+
+    def test_two_bots_with_their_families(self):
+        ops = self.collect(**{
+            "tgbot/main/Start": {"parameters": [{"application/sss": "Start"}]},
+            "tgbot/main/Refund": {"operationId": "handleRefund"},
+            "tgbot/main/text": {"parameters": [{"application/sss": "Words"}]},
+            "tgbot/support/Welcome": {},
+        })
+        self.assertEqual([(o["bot"], o["kind"], o["command"], o["model"], o["usage"], o["restOfLine"]) for o in ops], [
+            ("main", "command", "start", "Start", "/start", False),
+            ("main", "command", "refund", "Refund", "/refund <order_id> <reason…>", True),
+            ("main", "text", "", "Words", "<text…>", True),
+            ("support", "command", "start", "Welcome", "/start", False),
+        ])
+        self.assertEqual([o["name"] for o in ops], ["handleTgMainStart", "handleRefund", "handleTgMainText",
+                                                     "handleTgSupportWelcome"])
+        self.assertEqual([gen._tgbot_key_to_filename(o) for o in ops],
+                         ["TgMainStart", "TgMainRefund", "TgMainText", "TgSupportWelcome"])
+        self.assertEqual(ops[1]["description"], "Refund an order")
+
+    def test_a_pattern_type_is_one_word(self):
+        op = self.collect(**{"tgbot/main/Lookup": {}})[0]
+        self.assertEqual((op["usage"], op["restOfLine"]), ("/lookup <id>", False))
+
+    def test_untyped_text(self):
+        op = self.collect(**{"tgbot/main/text": {"operationId": "h"}})[0]
+        self.assertEqual((op["kind"], op["model"], op["usage"]), ("text", None, ""))
+
+    def assertRejected(self, keys, message):
+        with self.assertRaisesRegex(ValueError, message):
+            self.collect(**keys)
+
+    def test_rules(self):
+        self.assertRejected({"tgbot/main/Start": {}, "tgbot/main/Welcome": {}},
+                            "Welcome is a SupportCommand, but the 'main' bot takes MainCommand")
+        self.assertRejected({"tgbot/main/Words": {}}, "Words is not a message")
+        self.assertRejected({"tgbot/main/Ping": {}}, "told apart by an integer")
+        self.assertRejected({"tgbot/main/Open": {}}, "leaves command open")
+        self.assertRejected({"tgbot/main/Quiet": {}}, "needs a `description:`")
+        self.assertRejected({"tgbot/main/Start": {"bot": "main"}}, "`bot:` belongs in the key")
+        self.assertRejected({"tgbot/main/Start": {"parameters": [{"application/sss": "Refund"}]}}, "same model")
+        self.assertRejected({"tgbot/main/text": {"parameters": [{"application/sss": "Start"}]}}, "plain text takes a model of no family")
+        self.assertRejected({"tgbot/main/text": {"parameters": [{"application/sss": "Nope"}]}}, "not a model")
+        self.assertRejected({"tgbot/main/start": {}}, "PascalCase")
+        self.assertRejected({"tgbot/command/start": {}}, "are gone")
+        self.assertRejected({"tgbot/message/Words": {}}, "are gone")
+        self.assertRejected({"tgbot/message": {}}, "are gone")
+        self.assertRejected({"tgbot/main": {}}, "`tgbot/<bot>/<Model>`")
+        self.assertRejected({"tgbot/nope/Start": {}}, "not a declared tgbot resource")
+
+    def test_ws_rejects_a_string_family(self):
+        spec = self.models.attach(_spec({"websocket": ["live"]}, **{"ws/live/Start": _handler("Start")}))
+        with self.assertRaisesRegex(ValueError, "told apart by a string"):
+            svc.ws_operations(spec)
+
+
+class TestRmqQueues(unittest.TestCase):
+    """rmq/<connection>/<queue>: a queue and its bindings; rmq/<connection>/<queue>/<Model>: a message it takes."""
+
+    MODELS = {
+        "DemoCommand.yaml": _family("DemoCommand"),
+        "EchoCommand.yaml": _message("EchoCommand", "DemoCommand", 1),
+        "StoreNote.yaml": _message("StoreNote", "DemoCommand", 2),
+        "OpenCommand.yaml": _message("OpenCommand", "DemoCommand"),
+        "DemoEvent.yaml": _commands("DemoEvent").replace("command:", "event:"),
+        "Echoed.yaml": "name: Echoed\ntype: DemoEvent\nproperties:\n  event:\n    const: echoed\n",
+        "Plain.yaml": "name: Plain\ntype: object\nproperties:\n  x:\n    type: bool\n",
+        "Other.yaml": "name: Other\ntype: object\nproperties:\n  y:\n    type: bool\n",
+    }
+    QUEUE = {"bindings": [{"exchange": "demo.events", "routingKey": "demo.commands.#"}]}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.models = _Models(cls.MODELS)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.models.close()
+
+    def spec(self, **keys):
+        return self.models.attach(_spec({"rabbitmq": ["bus", "partners"]}, **keys))
+
+    def collect(self, **keys):
+        return svc.rmq_operations(self.spec(**keys))
+
+    def test_two_queues_two_families(self):
+        keys = {
+            "rmq/bus/demo_commands": self.QUEUE,
+            "rmq/bus/demo_commands/EchoCommand": {"response": {"exchange": "demo.events", "routingKey": "demo.events.echoed",
+                                                                "application/json": "Echoed"}},
+            "rmq/bus/demo_commands/StoreNote": {"operationId": "handleStore"},
+            "rmq/partners/demo_events": {"bindings": [{"exchange": "demo.events", "routingKey": "demo.events.#"},
+                                                      {"exchange": "other", "routingKey": "*.echoed"}]},
+            "rmq/partners/demo_events/Echoed": {},
+        }
+        ops = self.collect(**keys)
+        self.assertEqual([(o["connection"], o["queue"], o["bodyModel"], o["discriminator"]) for o in ops], [
+            ("bus", "demo_commands", "EchoCommand", "1"),
+            ("bus", "demo_commands", "StoreNote", "2"),
+            ("partners", "demo_events", "Echoed", '"echoed"'),
+        ])
+        self.assertEqual([o["name"] for o in ops], ["handleRmqDemoCommandsEchoCommand", "handleStore",
+                                                     "handleRmqDemoEventsEchoed"])
+        self.assertEqual(gen._rmq_key_to_filename(ops[1]), "RmqDemoCommandsStoreNote")
+        echo = gen.generate_rmq_endpoint_header(self.spec(**keys), ops[0])
+        self.assertIn('#define BOXPP_ENDPOINT_handleRmqDemoCommandsEchoCommand_DISCRIMINATOR "1"', echo)
+        self.assertIn('#define BOXPP_ENDPOINT_handleRmqDemoCommandsEchoCommand_RESPONSE_ROUTING_KEY "demo.events.echoed"', echo)
+        echoed = gen.generate_rmq_endpoint_header(self.spec(**keys), ops[2])
+        self.assertIn('#define BOXPP_ENDPOINT_handleRmqDemoEventsEchoed_DISCRIMINATOR "\\"echoed\\""', echoed)
+        self.assertIn("#define BOXPP_ENDPOINT_handleRmqDemoEventsEchoed_RESPONSE_TYPE void", echoed)
+        table = gen._rmq_queue_table(self.spec(**keys))
+        self.assertIn('{ "bus", "demo_commands", "type_id", { { "demo.events", "demo.commands.#" } } },', table)
+        self.assertIn('{ "partners", "demo_events", "event", { { "demo.events", "demo.events.#" }, '
+                      '{ "other", "*.echoed" } } },', table)
+
+    def test_a_one_message_queue_takes_any_model(self):
+        ops = self.collect(**{"rmq/bus/q": self.QUEUE, "rmq/bus/q/Plain": {}})
+        self.assertEqual(ops[0]["discriminator"], "")
+        self.assertIn('{ "bus", "q", "", ', gen._rmq_queue_table(self.spec(**{"rmq/bus/q": self.QUEUE,
+                                                                             "rmq/bus/q/Plain": {}})))
+
+    def assertRejected(self, keys, message):
+        with self.assertRaisesRegex(ValueError, message):
+            self.collect(**keys)
+
+    def test_rules(self):
+        q = {"rmq/bus/q": self.QUEUE}
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {}, "rmq/bus/q/Other": {}}), "so they are one family")
+        self.assertRejected(dict(q, **{"rmq/bus/q/EchoCommand": {}, "rmq/bus/q/Echoed": {}}),
+                            "Echoed is a DemoEvent, but the queue q takes DemoCommand")
+        self.assertRejected(dict(q, **{"rmq/bus/q/EchoCommand": {}, "rmq/bus/q/OpenCommand": {}}), "leaves type_id open")
+        self.assertRejected(q, "takes no messages")
+        self.assertRejected({"rmq/bus/q/Plain": {}}, "there is no queue `rmq/bus/q`")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"connection": "bus"}}), "`connection:` belongs in the key")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"parameters": [{"application/json": "Other"}]}}), "same model")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Nope": {}}), "not a model of the protocol")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"response": {"exchange": "e", "routingKey": "a.*",
+                                                                        "application/json": "Other"}}}), "exact key")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"response": {"exchange": "e"}}}), "needs `exchange:`, `routingKey:`")
+        self.assertRejected({"rmq/bus/q": {}}, "`bindings:`")
+        self.assertRejected({"rmq/bus/q": {"bindings": [{"exchange": "e"}]}}, "a binding is")
+        self.assertRejected({"rmq/bus/q": dict(self.QUEUE, operationId="h")}, "holds its `bindings:` only")
+        self.assertRejected({"rmq/orders_queue@orders/orders.created": {}}, "are gone")
+        self.assertRejected({"rmq/bus/q/x/Plain": {}}, "`rmq/<connection>/<queue>/<Model>`")
+        self.assertRejected({"rmq/nope/q": self.QUEUE}, "not a declared rabbitmq resource")
+
+if __name__ == "__main__":
+    unittest.main()

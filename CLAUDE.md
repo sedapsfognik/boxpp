@@ -7,7 +7,7 @@ C++ models and a service skeleton; the runtime libraries run it.
 | Path | What it is |
 | --- | --- |
 | `core/` | `boxpp::core` (C++17): readers/writers, validators, adapter registry, HTTP client transport. Tests for everything live in `core/tests/` |
-| `tools/` | The generators (Python 3) and their shared modules: `boxpp_types.py` (type registry), `boxpp_models.py` (derived models, families), `boxpp_resources.py` (named resources), `boxpp_db.py` (migrations) |
+| `tools/` | `tools/boxpp <command>`: every generator and the database tool (`db new/snapshot/check`), needing Python 3 and PyYAML. The code is one package, `boxpp_codegen/`: `spec/` reads and checks specs, `emit/` writes the files, `common/` holds naming, output and errors |
 | `cmake/` | `BoxppCodegen.cmake`: `boxpp_generate_protocol()`, `boxpp_generate_sql_tables()` |
 | `service/` | `boxpp::service` (C++20): lifecycle, HTTP (Pistache), WebSocket (Beast), RabbitMQ, Telegram, chron, MySQL/PostgreSQL/Redis; settings specs in `service/settings/`; Terraform modules in `service/infra/` |
 | `spec/types/` | boxpp's own derived types: `uuid`, `base64`, `timestamp`, `ms` |

@@ -2,7 +2,7 @@
 # boxpp core — models, validators, readers/writers, HTTP client transport
 # =============================================================================
 # Built from the repository root (add_subdirectory(core)). The generators live
-# in ../tools and the codegen helper scripts in ../cmake.
+# in ../tools (tools/boxpp).
 # =============================================================================
 
 cmake_minimum_required(VERSION 3.15)
@@ -14,9 +14,11 @@ get_filename_component(BOXPP_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 if(NOT DEFINED BOXPP_TOOLS_DIR)
     set(BOXPP_TOOLS_DIR "${BOXPP_ROOT_DIR}/tools")
 endif()
-if(NOT DEFINED BOXPP_CMAKE_DIR)
-    set(BOXPP_CMAKE_DIR "${BOXPP_ROOT_DIR}/cmake")
-endif()
+# Every generator runs as `${BOXPP_CLI} <command> …` (tools/boxpp); a codegen
+# command depends on it and on the whole package it runs.
+file(GLOB_RECURSE BOXPP_CODEGEN_PACKAGE CONFIGURE_DEPENDS "${BOXPP_TOOLS_DIR}/boxpp_codegen/*.py")
+set(BOXPP_CLI python3 "${BOXPP_TOOLS_DIR}/boxpp")
+set(BOXPP_CODEGEN_DEPENDS "${BOXPP_TOOLS_DIR}/boxpp" ${BOXPP_CODEGEN_PACKAGE})
 
 # =============================================================================
 # Options
@@ -129,7 +131,7 @@ file(GLOB BOXPP_CORE_TYPE_SPECS "${BOXPP_ROOT_DIR}/spec/types/*.yaml")
 set(BOXPP_CORE_TYPES_ROOT "${CMAKE_CURRENT_BINARY_DIR}/boxpp_types_generated")
 set(BOXPP_CORE_TYPES_DIR "${BOXPP_CORE_TYPES_ROOT}/boxpp/types/generated")
 execute_process(
-    COMMAND python3 "${BOXPP_TOOLS_DIR}/type_code_generator.py" --boxpp "${BOXPP_CORE_TYPES_DIR}" --list
+    COMMAND ${BOXPP_CLI} types --boxpp -o "${BOXPP_CORE_TYPES_DIR}" --list
     OUTPUT_VARIABLE BOXPP_CORE_TYPE_HEADERS
     RESULT_VARIABLE _boxpp_types_rc
     OUTPUT_STRIP_TRAILING_WHITESPACE)
@@ -140,10 +142,8 @@ string(REPLACE "\n" ";" BOXPP_CORE_TYPE_HEADERS "${BOXPP_CORE_TYPE_HEADERS}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${BOXPP_CORE_TYPE_SPECS})
 add_custom_command(
     OUTPUT ${BOXPP_CORE_TYPE_HEADERS}
-    COMMAND python3 "${BOXPP_TOOLS_DIR}/type_code_generator.py" --boxpp "${BOXPP_CORE_TYPES_DIR}"
-    DEPENDS ${BOXPP_CORE_TYPE_SPECS}
-            "${BOXPP_TOOLS_DIR}/type_code_generator.py"
-            "${BOXPP_TOOLS_DIR}/boxpp_types.py"
+    COMMAND ${BOXPP_CLI} types --boxpp -o "${BOXPP_CORE_TYPES_DIR}"
+    DEPENDS ${BOXPP_CORE_TYPE_SPECS} ${BOXPP_CODEGEN_DEPENDS}
     COMMENT "[boxpp codegen] boxpp's own types (spec/types)")
 add_custom_target(boxpp_core_types_codegen DEPENDS ${BOXPP_CORE_TYPE_HEADERS})
 add_dependencies(boxpp_core boxpp_core_types_codegen)
@@ -200,7 +200,7 @@ if(BOXPP_BUILD_TESTS)
     file(GLOB BOXPP_TESTS_TYPE_SPECS "${BOXPP_TESTS_TYPES_SPEC_DIR}/*.yaml")
     file(GLOB BOXPP_OWN_TYPE_SPECS "${BOXPP_ROOT_DIR}/spec/types/*.yaml")
     set(BOXPP_TYPE_DEPENDS
-        ${BOXPP_TOOLS_DIR}/boxpp_types.py
+        ${BOXPP_CODEGEN_PACKAGE}
         ${BOXPP_TESTS_TYPE_SPECS}
         ${BOXPP_OWN_TYPE_SPECS})
 
@@ -212,6 +212,7 @@ if(BOXPP_BUILD_TESTS)
     set(BOXPP_TESTS_PROTO_GENERATED_FILES "")
     set(BOXPP_TESTS_GENERATED_VALIDATOR_SOURCES "")
     set(BOXPP_TESTS_GENERATED_PROTO_SOURCES "")
+    set(BOXPP_TESTS_PROTO_FILES "")
     foreach(YAML_FILE ${BOXPP_TESTS_MODEL_YAMLS})
         get_filename_component(MODEL_NAME ${YAML_FILE} NAME_WE)
         list(APPEND BOXPP_TESTS_MODEL_GENERATED_FILES
@@ -226,6 +227,7 @@ if(BOXPP_BUILD_TESTS)
             ${BOXPP_TESTS_MODELS_GENERATED_DIR}/${MODEL_NAME}Validator.cpp)
         list(APPEND BOXPP_TESTS_GENERATED_PROTO_SOURCES
             ${BOXPP_TESTS_PROTO_GENERATED_DIR}/${MODEL_NAME}.pb.cc)
+        list(APPEND BOXPP_TESTS_PROTO_FILES ${BOXPP_TESTS_PROTO_GENERATED_DIR}/${MODEL_NAME}.proto)
     endforeach()
 
     # ---------------------------------------------------------------------------
@@ -240,9 +242,8 @@ if(BOXPP_BUILD_TESTS)
         add_custom_command(
             OUTPUT ${BOXPP_TESTS_ENUM_GENERATED_DIR}/${ENUM_NAME}.hpp
             COMMAND ${CMAKE_COMMAND} -E make_directory ${BOXPP_TESTS_ENUM_GENERATED_DIR}
-            COMMAND python3 ${BOXPP_TOOLS_DIR}/enum_code_generator.py
-                    ${ENUM_SPEC} ${BOXPP_TESTS_ENUM_GENERATED_DIR}
-            DEPENDS ${BOXPP_TOOLS_DIR}/enum_code_generator.py ${ENUM_SPEC}
+            COMMAND ${BOXPP_CLI} enums ${ENUM_SPEC} -o ${BOXPP_TESTS_ENUM_GENERATED_DIR}
+            DEPENDS ${BOXPP_CODEGEN_DEPENDS} ${ENUM_SPEC}
             COMMENT "[boxpp] Generating test enum: ${ENUM_NAME}")
     endforeach()
     add_custom_target(boxpp_core_tests_enum_codegen ALL DEPENDS ${BOXPP_TESTS_ENUM_GENERATED_FILES})
@@ -253,46 +254,35 @@ if(BOXPP_BUILD_TESTS)
     add_custom_command(
         OUTPUT ${BOXPP_TESTS_TYPES_GENERATED_DIR}/.stamp
         COMMAND ${CMAKE_COMMAND} -E make_directory ${BOXPP_TESTS_TYPES_GENERATED_DIR}
-        COMMAND python3 ${BOXPP_TOOLS_DIR}/type_code_generator.py
-                ${BOXPP_TESTS_TYPES_SPEC_DIR}
-                ${BOXPP_TESTS_TYPES_GENERATED_DIR}
-                --stamp=${BOXPP_TESTS_TYPES_GENERATED_DIR}/.stamp
-        DEPENDS ${BOXPP_TOOLS_DIR}/type_code_generator.py ${BOXPP_TYPE_DEPENDS}
+        COMMAND ${BOXPP_CLI} types ${BOXPP_TESTS_TYPES_SPEC_DIR} -o ${BOXPP_TESTS_TYPES_GENERATED_DIR}
+                --stamp ${BOXPP_TESTS_TYPES_GENERATED_DIR}/.stamp
+        DEPENDS ${BOXPP_CODEGEN_DEPENDS} ${BOXPP_TYPE_DEPENDS}
         COMMENT "[boxpp] Generating test strong types")
     add_custom_target(boxpp_core_tests_types_codegen ALL DEPENDS ${BOXPP_TESTS_TYPES_GENERATED_DIR}/.stamp)
 
     # ---------------------------------------------------------------------------
-    # Model validator codegen (batch).
+    # Model validator codegen (one command for every fixture).
     # ---------------------------------------------------------------------------
     add_custom_command(
         OUTPUT ${BOXPP_TESTS_MODEL_GENERATED_FILES}
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${BOXPP_TESTS_MODELS_GENERATED_DIR}
-        COMMAND ${CMAKE_COMMAND}
-                -DSCRIPT=${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
-                -DSPEC_DIR=${BOXPP_TESTS_MODELS_SPEC_DIR}
-                -DOUTPUT_DIR=${BOXPP_TESTS_MODELS_GENERATED_DIR}
-                -P ${BOXPP_CMAKE_DIR}/GenerateValidators.cmake
-        DEPENDS ${BOXPP_TOOLS_DIR}/model_validator_code_generator.py
-                ${BOXPP_TOOLS_DIR}/boxpp_models.py
+        COMMAND ${BOXPP_CLI} models ${BOXPP_TESTS_MODEL_YAMLS} -o ${BOXPP_TESTS_MODELS_GENERATED_DIR}
+        DEPENDS ${BOXPP_CODEGEN_DEPENDS}
                 ${BOXPP_TESTS_MODEL_YAMLS}
+                ${BOXPP_TESTS_ENUM_SPECS}
                 ${BOXPP_TYPE_DEPENDS}
         COMMENT "[boxpp] Generating test model validators")
     add_custom_target(boxpp_core_tests_models_codegen ALL DEPENDS ${BOXPP_TESTS_MODEL_GENERATED_FILES})
 
     # ---------------------------------------------------------------------------
-    # Protobuf codegen (batch).
+    # Protobuf codegen: every fixture's .proto, then protoc on all of them.
     # ---------------------------------------------------------------------------
     add_custom_command(
         OUTPUT ${BOXPP_TESTS_PROTO_GENERATED_FILES}
-        COMMAND ${CMAKE_COMMAND} -E make_directory ${BOXPP_TESTS_PROTO_GENERATED_DIR}
-        COMMAND ${CMAKE_COMMAND}
-                -DSCRIPT=${BOXPP_TOOLS_DIR}/proto_code_generator.py
-                -DSPEC_DIR=${BOXPP_TESTS_MODELS_SPEC_DIR}
-                -DOUTPUT_DIR=${BOXPP_TESTS_PROTO_GENERATED_DIR}
-                -DPROTOC=${Protobuf_PROTOC_EXECUTABLE}
-                -P ${BOXPP_CMAKE_DIR}/GenerateProtos.cmake
-        DEPENDS ${BOXPP_TOOLS_DIR}/proto_code_generator.py
-                ${BOXPP_TOOLS_DIR}/boxpp_models.py
+        COMMAND ${BOXPP_CLI} proto ${BOXPP_TESTS_MODEL_YAMLS} -o ${BOXPP_TESTS_PROTO_GENERATED_DIR}
+                --package boxpp.testproto --syntax proto2
+        COMMAND ${Protobuf_PROTOC_EXECUTABLE} --cpp_out=${BOXPP_TESTS_PROTO_GENERATED_DIR}
+                -I${BOXPP_TESTS_PROTO_GENERATED_DIR} ${BOXPP_TESTS_PROTO_FILES}
+        DEPENDS ${BOXPP_CODEGEN_DEPENDS}
                 ${BOXPP_TYPE_DEPENDS}
                 ${BOXPP_TESTS_MODEL_YAMLS}
         COMMENT "[boxpp] Generating test protobuf files")

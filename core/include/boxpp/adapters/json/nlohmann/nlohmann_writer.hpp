@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <boxpp/adapters/adapter_registry.hpp>
 #include <boxpp/adapters/data_writer.hpp>
 #include <nlohmann/json.hpp>
 
@@ -41,6 +42,32 @@ public:
 private:
   nlohmann::json& json_;
 };
+
+/// Registers the nlohmann JSON writer for application/json, once, unless the
+/// static registrar in nlohmann_writer.cpp already did. That registrar is
+/// dropped when a program links boxpp::core statically without referencing the
+/// file (a generated client used without the service), so code that writes JSON
+/// through the registry calls this first.
+inline void ensureNlohmannJsonWriterRegistered()
+{
+  static const bool done = []()
+  {
+    try
+    {
+      AdapterRegistry::instance().registerJsonWriter<nlohmann::json>("application/json",
+                                                                     [](nlohmann::json& json)
+                                                                     {
+                                                                       return std::make_unique<NlohmannJsonWriter>(json);
+                                                                     });
+    }
+    catch (...)
+    {
+      // Already registered (the static registrar ran): the duplicate throws by design.
+    }
+    return true;
+  }();
+  (void)done;
+}
 
 template<typename Model>
 struct ModelWriterBinding<Model, NlohmannJsonWriter>

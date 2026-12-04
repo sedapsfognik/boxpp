@@ -39,17 +39,20 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 - **HTTP:** no message families (method and path already tell endpoints apart),
   and no `/public` or `/private` path prefixes (each server has its own port).
   Models are written only as media-type keys (see HTTP below).
+- **A GET or DELETE has no body.** HTTP gives a GET body no meaning: browsers
+  can't send one and proxies drop it. Their input is the path and a `query:`
+  model; a read that needs a structured body is a POST.
 
 ## Spec kinds (root `type:`)
 
 | `type:` | Is | Read by |
 | --- | --- | --- |
-| `object` | a model with `properties:` | `model_validator_code_generator.py` and the other model generators |
-| another model's name | a derived model, flattened before generation | `boxpp_models.py` |
-| a primitive or a type name, no `properties:` (in `spec/types/`) | a derived type | `boxpp_types.py`, `type_code_generator.py` |
-| `string_enum` / `integer_enum` | an enum | `enum_code_generator.py` (its docstring has the grammar) |
-| `external` | legacy spelling of a derived type with a C++ representation | `external_type_code_generator.py` |
-| `service` | a service | `service_code_generator.py` and the client and header generators |
+| `object` | a model with `properties:` | `boxpp_codegen/spec/models.py`, then `emit/models.py` and the other model emitters |
+| another model's name | a derived model, flattened before generation | `boxpp_codegen/spec/models.py` |
+| a primitive or a type name, no `properties:` (in `spec/types/`) | a derived type | `boxpp_codegen/spec/types.py`, `emit/types.py` |
+| `string_enum` / `integer_enum` | an enum | `boxpp_codegen/spec/enums.py` (its docstring has the grammar) |
+| `external` | legacy spelling of a derived type with a C++ representation | `boxpp_codegen/spec/external.py` |
+| `service` | a service | `boxpp_codegen/spec/service.py`, read by the service, header and client emitters |
 
 ## Models
 
@@ -82,7 +85,7 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   - **representation**: `cpp.type`, `cpp.from`, `cpp.to`, `cpp.include` map it
     to an existing C++ type (`std::chrono::…`). It must derive from a primitive.
 
-## Derived models and families (`boxpp_models.py`)
+## Derived models and families (`boxpp_codegen/spec/models.py`)
 
 - `type: <ParentModel>` inherits every field. Parent fields come first, then the
   child's own. The spec may omit `properties:`.
@@ -94,7 +97,7 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   writing always writes it. A child can't change an inherited const.
 - `unique: override` on a field the model declares itself (integer or string,
   without `const:`) makes the model a **family base**. Each member sets that field
-  with `const:`. A child can't re-declare `unique`. `service_code_generator.message_types()`
+  with `const:`. A child can't re-declare `unique`. `spec/service.py` `message_types()`
   checks membership and per-family uniqueness.
 
 ## A consumer's protocol
@@ -141,6 +144,8 @@ resources:            # every kind is a list of names; each name needs a setting
     which must be fields of this model
   - `- header: <Header-Name>`: required (`required: false` relaxes it)
   - `- multipart/form-data: <Model>`
+
+  GET and DELETE take no body (no `application/…` or `multipart/form-data` parameter).
 - `responses:` has `"200": {application/json: <Model>}` (or
   `application/x-protobuf:`). Other codes may have only a `description:`.
 - `authorization: {type: jwt | api_key}`. Leave it out for a public endpoint.
@@ -150,6 +155,7 @@ resources:            # every kind is a list of names; each name needs a setting
   - `consumes:` / `produces:`
   - `paths:` and `operations:` blocks
   - the old `http/<method>/<path>` key
+  - a body on a GET or DELETE
 
 ### WebSocket: `ws/<server>/<Model>`
 

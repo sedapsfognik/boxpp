@@ -64,8 +64,10 @@ Lessons from past reviews; add new ones here.
 
 - The README and the old docs have drifted from the code before. Trust code, and
   flag the doc.
-- The model generator's hand-written YAML parser is deliberate; don't "unify" it
-  with PyYAML.
+- The tools are one package behind one command (`tools/boxpp`): specs are read
+  in `spec/` with PyYAML, files written in `emit/` with `write_file` and the
+  banner. A change that adds another parser, type map, entry script or way of
+  writing files goes the wrong way.
 - The JSON adapter is chosen at compile time on purpose, and the Docker build
   covers only nlohmann.
 - JWT checks only the signature and `exp`. Widening it is a security decision.

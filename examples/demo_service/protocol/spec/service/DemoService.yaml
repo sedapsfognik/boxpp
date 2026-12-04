@@ -34,7 +34,7 @@ http/public/get/health:
     "200":
       application/json: HealthResponse
 
-http/admin/get/echo:
+http/admin/post/echo:
   summary: "Echo a text back (API-key protected)"
   description: >
     Demonstrates an authorized HTTP endpoint with a JSON body and a required

@@ -42,7 +42,10 @@ not public.
   runtime. A change that touches adapters must build and pass with both.
 - Adapters self-register in their `.cpp` during static init. The tests link the
   library with `--whole-archive` / `-force_load` so those objects survive. If a
-  test can't find a reader, suspect the linking before the registry.
+  test can't find a reader, suspect the linking before the registry. A program
+  linked normally can lose them: code that writes JSON through the registry
+  calls `boxpp::ensureNlohmannJsonWriterRegistered()` first (the service's
+  routes and the generated C++ client do).
 - A new adapter needs:
   - a header under `core/include/boxpp/adapters/…`
   - its `.cpp` with the registration under `core/src/adapters/…`
