@@ -91,11 +91,11 @@ hand. BOXPP generates all of the latter from a single YAML specification.
 | Path | What it is |
 | --- | --- |
 | `core/` | `boxpp::core` — models, validators, readers/writers, adapter registry, HTTP client transport (headers under `core/include/boxpp/`, umbrella `<boxpp/boxpp.hpp>`) |
-| `service/` | `boxpp::service` — the service runtime: lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, optional Redis, MySQL, PostgreSQL, Telegram bot, chron scheduler, routing macros and auth (headers included as `<boxpp/service/…>`; runtime settings specs in `service/settings/`) |
+| `service/` | `boxpp::service` — the service runtime: lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, Redis, MySQL, PostgreSQL, Telegram bot, chron scheduler, routing macros and auth (headers included as `<boxpp/service/…>`; runtime settings specs in `service/settings/`) |
 | `tools/` | Python YAML → code generators |
 | `cmake/` | `BoxppCodegen.cmake` (`boxpp_generate_protocol()`), `GenerateValidators.cmake`, `GenerateProtos.cmake` |
 | `examples/demo_service/` | Reference service with one endpoint per transport |
-| `docs/` | Project guidelines for `core` (`docs/core/`) and the service runtime (`docs/service/`) |
+| `CLAUDE.md`, `.claude/` | Agent instructions: project rules, path-scoped rules per area (`.claude/rules/`), procedures (`.claude/skills/`) |
 
 ## Building
 

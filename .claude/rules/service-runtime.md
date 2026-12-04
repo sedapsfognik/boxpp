@@ -1,0 +1,121 @@
+---
+paths:
+  - "service/**"
+  - "examples/**/src/**"
+  - "examples/**/main.cpp"
+---
+
+# Service runtime (`boxpp::service`, C++20)
+
+The runtime underlies every service. Before you change a public symbol, a
+macro or the settings contract, say which services break, and prefer backward-compatible changes.
+Trust `service/src/BaseService.cpp` over any prose.
+
+## Shape
+
+- The generated service class (`<Name> : public boxpp::BaseService`) declares one
+  handler per endpoint key, the `setup*Routes()` functions and a typed accessor
+  per declared resource. The consumer writes the handler bodies plus `onInit()` /
+  `onShutdown()` (`src/Lifecycle.cpp`).
+- `main()` reads the settings JSON with `SettingsValidator::create<NlohmannJsonReader>`,
+  constructs the service and calls `start()` (`examples/demo_service/main.cpp`).
+- `BaseService` owns every resource: the HTTP servers (`HttpServiceBase`, one per
+  `resources.http` name), MySQL, PostgreSQL, Redis, RabbitMQ, the WebSocket
+  servers, the Telegram bots and the chron scheduler.
+
+## Resources (`Resources.hpp`)
+
+- Spec `resources:` ↔ settings: one list per kind, entries with `name`.
+  `start()` refuses to start, logging every problem, when:
+  - a declared name has no settings entry
+  - a settings entry isn't declared
+  - two entries share a name
+- In handlers use the generated accessors: `notesPostgres()`, `cacheRedis()`,
+  `adminHttp()`, `busRmq()`, `publicWs()`, `mainTgBot()`. Inside a Telegram
+  handler, `bot()` is the receiving bot.
+- `getPostgres("notes")` and the other string lookups exist for the runtime itself.
+  An unknown name throws `std::logic_error`.
+- Each endpoint uses its own resource's settings: an HTTP server's API key, JWT key
+  and log flags; the WS and Telegram log flags.
+
+## `start()` and `stop()` (in `BaseService.cpp`)
+
+`start()` runs these steps in order:
+
+1. Lifecycle (crash handler, signals).
+2. The settings ↔ declared-resources check.
+3. Logs the settings, without secrets.
+4. Connects MySQL, then PostgreSQL, then Redis.
+5. RabbitMQ: connect, `setupRmqRoutes()`, start each loop.
+6. WebSocket: create, `setupWsRoutes()`, start.
+7. Telegram: create, `setupTgBotRoutes()`, start (a failed `getMe` fails).
+8. Chron: `setupChronRoutes()`, start.
+9. HTTP: create, `setupHttpRoutes()`, then `init` and `start` each server
+   (`serveThreaded`, non-blocking).
+10. **`onInit()` last**, when every resource is up.
+11. Waits for a signal, then calls `stop()`.
+
+Any failure returns `false`. Never add a path that logs an error and carries on.
+
+`stop()` is idempotent and calls **`onShutdown()` first**, while everything is
+alive. It then stops the bots, RMQ, WS, HTTP and chron, disconnects
+Redis/MySQL/PostgreSQL, and cleans up the lifecycle. Each resource joins its own
+threads in its destructor, so a half-done `start()` needs no cleanup.
+
+## Handlers
+
+| Transport | Handler macro (in `src/<Endpoint>.cpp`, between `// clang-format off/on`) | Returns |
+| --- | --- | --- |
+| HTTP | `BOXPP_HTTP(Service[, Model, kind]…)`, kinds `body`, `headers`, `query` (query string + path parameters), `multipart`, `pathParams` | `boxpp::HttpResult<T>` |
+| WebSocket | `BOXPP_WS(Service, Model, body)` | `boxpp::WsResult<T>` (`makeError(msg, code)`) |
+| RabbitMQ | `BOXPP_RMQ(Service, Model, body)` | `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:`. An error nacks without requeue |
+| Telegram | `BOXPP_TG_MESSAGE(Service, Model, msg)`, or `BOXPP_TG_MESSAGE(Service)` | nothing; reply with `bot().sendMessage(msg.chatId, …)` |
+| Chron | `BOXPP_CHRON(Service)` | `boxpp::ChronResult::ok()` / `::error(reason)` |
+
+Method, path, type ids, commands and queues all come from the generated endpoint
+header. Never repeat them in the `.cpp`. Everything else in the `*Routes.hpp`
+headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
+`BOXPP_BIND_REGISTERED_*`…) is internal; endpoint files never call it.
+
+## HTTP invariants (`HttpRoutes.hpp`, `HttpResult.hpp`)
+
+- Each request runs **auth → validate → time → handle → send**. Keep that order:
+  reordering it can bypass auth or drop the timing.
+- Validation failures answer 400 and auth failures 401, each with a descriptive
+  body. A handler's error result keeps its own code.
+- Every JSON response gets `debug_data` (`handler_fn_ms`, `thread_id`). Consumers
+  may rely on it.
+- `HttpResult` has no default constructor and can't be copied or moved. A handler
+  builds one and returns it. The route helpers are reached by `reinterpret_cast`
+  from the service, so they must stay empty: never add data members.
+- Requests are capped at 1 MiB (`maxRequestSize`). Changing that is a runtime
+  decision, not a per-service tweak.
+- JWT (`JwtAuthorization.hpp`) checks only the HMAC-SHA512 signature and `exp`.
+  Adding `iss`/`aud`/`alg` checks is a security change; don't do it in passing.
+  The API key is compared with `X-API-Key`.
+
+## Settings contract (`service/settings/*.yaml`)
+
+- `Settings.yaml` holds `base` plus one `optional<array<…>>` per resource kind.
+  The generated headers exist only in the build tree
+  (`boxpp_service_settings_codegen`).
+- Adding an optional field is compatible. Adding a required field, or renaming,
+  removing or retyping one, breaks every service's settings JSON
+  (`examples/demo_service/config/`, the demo's Terraform). Call it out and update them.
+- `boxpp_service_settings` must not depend on `boxpp_service`, or you get a link
+  cycle.
+
+## Threads, logging, failure
+
+- `ServiceLifecycle` is a process singleton for signal routing; never construct
+  a second one.
+- A leaked `MysqlConnectionGuard` / `PostgresConnectionGuard` exhausts the pool, and
+  `acquireConnection()` then blocks every other request. Let guards go out of scope.
+- `RmqClient`, `WsServer`, `TgBotClient` and `ChronScheduler` each run their own
+  threads.
+- Log through `spdlog::info/warn/error`: `Logger` registers as the default. No
+  other logging framework, and no ad-hoc loggers.
+- **Never log secrets or full bodies.** Bodies in log lines go through
+  `boxpp_body_preview` (`LogPreview.hpp`).
+- There are no metrics, tracing, retries, DLQ or circuit breakers in the runtime.
+  Don't claim them.
