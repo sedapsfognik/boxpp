@@ -1682,7 +1682,8 @@ Without `response:` the handler returns `boxpp::RmqAck::ok()` or
 #### Chron (scheduled jobs)
 
 Runs on the scheduler thread; a job never overlaps itself, and start/end/timing are
-logged automatically.
+logged automatically. The scheduler starts after `onInit()`, so a job (`runOnStart` too)
+can use whatever `onInit()` set up.
 
 ```yaml
 chron/demo_heartbeat:

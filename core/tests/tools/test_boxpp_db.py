@@ -60,6 +60,17 @@ class TestNormalize(unittest.TestCase):
         self.assertEqual(normalize(ddl, "mysql"), ddl)
         self.assertEqual(table_names(ddl), ["a"])
 
+    def test_postgres_check_constraints_are_dropped(self):
+        ddl = ("CREATE TABLE public.account (\n"
+               "    id bigint NOT NULL,\n"
+               "    status character varying(8) DEFAULT 'open'::character varying NOT NULL,\n"
+               "    CONSTRAINT account_status_check CHECK (((status)::text = ANY ((ARRAY['open'::character varying])::text[])))\n"
+               ");\n")
+        out = normalize(ddl, "postgres")
+        self.assertNotIn("CHECK", out)
+        self.assertIn("    status character varying(8) NOT NULL DEFAULT 'open'::character varying\n);", out)
+        self.assertEqual(table_names(out), ["account"])
+
 
 class TestCleanDump(unittest.TestCase):
     def test_run_specific_lines_are_dropped(self):

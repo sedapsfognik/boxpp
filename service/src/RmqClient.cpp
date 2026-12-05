@@ -62,8 +62,11 @@ bool RmqClient::connect()
     AMQP::Address addr(address.str());
     connection_ = std::make_unique<AMQP::TcpConnection>(handler_.get(), addr);
 
-    // Create channel
+    // Create channel. The broker closes it on a channel-level error (a publish to
+    // an exchange that doesn't exist, …); consumers on it stop. Never silently.
     channel_ = std::make_unique<AMQP::TcpChannel>(connection_.get());
+    channel_->onError([name = settings_->name()](const char* message)
+                      { spdlog::error("[rmq] '{}': channel closed by the broker: {}", name, message); });
 
     spdlog::info("Connecting to RabbitMQ at {}:{}", settings_->host(), settings_->port());
     connected_ = true;

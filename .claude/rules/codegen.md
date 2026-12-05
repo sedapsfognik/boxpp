@@ -57,7 +57,11 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   `db/<resource>/schema.sql`.
 - Every command is `COMMAND ${BOXPP_CLI} <command> …` and depends on
   `${BOXPP_CODEGEN_DEPENDS}` (`tools/boxpp` plus every `.py` of the package, globbed),
-  so a new module needs no `DEPENDS` edit. The service codegen also depends on
+  so a new module needs no `DEPENDS` edit. Both are cache variables, so a project that
+  adds boxpp with `add_subdirectory()` (a parent scope, like `examples/ledger_service`)
+  sees them when it calls the functions.
+- The target names of `boxpp_generate_protocol()` are global: one protocol per CMake
+  tree (`examples/ledger_service` builds standalone for that reason). The service codegen also depends on
   every model spec, and a derived model's codegen on every model spec
   (`_boxpp_model_extra_depends`). `core/CMakeLists.txt` defines the same two
   variables for a standalone core build.

@@ -43,9 +43,12 @@ set(BOXPP_CODEGEN_TOOLS_DIR "${BOXPP_CODEGEN_TOOLS_DIR}" CACHE INTERNAL "boxpp g
 # Every generator runs as `${BOXPP_CLI} <command> …` (tools/boxpp), and every
 # codegen command depends on the command and the whole package it runs, so a
 # change to any of it regenerates everything.
-file(GLOB_RECURSE BOXPP_CODEGEN_PACKAGE CONFIGURE_DEPENDS "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp_codegen/*.py")
-set(BOXPP_CLI python3 "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp")
-set(BOXPP_CODEGEN_DEPENDS "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp" ${BOXPP_CODEGEN_PACKAGE})
+# Cache variables, so a project that adds boxpp with add_subdirectory() (a parent
+# scope) sees them too when it calls boxpp_generate_protocol().
+file(GLOB_RECURSE _boxpp_codegen_package CONFIGURE_DEPENDS "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp_codegen/*.py")
+set(BOXPP_CODEGEN_PACKAGE "${_boxpp_codegen_package}" CACHE INTERNAL "every .py of tools/boxpp_codegen")
+set(BOXPP_CLI python3 "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp" CACHE INTERNAL "the generator command")
+set(BOXPP_CODEGEN_DEPENDS "${BOXPP_CODEGEN_TOOLS_DIR}/boxpp;${_boxpp_codegen_package}" CACHE INTERNAL "what every codegen command depends on")
 
 # Extra dependencies of a model spec: a derived model (root `type:` naming its
 # parent model, see tools/boxpp_codegen/spec/models.py) is regenerated when any model spec

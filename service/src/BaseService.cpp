@@ -262,9 +262,10 @@ bool BaseService::start()
     }
   }
 
-  // --- Chron scheduler: always available; register jobs and start. ---
+  // --- Chron scheduler: always available; register the jobs now, start it
+  // after onInit() (below), so a job — `runOnStart` included — sees what
+  // onInit() prepared. ---
   setupChronRoutes();
-  chronScheduler_.start();
 
   // --- HTTP: create every server, register routes, bind and serve on
   // background worker threads (non-blocking). ---
@@ -292,6 +293,8 @@ bool BaseService::start()
     spdlog::error("Service initialization failed");
     return false;
   }
+
+  chronScheduler_.start();
 
   spdlog::info("Service '{}' started successfully", serviceName_);
 

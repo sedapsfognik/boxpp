@@ -129,6 +129,8 @@ inline void boxpp_rmq_finish(Service*                         self,
     std::string                queue;                                                                  \
     std::string                discriminator; /* the family field's value as JSON; "" for one message */ \
     std::string                label;         /* queue/Model, for the logs */                          \
+    std::string                responseConnection; /* "" without a response */                         \
+    std::string                responseExchange;   /* declared at setup, like a binding's */           \
     ServiceType##_RmqHandlerFn handler;                                                                \
   };                                                                                                   \
   inline std::vector<ServiceType##_RmqRouteDef>& RegistryName()                                       \
@@ -171,7 +173,13 @@ inline void boxpp_rmq_finish(Service*                         self,
     std::map<std::string, ServiceType##_RmqRouteDef> boxppRmqHandlers_;                                           \
     for (const auto& boxppRmqRoute_ : ServiceType##RmqRoutes())                                                   \
       if (boxppRmqRoute_.connection == boxppRmqQueue_.connection && boxppRmqRoute_.queue == boxppRmqQueue_.queue) \
+      {                                                                                                           \
         boxppRmqHandlers_[boxppRmqRoute_.discriminator] = boxppRmqRoute_;                                         \
+        /* A response's exchange must exist before the first publish: publishing to a missing */                  \
+        /* exchange closes the channel, and the queue's consumer with it. */                                     \
+        if (!boxppRmqRoute_.responseExchange.empty())                                                             \
+          getRmq(boxppRmqRoute_.responseConnection).declareExchange(boxppRmqRoute_.responseExchange, "topic");   \
+      }                                                                                                           \
     if (boxppRmqHandlers_.empty())                                                                                \
       spdlog::error("[rmq] queue {} has no handler — every message will be nacked", boxppRmqQueue_.queue);        \
     boxppRmqClient_.consume(                                                                                      \
@@ -225,6 +233,7 @@ inline void boxpp_rmq_finish(Service*                         self,
     {                                                                                                                     \
       boxpp_rmq_route_ctx::currentRegistry().push_back(                                                                   \
         { BOXPP_RMQ_CURRENT_CONNECTION, BOXPP_RMQ_CURRENT_QUEUE, BOXPP_RMQ_CURRENT_DISCRIMINATOR, BOXPP_RMQ_CURRENT_LABEL, \
+          BOXPP_RMQ_CURRENT_RESPONSE_CONNECTION, BOXPP_RMQ_CURRENT_RESPONSE_EXCHANGE,                                      \
           [](boxpp_rmq_route_ctx::CurrentService* self, const std::string& message, uint64_t deliveryTag)                 \
           {                                                                                                               \
             auto [BOXPP_PASS_##type1, boxppBodyErr_] = boxpp_rmq_parse_body<model1, model1##Validator>(message);          \

@@ -49,11 +49,13 @@ Trust `service/src/BaseService.cpp` over any prose.
 5. RabbitMQ: connect, `setupRmqRoutes()`, start each loop.
 6. WebSocket: create, `setupWsRoutes()`, start.
 7. Telegram: create, `setupTgBotRoutes()`, start (a failed `getMe` fails).
-8. Chron: `setupChronRoutes()`, start.
+8. Chron: `setupChronRoutes()` (the jobs are registered, not started).
 9. HTTP: create, `setupHttpRoutes()`, then `init` and `start` each server
    (`serveThreaded`, non-blocking).
 10. **`onInit()` last**, when every resource is up.
-11. Waits for a signal, then calls `stop()`.
+11. The chron scheduler starts, so a job (`runOnStart` included) sees what
+    `onInit()` prepared.
+12. Waits for a signal, then calls `stop()`.
 
 Any failure returns `false`. Never add a path that logs an error and carries on.
 

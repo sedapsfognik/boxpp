@@ -23,6 +23,7 @@ depends on. An image therefore only exists when the tests are green.
 | Redis adapters | `core/tests/adapters/redis/`, need Redis at `localhost:6379` |
 | Validators | `core/tests/validators/{field,object,integration}` |
 | Generated clients | `examples/demo_service/tests/ClientTest.cpp`: the demo's generated C++ client against a recording transport (`demo_service_client_test`, run in the tester stage) |
+| The ledger | `examples/ledger_service/ledger/tests/` (`ledger_tests`): unit, template, property, a differential test (PostgreSQL vs the in-memory oracle) and concurrency tests, in the ledger image's tester stage (`examples/ledger_service/docker/Dockerfile.builder`), next to `boxpp_core_tests` |
 | Service runtime pieces | `core/tests/service/`: `test_ws_envelope`, `test_tg_text`, `test_rmq_dispatch`, `test_resources`, `test_log_preview`. Test pure logic here, not live servers |
 
 `service/tests/E2E_TEST_PLAN.md` is a wish list. It describes no existing tests.
@@ -37,6 +38,7 @@ depends on. An image therefore only exists when the tests are green.
 | SQL adapter | Both databases' integration tests (they run in Docker) |
 | Runtime macro or lifecycle | Docker build: macros only expand inside a service's endpoint files. Then a live check of the affected transport |
 | Settings YAML | Docker build, plus the demo's settings and Terraform still start the service |
+| `cmake/BoxppCodegen.cmake` | Both Docker builds: the demo's (boxpp as the top-level project) and the ledger's (boxpp added with `add_subdirectory()` by the service) |
 | Dockerfile | Keep the colour flags (`-fdiagnostics-color=always`, `CMAKE_COLOR_DIAGNOSTICS=ON`, `CLICOLOR_FORCE=1`, `--gtest_color=yes`). Never skip or detach the tester stage |
 
 Report what ran, with counts (for example "181 Python, 566 C++ tests"), and say
