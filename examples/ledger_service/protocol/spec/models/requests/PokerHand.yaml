@@ -1,0 +1,21 @@
+name: PokerHand
+type: object
+description: >
+  One finished hand as the game server reports it: every player's net (after rake) and the rake they paid. One journal entry; nets and rake must sum to zero.
+properties:
+  table:
+    type: RefId
+    description: The table (the game session the chips sit on)
+  hand:
+    type: RefId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  players:
+    type: array<HandPlayer>
+    description: Everyone with a result or a rake in the hand
+  reason:
+    type: UpdateBalanceReason
+    description: "WinLoss or ShowdownWinLoss (the hand's; a finalization is a player's left_table)"

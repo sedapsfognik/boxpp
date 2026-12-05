@@ -176,7 +176,9 @@ TEST(Engine, PlannerRejectionsAndMisuse)
   {
     return Plan{};
   };
-  EXPECT_EQ(m.ledger.post(s).result, PostResult::Invalid) << "nothing to post";
+  const auto none = m.ledger.post(s);
+  EXPECT_EQ(none.result, PostResult::NothingToPost) << "a planner that moves nothing is not an error";
+  EXPECT_EQ(none.entryId, 0u);
   EXPECT_EQ(m.available(1), 40);
 }
 
@@ -230,7 +232,7 @@ TEST(Engine, RetriesDeadlocksThenGivesUp)
   m.storage->injectRetryableFailures(2);
   EXPECT_EQ(m.ledger.post(p2p(1, 2, 1)).result, PostResult::Posted);
   m.storage->injectRetryableFailures(10);
-  EXPECT_THROW(m.ledger.post(p2p(1, 2, 1)), RetryableError);
+  EXPECT_EQ(m.ledger.post(p2p(1, 2, 1)).result, PostResult::Unavailable); // no throw: nothing posted
   EXPECT_EQ(m.available(2), 1);
 }
 

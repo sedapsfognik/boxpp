@@ -4,7 +4,9 @@ A double-entry ledger as a boxpp service: HTTP `public` (reads) and `admin` (pos
 `payments` (payment events in, `EntryPosted` out), `chron/reconcile`, PostgreSQL `ledger`. The spec
 is `protocol/spec/service/LedgerService.yaml`; handlers are `src/<EndpointHeaderName>.cpp`;
 `src/Ledger.cpp` wires the engine. The engine is the library in `ledger/` (its own README).
-`README.md` is the tour, `HANDOVER.md` the decisions and open questions.
+`README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the
+map from every platform balance operation (`UpdateBalanceReason`) to its endpoint — keep it in
+step when an endpoint or template changes.
 
 ## Building
 
@@ -37,6 +39,10 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 
 ## Rules
 
+- **Everything on the wire is a number or an enum** (`protocol/spec/enums`): currencies are ISO 4217
+  numeric codes, reasons and providers the platform's enums, account types and templates the chart's
+  (`AccountType.yaml`, `JournalTemplate.yaml` are generated: `ledger_protocol_enums`). Strings only
+  for ids and free text.
 - **Money is integer minor units.** Never a float, never a negative transfer amount (the direction
   is from → to).
 - **Postings go through templates** (`ledger/src/templates/`), never ad-hoc `JournalEntrySpec`s in a

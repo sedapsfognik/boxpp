@@ -1,0 +1,23 @@
+name: TournamentRefund
+type: object
+description: >
+  A restore or a logic error: the player's buy-in and fee come back and their chips are burned.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  tournament:
+    type: RefId
+  session:
+    type: RefId
+    description: The game session (table) the player's tournament chips sit on
+  buy_in:
+    type: MoneyOrZero
+  fee:
+    type: MoneyOrZero
+  idempotency_key:
+    type: IdempotencyKey
+  reason:
+    type: UpdateBalanceReason
+    description: "TournamentLogicErrorRestore or MaintenanceRestore"

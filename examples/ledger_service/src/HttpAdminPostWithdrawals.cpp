@@ -10,16 +10,11 @@
 BOXPP_HTTP(LedgerService, Withdrawal, body)
 // clang-format on
 {
-  return ledger_service::answer(
-    [&]
-    {
-      ledger::templates::payments::WithdrawalArgs a;
-      a.player          = body->player().value();
-      a.unit            = ledger_service::unitOf(body->currency());
-      a.provider        = body->provider();
-      a.amount          = body->amount().value();
-      a.transactionUuid = body->transaction().value();
-      a.feeToHouse      = body->fee_to_house().value_or(0);
-      return ledger_service::engine().post(ledger::templates::payments::withdrawalRequest(ledger_service::meta(ledger_service::reason::Withdrawal), a));
-    });
+  const ledger::templates::payments::WithdrawalArgs withdrawal{ .player          = body->player().value(),
+                                                                .unit            = ledger_service::unitOf(body->currency()),
+                                                                .provider        = ledger_service::providerRef(body->provider()),
+                                                                .amount          = body->amount().value(),
+                                                                .transactionUuid = body->transaction().value() };
+  return ledger_service::answer(ledger_service::engine().post(
+    ledger::templates::payments::withdrawalRequest(ledger_service::meta(ledger_api::UpdateBalanceReason::WithdrawalRequestByPlayer), withdrawal)));
 }

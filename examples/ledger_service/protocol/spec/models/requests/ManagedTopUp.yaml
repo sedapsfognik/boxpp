@@ -1,0 +1,16 @@
+name: ManagedTopUp
+type: object
+description: >
+  Money the house gives a player it manages (ManagedPlayerTopUp).
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  amount:
+    type: Money
+  idempotency_key:
+    type: IdempotencyKey

@@ -150,6 +150,8 @@ enum class PostResult
   PreconditionFailed,
   IdempotencyConflict,
   Invalid,
+  Unavailable,   // the database failed, or stayed busy through every retry: nothing was posted
+  NothingToPost, // the planner decided, on the locked balances, that nothing moves: no entry (not an error)
 };
 
 const char* toString(PostResult r);
@@ -172,6 +174,7 @@ struct PostOutcome
   std::string message;
   std::vector<PostedTransfer> transfers; // Posted only
   std::map<AccountKey, Amount> balances; // balances after the entry, Posted only
+  std::vector<AccountKey> closed;        // NothingToPost only: empty accounts the call closed
 
   bool ok() const;
 };

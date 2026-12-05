@@ -1,0 +1,22 @@
+name: FxConversion
+type: object
+description: >
+  Money moved from one currency to another at the caller's rate: two balanced halves through fx_position.
+properties:
+  player:
+    type: PlayerId
+  from_currency:
+    type: Currency
+  from_amount:
+    type: Money
+  to_currency:
+    type: Currency
+  to_amount:
+    type: Money
+  rate:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: The rate used, as the caller has it (kept on the entry)
+  idempotency_key:
+    type: IdempotencyKey

@@ -107,12 +107,57 @@ buyInFromWaitlist(const Meta& meta, OwnerId player, Unit unit, const std::string
   return s;
 }
 
+JournalEntrySpec seatFromWaitlist(const Meta& meta, const SeatArgs& a)
+{
+  auto s           = makeSpec(tpl::BuyIn, meta);
+  s.idempotencyKey = a.idempotencyKey;
+  s.links.push_back(Link{ link::GameSession, a.tableId });
+  const AccountKey entry = inWaitlist(a.player, a.unit, a.entryId);
+  const AccountKey table = inPlay(a.player, a.unit, a.tableId);
+  const AccountKey avail = available(a.player, a.unit);
+  s.reads                = { entry, table, avail };
+  s.closeAfter           = { entry };
+  s.plannerInput         = std::to_string(a.amount);
+  s.planner              = [a, entry, table, avail](const BalanceView& v)
+  {
+    if (!v.isOpen(entry))
+      return Plan::rejected("waitlist entry: already closed");
+    const Amount held = v.balance(entry);
+    const Amount used = std::min(held, a.amount);
+    Plan p;
+    p.transfers.push_back(TransferSpec{ entry, table, used, std::nullopt });
+    p.transfers.push_back(TransferSpec{ entry, avail, held - used, std::nullopt });
+    p.transfers.push_back(TransferSpec{ avail, table, a.amount - used, std::nullopt });
+    return p;
+  };
+  return s;
+}
+
 JournalEntrySpec cashout(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, std::string idempotencyKey)
 {
   auto s           = makeSpec(tpl::Cashout, meta);
   s.idempotencyKey = std::move(idempotencyKey);
   s.links.push_back(Link{ link::GameSession, tableId });
   drainAndClose(s, inPlay(player, unit, tableId), available(player, unit), "table");
+  return s;
+}
+
+JournalEntrySpec cashoutAmount(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, Amount amount, std::string idempotencyKey)
+{
+  auto s           = makeSpec(tpl::Cashout, meta);
+  s.idempotencyKey = std::move(idempotencyKey);
+  s.links.push_back(Link{ link::GameSession, tableId });
+  const AccountKey table = inPlay(player, unit, tableId);
+  s.transfers.push_back(TransferSpec{ table, available(player, unit), amount, std::nullopt });
+  s.reads        = { table };
+  s.plannerInput = "close-if-empty";
+  s.planner      = [table, amount](const BalanceView& v)
+  {
+    Plan p;
+    if (v.balance(table) == amount) // the planner sees the balance before this entry
+      p.closeAfter.push_back(table);
+    return p;
+  };
   return s;
 }
 
@@ -129,11 +174,15 @@ JournalEntrySpec maintenanceRestore(const Meta& meta, const AccountKey& hanging,
   return s;
 }
 
-JournalEntrySpec rakeback(const Meta& meta, OwnerId player, Unit unit, Amount amount, std::string idempotencyKey)
+JournalEntrySpec
+rakeback(const Meta& meta, OwnerId player, Unit unit, Amount amount, std::string idempotencyKey, const std::optional<std::string>& tableId)
 {
   auto s           = makeSpec(tpl::Rakeback, meta);
   s.idempotencyKey = std::move(idempotencyKey);
-  s.transfers.push_back(TransferSpec{ houseKey(acct::HouseRakebackExpense, unit), available(player, unit), amount, std::nullopt });
+  const AccountKey to = tableId ? inPlay(player, unit, *tableId) : available(player, unit);
+  if (tableId)
+    s.links.push_back(Link{ link::GameSession, *tableId });
+  s.transfers.push_back(TransferSpec{ houseKey(acct::HouseRakebackExpense, unit), to, amount, std::nullopt });
   return s;
 }
 
@@ -239,6 +288,89 @@ Result<JournalEntrySpec> settleHand(const Meta& meta, const HandSettlementArgs& 
   {
     AccountKey to = e.toPlayer ? inPlay(*e.toPlayer, args.unit, args.tableId) : rake;
     s.transfers.push_back(TransferSpec{ inPlay(e.fromPlayer, args.unit, args.tableId), to, e.amount, std::to_string(e.pot) });
+  }
+  return R{ std::move(s), {} };
+}
+
+Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlementArgs& args)
+{
+  using R = Result<JournalEntrySpec>;
+  if (args.players.empty())
+    return R::fail("hand has no players");
+  std::set<OwnerId> seen;
+  Amount sum = 0;
+  for (const auto& p : args.players)
+  {
+    if (!seen.insert(p.player).second)
+      return R::fail("player " + std::to_string(p.player) + " listed twice");
+    if (p.rake < 0)
+      return R::fail("rake of player " + std::to_string(p.player) + " is negative");
+    sum += p.net + p.rake;
+  }
+  if (sum != 0)
+    return R::fail("results and rake don't balance: they sum to " + std::to_string(sum));
+
+  auto s           = makeSpec(tpl::HandSettlementNet, meta);
+  s.idempotencyKey = "hand:" + args.tableId + ":" + args.handId;
+  s.links.push_back(Link{ link::GameSession, args.tableId });
+  s.links.push_back(Link{ link::GameRound, args.handId });
+  const AccountKey rake = houseKey(acct::HouseRake, args.unit, shardOf(args.handId, args.rakeShards));
+
+  // The chips before rake (net + rake) from losers to winners, then each player's rake: a winner
+  // receives before paying, so no table account dips below zero inside the entry.
+  std::vector<std::pair<OwnerId, Amount>> losers, winners;
+  for (const auto& p : args.players)
+  {
+    const Amount gross = p.net + p.rake;
+    if (gross < 0)
+      losers.emplace_back(p.player, -gross);
+    else if (gross > 0)
+      winners.emplace_back(p.player, gross);
+  }
+  std::size_t w = 0;
+  for (auto& [loser, owes] : losers)
+  {
+    while (owes > 0)
+    {
+      auto& [winner, due] = winners[w];
+      const Amount moved  = std::min(owes, due);
+      s.transfers.push_back(TransferSpec{ inPlay(loser, args.unit, args.tableId), inPlay(winner, args.unit, args.tableId), moved, std::nullopt });
+      owes -= moved;
+      due -= moved;
+      if (due == 0)
+        ++w;
+    }
+  }
+  for (const auto& p : args.players)
+  {
+    if (p.rake > 0)
+      s.transfers.push_back(TransferSpec{ inPlay(p.player, args.unit, args.tableId), rake, p.rake, std::nullopt });
+  }
+  if (s.transfers.empty())
+    return R::fail("hand moves no money");
+
+  // Finalization: a player who left closes their table account when the hand empties it.
+  std::vector<std::pair<AccountKey, Amount>> leaving;
+  for (const auto& p : args.players)
+  {
+    if (!p.leftTable)
+      continue;
+    leaving.emplace_back(inPlay(p.player, args.unit, args.tableId), p.net);
+    s.reads.push_back(leaving.back().first);
+    s.plannerInput += std::to_string(p.player) + ";";
+  }
+  if (!leaving.empty())
+  {
+    s.planner = [leaving](const BalanceView& v)
+    {
+      Plan p;
+      for (const auto& [key, net] : leaving)
+      {
+        if (v.isOpen(key) && v.balance(key) + net == 0)
+          p.closeAfter.push_back(key);
+      }
+      return p;
+    };
   }
   return R{ std::move(s), {} };
 }

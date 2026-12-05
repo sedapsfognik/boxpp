@@ -11,14 +11,11 @@
 BOXPP_HTTP(LedgerService, Transfer, body)
 // clang-format on
 {
-  return ledger_service::answer(
-    [&]
-    {
-      return ledger_service::engine().post(ledger::templates::promo::p2pTransfer(ledger_service::meta(ledger_service::reason::Transfer),
-                                                                                 body->from_player().value(),
-                                                                                 body->to_player().value(),
-                                                                                 ledger_service::unitOf(body->currency()),
-                                                                                 body->amount().value(),
-                                                                                 body->idempotency_key().value()));
-    });
+  return ledger_service::answer(ledger_service::engine().post(
+    ledger::templates::promo::p2pTransfer(ledger_service::meta(ledger_api::UpdateBalanceReason::TransferMoneyP2P),
+                                          body->from_player().value(),
+                                          body->to_player().value(),
+                                          ledger_service::unitOf(body->currency()),
+                                          body->amount().value(),
+                                          body->idempotency_key().value())));
 }

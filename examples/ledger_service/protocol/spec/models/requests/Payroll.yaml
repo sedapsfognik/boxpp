@@ -1,0 +1,21 @@
+name: Payroll
+type: object
+description: >
+  Volunteer and employee pay, credited to the game balance; a debit takes it back (the signed session-end edits).
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  direction:
+    type: AdjustmentDirection
+  amount:
+    type: Money
+  idempotency_key:
+    type: IdempotencyKey
+  reason:
+    type: UpdateBalanceReason
+    description: "VolounteerSalary, VolunteerStartSession, VolunteerEndSession, EmployeeStartPrize or EmployeeEndPrize"

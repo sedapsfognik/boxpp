@@ -3,10 +3,9 @@ type: object
 description: One movement inside a journal entry
 properties:
   from:
-    type: string
-    description: The account the money leaves (see AccountBalance.account)
+    type: Account
   to:
-    type: string
+    type: Account
   amount:
     type: i64
-    description: Always positive
+    description: Always positive - the direction is from → to

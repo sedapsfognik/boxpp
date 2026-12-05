@@ -1,5 +1,7 @@
 #include "ledger/templates/chart.h"
 
+#include <cctype>
+#include <map>
 #include <sstream>
 
 namespace ledger::chart
@@ -53,17 +55,39 @@ void accountTypes(Catalog& c)
       owner::Player,
       ref::Bonus,
       false,
-      "Deposit money locked by the bonus withdrawal policy while a bonus is live. Playable, not withdrawable.");
+      "Deposit money a casino bonus locks: the qualifying deposit, keyed by the deposit's uuid until the bonus activates, then by the bonus. "
+      "Playable, not withdrawable.");
   add(PlayerReceivable,
       "player_receivable",
       owner::Player,
       std::nullopt,
       true,
-      "Player debt from a chargeback or post-credit refund. Negative = owed. Deposits repay it first.");
+      "Player debt from a chargeback, a post-credit refund or a casino rollback of spent money. Negative = owed. Deposits repay it first.");
+  add(PlayerBonusWinnings,
+      "player_bonus_winnings",
+      owner::Player,
+      ref::Bonus,
+      false,
+      "Real winnings held by a live casino bonus: the player's money, playable, not withdrawable until the bonus settles.");
 
   add(BonusWagerRequired, "bonus_wager_required", owner::Player, ref::Bonus, true, "Wagering requirement (WAGER unit). Opened at activation at -requirement.");
   add(BonusWagered, "bonus_wagered", owner::Player, ref::Bonus, false, "Wagering done so far (WAGER unit). Requirement met when it reaches the requirement.");
   add(BonusWagerSource, "bonus_wager_source", owner::House, std::nullopt, true, "Counterpart of wagering requirements and contributions (WAGER unit).");
+  add(BonusAllowance,
+      "bonus_allowance",
+      owner::Player,
+      ref::Bonus,
+      false,
+      "What a casino bonus may still pay into real money: its cash-out cap minus what it delivered (ALLOWANCE unit). "
+      "Closed when the bonus is cancelled.");
+  add(BonusControlSource,
+      "bonus_control_source",
+      owner::House,
+      std::nullopt,
+      true,
+      "Counterpart of bonus allowances and live-bonus slots (ALLOWANCE and SLOT units).");
+  add(BonusLiveSlot, "bonus_live_slot", owner::Player, std::nullopt, false, "1 while the player has a live casino bonus (SLOT unit): one at a time, across currencies.");
+  add(BonusLive, "bonus_live", owner::Player, ref::Bonus, false, "1 while this casino bonus is live (SLOT unit); closed when it settles.");
 
   add(TournamentPool,
       "tournament_pool",
@@ -71,6 +95,12 @@ void accountTypes(Catalog& c)
       ref::Competition,
       false,
       "Prize pool held for the participants (a liability, not house income). Must be 0 when the tournament closes.");
+  add(TournamentChipIssuer,
+      "tournament_chip_issuer",
+      owner::Pool,
+      ref::Competition,
+      true,
+      "Issues a tournament's chips (TournamentChips unit): minus the chips in play. Must be 0 when the tournament closes.");
 
   add(HouseRake, "house_rake", owner::House, ref::Shard, false, "Commission from player-vs-player games (poker rake). Sharded; who paid is on each transfer.");
   add(HouseFeeIncome,
@@ -111,7 +141,7 @@ void accountTypes(Catalog& c)
   add(TaxPayable, "tax_payable", owner::External, ref::Country, false, "Country tax we withhold from players and owe to a tax authority.");
   add(FxPosition, "fx_position", owner::House, std::nullopt, true, "Open currency exposure from conversions, one per currency (the unit).");
   add(ManualAdjustment, "manual_adjustment", owner::House, std::nullopt, true, "Counterpart of manual balance edits by staff (actor and comment mandatory).");
-  add(MigrationOpening, "migration_opening", owner::House, std::nullopt, true, "Counterpart of the one-off opening balances imported at cut-over.");
+  add(MigrationOpening, "migration_opening", owner::House, std::nullopt, true, "Counterpart of balances that come from outside the ledger's history: cut-over openings, presaved balances, starting grants.");
 }
 
 void templates(Catalog& c)
@@ -135,7 +165,7 @@ void templates(Catalog& c)
   add(tpl::DepositHold, "deposit_hold", { { ProviderClearing, PlayerDepositHold } });
   add(tpl::DepositHoldRelease, "deposit_hold_release", { { PlayerDepositHold, PlayerReceivable }, { PlayerDepositHold, PlayerAvailable } });
   add(tpl::DepositHoldRefund, "deposit_hold_refund", { { PlayerDepositHold, ProviderClearing } });
-  add(tpl::WithdrawalRequest, "withdrawal_request", { { PlayerAvailable, PlayerPendingWithdrawal } });
+  add(tpl::WithdrawalRequest, "withdrawal_request", { { PlayerAvailable, PlayerPendingWithdrawal }, { PlayerAvailable, HouseBonusForfeit } });
   add(tpl::WithdrawalPaid,
       "withdrawal_paid",
       { { PlayerPendingWithdrawal, ProviderClearing }, { PlayerPendingWithdrawal, HouseFeeIncome }, { PlayerPendingWithdrawal, TaxPayable } });
@@ -151,17 +181,30 @@ void templates(Catalog& c)
   // poker
   add(tpl::WaitlistReserve, "waitlist_reserve", { { PlayerAvailable, PlayerInWaitlist } });
   add(tpl::WaitlistReturn, "waitlist_return", { { PlayerInWaitlist, PlayerAvailable } });
-  add(tpl::BuyIn, "buy_in", { { PlayerAvailable, PlayerInPlay }, { PlayerInWaitlist, PlayerInPlay } });
+  add(tpl::BuyIn, "buy_in", { { PlayerAvailable, PlayerInPlay }, { PlayerInWaitlist, PlayerInPlay }, { PlayerInWaitlist, PlayerAvailable } });
   add(tpl::HandSettlement, "hand_settlement", { { PlayerInPlay, PlayerInPlay }, { PlayerInPlay, HouseRake } });
   add(tpl::Cashout, "cashout", { { PlayerInPlay, PlayerAvailable } });
   add(tpl::MaintenanceRestore, "maintenance_restore", { { PlayerInPlay, PlayerAvailable }, { PlayerInWaitlist, PlayerAvailable } });
-  add(tpl::Rakeback, "rakeback", { { HouseRakebackExpense, PlayerAvailable } });
+  add(tpl::Rakeback, "rakeback", { { HouseRakebackExpense, PlayerAvailable }, { HouseRakebackExpense, PlayerInPlay } });
+  add(tpl::HandSettlementNet, "hand_settlement_net", { { PlayerInPlay, PlayerInPlay }, { PlayerInPlay, HouseRake } });
 
   // tournaments
   add(tpl::TournamentRegister, "tournament_register", { { PlayerAvailable, TournamentPool }, { PlayerAvailable, HouseFeeIncome } });
-  add(tpl::TournamentUnregister, "tournament_unregister", { { TournamentPool, PlayerAvailable }, { HouseFeeIncome, PlayerAvailable } });
+  add(tpl::TournamentUnregister,
+      "tournament_unregister",
+      { { TournamentPool, PlayerAvailable }, { HouseFeeIncome, PlayerAvailable }, { PlayerInPlay, TournamentChipIssuer } });
   add(tpl::TournamentOverlay, "tournament_overlay", { { HouseOverlayExpense, TournamentPool } });
-  add(tpl::TournamentPrize, "tournament_prize", { { TournamentPool, PlayerAvailable } });
+  add(tpl::TournamentPrize, "tournament_prize", { { TournamentPool, PlayerAvailable }, { HouseOverlayExpense, TournamentPool } });
+  add(tpl::TournamentBuyIn,
+      "tournament_buy_in",
+      { { PlayerAvailable, TournamentPool },
+        { PlayerAvailable, HouseFeeIncome },
+        { PlayerInWaitlist, TournamentPool },
+        { PlayerInWaitlist, HouseFeeIncome },
+        { PlayerInWaitlist, PlayerAvailable },
+        { TournamentChipIssuer, PlayerInPlay } });
+  add(tpl::TournamentChips, "tournament_chips", { { TournamentChipIssuer, PlayerInPlay }, { PlayerInPlay, TournamentChipIssuer } });
+  add(tpl::TournamentClose, "tournament_close", { { TournamentPool, HouseFeeIncome } });
 
   // casino
   add(tpl::CasinoBonusActivate,
@@ -175,16 +218,51 @@ void templates(Catalog& c)
         { BonusWagerSource, BonusWagered },
         { PlayerBonusLocked, PlayerAvailable },
         { PlayerBonusLocked, HouseBonusForfeit },
-        { PlayerRestricted, PlayerAvailable } });
+        { PlayerRestricted, PlayerAvailable },
+        { PlayerBonusWinnings, CasinoAggregatorClearing } });
   add(tpl::CasinoWin,
       "casino_win",
-      { { CasinoAggregatorClearing, PlayerAvailable }, { CasinoAggregatorClearing, PlayerBonusLocked }, { CasinoAggregatorClearing, HouseBonusForfeit } });
+      { { CasinoAggregatorClearing, PlayerAvailable },
+        { CasinoAggregatorClearing, PlayerBonusLocked },
+        { CasinoAggregatorClearing, HouseBonusForfeit },
+        { CasinoAggregatorClearing, PlayerBonusWinnings },
+        { BonusAllowance, BonusControlSource } });
   add(tpl::CasinoBonusEnd,
       "casino_bonus_end",
       { { PlayerBonusLocked, HouseBonusForfeit }, { PlayerRestricted, PlayerAvailable }, { PlayerBonusLocked, PlayerAvailable } });
+  add(tpl::CasinoRollback,
+      "casino_rollback",
+      { { CasinoAggregatorClearing, PlayerAvailable },
+        { PlayerAvailable, CasinoAggregatorClearing },
+        { PlayerReceivable, CasinoAggregatorClearing },
+        { CasinoAggregatorClearing, PlayerRestricted },
+        { CasinoAggregatorClearing, PlayerBonusWinnings },
+        { PlayerBonusWinnings, CasinoAggregatorClearing },
+        { CasinoAggregatorClearing, HouseBonusForfeit },
+        { HouseBonusForfeit, CasinoAggregatorClearing },
+        { BonusAllowance, BonusControlSource } });
+  add(tpl::CasinoDepositReserve, "casino_deposit_reserve", { { PlayerAvailable, PlayerRestricted } });
+  add(tpl::CasinoDepositRelease, "casino_deposit_release", { { PlayerRestricted, PlayerAvailable } });
+  add(tpl::CasinoWalletActivate,
+      "casino_wallet_activate",
+      { { PlayerRestricted, PlayerRestricted },
+        { BonusControlSource, BonusAllowance },
+        { BonusControlSource, BonusLiveSlot },
+        { BonusControlSource, BonusLive } });
+  add(tpl::CasinoWalletHold, "casino_wallet_hold", { { PlayerAvailable, PlayerBonusWinnings } });
+  add(tpl::CasinoWalletSettle,
+      "casino_wallet_settle",
+      { { PlayerBonusWinnings, PlayerAvailable },
+        { PlayerBonusWinnings, HouseBonusForfeit },
+        { HouseBonusExpense, PlayerAvailable },
+        { PlayerRestricted, PlayerAvailable },
+        { BonusControlSource, BonusAllowance },
+        { BonusAllowance, BonusControlSource },
+        { BonusLiveSlot, BonusControlSource },
+        { BonusLive, BonusControlSource } });
 
   // promotions and transfers
-  add(tpl::PromoCredit, "promo_credit", { { HouseBonusExpense, PlayerAvailable } });
+  add(tpl::PromoCredit, "promo_credit", { { HouseBonusExpense, PlayerAvailable }, { HouseBonusExpense, PlayerInPlay } });
   add(tpl::Compensation, "compensation", { { HouseCompensationExpense, PlayerAvailable } });
   add(tpl::Payroll, "payroll", { { HousePayrollExpense, PlayerAvailable }, { PlayerAvailable, HousePayrollExpense } });
   add(tpl::P2PTransfer, "p2p_transfer", { { PlayerAvailable, PlayerAvailable } });
@@ -199,6 +277,7 @@ void templates(Catalog& c)
         { MigrationOpening, PlayerInWaitlist },
         { MigrationOpening, PlayerPendingWithdrawal },
         { MigrationOpening, PlayerWithheld } });
+  add(tpl::FxConversion, "fx_conversion", { { PlayerAvailable, FxPosition }, { FxPosition, PlayerAvailable } });
 }
 
 std::string sqlString(const std::string& s)
@@ -284,6 +363,59 @@ std::string seedSql(const Catalog& c)
        "DELETE FROM ledger_ref_kind;\n"
        "DELETE FROM ledger_owner_kind;\n";
   return o.str();
+}
+
+namespace
+{
+
+std::string pascal(const std::string& code)
+{
+  std::string out;
+  bool up = true;
+  for (char ch : code)
+  {
+    if (ch == '_')
+    {
+      up = true;
+      continue;
+    }
+    out += up ? static_cast<char>(std::toupper(static_cast<unsigned char>(ch))) : ch;
+    up = false;
+  }
+  return out;
+}
+
+std::string enumYaml(const std::string& name, const std::string& description, const std::map<std::uint32_t, std::string>& values)
+{
+  std::ostringstream o;
+  o << "# Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp). Do not edit by\n"
+       "# hand: a test fails when this file and the C++ catalog differ. Regenerate with ledger_protocol_enums.\n"
+    << "name: " << name << "\ntype: integer_enum\ndescription: >\n  " << description << "\nvalues:\n";
+  for (const auto& [id, code] : values)
+    o << "  - " << pascal(code) << ": " << id << "\n";
+  return o.str();
+}
+
+} // namespace
+
+std::string accountTypeEnumYaml(const Catalog& c)
+{
+  std::map<std::uint32_t, std::string> values;
+  for (const auto& [id, d] : c.accountTypes())
+    values[id] = d.code;
+  return enumYaml("AccountType",
+                  "The ledger's account types (its chart of accounts): what an account holds and who owns it. The numbers are the chart's ids.",
+                  values);
+}
+
+std::string journalTemplateEnumYaml(const Catalog& c)
+{
+  std::map<std::uint32_t, std::string> values;
+  for (const auto& [ref, d] : c.templates())
+    values[ref.id] = d.code; // every version of a template keeps its code
+  return enumYaml("JournalTemplate",
+                  "The journal entry templates: the posting rule that produced an entry. The numbers are the chart's template ids.",
+                  values);
 }
 
 TemplateRef tpl::v1(TemplateId id)

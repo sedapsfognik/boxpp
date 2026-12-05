@@ -3,7 +3,7 @@ type: object
 description: One side of a transfer, on one account
 properties:
   account:
-    type: string
+    type: Account
   seq:
     type: u64
     description: The account's version after this posting (contiguous from 1)

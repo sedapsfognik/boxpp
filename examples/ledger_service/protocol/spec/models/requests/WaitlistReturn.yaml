@@ -1,0 +1,17 @@
+name: WaitlistReturn
+type: object
+description: >
+  The player left or declined the waitlist (or logged out, or maintenance started): the whole entry goes back and closes.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  entry:
+    type: RefId
+    description: The waitlist entry
+  idempotency_key:
+    type: IdempotencyKey

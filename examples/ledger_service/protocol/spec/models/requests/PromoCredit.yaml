@@ -1,0 +1,27 @@
+name: PromoCredit
+type: object
+description: >
+  Every bonus and prize the house pays (referral, sign-up, daily, AdMob, prizes, deposit bonus, KickStarter, FireKeeper, promo codes, ...), to available or to the player's chips at a table.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  campaign:
+    type: RefId
+    description: Whose budget pays it (house_bonus_expense per campaign)
+  amount:
+    type: Money
+  table:
+    type: optional<string>
+    minLength: 1
+    maxLength: 64
+    description: Paid to the player's chips at this table instead of available
+  idempotency_key:
+    type: IdempotencyKey
+  reason:
+    type: UpdateBalanceReason
+    description: "Why - e.g. ReferralBonus, DailyBonus, DepositBonus, KickStarterBonus"

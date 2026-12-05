@@ -7,11 +7,13 @@ description: >
 properties:
   id:
     type: u64
-  template_code:
-    type: string
-    description: The journal entry template, e.g. deposit_approve, p2p_transfer
-  reason:
+  journal_template:
+    type: JournalTemplate
+    description: The posting rule that produced the entry
+  template_version:
     type: u32
+  reason:
+    type: UpdateBalanceReason
   service:
     type: string
     description: The service that posted it

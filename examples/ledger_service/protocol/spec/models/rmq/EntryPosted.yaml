@@ -5,7 +5,6 @@ properties:
   entry:
     type: u64
   result:
-    type: string
-    description: posted | already_posted
+    type: PostingResult
   idempotency_key:
     type: string

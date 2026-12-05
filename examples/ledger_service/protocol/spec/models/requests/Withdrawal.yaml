@@ -3,7 +3,7 @@ type: object
 description: >
   A withdrawal's step. Requested: the amount moves from the player's available
   balance to pending. Paid: it leaves pending for the provider (fee_to_house is
-  the part the house keeps). Returned: it goes back to available.
+  the part the house keeps). A return is a WithdrawalReturn, which says why.
 properties:
   player:
     type: PlayerId
@@ -12,9 +12,8 @@ properties:
   amount:
     type: Money
   provider:
-    type: string
-    minLength: 1
-    maxLength: 64
+    type: PaymentProvider
+    description: Whose clearing account the money comes from or goes to
   transaction:
     type: uuid
   fee_to_house:

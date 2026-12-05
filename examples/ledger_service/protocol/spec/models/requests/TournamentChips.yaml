@@ -1,0 +1,23 @@
+name: TournamentChips
+type: object
+description: >
+  Chips given to a player during a tournament (Issue) or taken back (Burn).
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  tournament:
+    type: RefId
+  session:
+    type: RefId
+    description: The game session (table) the player's tournament chips sit on
+  direction:
+    type: ChipDirection
+  chips:
+    type: Money
+  idempotency_key:
+    type: IdempotencyKey
+  reason:
+    type: UpdateBalanceReason
+    description: "Why"

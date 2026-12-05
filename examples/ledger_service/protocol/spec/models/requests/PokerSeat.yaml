@@ -1,0 +1,22 @@
+name: PokerSeat
+type: object
+description: >
+  A waitlisted player sits down with `amount` chips. The entry pays them; what it holds beyond goes back to available, what it lacks comes from available (the table-rejoin rule). The entry closes.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  entry:
+    type: RefId
+    description: The waitlist entry
+  table:
+    type: RefId
+    description: The table (the game session the chips sit on)
+  amount:
+    type: Money
+  idempotency_key:
+    type: IdempotencyKey

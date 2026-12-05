@@ -70,13 +70,44 @@ Then read one path end to end, top to bottom:
 | --- | --- | --- |
 | **The ledger runs on PostgreSQL**, its storage rewritten on boxpp's sqlpp11 stack | boxpp's way (generated tables, pooled connections); the MySQL C API storage was a separate stack | Keep MySQL (boxpp has a MySQL client too) |
 | **The ledger is its own service with its own database** | One owner per database (boxpp's rule) | Embedded in account_service, sharing its MySQL — see the first open question |
-| A refused payment event is **nacked, not requeued** | A refused posting (overdraft, conflict) won't succeed on retry; it needs a person | A dead-letter queue (not wired yet) |
+| A refused payment event is **nacked, not requeued**; an `Unavailable` one (database down or busy) **is requeued** | A refused posting won't succeed on retry and needs a person; a database blip will, and postings are idempotent | A dead-letter queue (not wired yet) |
+| **Postings never throw**: `Ledger::post`/`reverse`/`closeAccount` return `Unavailable` on a storage failure (HTTP 503) | No try/catch in handlers; boxpp's macros catch anything else | Exceptions (the library's first version) |
+| **Validation is the model's**: e.g. an adjustment is a positive `Money` plus a `direction`, never a signed amount checked in code | boxpp validates the body before the handler runs | Checks in handlers |
 | The service **refuses to start** if the database's catalog differs from the C++ chart | A posting would use ids the database disagrees on | Warn and continue |
-| Reason codes are placeholders (1–5 in `src/Ledger.hpp`) | The reason → template table isn't signed off | The platform's `UpdateBalanceReason` values |
-| Currencies: EUR, USD, GBP (`protocol/spec/enums/Currency.yaml`) | Enough to show multi-currency | The platform's list |
+| **Everything on the wire is a number or an enum**; strings only for ids and free text | Generated clients catch a wrong value at compile time | Strings (`"EUR"`, `"posted"`) |
+| `Currency` numbers are **ISO 4217 numeric codes** (EUR 978) | The standard code, and what the ledger stores: no mapping | The platform's own ids (GBP 1, EUR 2, USD 3), which `protocol/spec/enums/Currency.yaml` in the platform uses; USDT has no ISO code |
+| `UpdateBalanceReason` and `PaymentProvider` are the platform's full enums, same names and numbers, copied from account_service's C++ headers | Any platform reason can be posted and read back | The platform should own them as YAML specs both sides generate from |
+| Fixed reasons per endpoint (deposit `DepositApproveByPp`, P2P `TransferMoneyP2P`, …); the caller gives it for returns, adjustments and reversals | Those are the only ones that vary | A reason on every request |
+| `AccountType` and `JournalTemplate` are generated from the C++ chart (`ledger_protocol_enums`) | The API's numbers are the chart's ids; a test fails on drift | Hand-written enums |
 | API keys on both servers | boxpp's simplest auth, enough locally | JWT (boxpp supports it per endpoint) |
+| **Every balance operation account_service performs has an endpoint** ([COMPATIBILITY.md](COMPATIBILITY.md)), limits staying with the callers | account_service's custom updates move to the ledger through the generated client | Limits in the ledger |
+| **Hand results are posted as today's per-player nets** (`hand_settlement_net`): rake from whoever paid it, losers' chips to winners in the order given | The game server sends nets, not pots | Pairwise settlement from pots (`hand_settlement`, kept), which needs a game-server change |
+| **Tournaments get a real pool and chips**: buy-in → `tournament_pool`, fee → `house_fee_income`, chips from `tournament_chip_issuer` | Today real money vanishes at buy-in and prizes appear from nowhere | No pool (chips only) |
+| **The casino bonus is wallet v2** (`fix/welcome-pack-withdrawal-v2`): the ledger holds the principal, held winnings and the allowance; bonus money stays in the casino | What casino_service `develop` calls | The library's first design (bonus money and wagering in the ledger), kept but not exposed |
+| **A rollback of spent money becomes debt** (`player_receivable`), not a negative available | Available is never negative in the ledger | Refuse the rollback |
+| **`NothingToPost`** is a 200: a lost round, a late settle with no allowance left, an empty flush | Today they are accepted; nothing moves | 4xx |
+| The seed migration (`…_standard_chart.sql`) was **regenerated in place** for the new chart | Nothing is deployed yet; a local database must be recreated (`terraform destroy` + `apply`) | A new migration per chart change — required from the first deployment on |
 
 ## Open questions
+
+Compatibility decisions to confirm (from making the ledger cover every operation):
+
+- **D-R1. New reasons.** The ledger proposes `UpdateBalanceReason` values the platform doesn't
+  have: `CasinoDepositReserve` 97, `CasinoDepositRelease` 98, `CasinoBonusActivate` 99,
+  `TournamentPoolClose` 100 and `CurrencyConversion` 101. They are for money the ledger books
+  where account_service writes no audit row. `CasinoBonusForfeiture` 96 is the branch's own value.
+  The platform's engine enum should take the same numbers.
+- **D-R2. Employee prizes (#72, #73) are booked as payroll.** The decision record §4.6 says bonus
+  expense instead.
+- **D-R3. The PRM decline (#8) keeps the money as `player_withheld`.** Today it leaves the
+  balance rows. Balance views that sum "the player's money" must leave it out, or show it apart.
+- **D-R4. `bonus/context` (`withdrawal_revision`) isn't reproduced.** It only gates legacy unowned
+  bonus settlements. The entry id of the player's latest withdrawal request would serve, if needed.
+- **D-R5. Participation rake is a `double` in the game server.** The caller rounds it to minor
+  units, and the hand's nets and rake must sum to exactly zero.
+- **D-R6. Wins after a cancelled bonus are forfeited**, and a rollback takes them back from the
+  forfeit. A rollback of a win settled with a completed bonus is refused (422) for review, as the
+  branch reports a reconciliation error there.
 
 1. **How do account_service and the ledger stay consistent?** The ledger's design has
    `postInTransaction`: account_service writes its rows and the journal entry in one database
@@ -136,4 +167,4 @@ changes boxpp's documented targets, so it's a decision of its own.
 | Add an endpoint | `LedgerService.yaml` + its models + `src/<Endpoint>.cpp` |
 | Add or change a posting rule | `ledger/src/templates/*`, with a test in `ledger/tests/` |
 | Change the schema | a new migration in `db/ledger/migrations`, then `tools/boxpp db snapshot examples/ledger_service` |
-| Change the chart | `ledger/src/templates/chart.cpp`, then regenerate the seed (see `ledger/README.md`) |
+| Change the chart | `ledger/src/templates/chart.cpp`, then regenerate the seed and the protocol enums (see `ledger/README.md`) |

@@ -12,10 +12,8 @@ properties:
   amount:
     type: Money
   provider:
-    type: string
-    minLength: 1
-    maxLength: 64
-    description: The payment provider, e.g. stripe (its clearing account is per provider)
+    type: PaymentProvider
+    description: Whose clearing account the money comes from or goes to
   transaction:
     type: uuid
     description: The payment transaction; with the state it is the idempotency key

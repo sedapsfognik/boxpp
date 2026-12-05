@@ -19,11 +19,33 @@ JournalEntrySpec buyIn(const Meta& meta, OwnerId player, Unit unit, const std::s
 // Seats a waitlisted player: the whole entry → player_in_play(table); closes the entry.
 JournalEntrySpec
 buyInFromWaitlist(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, const std::string& tableId, std::string idempotencyKey);
+// Seats a waitlisted player with `amount` chips (the table-rejoin rule may make it differ from what
+// the entry holds): the entry pays it, what the entry holds above it goes back to available, what it
+// lacks comes from available. Closes the entry.
+struct SeatArgs
+{
+  OwnerId player = 0;
+  Unit unit;
+  std::string entryId;
+  std::string tableId;
+  Amount amount = 0;
+  std::string idempotencyKey;
+};
+JournalEntrySpec seatFromWaitlist(const Meta& meta, const SeatArgs& a);
 // Leaves the table: all chips back to available; closes player_in_play(table).
 JournalEntrySpec cashout(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, std::string idempotencyKey);
+// Takes `amount` chips off the table to available; closes player_in_play(table) when that empties it.
+JournalEntrySpec
+cashoutAmount(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, Amount amount, std::string idempotencyKey);
 // API restart after a game-server crash: returns hanging money (table or waitlist entry) to available.
 JournalEntrySpec maintenanceRestore(const Meta& meta, const AccountKey& hanging, const std::string& restoreRunId);
-JournalEntrySpec rakeback(const Meta& meta, OwnerId player, Unit unit, Amount amount, std::string idempotencyKey);
+// Rakeback to available, or to the player's chips at a table (`tableId`).
+JournalEntrySpec rakeback(const Meta& meta,
+                          OwnerId player,
+                          Unit unit,
+                          Amount amount,
+                          std::string idempotencyKey,
+                          const std::optional<std::string>& tableId = std::nullopt);
 
 // --- Hand settlement --------------------------------------------------------------------------
 
@@ -80,5 +102,32 @@ Result<HandAllocation> allocateHand(const HandSettlementArgs& args);
 // One journal entry per hand. Rejected (error) if the allocation doesn't reproduce the reported
 // per-player results and rake exactly.
 Result<JournalEntrySpec> settleHand(const Meta& meta, const HandSettlementArgs& args);
+
+// --- Hand settlement from per-player results ----------------------------------------------------
+// What the game server sends today: one signed result per player (after rake) and the rake that
+// player paid. No pots, so who won from whom is not known: losers pay winners in the order given,
+// each loser until paid out, each winner until paid in (exact, integer).
+
+struct NetResult
+{
+  OwnerId player = 0;
+  Amount net     = 0;     // the player's result for the hand, after rake (negative: lost)
+  Amount rake    = 0;     // rake the player paid (>= 0), in minor units (the caller rounds)
+  bool leftTable = false; // finalization: the player is gone; player_in_play(table) closes if this empties it
+};
+
+struct NetSettlementArgs
+{
+  std::string tableId;
+  std::string handId;
+  Unit unit;
+  std::vector<NetResult> players;
+  std::uint32_t rakeShards = 16;
+};
+
+// One journal entry per hand (idempotency key "hand:{table}:{hand}", like settleHand): the losers'
+// chips to the winners, then every rake to house_rake. Rejected (error) if a player is listed twice, a
+// rake is negative, or the results and rake don't sum to zero.
+Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlementArgs& args);
 
 } // namespace ledger::templates::poker

@@ -32,7 +32,8 @@ class Ledger
 public:
   Ledger(std::shared_ptr<const Catalog> catalog, std::shared_ptr<Storage> storage, LedgerOptions options = {});
 
-  // Self-contained: opens, retries and commits its own transaction.
+  // Self-contained: opens, retries and commits its own transaction. Never throws on a storage
+  // failure: the outcome is Unavailable (nothing was posted).
   PostOutcome post(const JournalEntrySpec& spec);
 
   // Joins the caller's open transaction (e.g. account_service writing its own rows and the journal

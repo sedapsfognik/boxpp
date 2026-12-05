@@ -1,4 +1,13 @@
 name: Currency
-type: string_enum
-description: The currencies this showcase accepts (ISO 4217); the ledger stores their numeric codes
-values: [EUR, USD, GBP]
+type: integer_enum
+description: >
+  A currency by its ISO 4217 numeric code: the number on the wire is the code, and the ledger stores exactly that. (The platform's own Currency enum numbers them 1, 2, 3, …; USDT has no ISO code and isn't here.)
+values:
+  - GBP: 826
+  - EUR: 978
+  - USD: 840
+  - UAH: 980
+  - KZT: 398
+  - UZS: 860
+  - BRL: 986
+  - ARS: 32

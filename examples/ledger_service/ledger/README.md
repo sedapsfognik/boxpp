@@ -18,8 +18,8 @@ schema snapshot).
 | `include/ledger/storage` | `MemoryStorage` (tests, the oracle) and `pg::PostgresStorage` (sqlpp11). |
 | `include/ledger/templates` | The standard chart (`chart.h`) and template modules: `payments`, `poker`, `casino`, `other` (tournaments, promo, ops). The only code that knows about tables, hands, rounds or providers. |
 | `include/ledger/reconcile` | Incremental invariant checks I1–I10 with checkpoints. |
-| `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests. |
-| `tools/seed_sql.cpp` | Prints the chart's seed migration. |
+| `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests; `compat_test.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). |
+| `tools/seed_sql.cpp`, `tools/protocol_enums.cpp` | Print the chart's seed migration and the service's protocol enums. |
 
 The schema is the service's: `../db/ledger/migrations` (dbmate) and its snapshot `../db/ledger/schema.sql`.
 
@@ -42,8 +42,13 @@ After changing the chart, regenerate the seed (a test fails until you do):
 
 ```sh
 ./ledger_seed_sql > ../db/ledger/migrations/20261205100001_standard_chart.sql
+./ledger_protocol_enums AccountType     > ../protocol/spec/enums/AccountType.yaml
+./ledger_protocol_enums JournalTemplate > ../protocol/spec/enums/JournalTemplate.yaml
 tools/boxpp db snapshot examples/ledger_service
 ```
+
+The service's API numbers account types and templates by the chart's ids, so those two enums are
+generated from it too; `core_test` fails when either file differs from the chart.
 
 Once a migration has run anywhere that matters, it is never edited: a chart change is a new
 migration, and the seed test then compares against the chart as of that migration.
@@ -55,12 +60,19 @@ account → `SELECT … FOR UPDATE` in id order → idempotency check (locking r
 different request = `IdempotencyConflict`) → run the template's planner on the locked balances →
 compute postings (`seq`, `balance_after`) → reject forbidden negatives / non-zero closes → insert
 entry, links, transfers, postings → `UPDATE … WHERE seq = expected` → commit. Deadlocks are retried
-by `post`; `postInTransaction` surfaces `RetryableError` to the caller.
+by `post`; `postInTransaction` surfaces `RetryableError` to the caller. `post`, `reverse` and
+`closeAccount` never throw on a storage failure: a database that fails, or stays busy through every
+retry, is `PostResult::Unavailable` (nothing posted).
 
 Templates that decide amounts under the lock use a **planner**: a function of the locked balances
 that adds transfers (deposit repaying debt, casino real/restricted/bonus split and bonus
 completion, drains on cashout). The planner's parameters go into `plannerInput`, which is part of
 the request hash.
+
+When a planner leaves nothing to move (a lost casino round, a late bonus settle with no allowance
+left, an empty flush), the outcome is `PostResult::NothingToPost` and no entry is written; accounts
+the spec closes are closed if they are already empty (a tournament whose prizes emptied its pool),
+and only then does the call commit. A spec without a planner and without transfers is `Invalid`.
 
 ## PostgreSQL
 

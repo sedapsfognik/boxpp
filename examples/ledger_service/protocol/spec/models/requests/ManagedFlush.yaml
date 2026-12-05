@@ -1,0 +1,14 @@
+name: ManagedFlush
+type: object
+description: >
+  Everything the managed player has available goes back to the house, read under the lock (ManagedPlayerFlushBalance).
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  idempotency_key:
+    type: IdempotencyKey

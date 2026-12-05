@@ -41,6 +41,9 @@ struct WithdrawalArgs
   Amount feeToHouse = 0;  // withdrawalPaid: part kept by the house
   Amount tax        = 0;  // withdrawalPaid: part withheld for a tax authority
   std::string taxCountry; // required when tax > 0
+  // withdrawalRequest: winnings of an old casino bonus the player gives up to withdraw (the quote
+  // they confirmed), forfeited in the same entry (house_bonus_forfeit).
+  Amount bonusForfeiture = 0;
 };
 
 JournalEntrySpec withdrawalRequest(const Meta& meta, const WithdrawalArgs& a);

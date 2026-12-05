@@ -2,15 +2,18 @@ name: Adjustment
 type: object
 description: >
   A manual correction by staff, against the house's manual_adjustment account.
-  Positive credits the player, negative debits. Who and why are mandatory.
+  The direction says which way; the amount is positive. Who and why are mandatory.
 properties:
   player:
     type: PlayerId
   currency:
     type: Currency
+  direction:
+    type: AdjustmentDirection
+    description: Credit gives the player the amount, Debit takes it
   amount:
-    type: i64
-    description: Signed, never 0
+    type: Money
+    description: Positive, like every amount (Money is at least 1, so a zero adjustment can't be sent)
   actor:
     type: string
     minLength: 1
@@ -21,3 +24,6 @@ properties:
     maxLength: 1024
   idempotency_key:
     type: IdempotencyKey
+  reason:
+    type: UpdateBalanceReason
+    description: "Why - usually ManualBalanceEdit"

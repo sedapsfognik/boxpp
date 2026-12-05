@@ -1,0 +1,19 @@
+name: Opening
+type: object
+description: >
+  A starting grant at account creation (Initial: play money, bots) or a presaved balance found at KYC (PresavedBalance), credited to available.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  amount:
+    type: Money
+  idempotency_key:
+    type: IdempotencyKey
+  reason:
+    type: UpdateBalanceReason
+    description: "Initial or PresavedBalance"

@@ -14,3 +14,6 @@ properties:
     type: string
     minLength: 1
     maxLength: 1024
+  reason:
+    type: UpdateBalanceReason
+    description: "Why - e.g. LogicErrorRestore"

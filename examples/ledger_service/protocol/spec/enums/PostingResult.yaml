@@ -1,0 +1,8 @@
+name: PostingResult
+type: integer_enum
+description: >
+  What a posting did: Posted (a new journal entry), AlreadyPosted (the same request was posted before; its entry is returned) or NothingToPost (accepted, but on the balances nothing moves - a lost casino round, a late settle with no allowance left; no entry).
+values:
+  - Posted: 1
+  - AlreadyPosted: 2
+  - NothingToPost: 3

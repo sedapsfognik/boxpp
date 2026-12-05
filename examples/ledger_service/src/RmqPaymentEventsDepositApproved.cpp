@@ -11,13 +11,12 @@
 BOXPP_RMQ(LedgerService, DepositApproved, body)
 // clang-format on
 {
-  ledger::templates::payments::DepositArgs a;
-  a.player          = body->player().value();
-  a.unit            = ledger_service::unitOf(body->currency());
-  a.provider        = body->provider();
-  a.amount          = body->amount().value();
-  a.transactionUuid = body->transaction().value();
-  return ledger_service::published(
-    [&] { return ledger_service::engine().post(ledger::templates::payments::depositApprove(ledger_service::meta(ledger_service::reason::Deposit), a)); },
-    a.transactionUuid + ":" + a.state);
+  const ledger::templates::payments::DepositArgs deposit{ .player          = body->player().value(),
+                                                          .unit            = ledger_service::unitOf(body->currency()),
+                                                          .provider        = ledger_service::providerRef(body->provider()),
+                                                          .amount          = body->amount().value(),
+                                                          .transactionUuid = body->transaction().value() };
+  return ledger_service::published(ledger_service::engine().post(ledger::templates::payments::depositApprove(
+                                     ledger_service::meta(ledger_api::UpdateBalanceReason::DepositApproveByPp), deposit)),
+                                   deposit.transactionUuid + ":" + deposit.state);
 }

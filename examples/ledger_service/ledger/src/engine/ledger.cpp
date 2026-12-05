@@ -79,46 +79,66 @@ Ledger::Ledger(std::shared_ptr<const Catalog> catalog, std::shared_ptr<Storage> 
     throw std::invalid_argument("Ledger needs a catalog and a storage");
 }
 
+namespace
+{
+
+void rollbackQuietly(std::unique_ptr<StorageTx>& tx)
+{
+  if (!tx)
+    return;
+  try
+  {
+    tx->rollback();
+  }
+  catch (...)
+  {
+  }
+}
+
+PostOutcome unavailable(std::string why)
+{
+  PostOutcome out;
+  out.result  = PostResult::Unavailable;
+  out.message = std::move(why);
+  return out;
+}
+
+} // namespace
+
+// The self-contained calls (post, reverse, closeAccount) never throw on a storage failure: a
+// database that fails, or stays busy through every retry, is PostResult::Unavailable. Only a
+// programming error (anything that isn't a StorageError) propagates. postInTransaction is different:
+// it throws RetryableError, because its caller has to retry its whole transaction.
 template<class Fn>
 PostOutcome Ledger::withRetries(Fn&& fn)
 {
   for (int attempt = 0;; ++attempt)
   {
-    auto tx = storage_->begin();
+    std::unique_ptr<StorageTx> tx;
     try
     {
+      tx              = storage_->begin();
       PostOutcome out = fn(*tx);
-      if (out.result == PostResult::Posted)
-      {
+      if (out.result == PostResult::Posted || !out.closed.empty())
         tx->commit();
-      }
       else
-      {
         tx->rollback();
-      }
       return out;
     }
-    catch (const RetryableError&)
+    catch (const RetryableError& e)
     {
-      try
-      {
-        tx->rollback();
-      }
-      catch (...)
-      {
-      }
+      rollbackQuietly(tx);
       if (attempt + 1 >= options_.maxRetries)
-        throw;
+        return unavailable("the database stayed busy through " + std::to_string(options_.maxRetries) + " attempts: " + e.what());
+    }
+    catch (const StorageError& e)
+    {
+      rollbackQuietly(tx);
+      return unavailable(e.what());
     }
     catch (...)
     {
-      try
-      {
-        tx->rollback();
-      }
-      catch (...)
-      {
-      }
+      rollbackQuietly(tx);
       throw;
     }
   }
@@ -274,7 +294,25 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     }
   }
   if (transfers.empty())
-    return fail(PostResult::Invalid, "nothing to post");
+  {
+    if (!spec.planner)
+      return fail(PostResult::Invalid, "nothing to post");
+    // Nothing moves. Accounts the entry would close are closed if they are empty: no entry is
+    // written, but the call commits (e.g. a tournament whose pool is already empty).
+    PostOutcome none = fail(PostResult::NothingToPost, "the balances leave nothing to move");
+    for (const auto& key : closeAfter)
+    {
+      const auto& st = states.at(key);
+      if (st.balance != 0)
+        return fail(PostResult::PreconditionFailed, "account to close would keep a balance: " + key.toString());
+      if (st.open && std::find(none.closed.begin(), none.closed.end(), key) == none.closed.end())
+      {
+        tx.closeAccount(ids.at(key));
+        none.closed.push_back(key);
+      }
+    }
+    return none;
+  }
 
   // 4. Compute the effect: postings with seq and balance_after, per account in transfer order.
   struct Working
@@ -310,6 +348,12 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     if (__builtin_sub_overflow(from.balance, t.amount, &from.balance) || __builtin_add_overflow(to.balance, t.amount, &to.balance))
     {
       return fail(PostResult::Invalid, "balance overflow");
+    }
+    // Every posting, not just the final balance: the reconciler checks each balance_after (I4), so
+    // a template that dips an account below zero inside the entry is refused here.
+    if (from.balance < 0 && !catalog_->accountType(t.from.type)->allowNegative)
+    {
+      return fail(PostResult::InsufficientFunds, "insufficient funds on " + catalog_->accountType(t.from.type)->code + " (" + t.from.toString() + ")");
     }
     postings.push_back(PostingRecord{ from.id, 0, 0, ++from.seq, -t.amount, from.balance });
     postings.push_back(PostingRecord{ to.id, 0, 0, ++to.seq, t.amount, to.balance });
@@ -392,7 +436,15 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
 
 PostResult Ledger::closeAccount(const AccountKey& key)
 {
-  auto found = storage_->findAccount(key);
+  std::optional<AccountRecord> found;
+  try
+  {
+    found = storage_->findAccount(key);
+  }
+  catch (const StorageError&)
+  {
+    return PostResult::Unavailable;
+  }
   if (!found)
     return PostResult::PreconditionFailed;
   PostOutcome out = withRetries(

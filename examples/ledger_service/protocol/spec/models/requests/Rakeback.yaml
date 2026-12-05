@@ -1,0 +1,21 @@
+name: Rakeback
+type: object
+description: >
+  Rakeback paid to available (spin games) or to the player's chips at a table.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  amount:
+    type: Money
+  table:
+    type: optional<string>
+    minLength: 1
+    maxLength: 64
+    description: Paid to the player's chips at this table instead of available
+  idempotency_key:
+    type: IdempotencyKey

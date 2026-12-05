@@ -1,0 +1,19 @@
+name: CasinoBonusHold
+type: object
+description: >
+  A positive poker result or a tournament prize while the player's casino bonus is live: that much of available becomes held winnings.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  bonus:
+    type: RefId
+    description: The casino bonus (its uuid)
+  amount:
+    type: Money
+  idempotency_key:
+    type: IdempotencyKey
+  reason:
+    type: UpdateBalanceReason
+    description: "The win's reason (WinLoss, ShowdownWinLoss, AwardTournamentPrizes, ...)"

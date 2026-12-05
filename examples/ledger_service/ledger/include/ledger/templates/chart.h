@@ -58,12 +58,19 @@ inline constexpr AccountTypeId PlayerDepositHold       = 6;
 inline constexpr AccountTypeId PlayerBonusLocked       = 7;
 inline constexpr AccountTypeId PlayerRestricted        = 8;
 inline constexpr AccountTypeId PlayerReceivable        = 9;
+inline constexpr AccountTypeId PlayerBonusWinnings     = 10;
 // Wagering progress (non-cash unit)
 inline constexpr AccountTypeId BonusWagerRequired = 20;
 inline constexpr AccountTypeId BonusWagered       = 21;
 inline constexpr AccountTypeId BonusWagerSource   = 22;
+// Casino bonus wallet v2 control (non-cash units)
+inline constexpr AccountTypeId BonusAllowance     = 23;
+inline constexpr AccountTypeId BonusControlSource = 24;
+inline constexpr AccountTypeId BonusLiveSlot      = 25;
+inline constexpr AccountTypeId BonusLive          = 26;
 // Pools
-inline constexpr AccountTypeId TournamentPool = 30;
+inline constexpr AccountTypeId TournamentPool       = 30;
+inline constexpr AccountTypeId TournamentChipIssuer = 31;
 // House income
 inline constexpr AccountTypeId HouseRake         = 40;
 inline constexpr AccountTypeId HouseFeeIncome    = 41;
@@ -108,16 +115,28 @@ inline constexpr TemplateId HandSettlement     = 23;
 inline constexpr TemplateId Cashout            = 24;
 inline constexpr TemplateId MaintenanceRestore = 25;
 inline constexpr TemplateId Rakeback           = 26;
+inline constexpr TemplateId HandSettlementNet  = 27;
 
 inline constexpr TemplateId TournamentRegister   = 30;
 inline constexpr TemplateId TournamentUnregister = 31;
 inline constexpr TemplateId TournamentOverlay    = 32;
 inline constexpr TemplateId TournamentPrize      = 33;
+inline constexpr TemplateId TournamentBuyIn      = 34;
+inline constexpr TemplateId TournamentChips      = 35;
+inline constexpr TemplateId TournamentClose      = 36;
 
 inline constexpr TemplateId CasinoBonusActivate = 40;
 inline constexpr TemplateId CasinoBet           = 41;
 inline constexpr TemplateId CasinoWin           = 42;
 inline constexpr TemplateId CasinoBonusEnd      = 43;
+inline constexpr TemplateId CasinoRollback      = 44;
+// Casino bonus wallet v2 (the bonus money lives in the casino; the ledger holds the player's real
+// money the bonus restricts, and the bonus's cash-out allowance)
+inline constexpr TemplateId CasinoDepositReserve = 45;
+inline constexpr TemplateId CasinoDepositRelease = 46;
+inline constexpr TemplateId CasinoWalletActivate = 47;
+inline constexpr TemplateId CasinoWalletHold     = 48;
+inline constexpr TemplateId CasinoWalletSettle   = 49;
 
 inline constexpr TemplateId PromoCredit  = 50;
 inline constexpr TemplateId Compensation = 51;
@@ -127,17 +146,29 @@ inline constexpr TemplateId ManagedFloat = 54;
 
 inline constexpr TemplateId ManualAdjustment = 60;
 inline constexpr TemplateId OpeningBalance   = 61;
+inline constexpr TemplateId FxConversion     = 62;
 
 TemplateRef v1(TemplateId id); // version 1 of a template
 } // namespace tpl
 
 // Money type of the wagering-progress unit. Must not collide with the platform's money types.
 inline constexpr MoneyType kWagerMoneyType = 1000;
+// Money type of a casino bonus's cash-out allowance (wallet v2), per currency.
+inline constexpr MoneyType kAllowanceMoneyType = 1001;
+// Money type of the live-bonus slot (wallet v2): one per player, across currencies (currency 0).
+inline constexpr MoneyType kSlotMoneyType = 1002;
 
 std::shared_ptr<Catalog> standardCatalog();
 
-// The seed migration (V1.002) generated from the catalog; a test keeps the file in sync.
+// The seed migration (db/ledger/migrations/…_standard_chart.sql) generated from the catalog; a
+// test keeps the file in sync.
 std::string seedSql(const Catalog& catalog);
+
+// The service's protocol enums of the chart (protocol/spec/enums/AccountType.yaml and
+// JournalTemplate.yaml), generated from the catalog so the API's numbers are the chart's ids; a
+// test keeps the files in sync. Codes become PascalCase names: player_available → PlayerAvailable.
+std::string accountTypeEnumYaml(const Catalog& catalog);
+std::string journalTemplateEnumYaml(const Catalog& catalog);
 
 // Key helpers.
 AccountKey playerKey(AccountTypeId type, OwnerId player, Unit unit, std::string ref = {});

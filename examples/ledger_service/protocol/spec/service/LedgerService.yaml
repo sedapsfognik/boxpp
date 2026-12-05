@@ -57,7 +57,10 @@ http/public/get/entries/{entry}:
     type: api_key
 
 # --- postings (admin) --------------------------------------------------------------
-# Each answers 200 with a Receipt (posted, or already_posted for a repeat),
+# Everything on the wire is a number or an enum (currencies are ISO 4217 numeric
+# codes, reasons are the platform's UpdateBalanceReason, providers its
+# PaymentProvider); strings are only ids (idempotency keys) and free text (actor,
+# comment). Each answers 200 with a Receipt (Posted, or AlreadyPosted for a repeat),
 # 409 for an idempotency conflict, 422 when the ledger refuses (insufficient
 # funds, closed account, failed precondition) and 400 for an invalid request.
 
@@ -98,7 +101,7 @@ http/admin/post/withdrawals/returned:
   summary: "A withdrawal was cancelled or declined: pending → available"
   operationId: handleWithdrawalReturned
   parameters:
-    - application/json: Withdrawal
+    - application/json: WithdrawalReturn
   responses:
     "200":
       application/json: Receipt
@@ -132,6 +135,341 @@ http/admin/post/reversals:
   operationId: handleReversal
   parameters:
     - application/json: Reversal
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+# --- the platform's other balance operations (COMPATIBILITY.md) -----------------
+# One endpoint per kind of balance update account_service does today, so its custom
+# updates can move to the ledger through the generated client. Limits stay with
+# the callers; the ledger books what they allowed.
+
+http/admin/post/poker/waitlist/reserve:
+  summary: "Join a waitlist: available → the entry"
+  operationId: handlePokerWaitlistReserve
+  parameters:
+    - application/json: WaitlistReserve
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/poker/waitlist/return:
+  summary: "Leave a waitlist: the whole entry → available"
+  operationId: handlePokerWaitlistReturn
+  parameters:
+    - application/json: WaitlistReturn
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/poker/buy_ins:
+  summary: "Buy in or rebuy from available: available → the table"
+  operationId: handlePokerBuyIn
+  parameters:
+    - application/json: PokerBuyIn
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/poker/seats:
+  summary: "Seat a waitlisted player: the entry → the table"
+  operationId: handlePokerSeat
+  parameters:
+    - application/json: PokerSeat
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/poker/cashouts:
+  summary: "Chips off a table: the table → available"
+  operationId: handlePokerCashout
+  parameters:
+    - application/json: PokerCashout
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/poker/hands:
+  summary: "A hand's result: losers' chips to the winners and the rake to the house"
+  operationId: handlePokerHand
+  parameters:
+    - application/json: PokerHand
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/poker/restores:
+  summary: "Money a crashed game left behind → available"
+  operationId: handlePokerRestore
+  parameters:
+    - application/json: PokerRestore
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/promotions/credits:
+  summary: "A promotional credit: the campaign's expense → the player"
+  operationId: handlePromoCredit
+  parameters:
+    - application/json: PromoCredit
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/promotions/rakeback:
+  summary: "Rakeback: the house's rakeback expense → the player"
+  operationId: handleRakeback
+  parameters:
+    - application/json: Rakeback
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/promotions/compensations:
+  summary: "Compensation: the house makes good a problem it caused"
+  operationId: handleCompensation
+  parameters:
+    - application/json: Compensation
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/payroll:
+  summary: "Pay (or take back) money for work"
+  operationId: handlePayroll
+  parameters:
+    - application/json: Payroll
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/managed/top_ups:
+  summary: "Top up a house-managed player"
+  operationId: handleManagedTopUp
+  parameters:
+    - application/json: ManagedTopUp
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/managed/flushes:
+  summary: "Take all of a house-managed player's money back"
+  operationId: handleManagedFlush
+  parameters:
+    - application/json: ManagedFlush
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/openings:
+  summary: "A balance that comes from outside the ledger's history"
+  operationId: handleOpening
+  parameters:
+    - application/json: Opening
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/fx/conversions:
+  summary: "Convert a player's money between currencies"
+  operationId: handleFxConversion
+  parameters:
+    - application/json: FxConversion
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/tournaments/buy_ins:
+  summary: "Register: buy-in → the pool, fee → the house, chips issued"
+  operationId: handleTournamentBuyIn
+  parameters:
+    - application/json: TournamentBuyIn
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/tournaments/chips:
+  summary: "Issue or burn tournament chips"
+  operationId: handleTournamentChips
+  parameters:
+    - application/json: TournamentChips
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/tournaments/cashouts:
+  summary: "The player leaves the tournament table: their chips are burned"
+  operationId: handleTournamentCashout
+  parameters:
+    - application/json: TournamentCashout
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/tournaments/refunds:
+  summary: "Buy-in and fee back, chips burned"
+  operationId: handleTournamentRefund
+  parameters:
+    - application/json: TournamentRefund
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/tournaments/prizes:
+  summary: "A prize from the pool (the house covers an overlay)"
+  operationId: handleTournamentPrize
+  parameters:
+    - application/json: TournamentPrize
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/tournaments/close:
+  summary: "The tournament is over: what is left in the pool → the house"
+  operationId: handleTournamentClose
+  parameters:
+    - application/json: TournamentClose
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/casino/bets:
+  summary: "A casino stake: the player → the aggregator"
+  operationId: handleCasinoBet
+  parameters:
+    - application/json: CasinoBet
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/casino/wins:
+  summary: "A casino win or refund: the aggregator → the player"
+  operationId: handleCasinoWin
+  parameters:
+    - application/json: CasinoWin
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/casino/rollbacks:
+  summary: "Roll back earlier callbacks of a round"
+  operationId: handleCasinoRollback
+  parameters:
+    - application/json: CasinoRollback
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/casino/deposits/reserve:
+  summary: "Reserve a qualifying deposit for a casino bonus"
+  operationId: handleCasinoDepositReserve
+  parameters:
+    - application/json: CasinoDepositReserve
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/casino/deposits/release:
+  summary: "Release a deposit reservation no bonus took"
+  operationId: handleCasinoDepositRelease
+  parameters:
+    - application/json: CasinoDepositRelease
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/casino/bonuses/activate:
+  summary: "Activate a casino bonus"
+  operationId: handleCasinoBonusActivate
+  parameters:
+    - application/json: CasinoBonusActivate
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/casino/bonuses/hold:
+  summary: "Hold a poker or tournament win while a bonus is live"
+  operationId: handleCasinoBonusHold
+  parameters:
+    - application/json: CasinoBonusHold
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/casino/bonuses/settle:
+  summary: "Settle a casino bonus: completed or cancelled"
+  operationId: handleCasinoBonusSettle
+  parameters:
+    - application/json: CasinoBonusSettle
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/withdrawals/withheld:
+  summary: "PRM declined a withdrawal: pending → withheld"
+  operationId: handleWithdrawalWithheld
+  parameters:
+    - application/json: WithdrawalReturn
   responses:
     "200":
       application/json: Receipt

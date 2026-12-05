@@ -10,14 +10,13 @@
 BOXPP_RMQ(LedgerService, WithdrawalPaid, body)
 // clang-format on
 {
-  ledger::templates::payments::WithdrawalArgs a;
-  a.player          = body->player().value();
-  a.unit            = ledger_service::unitOf(body->currency());
-  a.provider        = body->provider();
-  a.amount          = body->amount().value();
-  a.transactionUuid = body->transaction().value();
-  a.feeToHouse      = body->fee_to_house().value_or(0);
-  return ledger_service::published(
-    [&] { return ledger_service::engine().post(ledger::templates::payments::withdrawalPaid(ledger_service::meta(ledger_service::reason::Withdrawal), a)); },
-    a.transactionUuid + ":withdrawal_paid");
+  const ledger::templates::payments::WithdrawalArgs withdrawal{ .player          = body->player().value(),
+                                                                .unit            = ledger_service::unitOf(body->currency()),
+                                                                .provider        = ledger_service::providerRef(body->provider()),
+                                                                .amount          = body->amount().value(),
+                                                                .transactionUuid = body->transaction().value(),
+                                                                .feeToHouse      = body->fee_to_house().value_or(0) };
+  return ledger_service::published(ledger_service::engine().post(ledger::templates::payments::withdrawalPaid(
+                                     ledger_service::meta(ledger_api::UpdateBalanceReason::WithdrawalApproveByPp), withdrawal)),
+                                   withdrawal.transactionUuid + ":withdrawal_paid");
 }

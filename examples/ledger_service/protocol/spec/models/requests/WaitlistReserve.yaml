@@ -1,0 +1,19 @@
+name: WaitlistReserve
+type: object
+description: >
+  A buy-in reserved while the player waits for a seat (buy-in plus rake).
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  entry:
+    type: RefId
+    description: The waitlist entry
+  amount:
+    type: Money
+  idempotency_key:
+    type: IdempotencyKey

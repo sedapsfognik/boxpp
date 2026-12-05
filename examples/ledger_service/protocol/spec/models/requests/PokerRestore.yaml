@@ -1,0 +1,20 @@
+name: PokerRestore
+type: object
+description: >
+  Maintenance restore after a game-server crash: the whole table account or waitlist entry goes back to available and closes.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  money_type:
+    type: optional<MoneyType>
+    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  kind:
+    type: HangingMoney
+  ref:
+    type: RefId
+    description: The table or the waitlist entry
+  restore_run:
+    type: RefId
+    description: The restore run (one entry per account per run)

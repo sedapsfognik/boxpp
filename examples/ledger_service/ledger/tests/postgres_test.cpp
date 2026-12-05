@@ -250,15 +250,11 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
           }
           if (s.transfers.empty())
             continue;
-          try
-          {
-            if (ledger_->post(s).result == PostResult::Posted)
-              ++posted;
-          }
-          catch (const RetryableError&)
-          {
+          const auto result = ledger_->post(s).result;
+          if (result == PostResult::Posted)
+            ++posted;
+          if (result == PostResult::Unavailable)
             ++gaveUp;
-          }
         }
       });
   }

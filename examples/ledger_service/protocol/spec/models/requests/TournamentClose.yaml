@@ -1,0 +1,9 @@
+name: TournamentClose
+type: object
+description: >
+  Closes the prize pool and the chip issuer (every chip must have been burned); what is left in the pool goes to the house.
+properties:
+  currency:
+    type: Currency
+  tournament:
+    type: RefId

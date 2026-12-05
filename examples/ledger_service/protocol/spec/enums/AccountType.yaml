@@ -1,0 +1,44 @@
+# Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp). Do not edit by
+# hand: a test fails when this file and the C++ catalog differ. Regenerate with ledger_protocol_enums.
+name: AccountType
+type: integer_enum
+description: >
+  The ledger's account types (its chart of accounts): what an account holds and who owns it. The numbers are the chart's ids.
+values:
+  - PlayerAvailable: 1
+  - PlayerInWaitlist: 2
+  - PlayerInPlay: 3
+  - PlayerPendingWithdrawal: 4
+  - PlayerWithheld: 5
+  - PlayerDepositHold: 6
+  - PlayerBonusLocked: 7
+  - PlayerRestricted: 8
+  - PlayerReceivable: 9
+  - PlayerBonusWinnings: 10
+  - BonusWagerRequired: 20
+  - BonusWagered: 21
+  - BonusWagerSource: 22
+  - BonusAllowance: 23
+  - BonusControlSource: 24
+  - BonusLiveSlot: 25
+  - BonusLive: 26
+  - TournamentPool: 30
+  - TournamentChipIssuer: 31
+  - HouseRake: 40
+  - HouseFeeIncome: 41
+  - HouseConfiscation: 42
+  - HouseBonusForfeit: 43
+  - HouseBonusExpense: 50
+  - HouseRakebackExpense: 51
+  - HousePayrollExpense: 52
+  - HouseCompensationExpense: 53
+  - HouseOverlayExpense: 54
+  - HousePspFeeExpense: 55
+  - HouseBadDebtExpense: 56
+  - HouseManagedFloat: 57
+  - ProviderClearing: 70
+  - CasinoAggregatorClearing: 71
+  - TaxPayable: 72
+  - FxPosition: 73
+  - ManualAdjustment: 74
+  - MigrationOpening: 75

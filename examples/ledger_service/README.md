@@ -35,6 +35,7 @@ domain — money — carried by boxpp end to end.
 | `db/ledger/` | dbmate migrations and the committed schema snapshot the storage's sqlpp11 tables are generated from |
 | `infra/local/main.tf` | Terraform: PostgreSQL, RabbitMQ, migrations and the service, from the spec's `resources:` |
 | `scripts/story.sh` | A walk through the ledger against the running service |
+| `COMPATIBILITY.md` | Every balance operation of account_service, reason by reason, and its endpoint here |
 | `HANDOVER.md` | For the team taking it over: what's decided, what's not, where to start |
 
 ## Run it
@@ -55,15 +56,25 @@ service on `:9180` (public) and `:9181` (admin). It runs next to the demo's envi
 
 ## The API
 
-Amounts are integers in minor units (cents). Both servers want `X-API-Key` (the local keys are in
-`infra/local/main.tf`), except `GET /health`.
+Everything on the wire is a number or an enum, so the generated clients (C++, TypeScript) catch a
+wrong value at compile time; strings are only ids (idempotency keys, refs) and free text (actor,
+comment). Amounts are integers in minor units (cents). Both servers want `X-API-Key` (the local keys
+are in `infra/local/main.tf`), except `GET /health`.
+
+| Enum (`protocol/spec/enums`) | Numbers |
+| --- | --- |
+| `Currency` | ISO 4217 numeric codes: EUR 978, USD 840, GBP 826, … |
+| `PaymentProvider`, `UpdateBalanceReason`, `MoneyType` | The platform's own numbers |
+| `AccountType`, `JournalTemplate` | The ledger chart's ids, generated from the C++ chart (`ledger_protocol_enums`; a test fails on drift) |
+| `PostingResult` | Posted 1, AlreadyPosted 2, NothingToPost 3 |
 
 ```sh
 curl -s -X POST localhost:9181/deposits -H 'X-API-Key: secret-api-key-change-in-production' \
   -H 'Content-Type: application/json' \
-  -d '{"player":1,"currency":"EUR","amount":10000,"provider":"stripe","transaction":"5f0c…"}'
-# {"result":"posted","entry":1,"balances":[{"account":"player_available/1/EUR",…,"balance":10000},
-#                                           {"account":"provider_clearing/0/EUR/stripe",…,"balance":-10000}]}
+  -d '{"player":1,"currency":978,"amount":10000,"provider":1,"transaction":"5f0c…"}'
+# {"result":1,"entry":1,"balances":[
+#   {"account":{"type":1,"owner":1,"money_type":1,"currency":978,"ref":""},"balance":10000,"open":true},
+#   {"account":{"type":70,"owner":0,"money_type":1,"currency":978,"ref":"Skrill"},"balance":-10000,…}]}
 
 curl -s localhost:9180/players/1/balances -H 'X-API-Key: public-api-key-change-in-production'
 curl -s localhost:9180/entries/1 -H 'X-API-Key: public-api-key-change-in-production'
@@ -74,14 +85,31 @@ curl -s localhost:9180/entries/1 -H 'X-API-Key: public-api-key-change-in-product
 | `POST /deposits` | provider → player (repays debt first) |
 | `POST /withdrawals` | available → pending withdrawal |
 | `POST /withdrawals/paid` | pending → provider (`fee_to_house` stays with the house) |
-| `POST /withdrawals/returned` | pending → available |
+| `POST /withdrawals/returned` | pending → available (the body's `reason` says why) |
 | `POST /transfers` | player → player |
-| `POST /adjustments` | staff correction against `manual_adjustment` (actor and comment required) |
-| `POST /reversals` | the mirror image of an entry, at most once |
+| `POST /adjustments` | staff correction against `manual_adjustment` (actor, comment and reason required) |
+| `POST /reversals` | the mirror image of an entry, at most once (with a reason) |
+| `POST /withdrawals/withheld` | pending → withheld (a PRM decline: still the player's, terminal) |
 | RabbitMQ `deposit_approved`, `withdrawal_paid` | the same postings as their HTTP twins; an `EntryPosted` goes to `ledger.events` |
 
-Answers: 200 `Receipt` (`posted`, or `already_posted` for a repeat), 400 invalid request, 409
-idempotency conflict, 422 refused by the ledger, 503 database busy or down.
+The rest of the admin server covers every other balance operation the platform performs today, so
+account_service can hand them to the ledger — [COMPATIBILITY.md](COMPATIBILITY.md) maps every
+`UpdateBalanceReason` to its endpoint:
+
+| Endpoints | Posts |
+| --- | --- |
+| `/poker/waitlist/{reserve,return}`, `/poker/seats`, `/poker/buy_ins`, `/poker/cashouts`, `/poker/restores` | waitlist, seating (with the rejoin rule), rebuys, full and partial cashouts, crash restores |
+| `/poker/hands` | a hand from per-player nets and rake: one entry, rake to the house, losers' chips to winners |
+| `/tournaments/{buy_ins,chips,cashouts,refunds,prizes,close}` | a real prize pool and fee, chips from an issuer, refunds, prizes with overlay, the close |
+| `/casino/{bets,wins,rollbacks}` | stakes (partial for wagering bets), wins (0 posts nothing), rollbacks over several callbacks |
+| `/casino/deposits/{reserve,release}`, `/casino/bonuses/{activate,hold,settle}` | the casino bonus wallet v2: principal, held winnings, cash-out allowance |
+| `/promotions/{credits,rakeback,compensations}`, `/payroll`, `/managed/{top_ups,flushes}`, `/openings`, `/fx/conversions` | bonuses and prizes (to available or a table), pay, managed players, starting grants, FX |
+
+Answers: 200 `Receipt` (`Posted`, `AlreadyPosted` for a repeat, or `NothingToPost` when the
+balances leave nothing to move — a lost casino round), 400 invalid request, 409
+idempotency conflict, 422 refused by the ledger, 503 database busy or down (`Unavailable`: nothing
+was posted; retrying is safe). Handlers hold no try/catch and no validation: the body is already a
+valid model, and boxpp's macros turn anything thrown into an error answer.
 
 ## Changing it
 

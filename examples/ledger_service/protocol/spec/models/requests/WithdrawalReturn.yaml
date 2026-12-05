@@ -1,0 +1,9 @@
+name: WithdrawalReturn
+type: Withdrawal
+description: >
+  A withdrawal that goes back to the player's available balance - cancelled by
+  the player or by staff, or declined - and why.
+properties:
+  reason:
+    type: UpdateBalanceReason
+    description: e.g. WithdrawalCancelByPlayer, WithdrawalDeclineByPrm, WithdrawalWebhookDeclineByPp

@@ -1,0 +1,6 @@
+name: AdjustmentDirection
+type: integer_enum
+description: Which way a manual adjustment moves the money, for the player
+values:
+  - Credit: 1
+  - Debit: 2

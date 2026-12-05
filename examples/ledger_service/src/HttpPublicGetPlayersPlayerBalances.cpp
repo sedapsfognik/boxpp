@@ -3,7 +3,6 @@
 
 #include "ledger/templates/chart.h"
 
-#include <exception>
 #include <vector>
 
 using boxpp::HttpResult;
@@ -15,20 +14,15 @@ using boxpp::HttpResult;
 BOXPP_HTTP(LedgerService, PlayerRef, query)
 // clang-format on
 {
-  try
+  const auto player = query->player().value();
+  std::vector<AccountBalance> accounts;
+  for (const auto& a : ledger_service::engine().balancesOf(ledger::chart::owner::Player, player))
   {
-    const auto player = query->player().value();
-    std::vector<AccountBalance> accounts;
-    for (const auto& a : ledger_service::engine().balancesOf(ledger::chart::owner::Player, player))
-    {
-      auto made = AccountBalanceValidator::create(ledger_service::accountLabel(a.key), ledger_service::accountTypeCode(a.key.type), a.balance, a.open);
-      if (made.model)
-        accounts.push_back(*made.model);
-    }
-    return HttpResult<PlayerBalances>(PlayerBalancesValidator::create(player, accounts));
+    const auto account = ledger_service::accountOf(a.key);
+    if (!account)
+      continue;
+    if (auto made = AccountBalanceValidator::create(a.balance, a.open, account); made.model)
+      accounts.push_back(*made.model);
   }
-  catch (const std::exception& e)
-  {
-    return HttpResult<PlayerBalances>(Pistache::Http::Code::Service_Unavailable, std::string("the ledger's database failed: ") + e.what());
-  }
+  return HttpResult<PlayerBalances>(PlayerBalancesValidator::create(player, accounts));
 }

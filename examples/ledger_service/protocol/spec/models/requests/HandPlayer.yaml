@@ -1,0 +1,15 @@
+name: HandPlayer
+type: object
+description: One player's part in a hand
+properties:
+  player:
+    type: PlayerId
+  net:
+    type: SignedMoney
+    description: The player's result after rake (negative - lost)
+  rake:
+    type: MoneyOrZero
+    description: The rake the player paid, in minor units (the game server's participation rake, rounded by the caller)
+  left_table:
+    type: bool
+    description: Finalization - the player has left; their table account closes if the hand empties it

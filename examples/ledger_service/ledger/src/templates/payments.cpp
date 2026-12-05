@@ -139,6 +139,10 @@ JournalEntrySpec withdrawalRequest(const Meta& meta, const WithdrawalArgs& a)
   auto s = makeSpec(tpl::WithdrawalRequest, meta);
   linkPayment(s, a.transactionUuid, a.stateRowId, a.state.empty() ? "withdrawal_requested" : a.state);
   s.transfers.push_back(TransferSpec{ available(a.player, a.unit), pending(a.player, a.unit), a.amount, std::nullopt });
+  if (a.bonusForfeiture > 0)
+  {
+    s.transfers.push_back(TransferSpec{ available(a.player, a.unit), houseKey(acct::HouseBonusForfeit, a.unit), a.bonusForfeiture, std::nullopt });
+  }
   return s;
 }
 

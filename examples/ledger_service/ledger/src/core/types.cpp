@@ -34,6 +34,10 @@ const char* toString(PostResult r)
       return "IdempotencyConflict";
     case PostResult::Invalid:
       return "Invalid";
+    case PostResult::Unavailable:
+      return "Unavailable";
+    case PostResult::NothingToPost:
+      return "NothingToPost";
   }
   return "Unknown";
 }
@@ -47,7 +51,7 @@ Plan Plan::rejected(std::string why)
 
 bool PostOutcome::ok() const
 {
-  return result == PostResult::Posted || result == PostResult::AlreadyPosted;
+  return result == PostResult::Posted || result == PostResult::AlreadyPosted || result == PostResult::NothingToPost;
 }
 
 } // namespace ledger

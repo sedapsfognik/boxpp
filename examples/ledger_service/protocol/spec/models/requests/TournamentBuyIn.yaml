@@ -1,0 +1,30 @@
+name: TournamentBuyIn
+type: object
+description: >
+  A tournament registration, from a waitlist entry (it closes; what it holds beyond goes back) or from available. Chips are issued in the TournamentChips unit of the currency.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  tournament:
+    type: RefId
+  entry:
+    type: optional<string>
+    minLength: 1
+    maxLength: 64
+    description: Pays from this waitlist entry
+  buy_in:
+    type: MoneyOrZero
+    description: To the prize pool (0 for a freeroll)
+  fee:
+    type: MoneyOrZero
+    description: To the house (the platform's tournament rake)
+  session:
+    type: RefId
+    description: The game session (table) the player's tournament chips sit on
+  chips:
+    type: MoneyOrZero
+    description: Starting chips (0 - issued later)
+  idempotency_key:
+    type: IdempotencyKey

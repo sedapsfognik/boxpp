@@ -1,0 +1,16 @@
+name: TournamentPrize
+type: object
+description: >
+  A prize to one player. `place` names it, so a player can win several (knockouts, postponed prizes); a repeat of the same place is already_posted.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  tournament:
+    type: RefId
+  place:
+    type: RefId
+    description: Which prize (a place, a knockout id)
+  amount:
+    type: Money

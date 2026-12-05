@@ -1,0 +1,8 @@
+name: RefId
+type: string
+description: >
+  An id from outside the ledger that names one of its accounts or links: a
+  table, a waitlist entry, a tournament, a bonus, a campaign, a casino round or
+  callback, an aggregator. Opaque to the ledger.
+minLength: 1
+maxLength: 64

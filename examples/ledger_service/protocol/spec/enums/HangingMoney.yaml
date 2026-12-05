@@ -1,0 +1,6 @@
+name: HangingMoney
+type: integer_enum
+description: Where a restore finds money a crashed game left behind
+values:
+  - Table: 1
+  - WaitlistEntry: 2

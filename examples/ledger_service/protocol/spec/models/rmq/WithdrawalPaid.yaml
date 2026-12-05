@@ -11,9 +11,8 @@ properties:
   amount:
     type: Money
   provider:
-    type: string
-    minLength: 1
-    maxLength: 64
+    type: PaymentProvider
+    description: Whose clearing account the money comes from or goes to
   transaction:
     type: uuid
   fee_to_house:

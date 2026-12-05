@@ -1,0 +1,16 @@
+name: TournamentCashout
+type: object
+description: >
+  Every chip the player holds at the session goes back to the issuer and the account closes (TournamentCashout).
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  tournament:
+    type: RefId
+  session:
+    type: RefId
+    description: The game session (table) the player's tournament chips sit on
+  idempotency_key:
+    type: IdempotencyKey

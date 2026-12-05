@@ -5,6 +5,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -33,25 +34,13 @@ Runtime& rt()
   return *runtime_;
 }
 
-constexpr ledger::MoneyType kRealMoney = 1;
-
-std::string currencyName(ledger::Unit unit)
+template<typename E>
+std::optional<E> enumOf(std::uint64_t value)
 {
-  if (unit.moneyType == kRealMoney)
-  {
-    switch (unit.currency)
-    {
-      case 978:
-        return "EUR";
-      case 840:
-        return "USD";
-      case 826:
-        return "GBP";
-    }
-  }
-  if (unit.moneyType == ledger::chart::kWagerMoneyType)
-    return "WAGER-" + currencyName(ledger::Unit{ kRealMoney, unit.currency });
-  return unit.toString();
+  using U = std::underlying_type_t<E>;
+  if (value > std::numeric_limits<U>::max())
+    return std::nullopt;
+  return ledger_api::fromInt<E>(static_cast<U>(value));
 }
 
 std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger::Amount>& touched)
@@ -59,9 +48,11 @@ std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger
   std::vector<AccountBalance> out;
   for (const auto& [key, balance] : touched)
   {
-    const auto account = engine().account(key);
-    auto made          = AccountBalanceValidator::create(accountLabel(key), accountTypeCode(key.type), balance, account ? account->open : true);
-    if (made.model)
+    const auto view = accountOf(key);
+    if (!view)
+      continue;
+    const auto stored = engine().account(key);
+    if (auto made = AccountBalanceValidator::create(balance, stored ? stored->open : true, view); made.model)
       out.push_back(*made.model);
   }
   return out;
@@ -127,95 +118,138 @@ ledger::pg::PostgresStorage& storage()
   return *rt().storage;
 }
 
-ledger::Unit unitOf(ledger_api::Currency currency)
+ledger::Unit unitOf(ledger_api::Currency currency, std::optional<ledger_api::MoneyType> moneyType)
 {
-  switch (currency)
-  {
-    case ledger_api::Currency::EUR:
-      return ledger::Unit{ kRealMoney, 978 };
-    case ledger_api::Currency::USD:
-      return ledger::Unit{ kRealMoney, 840 };
-    case ledger_api::Currency::GBP:
-      return ledger::Unit{ kRealMoney, 826 };
-  }
-  return ledger::Unit{ kRealMoney, 0 };
+  return ledger::Unit{ static_cast<ledger::MoneyType>(ledger_api::toInt(moneyType.value_or(ledger_api::MoneyType::RealMoney))),
+                       static_cast<ledger::Currency>(ledger_api::toInt(currency)) };
 }
 
-std::string accountTypeCode(ledger::AccountTypeId type)
+ledger::Unit chipsOf(ledger_api::Currency currency)
 {
-  const auto* def = catalog().accountType(type);
-  return def ? def->code : "type_" + std::to_string(type);
+  return unitOf(currency, ledger_api::MoneyType::TournamentChips);
 }
 
-std::string accountLabel(const ledger::AccountKey& key)
+std::string providerRef(ledger_api::PaymentProvider provider)
 {
-  std::string label = accountTypeCode(key.type) + "/" + std::to_string(key.owner) + "/" + currencyName(key.unit);
-  if (!key.ref.empty())
-    label += "/" + key.ref;
-  return label;
+  return ledger_api::toStringStd(provider);
 }
 
-ledger::templates::Meta meta(ledger::ReasonCode reason, std::optional<std::string> actor, std::optional<std::string> comment)
+std::shared_ptr<Account> accountOf(const ledger::AccountKey& key)
+{
+  const auto type  = enumOf<ledger_api::AccountType>(key.type);
+  const auto money = enumOf<ledger_api::MoneyType>(key.unit.moneyType);
+  if (!type || !money)
+    return nullptr;
+  const std::optional<ledger_api::Currency> currency =
+    key.unit.currency == 0 ? std::nullopt : enumOf<ledger_api::Currency>(key.unit.currency);
+  return AccountValidator::create(*type, key.owner, *money, currency, key.ref).model;
+}
+
+ledger::templates::Meta meta(ledger_api::UpdateBalanceReason reason, std::optional<std::string> actor, std::optional<std::string> comment)
 {
   ledger::templates::Meta m;
   m.service = kServiceName;
-  m.reason  = reason;
+  m.reason  = static_cast<ledger::ReasonCode>(ledger_api::toInt(reason));
   m.actor   = std::move(actor);
   m.comment = std::move(comment);
   return m;
 }
 
-boxpp::HttpResult<Receipt> answer(const std::function<ledger::PostOutcome()>& post)
+boxpp::HttpResult<Receipt> answer(const ledger::PostOutcome& out)
 {
-  try
+  const std::string why = std::string(ledger::toString(out.result)) + (out.message.empty() ? "" : ": " + out.message);
+  switch (out.result)
   {
-    const ledger::PostOutcome out = post();
-    const std::string why         = std::string(ledger::toString(out.result)) + (out.message.empty() ? "" : ": " + out.message);
-    switch (out.result)
-    {
-      case ledger::PostResult::Posted:
-        return boxpp::HttpResult<Receipt>(ReceiptValidator::create("posted", out.entryId, balancesOf(out.balances)));
-      case ledger::PostResult::AlreadyPosted:
-        return boxpp::HttpResult<Receipt>(ReceiptValidator::create("already_posted", out.entryId, {}));
-      case ledger::PostResult::IdempotencyConflict:
-        return boxpp::HttpResult<Receipt>(Code::Conflict, why);
-      case ledger::PostResult::InsufficientFunds:
-      case ledger::PostResult::AccountClosed:
-      case ledger::PostResult::PreconditionFailed:
-        return boxpp::HttpResult<Receipt>(Code::Unprocessable_Entity, why);
-      case ledger::PostResult::Invalid:
-        break;
-    }
-    return boxpp::HttpResult<Receipt>(Code::Bad_Request, why);
+    case ledger::PostResult::Posted:
+      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger_api::PostingResult::Posted, out.entryId, balancesOf(out.balances)));
+    case ledger::PostResult::AlreadyPosted:
+      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger_api::PostingResult::AlreadyPosted, out.entryId, {}));
+    case ledger::PostResult::NothingToPost:
+      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger_api::PostingResult::NothingToPost, 0, {}));
+    case ledger::PostResult::IdempotencyConflict:
+      return boxpp::HttpResult<Receipt>(Code::Conflict, why);
+    case ledger::PostResult::InsufficientFunds:
+    case ledger::PostResult::AccountClosed:
+    case ledger::PostResult::PreconditionFailed:
+      return boxpp::HttpResult<Receipt>(Code::Unprocessable_Entity, why);
+    case ledger::PostResult::Unavailable:
+      return boxpp::HttpResult<Receipt>(Code::Service_Unavailable, why);
+    case ledger::PostResult::Invalid:
+      break;
   }
-  catch (const ledger::RetryableError& e)
-  {
-    return boxpp::HttpResult<Receipt>(Code::Service_Unavailable, std::string("the ledger is busy, retry: ") + e.what());
-  }
-  catch (const std::exception& e)
-  {
-    spdlog::error("[ledger] posting failed: {}", e.what());
-    return boxpp::HttpResult<Receipt>(Code::Service_Unavailable, "the ledger's database failed");
-  }
+  return boxpp::HttpResult<Receipt>(Code::Bad_Request, why);
 }
 
-boxpp::RmqResult<EntryPosted> published(const std::function<ledger::PostOutcome()>& post, const std::string& idempotencyKey)
+boxpp::HttpResult<Receipt> answer(const ledger::templates::Result<ledger::JournalEntrySpec>& spec)
 {
-  try
+  if (!spec.ok())
+    return boxpp::HttpResult<Receipt>(Code::Bad_Request, spec.error);
+  return answer(engine().post(*spec.value));
+}
+
+CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds)
+{
+  CasinoLegs out;
+  auto keyOf = [](ledger::AccountId id) -> std::optional<ledger::AccountKey>
   {
-    const ledger::PostOutcome out = post();
-    if (out.result == ledger::PostResult::Posted || out.result == ledger::PostResult::AlreadyPosted)
+    const auto stored = storage().account(id);
+    return stored ? std::optional<ledger::AccountKey>(stored->key) : std::nullopt;
+  };
+  for (const auto& id : callbackIds)
+  {
+    const auto entries = engine().entriesByLink(ledger::Link{ ledger::chart::link::AggregatorTx, id });
+    // The callback's own entry is the one whose idempotency key is the callback (a rollback links
+    // its targets too).
+    const ledger::JournalEntryRecord* own = nullptr;
+    for (const auto& e : entries)
     {
-      const char* what = out.result == ledger::PostResult::Posted ? "posted" : "already_posted";
-      return boxpp::RmqResult<EntryPosted>(EntryPostedValidator::create(out.entryId, what, idempotencyKey).model);
+      if (e.idempotencyKey == "casino:" + id)
+        own = &e;
     }
-    spdlog::error("[ledger] payment event {} refused: {} {}", idempotencyKey, ledger::toString(out.result), out.message);
-    return boxpp::RmqResult<EntryPosted>::makeError(std::string(ledger::toString(out.result)) + ": " + out.message);
+    if (!own)
+    {
+      out.missing = id;
+      return out;
+    }
+    for (const auto& leg : ledger::templates::casino::legsOf(*own, keyOf))
+      out.legs.push_back(leg);
   }
-  catch (const std::exception& e)
+  return out;
+}
+
+std::string jsonObject(std::initializer_list<std::pair<const char*, std::string>> fields)
+{
+  std::string out = "{";
+  for (const auto& [name, value] : fields)
   {
-    spdlog::error("[ledger] payment event {} failed: {}", idempotencyKey, e.what());
-    return boxpp::RmqResult<EntryPosted>::makeError(e.what());
+    if (out.size() > 1)
+      out += ",";
+    out += "\"" + std::string(name) + "\":\"";
+    for (const char ch : value)
+    {
+      if (ch == '"' || ch == '\\')
+        out += '\\';
+      if (static_cast<unsigned char>(ch) >= 0x20)
+        out += ch;
+    }
+    out += "\"";
+  }
+  return out + "}";
+}
+
+boxpp::RmqResult<EntryPosted> published(const ledger::PostOutcome& out, const std::string& idempotencyKey)
+{
+  switch (out.result)
+  {
+    case ledger::PostResult::Posted:
+      return boxpp::RmqResult<EntryPosted>(EntryPostedValidator::create(out.entryId, ledger_api::PostingResult::Posted, idempotencyKey).model);
+    case ledger::PostResult::AlreadyPosted:
+      return boxpp::RmqResult<EntryPosted>(EntryPostedValidator::create(out.entryId, ledger_api::PostingResult::AlreadyPosted, idempotencyKey).model);
+    case ledger::PostResult::Unavailable:
+      return boxpp::RmqResult<EntryPosted>::makeRetry(std::string("Unavailable: ") + out.message);
+    default:
+      spdlog::error("[ledger] payment event {} refused: {} {}", idempotencyKey, ledger::toString(out.result), out.message);
+      return boxpp::RmqResult<EntryPosted>::makeError(std::string(ledger::toString(out.result)) + ": " + out.message);
   }
 }
 

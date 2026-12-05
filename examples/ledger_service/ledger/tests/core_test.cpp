@@ -3,6 +3,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <utility>
 
 #include <gtest/gtest.h>
 
@@ -145,6 +146,20 @@ TEST(Chart, SeedMigrationMatchesCatalog)
   std::stringstream file;
   file << in.rdbuf();
   EXPECT_EQ(file.str(), seedSql(*standardCatalog())) << "the chart's seed migration is out of date: regenerate it with ledger_seed_sql";
+}
+
+TEST(Chart, ProtocolEnumsMatchCatalog)
+{
+  // The service's API numbers account types and templates by the chart's ids.
+  for (const auto& [file, expected] : { std::pair{ std::string("AccountType.yaml"), accountTypeEnumYaml(*standardCatalog()) },
+                                        std::pair{ std::string("JournalTemplate.yaml"), journalTemplateEnumYaml(*standardCatalog()) } })
+  {
+    std::ifstream in(std::string(LEDGER_PROTOCOL_ENUMS_DIR) + "/" + file);
+    ASSERT_TRUE(in) << file << " missing";
+    std::stringstream text;
+    text << in.rdbuf();
+    EXPECT_EQ(text.str(), expected) << file << " is out of date: regenerate it with ledger_protocol_enums";
+  }
 }
 
 TEST(Chart, EveryAccountTypeHasNotes)
