@@ -1,0 +1,11 @@
+name: EntryPosted
+type: object
+description: What the ledger publishes after posting a payment event
+properties:
+  entry:
+    type: u64
+  result:
+    type: string
+    description: posted | already_posted
+  idempotency_key:
+    type: string

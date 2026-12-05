@@ -12,6 +12,7 @@ C++ models and a service skeleton; the runtime libraries run it.
 | `service/` | `boxpp::service` (C++20): lifecycle, HTTP (Pistache), WebSocket (Beast), RabbitMQ, Telegram, chron, MySQL/PostgreSQL/Redis; settings specs in `service/settings/`; Terraform modules in `service/infra/` |
 | `spec/types/` | boxpp's own derived types: `uuid`, `base64`, `timestamp`, `ms` |
 | `examples/demo_service/` | The reference service: every transport and both databases; its `CLAUDE.md` says how to build and run it |
+| `examples/ledger_service/` | A double-entry ledger on boxpp (the `ledger/` library, PostgreSQL, HTTP, RabbitMQ, chron). Builds standalone with its own Docker image; its `CLAUDE.md` says how |
 | `README.md` | The human API tour. When it disagrees with the code, the code is right; fix the README |
 
 Area rules load automatically from `.claude/rules/` when you touch matching files:

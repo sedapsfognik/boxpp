@@ -1,0 +1,21 @@
+name: WithdrawalPaid
+type: PaymentEvent
+description: The provider paid a withdrawal out (the same posting as POST /withdrawals/paid)
+properties:
+  event:
+    const: withdrawal_paid
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  amount:
+    type: Money
+  provider:
+    type: string
+    minLength: 1
+    maxLength: 64
+  transaction:
+    type: uuid
+  fee_to_house:
+    type: optional<i64>
+    minimum: 0

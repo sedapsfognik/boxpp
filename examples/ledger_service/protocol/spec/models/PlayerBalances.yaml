@@ -1,0 +1,8 @@
+name: PlayerBalances
+type: object
+description: Every account a player owns, in every currency
+properties:
+  player:
+    type: u64
+  accounts:
+    type: array<AccountBalance>

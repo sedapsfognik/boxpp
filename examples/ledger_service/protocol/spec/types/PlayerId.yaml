@@ -1,0 +1,4 @@
+name: PlayerId
+type: u64
+description: A player's id on the platform (the owner of the player's ledger accounts)
+minimum: 1

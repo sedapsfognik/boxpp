@@ -1,0 +1,12 @@
+name: TransferLine
+type: object
+description: One movement inside a journal entry
+properties:
+  from:
+    type: string
+    description: The account the money leaves (see AccountBalance.account)
+  to:
+    type: string
+  amount:
+    type: i64
+    description: Always positive

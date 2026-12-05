@@ -95,6 +95,7 @@ hand. BOXPP generates all of the latter from a single YAML specification.
 | `tools/` | `tools/boxpp`: the generators (YAML → code) and the database tool, one command (`tools/boxpp --help`) |
 | `cmake/` | `BoxppCodegen.cmake`: `boxpp_generate_protocol()`, `boxpp_generate_sql_tables()` |
 | `examples/demo_service/` | Reference service with one endpoint per transport |
+| `examples/ledger_service/` | A double-entry ledger as a boxpp service: a real domain on boxpp (HTTP, RabbitMQ, chron, PostgreSQL) — see its README and HANDOVER |
 | `CLAUDE.md`, `.claude/` | Agent instructions: project rules, path-scoped rules per area (`.claude/rules/`), procedures (`.claude/skills/`) |
 
 ## Building

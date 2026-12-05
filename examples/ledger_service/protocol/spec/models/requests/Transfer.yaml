@@ -1,0 +1,14 @@
+name: Transfer
+type: object
+description: Player to player (P2P)
+properties:
+  from_player:
+    type: PlayerId
+  to_player:
+    type: PlayerId
+  currency:
+    type: Currency
+  amount:
+    type: Money
+  idempotency_key:
+    type: IdempotencyKey

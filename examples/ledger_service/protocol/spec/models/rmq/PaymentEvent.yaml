@@ -1,0 +1,11 @@
+name: PaymentEvent
+type: object
+description: >
+  The family of payment events the ledger consumes from the payments service.
+  Told apart by `event`; each event carries what the ledger needs to post it.
+properties:
+  event:
+    type: string
+    pattern: "^[a-z_]+$"
+    unique: override
+    description: The event's name — the value the consumer dispatches on

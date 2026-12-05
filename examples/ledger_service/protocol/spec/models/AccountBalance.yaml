@@ -1,0 +1,15 @@
+name: AccountBalance
+type: object
+description: One ledger account and its balance
+properties:
+  account:
+    type: string
+    description: "The account: <type>/<owner>/<currency>[/<ref>], e.g. player_available/42/EUR"
+  type:
+    type: string
+    description: The account type of the chart, e.g. player_available, provider_clearing
+  balance:
+    type: i64
+    description: Minor units; negative only where the chart allows it (house and external accounts, debt)
+  open:
+    type: bool

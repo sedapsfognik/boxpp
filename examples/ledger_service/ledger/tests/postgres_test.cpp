@@ -1,0 +1,361 @@
+// Tests against a real PostgreSQL. Each test gets a fresh database with the service's migrations
+// (db/ledger/migrations) applied. Skipped when PostgreSQL is unreachable or LEDGER_TEST_POSTGRES=0.
+
+#include "ledger/core/errors.h"
+#include "scenario.h"
+
+#include <atomic>
+#include <random>
+#include <thread>
+
+#include <gtest/gtest.h>
+
+using namespace ledger;
+using namespace ledger::chart;
+using ledger::test::kEur;
+
+namespace
+{
+
+class PostgresLedgerTest : public ::testing::Test
+{
+protected:
+  void SetUp() override
+  {
+    if (!test::postgresEnabled())
+      GTEST_SKIP() << "LEDGER_TEST_POSTGRES=0";
+    try
+    {
+      db_ = std::make_unique<test::PostgresTestDb>();
+    }
+    catch (const std::exception& e)
+    {
+      // In the image's tester stage the database is required: a skip there would pass the build untested.
+      if (test::postgresRequired())
+        FAIL() << "PostgreSQL required (LEDGER_TEST_POSTGRES_REQUIRED=1) but not available: " << e.what();
+      GTEST_SKIP() << "PostgreSQL not available: " << e.what();
+    }
+    catalog_ = standardCatalog();
+    storage_ = db_->storage();
+    ledger_  = std::make_unique<Ledger>(catalog_, storage_, LedgerOptions{ 20 });
+  }
+
+  AccountKey avail(OwnerId p)
+  {
+    return playerKey(acct::PlayerAvailable, p, kEur);
+  }
+
+  void fund(OwnerId p, Amount amount)
+  {
+    auto out = ledger_->post(templates::ops::openingBalance(test::meta(), avail(p), amount));
+    ASSERT_EQ(out.result, PostResult::Posted) << out.message;
+  }
+
+  JournalEntrySpec p2p(OwnerId from, OwnerId to, Amount amount, std::optional<std::string> key = std::nullopt)
+  {
+    JournalEntrySpec s = templates::makeSpec(tpl::P2PTransfer, test::meta());
+    s.idempotencyKey   = std::move(key);
+    s.transfers.push_back(TransferSpec{ avail(from), avail(to), amount, std::nullopt });
+    return s;
+  }
+
+  ReconcileReport reconcile()
+  {
+    Reconciler r(*catalog_, *storage_);
+    return r.run();
+  }
+
+  std::unique_ptr<test::PostgresTestDb> db_;
+  std::shared_ptr<Catalog> catalog_;
+  std::shared_ptr<pg::PostgresStorage> storage_;
+  std::unique_ptr<Ledger> ledger_;
+};
+
+std::map<AccountKey, std::pair<Amount, bool>> snapshot(StorageReader& s)
+{
+  std::map<AccountKey, std::pair<Amount, bool>> out;
+  for (AccountId after = 0;;)
+  {
+    auto batch = s.accountsAfter(after, 500);
+    if (batch.empty())
+      break;
+    for (const auto& a : batch)
+    {
+      out[a.key] = { a.balance, a.open };
+      after      = a.id;
+    }
+  }
+  return out;
+}
+
+} // namespace
+
+TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
+{
+  EXPECT_TRUE(storage_->verifyCatalog(*catalog_).empty());
+  auto changed = standardCatalog();
+  changed->addAccountType({ 250, "extra", owner::House, std::nullopt, false, "x" });
+  auto diffs = storage_->verifyCatalog(*changed);
+  ASSERT_EQ(diffs.size(), 1u);
+  EXPECT_NE(diffs[0].find("missing in DB"), std::string::npos);
+}
+
+TEST_F(PostgresLedgerTest, PostsAndReadsBack)
+{
+  fund(1, 100);
+  auto spec                  = p2p(1, 2, 30, "k1");
+  spec.links                 = { Link{ link::GameRound, "r-1" }, Link{ link::GameSession, "t-1" } };
+  spec.metadataJson          = R"({"fee": 3})";
+  spec.transfers[0].groupRef = "0";
+  auto out                   = ledger_->post(spec);
+  ASSERT_EQ(out.result, PostResult::Posted) << out.message;
+  EXPECT_EQ(ledger_->balanceOf(avail(1)), 70);
+  EXPECT_EQ(ledger_->balanceOf(avail(2)), 30);
+
+  auto e = ledger_->entry(out.entryId);
+  ASSERT_TRUE(e);
+  EXPECT_EQ(e->idempotencyKey, "k1");
+  EXPECT_EQ(e->links.size(), 2u);
+  ASSERT_EQ(e->transfers.size(), 1u);
+  EXPECT_EQ(e->transfers[0].groupRef, "0");
+  ASSERT_EQ(e->postings.size(), 2u);
+  EXPECT_EQ(e->postings[0].balanceAfter, 70);
+  EXPECT_EQ(ledger_->entriesByLink(Link{ link::GameRound, "r-1" }).size(), 1u);
+
+  EXPECT_EQ(ledger_->post(spec).result, PostResult::AlreadyPosted);
+  EXPECT_EQ(ledger_->post(p2p(1, 2, 31, "k1")).result, PostResult::IdempotencyConflict);
+  EXPECT_EQ(ledger_->post(p2p(1, 2, 71)).result, PostResult::InsufficientFunds);
+  EXPECT_FALSE(ledger_->account(avail(3)));
+
+  auto rev = ledger_->reverse(out.entryId, 9, "test");
+  ASSERT_EQ(rev.result, PostResult::Posted) << rev.message;
+  EXPECT_EQ(ledger_->balanceOf(avail(1)), 100);
+  EXPECT_EQ(ledger_->reverse(out.entryId, 9, "test").result, PostResult::AlreadyPosted);
+  auto report = reconcile();
+  EXPECT_TRUE(report.clean()) << test::describe(report);
+}
+
+TEST_F(PostgresLedgerTest, RefsAndKeysCompareExactly)
+{
+  // PostgreSQL compares text byte-wise: refs differing only by case or trailing space are different accounts.
+  fund(1, 10);
+  auto a = playerKey(acct::PlayerInPlay, 1, kEur, "Table");
+  auto b = playerKey(acct::PlayerInPlay, 1, kEur, "table");
+  ASSERT_EQ(ledger_->post(templates::poker::buyIn(test::meta(), 1, kEur, "Table", 4, "x")).result, PostResult::Posted);
+  ASSERT_EQ(ledger_->post(templates::poker::buyIn(test::meta(), 1, kEur, "table", 5, "X")).result, PostResult::Posted);
+  EXPECT_EQ(ledger_->balanceOf(a), 4);
+  EXPECT_EQ(ledger_->balanceOf(b), 5);
+}
+
+TEST_F(PostgresLedgerTest, JournalIsAppendOnly)
+{
+  fund(1, 100);
+  auto c = db_->connect();
+  EXPECT_THROW(pg::execute(*c, "UPDATE ledger_posting SET amount = amount + 1"), StorageError);
+  EXPECT_THROW(pg::execute(*c, "DELETE FROM ledger_posting"), StorageError);
+  EXPECT_THROW(pg::execute(*c, "UPDATE ledger_transfer SET amount = 1"), StorageError);
+  EXPECT_THROW(pg::execute(*c, "DELETE FROM ledger_journal_entry"), StorageError);
+  EXPECT_THROW(pg::execute(*c, "UPDATE ledger_journal_entry SET reason_id = 0"), StorageError);
+}
+
+TEST_F(PostgresLedgerTest, ReconcileDetectsADirectBalanceUpdate)
+{
+  fund(1, 100);
+  auto c = db_->connect();
+  pg::execute(*c, "UPDATE ledger_account SET balance = balance + 1000 WHERE type_id = 1");
+  auto r = reconcile();
+  EXPECT_FALSE(r.clean());
+  bool i2 = false;
+  for (const auto& v : r.violations)
+    i2 |= v.invariant == "I2";
+  EXPECT_TRUE(i2) << test::describe(r);
+}
+
+TEST_F(PostgresLedgerTest, PostInTransactionIsAtomicWithTheCallersOwnRows)
+{
+  fund(1, 100);
+  auto caller = db_->connect();
+  auto rows   = [&] { return caller->execute("SELECT 1 FROM payment_tx")->result.records_size(); };
+  pg::execute(*caller, "CREATE TABLE payment_tx (uuid VARCHAR(36) PRIMARY KEY, state VARCHAR(32))");
+
+  pg::execute(*caller, "BEGIN");
+  pg::execute(*caller, "INSERT INTO payment_tx VALUES ('w1', 'requested')");
+  {
+    auto tx  = pg::PostgresStorage::join(*caller);
+    auto out = ledger_->postInTransaction(*tx, p2p(1, 2, 10, "w1:requested"));
+    ASSERT_EQ(out.result, PostResult::Posted) << out.message;
+    EXPECT_THROW(tx->commit(), std::logic_error) << "the caller owns the transaction";
+  }
+  pg::execute(*caller, "ROLLBACK");
+  EXPECT_EQ(ledger_->balanceOf(avail(2)), 0);
+  EXPECT_EQ(rows(), 0);
+
+  pg::execute(*caller, "BEGIN");
+  pg::execute(*caller, "INSERT INTO payment_tx VALUES ('w1', 'requested')");
+  {
+    auto tx = pg::PostgresStorage::join(*caller);
+    ASSERT_EQ(ledger_->postInTransaction(*tx, p2p(1, 2, 10, "w1:requested")).result, PostResult::Posted);
+  }
+  pg::execute(*caller, "COMMIT");
+  EXPECT_EQ(ledger_->balanceOf(avail(2)), 10);
+  EXPECT_EQ(rows(), 1);
+}
+
+// Differential test: the PostgreSQL storage reproduces the in-memory oracle exactly.
+TEST_F(PostgresLedgerTest, SameOperationsSameBalancesAsInMemoryOracle)
+{
+  for (std::uint32_t seed : { 3u, 11u })
+  {
+    test::PostgresTestDb db;
+    auto storage = db.storage();
+    Ledger onPostgres(catalog_, storage);
+    test::MemoryLedger oracle;
+
+    test::Scenario a(onPostgres, seed), b(oracle.ledger, seed);
+    auto sa = a.run(400);
+    auto sb = b.run(400);
+    EXPECT_EQ(sa.results, sb.results) << "seed " << seed;
+    auto mine     = snapshot(*storage);
+    auto expected = snapshot(*oracle.storage);
+    // Accounts created by rolled-back entries exist in neither; the rest must match exactly.
+    EXPECT_EQ(mine, expected) << "seed " << seed;
+    Reconciler rec(*catalog_, *storage);
+    auto report = rec.run();
+    EXPECT_TRUE(report.clean()) << test::describe(report);
+  }
+}
+
+TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
+{
+  const int players = 10;
+  for (int p = 1; p <= players; ++p)
+    fund(p, 10'000);
+  std::atomic<int> posted{ 0 }, gaveUp{ 0 };
+  std::vector<std::thread> threads;
+  for (int t = 0; t < 16; ++t)
+  {
+    threads.emplace_back(
+      [&, t]
+      {
+        std::mt19937 rng(t + 100);
+        for (int i = 0; i < 150; ++i)
+        {
+          // Multi-transfer entries over random accounts provoke lock-order conflicts.
+          JournalEntrySpec s = templates::makeSpec(tpl::P2PTransfer, test::meta());
+          for (int k = 0; k < 3; ++k)
+          {
+            OwnerId a = rng() % players + 1, b = rng() % players + 1;
+            if (a != b)
+              s.transfers.push_back(TransferSpec{ avail(a), avail(b), static_cast<Amount>(rng() % 20 + 1) });
+          }
+          if (s.transfers.empty())
+            continue;
+          try
+          {
+            if (ledger_->post(s).result == PostResult::Posted)
+              ++posted;
+          }
+          catch (const RetryableError&)
+          {
+            ++gaveUp;
+          }
+        }
+      });
+  }
+  for (auto& th : threads)
+    th.join();
+  Amount total = 0;
+  for (int p = 1; p <= players; ++p)
+    total += ledger_->balanceOf(avail(p));
+  EXPECT_EQ(total, players * 10'000);
+  EXPECT_GT(posted.load(), 2000);
+  EXPECT_EQ(gaveUp.load(), 0);
+  auto report = reconcile();
+  EXPECT_TRUE(report.clean()) << test::describe(report);
+}
+
+TEST_F(PostgresLedgerTest, IdempotencyKeyRaceYieldsExactlyOnePosting)
+{
+  fund(1, 1000);
+  std::atomic<int> posted{ 0 }, already{ 0 };
+  std::vector<std::thread> threads;
+  for (int t = 0; t < 12; ++t)
+  {
+    threads.emplace_back(
+      [&]
+      {
+        auto r = ledger_->post(p2p(1, 2, 7, "the-same-webhook")).result;
+        if (r == PostResult::Posted)
+          ++posted;
+        if (r == PostResult::AlreadyPosted)
+          ++already;
+      });
+  }
+  for (auto& th : threads)
+    th.join();
+  EXPECT_EQ(posted.load(), 1);
+  EXPECT_EQ(already.load(), 11);
+  EXPECT_EQ(ledger_->balanceOf(avail(2)), 7);
+}
+
+TEST_F(PostgresLedgerTest, ConcurrentLazyAccountCreation)
+{
+  // Many threads create the same new accounts at once (first buy-in at a new table).
+  for (int p = 1; p <= 8; ++p)
+    fund(p, 100);
+  std::vector<std::thread> threads;
+  std::atomic<int> posted{ 0 };
+  for (int t = 0; t < 8; ++t)
+  {
+    threads.emplace_back(
+      [&, t]
+      {
+        for (int i = 0; i < 10; ++i)
+        {
+          auto s = templates::promo::credit(test::meta(), t + 1, kEur, "same-new-campaign", 1, "c" + std::to_string(t) + ":" + std::to_string(i));
+          if (ledger_->post(s).result == PostResult::Posted)
+            ++posted;
+        }
+      });
+  }
+  for (auto& th : threads)
+    th.join();
+  EXPECT_EQ(posted.load(), 80);
+  EXPECT_EQ(ledger_->balanceOf(houseKey(acct::HouseBonusExpense, kEur, "same-new-campaign")), -80);
+}
+
+TEST_F(PostgresLedgerTest, ConcurrentBonusBetsCompleteExactlyOnce)
+{
+  using namespace templates::casino;
+  ActivateArgs act{ { 1, kEur, "bonus-x" }, "welcome", 1000, 100, 0 };
+  ASSERT_EQ(ledger_->post(bonusActivate(test::meta(), act)).result, PostResult::Posted);
+  std::vector<std::thread> threads;
+  for (int t = 0; t < 8; ++t)
+  {
+    threads.emplace_back(
+      [&, t]
+      {
+        for (int i = 0; i < 10; ++i)
+        {
+          BetArgs b;
+          b.player         = 1;
+          b.unit           = kEur;
+          b.aggregator     = "slotegrator";
+          b.roundId        = "r";
+          b.aggregatorTxId = "c" + std::to_string(t) + "-" + std::to_string(i);
+          b.stake          = 5;
+          b.bonusId        = "bonus-x";
+          ledger_->post(bet(test::meta(), b));
+        }
+      });
+  }
+  for (auto& th : threads)
+    th.join();
+  auto locked = playerKey(acct::PlayerBonusLocked, 1, kEur, "bonus-x");
+  EXPECT_FALSE(ledger_->account(locked)->open);
+  EXPECT_EQ(ledger_->balanceOf(playerKey(acct::BonusWagered, 1, wagerUnit(kEur), "bonus-x")), 100);
+  auto clearing = houseKey(acct::CasinoAggregatorClearing, kEur, "slotegrator");
+  EXPECT_EQ(ledger_->balanceOf(avail(1)) + ledger_->balanceOf(clearing), 1000);
+  auto report = reconcile();
+  EXPECT_TRUE(report.clean()) << test::describe(report);
+}

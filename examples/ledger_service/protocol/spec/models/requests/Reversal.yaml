@@ -1,0 +1,16 @@
+name: Reversal
+type: object
+description: >
+  Posts the mirror image of an entry. An entry is reversed at most once (a
+  repeat returns the reversal, already_posted), and a reversal is never reversed.
+properties:
+  entry:
+    type: EntryId
+  actor:
+    type: string
+    minLength: 1
+    maxLength: 64
+  comment:
+    type: string
+    minLength: 1
+    maxLength: 1024

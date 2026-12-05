@@ -1,0 +1,21 @@
+name: Deposit
+type: object
+description: >
+  A payment provider approved a deposit. The money comes from the provider's
+  clearing account; if the player owes the house (after a chargeback), the
+  deposit repays that debt first and only the rest becomes available.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  amount:
+    type: Money
+  provider:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: The payment provider, e.g. stripe (its clearing account is per provider)
+  transaction:
+    type: uuid
+    description: The payment transaction; with the state it is the idempotency key
