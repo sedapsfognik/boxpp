@@ -610,6 +610,12 @@ if (auto err = reader.getInt64Field("userId", value)) {
 > If a model object exists, it is valid — and it got there without a single
 > exception being thrown.
 
+**Handlers never need a try/catch.** The service macros (`BOXPP_HTTP`, `BOXPP_WS`,
+`BOXPP_RMQ`, `BOXPP_TG_MESSAGE`, `BOXPP_CHRON`) run the handler body inside a guard: if
+code it calls does throw (a database driver, say), the exception is logged and becomes
+the transport's error — a 500, a nacked message, a failed job. A body that doesn't
+throw pays nothing, and a body that does stays free of error plumbing.
+
 ---
 
 ### Project Structure

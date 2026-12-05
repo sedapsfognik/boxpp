@@ -70,9 +70,17 @@ threads in its destructor, so a half-done `start()` needs no cleanup.
 | --- | --- | --- |
 | HTTP | `BOXPP_HTTP(Service[, Model, kind]…)`, kinds `body`, `headers`, `query` (query string + path parameters), `multipart`, `pathParams` | `boxpp::HttpResult<T>` |
 | WebSocket | `BOXPP_WS(Service, Model, body)` | `boxpp::WsResult<T>` (`makeError(msg, code)`) |
-| RabbitMQ | `BOXPP_RMQ(Service, Model, body)` | `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:`. An error nacks without requeue |
+| RabbitMQ | `BOXPP_RMQ(Service, Model, body)` | `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:`. `makeError` nacks without requeue; `makeRetry` (a transient failure, idempotent handlers only) nacks and requeues |
 | Telegram | `BOXPP_TG_MESSAGE(Service, Model, msg)`, or `BOXPP_TG_MESSAGE(Service)` | nothing; reply with `bot().sendMessage(msg.chatId, …)` |
 | Chron | `BOXPP_CHRON(Service)` | `boxpp::ChronResult::ok()` / `::error(reason)` |
+
+**Handler bodies never try/catch.** Every macro runs the body through
+`boxpp::guardHandler` (`HandlerGuard.hpp`; HTTP: `BOXPP_INVOKE_TYPED_HANDLER`): an
+exception is logged and becomes the transport's error — HTTP 500, a WebSocket 500
+reply, a nacked message, a Telegram "something went wrong" reply, a failed job. The
+text is logged, never sent. Validation is never written in a handler either: the
+body is already a valid model, so a rule belongs in the spec (a type, a constraint,
+an enum).
 
 Method, path, type ids, commands and queues all come from the generated endpoint
 header. Never repeat them in the `.cpp`. Everything else in the `*Routes.hpp`

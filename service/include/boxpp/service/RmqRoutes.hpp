@@ -37,6 +37,7 @@
 // value, or whose handler returns an error is nacked (not requeued); otherwise
 // it is acked after the response is published.
 
+#include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/HttpRoutes.hpp>
 #include <boxpp/service/RmqDispatch.hpp>
 #include <boxpp/service/RmqResult.hpp>
@@ -98,8 +99,8 @@ inline void boxpp_rmq_finish(Service*                         self,
   auto& rmq = self->getRmq(connection);
   if (result.isError())
   {
-    spdlog::warn("[rmq] {}: {} — nacked", label, *result.getError());
-    rmq.nack(deliveryTag, /*requeue=*/false);
+    spdlog::warn("[rmq] {}: {} — nacked{}", label, *result.getError(), result.shouldRequeue() ? " and requeued" : "");
+    rmq.nack(deliveryTag, /*requeue=*/result.shouldRequeue());
     return;
   }
   if constexpr (!std::is_void_v<Resp>)
@@ -244,7 +245,11 @@ inline void boxpp_rmq_finish(Service*                         self,
               return;                                                                                                     \
             }                                                                                                             \
             const auto boxppRmqT0_ = std::chrono::steady_clock::now();                                                    \
-            auto result = reinterpret_cast<BOXPP_CONCAT(RmqRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1);  \
+            auto result = boxpp::guardHandler(                                                                            \
+              "rmq", BOXPP_RMQ_CURRENT_LABEL,                                                                             \
+              [&] { return reinterpret_cast<BOXPP_CONCAT(RmqRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1); }, \
+              [](std::string what)                                                                                        \
+              { return boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE>::makeError("uncaught exception: " + what); });   \
             const double boxppRmqMs_ =                                                                                    \
               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxppRmqT0_).count();          \
             boxpp_rmq_finish<BOXPP_RMQ_CURRENT_RESPONSE_TYPE, BOXPP_RMQ_CURRENT_RESPONSE_VALIDATOR>(                      \

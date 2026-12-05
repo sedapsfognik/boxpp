@@ -41,6 +41,7 @@
 // validate are answered with the error and the usage ("/echo <text…>"), and the
 // body does not run. Start / end / execution time are logged around every handler.
 
+#include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/TgBotClient.hpp>
 #include <boxpp/service/TgText.hpp>
 #include <boxpp/service/HttpRoutes.hpp> // BOXPP_CONCAT, boxpp::ScopedHandlerLog
@@ -178,7 +179,10 @@ template<typename SettingsPtr> inline bool boxpp_tg_log_messages_enabled(const S
               return;                                                                                              \
             }                                                                                                      \
             boxpp::ScopedHandlerLog boxppHandlerLog_("tgbot", BOXPP_TG_CURRENT_LABEL);                             \
-            reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(*boxppModel_, boxppTgMsg_); \
+            boxpp::guardHandler(                                                                                   \
+              "tgbot", BOXPP_TG_CURRENT_LABEL,                                                                     \
+              [&] { reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(*boxppModel_, boxppTgMsg_); }, \
+              [&](std::string) { self->getTgBot(BOXPP_TG_CURRENT_BOT).sendMessage(boxppTgMsg_.chatId, boxpp::kTgInternalErrorReply); }); \
           } });                                                                                                    \
     }                                                                                                              \
   };                                                                                                               \
@@ -214,7 +218,10 @@ template<typename SettingsPtr> inline bool boxpp_tg_log_messages_enabled(const S
           [](boxpp_tg_route_ctx::CurrentService* self, const boxpp::TgMessage& msg)            \
           {                                                                                    \
             boxpp::ScopedHandlerLog boxppHandlerLog_("tgbot", BOXPP_TG_CURRENT_LABEL);         \
-            reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(msg);   \
+            boxpp::guardHandler(                                                               \
+              "tgbot", BOXPP_TG_CURRENT_LABEL,                                                 \
+              [&] { reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(msg); }, \
+              [&](std::string) { self->getTgBot(BOXPP_TG_CURRENT_BOT).sendMessage(msg.chatId, boxpp::kTgInternalErrorReply); }); \
           } });                                                                                \
     }                                                                                          \
   };                                                                                           \

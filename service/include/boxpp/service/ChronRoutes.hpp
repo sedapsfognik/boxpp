@@ -14,6 +14,7 @@
 //     return boxpp::ChronResult::ok();   // or ChronResult::error("reason")
 //   }
 
+#include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/ChronResult.hpp>
 #include <boxpp/service/ChronScheduler.hpp>
 #include <boxpp/service/HttpRoutes.hpp> // BOXPP_CONCAT
@@ -105,7 +106,10 @@
             BOXPP_CONCAT(BOXPP_CHRON_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_CHRON_ENDPOINT, _RUN_ON_START))),                                  \
           [](boxpp_chron_route_ctx::CurrentService* self)                                                                                     \
           {                                                                                                                                   \
-            return reinterpret_cast<BOXPP_CONCAT(ChronRouteHelper_, __LINE__)*>(self)->handler();                                             \
+            return boxpp::guardHandler(                                                                                                       \
+              "chron", BOXPP_CONCAT(BOXPP_CHRON_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_CHRON_ENDPOINT, _NAME)),                                \
+              [&] { return reinterpret_cast<BOXPP_CONCAT(ChronRouteHelper_, __LINE__)*>(self)->handler(); },                                  \
+              [](std::string what) { return boxpp::ChronResult::error("uncaught exception: " + what); });                                    \
           } });                                                                                                                               \
     }                                                                                                                                         \
   };                                                                                                                                          \

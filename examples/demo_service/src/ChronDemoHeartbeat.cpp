@@ -12,20 +12,14 @@
 // which counts the heartbeats. The wrapper automatically logs the job's start,
 // end, and execution time — the body holds business logic only.
 // Return ChronResult::ok() on success or ChronResult::error(...) to have the
-// failure logged (the job stays scheduled either way).
+// failure logged; a thrown Redis error is reported the same way by BOXPP_CHRON
+// (the job stays scheduled either way).
 
 // clang-format off
 BOXPP_CHRON(DemoService)
 // clang-format on
 {
-  try
-  {
-    const long long count = cacheRedis().getClient().incr("demo:heartbeats");
-    spdlog::info("[demo] heartbeat #{} — service '{}' is alive", count, getServiceName());
-  }
-  catch (const sw::redis::Error& e)
-  {
-    return boxpp::ChronResult::error(std::string("redis 'cache' INCR demo:heartbeats failed: ") + e.what());
-  }
+  const long long count = cacheRedis().getClient().incr("demo:heartbeats");
+  spdlog::info("[demo] heartbeat #{} — service '{}' is alive", count, getServiceName());
   return boxpp::ChronResult::ok();
 }

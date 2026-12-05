@@ -16,7 +16,9 @@ namespace boxpp
  *                      supplied at construction time.
  *
  * Use RmqResult<T>::makeError() to signal a handler failure: the message is
- * nacked (not requeued) and nothing is published.
+ * nacked (not requeued) and nothing is published. makeRetry() is for a transient
+ * failure (a database that is down or busy): the message is nacked and requeued,
+ * so it comes back — only for a handler whose effect is idempotent.
  */
 template<typename T>
 class RmqResult
@@ -52,9 +54,22 @@ public:
     return r;
   }
 
+  // Transient error — message will be nacked and requeued
+  static RmqResult<T> makeRetry(std::string error)
+  {
+    RmqResult<T> r = makeError(std::move(error));
+    r.requeue_     = true;
+    return r;
+  }
+
   bool isError() const
   {
     return error_.has_value();
+  }
+
+  bool shouldRequeue() const
+  {
+    return requeue_;
   }
 
   const std::optional<std::string>& getError() const
@@ -90,11 +105,12 @@ private:
   std::string        exchange_;
   std::string        routingKey_;
   std::optional<std::string> error_;
+  bool               requeue_ = false;
 };
 
 /**
  * @brief The result of a handler without a `response:` — the message is acked
- * (ok()) or nacked without requeue (makeError()). Spelled boxpp::RmqAck.
+ * (ok()), nacked (makeError()) or nacked and requeued (makeRetry()). Spelled boxpp::RmqAck.
  */
 template<>
 class RmqResult<void>
@@ -110,9 +126,19 @@ public:
     r.error_ = std::move(error);
     return r;
   }
+  static RmqResult<void> makeRetry(std::string error)
+  {
+    RmqResult<void> r = makeError(std::move(error));
+    r.requeue_        = true;
+    return r;
+  }
   bool isError() const
   {
     return error_.has_value();
+  }
+  bool shouldRequeue() const
+  {
+    return requeue_;
   }
   const std::optional<std::string>& getError() const
   {
@@ -122,6 +148,7 @@ public:
 private:
   RmqResult() = default;
   std::optional<std::string> error_;
+  bool requeue_ = false;
 };
 
 using RmqAck = RmqResult<void>;

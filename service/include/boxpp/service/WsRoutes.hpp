@@ -41,6 +41,7 @@
 // result is sent back with the message's type_id and id, an error result as an
 // error reply. Data that does not validate is answered with a 400 error reply.
 
+#include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/WsResult.hpp>
 #include <boxpp/service/WsServer.hpp>
 #include <boxpp/service/HttpRoutes.hpp>
@@ -209,7 +210,14 @@ boxpp_ws_parse_body(const std::string& data)
               return;                                                                                                                          \
             }                                                                                                                                  \
             auto boxpp_ws_t0_         = std::chrono::steady_clock::now();                                                                      \
-            auto result                = reinterpret_cast<BOXPP_CONCAT(WsRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##paramName);     \
+            auto result = boxpp::guardHandler(                                                                                                 \
+              "ws", BOXPP_WS_CURRENT_LABEL,                                                                                                    \
+              [&] { return reinterpret_cast<BOXPP_CONCAT(WsRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##paramName); },                \
+              [](std::string)                                                                                                                  \
+              {                                                                                                                                \
+                using Result = boxpp::WsResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE))>;        \
+                return Result::makeError("internal error", 500); /* the exception text is logged, never sent */                              \
+              });                                                                                                                              \
             auto boxpp_ws_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_ws_t0_).count();  \
             BOXPP_SEND_WS_RESPONSE(result, self, hdl, message, boxpp_ws_handler_ms_);                                                         \
           },                                                                                                                                   \

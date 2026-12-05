@@ -122,6 +122,9 @@ inline std::string tgNotACommandReply(const TgMenu& menu)
   return menu.empty() ? std::string("This bot takes no messages.") : "Send a command:" + tgMenuText(menu);
 }
 
+/// The reply when a handler throws (the exception is logged, never sent to the chat).
+inline constexpr const char* kTgInternalErrorReply = "\xE2\x9A\xA0\xEF\xB8\x8F Something went wrong. Please try again later."; // ⚠️
+
 /// The reply to arguments that do not parse or validate as the message's model.
 inline std::string tgInvalidArgsReply(std::string_view error, std::string_view usage)
 {
