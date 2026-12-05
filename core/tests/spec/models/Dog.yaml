@@ -1,0 +1,22 @@
+name: Dog
+type: Animal
+description: Derived from Animal — narrows inherited fields and adds new ones
+
+properties:
+  id:
+    type: UserId
+    description: narrowed type (u64 → UserId, a type derived from u64)
+  name:
+    maxLength: 32
+    pattern: "[A-Z].*"
+    description: narrowed length, added pattern (must start with a capital)
+  legs:
+    type: u8
+    maximum: 4
+    description: optional → required, at most 4
+  breed:
+    type: Slug
+    description: new field
+  friends:
+    type: array<UserId>
+    description: new array field

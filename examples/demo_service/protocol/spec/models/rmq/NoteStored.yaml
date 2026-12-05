@@ -1,0 +1,10 @@
+name: NoteStored
+type: DemoEvent
+description: A note was stored
+
+properties:
+  event:
+    const: note_stored
+  note:
+    type: Note
+    description: The note as stored

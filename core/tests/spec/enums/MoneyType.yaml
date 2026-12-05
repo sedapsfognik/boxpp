@@ -1,0 +1,9 @@
+name: MoneyType
+type: integer_enum
+description: Money type identifier
+values:
+  - RealMoney: 1
+  - PlayMoney: 2
+  - TournamentMoney: 3
+  - TournamentChips: 4
+  - Token: 5

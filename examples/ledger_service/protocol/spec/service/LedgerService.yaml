@@ -1,0 +1,185 @@
+boxpp: "1.0"
+name: LedgerService
+type: service
+info:
+  version: 1.0.0
+  title: Ledger Service
+  description: >
+    A double-entry ledger as a service, built on boxpp. Every money movement
+    is a journal entry of balanced transfers between accounts; balances are
+    derived, entries are append-only, and every posting is idempotent. The
+    same postings arrive over HTTP (the admin server) and as payment events
+    over RabbitMQ; a scheduled job re-checks the ledger's invariants.
+    The engine and its templates are ledger/ (the ledger library); this
+    service is the thin boxpp layer around it.
+
+# Every resource, by name. The generated LedgerService has a typed accessor per
+# name: publicHttp(), adminHttp(), ledgerPostgres(), paymentsRmq().
+resources:
+  http: [public, admin]   # public: reads; admin: postings (both behind an API key, except health)
+  postgres: [ledger]      # the ledger's tables (db/ledger/migrations)
+  rabbitmq: [payments]    # payment events in, posted entries out
+
+# --- reads (public) ----------------------------------------------------------------
+
+http/public/get/health:
+  summary: "Health check"
+  operationId: handleHealth
+  responses:
+    "200":
+      application/json: HealthResponse
+
+http/public/get/players/{player}/balances:
+  summary: "A player's accounts and balances"
+  description: >
+    Every account the player owns (available, pending withdrawal, debt, …), in
+    every currency, read from committed data.
+  operationId: handlePlayerBalances
+  parameters:
+    - query: PlayerRef
+  responses:
+    "200":
+      application/json: PlayerBalances
+  authorization:
+    type: api_key
+
+http/public/get/entries/{entry}:
+  summary: "One journal entry with its transfers and postings"
+  operationId: handleGetEntry
+  parameters:
+    - query: EntryRef
+  responses:
+    "200":
+      application/json: JournalEntry
+    "404":
+      description: "No such entry"
+  authorization:
+    type: api_key
+
+# --- postings (admin) --------------------------------------------------------------
+# Each answers 200 with a Receipt (posted, or already_posted for a repeat),
+# 409 for an idempotency conflict, 422 when the ledger refuses (insufficient
+# funds, closed account, failed precondition) and 400 for an invalid request.
+
+http/admin/post/deposits:
+  summary: "Approve a deposit"
+  operationId: handleDeposit
+  parameters:
+    - application/json: Deposit
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/withdrawals:
+  summary: "Request a withdrawal: available → pending"
+  operationId: handleWithdrawalRequest
+  parameters:
+    - application/json: Withdrawal
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/withdrawals/paid:
+  summary: "The provider paid a withdrawal: pending → provider (and house fee)"
+  operationId: handleWithdrawalPaid
+  parameters:
+    - application/json: Withdrawal
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/withdrawals/returned:
+  summary: "A withdrawal was cancelled or declined: pending → available"
+  operationId: handleWithdrawalReturned
+  parameters:
+    - application/json: Withdrawal
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/transfers:
+  summary: "Player to player"
+  operationId: handleTransfer
+  parameters:
+    - application/json: Transfer
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/adjustments:
+  summary: "A manual correction by staff"
+  operationId: handleAdjustment
+  parameters:
+    - application/json: Adjustment
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+http/admin/post/reversals:
+  summary: "Reverse an entry"
+  operationId: handleReversal
+  parameters:
+    - application/json: Reversal
+  responses:
+    "200":
+      application/json: Receipt
+  authorization:
+    type: api_key
+
+# --- payment events (RabbitMQ) -----------------------------------------------------
+# The payments service publishes its events to the payments.events exchange; the
+# ledger posts each one exactly once (the transaction and state are the
+# idempotency key, so a redelivered event is already_posted) and publishes an
+# EntryPosted to ledger.events.
+
+rmq/payments/payment_events:
+  summary: "Payment events for the ledger"
+  bindings:
+    - exchange: payments.events
+      routingKey: payment.#
+
+rmq/payments/payment_events/DepositApproved:
+  summary: "Post an approved deposit"
+  operationId: handleDepositApprovedEvent
+  parameters:
+    - application/json: DepositApproved
+  response:
+    exchange: ledger.events
+    routingKey: ledger.entry_posted
+    application/json: EntryPosted
+
+rmq/payments/payment_events/WithdrawalPaid:
+  summary: "Post a paid withdrawal"
+  operationId: handleWithdrawalPaidEvent
+  parameters:
+    - application/json: WithdrawalPaid
+  response:
+    exchange: ledger.events
+    routingKey: ledger.entry_posted
+    application/json: EntryPosted
+
+# --- reconciliation ----------------------------------------------------------------
+
+chron/reconcile:
+  summary: "Re-check the ledger's invariants"
+  description: >
+    Runs the reconciler (ledger/reconcile): every account's postings are
+    contiguous and sum to its balance, every entry balances, money is
+    conserved per currency, and so on (I1-I10). Incremental: it resumes from
+    each account's last verified checkpoint. A violation is logged as an error.
+  operationId: handleReconcile
+  schedule:
+    every: 1m
+    runOnStart: true

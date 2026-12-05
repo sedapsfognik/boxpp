@@ -1,0 +1,28 @@
+name: SqlItem
+type: object
+description: SQL adapter integration-test fixture — one boxpp_it_items row
+
+properties:
+  id:
+    type: u64
+    minimum: 1
+    description: Row id (AUTO_INCREMENT in MySQL, BIGSERIAL in PostgreSQL)
+  title:
+    type: string
+    minLength: 1
+    description: Item title (VARCHAR)
+  quantity:
+    type: i32
+    description: Item quantity (INT)
+  price:
+    type: f64
+    description: Item price (DOUBLE)
+  active:
+    type: boolean
+    description: Active flag (TINYINT(1) in MySQL, BOOLEAN in PostgreSQL)
+  notes:
+    type: optional<string>
+    description: Free text (nullable TEXT)
+  created_at:
+    type: timestamp
+    description: Creation time (DATETIME(3) in MySQL, TIMESTAMPTZ(3) in PostgreSQL)

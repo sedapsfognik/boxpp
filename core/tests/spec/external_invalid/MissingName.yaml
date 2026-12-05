@@ -1,0 +1,7 @@
+type: external
+transport_type: i32
+cpp:
+  gen_type: SomeType
+  wrap: "SomeType({value})"
+  unwrap: "{value}.get()"
+  include: "<some_header>"

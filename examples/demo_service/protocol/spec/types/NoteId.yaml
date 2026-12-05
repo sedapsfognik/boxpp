@@ -1,0 +1,5 @@
+name: NoteId
+type: id
+description: >
+  A note's row id. Derived from id, so it is a positive u64 on the wire — but
+  in C++ it is its own type: a NoteId is not an id, a TableId or a uint64_t.

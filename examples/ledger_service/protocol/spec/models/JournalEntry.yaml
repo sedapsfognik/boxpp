@@ -1,0 +1,30 @@
+name: JournalEntry
+type: object
+description: >
+  One business event, as the ledger stored it: what template posted it, why,
+  and every transfer and posting. Entries never change; a mistake is corrected
+  by a reversal (a new entry), never by editing this one.
+properties:
+  id:
+    type: u64
+  template_code:
+    type: string
+    description: The journal entry template, e.g. deposit_approve, p2p_transfer
+  reason:
+    type: u32
+  service:
+    type: string
+    description: The service that posted it
+  idempotency_key:
+    type: optional<string>
+  reverses:
+    type: optional<u64>
+    description: The entry this one reverses
+  actor:
+    type: optional<string>
+  comment:
+    type: optional<string>
+  transfers:
+    type: array<TransferLine>
+  postings:
+    type: array<PostingLine>

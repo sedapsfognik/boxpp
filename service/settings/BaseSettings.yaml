@@ -1,0 +1,14 @@
+name: BaseSettings
+type: object
+description: Core service settings
+
+properties:
+  service_name:
+    type: string
+    description: Service name for logging and identification
+  crash_dumps_folder:
+    type: string
+    description: Folder path for crash dumps
+  logs_folder:
+    type: string
+    description: Folder path for log files

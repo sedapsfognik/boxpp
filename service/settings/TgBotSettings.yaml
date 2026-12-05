@@ -1,0 +1,36 @@
+name: TgBotSettings
+type: object
+description: >
+  Telegram bot settings. Present only for services that run a Telegram bot; omit
+  the whole section (tgbot) from the aggregate to run a service with no bot.
+
+properties:
+  name:
+    type: string
+    pattern: "[a-z][a-z0-9_]*"
+    maxLength: 64
+    description: >
+      The resource's name — one of the names the service spec declares for
+      this kind in its `resources:` block (e.g. `notes`, `cache`, `public`).
+  token:
+    type: string
+    description: Telegram Bot API token (from @BotFather)
+  polling_timeout:
+    type: u16
+    description: Long-polling timeout in seconds for getUpdates
+  allowed_user_ids:
+    type: optional<array<i64>>
+    description: >
+      Allowlist of Telegram user ids permitted to use the bot. When omitted or
+      empty the bot is open to everyone; when non-empty, only these users may
+      run commands or send messages (all others are denied).
+  log_commands:
+    type: optional<bool>
+    description: >
+      When true, log every incoming Telegram command (command name and sender
+      username) at info level before the handler runs.
+  log_messages:
+    type: optional<bool>
+    description: >
+      When true, log every incoming Telegram text message (sender username and
+      text preview) at info level before the handler runs.

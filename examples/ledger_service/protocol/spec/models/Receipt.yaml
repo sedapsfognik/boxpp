@@ -1,0 +1,14 @@
+name: Receipt
+type: object
+description: >
+  The answer to a posting: the entry, and the balance of every account it
+  touched afterwards. A repeated request (same idempotency key, same request)
+  gets the first entry back with result already_posted and no balances.
+properties:
+  result:
+    type: string
+    description: posted | already_posted
+  entry:
+    type: u64
+  balances:
+    type: array<AccountBalance>

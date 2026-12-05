@@ -1,0 +1,27 @@
+name: RedisSettings
+type: object
+description: Redis connection settings
+
+properties:
+  name:
+    type: string
+    pattern: "[a-z][a-z0-9_]*"
+    maxLength: 64
+    description: >
+      The resource's name — one of the names the service spec declares for
+      this kind in its `resources:` block (e.g. `notes`, `cache`, `public`).
+  host:
+    type: string
+    description: Redis server host
+  port:
+    type: u16
+    description: Redis server port
+  password:
+    type: string
+    description: Redis server password (empty if no auth)
+  db:
+    type: i32
+    description: Redis database number
+  pool_size:
+    type: u16
+    description: Redis connection pool size

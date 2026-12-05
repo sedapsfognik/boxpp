@@ -1,0 +1,3 @@
+name: UserId
+type: id
+description: A user's id — a different type from OrderId although both are ids

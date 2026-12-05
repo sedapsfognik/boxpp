@@ -1,0 +1,5 @@
+name: ShortSlug
+type: Slug
+description: A slug of at most 8 characters that starts with a letter (patterns accumulate)
+maxLength: 8
+pattern: "[a-z].*"

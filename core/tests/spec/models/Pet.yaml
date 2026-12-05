@@ -1,0 +1,3 @@
+name: Pet
+type: Animal
+description: Model derivation fixture — derived from Animal and adds nothing (a sibling of Dog)

@@ -1,0 +1,13 @@
+name: MainCommand
+type: object
+description: >
+  The family of commands the `main` bot takes. Every command derived from it
+  fixes `command` with its own `const:` (what follows the /), no two the same
+  within the family; its description is the command's text in the bot's menu.
+
+properties:
+  command:
+    type: string
+    pattern: "^[a-z0-9_]{1,32}$"   # Telegram's rule for a command
+    unique: override               # each derived command overrides it with its own const
+    description: The command, without the leading /

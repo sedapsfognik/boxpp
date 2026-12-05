@@ -1,0 +1,14 @@
+name: PostingLine
+type: object
+description: One side of a transfer, on one account
+properties:
+  account:
+    type: string
+  seq:
+    type: u64
+    description: The account's version after this posting (contiguous from 1)
+  amount:
+    type: i64
+    description: Signed - credit positive, debit negative
+  balance_after:
+    type: i64

@@ -1,0 +1,94 @@
+# ledger — the double-entry ledger library
+
+A generic double-entry ledger in C++20: the engine, the chart of accounts and the journal entry
+templates of a poker, casino and payments platform, and the reconciliation of its invariants. It
+implements the double-entry ledger decision record (2026-11-05); the appendices it cites (A, B, C, F)
+are that record's.
+
+Here it is the core of [`ledger_service`](../README.md), a boxpp service; the library itself knows
+nothing about boxpp except its PostgreSQL stack (sqlpp11, the tables generated from the service's
+schema snapshot).
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `include/ledger/core` | Value types, catalog (owner/ref/link kinds, account types, templates), validation, request hash, errors. Pure. |
+| `include/ledger/engine` | `Ledger` (post, postInTransaction, reverse, closeAccount, reads) and the storage port. |
+| `include/ledger/storage` | `MemoryStorage` (tests, the oracle) and `pg::PostgresStorage` (sqlpp11). |
+| `include/ledger/templates` | The standard chart (`chart.h`) and template modules: `payments`, `poker`, `casino`, `other` (tournaments, promo, ops). The only code that knows about tables, hands, rounds or providers. |
+| `include/ledger/reconcile` | Incremental invariant checks I1–I10 with checkpoints. |
+| `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests. |
+| `tools/seed_sql.cpp` | Prints the chart's seed migration. |
+
+The schema is the service's: `../db/ledger/migrations` (dbmate) and its snapshot `../db/ledger/schema.sql`.
+
+## Build and test
+
+Built by the service (`add_subdirectory(ledger)`), in Docker:
+
+```sh
+docker build -f examples/ledger_service/docker/Dockerfile.builder -t ledger-service --progress=plain .
+```
+
+The image's tester stage runs `ledger_tests` against a real PostgreSQL. Each PostgreSQL test creates
+and drops a database `ledger_test_<pid>_<n>` with the migrations applied, so its user needs
+`CREATEDB`. Connection via `LEDGER_TEST_POSTGRES_HOST/PORT/USER/PASSWORD` (default
+`postgres@127.0.0.1:5432`); `LEDGER_TEST_POSTGRES=0` skips them, `LEDGER_TEST_POSTGRES_REQUIRED=1`
+turns an unreachable database into a failure (the image sets it), and `LEDGER_TEST_KEEP_DB=1` keeps
+the databases for inspection.
+
+After changing the chart, regenerate the seed (a test fails until you do):
+
+```sh
+./ledger_seed_sql > ../db/ledger/migrations/20261205100001_standard_chart.sql
+tools/boxpp db snapshot examples/ledger_service
+```
+
+Once a migration has run anywhere that matters, it is never edited: a chart change is a new
+migration, and the seed test then compares against the chart as of that migration.
+
+## How a posting works
+
+`Ledger::post(spec)`: validate against the catalog → resolve/lazily create every declared
+account → `SELECT … FOR UPDATE` in id order → idempotency check (locking read; same key with a
+different request = `IdempotencyConflict`) → run the template's planner on the locked balances →
+compute postings (`seq`, `balance_after`) → reject forbidden negatives / non-zero closes → insert
+entry, links, transfers, postings → `UPDATE … WHERE seq = expected` → commit. Deadlocks are retried
+by `post`; `postInTransaction` surfaces `RetryableError` to the caller.
+
+Templates that decide amounts under the lock use a **planner**: a function of the locked balances
+that adds transfers (deposit repaying debt, casino real/restricted/bonus split and bonus
+completion, drains on cashout). The planner's parameters go into `plannerInput`, which is part of
+the request hash.
+
+## PostgreSQL
+
+The storage was first written for MySQL (the MySQL C API); this copy runs on PostgreSQL:
+
+- Typed sqlpp11 queries over tables generated from the committed schema snapshot: a query that
+  names a column the schema doesn't have doesn't compile.
+- Unsigned ids are `BIGINT`/`INTEGER`; the account status is `VARCHAR` with a `CHECK`; metadata is `JSONB`.
+- Append-only (invariant I6) is one plpgsql trigger function on the journal tables.
+- A failed statement aborts a PostgreSQL transaction, but the engine reads after a duplicate
+  idempotency key: the entry insert runs in a savepoint.
+- Deadlocks (`40P01`), serialization failures (`40001`) and lock timeouts become `RetryableError`;
+  a unique violation becomes `DuplicateEntryError`.
+- Text compares byte-wise, so refs and idempotency keys that differ in case or trailing spaces are
+  different (what `utf8mb4_0900_bin` did in MySQL).
+
+## Differences from the first draft of the proposal (reflected in it)
+
+- `ledger_journal_entry.request_hash` added (idempotency conflict detection).
+- Owner kind `pool` added for `tournament_pool` (players' money held collectively, not the house's).
+- `fx_position` takes no ref: the currency is already in the unit.
+- `house_fee_income` allows negative (a tournament fee refund may hit a shard before the fee did).
+
+## Not done yet
+
+- FX conversion template, rejected-casino-bet compensation, `WinLossFinalization` (needs the
+  `BalanceUpdaterApiImpl` analysis), withdrawal-restricted spending order sign-off (Appendix A).
+- Reason allow-lists per template (`Catalog::restrictReasons`) with the real `UpdateBalanceReason`
+  values: the catalog accepts any reason until the reason → template table is signed off.
+- Per-service DB users/grants, metrics.
+- Benchmarks on production-like hardware and data volume (the MySQL benchmark was not ported).

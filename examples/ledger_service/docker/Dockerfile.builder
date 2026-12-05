@@ -1,0 +1,133 @@
+# =============================================================================
+# Ledger Service - Multi-stage Dockerfile (Ubuntu)
+# =============================================================================
+# All C++ dependencies come from Conan (boxpp's conanfile). Build from the boxpp
+# repository root:
+#   docker build -f examples/ledger_service/docker/Dockerfile.builder -t ledger-service --progress=plain .
+#
+# The tester stage runs boxpp's own tests (generators, core) and the ledger's
+# against real servers — unit, template, property, the differential test
+# (PostgreSQL vs the in-memory oracle) and the concurrency tests — so the image
+# only exists when they all pass.
+# =============================================================================
+
+FROM ubuntu:24.04 AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    git \
+    python3 \
+    python3-pip \
+    pkg-config \
+    libwebsocketpp-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip3 install conan --break-system-packages
+RUN conan profile detect --force
+
+WORKDIR /app
+
+# boxpp's conanfile: the same dependency layer as the demo's image.
+COPY conanfile.txt build/conanfile.txt
+RUN for attempt in 1 2 3; do \
+        conan install build \
+            --output-folder=build \
+            --build=missing \
+            -s build_type=Release \
+            -s compiler.cppstd=20 && exit 0; \
+        echo "conan install failed (attempt $attempt), retrying"; sleep 15; \
+    done; exit 1
+
+# pyparsing: sqlpp11's ddl2cpp, which generates the ledger's table classes from db/ledger/schema.sql.
+RUN pip3 install pyparsing==3.1.2 pyyaml --break-system-packages
+
+COPY . boxpp/
+
+RUN cmake \
+        -S /app/boxpp/examples/ledger_service \
+        -B /app/build \
+        -DCMAKE_TOOLCHAIN_FILE=/app/build/conan_toolchain.cmake \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_PREFIX_PATH="/usr/local" \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+        -DCMAKE_COLOR_DIAGNOSTICS=ON \
+        -DCMAKE_CXX_FLAGS="-fdiagnostics-color=always" \
+        -DBOXPP_BUILD_TESTS=ON && \
+    CLICOLOR_FORCE=1 cmake --build /app/build --target ledger_service ledger_tests ledger_seed_sql boxpp_core_tests -j$(nproc)
+
+# -----------------------------------------------------------------------------
+# Tests (fail the build if any test fails)
+# -----------------------------------------------------------------------------
+FROM builder AS tester
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    redis-server \
+    mysql-server \
+    postgresql \
+    && rm -rf /var/lib/apt/lists/*
+
+# boxpp's generator tests (Python).
+RUN BOXPP_DDL2CPP="$(ls /root/.conan2/p/sqlpp*/p/bin/ddl2cpp | head -1)" \
+    python3 -m unittest discover -v -s /app/boxpp/core/tests/tools -p 'test_*.py'
+
+# Servers only live for one RUN, so they are started, provisioned and used in the same step.
+# boxpp's core tests use Redis, MySQL and PostgreSQL; the ledger's PostgreSQL tests create and
+# drop a database per test, so their user may create databases.
+RUN redis-server --daemonize yes --loglevel warning && \
+    service mysql start && \
+    mysql -uroot -e "CREATE DATABASE boxpp_test; \
+                     CREATE USER 'boxpp'@'127.0.0.1' IDENTIFIED WITH mysql_native_password BY 'boxpp'; \
+                     GRANT ALL ON boxpp_test.* TO 'boxpp'@'127.0.0.1';" && \
+    service postgresql start && \
+    su postgres -c "psql -v ON_ERROR_STOP=1 \
+                         -c \"CREATE USER boxpp WITH PASSWORD 'boxpp'\" \
+                         -c \"CREATE DATABASE boxpp_test OWNER boxpp\" \
+                         -c \"CREATE USER ledger WITH CREATEDB PASSWORD 'ledger'\"" && \
+    BOXPP_TEST_MYSQL_HOST=127.0.0.1 BOXPP_TEST_MYSQL_USER=boxpp BOXPP_TEST_MYSQL_PASSWORD=boxpp \
+    BOXPP_TEST_MYSQL_DATABASE=boxpp_test \
+    BOXPP_TEST_POSTGRES_HOST=127.0.0.1 BOXPP_TEST_POSTGRES_USER=boxpp BOXPP_TEST_POSTGRES_PASSWORD=boxpp \
+    BOXPP_TEST_POSTGRES_DATABASE=boxpp_test \
+    GTEST_COLOR=1 CLICOLOR_FORCE=1 TERM=xterm-256color \
+    /app/build/boxpp/core/boxpp_core_tests --gtest_color=yes && \
+    LEDGER_TEST_POSTGRES_HOST=127.0.0.1 LEDGER_TEST_POSTGRES_USER=ledger LEDGER_TEST_POSTGRES_PASSWORD=ledger \
+    LEDGER_TEST_POSTGRES_REQUIRED=1 GTEST_COLOR=1 CLICOLOR_FORCE=1 TERM=xterm-256color \
+    /app/build/ledger/ledger_tests --gtest_color=yes
+
+# -----------------------------------------------------------------------------
+# Runtime
+# -----------------------------------------------------------------------------
+FROM ubuntu:24.04 AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libssl3 \
+    libstdc++6 \
+    ca-certificates \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd -m -s /bin/bash appuser
+
+WORKDIR /app
+RUN mkdir -p /app/logs /app/crashes /app/config && \
+    chown -R appuser:appuser /app
+
+# The binary comes from the tester stage, so the tests always run and gate the image.
+COPY --from=tester /app/build/ledger_service /app/ledger_service
+COPY --from=tester /root/.conan2/p/b/pista*/p/lib/libpistache*.so* /usr/local/lib/
+RUN ldconfig
+
+COPY --chown=appuser:appuser examples/ledger_service/config/settings.example.json /app/config/settings.json
+
+USER appuser
+
+EXPOSE 9180 9181
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+    CMD curl -f http://localhost:9180/health || exit 1
+
+CMD ["/app/ledger_service", "/app/config/settings.json"]

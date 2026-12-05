@@ -1,0 +1,4 @@
+name: Currency
+type: string_enum
+description: The currencies this showcase accepts (ISO 4217); the ledger stores their numeric codes
+values: [EUR, USD, GBP]

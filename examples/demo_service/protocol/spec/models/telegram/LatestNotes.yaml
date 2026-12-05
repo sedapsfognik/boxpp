@@ -1,0 +1,13 @@
+name: LatestNotes
+type: SupportCommand
+description: List the latest stored notes
+
+properties:
+  command:
+    const: notes
+  limit:
+    type: u32
+    minimum: 1
+    maximum: 20
+    description: How many notes to list
+    example: 5

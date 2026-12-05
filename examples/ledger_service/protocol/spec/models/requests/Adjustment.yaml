@@ -1,0 +1,23 @@
+name: Adjustment
+type: object
+description: >
+  A manual correction by staff, against the house's manual_adjustment account.
+  Positive credits the player, negative debits. Who and why are mandatory.
+properties:
+  player:
+    type: PlayerId
+  currency:
+    type: Currency
+  amount:
+    type: i64
+    description: Signed, never 0
+  actor:
+    type: string
+    minLength: 1
+    maxLength: 64
+  comment:
+    type: string
+    minLength: 1
+    maxLength: 1024
+  idempotency_key:
+    type: IdempotencyKey

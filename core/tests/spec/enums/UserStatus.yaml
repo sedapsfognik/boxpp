@@ -1,0 +1,8 @@
+name: UserStatus
+type: integer_enum
+description: User account status as integer enum
+values:
+  - Pending: 1
+  - Active: 2
+  - Suspended: 3
+  - Deactivated: 4

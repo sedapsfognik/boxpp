@@ -1,0 +1,38 @@
+name: Settings
+type: object
+description: >
+  Service settings. `base` is always required. Every other section is a list of
+  named resources of one kind (`http`, `mysql`, `postgres`, `redis`,
+  `rabbitmq`, `websocket`, `tgbot`); each entry's `name` is one of the names the
+  service spec declares for that kind in its `resources:` block.
+
+  The spec decides what must be configured: every declared resource needs an
+  entry, and an entry the spec does not declare is an error, so the service
+  refuses to start on a missing or misspelled resource instead of running
+  without it. A kind the service does not use is left out.
+
+properties:
+  base:
+    type: BaseSettings
+    description: Core service settings (required)
+  http:
+    type: optional<array<HttpSettings>>
+    description: HTTP servers, one per declared `resources.http` name
+  mysql:
+    type: optional<array<DbSettings>>
+    description: MySQL databases, one per declared `resources.mysql` name
+  postgres:
+    type: optional<array<DbSettings>>
+    description: PostgreSQL databases, one per declared `resources.postgres` name
+  redis:
+    type: optional<array<RedisSettings>>
+    description: Redis instances, one per declared `resources.redis` name
+  rabbitmq:
+    type: optional<array<RmqSettings>>
+    description: RabbitMQ connections, one per declared `resources.rabbitmq` name
+  websocket:
+    type: optional<array<WsSettings>>
+    description: WebSocket servers, one per declared `resources.websocket` name
+  tgbot:
+    type: optional<array<TgBotSettings>>
+    description: Telegram bots, one per declared `resources.tgbot` name

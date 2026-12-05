@@ -1,0 +1,8 @@
+name: Money
+type: i64
+description: >
+  A positive amount in minor units of its currency (cents). Money is never a
+  floating-point number, and an amount that moves is never 0 or negative: the
+  direction is the transfer's (from → to), not the sign.
+minimum: 1
+maximum: 1000000000000000

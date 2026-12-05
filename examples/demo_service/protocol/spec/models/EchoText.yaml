@@ -1,0 +1,13 @@
+name: EchoText
+type: object
+description: >
+  Demo Telegram message model — parsed from a single-word chat message
+  via the application/sss (space-separated string) content type.
+
+properties:
+  text:
+    type: string
+    minLength: 1
+    maxLength: 4096
+    description: Text sent in the chat message
+    example: "ping"

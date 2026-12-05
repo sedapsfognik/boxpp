@@ -1,0 +1,4 @@
+name: id
+type: u64
+description: A database row id (generated, so never 0)
+minimum: 1

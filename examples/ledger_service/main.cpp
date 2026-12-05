@@ -1,0 +1,53 @@
+#include <boxpp/service/BaseService.hpp>
+#include "generated/cpp/service/LedgerService/LedgerService.hpp"
+#include "generated/cpp/settings/Settings.hpp"
+#include "generated/cpp/settings/SettingsValidator.hpp"
+#include "settings/BaseSettings.hpp"
+
+#include <boxpp/boxpp.hpp>
+#include <fstream>
+#include <iostream>
+#include <memory>
+
+// Ledger service entrypoint — the canonical main() of a service built on the boxpp service
+// runtime: read the settings JSON, validate it into a Settings model and hand it to the service.
+// BaseService::start() checks that the settings declare exactly the spec's resources, creates them
+// (two HTTP servers, the `ledger` PostgreSQL pool, the `payments` RabbitMQ connection, the
+// scheduler), registers the routes, calls onInit() — which builds the ledger — and serves until
+// shutdown.
+
+int main(int argc, char* argv[])
+{
+  if (argc != 2)
+  {
+    std::cerr << "Usage: " << argv[0] << " <settings.json>" << std::endl;
+    return 1;
+  }
+
+  std::string settingsPath = argv[1];
+  std::ifstream settingsFile(settingsPath);
+  if (!settingsFile.is_open())
+  {
+    std::cerr << "Error: Could not open settings file: " << settingsPath << std::endl;
+    return 1;
+  }
+
+  std::string settingsJson((std::istreambuf_iterator<char>(settingsFile)), std::istreambuf_iterator<char>());
+
+  auto [settings, readError] = SettingsValidator::create<boxpp::NlohmannJsonReader>(settingsJson);
+  if (readError)
+  {
+    std::cerr << "Error parsing settings: " << *readError << std::endl;
+    return 1;
+  }
+
+  auto service = std::make_unique<LedgerService>(settings);
+
+  if (!service->boxpp::BaseService::start())
+  {
+    std::cerr << "Failed to start service" << std::endl;
+    return 1;
+  }
+
+  return 0;
+}

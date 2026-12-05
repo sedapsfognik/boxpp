@@ -1,0 +1,35 @@
+name: DbSettings
+type: object
+description: >
+  SQL database connection settings — one entry of the `mysql` or `postgres`
+  list in the service settings.
+
+properties:
+  name:
+    type: string
+    pattern: "[a-z][a-z0-9_]*"
+    maxLength: 64
+    description: >
+      The resource's name — one of the names the service spec declares for
+      this kind in its `resources:` block (e.g. `notes`, `cache`, `public`).
+  host:
+    type: string
+    description: Database host address
+  user:
+    type: string
+    description: Database username
+  password:
+    type: string
+    description: Database password
+  database:
+    type: string
+    description: Database name
+  port:
+    type: u16
+    description: Database port number
+  debug_on:
+    type: boolean
+    description: Enable database debug logging
+  pool_size:
+    type: u32
+    description: Connection pool size

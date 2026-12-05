@@ -1,0 +1,58 @@
+# demo_service
+
+The reference service. Every transport (HTTP `public`/`admin`, WebSocket
+`public`/`admin`, RabbitMQ `bus`, Telegram `main`/`support`, chron) and every store
+(PostgreSQL `notes`, MySQL `audit`, Redis `cache`) is used at least once. The
+spec is `protocol/spec/service/DemoService.yaml`, and the handlers are
+`src/<EndpointHeaderName>.cpp`. The `run-demo` skill covers building, running
+and live-testing it.
+
+## Building
+
+- **Docker only**, from the repository root. Never build natively on the host.
+- **The user watches the log live.** Run the build in a visible terminal tab,
+  bring that tab to the front, and never pipe the build through `tail`/`grep` or
+  redirect it to a file. Do other shell work before starting the build. Never
+  run anything in the build's tab while it runs, because that sends Ctrl+C.
+- **Output stays in colour.** Keep the Dockerfile's colour flags and never strip
+  ANSI codes.
+- **Tests always build and run.** Every service Dockerfile compiles all test
+  targets, `boxpp_core_tests` included, and runs them in a `tester` stage that
+  the `runtime` stage copies from. Never disable that or make it a dead end.
+
+## Local environment (Terraform, `infra/local`)
+
+- `infra/local` builds every resource the spec declares through boxpp's
+  `local-environment` module. **Never list resources there by hand.** Docker is
+  the only prerequisite: `tools/boxpp-terraform` runs Terraform from its image.
+- Bot tokens come only from `TF_VAR_tgbot_tokens='{main="…", support="…"}'`.
+  Without them the service refuses to start (every resource is required).
+- Re-run `apply` after a rebuild or a new migration: dbmate applies only new
+  migrations, and the service container is replaced. `destroy` removes everything,
+  data volumes included.
+- Ports:
+
+  | Port | What |
+  | --- | --- |
+  | 9080 | HTTP `public` (`/health`) |
+  | 9081 | HTTP `admin` (echo, notes; `X-API-Key`) |
+  | 9002 | WebSocket `ws://localhost:9002/public` |
+  | 9003 | WebSocket `ws://localhost:9003/admin` |
+
+  `terraform output` shows the database ports. Service logs:
+  `docker logs demo-service-service`.
+- `terraform.tfstate*` and settings with real values are never committed.
+
+## Databases
+
+- The service owns its databases. Each `resources.postgres` / `resources.mysql`
+  name has its migrations in `db/<resource>/migrations` (dbmate,
+  `-- migrate:up` / `-- migrate:down`).
+- Create a migration with `tools/boxpp db new examples/demo_service <resource> <name>`.
+  After adding or changing one, regenerate the snapshot with
+  `tools/boxpp db snapshot examples/demo_service` and commit
+  `db/<resource>/schema.sql` with it. `check` fails when a snapshot is stale.
+- The build generates the sqlpp11 tables (`db::<resource>::<Table>`,
+  `#include "db/notes.h"`) from `schema.sql`. Never hand-write tables or
+  `CREATE TABLE` in C++, never edit an applied migration, and never use another
+  service's tables.

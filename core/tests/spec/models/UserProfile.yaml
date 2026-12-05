@@ -1,0 +1,53 @@
+name: UserProfile
+type: object
+description: Test UserProfile model for validator tests
+properties:
+  userId:
+    type: i64
+    description: Required user identifier
+    example: 42
+  username:
+    type: string
+    description: Required username, minimum length 3
+    example: "john_doe"
+  email:
+    type: string
+    description: Required email address
+    example: "john@example.com"
+    pattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$
+  age:
+    type: i64
+    description: Required age, expected between 18 and 150
+    example: 30
+  score:
+    type: i64
+    description: Required score, expected between 0 and 10000
+    example: 5000
+  isActive:
+    type: bool
+    description: Required active flag
+    example: true
+  statusCode:
+    type: optional<UserStatus>
+    description: Optional user status enum
+    example: 2
+  role:
+    type: optional<UserRole>
+    description: Optional user role enum
+    example: "User"
+  phone:
+    type: optional<string>
+    description: Optional phone number
+    example: "+1-555-123-4567"
+  address:
+    type: Address
+    description: Required nested address object
+  tags:
+    type: optional<array<string>>
+    description: Optional string tags
+  scores:
+    type: optional<array<i64>>
+    description: Optional numeric scores list
+  previousAddresses:
+    type: optional<array<Address>>
+    description: Optional list of previous addresses

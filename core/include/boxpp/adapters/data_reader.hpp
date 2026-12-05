@@ -1,0 +1,51 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+
+#include <string_view>
+
+namespace boxpp
+{
+
+class IDataReader
+{
+public:
+  virtual ~IDataReader() noexcept = default;
+
+  virtual std::string_view getMimeType() const = 0;
+
+  virtual std::optional<std::string> hasField(std::string_view fieldName) const noexcept    = 0;
+  virtual std::optional<std::string> isNullField(std::string_view fieldName) const noexcept = 0;
+
+  virtual std::optional<std::string> getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept   = 0;
+  virtual std::optional<std::string> getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept = 0;
+  virtual std::optional<std::string> getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept = 0;
+  virtual std::optional<std::string> getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept = 0;
+
+  virtual std::optional<std::string> getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept   = 0;
+  virtual std::optional<std::string> getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept = 0;
+  virtual std::optional<std::string> getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept = 0;
+  virtual std::optional<std::string> getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept = 0;
+
+  virtual std::optional<std::string> isStringField(std::string_view fieldName) const noexcept                                     = 0;
+  virtual std::optional<std::string> getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept = 0;
+
+  virtual std::optional<std::string> isBoolField(std::string_view fieldName) const noexcept                              = 0;
+  virtual std::optional<std::string> getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept = 0;
+
+  virtual std::optional<std::string> getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept  = 0;
+  virtual std::optional<std::string> getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept = 0;
+
+  virtual std::optional<std::string> isArrayField(std::string_view fieldName) const noexcept                         = 0;
+  virtual std::optional<std::string> getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept      = 0;
+  virtual std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept = 0;
+  virtual std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept                  = 0;
+  virtual std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept               = 0;
+
+  virtual std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept = 0;
+};
+
+} // namespace boxpp

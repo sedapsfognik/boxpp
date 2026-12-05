@@ -1,0 +1,5 @@
+name: CreateNoteRequest
+type: NoteContent
+description: >
+  Demo request payload — a note to store. Derived from NoteContent and adds
+  nothing: the request is exactly the note's content.

@@ -1,0 +1,13 @@
+name: EchoCommand
+type: DemoCommand
+description: Echo a text back, as an Echoed event
+
+properties:
+  type_id:
+    const: 1
+  text:
+    type: string
+    minLength: 1
+    maxLength: 4096
+    description: The text to echo
+    example: "hello"

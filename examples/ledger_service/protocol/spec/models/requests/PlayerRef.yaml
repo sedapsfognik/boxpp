@@ -1,0 +1,6 @@
+name: PlayerRef
+type: object
+description: Path parameters of GET /players/{player}/balances
+properties:
+  player:
+    type: PlayerId

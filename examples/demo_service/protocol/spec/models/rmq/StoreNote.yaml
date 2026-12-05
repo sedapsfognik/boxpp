@@ -1,0 +1,10 @@
+name: StoreNote
+type: DemoCommand
+description: Store a note; a NoteStored event follows
+
+properties:
+  type_id:
+    const: 2
+  note:
+    type: CreateNoteRequest
+    description: The note to store
