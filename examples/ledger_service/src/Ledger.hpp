@@ -21,7 +21,12 @@
 #include "generated/cpp/models/WithdrawalRevisionValidator.hpp"
 #include "generated/cpp/models/rmq/EntryPostedValidator.hpp"
 #include "generated/cpp/service/LedgerService/LedgerService.hpp"
+#include "generated/cpp/types/Actor.hpp"
 #include "generated/cpp/types/Cents.hpp"
+#include "generated/cpp/types/Comment.hpp"
+#include "generated/cpp/types/EntryId.hpp"
+#include "generated/cpp/types/IdempotencyKey.hpp"
+#include "generated/cpp/types/PlayerId.hpp"
 #include "ledger/engine/ledger.h"
 #include "ledger/storage/postgres_storage.h"
 #include "ledger/templates/casino.h"
@@ -86,6 +91,24 @@ std::optional<ledger::Funds> fundsOf(const std::shared_ptr<const F>& f)
 {
   return f ? std::optional<ledger::Funds>(fundsOf(*f)) : std::nullopt;
 }
+// An optional id or text of the API (RefId, uuid, Actor, Comment) as the templates' string.
+template<class T>
+std::optional<std::string> textOf(const std::optional<T>& v)
+{
+  return v ? std::optional<std::string>(v->value()) : std::nullopt;
+}
+// A stored optional value as the API's strong type T. The outer nullopt: the store holds what T
+// refuses, which only a corrupt row could.
+template<class T, class V>
+std::optional<std::optional<T>> optionalAs(const std::optional<V>& v)
+{
+  if (!v)
+  {
+    return std::optional<std::optional<T>>(std::optional<T>());
+  }
+  const auto made = T::create(*v).value;
+  return made ? std::optional<std::optional<T>>(made) : std::nullopt;
+}
 // A ledger amount as the API's Cents (balances, posting lines). nullopt only beyond ±10^18,
 // which no balance reaches.
 std::optional<ledger_api::Cents> cents(ledger::Amount amount);
@@ -129,8 +152,8 @@ CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds);
 
 // The read endpoints: 200 with the model, 404 for an entry that doesn't exist, 503 when the
 // database can't be read.
-boxpp::HttpResult<PlayerBalances> playerBalances(ledger::OwnerId player);
-boxpp::HttpResult<WithdrawalRevision> withdrawalRevision(ledger::OwnerId player);
+boxpp::HttpResult<PlayerBalances> playerBalances(const ledger_api::PlayerId& player);
+boxpp::HttpResult<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player);
 boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id);
 
 // chron/reconcile: one reconciliation run, its violations logged.

@@ -241,9 +241,9 @@ CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds)
   return out;
 }
 
-boxpp::HttpResult<PlayerBalances> playerBalances(ledger::OwnerId player)
+boxpp::HttpResult<PlayerBalances> playerBalances(const ledger_api::PlayerId& player)
 {
-  const auto balances = engine().balancesOf(ledger::OwnerType::Player, player);
+  const auto balances = engine().balancesOf(ledger::OwnerType::Player, player.value());
   if (!balances.ok())
   {
     return boxpp::HttpResult<PlayerBalances>(Code::Service_Unavailable, why(*balances.failure));
@@ -265,9 +265,9 @@ boxpp::HttpResult<PlayerBalances> playerBalances(ledger::OwnerId player)
   return boxpp::HttpResult<PlayerBalances>(PlayerBalancesValidator::create(player, accounts));
 }
 
-boxpp::HttpResult<WithdrawalRevision> withdrawalRevision(ledger::OwnerId player)
+boxpp::HttpResult<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player)
 {
-  const auto revision = engine().latestEntryOf(player, ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequest);
+  const auto revision = engine().latestEntryOf(player.value(), ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequest);
   return revision.ok() ? boxpp::HttpResult<WithdrawalRevision>(WithdrawalRevisionValidator::create(player, revision.value.value_or(0)))
                        : boxpp::HttpResult<WithdrawalRevision>(Code::Service_Unavailable, why(*revision.failure));
 }
@@ -334,17 +334,17 @@ boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id)
       postings.push_back(*made.model);
     }
   }
-  return R(JournalEntryValidator::create(entry.id,
-                                         entry.templ.id,
-                                         entry.templ.version,
-                                         entry.reason,
-                                         entry.service,
-                                         entry.idempotencyKey,
-                                         entry.reverses,
-                                         entry.actor,
-                                         entry.comment,
-                                         transfers,
-                                         postings));
+  const auto entryId  = ledger_api::EntryId::create(entry.id).value;
+  const auto key      = optionalAs<ledger_api::IdempotencyKey>(entry.idempotencyKey);
+  const auto reverses = optionalAs<ledger_api::EntryId>(entry.reverses);
+  const auto actor    = optionalAs<ledger_api::Actor>(entry.actor);
+  const auto comment  = optionalAs<ledger_api::Comment>(entry.comment);
+  if (!entryId || !key || !reverses || !actor || !comment)
+  {
+    return R(Code::Internal_Server_Error, "journal entry " + std::to_string(id) + " holds a value its API type refuses");
+  }
+  return R(JournalEntryValidator::create(
+    *entryId, entry.templ.id, entry.templ.version, entry.reason, entry.service, *key, *reverses, *actor, *comment, transfers, postings));
 }
 
 boxpp::ChronResult reconcile()

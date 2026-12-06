@@ -7,13 +7,9 @@ properties:
   entry:
     type: EntryId
   actor:
-    type: string
-    minLength: 1
-    maxLength: 64
+    type: Actor
   comment:
-    type: string
-    minLength: 1
-    maxLength: 1024
+    type: Comment
   reason:
     type: UpdateBalanceReason
     description: "Why - e.g. LogicErrorRestore"

@@ -11,7 +11,7 @@ BOXPP_HTTP(LedgerService, TournamentBuyIn, body)
   const ledger::templates::tournaments::BuyInArgs buyIn{
     .player         = body->player().value(),
     .tournamentId   = body->tournament().value(),
-    .entryId        = body->entry(),
+    .entryId        = ledger_service::textOf(body->entry()),
     .buyIn          = ledger_service::fundsOf(*body->buy_in()),
     .fee            = ledger_service::fundsOf(*body->fee()),
     .session        = body->session().value(),

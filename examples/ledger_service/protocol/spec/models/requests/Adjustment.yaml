@@ -1,24 +1,15 @@
 name: Adjustment
-type: object
+type: PlayerOperationWithReason
 description: >
   A manual correction by staff, against the house's manual_adjustment account.
   A positive amount gives the player money, a negative one takes it. Who and why are mandatory.
 properties:
-  player:
-    type: PlayerId
   funds:
     type: FundsChange
     description: Positive gives, negative takes; never 0, so an adjustment that changes nothing can't be sent
   actor:
-    type: string
-    minLength: 1
-    maxLength: 64
+    type: Actor
   comment:
-    type: string
-    minLength: 1
-    maxLength: 1024
-  idempotency_key:
-    type: IdempotencyKey
+    type: Comment
   reason:
-    type: UpdateBalanceReason
     description: "Why - usually ManualBalanceEdit"

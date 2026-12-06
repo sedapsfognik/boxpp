@@ -4,12 +4,3 @@ description: The provider approved a deposit (the same posting as POST /deposits
 properties:
   event:
     const: deposit_approved
-  player:
-    type: PlayerId
-  funds:
-    type: Funds
-  provider:
-    type: PaymentProvider
-    description: Whose clearing account the money comes from or goes to
-  transaction:
-    type: uuid

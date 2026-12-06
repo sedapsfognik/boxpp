@@ -7,7 +7,7 @@ description: >
   welcome v2 bonus/context withdrawal_revision).
 properties:
   player:
-    type: u64
+    type: PlayerId
   revision:
     type: u64
     description: The latest withdrawal_request entry's id, 0 if none

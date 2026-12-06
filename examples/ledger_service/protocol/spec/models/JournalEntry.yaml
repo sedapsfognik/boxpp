@@ -6,7 +6,7 @@ description: >
   by a reversal (a new entry), never by editing this one.
 properties:
   id:
-    type: u64
+    type: EntryId
   journal_template:
     type: JournalTemplate
     description: The posting rule that produced the entry
@@ -18,14 +18,14 @@ properties:
     type: string
     description: The service that posted it
   idempotency_key:
-    type: optional<string>
+    type: optional<IdempotencyKey>
   reverses:
-    type: optional<u64>
+    type: optional<EntryId>
     description: The entry this one reverses
   actor:
-    type: optional<string>
+    type: optional<Actor>
   comment:
-    type: optional<string>
+    type: optional<Comment>
   transfers:
     type: array<TransferLine>
   postings:

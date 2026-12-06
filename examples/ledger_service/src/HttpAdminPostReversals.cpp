@@ -9,5 +9,5 @@
 BOXPP_HTTP(LedgerService, Reversal, body)
 {
   return ledger_service::answer(
-    ledger_service::engine().reverse(body->entry().value(), body->reason(), ledger_service::kServiceName, body->actor(), body->comment()));
+    ledger_service::engine().reverse(body->entry().value(), body->reason(), ledger_service::kServiceName, body->actor().value(), body->comment().value()));
 }

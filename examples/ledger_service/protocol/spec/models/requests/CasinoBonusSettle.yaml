@@ -1,13 +1,8 @@
 name: CasinoBonusSettle
-type: object
+type: CasinoBonus
 description: >
   The casino settles a bonus. Completed: held winnings, then bonus money, are released within the allowance (the rest forfeited) and the principal is unlocked. Cancelled: held winnings forfeited, principal unlocked. Later settles of the same bonus (late wins, refunds; each its own external_id) pay within what is left of the allowance.
 properties:
-  player:
-    type: PlayerId
-  bonus:
-    type: RefId
-    description: The casino bonus (its uuid)
   campaign:
     type: RefId
     description: The budget that pays bonus money becoming real

@@ -1,16 +1,10 @@
 name: TournamentBuyIn
-type: object
+type: TournamentSeat
 description: >
   A tournament registration, from a waitlist entry (it closes; what it holds beyond goes back) or from available. Chips are issued in their own Funds (TournamentChips).
 properties:
-  player:
-    type: PlayerId
-  tournament:
-    type: RefId
   entry:
-    type: optional<string>
-    minLength: 1
-    maxLength: 64
+    type: optional<RefId>
     description: Pays from this waitlist entry
   buy_in:
     type: FundsOrZero
@@ -18,11 +12,6 @@ properties:
   fee:
     type: FundsOrZero
     description: To the house (the platform's tournament rake)
-  session:
-    type: RefId
-    description: The game session (table) the player's tournament chips sit on
   chips:
     type: FundsOrZero
     description: Starting chips (0 - issued later)
-  idempotency_key:
-    type: IdempotencyKey

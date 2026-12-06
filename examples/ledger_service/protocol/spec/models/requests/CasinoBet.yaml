@@ -1,28 +1,12 @@
 name: CasinoBet
-type: object
+type: CasinoRound
 description: >
   A stake. Without a bonus it comes from available; with a live bonus (wallet v2) from its principal, then free money, then held winnings. A partial bet (CasinoWageringBet) takes what the real wallet holds and the receipt shows it.
 properties:
-  player:
-    type: PlayerId
-  aggregator:
-    type: RefId
-    description: The casino aggregator (its clearing account)
-  round:
-    type: RefId
-  tx:
-    type: RefId
-    description: The aggregator's callback id - the idempotency key
   stake:
     type: Funds
   partial:
     type: optional<bool>
     description: Take what there is, up to the stake (CasinoWageringBet)
-  bonus:
-    type: optional<string>
-    minLength: 1
-    maxLength: 64
-    description: The live casino bonus (wallet v2) that owns the round, if any
   reason:
-    type: UpdateBalanceReason
     description: "CasinoBet or CasinoWageringBet"

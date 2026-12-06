@@ -1,11 +1,7 @@
 name: ManagedFlush
-type: object
+type: PlayerOperation
 description: >
   Everything the managed player has available goes back to the house, read under the lock (ManagedPlayerFlushBalance).
 properties:
-  player:
-    type: PlayerId
   money_config:
     type: MoneyConfig
-  idempotency_key:
-    type: IdempotencyKey

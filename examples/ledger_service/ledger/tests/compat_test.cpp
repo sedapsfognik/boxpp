@@ -6,6 +6,7 @@
 #include "test_support.h"
 
 #include <cmath>
+#include <limits>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -903,4 +904,63 @@ TEST(WithdrawalRevision, IsTheLatestWithdrawalRequestEntry)
   expectPosted(two);
   EXPECT_EQ(m.latestEntryOf(A, AccountType::PlayerPendingWithdrawal, JournalTemplate::WithdrawalRequest), two.entryId);
   EXPECT_EQ(m.latestEntryOf(B, AccountType::PlayerPendingWithdrawal, JournalTemplate::WithdrawalRequest), std::nullopt);
+}
+
+// --- Overflow ------------------------------------------------------------------------------------
+// The API takes any int64 an amount's type allows, so a template that adds, negates or scales them
+// refuses the request (Invalid) instead of wrapping around.
+
+TEST(Overflow, ExtremeAmountsAreRefusedNotWrapped)
+{
+  constexpr Amount kMin = std::numeric_limits<Amount>::min();
+  constexpr Amount kMax = std::numeric_limits<Amount>::max();
+  const auto eur        = [](const Amount amount)
+  {
+    return Funds{
+      .unit   = kEur,
+      .amount = amount,
+    };
+  };
+  MemoryLedger m;
+
+  EXPECT_EQ(m.ledger.post(ops::manualAdjustment(test::staff(), A, eur(kMin), "adj-min")).result, PostingResult::Invalid) << "-INT64_MIN has no value";
+  EXPECT_EQ(m.ledger.post(tournaments::chips(test::meta(), A, "T9", "s9", Funds{.unit = kChips, .amount = kMin}, "chips-min")).result, PostingResult::Invalid);
+
+  const payments::WithdrawalArgs paid{
+    .player          = A,
+    .funds           = eur(100),
+    .provider        = "Skrill",
+    .transactionUuid = "wd-max",
+    .feeToHouse      = eur(kMax),
+    .tax             = eur(kMax),
+    .taxCountry      = "BR",
+  };
+  EXPECT_EQ(m.ledger.post(payments::withdrawalPaid(test::meta(), paid)).result, PostingResult::Invalid) << "fee + tax would overflow";
+
+  const poker::NetSettlementArgs nets{
+    .tableId = "t9",
+    .handId  = "h9",
+    .rake    = eur(0),
+    .players =
+      {
+        {.player = A, .net = eur(kMax), .participation = 1},
+        {.player = B, .net = eur(kMax), .participation = 1},
+        {.player = C, .net = eur(kMin), .participation = 1},
+      },
+  };
+  EXPECT_EQ(m.ledger.post(poker::settleHandFromNets(test::meta(), nets)).result, PostingResult::Invalid) << "the nets' sum overflows";
+
+  const Amount rake = kMax / 1'000'000 + 1;
+  const poker::NetSettlementArgs raked{
+    .tableId = "t9",
+    .handId  = "h10",
+    .rake    = eur(rake),
+    .players =
+      {
+        {.player = A, .net = eur(-rake), .participation = 1},
+        {.player = B, .net = eur(0), .participation = 1},
+      },
+  };
+  EXPECT_EQ(m.ledger.post(poker::settleHandFromNets(test::meta(), raked)).result, PostingResult::Invalid) << "rake x 10^6 overflows";
+  expectClean(m);
 }

@@ -1,10 +1,8 @@
 name: PokerCashout
-type: object
+type: PlayerOperationWithReason
 description: >
   The player leaves the table (all chips, and the table account closes) or takes part of the stack (`funds`; the account closes if that empties it).
 properties:
-  player:
-    type: PlayerId
   table:
     type: RefId
     description: The table (the game session the chips sit on)
@@ -14,8 +12,5 @@ properties:
   funds:
     type: optional<Funds>
     description: Absent - every chip
-  idempotency_key:
-    type: IdempotencyKey
   reason:
-    type: UpdateBalanceReason
     description: "Cashout, or LogicErrorRestore for a game-server logic error"

@@ -1,11 +1,7 @@
 name: ManagedTopUp
-type: object
+type: PlayerOperation
 description: >
   Money the house gives a player it manages (ManagedPlayerTopUp).
 properties:
-  player:
-    type: PlayerId
   funds:
     type: Funds
-  idempotency_key:
-    type: IdempotencyKey

@@ -212,7 +212,8 @@ R withdrawalPaid(const Meta& meta, const WithdrawalArgs& a)
   }
   const Amount fee = amountOf(a.feeToHouse);
   const Amount tax = amountOf(a.tax);
-  if (fee < 0 || tax < 0 || fee + tax >= a.funds.amount)
+  // fee >= amount first, so amount - fee can't overflow; fee + tax could.
+  if (fee < 0 || tax < 0 || fee >= a.funds.amount || tax >= a.funds.amount - fee)
   {
     return R::fail("fee and tax must be >= 0 and below the amount");
   }

@@ -19,7 +19,7 @@ BOXPP_HTTP(LedgerService, CasinoBonusActivate, body)
         .unit    = ledger_service::unitOf(*body->money_config()),
         .bonusId = body->bonus().value(),
       },
-    .depositUuid = body->deposit(),
+    .depositUuid = ledger_service::textOf(body->deposit()),
     .cashoutCap  = ledger_service::fundsOf(body->cashout_cap()),
   };
   return ledger_service::answer(

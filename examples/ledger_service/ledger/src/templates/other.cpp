@@ -1,5 +1,6 @@
 #include "ledger/templates/other.h"
 
+#include "ledger/core/checked.h"
 #include "ledger/templates/chart.h"
 
 #include <algorithm>
@@ -85,14 +86,16 @@ JournalEntrySpec burnAll(JournalEntrySpec body, const AccountKey& held, const Ac
   return body;
 }
 
-// A signed amount between a house account and the player's available money.
+// A signed amount between a house account and the player's available money; nullopt for 0 and
+// for INT64_MIN, which has no positive counterpart to move.
 std::optional<TransferSpec> signedTransfer(const AccountKey& house, const AccountKey& player, Amount signedAmount)
 {
-  if (signedAmount == 0)
+  const auto taken = checked::neg(signedAmount);
+  if (signedAmount == 0 || !taken)
   {
     return std::nullopt;
   }
-  return signedAmount > 0 ? move(house, player, signedAmount) : move(player, house, -signedAmount);
+  return signedAmount > 0 ? move(house, player, signedAmount) : move(player, house, *taken);
 }
 
 R signedEntry(JournalTemplate id, const Meta& meta, AccountType houseType, OwnerId player, const Funds& signedFunds, std::string key)
@@ -100,7 +103,7 @@ R signedEntry(JournalTemplate id, const Meta& meta, AccountType houseType, Owner
   const auto transfer = signedTransfer(houseKey(houseType, signedFunds.unit), available(player, signedFunds.unit), signedFunds.amount);
   if (!transfer)
   {
-    return R::fail("amount must not be 0");
+    return R::fail("amount must not be 0 (nor the lowest int64, which has no positive counterpart)");
   }
   return R::of(spec(id,
                     meta,
@@ -239,9 +242,10 @@ R buyIn(const Meta& meta, const BuyInArgs& a)
 R chips(const Meta& meta, OwnerId player, const std::string& t, const std::string& session, const Funds& chips, std::string key)
 {
   const Amount signedChips = chips.amount;
-  if (signedChips == 0)
+  const auto taken         = checked::neg(signedChips);
+  if (signedChips == 0 || !taken)
   {
-    return R::fail("chips must not be 0");
+    return R::fail("chips must not be 0 (nor the lowest int64, which has no positive counterpart)");
   }
   const AccountKey iss  = issuer(chips.unit, t);
   const AccountKey held = chipsInPlay(player, chips.unit, session);
@@ -250,7 +254,7 @@ R chips(const Meta& meta, OwnerId player, const std::string& t, const std::strin
                     {
                       .idempotencyKey = std::move(key),
                       .links          = {competition(t)},
-                      .transfers      = {signedChips > 0 ? move(iss, held, signedChips) : move(held, iss, -signedChips)},
+                      .transfers      = {signedChips > 0 ? move(iss, held, signedChips) : move(held, iss, *taken)},
                     }));
 }
 

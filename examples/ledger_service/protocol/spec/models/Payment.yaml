@@ -1,0 +1,16 @@
+name: Payment
+type: object
+description: >
+  Money between a player and a payment provider. The provider's transaction (and its state) is
+  the idempotency key: the same webhook or event again returns the first entry.
+properties:
+  player:
+    type: PlayerId
+  funds:
+    type: Funds
+  provider:
+    type: PaymentProvider
+    description: Whose clearing account the money comes from or goes to
+  transaction:
+    type: uuid
+    description: The payment's transaction uuid

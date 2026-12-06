@@ -16,7 +16,7 @@ BOXPP_HTTP(LedgerService, CasinoWin, body)
         {
           .player  = body->player().value(),
           .unit    = ledger_service::unitOf(*body->funds()),
-          .bonusId = *bonus,
+          .bonusId = bonus->value(),
         },
       .aggregator     = body->aggregator().value(),
       .roundId        = body->round().value(),

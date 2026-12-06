@@ -638,7 +638,9 @@ R stake(const Meta& meta, const StakeArgs& a)
     const Amount principal = v.balance(k.restricted);
     const Amount free      = std::max<Amount>(0, v.balance(avail));
     const Amount held      = v.balance(k.winnings);
-    const Amount wanted    = a.partial ? std::min(a.stake.amount, principal + free + held) : a.stake.amount;
+    // Three balances can add up past int64; the stake can't, so the minimum fits.
+    const __int128 spendable = static_cast<__int128>(principal) + free + held;
+    const Amount wanted      = a.partial ? static_cast<Amount>(std::min<__int128>(a.stake.amount, spendable)) : a.stake.amount;
     if (wanted == 0)
     {
       return Plan::rejected("no money for the stake");

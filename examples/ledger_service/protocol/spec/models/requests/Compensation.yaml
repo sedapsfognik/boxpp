@@ -1,14 +1,9 @@
 name: Compensation
-type: object
+type: PlayerOperationWithReason
 description: >
   Money paid to make good a problem the house caused (MoralDamageRefund).
 properties:
-  player:
-    type: PlayerId
   funds:
     type: Funds
-  idempotency_key:
-    type: IdempotencyKey
   reason:
-    type: UpdateBalanceReason
     description: "Why - e.g. MoralDamageRefund"

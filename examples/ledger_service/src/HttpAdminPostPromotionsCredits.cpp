@@ -13,5 +13,5 @@ BOXPP_HTTP(LedgerService, PromoCredit, body)
                                                                                                body->campaign().value(),
                                                                                                ledger_service::fundsOf(*body->funds()),
                                                                                                body->idempotency_key().value(),
-                                                                                               body->table())));
+                                                                                               ledger_service::textOf(body->table()))));
 }

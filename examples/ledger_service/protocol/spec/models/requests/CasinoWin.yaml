@@ -1,25 +1,9 @@
 name: CasinoWin
-type: object
+type: CasinoRound
 description: >
   A win (or a refund that names no bet). 0 is a lost round: accepted, nothing moves. With a bonus (wallet v2): held while it is live, paid within its allowance after completion, forfeited after a cancel.
 properties:
-  player:
-    type: PlayerId
-  aggregator:
-    type: RefId
-    description: The casino aggregator (its clearing account)
-  round:
-    type: RefId
-  tx:
-    type: RefId
-    description: The aggregator's callback id - the idempotency key
   funds:
     type: FundsOrZero
-  bonus:
-    type: optional<string>
-    minLength: 1
-    maxLength: 64
-    description: The live casino bonus (wallet v2) that owns the round, if any
   reason:
-    type: UpdateBalanceReason
     description: "CasinoWin or CasinoRefund"

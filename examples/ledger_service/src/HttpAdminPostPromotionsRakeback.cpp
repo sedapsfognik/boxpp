@@ -13,5 +13,5 @@ BOXPP_HTTP(LedgerService, Rakeback, body)
                                                                      body->player().value(),
                                                                      ledger_service::fundsOf(*body->funds()),
                                                                      body->idempotency_key().value(),
-                                                                     body->table())));
+                                                                     ledger_service::textOf(body->table()))));
 }

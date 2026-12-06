@@ -1,17 +1,12 @@
 name: PokerBuyIn
-type: object
+type: PlayerOperationWithReason
 description: >
   Chips bought from available (a rebuy, an auto-rebuy, a buy-in without a waitlist entry). The caller applies the limits (low balance, game transfer) and posts the amount it allowed.
 properties:
-  player:
-    type: PlayerId
   table:
     type: RefId
     description: The table (the game session the chips sit on)
   funds:
     type: Funds
-  idempotency_key:
-    type: IdempotencyKey
   reason:
-    type: UpdateBalanceReason
     description: "BuyIn, Rebuy or AutoRebuy"

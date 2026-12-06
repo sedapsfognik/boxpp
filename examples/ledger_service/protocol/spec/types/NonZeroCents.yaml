@@ -3,6 +3,4 @@ type: Cents
 description: >
   A change that can go either way, for the player: positive gives, negative takes (a manual
   adjustment, payroll, tournament chips). Never 0. Always inside a FundsChange.
-minimum: -1000000000000000
-maximum: 1000000000000000
 except: [0]

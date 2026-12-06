@@ -1,8 +1,10 @@
 #include "ledger/templates/poker.h"
 
+#include "ledger/core/checked.h"
 #include "ledger/templates/chart.h"
 
 #include <algorithm>
+#include <limits>
 #include <map>
 #include <set>
 
@@ -264,7 +266,12 @@ Result<HandAllocation> allocateHand(const HandSettlementArgs& args)
         return R::fail(where + "player contributes twice");
       }
       contrib.push_back(c.amount);
-      total += c.amount;
+      const auto sum = checked::add(total, c.amount);
+      if (!sum)
+      {
+        return R::fail(where + "contributions overflow");
+      }
+      total = *sum;
     }
     if (pot.rake < 0 || pot.rake > total)
     {
@@ -303,14 +310,25 @@ Result<HandAllocation> allocateHand(const HandSettlementArgs& args)
         out.edges.push_back({c.player, pot.winners[j].player, prizes[j], potIndex});
       }
     }
-    out.rake += pot.rake;
+    const auto rake = checked::add(out.rake, pot.rake);
+    if (!rake)
+    {
+      return R::fail("the hand's rake overflows");
+    }
+    out.rake = *rake;
   }
   for (const auto& e : out.edges)
   {
-    out.net[e.fromPlayer] -= e.amount;
+    const auto lost = checked::sub(out.net[e.fromPlayer], e.amount);
+    const auto won  = e.toPlayer ? checked::add(out.net[*e.toPlayer], e.amount) : std::optional<Amount>(0);
+    if (!lost || !won)
+    {
+      return R::fail("a player's net overflows");
+    }
+    out.net[e.fromPlayer] = *lost;
     if (e.toPlayer)
     {
-      out.net[*e.toPlayer] += e.amount;
+      out.net[*e.toPlayer] = *won;
     }
   }
   return R::of(std::move(out));
@@ -369,12 +387,22 @@ Result<JournalEntrySpec> settleHand(const Meta& meta, const HandSettlementArgs& 
       move(inPlay(e.fromPlayer, args.unit, args.tableId), e.toPlayer ? inPlay(*e.toPlayer, args.unit, args.tableId) : rake, e.amount, std::to_string(e.pot)));
     if (!e.toPlayer)
     {
-      raked[e.fromPlayer] += e.amount;
+      const auto paid = checked::add(raked[e.fromPlayer], e.amount);
+      if (!paid)
+      {
+        return R::fail("a player's rake overflows");
+      }
+      raked[e.fromPlayer] = *paid;
     }
   }
   for (const auto& [player, amount] : raked)
   {
-    transfers.push_back(move(issuer, playerKey(AccountType::PlayerRakePoints, player, *pointsUnit), amount * kRakePointsPerMinor));
+    const auto points = checked::mul(amount, kRakePointsPerMinor);
+    if (!points)
+    {
+      return R::fail("the rake of player " + std::to_string(player) + " is too large to count in points");
+    }
+    transfers.push_back(move(issuer, playerKey(AccountType::PlayerRakePoints, player, *pointsUnit), *points));
   }
   return R::of(spec(JournalTemplate::HandSettlement,
                     meta,
@@ -454,10 +482,20 @@ Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlemen
     {
       return R::fail("participation of player " + std::to_string(p.player) + " is negative");
     }
-    sum += p.net.amount;
-    weights += p.participation;
+    const auto nextSum     = checked::add(sum, p.net.amount);
+    const auto nextWeights = checked::add(weights, p.participation);
+    if (!nextSum || !nextWeights || !checked::neg(p.net.amount))
+    {
+      return R::fail("the results or participations of the hand overflow");
+    }
+    sum     = *nextSum;
+    weights = *nextWeights;
   }
-  if (sum + rakeAmount != 0)
+  if (rakeAmount > std::numeric_limits<Amount>::max() / chart::kRakePointsPerMinor)
+  {
+    return R::fail("the rake is too large to count in points");
+  }
+  if (const auto total = checked::add(sum, rakeAmount); !total || *total != 0)
   {
     return R::fail("results don't balance the rake: they sum to " + std::to_string(sum) + ", rake is " + std::to_string(rakeAmount));
   }
@@ -545,7 +583,7 @@ Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlemen
     std::vector<AccountKey> close;
     for (const auto& [key, net] : leaving)
     {
-      if (v.isOpen(key) && v.balance(key) + net == 0)
+      if (v.isOpen(key) && checked::add(v.balance(key), net) == std::optional<Amount>(0))
       {
         close.push_back(key);
       }

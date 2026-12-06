@@ -7,5 +7,5 @@
 
 BOXPP_HTTP(LedgerService, PlayerRef, query)
 {
-  return ledger_service::withdrawalRevision(query->player().value());
+  return ledger_service::withdrawalRevision(query->player());
 }

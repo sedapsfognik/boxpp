@@ -2,8 +2,6 @@ name: Cents
 type: i64
 description: >
   An amount in minor units of its unit's money type (cents for money, points for the ledger's
-  control units): never a floating-point number. Any value - zero and negative too - so it types
-  balances and results; the request amounts use the narrower PositiveCents, CentsOrZero and
-  NonZeroCents. Always next to its money type and currency (a Funds, or an account's money_config).
-minimum: -1000000000000000000
-maximum: 1000000000000000000
+  control units): never a floating-point number. Any value, zero and negative too, so it types
+  balances and results; requests use PositiveCents, CentsOrZero and NonZeroCents. Always next to
+  its money type and currency (a Funds, or an account's money_config).

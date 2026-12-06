@@ -25,7 +25,7 @@ BOXPP_HTTP(LedgerService, CasinoRollback, body)
     .aggregator     = body->aggregator().value(),
     .roundId        = body->round().value(),
     .aggregatorTxId = body->tx().value(),
-    .bonusId        = body->bonus(),
+    .bonusId        = ledger_service::textOf(body->bonus()),
     .targetTxIds    = body->targets(),
     .targetEntries  = legs.entries,
     .legs           = legs.legs,

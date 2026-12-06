@@ -4,14 +4,5 @@ description: The provider paid a withdrawal out (the same posting as POST /withd
 properties:
   event:
     const: withdrawal_paid
-  player:
-    type: PlayerId
-  funds:
-    type: Funds
-  provider:
-    type: PaymentProvider
-    description: Whose clearing account the money comes from or goes to
-  transaction:
-    type: uuid
   fee_to_house:
     type: optional<Funds>

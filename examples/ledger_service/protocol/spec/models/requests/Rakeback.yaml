@@ -1,16 +1,10 @@
 name: Rakeback
-type: object
+type: PlayerOperation
 description: >
   Rakeback paid to available (spin games) or to the player's chips at a table.
 properties:
-  player:
-    type: PlayerId
   funds:
     type: Funds
   table:
-    type: optional<string>
-    minLength: 1
-    maxLength: 64
+    type: optional<RefId>
     description: Paid to the player's chips at this table instead of available
-  idempotency_key:
-    type: IdempotencyKey

@@ -1,0 +1,5 @@
+name: Actor
+type: string
+description: Who did it - the staff member behind a manual correction (their login or id), kept on the journal entry
+minLength: 1
+maxLength: 64

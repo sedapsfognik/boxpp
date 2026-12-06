@@ -1,5 +1,5 @@
 name: PaymentEvent
-type: object
+type: Payment
 description: >
   The family of payment events the ledger consumes from the payments service.
   Told apart by `event`; each event carries what the ledger needs to post it.

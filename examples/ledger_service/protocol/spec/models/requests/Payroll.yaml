@@ -1,14 +1,9 @@
 name: Payroll
-type: object
+type: PlayerOperationWithReason
 description: >
   Volunteer and employee pay, credited to the game balance; a negative amount takes it back (the signed session-end edits).
 properties:
-  player:
-    type: PlayerId
   funds:
     type: FundsChange
-  idempotency_key:
-    type: IdempotencyKey
   reason:
-    type: UpdateBalanceReason
     description: "VolounteerSalary, VolunteerStartSession, VolunteerEndSession, EmployeeStartPrize or EmployeeEndPrize"

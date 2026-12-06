@@ -60,6 +60,14 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   event or answer carries a bare `Currency`, `MoneyType` or amount field. A request with several
   amounts carries each as its own `Funds`; the handler refuses (400) amounts in different units
   (`ledger_service::sameUnit`). In the ledger a `Unit` is the same pair, both fields mandatory.
+- **A request says what kind of operation it is.** It derives from its base model and adds only
+  its own fields: `PlayerOperation` (player + idempotency key), `PlayerOperationWithReason`,
+  `TournamentSeat`, `CasinoRound`, `CasinoBonus` (in `models/requests/`) and `Payment` (also the
+  root of the RabbitMQ payment events). A value used in several places is a type, never repeated
+  constraints: `RefId`, `IdempotencyKey`, `Actor`, `Comment`, `PlayerId`, `EntryId`.
+- **Amount types carry meaning, not invented limits**: `Cents` is any `i64`, `PositiveCents` is at
+  least 1, `CentsOrZero` at least 0, `NonZeroCents` `except: [0]`. Templates that add, negate or
+  scale request amounts use `ledger/core/checked.h` and refuse an overflow as Invalid.
 - **One posting, one transaction.** A handler posts one entry; the engine runs it in one database
   transaction (accounts locked, idempotency and the template's checks under the locks). Anything a
   posting depends on is checked inside that transaction, never read before it: an entry that acts

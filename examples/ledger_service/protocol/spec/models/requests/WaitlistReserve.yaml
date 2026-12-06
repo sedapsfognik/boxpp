@@ -1,14 +1,10 @@
 name: WaitlistReserve
-type: object
+type: PlayerOperation
 description: >
   A buy-in reserved while the player waits for a seat (buy-in plus rake).
 properties:
-  player:
-    type: PlayerId
   entry:
     type: RefId
     description: The waitlist entry
   funds:
     type: Funds
-  idempotency_key:
-    type: IdempotencyKey
