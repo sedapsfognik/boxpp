@@ -1,0 +1,7 @@
+name: RakePoints
+type: i64
+description: >
+  Participation rake in points: millionths of a minor unit (llround(rake x 1000000)).
+  Exact where cents are not; never money.
+minimum: 0
+maximum: 1000000000000000000

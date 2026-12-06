@@ -67,6 +67,7 @@ are in `infra/local/main.tf`), except `GET /health`.
 | `PaymentProvider`, `UpdateBalanceReason`, `MoneyType` | The platform's own numbers |
 | `AccountType`, `JournalTemplate` | The ledger chart's ids, generated from the C++ chart (`ledger_protocol_enums`; a test fails on drift) |
 | `PostingResult` | Posted 1, AlreadyPosted 2, NothingToPost 3 |
+| `MoneyType` non-cash units | Wager 1000, Allowance 1001, BonusSlot 1002, RakePoints* 1101–1105 (participation rake, 10⁶ points per minor unit) |
 
 ```sh
 curl -s -X POST localhost:9181/deposits -H 'X-API-Key: secret-api-key-change-in-production' \
@@ -77,6 +78,7 @@ curl -s -X POST localhost:9181/deposits -H 'X-API-Key: secret-api-key-change-in-
 #   {"account":{"type":70,"owner":0,"money_type":1,"currency":978,"ref":"Skrill"},"balance":-10000,…}]}
 
 curl -s localhost:9180/players/1/balances -H 'X-API-Key: public-api-key-change-in-production'
+curl -s localhost:9180/players/1/withdrawal_revision -H 'X-API-Key: public-api-key-change-in-production'
 curl -s localhost:9180/entries/1 -H 'X-API-Key: public-api-key-change-in-production'
 ```
 
@@ -99,7 +101,7 @@ account_service can hand them to the ledger — [COMPATIBILITY.md](COMPATIBILITY
 | Endpoints | Posts |
 | --- | --- |
 | `/poker/waitlist/{reserve,return}`, `/poker/seats`, `/poker/buy_ins`, `/poker/cashouts`, `/poker/restores` | waitlist, seating (with the rejoin rule), rebuys, full and partial cashouts, crash restores |
-| `/poker/hands` | a hand from per-player nets and rake: one entry, rake to the house, losers' chips to winners |
+| `/poker/hands` | a hand from per-player nets, the rake and participation: one entry, losers' chips to winners, rake to the house, participation rake exactly as rake points |
 | `/tournaments/{buy_ins,chips,cashouts,refunds,prizes,close}` | a real prize pool and fee, chips from an issuer, refunds, prizes with overlay, the close |
 | `/casino/{bets,wins,rollbacks}` | stakes (partial for wagering bets), wins (0 posts nothing), rollbacks over several callbacks |
 | `/casino/deposits/{reserve,release}`, `/casino/bonuses/{activate,hold,settle}` | the casino bonus wallet v2: principal, held winnings, cash-out allowance |

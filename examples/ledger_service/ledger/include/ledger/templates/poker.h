@@ -104,16 +104,25 @@ Result<HandAllocation> allocateHand(const HandSettlementArgs& args);
 Result<JournalEntrySpec> settleHand(const Meta& meta, const HandSettlementArgs& args);
 
 // --- Hand settlement from per-player results ----------------------------------------------------
-// What the game server sends today: one signed result per player (after rake) and the rake that
-// player paid. No pots, so who won from whom is not known: losers pay winners in the order given,
-// each loser until paid out, each winner until paid in (exact, integer).
+// What the game server sends today: one signed result per player (after rake), the hand's rake and
+// each player's participation rake. No pots, so who won from whom is not known: losers pay winners
+// in the order given, then the rake, each loser until paid out (exact, integer).
+//
+// The rake is money (whole minor units, as the pots were raked). Participation rake is not: it is
+// each player's share of that rake, fractional, and the base of rakeback, deposit and referral
+// bonuses. It is booked exactly in the RAKE_POINTS unit (kRakePointsPerMinor points per minor
+// unit): the hand issues rake x kRakePointsPerMinor points, split by the players' weights with
+// largest remainder, so no fraction is lost or invented. Bonuses round once, when they pay.
 
 struct NetResult
 {
   OwnerId player = 0;
-  Amount net     = 0;     // the player's result for the hand, after rake (negative: lost)
-  Amount rake    = 0;     // rake the player paid (>= 0), in minor units (the caller rounds)
-  bool leftTable = false; // finalization: the player is gone; player_in_play(table) closes if this empties it
+  Amount net     = 0; // the player's result for the hand, after rake (negative: lost)
+  // The player's participation rake as a weight, in points: llround(rakeDouble x
+  // kRakePointsPerMinor). Only the proportions matter: the hand's points always sum to rake x
+  // kRakePointsPerMinor.
+  Amount participation = 0;
+  bool leftTable       = false; // finalization: the player is gone; player_in_play(table) closes if this empties it
 };
 
 struct NetSettlementArgs
@@ -121,13 +130,20 @@ struct NetSettlementArgs
   std::string tableId;
   std::string handId;
   Unit unit;
+  Amount rake = 0; // the hand's rake, whole minor units: the results sum to -rake
   std::vector<NetResult> players;
   std::uint32_t rakeShards = 16;
 };
 
+// The points each player gets for a hand: rake x kRakePointsPerMinor split by `participation`,
+// largest remainder, ties to the earlier player. Empty if rake is 0.
+std::vector<Amount> rakePoints(Amount rake, const std::vector<NetResult>& players);
+
 // One journal entry per hand (idempotency key "hand:{table}:{hand}", like settleHand): the losers'
-// chips to the winners, then every rake to house_rake. Rejected (error) if a player is listed twice, a
-// rake is negative, or the results and rake don't sum to zero.
+// chips to the winners and the rake to house_rake (RAKE unit = the table's), and the rake points
+// from rake_points_issuer to each player. Rejected (error) if a player is listed twice, the rake or
+// a participation is negative, the results don't sum to -rake, or there is rake but no
+// participation.
 Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlementArgs& args);
 
 } // namespace ledger::templates::poker

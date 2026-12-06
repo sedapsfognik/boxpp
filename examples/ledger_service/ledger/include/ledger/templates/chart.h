@@ -68,6 +68,9 @@ inline constexpr AccountTypeId BonusAllowance     = 23;
 inline constexpr AccountTypeId BonusControlSource = 24;
 inline constexpr AccountTypeId BonusLiveSlot      = 25;
 inline constexpr AccountTypeId BonusLive          = 26;
+// Rake attribution (non-cash unit RAKE_POINTS: millionths of a minor unit)
+inline constexpr AccountTypeId PlayerRakePoints = 27;
+inline constexpr AccountTypeId RakePointsIssuer = 28;
 // Pools
 inline constexpr AccountTypeId TournamentPool       = 30;
 inline constexpr AccountTypeId TournamentChipIssuer = 31;
@@ -157,6 +160,16 @@ inline constexpr MoneyType kWagerMoneyType = 1000;
 inline constexpr MoneyType kAllowanceMoneyType = 1001;
 // Money type of the live-bonus slot (wallet v2): one per player, across currencies (currency 0).
 inline constexpr MoneyType kSlotMoneyType = 1002;
+// Rake attribution (participation rake): not money. Rake raked in unit {m, c} is attributed in
+// unit {kRakePointsBase + m, c}, kRakePointsPerMinor points per minor unit (1101 = real-money
+// rake). Bonuses read the points and pay money rounded once. Invariant I11 keeps the points issued
+// equal to house_rake x kRakePointsPerMinor.
+inline constexpr MoneyType kRakePointsBase  = 1100;
+inline constexpr Amount kRakePointsPerMinor = 1'000'000;
+inline Unit rakePointsUnit(const Unit& rake)
+{
+  return Unit{ static_cast<MoneyType>(kRakePointsBase + rake.moneyType), rake.currency };
+}
 
 std::shared_ptr<Catalog> standardCatalog();
 

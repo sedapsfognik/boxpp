@@ -88,6 +88,19 @@ void accountTypes(Catalog& c)
       "Counterpart of bonus allowances and live-bonus slots (ALLOWANCE and SLOT units).");
   add(BonusLiveSlot, "bonus_live_slot", owner::Player, std::nullopt, false, "1 while the player has a live casino bonus (SLOT unit): one at a time, across currencies.");
   add(BonusLive, "bonus_live", owner::Player, ref::Bonus, false, "1 while this casino bonus is live (SLOT unit); closed when it settles.");
+  add(PlayerRakePoints,
+      "player_rake_points",
+      owner::Player,
+      std::nullopt,
+      false,
+      "The player's participation rake, exact (RAKE_POINTS unit: millionths of a minor unit). Only grows; rakeback, deposit and "
+      "referral bonuses read it and pay money rounded once.");
+  add(RakePointsIssuer,
+      "rake_points_issuer",
+      owner::House,
+      ref::Shard,
+      true,
+      "Counterpart of rake attribution (RAKE_POINTS unit): minus every point issued, i.e. minus house_rake x 1,000,000. Sharded.");
 
   add(TournamentPool,
       "tournament_pool",
@@ -182,11 +195,13 @@ void templates(Catalog& c)
   add(tpl::WaitlistReserve, "waitlist_reserve", { { PlayerAvailable, PlayerInWaitlist } });
   add(tpl::WaitlistReturn, "waitlist_return", { { PlayerInWaitlist, PlayerAvailable } });
   add(tpl::BuyIn, "buy_in", { { PlayerAvailable, PlayerInPlay }, { PlayerInWaitlist, PlayerInPlay }, { PlayerInWaitlist, PlayerAvailable } });
-  add(tpl::HandSettlement, "hand_settlement", { { PlayerInPlay, PlayerInPlay }, { PlayerInPlay, HouseRake } });
+  add(tpl::HandSettlement, "hand_settlement", { { PlayerInPlay, PlayerInPlay }, { PlayerInPlay, HouseRake }, { RakePointsIssuer, PlayerRakePoints } });
   add(tpl::Cashout, "cashout", { { PlayerInPlay, PlayerAvailable } });
   add(tpl::MaintenanceRestore, "maintenance_restore", { { PlayerInPlay, PlayerAvailable }, { PlayerInWaitlist, PlayerAvailable } });
   add(tpl::Rakeback, "rakeback", { { HouseRakebackExpense, PlayerAvailable }, { HouseRakebackExpense, PlayerInPlay } });
-  add(tpl::HandSettlementNet, "hand_settlement_net", { { PlayerInPlay, PlayerInPlay }, { PlayerInPlay, HouseRake } });
+  add(tpl::HandSettlementNet,
+      "hand_settlement_net",
+      { { PlayerInPlay, PlayerInPlay }, { PlayerInPlay, HouseRake }, { RakePointsIssuer, PlayerRakePoints } });
 
   // tournaments
   add(tpl::TournamentRegister, "tournament_register", { { PlayerAvailable, TournamentPool }, { PlayerAvailable, HouseFeeIncome } });
@@ -326,6 +341,11 @@ std::shared_ptr<Catalog> standardCatalog()
 
   accountTypes(*c);
   templates(*c);
+  c->addBalanceLink({ .name       = "rake_points",
+                      .source     = acct::HouseRake,
+                      .target     = acct::RakePointsIssuer,
+                      .ratio      = kRakePointsPerMinor,
+                      .targetBase = kRakePointsBase });
   return c;
 }
 

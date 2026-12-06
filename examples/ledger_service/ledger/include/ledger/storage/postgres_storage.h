@@ -46,10 +46,12 @@ public:
   std::optional<JournalEntryRecord> entry(JournalEntryId id) override;
   std::vector<JournalEntryId> entriesByLink(const Link& link) override;
   std::vector<TransferRecord> transfersOf(AccountId account, std::size_t limit) override;
+  std::optional<JournalEntryId> latestEntryOf(const std::vector<AccountId>& accounts, TemplateId templ) override;
   std::vector<AccountRecord> accountsAfter(AccountId afterId, std::size_t limit) override;
   std::vector<PostingRecord> postingsOf(AccountId account, Seq afterSeq) override;
   std::vector<JournalEntryRecord> entriesAfter(JournalEntryId afterId, std::size_t limit) override;
   std::vector<UnitSum> balanceSumsByUnit() override;
+  std::vector<UnitSum> balanceSumsOfType(AccountTypeId type) override;
   std::optional<Checkpoint> checkpoint(AccountId account) override;
   void saveCheckpoint(AccountId account, Checkpoint cp) override;
 

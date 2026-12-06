@@ -61,6 +61,9 @@ public:
   std::vector<AccountBalance> balancesOf(OwnerKindId ownerKind, OwnerId owner, std::optional<Unit> unit = std::nullopt) const;
   std::optional<JournalEntryRecord> entry(JournalEntryId id) const;
   std::vector<JournalEntryRecord> entriesByLink(const Link& link) const;
+  // The newest entry of `templ` that posted to any account of `type` the owner has (any unit),
+  // e.g. the player's latest withdrawal request.
+  std::optional<JournalEntryId> latestEntryOf(OwnerId owner, AccountTypeId type, TemplateId templ) const;
 
   const Catalog& catalog() const;
 

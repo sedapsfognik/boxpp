@@ -303,6 +303,24 @@ std::vector<JournalEntryId> MemoryStorage::entriesByLink(const Link& link)
   return out;
 }
 
+std::optional<JournalEntryId> MemoryStorage::latestEntryOf(const std::vector<AccountId>& accounts, TemplateId templ)
+{
+  std::lock_guard g(mutex_);
+  std::optional<JournalEntryId> latest;
+  for (AccountId a : accounts)
+  {
+    auto it = data_->postingsByAccount.find(a);
+    if (it == data_->postingsByAccount.end())
+      continue;
+    for (const auto& p : it->second)
+    {
+      if (data_->ent(p.entryId).templ.id == templ && (!latest || p.entryId > *latest))
+        latest = p.entryId;
+    }
+  }
+  return latest;
+}
+
 std::vector<TransferRecord> MemoryStorage::transfersOf(AccountId account, std::size_t limit)
 {
   std::lock_guard g(mutex_);
@@ -356,6 +374,21 @@ std::vector<StorageReader::UnitSum> MemoryStorage::balanceSumsByUnit()
   std::map<Unit, Amount> sums;
   for (const auto& a : data_->accounts)
     sums[a.key.unit] += a.balance;
+  std::vector<UnitSum> out;
+  for (const auto& [u, s] : sums)
+    out.push_back(UnitSum{ u, s });
+  return out;
+}
+
+std::vector<StorageReader::UnitSum> MemoryStorage::balanceSumsOfType(AccountTypeId type)
+{
+  std::lock_guard g(mutex_);
+  std::map<Unit, Amount> sums;
+  for (const auto& a : data_->accounts)
+  {
+    if (a.key.type == type)
+      sums[a.key.unit] += a.balance;
+  }
   std::vector<UnitSum> out;
   for (const auto& [u, s] : sums)
     out.push_back(UnitSum{ u, s });

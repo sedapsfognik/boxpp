@@ -7,9 +7,11 @@ properties:
   net:
     type: SignedMoney
     description: The player's result after rake (negative - lost)
-  rake:
-    type: MoneyOrZero
-    description: The rake the player paid, in minor units (the game server's participation rake, rounded by the caller)
+  participation:
+    type: RakePoints
+    description: >
+      The player's participation rake, exact: llround(the game server's rake double x 1000000). A weight - the hand's
+      points always sum to rake x 1000000 (largest remainder), booked to the player's rake points account
   left_table:
     type: bool
     description: Finalization - the player has left; their table account closes if the hand empties it

@@ -1,6 +1,7 @@
 #include "ledger/reconcile/reconciler.h"
 
 #include <map>
+#include <set>
 
 namespace ledger
 {
@@ -140,6 +141,30 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt)
     if (s.sum != 0)
     {
       add("I9", 0, "unit " + s.unit.toString() + " sums to " + std::to_string(s.sum));
+    }
+  }
+
+  // I11: linked balances (e.g. rake points issued == house_rake x 10^6), per unit.
+  for (const auto& link : catalog_.balanceLinks())
+  {
+    std::map<Unit, __int128> expected; // target unit -> Σ source x ratio
+    for (const auto& s : storage_.balanceSumsOfType(link.source))
+      expected[Unit{ static_cast<MoneyType>(link.targetBase + s.unit.moneyType), s.unit.currency }] += static_cast<__int128>(s.sum) * link.ratio;
+    std::map<Unit, Amount> actual;
+    for (const auto& s : storage_.balanceSumsOfType(link.target))
+      actual[s.unit] = s.sum;
+    std::set<Unit> units;
+    for (const auto& [u, _] : expected)
+      units.insert(u);
+    for (const auto& [u, _] : actual)
+      units.insert(u);
+    for (const auto& u : units)
+    {
+      const __int128 e = expected.count(u) ? expected[u] : 0;
+      const __int128 t = actual.count(u) ? actual[u] : 0;
+      if (e + t != 0)
+        add("I11", 0, link.name + ": unit " + u.toString() + " holds " + std::to_string(static_cast<long long>(t)) + ", expected " +
+                        std::to_string(static_cast<long long>(-e)));
     }
   }
   return r;

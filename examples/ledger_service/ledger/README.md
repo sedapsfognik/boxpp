@@ -17,7 +17,7 @@ schema snapshot).
 | `include/ledger/engine` | `Ledger` (post, postInTransaction, reverse, closeAccount, reads) and the storage port. |
 | `include/ledger/storage` | `MemoryStorage` (tests, the oracle) and `pg::PostgresStorage` (sqlpp11). |
 | `include/ledger/templates` | The standard chart (`chart.h`) and template modules: `payments`, `poker`, `casino`, `other` (tournaments, promo, ops). The only code that knows about tables, hands, rounds or providers. |
-| `include/ledger/reconcile` | Incremental invariant checks I1–I10 with checkpoints. |
+| `include/ledger/reconcile` | Incremental invariant checks I1–I11 with checkpoints (I11: the catalog's balance links, e.g. rake points = rake × 10⁶). |
 | `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests; `compat_test.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). |
 | `tools/seed_sql.cpp`, `tools/protocol_enums.cpp` | Print the chart's seed migration and the service's protocol enums. |
 

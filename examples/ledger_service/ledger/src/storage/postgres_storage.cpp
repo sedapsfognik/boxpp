@@ -20,6 +20,7 @@ namespace
 {
 
 SQLPP_ALIAS_PROVIDER(total)
+SQLPP_ALIAS_PROVIDER(latest)
 
 using Conn = sqlpp::postgresql::connection;
 
@@ -530,6 +531,28 @@ std::vector<JournalEntryId> PostgresStorage::entriesByLink(const Link& link)
     });
 }
 
+std::optional<JournalEntryId> PostgresStorage::latestEntryOf(const std::vector<AccountId>& accounts, TemplateId templ)
+{
+  if (accounts.empty())
+    return std::nullopt;
+  auto lease = source_();
+  return guarded(
+    [&]() -> std::optional<JournalEntryId>
+    {
+      const db::ledger::LedgerPosting p{};
+      const db::ledger::LedgerJournalEntry je{};
+      std::vector<std::int64_t> ids;
+      for (auto a : accounts)
+        ids.push_back(s(a));
+      auto rows = (*lease.conn)(sqlpp::select(sqlpp::max(p.journalEntryId).as(latest))
+                                  .from(p.join(je).on(je.id == p.journalEntryId))
+                                  .where(p.accountId.in(sqlpp::value_list(ids)) and je.templateId == static_cast<std::int64_t>(templ)));
+      if (rows.empty() || rows.front().latest.is_null())
+        return std::nullopt;
+      return u(rows.front().latest.value());
+    });
+}
+
 std::vector<TransferRecord> PostgresStorage::transfersOf(AccountId account, std::size_t limit)
 {
   auto lease = source_();
@@ -618,6 +641,26 @@ std::vector<StorageReader::UnitSum> PostgresStorage::balanceSumsByUnit()
       for (const auto& r : (*lease.conn)(sqlpp::select(a.moneyType, a.currency, sqlpp::sum(a.balance).as(total))
                                            .from(a)
                                            .unconditionally()
+                                           .group_by(a.moneyType, a.currency)
+                                           .order_by(a.moneyType.asc(), a.currency.asc())))
+      {
+        out.push_back(UnitSum{ Unit{ static_cast<MoneyType>(r.moneyType.value()), static_cast<Currency>(r.currency.value()) }, r.total.value() });
+      }
+      return out;
+    });
+}
+
+std::vector<StorageReader::UnitSum> PostgresStorage::balanceSumsOfType(AccountTypeId type)
+{
+  auto lease = source_();
+  return guarded(
+    [&]
+    {
+      const db::ledger::LedgerAccount a{};
+      std::vector<UnitSum> out;
+      for (const auto& r : (*lease.conn)(sqlpp::select(a.moneyType, a.currency, sqlpp::sum(a.balance).as(total))
+                                           .from(a)
+                                           .where(a.typeId == static_cast<std::int64_t>(type))
                                            .group_by(a.moneyType, a.currency)
                                            .order_by(a.moneyType.asc(), a.currency.asc())))
       {

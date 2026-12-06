@@ -47,6 +47,18 @@ struct AccountTypeDef
 
 // A journal entry template: the unit of design, code and test. Every entry names the template
 // (and version) that produced it, and the engine checks each transfer against `flows`.
+// Invariant I11: two account types whose balances move in a fixed ratio across units. For every
+// unit U holding `source` accounts: Σ source(U) x ratio + Σ target(targetUnit(U)) == 0, and a
+// target unit with no source holds 0. Example: rake points issued (-Σ issuer) == house_rake x 10^6.
+struct BalanceLinkDef
+{
+  std::string name;
+  AccountTypeId source = 0;
+  AccountTypeId target = 0;
+  Amount ratio         = 1;
+  MoneyType targetBase = 0; // targetUnit(U) = { targetBase + U.moneyType, U.currency }; U.moneyType < 100
+};
+
 struct TemplateDef
 {
   TemplateRef ref;
@@ -71,6 +83,7 @@ public:
   void setTemplateEnabled(TemplateRef ref, bool enabled);
   void restrictReasons(TemplateRef ref, std::set<ReasonCode> reasons);
   void restrictServices(TemplateRef ref, std::set<std::string> services);
+  void addBalanceLink(BalanceLinkDef def);
 
   const OwnerKindDef* ownerKind(OwnerKindId id) const;
   const RefKindDef* refKind(RefKindId id) const;
@@ -84,6 +97,7 @@ public:
   const std::map<LinkKindId, LinkKindDef>& linkKinds() const;
   const std::map<AccountTypeId, AccountTypeDef>& accountTypes() const;
   const std::map<TemplateRef, TemplateDef>& templates() const;
+  const std::vector<BalanceLinkDef>& balanceLinks() const;
 
   // Shape check of a key against its type (invariant I10). Returns an error message or nullopt.
   std::optional<std::string> checkKeyShape(const AccountKey& key) const;
@@ -96,6 +110,7 @@ private:
   std::map<LinkKindId, LinkKindDef> linkKinds_;
   std::map<AccountTypeId, AccountTypeDef> accountTypes_;
   std::map<TemplateRef, TemplateDef> templates_;
+  std::vector<BalanceLinkDef> balanceLinks_;
 };
 
 } // namespace ledger

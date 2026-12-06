@@ -1,7 +1,7 @@
 name: MoneyType
 type: integer_enum
 description: >
-  What kind of money a unit is (the platform's MoneyType, same numbers), plus the ledger's own non-cash units, which are never money: Wager (a bonus's wagering progress), Allowance (what a casino bonus may still pay into real money) and BonusSlot (one live casino bonus per player).
+  What kind of money a unit is (the platform's MoneyType, same numbers), plus the ledger's own non-cash units, which are never money: Wager (a bonus's wagering progress), Allowance (what a casino bonus may still pay into real money), BonusSlot (one live casino bonus per player) and RakePoints* (participation rake, exact: 1100 + the raked money type, 1000000 points per minor unit).
 values:
   - RealMoney: 1
   - PlayMoney: 2
@@ -11,3 +11,8 @@ values:
   - Wager: 1000
   - Allowance: 1001
   - BonusSlot: 1002
+  - RakePointsRealMoney: 1101
+  - RakePointsPlayMoney: 1102
+  - RakePointsTournamentMoney: 1103
+  - RakePointsTournamentChips: 1104
+  - RakePointsToken: 1105

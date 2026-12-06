@@ -2,6 +2,7 @@
 #include "ledger/templates/poker.h"
 
 #include <algorithm>
+#include <map>
 #include <numeric>
 #include <set>
 #include <stdexcept>
@@ -283,13 +284,45 @@ Result<JournalEntrySpec> settleHand(const Meta& meta, const HandSettlementArgs& 
   s.idempotencyKey = "hand:" + args.tableId + ":" + args.handId;
   s.links.push_back(Link{ link::GameSession, args.tableId });
   s.links.push_back(Link{ link::GameRound, args.handId });
-  const AccountKey rake = houseKey(acct::HouseRake, args.unit, shardOf(args.handId, args.rakeShards));
+  const auto shard          = shardOf(args.handId, args.rakeShards);
+  const AccountKey rake     = houseKey(acct::HouseRake, args.unit, shard);
+  const Unit pointsUnit     = rakePointsUnit(args.unit);
+  const AccountKey issuer   = houseKey(acct::RakePointsIssuer, pointsUnit, shard);
+  std::map<OwnerId, Amount> raked; // who paid how much rake: exact here, so points = rake x 10^6
   for (const auto& e : a.edges)
   {
     AccountKey to = e.toPlayer ? inPlay(*e.toPlayer, args.unit, args.tableId) : rake;
     s.transfers.push_back(TransferSpec{ inPlay(e.fromPlayer, args.unit, args.tableId), to, e.amount, std::to_string(e.pot) });
+    if (!e.toPlayer)
+      raked[e.fromPlayer] += e.amount;
   }
+  for (const auto& [player, amount] : raked)
+    s.transfers.push_back(TransferSpec{ issuer, playerKey(acct::PlayerRakePoints, player, pointsUnit), amount * kRakePointsPerMinor, std::nullopt });
   return R{ std::move(s), {} };
+}
+
+std::vector<Amount> rakePoints(Amount rake, const std::vector<NetResult>& players)
+{
+  std::vector<Amount> points(players.size(), 0);
+  __int128 weights = 0;
+  for (const auto& p : players)
+    weights += p.participation;
+  if (rake <= 0 || weights <= 0)
+    return points;
+  const __int128 total = static_cast<__int128>(rake) * chart::kRakePointsPerMinor;
+  __int128 given       = 0;
+  std::vector<std::pair<__int128, std::size_t>> remainders; // (remainder, index)
+  for (std::size_t i = 0; i < players.size(); ++i)
+  {
+    const __int128 share = total * players[i].participation;
+    points[i]            = static_cast<Amount>(share / weights);
+    given += points[i];
+    remainders.emplace_back(share % weights, i);
+  }
+  std::stable_sort(remainders.begin(), remainders.end(), [](const auto& l, const auto& r) { return l.first > r.first; });
+  for (std::size_t k = 0; given < total; ++k, ++given)
+    ++points[remainders[k].second];
+  return points;
 }
 
 Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlementArgs& args)
@@ -297,36 +330,44 @@ Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlemen
   using R = Result<JournalEntrySpec>;
   if (args.players.empty())
     return R::fail("hand has no players");
+  if (args.rake < 0)
+    return R::fail("rake is negative");
   std::set<OwnerId> seen;
-  Amount sum = 0;
+  Amount sum = 0, weights = 0;
   for (const auto& p : args.players)
   {
     if (!seen.insert(p.player).second)
       return R::fail("player " + std::to_string(p.player) + " listed twice");
-    if (p.rake < 0)
-      return R::fail("rake of player " + std::to_string(p.player) + " is negative");
-    sum += p.net + p.rake;
+    if (p.participation < 0)
+      return R::fail("participation of player " + std::to_string(p.player) + " is negative");
+    sum += p.net;
+    weights += p.participation;
   }
-  if (sum != 0)
-    return R::fail("results and rake don't balance: they sum to " + std::to_string(sum));
+  if (sum + args.rake != 0)
+    return R::fail("results don't balance the rake: they sum to " + std::to_string(sum) + ", rake is " + std::to_string(args.rake));
+  if (args.rake > 0 && weights == 0)
+    return R::fail("the hand has rake but no participation");
 
   auto s           = makeSpec(tpl::HandSettlementNet, meta);
   s.idempotencyKey = "hand:" + args.tableId + ":" + args.handId;
   s.links.push_back(Link{ link::GameSession, args.tableId });
   s.links.push_back(Link{ link::GameRound, args.handId });
-  const AccountKey rake = houseKey(acct::HouseRake, args.unit, shardOf(args.handId, args.rakeShards));
+  const auto shard      = shardOf(args.handId, args.rakeShards);
+  const AccountKey rake = houseKey(acct::HouseRake, args.unit, shard);
 
-  // The chips before rake (net + rake) from losers to winners, then each player's rake: a winner
-  // receives before paying, so no table account dips below zero inside the entry.
-  std::vector<std::pair<OwnerId, Amount>> losers, winners;
+  // Losers pay the winners, then the rake: the rake is the last "winner", so no table account
+  // dips below zero inside the entry and the house takes exactly what the pots were raked.
+  std::vector<std::pair<OwnerId, Amount>> losers;
+  std::vector<std::pair<std::optional<OwnerId>, Amount>> winners;
   for (const auto& p : args.players)
   {
-    const Amount gross = p.net + p.rake;
-    if (gross < 0)
-      losers.emplace_back(p.player, -gross);
-    else if (gross > 0)
-      winners.emplace_back(p.player, gross);
+    if (p.net < 0)
+      losers.emplace_back(p.player, -p.net);
+    else if (p.net > 0)
+      winners.emplace_back(p.player, p.net);
   }
+  if (args.rake > 0)
+    winners.emplace_back(std::nullopt, args.rake);
   std::size_t w = 0;
   for (auto& [loser, owes] : losers)
   {
@@ -334,17 +375,23 @@ Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlemen
     {
       auto& [winner, due] = winners[w];
       const Amount moved  = std::min(owes, due);
-      s.transfers.push_back(TransferSpec{ inPlay(loser, args.unit, args.tableId), inPlay(winner, args.unit, args.tableId), moved, std::nullopt });
+      s.transfers.push_back(
+        TransferSpec{ inPlay(loser, args.unit, args.tableId), winner ? inPlay(*winner, args.unit, args.tableId) : rake, moved, std::nullopt });
       owes -= moved;
       due -= moved;
       if (due == 0)
         ++w;
     }
   }
-  for (const auto& p : args.players)
+
+  // Participation rake, exact, in points.
+  const Unit pointsUnit = rakePointsUnit(args.unit);
+  const auto points = rakePoints(args.rake, args.players);
+  for (std::size_t i = 0; i < args.players.size(); ++i)
   {
-    if (p.rake > 0)
-      s.transfers.push_back(TransferSpec{ inPlay(p.player, args.unit, args.tableId), rake, p.rake, std::nullopt });
+    if (points[i] > 0)
+      s.transfers.push_back(TransferSpec{
+        houseKey(acct::RakePointsIssuer, pointsUnit, shard), playerKey(acct::PlayerRakePoints, args.players[i].player, pointsUnit), points[i], std::nullopt });
   }
   if (s.transfers.empty())
     return R::fail("hand moves no money");

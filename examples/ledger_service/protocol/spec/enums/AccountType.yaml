@@ -22,6 +22,8 @@ values:
   - BonusControlSource: 24
   - BonusLiveSlot: 25
   - BonusLive: 26
+  - PlayerRakePoints: 27
+  - RakePointsIssuer: 28
   - TournamentPool: 30
   - TournamentChipIssuer: 31
   - HouseRake: 40

@@ -43,6 +43,20 @@ http/public/get/players/{player}/balances:
   authorization:
     type: api_key
 
+http/public/get/players/{player}/withdrawal_revision:
+  summary: "The entry of the player's latest withdrawal request"
+  description: >
+    0 if none. Gates a legacy casino bonus settlement that a withdrawal request has overtaken
+    (welcome v2 bonus/context); read from committed data.
+  operationId: handlePlayerWithdrawalRevision
+  parameters:
+    - query: PlayerRef
+  responses:
+    "200":
+      application/json: WithdrawalRevision
+  authorization:
+    type: api_key
+
 http/public/get/entries/{entry}:
   summary: "One journal entry with its transfers and postings"
   operationId: handleGetEntry

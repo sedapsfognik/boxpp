@@ -503,6 +503,14 @@ std::vector<AccountBalance> Ledger::balancesOf(OwnerKindId ownerKind, OwnerId ow
   return out;
 }
 
+std::optional<JournalEntryId> Ledger::latestEntryOf(OwnerId owner, AccountTypeId type, TemplateId templ) const
+{
+  std::vector<AccountId> ids;
+  for (const auto& acc : storage_->accountsOfOwner(owner, { type }))
+    ids.push_back(acc.id);
+  return storage_->latestEntryOf(ids, templ);
+}
+
 std::optional<JournalEntryRecord> Ledger::entry(JournalEntryId id) const
 {
   return storage_->entry(id);

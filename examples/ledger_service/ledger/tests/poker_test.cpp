@@ -191,11 +191,19 @@ TEST(Poker, CashGameRoundTrip)
   EXPECT_EQ(m.ledger.balanceOf(inPlay(C)), 177);
   EXPECT_EQ(m.ledger.balanceOf(houseKey(acct::HouseRake, kEur, templates::shardOf("h1", 16))), 3);
 
-  // The entry records who paid whom, per pot, and links table and hand.
+  // The entry records who paid whom, per pot, and links table and hand; then each raked
+  // player's rake points (exact here: rake x 10^6), which carry no pot.
   auto e = m.ledger.entry(out.entryId);
-  EXPECT_EQ(e->transfers.size(), 4u);
-  for (const auto& t : e->transfers)
-    EXPECT_EQ(t.groupRef, "0");
+  ASSERT_EQ(e->transfers.size(), 6u);
+  for (std::size_t i = 0; i < 4; ++i)
+    EXPECT_EQ(e->transfers[i].groupRef, "0");
+  for (std::size_t i = 4; i < 6; ++i)
+    EXPECT_EQ(e->transfers[i].groupRef, std::nullopt);
+  const Unit points = rakePointsUnit(kEur);
+  Amount issued     = 0;
+  for (OwnerId p : { A, B, C })
+    issued += m.ledger.balanceOf(playerKey(acct::PlayerRakePoints, p, points));
+  EXPECT_EQ(issued, 3 * kRakePointsPerMinor);
   EXPECT_EQ(m.ledger.entriesByLink(Link{ link::GameRound, "h1" }).size(), 1u);
   EXPECT_EQ(m.ledger.post(*spec.value).result, PostResult::AlreadyPosted) << "a resent hand result posts nothing";
 

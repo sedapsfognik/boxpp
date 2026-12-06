@@ -79,6 +79,20 @@ void Catalog::setTemplateEnabled(TemplateRef ref, bool enabled)
 {
   mutableTemplate(ref).enabled = enabled;
 }
+void Catalog::addBalanceLink(BalanceLinkDef def)
+{
+  if (!accountType(def.source) || !accountType(def.target))
+    throw std::invalid_argument("balance link " + def.name + ": unknown account type");
+  if (def.ratio == 0)
+    throw std::invalid_argument("balance link " + def.name + ": ratio is 0");
+  balanceLinks_.push_back(std::move(def));
+}
+
+const std::vector<BalanceLinkDef>& Catalog::balanceLinks() const
+{
+  return balanceLinks_;
+}
+
 void Catalog::restrictReasons(TemplateRef ref, std::set<ReasonCode> reasons)
 {
   mutableTemplate(ref).reasons = std::move(reasons);

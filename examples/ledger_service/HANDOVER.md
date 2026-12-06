@@ -59,7 +59,7 @@ Then read one path end to end, top to bottom:
   conflict), reversals at most once, accounts locked in id order with a `seq` guard.
 - The chart of accounts and the templates of payments, poker, casino, tournaments and promotions;
   this service exposes the payments and P2P/adjustment templates.
-- Reconciliation of invariants I1–I10, incremental from checkpoints.
+- Reconciliation of invariants I1–I11, incremental from checkpoints (I11: linked balances, e.g. rake points = rake × 10⁶).
 - Tests: unit, per template, property-based, a differential test (PostgreSQL storage vs the
   in-memory oracle on random operation sequences) and concurrency tests (deadlocks, idempotency
   races, concurrent account creation).
@@ -86,28 +86,15 @@ Then read one path end to end, top to bottom:
 | **The casino bonus is wallet v2** (`fix/welcome-pack-withdrawal-v2`): the ledger holds the principal, held winnings and the allowance; bonus money stays in the casino | What casino_service `develop` calls | The library's first design (bonus money and wagering in the ledger), kept but not exposed |
 | **A rollback of spent money becomes debt** (`player_receivable`), not a negative available | Available is never negative in the ledger | Refuse the rollback |
 | **`NothingToPost`** is a 200: a lost round, a late settle with no allowance left, an empty flush | Today they are accepted; nothing moves | 4xx |
+| **D-R1. New reasons** `CasinoDepositReserve` 97, `CasinoDepositRelease` 98, `CasinoBonusActivate` 99, `TournamentPoolClose` 100, `CurrencyConversion` 101 (and welcome v2's `CasinoBonusForfeiture` 96) — decided | Money the ledger books where account_service writes no audit row today. The platform takes the same numbers: game_engine `UpdateBalanceReason`, account_service `V1.362__ledger_update_balance_reasons.sql` | Reuse existing reasons |
+| **D-R2. Employee and volunteer prizes (#72, #73) are payroll** (`house_payroll_expense`) — decided | A payment to staff is a cost of staff, like #60, #70, #71 | Bonus expense (decision record §4.6) |
+| **D-R3. A PRM or risk-manager decline (#8, #91) keeps the money as `player_withheld`**, shown apart — decided | Still the player's money, not playable or withdrawable. Player-facing totals leave it out; admin views show it as its own line (`GET /players/{p}/balances` returns it as its own account type) | Book it to the house, as today's rows effectively do |
+| **D-R4. The withdrawal revision is the ledger's**: `GET /players/{p}/withdrawal_revision` = the entry of the player's latest withdrawal request — decided | Casino and account api both read the ledger; the casino stops storing welcome v2's `bonus/context.withdrawal_revision` | Drop it; or carry it in the settle request |
+| **D-R5. Participation rake is exact, in rake points** — decided | The hand books its rake in whole cents (as the pots were raked) and each player's participation rake, a double today, in the RAKE_POINTS unit: 10⁶ points per cent, `1100 + money type` (1101 for real money), split by largest remainder so a hand's points are exactly rake × 10⁶. Rakeback, deposit and referral bonuses read the points and round once, when they pay. Invariant I11 keeps points issued = `house_rake` × 10⁶ | Round per hand (loses fractions); doubles (sums depend on order, can't reconcile); NUMERIC everywhere |
+| **D-R6. Wins after a cancelled bonus are forfeited**; a rollback takes them back from the forfeit; a rollback of a win settled with a completed bonus is refused (422) for manual review — decided | Matches welcome v2, which reports a reconciliation error there | Take it back as debt and reopen the allowance |
 | The seed migration (`…_standard_chart.sql`) was **regenerated in place** for the new chart | Nothing is deployed yet; a local database must be recreated (`terraform destroy` + `apply`) | A new migration per chart change — required from the first deployment on |
 
 ## Open questions
-
-Compatibility decisions to confirm (from making the ledger cover every operation):
-
-- **D-R1. New reasons.** The ledger proposes `UpdateBalanceReason` values the platform doesn't
-  have: `CasinoDepositReserve` 97, `CasinoDepositRelease` 98, `CasinoBonusActivate` 99,
-  `TournamentPoolClose` 100 and `CurrencyConversion` 101. They are for money the ledger books
-  where account_service writes no audit row. `CasinoBonusForfeiture` 96 is the branch's own value.
-  The platform's engine enum should take the same numbers.
-- **D-R2. Employee prizes (#72, #73) are booked as payroll.** The decision record §4.6 says bonus
-  expense instead.
-- **D-R3. The PRM decline (#8) keeps the money as `player_withheld`.** Today it leaves the
-  balance rows. Balance views that sum "the player's money" must leave it out, or show it apart.
-- **D-R4. `bonus/context` (`withdrawal_revision`) isn't reproduced.** It only gates legacy unowned
-  bonus settlements. The entry id of the player's latest withdrawal request would serve, if needed.
-- **D-R5. Participation rake is a `double` in the game server.** The caller rounds it to minor
-  units, and the hand's nets and rake must sum to exactly zero.
-- **D-R6. Wins after a cancelled bonus are forfeited**, and a rollback takes them back from the
-  forfeit. A rollback of a win settled with a completed bonus is refused (422) for review, as the
-  branch reports a reconciliation error there.
 
 1. **How do account_service and the ledger stay consistent?** The ledger's design has
    `postInTransaction`: account_service writes its rows and the journal entry in one database

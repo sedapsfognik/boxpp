@@ -7,6 +7,9 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <vector>
+
 using namespace ledger;
 using namespace ledger::chart;
 using namespace ledger::templates;
@@ -61,7 +64,10 @@ TEST(HandFromNets, LosersPayRakeToHouseAndChipsToWinners)
   const poker::NetSettlementArgs hand{ .tableId = "t1",
                                        .handId  = "h1",
                                        .unit    = kEur,
-                                       .players = { { .player = A, .net = -50 }, { .player = B, .net = -30 }, { .player = C, .net = 77, .rake = 3 } } };
+                                       .rake    = 3,
+                                       .players = { { .player = A, .net = -50, .participation = 1'875'000 },
+                                                    { .player = B, .net = -30, .participation = 1'125'000 },
+                                                    { .player = C, .net = 77 } } };
   const auto spec = poker::settleHandFromNets(test::meta(24), hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(m.ledger.post(*spec.value));
@@ -80,7 +86,9 @@ TEST(HandFromNets, FinalizationClosesTheTableAccountItEmpties)
   const poker::NetSettlementArgs hand{ .tableId = "t1",
                                        .handId  = "h2",
                                        .unit    = kEur,
-                                       .players = { { .player = A, .net = -40, .leftTable = true }, { .player = B, .net = 38, .rake = 2, .leftTable = true } } };
+                                       .rake    = 2,
+                                       .players = { { .player = A, .net = -40, .participation = 1, .leftTable = true },
+                                                    { .player = B, .net = 38, .participation = 1, .leftTable = true } } };
   const auto spec = poker::settleHandFromNets(test::meta(25), hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(m.ledger.post(*spec.value));
@@ -89,7 +97,7 @@ TEST(HandFromNets, FinalizationClosesTheTableAccountItEmpties)
   EXPECT_EQ(m.ledger.balanceOf(inPlay(B)), 138);
 }
 
-TEST(HandFromNets, AShortStackWinnerReceivesBeforePayingRake)
+TEST(HandFromNets, AShortStackWinnerNeverDipsBelowZero)
 {
   MemoryLedger m;
   seat(m, A, 1);
@@ -97,7 +105,8 @@ TEST(HandFromNets, AShortStackWinnerReceivesBeforePayingRake)
   const poker::NetSettlementArgs hand{ .tableId = "t1",
                                        .handId  = "h3",
                                        .unit    = kEur,
-                                       .players = { { .player = A, .net = 48, .rake = 2 }, { .player = B, .net = -50 } } };
+                                       .rake    = 2,
+                                       .players = { { .player = A, .net = 48, .participation = 1 }, { .player = B, .net = -50, .participation = 1 } } };
   const auto spec = poker::settleHandFromNets(test::meta(24), hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(m.ledger.post(*spec.value));
@@ -111,6 +120,59 @@ TEST(HandFromNets, RefusesResultsThatDontBalance)
   EXPECT_FALSE(poker::settleHandFromNets(test::meta(16), unbalanced).ok());
   const poker::NetSettlementArgs twice{ .tableId = "t1", .handId = "h", .unit = kEur, .players = { { .player = A, .net = -10 }, { .player = A, .net = 10 } } };
   EXPECT_FALSE(poker::settleHandFromNets(test::meta(16), twice).ok());
+  const poker::NetSettlementArgs nobodyRaked{ .tableId = "t1",
+                                              .handId  = "h",
+                                              .unit    = kEur,
+                                              .rake    = 1,
+                                              .players = { { .player = A, .net = -10 }, { .player = B, .net = 9 } } };
+  EXPECT_FALSE(poker::settleHandFromNets(test::meta(16), nobodyRaked).ok()) << "rake needs participation to attribute it";
+}
+
+TEST(HandFromNets, ParticipationRakeIsBookedExactlyAsPoints)
+{
+  // The game server's participation rake is a double: 1 cent of rake shared by three equal
+  // contributors is 0.333… each. Points keep it exact: 1,000,000 points, largest remainder.
+  MemoryLedger m;
+  seat(m, A, 100);
+  seat(m, B, 100);
+  seat(m, C, 100);
+  const Amount third = std::llround(1.0 / 3.0 * static_cast<double>(chart::kRakePointsPerMinor));
+  const poker::NetSettlementArgs hand{ .tableId = "t1",
+                                       .handId  = "hp",
+                                       .unit    = kEur,
+                                       .rake    = 1,
+                                       .players = { { .player = A, .net = -10, .participation = third },
+                                                    { .player = B, .net = -10, .participation = third },
+                                                    { .player = C, .net = 19, .participation = third } } };
+  const auto spec = poker::settleHandFromNets(test::meta(24), hand);
+  ASSERT_TRUE(spec.ok()) << spec.error;
+  expectPosted(m.ledger.post(*spec.value));
+  const Unit points = rakePointsUnit(kEur);
+  EXPECT_EQ(m.ledger.balanceOf(playerKey(acct::PlayerRakePoints, A, points)), 333'334) << "the remainder goes to the earlier player";
+  EXPECT_EQ(m.ledger.balanceOf(playerKey(acct::PlayerRakePoints, B, points)), 333'333);
+  EXPECT_EQ(m.ledger.balanceOf(playerKey(acct::PlayerRakePoints, C, points)), 333'333);
+  EXPECT_EQ(m.ledger.balanceOf(inPlay(C)), 119);
+  expectClean(m);
+
+  // Over many hands the points add up to exactly the rake: a bonus paid from them rounds once.
+  EXPECT_EQ(poker::rakePoints(7, { { .participation = 1 }, { .participation = 1 }, { .participation = 1 } }),
+            (std::vector<Amount>{ 2'333'334, 2'333'333, 2'333'333 }));
+  EXPECT_EQ(poker::rakePoints(0, { { .participation = 5 } }), (std::vector<Amount>{ 0 }));
+}
+
+TEST(HandFromNets, ReconciliationCatchesRakeWithoutPoints)
+{
+  // I11: the points issued always equal house_rake x 10^6. A hand that books rake but no points
+  // (here built by hand: the templates never do) is reported.
+  MemoryLedger m;
+  seat(m, A, 100);
+  auto s           = templates::makeSpec(tpl::HandSettlementNet, test::meta(24));
+  s.idempotencyKey = "hand:t1:raw";
+  s.transfers.push_back(TransferSpec{ inPlay(A), houseKey(acct::HouseRake, kEur, "0"), 5, std::nullopt });
+  expectPosted(m.ledger.post(s));
+  const auto report = m.reconcile();
+  ASSERT_EQ(report.violations.size(), 1u) << test::describe(report);
+  EXPECT_EQ(report.violations[0].invariant, "I11") << report.violations[0].message;
 }
 
 TEST(Seating, TheEntryPaysTheBuyInAndTheRestGoesBack)
@@ -496,4 +558,22 @@ TEST(OpeningsCompat, AStartingGrantAndAPresavedBalanceOnTheSameAccount)
   expectPosted(m.ledger.post(ops::openingBalance(test::meta(1), play, 1000, "initial:1")));
   expectPosted(m.ledger.post(ops::openingBalance(test::meta(83), play, 250, "presaved:1")));
   EXPECT_EQ(m.ledger.balanceOf(play), 1250);
+}
+
+// --- Withdrawal revision (HANDOVER D-R4) ---------------------------------------------------------
+
+TEST(WithdrawalRevision, IsTheLatestWithdrawalRequestEntry)
+{
+  MemoryLedger m;
+  m.fund(A, 1000);
+  EXPECT_EQ(m.ledger.latestEntryOf(A, acct::PlayerPendingWithdrawal, tpl::WithdrawalRequest), std::nullopt);
+  const payments::WithdrawalArgs first{ .player = A, .unit = kEur, .provider = "Skrill", .amount = 100, .transactionUuid = "w1" };
+  const auto one = m.ledger.post(payments::withdrawalRequest(test::meta(41), first));
+  expectPosted(one);
+  EXPECT_EQ(m.ledger.latestEntryOf(A, acct::PlayerPendingWithdrawal, tpl::WithdrawalRequest), one.entryId);
+  const payments::WithdrawalArgs second{ .player = A, .unit = kEur, .provider = "Skrill", .amount = 50, .transactionUuid = "w2" };
+  const auto two = m.ledger.post(payments::withdrawalRequest(test::meta(41), second));
+  expectPosted(two);
+  EXPECT_EQ(m.ledger.latestEntryOf(A, acct::PlayerPendingWithdrawal, tpl::WithdrawalRequest), two.entryId);
+  EXPECT_EQ(m.ledger.latestEntryOf(B, acct::PlayerPendingWithdrawal, tpl::WithdrawalRequest), std::nullopt);
 }

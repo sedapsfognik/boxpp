@@ -76,6 +76,8 @@ public:
   virtual std::optional<JournalEntryRecord> entry(JournalEntryId id)                                         = 0;
   virtual std::vector<JournalEntryId> entriesByLink(const Link& link)                                        = 0;
   virtual std::vector<TransferRecord> transfersOf(AccountId account, std::size_t limit)                      = 0;
+  // The newest entry of a template that posted to any of the accounts.
+  virtual std::optional<JournalEntryId> latestEntryOf(const std::vector<AccountId>& accounts, TemplateId templ) = 0;
 
   // Reconciliation scans.
   virtual std::vector<AccountRecord> accountsAfter(AccountId afterId, std::size_t limit)          = 0;
@@ -87,6 +89,8 @@ public:
     Amount sum = 0;
   };
   virtual std::vector<UnitSum> balanceSumsByUnit() = 0;
+  // Σ balance per unit of the accounts of one type (invariant I11).
+  virtual std::vector<UnitSum> balanceSumsOfType(AccountTypeId type) = 0;
   struct Checkpoint
   {
     Seq seq        = 0;

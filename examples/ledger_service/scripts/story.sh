@@ -125,12 +125,13 @@ for p in $carol $dave; do
   out=$(post /poker/seats "{\"player\":$p,\"currency\":$EUR,\"entry\":\"story-$run-e$p\",\"table\":\"$table\",\"amount\":4000,\"idempotency_key\":\"story-$run-seat$p\"}")
   expect 200 "$out" "seated with 40.00, 10.00 back to available ($p)"
 done
-hand="{\"table\":\"$table\",\"hand\":\"h1\",\"currency\":$EUR,\"reason\":$SHOWDOWN_WIN_LOSS,\"players\":[{\"player\":$carol,\"net\":1450,\"rake\":50,\"left_table\":false},{\"player\":$dave,\"net\":-1500,\"rake\":0,\"left_table\":false}]}"
+# Participation rake is fractional (24.666…c and 25.333…c of the 50c): the points keep it exact.
+hand="{\"table\":\"$table\",\"hand\":\"h1\",\"currency\":$EUR,\"reason\":$SHOWDOWN_WIN_LOSS,\"rake\":50,\"players\":[{\"player\":$carol,\"net\":1450,\"participation\":24666667,\"left_table\":false},{\"player\":$dave,\"net\":-1500,\"participation\":25333333,\"left_table\":false}]}"
 out=$(post /poker/hands "$hand")
-expect 200 "$out" "hand settled: Dave's 15.00 to Carol, 0.50 rake to the house"; echo "${out#* }" | pretty
+expect 200 "$out" "hand settled: Dave's 15.00 to Carol and 0.50 rake to the house; 24666667 and 25333333 rake points"; echo "${out#* }" | pretty
 out=$(post /poker/hands "$hand")
 expect 200 "$out" "the same hand again is already_posted"
-out=$(post /poker/hands "{\"table\":\"$table\",\"hand\":\"h2\",\"currency\":$EUR,\"reason\":$SHOWDOWN_WIN_LOSS,\"players\":[{\"player\":$carol,\"net\":10,\"rake\":0,\"left_table\":false}]}")
+out=$(post /poker/hands "{\"table\":\"$table\",\"hand\":\"h2\",\"currency\":$EUR,\"reason\":$SHOWDOWN_WIN_LOSS,\"rake\":0,\"players\":[{\"player\":$carol,\"net\":10,\"participation\":0,\"left_table\":false}]}")
 expect 400 "$out" "results that don't sum to zero are refused"
 out=$(post /poker/cashouts "{\"player\":$carol,\"currency\":$EUR,\"table\":\"$table\",\"amount\":1000,\"idempotency_key\":\"story-$run-co1\",\"reason\":15}")
 expect 200 "$out" "Carol takes 10.00 off the table"
