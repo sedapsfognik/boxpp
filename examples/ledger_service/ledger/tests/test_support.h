@@ -95,9 +95,9 @@ struct Reads
   {
     return read(ledger.entriesByLink(link));
   }
-  std::vector<AccountBalance> balancesOf(OwnerKind kind, OwnerId owner, std::optional<Unit> unit = std::nullopt) const
+  std::vector<AccountBalance> balancesOf(OwnerType ownerType, OwnerId owner, std::optional<Unit> unit = std::nullopt) const
   {
-    return read(ledger.balancesOf(kind, owner, unit));
+    return read(ledger.balancesOf(ownerType, owner, unit));
   }
   std::optional<JournalEntryId> latestEntryOf(OwnerId owner, AccountType type, JournalTemplate templ) const
   {
@@ -131,9 +131,9 @@ struct MemoryLedger
   {
     return Reads{ledger}.entriesByLink(link);
   }
-  std::vector<AccountBalance> balancesOf(OwnerKind kind, OwnerId owner, std::optional<Unit> unit = std::nullopt) const
+  std::vector<AccountBalance> balancesOf(OwnerType ownerType, OwnerId owner, std::optional<Unit> unit = std::nullopt) const
   {
-    return Reads{ledger}.balancesOf(kind, owner, unit);
+    return Reads{ledger}.balancesOf(ownerType, owner, unit);
   }
   std::optional<JournalEntryId> latestEntryOf(OwnerId owner, AccountType type, JournalTemplate templ) const
   {

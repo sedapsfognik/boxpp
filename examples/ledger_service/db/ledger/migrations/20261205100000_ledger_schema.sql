@@ -1,5 +1,5 @@
 -- The ledger's core schema (PostgreSQL). Game-agnostic: everything domain-specific (account
--- types, ref kinds, link kinds) is seed data owned by the template modules, see the next migration.
+-- types, ref types, link types) is seed data owned by the template modules, see the next migration.
 --
 -- Ids of the catalog tables are the C++ catalog's (ledger/src/templates/chart.cpp); row ids of
 -- accounts, entries, transfers and postings are the database's. Amounts are signed minor units
@@ -7,18 +7,18 @@
 -- refs and idempotency keys that differ only in case or trailing spaces are different.
 
 -- migrate:up
-CREATE TABLE ledger_owner_kind (
+CREATE TABLE ledger_owner_type (
   id            INTEGER     PRIMARY KEY,
   code          VARCHAR(32) NOT NULL UNIQUE,
   has_owner_id  BOOLEAN     NOT NULL                -- player: yes (owner_id = player id); house: no (owner_id = 0)
 );
 
-CREATE TABLE ledger_ref_kind (
+CREATE TABLE ledger_ref_type (
   id    INTEGER     PRIMARY KEY,
   code  VARCHAR(32) NOT NULL UNIQUE
 );
 
-CREATE TABLE ledger_link_kind (
+CREATE TABLE ledger_link_type (
   id    INTEGER     PRIMARY KEY,
   code  VARCHAR(32) NOT NULL UNIQUE
 );
@@ -26,8 +26,8 @@ CREATE TABLE ledger_link_kind (
 CREATE TABLE ledger_account_type (
   id             INTEGER       PRIMARY KEY,
   code           VARCHAR(64)   NOT NULL UNIQUE,
-  owner_kind_id  INTEGER       NOT NULL REFERENCES ledger_owner_kind (id),
-  ref_kind_id    INTEGER       NULL REFERENCES ledger_ref_kind (id),   -- NULL: the type takes no ref
+  owner_type_id  INTEGER       NOT NULL REFERENCES ledger_owner_type (id),
+  ref_type_id    INTEGER       NULL REFERENCES ledger_ref_type (id),   -- NULL: the type takes no ref
   allow_negative BOOLEAN       NOT NULL DEFAULT FALSE,
   notes          VARCHAR(1024) NOT NULL
 );
@@ -66,11 +66,11 @@ CREATE INDEX idx_ledger_journal_entry_created ON ledger_journal_entry (created_a
 
 CREATE TABLE ledger_journal_entry_link (
   journal_entry_id BIGINT       NOT NULL REFERENCES ledger_journal_entry (id),
-  link_kind_id     INTEGER      NOT NULL REFERENCES ledger_link_kind (id),
+  link_type_id     INTEGER      NOT NULL REFERENCES ledger_link_type (id),
   ref              VARCHAR(128) NOT NULL,
-  PRIMARY KEY (journal_entry_id, link_kind_id, ref)
+  PRIMARY KEY (journal_entry_id, link_type_id, ref)
 );
-CREATE INDEX idx_ledger_link_lookup ON ledger_journal_entry_link (link_kind_id, ref);
+CREATE INDEX idx_ledger_link_lookup ON ledger_journal_entry_link (link_type_id, ref);
 
 CREATE TABLE ledger_transfer (
   id               BIGSERIAL   PRIMARY KEY,
@@ -132,7 +132,7 @@ DROP TABLE ledger_journal_entry_link;
 DROP TABLE ledger_journal_entry;
 DROP TABLE ledger_account;
 DROP TABLE ledger_account_type;
-DROP TABLE ledger_link_kind;
-DROP TABLE ledger_ref_kind;
-DROP TABLE ledger_owner_kind;
+DROP TABLE ledger_link_type;
+DROP TABLE ledger_ref_type;
+DROP TABLE ledger_owner_type;
 DROP FUNCTION ledger_append_only();

@@ -56,10 +56,10 @@ TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount)
   };
 }
 
-Link link(LinkKind kind, const std::string& ref)
+Link link(LinkType type, const std::string& ref)
 {
   return Link{
-    .kind = kind,
+    .type = type,
     .ref  = ref,
   };
 }
@@ -71,8 +71,8 @@ std::string roundKey(const std::string& txId)
 }
 std::vector<Link> roundLinks(const std::string& roundId, const std::string& txId, const std::optional<std::string>& bonusId)
 {
-  return bonusId ? std::vector<Link>{link(LinkKind::GameRound, roundId), link(LinkKind::AggregatorTx, txId), link(LinkKind::Bonus, *bonusId)}
-                 : std::vector<Link>{link(LinkKind::GameRound, roundId), link(LinkKind::AggregatorTx, txId)};
+  return bonusId ? std::vector<Link>{link(LinkType::GameRound, roundId), link(LinkType::AggregatorTx, txId), link(LinkType::Bonus, *bonusId)}
+                 : std::vector<Link>{link(LinkType::GameRound, roundId), link(LinkType::AggregatorTx, txId)};
 }
 
 } // namespace
@@ -113,7 +113,7 @@ R bonusActivate(const Meta& meta, const ActivateArgs& a)
                     meta,
                     {
                       .idempotencyKey = "bonus:" + a.bonus.bonusId + ":activate",
-                      .links          = {link(LinkKind::Bonus, a.bonus.bonusId), link(LinkKind::Campaign, a.campaign)},
+                      .links          = {link(LinkType::Bonus, a.bonus.bonusId), link(LinkType::Campaign, a.campaign)},
                       .transfers      = transfers,
                     }));
 }
@@ -301,7 +301,7 @@ JournalEntrySpec bonusEnd(const Meta& meta, const BonusRef& bonus, const std::st
               meta,
               {
                 .idempotencyKey = "bonus:" + bonus.bonusId + ":end",
-                .links          = {link(LinkKind::Bonus, bonus.bonusId)},
+                .links          = {link(LinkType::Bonus, bonus.bonusId)},
                 .reads          = {k.locked, k.restricted, avail, lost},
                 .planner =
                   [k, avail, lost](const BalanceView& v)
@@ -409,7 +409,7 @@ JournalEntrySpec rollback(const Meta& meta, const RollbackArgs& a)
     {
       if (target != a.aggregatorTxId)
       {
-        l.push_back(link(LinkKind::AggregatorTx, target));
+        l.push_back(link(LinkType::AggregatorTx, target));
       }
     }
     return l;
@@ -550,7 +550,7 @@ JournalEntrySpec reserveDeposit(const Meta& meta, OwnerId player, const std::str
               meta,
               {
                 .idempotencyKey = "casino-deposit:" + depositUuid + ":reserve",
-                .links          = {link(LinkKind::PaymentTransaction, depositUuid)},
+                .links          = {link(LinkType::PaymentTransaction, depositUuid)},
                 .transfers = {move(available(player, funds.unit), playerKey(AccountType::PlayerRestricted, player, funds.unit, depositUuid), funds.amount)},
               });
 }
@@ -563,7 +563,7 @@ JournalEntrySpec releaseDeposit(const Meta& meta, OwnerId player, Unit unit, con
               meta,
               {
                 .idempotencyKey = "casino-deposit:" + depositUuid + ":release",
-                .links          = {link(LinkKind::PaymentTransaction, depositUuid)},
+                .links          = {link(LinkType::PaymentTransaction, depositUuid)},
                 .reads          = {reserved, avail},
                 .planner =
                   [reserved, avail](const BalanceView& v)
@@ -610,8 +610,8 @@ R activate(const Meta& meta, const ActivateArgs& a)
                     meta,
                     {
                       .idempotencyKey = "wallet:" + a.owner.bonusId + ":activate",
-                      .links          = deposit ? std::vector<Link>{link(LinkKind::Bonus, a.owner.bonusId), link(LinkKind::PaymentTransaction, *a.depositUuid)}
-                                                : std::vector<Link>{link(LinkKind::Bonus, a.owner.bonusId)},
+                      .links          = deposit ? std::vector<Link>{link(LinkType::Bonus, a.owner.bonusId), link(LinkType::PaymentTransaction, *a.depositUuid)}
+                                                : std::vector<Link>{link(LinkType::Bonus, a.owner.bonusId)},
                       .transfers      = transfers,
                       .reads          = deposit ? walletReads(k, {*deposit}) : walletReads(k),
                       .planner        = planner,
@@ -711,7 +711,7 @@ R hold(const Meta& meta, const Owner& owner, const Funds& funds, std::string ide
                     meta,
                     {
                       .idempotencyKey = std::move(idempotencyKey),
-                      .links          = {link(LinkKind::Bonus, owner.bonusId)},
+                      .links          = {link(LinkType::Bonus, owner.bonusId)},
                       .transfers      = {move(available(owner.player, owner.unit), k.winnings, funds.amount)},
                       .reads          = walletReads(k),
                       .planner =
@@ -788,7 +788,7 @@ R settle(const Meta& meta, const SettleArgs& a)
                     meta,
                     {
                       .idempotencyKey = "wallet:" + a.owner.bonusId + ":settle:" + a.externalId,
-                      .links          = {link(LinkKind::Bonus, a.owner.bonusId), link(LinkKind::Campaign, a.campaign)},
+                      .links          = {link(LinkType::Bonus, a.owner.bonusId), link(LinkType::Campaign, a.campaign)},
                       .reads          = walletReads(k, {avail, lost, expense}),
                       .planner        = planner,
                       .plannerInput   = std::to_string(bonusBalance) + ";" + (a.completed ? "completed" : "cancelled") + ";" +

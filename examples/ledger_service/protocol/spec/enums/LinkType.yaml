@@ -1,4 +1,4 @@
-name: LinkKind
+name: LinkType
 type: integer_enum
 description: >
   What a journal entry's link points at outside the ledger.

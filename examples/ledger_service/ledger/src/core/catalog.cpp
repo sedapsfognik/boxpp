@@ -26,33 +26,33 @@ std::optional<std::string> Catalog::fail(std::string error)
   return error;
 }
 
-std::optional<std::string> Catalog::addOwnerKind(OwnerKindDef def)
+std::optional<std::string> Catalog::addOwnerType(OwnerTypeDef def)
 {
   const auto id = def.id;
-  return ownerKinds_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate owner kind " + ledger_api::toStringStd(id));
+  return ownerTypes_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate owner type " + ledger_api::toStringStd(id));
 }
 
-std::optional<std::string> Catalog::addRefKind(RefKindDef def)
+std::optional<std::string> Catalog::addRefType(RefTypeDef def)
 {
   const auto id = def.id;
-  return refKinds_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate ref kind " + ledger_api::toStringStd(id));
+  return refTypes_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate ref type " + ledger_api::toStringStd(id));
 }
 
-std::optional<std::string> Catalog::addLinkKind(LinkKindDef def)
+std::optional<std::string> Catalog::addLinkType(LinkTypeDef def)
 {
   const auto id = def.id;
-  return linkKinds_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate link kind " + ledger_api::toStringStd(id));
+  return linkTypes_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate link type " + ledger_api::toStringStd(id));
 }
 
 std::optional<std::string> Catalog::addAccountType(AccountTypeDef def)
 {
-  if (!ownerKind(def.ownerKind))
+  if (!ownerType(def.ownerType))
   {
-    return fail("account type " + def.code + ": unknown owner kind");
+    return fail("account type " + def.code + ": unknown owner type");
   }
-  if (def.refKind && !refKind(*def.refKind))
+  if (def.refType && !refType(*def.refType))
   {
-    return fail("account type " + def.code + ": unknown ref kind");
+    return fail("account type " + def.code + ": unknown ref type");
   }
   if (accountTypeByCode(def.code))
   {
@@ -147,17 +147,17 @@ const std::vector<BalanceLinkDef>& Catalog::balanceLinks() const
   return balanceLinks_;
 }
 
-const OwnerKindDef* Catalog::ownerKind(OwnerKind id) const
+const OwnerTypeDef* Catalog::ownerType(OwnerType id) const
 {
-  return find(ownerKinds_, id);
+  return find(ownerTypes_, id);
 }
-const RefKindDef* Catalog::refKind(RefKind id) const
+const RefTypeDef* Catalog::refType(RefType id) const
 {
-  return find(refKinds_, id);
+  return find(refTypes_, id);
 }
-const LinkKindDef* Catalog::linkKind(LinkKind id) const
+const LinkTypeDef* Catalog::linkType(LinkType id) const
 {
-  return find(linkKinds_, id);
+  return find(linkTypes_, id);
 }
 const AccountTypeDef* Catalog::accountType(AccountType id) const
 {
@@ -187,7 +187,7 @@ std::optional<std::string> Catalog::checkKeyShape(const AccountKey& key) const
   {
     return "unknown account type " + name(key.type);
   }
-  const auto* const owner = ownerKind(type->ownerKind);
+  const auto* const owner = ownerType(type->ownerType);
   if (owner->hasOwnerId && key.owner == 0)
   {
     return type->code + ": owner id required";
@@ -196,30 +196,30 @@ std::optional<std::string> Catalog::checkKeyShape(const AccountKey& key) const
   {
     return type->code + ": owner id must be 0";
   }
-  if (type->refKind && key.ref.empty())
+  if (type->refType && key.ref.empty())
   {
     return type->code + ": ref required";
   }
-  if (!type->refKind && !key.ref.empty())
+  if (!type->refType && !key.ref.empty())
   {
     return type->code + ": takes no ref";
   }
   return std::nullopt;
 }
 
-const std::map<OwnerKind, OwnerKindDef>& Catalog::ownerKinds() const
+const std::map<OwnerType, OwnerTypeDef>& Catalog::ownerTypes() const
 {
-  return ownerKinds_;
+  return ownerTypes_;
 }
 
-const std::map<RefKind, RefKindDef>& Catalog::refKinds() const
+const std::map<RefType, RefTypeDef>& Catalog::refTypes() const
 {
-  return refKinds_;
+  return refTypes_;
 }
 
-const std::map<LinkKind, LinkKindDef>& Catalog::linkKinds() const
+const std::map<LinkType, LinkTypeDef>& Catalog::linkTypes() const
 {
-  return linkKinds_;
+  return linkTypes_;
 }
 
 const std::map<AccountType, AccountTypeDef>& Catalog::accountTypes() const

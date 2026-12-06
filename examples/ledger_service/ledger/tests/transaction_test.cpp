@@ -375,7 +375,7 @@ std::vector<Step> story()
      [=](const MemoryLedger& m)
      {
        const auto entries = m.entriesByLink(Link{
-         .kind = LinkKind::AggregatorTx,
+         .type = LinkType::AggregatorTx,
          .ref  = "b1",
        });
        return ok(rollback(meta,
@@ -537,7 +537,7 @@ PostOutcome stake(MemoryLedger& m, const std::string& tx)
 PostOutcome rollBack(MemoryLedger& m, const std::string& tx, const std::string& target)
 {
   const auto entries = m.entriesByLink(Link{
-    .kind = LinkKind::AggregatorTx,
+    .type = LinkType::AggregatorTx,
     .ref  = target,
   });
   return m.ledger.post(casino::rollback(test::meta(UpdateBalanceReason::CasinoRollback),

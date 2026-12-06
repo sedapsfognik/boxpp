@@ -83,8 +83,8 @@ ALTER SEQUENCE public.ledger_account_id_seq OWNED BY public.ledger_account.id;
 CREATE TABLE public.ledger_account_type (
     id integer NOT NULL,
     code character varying(64) NOT NULL,
-    owner_kind_id integer NOT NULL,
-    ref_kind_id integer,
+    owner_type_id integer NOT NULL,
+    ref_type_id integer,
     allow_negative boolean DEFAULT false NOT NULL,
     notes character varying(1024) NOT NULL
 );
@@ -135,26 +135,26 @@ ALTER SEQUENCE public.ledger_journal_entry_id_seq OWNED BY public.ledger_journal
 
 CREATE TABLE public.ledger_journal_entry_link (
     journal_entry_id bigint NOT NULL,
-    link_kind_id integer NOT NULL,
+    link_type_id integer NOT NULL,
     ref character varying(128) NOT NULL
 );
 
 
 --
--- Name: ledger_link_kind; Type: TABLE; Schema: public; Owner: -
+-- Name: ledger_link_type; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.ledger_link_kind (
+CREATE TABLE public.ledger_link_type (
     id integer NOT NULL,
     code character varying(32) NOT NULL
 );
 
 
 --
--- Name: ledger_owner_kind; Type: TABLE; Schema: public; Owner: -
+-- Name: ledger_owner_type; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.ledger_owner_kind (
+CREATE TABLE public.ledger_owner_type (
     id integer NOT NULL,
     code character varying(32) NOT NULL,
     has_owner_id boolean NOT NULL
@@ -210,10 +210,10 @@ CREATE TABLE public.ledger_reconciliation_checkpoint (
 
 
 --
--- Name: ledger_ref_kind; Type: TABLE; Schema: public; Owner: -
+-- Name: ledger_ref_type; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.ledger_ref_kind (
+CREATE TABLE public.ledger_ref_type (
     id integer NOT NULL,
     code character varying(32) NOT NULL
 );
@@ -320,7 +320,7 @@ ALTER TABLE ONLY public.ledger_journal_entry
 --
 
 ALTER TABLE ONLY public.ledger_journal_entry_link
-    ADD CONSTRAINT ledger_journal_entry_link_pkey PRIMARY KEY (journal_entry_id, link_kind_id, ref);
+    ADD CONSTRAINT ledger_journal_entry_link_pkey PRIMARY KEY (journal_entry_id, link_type_id, ref);
 
 
 --
@@ -340,35 +340,35 @@ ALTER TABLE ONLY public.ledger_journal_entry
 
 
 --
--- Name: ledger_link_kind ledger_link_kind_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ledger_link_type ledger_link_type_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.ledger_link_kind
-    ADD CONSTRAINT ledger_link_kind_code_key UNIQUE (code);
-
-
---
--- Name: ledger_link_kind ledger_link_kind_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.ledger_link_kind
-    ADD CONSTRAINT ledger_link_kind_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.ledger_link_type
+    ADD CONSTRAINT ledger_link_type_code_key UNIQUE (code);
 
 
 --
--- Name: ledger_owner_kind ledger_owner_kind_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ledger_link_type ledger_link_type_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.ledger_owner_kind
-    ADD CONSTRAINT ledger_owner_kind_code_key UNIQUE (code);
+ALTER TABLE ONLY public.ledger_link_type
+    ADD CONSTRAINT ledger_link_type_pkey PRIMARY KEY (id);
 
 
 --
--- Name: ledger_owner_kind ledger_owner_kind_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ledger_owner_type ledger_owner_type_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.ledger_owner_kind
-    ADD CONSTRAINT ledger_owner_kind_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.ledger_owner_type
+    ADD CONSTRAINT ledger_owner_type_code_key UNIQUE (code);
+
+
+--
+-- Name: ledger_owner_type ledger_owner_type_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ledger_owner_type
+    ADD CONSTRAINT ledger_owner_type_pkey PRIMARY KEY (id);
 
 
 --
@@ -388,19 +388,19 @@ ALTER TABLE ONLY public.ledger_reconciliation_checkpoint
 
 
 --
--- Name: ledger_ref_kind ledger_ref_kind_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ledger_ref_type ledger_ref_type_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.ledger_ref_kind
-    ADD CONSTRAINT ledger_ref_kind_code_key UNIQUE (code);
+ALTER TABLE ONLY public.ledger_ref_type
+    ADD CONSTRAINT ledger_ref_type_code_key UNIQUE (code);
 
 
 --
--- Name: ledger_ref_kind ledger_ref_kind_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ledger_ref_type ledger_ref_type_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.ledger_ref_kind
-    ADD CONSTRAINT ledger_ref_kind_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.ledger_ref_type
+    ADD CONSTRAINT ledger_ref_type_pkey PRIMARY KEY (id);
 
 
 --
@@ -445,7 +445,7 @@ CREATE INDEX idx_ledger_journal_entry_created ON public.ledger_journal_entry USI
 -- Name: idx_ledger_link_lookup; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX idx_ledger_link_lookup ON public.ledger_journal_entry_link USING btree (link_kind_id, ref);
+CREATE INDEX idx_ledger_link_lookup ON public.ledger_journal_entry_link USING btree (link_type_id, ref);
 
 
 --
@@ -520,19 +520,19 @@ ALTER TABLE ONLY public.ledger_account
 
 
 --
--- Name: ledger_account_type ledger_account_type_owner_kind_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ledger_account_type ledger_account_type_owner_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ledger_account_type
-    ADD CONSTRAINT ledger_account_type_owner_kind_id_fkey FOREIGN KEY (owner_kind_id) REFERENCES public.ledger_owner_kind(id);
+    ADD CONSTRAINT ledger_account_type_owner_type_id_fkey FOREIGN KEY (owner_type_id) REFERENCES public.ledger_owner_type(id);
 
 
 --
--- Name: ledger_account_type ledger_account_type_ref_kind_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ledger_account_type ledger_account_type_ref_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ledger_account_type
-    ADD CONSTRAINT ledger_account_type_ref_kind_id_fkey FOREIGN KEY (ref_kind_id) REFERENCES public.ledger_ref_kind(id);
+    ADD CONSTRAINT ledger_account_type_ref_type_id_fkey FOREIGN KEY (ref_type_id) REFERENCES public.ledger_ref_type(id);
 
 
 --
@@ -544,11 +544,11 @@ ALTER TABLE ONLY public.ledger_journal_entry_link
 
 
 --
--- Name: ledger_journal_entry_link ledger_journal_entry_link_link_kind_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ledger_journal_entry_link ledger_journal_entry_link_link_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ledger_journal_entry_link
-    ADD CONSTRAINT ledger_journal_entry_link_link_kind_id_fkey FOREIGN KEY (link_kind_id) REFERENCES public.ledger_link_kind(id);
+    ADD CONSTRAINT ledger_journal_entry_link_link_type_id_fkey FOREIGN KEY (link_type_id) REFERENCES public.ledger_link_type(id);
 
 
 --

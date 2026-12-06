@@ -52,7 +52,7 @@ TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount)
 Link competition(const std::string& t)
 {
   return Link{
-    .kind = LinkKind::Competition,
+    .type = LinkType::Competition,
     .ref  = t,
   };
 }
@@ -340,7 +340,7 @@ credit(const Meta& meta, OwnerId player, const std::string& campaign, const Fund
 {
   const Unit unit = funds.unit;
   const Link campaignLink{
-    .kind = LinkKind::Campaign,
+    .type = LinkType::Campaign,
     .ref  = campaign,
   };
   return spec(JournalTemplate::PromoCredit,
@@ -349,7 +349,7 @@ credit(const Meta& meta, OwnerId player, const std::string& campaign, const Fund
                 .idempotencyKey = std::move(key),
                 .links          = tableId ? std::vector<Link>{campaignLink,
                                                               Link{
-                                                                .kind = LinkKind::GameSession,
+                                                                .type = LinkType::GameSession,
                                                                 .ref  = *tableId,
                                                      }}
                                           : std::vector<Link>{campaignLink},

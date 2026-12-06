@@ -115,21 +115,21 @@ TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
   EXPECT_TRUE(same.value.empty());
   // A chart that changed a type's description no longer matches the seeded tables.
   Catalog changed;
-  for (const auto& [id, d] : catalog_->ownerKinds())
+  for (const auto& [id, d] : catalog_->ownerTypes())
   {
-    changed.addOwnerKind(d);
+    changed.addOwnerType(d);
   }
-  for (const auto& [id, d] : catalog_->refKinds())
+  for (const auto& [id, d] : catalog_->refTypes())
   {
-    changed.addRefKind(d);
+    changed.addRefType(d);
   }
-  for (const auto& [id, d] : catalog_->linkKinds())
+  for (const auto& [id, d] : catalog_->linkTypes())
   {
-    changed.addLinkKind(d);
+    changed.addLinkType(d);
   }
   for (const auto& [id, d] : catalog_->accountTypes())
   {
-    changed.addAccountType(id == AccountType::HouseRake ? AccountTypeDef{ .id = d.id, .code = d.code, .ownerKind = d.ownerKind, .refKind = d.refKind, .allowNegative = d.allowNegative, .notes = "changed", } : d);
+    changed.addAccountType(id == AccountType::HouseRake ? AccountTypeDef{ .id = d.id, .code = d.code, .ownerType = d.ownerType, .refType = d.refType, .allowNegative = d.allowNegative, .notes = "changed", } : d);
   }
   const auto diffs = storage_->verifyCatalog(changed);
   ASSERT_TRUE(diffs.ok()) << diffs.failure->message;
@@ -141,7 +141,7 @@ TEST_F(PostgresLedgerTest, PostsAndReadsBack)
 {
   fund(1, 100);
   auto spec                  = p2p(1, 2, 30, "k1");
-  spec.links                 = {Link{LinkKind::GameRound, "r-1"}, Link{LinkKind::GameSession, "t-1"}};
+  spec.links                 = {Link{LinkType::GameRound, "r-1"}, Link{LinkType::GameSession, "t-1"}};
   spec.metadataJson          = R"({"fee": 3})";
   spec.transfers[0].groupRef = "0";
   auto out                   = ledger_->post(spec);
@@ -157,7 +157,7 @@ TEST_F(PostgresLedgerTest, PostsAndReadsBack)
   EXPECT_EQ(e->transfers[0].groupRef, "0");
   ASSERT_EQ(e->postings.size(), 2u);
   EXPECT_EQ(e->postings[0].balanceAfter, 70);
-  EXPECT_EQ(reads().entriesByLink(Link{LinkKind::GameRound, "r-1"}).size(), 1u);
+  EXPECT_EQ(reads().entriesByLink(Link{LinkType::GameRound, "r-1"}).size(), 1u);
 
   EXPECT_EQ(ledger_->post(spec).result, PostingResult::AlreadyPosted);
   EXPECT_EQ(ledger_->post(p2p(1, 2, 31, "k1")).result, PostingResult::IdempotencyConflict);

@@ -42,7 +42,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 - **Everything on the wire is a number or an enum** (`protocol/spec/enums`): currencies are ISO 4217
   numeric codes, reasons and providers the platform's enums. Strings only for ids and free text.
 - **The YAML enums are the definition, the ledger uses the generated ones.** Account types,
-  templates, owner/ref/link kinds, money types, currencies, reasons, posting results and storage
+  templates, owner/ref/link types, money types, currencies, reasons, posting results and storage
   faults are `protocol/spec/enums/*.yaml`; the ledger library includes the generated headers and
   never defines its own enum or numeric constant for them. A new account type or template is a YAML
   value first, then the chart's description of it (`ledger/src/templates/chart.cpp`).

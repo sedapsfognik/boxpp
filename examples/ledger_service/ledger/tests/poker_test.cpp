@@ -230,7 +230,7 @@ TEST(Poker, CashGameRoundTrip)
     issued += m.balance(playerKey(AccountType::PlayerRakePoints, p, points));
   }
   EXPECT_EQ(issued, 3 * kRakePointsPerMinor);
-  EXPECT_EQ(m.entriesByLink(Link{LinkKind::GameRound, "h1"}).size(), 1u);
+  EXPECT_EQ(m.entriesByLink(Link{LinkType::GameRound, "h1"}).size(), 1u);
   EXPECT_EQ(m.ledger.post(*spec.value).result, PostingResult::AlreadyPosted) << "a resent hand result posts nothing";
 
   ASSERT_EQ(m.ledger.post(cashout(test::meta(), C, kEur, "t1", "co:C")).result, PostingResult::Posted);

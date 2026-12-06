@@ -52,32 +52,32 @@ TEST(Catalog, RejectsDuplicatesAndDanglingReferences)
   EXPECT_TRUE(c->addAccountType({
     .id        = AccountType::PlayerAvailable,
     .code      = "dup",
-    .ownerKind = OwnerKind::Player,
+    .ownerType = OwnerType::Player,
   }))
     << "duplicate id";
   Catalog fresh;
-  fresh.addOwnerKind({
-    .id         = OwnerKind::Player,
+  fresh.addOwnerType({
+    .id         = OwnerType::Player,
     .code       = "player",
     .hasOwnerId = true,
   });
   fresh.addAccountType({
     .id        = AccountType::PlayerAvailable,
     .code      = "player_available",
-    .ownerKind = OwnerKind::Player,
+    .ownerType = OwnerType::Player,
   });
   EXPECT_TRUE(fresh.addAccountType({
     .id        = AccountType::PlayerInPlay,
     .code      = "player_available",
-    .ownerKind = OwnerKind::Player,
+    .ownerType = OwnerType::Player,
   }))
     << "duplicate code";
   EXPECT_TRUE(fresh.addAccountType({
     .id        = AccountType::HouseRake,
     .code      = "x",
-    .ownerKind = OwnerKind::House,
+    .ownerType = OwnerType::House,
   }))
-    << "unknown owner kind";
+    << "unknown owner type";
   EXPECT_TRUE(fresh.addTemplate({
     .ref   = v1(JournalTemplate::P2pTransfer),
     .code  = "bad",
@@ -168,15 +168,15 @@ TEST(Validation, ChecksLinks)
   auto spec = p2p(5);
   const Catalog noLinks;
   spec.links = {Link{
-    .kind = LinkKind::GameRound,
+    .type = LinkType::GameRound,
     .ref  = "x",
   }};
-  EXPECT_TRUE(validateSpec(noLinks, spec)) << "a link kind the catalog doesn't describe";
-  spec.links = {Link{LinkKind::GameRound, ""}};
+  EXPECT_TRUE(validateSpec(noLinks, spec)) << "a link type the catalog doesn't describe";
+  spec.links = {Link{LinkType::GameRound, ""}};
   EXPECT_TRUE(validateSpec(*c, spec));
-  spec.links = {Link{LinkKind::GameRound, "h1"}, Link{LinkKind::GameRound, "h1"}};
+  spec.links = {Link{LinkType::GameRound, "h1"}, Link{LinkType::GameRound, "h1"}};
   EXPECT_TRUE(validateSpec(*c, spec));
-  spec.links = {Link{LinkKind::GameRound, "h1"}, Link{LinkKind::GameSession, "t1"}};
+  spec.links = {Link{LinkType::GameRound, "h1"}, Link{LinkType::GameSession, "t1"}};
   EXPECT_FALSE(validateSpec(*c, spec));
 }
 
@@ -185,7 +185,7 @@ TEST(RequestHash, StableAndSensitive)
   auto a = p2p(5), b = p2p(5);
   EXPECT_EQ(requestHash(a), requestHash(b));
   EXPECT_EQ(requestHash(a).size(), 16u);
-  b.links = {Link{LinkKind::GameRound, "h"}};
+  b.links = {Link{LinkType::GameRound, "h"}};
   EXPECT_NE(requestHash(a), requestHash(b));
   EXPECT_NE(requestHash(p2p(5)), requestHash(p2p(6)));
   auto c         = p2p(5);
@@ -193,8 +193,8 @@ TEST(RequestHash, StableAndSensitive)
   EXPECT_NE(requestHash(a), requestHash(c));
   // Links are hashed as a set: order doesn't matter.
   auto d = p2p(5), e = p2p(5);
-  d.links = {Link{LinkKind::GameRound, "h"}, Link{LinkKind::GameSession, "t"}};
-  e.links = {Link{LinkKind::GameSession, "t"}, Link{LinkKind::GameRound, "h"}};
+  d.links = {Link{LinkType::GameRound, "h"}, Link{LinkType::GameSession, "t"}};
+  e.links = {Link{LinkType::GameSession, "t"}, Link{LinkType::GameRound, "h"}};
   EXPECT_EQ(requestHash(d), requestHash(e));
 }
 

@@ -76,7 +76,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       {
         add("I10", a.id, *e);
       }
-      if (type && opt.ownerExists && catalog_.ownerKind(type->ownerKind)->hasOwnerId && !opt.ownerExists(type->ownerKind, a.key.owner))
+      if (type && opt.ownerExists && catalog_.ownerType(type->ownerType)->hasOwnerId && !opt.ownerExists(type->ownerType, a.key.owner))
       {
         add("I10", a.id, "owner " + std::to_string(a.key.owner) + " does not exist");
       }

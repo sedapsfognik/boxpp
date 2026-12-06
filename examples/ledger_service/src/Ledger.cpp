@@ -203,7 +203,7 @@ CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds)
   for (const auto& id : callbackIds)
   {
     const auto entries = engine().entriesByLink(ledger::Link{
-      .kind = ledger::LinkKind::AggregatorTx,
+      .type = ledger::LinkType::AggregatorTx,
       .ref  = id,
     });
     if (!entries.ok())
@@ -237,7 +237,7 @@ CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds)
 
 boxpp::HttpResult<PlayerBalances> playerBalances(ledger::OwnerId player)
 {
-  const auto balances = engine().balancesOf(ledger::OwnerKind::Player, player);
+  const auto balances = engine().balancesOf(ledger::OwnerType::Player, player);
   if (!balances.ok())
   {
     return boxpp::HttpResult<PlayerBalances>(Code::Service_Unavailable, why(*balances.failure));

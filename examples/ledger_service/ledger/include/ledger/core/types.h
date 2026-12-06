@@ -1,18 +1,18 @@
 #pragma once
 
 // Core value types of the ledger. Pure data, no I/O. Every kind of value the chart names (account
-// types, templates, owner/ref/link kinds, money types, currencies, reasons, posting results) is an
+// types, templates, owner/ref/link types, money types, currencies, reasons, posting results) is an
 // enum generated from the service's spec (protocol/spec/enums/*.yaml): the YAML is the definition,
 // the code uses the generated enum, and raw numbers become enums only at the storage boundary.
 
 #include "generated/cpp/enums/AccountType.hpp"
 #include "generated/cpp/enums/Currency.hpp"
 #include "generated/cpp/enums/JournalTemplate.hpp"
-#include "generated/cpp/enums/LinkKind.hpp"
+#include "generated/cpp/enums/LinkType.hpp"
 #include "generated/cpp/enums/MoneyType.hpp"
-#include "generated/cpp/enums/OwnerKind.hpp"
+#include "generated/cpp/enums/OwnerType.hpp"
 #include "generated/cpp/enums/PostingResult.hpp"
-#include "generated/cpp/enums/RefKind.hpp"
+#include "generated/cpp/enums/RefType.hpp"
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
 
 #include <compare>
@@ -31,9 +31,9 @@ namespace ledger
 // The spec's enums, by the names the ledger uses
 using AccountType         = ledger_api::AccountType;         // the chart of accounts (player_available, house_rake, ...)
 using JournalTemplate     = ledger_api::JournalTemplate;     // the posting rule (deposit_approve, hand_settlement, ...)
-using OwnerKind           = ledger_api::OwnerKind;           // player, house, external, pool
-using RefKind             = ledger_api::RefKind;             // what an account's ref names (game session, bonus, shard, ...)
-using LinkKind            = ledger_api::LinkKind;            // what a journal entry link points at (payment tx, game round, ...)
+using OwnerType           = ledger_api::OwnerType;           // player, house, external, pool
+using RefType             = ledger_api::RefType;             // what an account's ref names (game session, bonus, shard, ...)
+using LinkType            = ledger_api::LinkType;            // what a journal entry link points at (payment tx, game round, ...)
 using MoneyType           = ledger_api::MoneyType;           // real, play, chips, and the ledger's non-cash units (wager, allowance, rake points)
 using Currency            = ledger_api::Currency;            // ISO 4217 numeric code, or the ledger's own for chips and coins
 using UpdateBalanceReason = ledger_api::UpdateBalanceReason; // the platform's reason: stored, validated per template
@@ -48,7 +48,7 @@ using AccountId      = std::uint64_t; // ledger_account.id: one ledger account (
 using JournalEntryId = std::uint64_t; // ledger_journal_entry.id: one business event
 using TransferId     = std::uint64_t; // ledger_transfer.id: one "from -> to : amount" movement inside an entry
 
-// Who owns a ledger account within its owner kind: the player id for players, 0 for the others
+// Who owns a ledger account within its owner type: the player id for players, 0 for the others
 using OwnerId = std::uint64_t;
 
 // A template's version; a changed rule is a new version, old entries keep theirs
@@ -94,9 +94,9 @@ inline bool allIn(const Unit& unit, std::initializer_list<std::optional<Funds>> 
 struct AccountKey
 {
   AccountType type{};
-  OwnerId owner = 0; // id within the type's owner kind; 0 when the owner kind has no ids
+  OwnerId owner = 0; // id within the type's owner type; 0 when the owner type has no ids
   Unit unit;
-  std::string ref; // id of the type's ref kind; empty when the type has none
+  std::string ref; // id of the type's ref type; empty when the type has none
   auto operator<=>(const AccountKey&) const = default;
 
   // "type=1 owner=5 unit=1/978 ref=t1". Part of some idempotency keys (opening balance, restore):
@@ -115,7 +115,7 @@ struct TransferSpec
 // A reference from a journal entry to something outside the ledger.
 struct Link
 {
-  LinkKind kind{};
+  LinkType type{};
   std::string ref;
   auto operator<=>(const Link&) const = default;
 };

@@ -35,7 +35,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   MemoryLedger m;
   m.fund(1, 100);
   auto spec  = p2p(1, 2, 30, "t1");
-  spec.links = {Link{LinkKind::GameRound, "r1"}};
+  spec.links = {Link{LinkType::GameRound, "r1"}};
   auto out   = m.ledger.post(spec);
   ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
   EXPECT_EQ(m.available(1), 70);
@@ -55,7 +55,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   EXPECT_EQ(e->postings[0].seq, 2u); // seq 1 was the funding
   EXPECT_EQ(e->postings[1].amount, 30);
   EXPECT_EQ(e->postings[1].seq, 1u);
-  EXPECT_EQ(m.entriesByLink(Link{LinkKind::GameRound, "r1"}).size(), 1u);
+  EXPECT_EQ(m.entriesByLink(Link{LinkType::GameRound, "r1"}).size(), 1u);
   EXPECT_TRUE(m.reconcile().clean());
 }
 
@@ -281,9 +281,9 @@ TEST(Engine, BalancesOfOwner)
                                             "b"))
               .result,
             PostingResult::Posted);
-  auto all = m.balancesOf(OwnerKind::Player, 1);
+  auto all = m.balancesOf(OwnerType::Player, 1);
   EXPECT_EQ(all.size(), 3u);
-  auto eur = m.balancesOf(OwnerKind::Player, 1, kEur);
+  auto eur = m.balancesOf(OwnerType::Player, 1, kEur);
   ASSERT_EQ(eur.size(), 2u);
   Amount total = 0;
   for (const auto& b : eur)
@@ -299,48 +299,48 @@ TEST(Engine, BalancesOfOwner)
 TEST(Engine, WorksOnAnyCatalog)
 {
   const auto catalog = std::make_shared<Catalog>();
-  catalog->addOwnerKind({
-    .id         = OwnerKind::Player,
+  catalog->addOwnerType({
+    .id         = OwnerType::Player,
     .code       = "player",
     .hasOwnerId = true,
   });
-  catalog->addOwnerKind({
-    .id         = OwnerKind::House,
+  catalog->addOwnerType({
+    .id         = OwnerType::House,
     .code       = "house",
     .hasOwnerId = false,
   });
-  catalog->addRefKind({
-    .id   = RefKind::GameSession,
+  catalog->addRefType({
+    .id   = RefType::GameSession,
     .code = "seat",
   });
-  catalog->addLinkKind({
-    .id   = LinkKind::GameRound,
+  catalog->addLinkType({
+    .id   = LinkType::GameRound,
     .code = "game_round",
   });
   catalog->addAccountType({
     .id        = AccountType::PlayerAvailable,
     .code      = "cash",
-    .ownerKind = OwnerKind::Player,
+    .ownerType = OwnerType::Player,
     .notes     = "Cash",
   });
   catalog->addAccountType({
     .id        = AccountType::PlayerInPlay,
     .code      = "seat",
-    .ownerKind = OwnerKind::Player,
-    .refKind   = RefKind::GameSession,
+    .ownerType = OwnerType::Player,
+    .refType   = RefType::GameSession,
     .notes     = "Chips at a seat",
   });
   catalog->addAccountType({
     .id            = AccountType::HouseRake,
     .code          = "dealer_bank",
-    .ownerKind     = OwnerKind::House,
+    .ownerType     = OwnerType::House,
     .allowNegative = true,
     .notes         = "House bank",
   });
   catalog->addAccountType({
     .id            = AccountType::MigrationOpening,
     .code          = "opening",
-    .ownerKind     = OwnerKind::House,
+    .ownerType     = OwnerType::House,
     .allowNegative = true,
     .notes         = "Opening",
   });
@@ -390,7 +390,7 @@ TEST(Engine, WorksOnAnyCatalog)
                                                    test::meta(),
                                                    {
                                                      .links     = {Link{
-                                                           .kind = LinkKind::GameRound,
+                                                           .type = LinkType::GameRound,
                                                            .ref  = "bj-round-1",
                                                      }},
                                                      .transfers = {TransferSpec{

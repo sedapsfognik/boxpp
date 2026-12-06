@@ -40,7 +40,7 @@ TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount, s
 Link session(const std::string& tableId)
 {
   return Link{
-    .kind = LinkKind::GameSession,
+    .type = LinkType::GameSession,
     .ref  = tableId,
   };
 }
@@ -208,7 +208,7 @@ Result<JournalEntrySpec> maintenanceRestore(const Meta& meta, const AccountKey& 
                                              {
                                                .idempotencyKey = "restore:" + restoreRunId + ":" + hanging.toString(),
                                                .links          = {Link{
-                                                          .kind = LinkKind::RestoreRun,
+                                                          .type = LinkType::RestoreRun,
                                                           .ref  = restoreRunId,
                                                }},
                                              },
@@ -382,7 +382,7 @@ Result<JournalEntrySpec> settleHand(const Meta& meta, const HandSettlementArgs& 
                       .idempotencyKey = "hand:" + args.tableId + ":" + args.handId,
                       .links          = {session(args.tableId),
                                          Link{
-                                           .kind = LinkKind::GameRound,
+                                           .type = LinkType::GameRound,
                                            .ref  = args.handId,
                                 }},
                       .transfers      = std::move(transfers),
@@ -558,7 +558,7 @@ Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlemen
                       .idempotencyKey = "hand:" + args.tableId + ":" + args.handId,
                       .links          = {session(args.tableId),
                                          Link{
-                                           .kind = LinkKind::GameRound,
+                                           .type = LinkType::GameRound,
                                            .ref  = args.handId,
                                 }},
                       .transfers      = std::move(transfers),

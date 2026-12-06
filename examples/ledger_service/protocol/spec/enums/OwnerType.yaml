@@ -1,7 +1,7 @@
-name: OwnerKind
+name: OwnerType
 type: integer_enum
 description: >
-  Who owns a ledger account. An account type has one owner kind; the account's owner id is a
+  Who owns a ledger account. An account type has one owner type; the account's owner id is a
   player id for Player and 0 for the others.
 values:
   - Player: 1

@@ -68,7 +68,7 @@ public:
   // Reads (committed data).
   ReadResult<Amount> balanceOf(const AccountKey& key) const noexcept; // 0 for an account not created yet
   ReadResult<std::optional<AccountBalance>> account(const AccountKey& key) const noexcept;
-  ReadResult<std::vector<AccountBalance>> balancesOf(OwnerKind ownerKind, OwnerId owner, std::optional<Unit> unit = std::nullopt) const noexcept;
+  ReadResult<std::vector<AccountBalance>> balancesOf(OwnerType ownerType, OwnerId owner, std::optional<Unit> unit = std::nullopt) const noexcept;
   ReadResult<std::optional<JournalEntryRecord>> entry(JournalEntryId id) const noexcept;
   ReadResult<std::vector<JournalEntryRecord>> entriesByLink(const Link& link) const noexcept;
   // The newest entry of `templ` that posted to any account of `type` the owner has (any unit),

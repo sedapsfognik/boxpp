@@ -22,15 +22,15 @@ std::string paymentKey(const std::string& uuid, const std::string& state)
 std::vector<Link> paymentLinks(const std::string& uuid, const std::optional<std::string>& stateRow)
 {
   return stateRow ? std::vector<Link>{Link{
-                                        .kind = LinkKind::PaymentTransaction,
+                                        .type = LinkType::PaymentTransaction,
                                         .ref  = uuid,
                                       },
                                       Link{
-                                        .kind = LinkKind::PaymentTransactionState,
+                                        .type = LinkType::PaymentTransactionState,
                                         .ref  = *stateRow,
                                       }}
                   : std::vector<Link>{Link{
-                      .kind = LinkKind::PaymentTransaction,
+                      .type = LinkType::PaymentTransaction,
                       .ref  = uuid,
                     }};
 }

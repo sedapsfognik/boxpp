@@ -55,7 +55,7 @@ TEST(Reconcile, ChecksOwnerExistence)
   m.fund(666, 1);
   Reconciler rec(*m.catalog, *m.storage);
   ReconcileOptions opt;
-  opt.ownerExists = [](OwnerKind, OwnerId id)
+  opt.ownerExists = [](OwnerType, OwnerId id)
   {
     return id != 666;
   };

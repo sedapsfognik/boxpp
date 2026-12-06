@@ -39,7 +39,7 @@ struct ReconcileOptions
   JournalEntryId entriesAfter = 0; // entry-level checks (I1, I1b, I5) start after this id
   std::uint64_t batch         = 1000;
   // Optional owner existence check for I10 (e.g. "does this player exist in account_service").
-  std::function<bool(OwnerKind, OwnerId)> ownerExists;
+  std::function<bool(OwnerType, OwnerId)> ownerExists;
 };
 
 class Reconciler

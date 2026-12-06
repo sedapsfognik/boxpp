@@ -1,7 +1,7 @@
 #pragma once
 
-// The catalog is the data that gives the generic engine its meaning: owner kinds, ref kinds,
-// link kinds, ledger account types (the chart of accounts) and journal entry templates.
+// The catalog is the data that gives the generic engine its meaning: owner types, ref types,
+// link types, ledger account types (the chart of accounts) and journal entry templates.
 // Template modules register what they need; the engine only checks specs against it. The ids are
 // the spec's enums; the catalog says what each value means. Registering returns an error instead of
 // throwing, and the catalog keeps every error it was given: a ledger refuses to post on a catalog
@@ -20,22 +20,22 @@
 namespace ledger
 {
 
-struct OwnerKindDef
+struct OwnerTypeDef
 {
-  OwnerKind id{};
+  OwnerType id{};
   std::string code;
   bool hasOwnerId = false; // player: true (owner = player id); house/external: false (owner = 0)
 };
 
-struct RefKindDef
+struct RefTypeDef
 {
-  RefKind id{};
+  RefType id{};
   std::string code;
 };
 
-struct LinkKindDef
+struct LinkTypeDef
 {
-  LinkKind id{};
+  LinkType id{};
   std::string code;
 };
 
@@ -43,8 +43,8 @@ struct AccountTypeDef
 {
   AccountType id{};
   std::string code;
-  OwnerKind ownerKind{};
-  std::optional<RefKind> refKind; // nullopt: the type takes no ref
+  OwnerType ownerType{};
+  std::optional<RefType> refType; // nullopt: the type takes no ref
   bool allowNegative = false;
   std::string notes;
 };
@@ -79,9 +79,9 @@ class Catalog
 {
 public:
   // Each returns the error it recorded, or nullopt.
-  std::optional<std::string> addOwnerKind(OwnerKindDef def);
-  std::optional<std::string> addRefKind(RefKindDef def);
-  std::optional<std::string> addLinkKind(LinkKindDef def);
+  std::optional<std::string> addOwnerType(OwnerTypeDef def);
+  std::optional<std::string> addRefType(RefTypeDef def);
+  std::optional<std::string> addLinkType(LinkTypeDef def);
   std::optional<std::string> addAccountType(AccountTypeDef def);
   std::optional<std::string> addTemplate(TemplateDef def);
   std::optional<std::string> addBalanceLink(BalanceLinkDef def);
@@ -95,16 +95,16 @@ public:
   const std::vector<std::string>& errors() const;
   bool ok() const;
 
-  const OwnerKindDef* ownerKind(OwnerKind id) const;
-  const RefKindDef* refKind(RefKind id) const;
-  const LinkKindDef* linkKind(LinkKind id) const;
+  const OwnerTypeDef* ownerType(OwnerType id) const;
+  const RefTypeDef* refType(RefType id) const;
+  const LinkTypeDef* linkType(LinkType id) const;
   const AccountTypeDef* accountType(AccountType id) const;
   const AccountTypeDef* accountTypeByCode(const std::string& code) const;
   const TemplateDef* templ(TemplateRef ref) const;
 
-  const std::map<OwnerKind, OwnerKindDef>& ownerKinds() const;
-  const std::map<RefKind, RefKindDef>& refKinds() const;
-  const std::map<LinkKind, LinkKindDef>& linkKinds() const;
+  const std::map<OwnerType, OwnerTypeDef>& ownerTypes() const;
+  const std::map<RefType, RefTypeDef>& refTypes() const;
+  const std::map<LinkType, LinkTypeDef>& linkTypes() const;
   const std::map<AccountType, AccountTypeDef>& accountTypes() const;
   const std::map<TemplateRef, TemplateDef>& templates() const;
   const std::vector<BalanceLinkDef>& balanceLinks() const;
@@ -116,9 +116,9 @@ private:
   std::optional<std::string> fail(std::string error);
   TemplateDef* mutableTemplate(TemplateRef ref);
 
-  std::map<OwnerKind, OwnerKindDef> ownerKinds_;
-  std::map<RefKind, RefKindDef> refKinds_;
-  std::map<LinkKind, LinkKindDef> linkKinds_;
+  std::map<OwnerType, OwnerTypeDef> ownerTypes_;
+  std::map<RefType, RefTypeDef> refTypes_;
+  std::map<LinkType, LinkTypeDef> linkTypes_;
   std::map<AccountType, AccountTypeDef> accountTypes_;
   std::map<TemplateRef, TemplateDef> templates_;
   std::vector<BalanceLinkDef> balanceLinks_;

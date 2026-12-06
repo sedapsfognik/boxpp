@@ -89,9 +89,9 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
   std::set<Link> seen;
   for (const auto& link : spec.links)
   {
-    if (!catalog.linkKind(link.kind))
+    if (!catalog.linkType(link.type))
     {
-      return "unknown link kind " + std::to_string(ledger_api::toInt(link.kind));
+      return "unknown link type " + std::to_string(ledger_api::toInt(link.type));
     }
     if (link.ref.empty() || link.ref.size() > kMaxLinkRef)
     {
@@ -183,7 +183,7 @@ std::string requestHash(const JournalEntrySpec& spec)
   f.u64(spec.links.size());
   for (const auto& l : std::set<Link>(spec.links.begin(), spec.links.end()))
   {
-    f.u64(ledger_api::toInt(l.kind));
+    f.u64(ledger_api::toInt(l.type));
     f.str(l.ref);
   }
   f.u64(spec.transfers.size());

@@ -330,7 +330,7 @@ namespace
 Link actedOnLink(JournalEntryId id)
 {
   return Link{
-    .kind = LinkKind::JournalEntry,
+    .type = LinkType::JournalEntry,
     .ref  = std::to_string(id),
   };
 }
@@ -790,7 +790,7 @@ ReadResult<std::optional<AccountBalance>> Ledger::account(const AccountKey& key)
   return R::of(acc.value ? std::optional<AccountBalance>(balanceOfRecord(*acc.value)) : std::nullopt);
 }
 
-ReadResult<std::vector<AccountBalance>> Ledger::balancesOf(OwnerKind ownerKind, OwnerId owner, std::optional<Unit> unit) const noexcept
+ReadResult<std::vector<AccountBalance>> Ledger::balancesOf(OwnerType ownerType, OwnerId owner, std::optional<Unit> unit) const noexcept
 {
   using R = ReadResult<std::vector<AccountBalance>>;
   if (!ready())
@@ -800,7 +800,7 @@ ReadResult<std::vector<AccountBalance>> Ledger::balancesOf(OwnerKind ownerKind, 
   std::vector<AccountType> types;
   for (const auto& [id, def] : catalog_->accountTypes())
   {
-    if (def.ownerKind == ownerKind)
+    if (def.ownerType == ownerType)
     {
       types.push_back(id);
     }

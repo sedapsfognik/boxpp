@@ -12,8 +12,8 @@
 namespace ledger::chart
 {
 
-// The kinds, account types and templates are the spec's enums (protocol/spec/enums): OwnerKind,
-// RefKind, LinkKind, AccountType, JournalTemplate. The chart below describes each value.
+// The owner/ref/link types, account types and templates are the spec's enums (protocol/spec/enums): OwnerType,
+// RefType, LinkType, AccountType, JournalTemplate. The chart below describes each value.
 
 TemplateRef v1(JournalTemplate id); // version 1 of a template
 

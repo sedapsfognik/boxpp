@@ -203,23 +203,23 @@ StorageResult<std::optional<AccountRecord>> accountWhereId(Conn& c, AccountId id
 StorageStatus loadDetails(Conn& c, std::map<JournalEntryId, JournalEntryRecord*>& byId, JournalEntryId lo, JournalEntryId hi)
 {
   const db::ledger::LedgerJournalEntryLink l{};
-  for (const auto& r : c(sqlpp::select(l.journalEntryId, l.linkKindId, l.ref)
+  for (const auto& r : c(sqlpp::select(l.journalEntryId, l.linkTypeId, l.ref)
                            .from(l)
                            .where(l.journalEntryId >= s(lo) and l.journalEntryId <= s(hi))
-                           .order_by(l.journalEntryId.asc(), l.linkKindId.asc(), l.ref.asc())))
+                           .order_by(l.journalEntryId.asc(), l.linkTypeId.asc(), l.ref.asc())))
   {
     const auto it = byId.find(u(r.journalEntryId.value()));
     if (it == byId.end())
     {
       continue;
     }
-    const auto kind = enumFrom<LinkKind>(r.linkKindId.value());
-    if (!kind)
+    const auto type = enumFrom<LinkType>(r.linkTypeId.value());
+    if (!type)
     {
-      return storageFailure(StorageFault::Failed, "a link of journal entry " + std::to_string(it->first) + " has a kind the enums don't know");
+      return storageFailure(StorageFault::Failed, "a link of journal entry " + std::to_string(it->first) + " has a link type the enums don't know");
     }
     it->second->links.push_back(Link{
-      .kind = *kind,
+      .type = *type,
       .ref  = r.ref.value(),
     });
   }
@@ -425,7 +425,7 @@ public:
         std::vector<JournalEntryId> out;
         for (const auto& r : (*conn_)(sqlpp::select(l.journalEntryId)
                                         .from(l)
-                                        .where(l.linkKindId == col(link.kind) and l.ref == link.ref)
+                                        .where(l.linkTypeId == col(link.type) and l.ref == link.ref)
                                         .order_by(l.journalEntryId.asc())
                                         .for_update()))
         {
@@ -488,10 +488,10 @@ public:
       [&]() -> StorageStatus
       {
         const db::ledger::LedgerJournalEntryLink l{};
-        auto insert = sqlpp::insert_into(l).columns(l.journalEntryId, l.linkKindId, l.ref);
+        auto insert = sqlpp::insert_into(l).columns(l.journalEntryId, l.linkTypeId, l.ref);
         for (const auto& link : links)
         {
-          insert.values.add(l.journalEntryId = s(entry), l.linkKindId = col(link.kind), l.ref = link.ref);
+          insert.values.add(l.journalEntryId = s(entry), l.linkTypeId = col(link.type), l.ref = link.ref);
         }
         (*conn_)(insert);
         return std::nullopt;
@@ -772,7 +772,7 @@ StorageResult<std::vector<JournalEntryId>> PostgresStorage::entriesByLink(const 
       const db::ledger::LedgerJournalEntryLink l{};
       std::vector<JournalEntryId> out;
       for (const auto& r :
-           c(sqlpp::select(l.journalEntryId).from(l).where(l.linkKindId == col(link.kind) and l.ref == link.ref).order_by(l.journalEntryId.asc())))
+           c(sqlpp::select(l.journalEntryId).from(l).where(l.linkTypeId == col(link.type) and l.ref == link.ref).order_by(l.journalEntryId.asc())))
       {
         out.push_back(u(r.journalEntryId.value()));
       }
@@ -1017,73 +1017,73 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
         }
       };
 
-      const auto ownerKinds = [&]
+      const auto ownerTypes = [&]
       {
         std::map<std::int64_t, std::string> m;
-        for (const auto& [id, d] : catalog.ownerKinds())
+        for (const auto& [id, d] : catalog.ownerTypes())
         {
           m[col(id)] = d.code + "|" + (d.hasOwnerId ? "1" : "0");
         }
         return m;
       }();
-      const db::ledger::LedgerOwnerKind ok{};
-      std::map<std::int64_t, std::string> dbOwnerKinds;
+      const db::ledger::LedgerOwnerType ok{};
+      std::map<std::int64_t, std::string> dbOwnerTypes;
       for (const auto& r : c(sqlpp::select(ok.id, ok.code, ok.hasOwnerId).from(ok).unconditionally()))
       {
-        dbOwnerKinds[r.id.value()] = r.code.value() + "|" + (r.hasOwnerId.value() ? "1" : "0");
+        dbOwnerTypes[r.id.value()] = r.code.value() + "|" + (r.hasOwnerId.value() ? "1" : "0");
       }
-      compare("owner kind", ownerKinds, dbOwnerKinds);
+      compare("owner type", ownerTypes, dbOwnerTypes);
 
-      const auto refKinds = [&]
+      const auto refTypes = [&]
       {
         std::map<std::int64_t, std::string> m;
-        for (const auto& [id, d] : catalog.refKinds())
+        for (const auto& [id, d] : catalog.refTypes())
         {
           m[col(id)] = d.code;
         }
         return m;
       }();
-      const db::ledger::LedgerRefKind rk{};
-      std::map<std::int64_t, std::string> dbRefKinds;
+      const db::ledger::LedgerRefType rk{};
+      std::map<std::int64_t, std::string> dbRefTypes;
       for (const auto& r : c(sqlpp::select(rk.id, rk.code).from(rk).unconditionally()))
       {
-        dbRefKinds[r.id.value()] = r.code.value();
+        dbRefTypes[r.id.value()] = r.code.value();
       }
-      compare("ref kind", refKinds, dbRefKinds);
+      compare("ref type", refTypes, dbRefTypes);
 
-      const auto linkKinds = [&]
+      const auto linkTypes = [&]
       {
         std::map<std::int64_t, std::string> m;
-        for (const auto& [id, d] : catalog.linkKinds())
+        for (const auto& [id, d] : catalog.linkTypes())
         {
           m[col(id)] = d.code;
         }
         return m;
       }();
-      const db::ledger::LedgerLinkKind lk{};
-      std::map<std::int64_t, std::string> dbLinkKinds;
+      const db::ledger::LedgerLinkType lk{};
+      std::map<std::int64_t, std::string> dbLinkTypes;
       for (const auto& r : c(sqlpp::select(lk.id, lk.code).from(lk).unconditionally()))
       {
-        dbLinkKinds[r.id.value()] = r.code.value();
+        dbLinkTypes[r.id.value()] = r.code.value();
       }
-      compare("link kind", linkKinds, dbLinkKinds);
+      compare("link type", linkTypes, dbLinkTypes);
 
       const auto accountTypes = [&]
       {
         std::map<std::int64_t, std::string> m;
         for (const auto& [id, d] : catalog.accountTypes())
         {
-          m[col(id)] = d.code + "|" + std::to_string(col(d.ownerKind)) + "|" + (d.refKind ? std::to_string(col(*d.refKind)) : "NULL") + "|" +
+          m[col(id)] = d.code + "|" + std::to_string(col(d.ownerType)) + "|" + (d.refType ? std::to_string(col(*d.refType)) : "NULL") + "|" +
                        (d.allowNegative ? "1" : "0") + "|" + d.notes;
         }
         return m;
       }();
       const db::ledger::LedgerAccountType at{};
       std::map<std::int64_t, std::string> dbAccountTypes;
-      for (const auto& r : c(sqlpp::select(at.id, at.code, at.ownerKindId, at.refKindId, at.allowNegative, at.notes).from(at).unconditionally()))
+      for (const auto& r : c(sqlpp::select(at.id, at.code, at.ownerTypeId, at.refTypeId, at.allowNegative, at.notes).from(at).unconditionally()))
       {
-        dbAccountTypes[r.id.value()] = r.code.value() + "|" + std::to_string(r.ownerKindId.value()) + "|" +
-                                       (r.refKindId.is_null() ? std::string("NULL") : std::to_string(r.refKindId.value())) + "|" +
+        dbAccountTypes[r.id.value()] = r.code.value() + "|" + std::to_string(r.ownerTypeId.value()) + "|" +
+                                       (r.refTypeId.is_null() ? std::string("NULL") : std::to_string(r.refTypeId.value())) + "|" +
                                        (r.allowNegative.value() ? "1" : "0") + "|" + r.notes.value();
       }
       compare("account type", accountTypes, dbAccountTypes);

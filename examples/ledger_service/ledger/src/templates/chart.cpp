@@ -12,13 +12,13 @@ namespace
 void accountTypes(Catalog& c)
 {
   using enum AccountType;
-  const auto add = [&](AccountType id, const char* code, OwnerKind o, std::optional<RefKind> r, bool neg, const char* notes)
+  const auto add = [&](AccountType id, const char* code, OwnerType o, std::optional<RefType> r, bool neg, const char* notes)
   {
     c.addAccountType(AccountTypeDef{
       .id            = id,
       .code          = code,
-      .ownerKind     = o,
-      .refKind       = r,
+      .ownerType     = o,
+      .refType       = r,
       .allowNegative = neg,
       .notes         = notes,
     });
@@ -26,165 +26,165 @@ void accountTypes(Catalog& c)
 
   add(PlayerAvailable,
       "player_available",
-      OwnerKind::Player,
+      OwnerType::Player,
       std::nullopt,
       false,
       "Spendable and withdrawable money. Every credit to a player ends here unless it is locked.");
   add(PlayerInWaitlist,
       "player_in_waitlist",
-      OwnerKind::Player,
-      RefKind::QueueEntry,
+      OwnerType::Player,
+      RefType::QueueEntry,
       false,
       "Buy-in reserved while the player waits for a seat. Closed when the entry ends.");
   add(PlayerInPlay,
       "player_in_play",
-      OwnerKind::Player,
-      RefKind::GameSession,
+      OwnerType::Player,
+      RefType::GameSession,
       false,
       "Money brought into a game session and not yet taken out. Poker: chips on a table as of the last finished hand.");
-  add(PlayerPendingWithdrawal, "player_pending_withdrawal", OwnerKind::Player, std::nullopt, false, "Money the player asked to withdraw, not yet paid out.");
+  add(PlayerPendingWithdrawal, "player_pending_withdrawal", OwnerType::Player, std::nullopt, false, "Money the player asked to withdraw, not yet paid out.");
   add(PlayerWithheld,
       "player_withheld",
-      OwnerKind::Player,
-      RefKind::Transaction,
+      OwnerType::Player,
+      RefType::Transaction,
       false,
       "Withdrawal declined by PRM: still the player's money, not playable or withdrawable. Terminal.");
-  add(PlayerDepositHold, "player_deposit_hold", OwnerKind::Player, RefKind::Transaction, false, "Deposit received from the provider but held for PRM review.");
+  add(PlayerDepositHold, "player_deposit_hold", OwnerType::Player, RefType::Transaction, false, "Deposit received from the provider but held for PRM review.");
   add(PlayerBonusLocked,
       "player_bonus_locked",
-      OwnerKind::Player,
-      RefKind::Bonus,
+      OwnerType::Player,
+      RefType::Bonus,
       false,
       "Casino bonus money, one ledger account per activated bonus. Playable on eligible games, not withdrawable.");
   add(PlayerRestricted,
       "player_restricted",
-      OwnerKind::Player,
-      RefKind::Bonus,
+      OwnerType::Player,
+      RefType::Bonus,
       false,
       "Deposit money a casino bonus locks: the qualifying deposit, keyed by the deposit's uuid until the bonus activates, then by the bonus. "
       "Playable, not withdrawable.");
   add(PlayerReceivable,
       "player_receivable",
-      OwnerKind::Player,
+      OwnerType::Player,
       std::nullopt,
       true,
       "Player debt from a chargeback, a post-credit refund or a casino rollback of spent money. Negative = owed. Deposits repay it first.");
   add(PlayerBonusWinnings,
       "player_bonus_winnings",
-      OwnerKind::Player,
-      RefKind::Bonus,
+      OwnerType::Player,
+      RefType::Bonus,
       false,
       "Real winnings held by a live casino bonus: the player's money, playable, not withdrawable until the bonus settles.");
 
   add(BonusWagerRequired,
       "bonus_wager_required",
-      OwnerKind::Player,
-      RefKind::Bonus,
+      OwnerType::Player,
+      RefType::Bonus,
       true,
       "Wagering requirement (WAGER unit). Opened at activation at -requirement.");
   add(BonusWagered,
       "bonus_wagered",
-      OwnerKind::Player,
-      RefKind::Bonus,
+      OwnerType::Player,
+      RefType::Bonus,
       false,
       "Wagering done so far (WAGER unit). Requirement met when it reaches the requirement.");
-  add(BonusWagerSource, "bonus_wager_source", OwnerKind::House, std::nullopt, true, "Counterpart of wagering requirements and contributions (WAGER unit).");
+  add(BonusWagerSource, "bonus_wager_source", OwnerType::House, std::nullopt, true, "Counterpart of wagering requirements and contributions (WAGER unit).");
   add(BonusAllowance,
       "bonus_allowance",
-      OwnerKind::Player,
-      RefKind::Bonus,
+      OwnerType::Player,
+      RefType::Bonus,
       false,
       "What a casino bonus may still pay into real money: its cash-out cap minus what it delivered (ALLOWANCE unit). "
       "Closed when the bonus is cancelled.");
   add(BonusControlSource,
       "bonus_control_source",
-      OwnerKind::House,
+      OwnerType::House,
       std::nullopt,
       true,
       "Counterpart of bonus allowances and live-bonus slots (ALLOWANCE and SLOT units).");
   add(BonusLiveSlot,
       "bonus_live_slot",
-      OwnerKind::Player,
+      OwnerType::Player,
       std::nullopt,
       false,
       "1 while the player has a live casino bonus in the currency (SLOT unit): one at a time per currency.");
-  add(BonusLive, "bonus_live", OwnerKind::Player, RefKind::Bonus, false, "1 while this casino bonus is live (SLOT unit); closed when it settles.");
+  add(BonusLive, "bonus_live", OwnerType::Player, RefType::Bonus, false, "1 while this casino bonus is live (SLOT unit); closed when it settles.");
   add(PlayerRakePoints,
       "player_rake_points",
-      OwnerKind::Player,
+      OwnerType::Player,
       std::nullopt,
       false,
       "The player's participation rake, exact (RAKE_POINTS unit: millionths of a minor unit). Only grows; rakeback, deposit and "
       "referral bonuses read it and pay money rounded once.");
   add(RakePointsIssuer,
       "rake_points_issuer",
-      OwnerKind::House,
-      RefKind::Shard,
+      OwnerType::House,
+      RefType::Shard,
       true,
       "Counterpart of rake attribution (RAKE_POINTS unit): minus every point issued, i.e. minus house_rake x 1,000,000. Sharded.");
 
   add(TournamentPool,
       "tournament_pool",
-      OwnerKind::Pool,
-      RefKind::Competition,
+      OwnerType::Pool,
+      RefType::Competition,
       false,
       "Prize pool held for the participants (a liability, not house income). Must be 0 when the tournament closes.");
   add(TournamentChipIssuer,
       "tournament_chip_issuer",
-      OwnerKind::Pool,
-      RefKind::Competition,
+      OwnerType::Pool,
+      RefType::Competition,
       true,
       "Issues a tournament's chips (TournamentChips unit): minus the chips in play. Must be 0 when the tournament closes.");
 
   add(HouseRake,
       "house_rake",
-      OwnerKind::House,
-      RefKind::Shard,
+      OwnerType::House,
+      RefType::Shard,
       false,
       "Commission from player-vs-player games (poker rake). Sharded; who paid is on each transfer.");
   add(HouseFeeIncome,
       "house_fee_income",
-      OwnerKind::House,
-      RefKind::Shard,
+      OwnerType::House,
+      RefType::Shard,
       true,
       "Fees the house charges and keeps, other than rake (tournament fee, withdrawal fee). Negative only after refunds.");
   add(
-    HouseConfiscation, "house_confiscation", OwnerKind::House, std::nullopt, false, "Money taken from a player for good by the dedicated confiscation reason.");
+    HouseConfiscation, "house_confiscation", OwnerType::House, std::nullopt, false, "Money taken from a player for good by the dedicated confiscation reason.");
   add(HouseBonusForfeit,
       "house_bonus_forfeit",
-      OwnerKind::House,
+      OwnerType::House,
       std::nullopt,
       false,
       "Bonus money the player loses: cancel, expiry, above the max-cashout cap, wins on a dead bonus.");
 
-  add(HouseBonusExpense, "house_bonus_expense", OwnerKind::House, RefKind::Campaign, true, "Every promotional credit, per campaign.");
-  add(HouseRakebackExpense, "house_rakeback_expense", OwnerKind::House, std::nullopt, true, "Rakeback returned to players.");
-  add(HousePayrollExpense, "house_payroll_expense", OwnerKind::House, std::nullopt, true, "Money paid to people for work, credited to their game balance.");
-  add(HouseCompensationExpense, "house_compensation_expense", OwnerKind::House, std::nullopt, true, "Money paid to make good a problem the house caused.");
-  add(HouseOverlayExpense, "house_overlay_expense", OwnerKind::House, std::nullopt, true, "Tournament overlay: the house tops up a guaranteed prize pool.");
-  add(HousePspFeeExpense, "house_psp_fee_expense", OwnerKind::House, RefKind::Counterparty, true, "Payment-provider fees the house absorbs.");
-  add(HouseBadDebtExpense, "house_bad_debt_expense", OwnerKind::House, std::nullopt, true, "Player debt the house writes off.");
-  add(HouseManagedFloat, "house_managed_float", OwnerKind::House, std::nullopt, true, "Source and sink of money for house-managed players.");
+  add(HouseBonusExpense, "house_bonus_expense", OwnerType::House, RefType::Campaign, true, "Every promotional credit, per campaign.");
+  add(HouseRakebackExpense, "house_rakeback_expense", OwnerType::House, std::nullopt, true, "Rakeback returned to players.");
+  add(HousePayrollExpense, "house_payroll_expense", OwnerType::House, std::nullopt, true, "Money paid to people for work, credited to their game balance.");
+  add(HouseCompensationExpense, "house_compensation_expense", OwnerType::House, std::nullopt, true, "Money paid to make good a problem the house caused.");
+  add(HouseOverlayExpense, "house_overlay_expense", OwnerType::House, std::nullopt, true, "Tournament overlay: the house tops up a guaranteed prize pool.");
+  add(HousePspFeeExpense, "house_psp_fee_expense", OwnerType::House, RefType::Counterparty, true, "Payment-provider fees the house absorbs.");
+  add(HouseBadDebtExpense, "house_bad_debt_expense", OwnerType::House, std::nullopt, true, "Player debt the house writes off.");
+  add(HouseManagedFloat, "house_managed_float", OwnerType::House, std::nullopt, true, "Source and sink of money for house-managed players.");
 
   add(ProviderClearing,
       "provider_clearing",
-      OwnerKind::External,
-      RefKind::Counterparty,
+      OwnerType::External,
+      RefType::Counterparty,
       true,
       "Money in transit with a payment provider; must match its settlement reports.");
   add(CasinoAggregatorClearing,
       "casino_aggregator_clearing",
-      OwnerKind::External,
-      RefKind::Counterparty,
+      OwnerType::External,
+      RefType::Counterparty,
       true,
       "Money in transit with a casino aggregator (net casino result, GGR).");
-  add(TaxPayable, "tax_payable", OwnerKind::External, RefKind::Country, false, "Country tax we withhold from players and owe to a tax authority.");
-  add(FxPosition, "fx_position", OwnerKind::House, std::nullopt, true, "Open currency exposure from conversions, one per currency (the unit).");
+  add(TaxPayable, "tax_payable", OwnerType::External, RefType::Country, false, "Country tax we withhold from players and owe to a tax authority.");
+  add(FxPosition, "fx_position", OwnerType::House, std::nullopt, true, "Open currency exposure from conversions, one per currency (the unit).");
   add(
-    ManualAdjustment, "manual_adjustment", OwnerKind::House, std::nullopt, true, "Counterpart of manual balance edits by staff (actor and comment mandatory).");
+    ManualAdjustment, "manual_adjustment", OwnerType::House, std::nullopt, true, "Counterpart of manual balance edits by staff (actor and comment mandatory).");
   add(MigrationOpening,
       "migration_opening",
-      OwnerKind::House,
+      OwnerType::House,
       std::nullopt,
       true,
       "Counterpart of balances that come from outside the ledger's history: cut-over openings, presaved balances, starting grants.");
@@ -346,32 +346,32 @@ std::string sqlString(const std::string& s)
 std::shared_ptr<Catalog> standardCatalog()
 {
   const auto c = std::make_shared<Catalog>();
-  c->addOwnerKind({OwnerKind::Player, "player", true});
-  c->addOwnerKind({OwnerKind::House, "house", false});
-  c->addOwnerKind({OwnerKind::External, "external", false});
-  c->addOwnerKind({OwnerKind::Pool, "pool", false});
+  c->addOwnerType({OwnerType::Player, "player", true});
+  c->addOwnerType({OwnerType::House, "house", false});
+  c->addOwnerType({OwnerType::External, "external", false});
+  c->addOwnerType({OwnerType::Pool, "pool", false});
 
-  c->addRefKind({RefKind::GameSession, "game_session"});
-  c->addRefKind({RefKind::QueueEntry, "queue_entry"});
-  c->addRefKind({RefKind::Competition, "competition"});
-  c->addRefKind({RefKind::Counterparty, "counterparty"});
-  c->addRefKind({RefKind::Campaign, "campaign"});
-  c->addRefKind({RefKind::Bonus, "bonus"});
-  c->addRefKind({RefKind::Shard, "shard"});
-  c->addRefKind({RefKind::Transaction, "transaction"});
-  c->addRefKind({RefKind::Country, "country"});
+  c->addRefType({RefType::GameSession, "game_session"});
+  c->addRefType({RefType::QueueEntry, "queue_entry"});
+  c->addRefType({RefType::Competition, "competition"});
+  c->addRefType({RefType::Counterparty, "counterparty"});
+  c->addRefType({RefType::Campaign, "campaign"});
+  c->addRefType({RefType::Bonus, "bonus"});
+  c->addRefType({RefType::Shard, "shard"});
+  c->addRefType({RefType::Transaction, "transaction"});
+  c->addRefType({RefType::Country, "country"});
 
-  c->addLinkKind({LinkKind::PaymentTransaction, "payment_transaction"});
-  c->addLinkKind({LinkKind::PaymentTransactionState, "payment_transaction_state"});
-  c->addLinkKind({LinkKind::GameSession, "game_session"});
-  c->addLinkKind({LinkKind::GameRound, "game_round"});
-  c->addLinkKind({LinkKind::Competition, "competition"});
-  c->addLinkKind({LinkKind::AggregatorTx, "aggregator_tx"});
-  c->addLinkKind({LinkKind::ProviderTx, "provider_tx"});
-  c->addLinkKind({LinkKind::Bonus, "bonus"});
-  c->addLinkKind({LinkKind::RestoreRun, "restore_run"});
-  c->addLinkKind({LinkKind::Campaign, "campaign"});
-  c->addLinkKind({LinkKind::JournalEntry, "journal_entry"});
+  c->addLinkType({LinkType::PaymentTransaction, "payment_transaction"});
+  c->addLinkType({LinkType::PaymentTransactionState, "payment_transaction_state"});
+  c->addLinkType({LinkType::GameSession, "game_session"});
+  c->addLinkType({LinkType::GameRound, "game_round"});
+  c->addLinkType({LinkType::Competition, "competition"});
+  c->addLinkType({LinkType::AggregatorTx, "aggregator_tx"});
+  c->addLinkType({LinkType::ProviderTx, "provider_tx"});
+  c->addLinkType({LinkType::Bonus, "bonus"});
+  c->addLinkType({LinkType::RestoreRun, "restore_run"});
+  c->addLinkType({LinkType::Campaign, "campaign"});
+  c->addLinkType({LinkType::JournalEntry, "journal_entry"});
 
   accountTypes(*c);
   templates(*c);
@@ -391,34 +391,34 @@ std::string seedSql(const Catalog& c)
   o << "-- Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp). Do not edit by\n"
        "-- hand: a test fails when this file and the C++ catalog differ. Regenerate with ledger_seed_sql.\n\n"
        "-- migrate:up\n";
-  for (const auto& [id, d] : c.ownerKinds())
+  for (const auto& [id, d] : c.ownerTypes())
   {
-    o << "INSERT INTO ledger_owner_kind (id, code, has_owner_id) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ", "
+    o << "INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ", "
       << (d.hasOwnerId ? "TRUE" : "FALSE") << ");\n";
   }
   o << "\n";
-  for (const auto& [id, d] : c.refKinds())
+  for (const auto& [id, d] : c.refTypes())
   {
-    o << "INSERT INTO ledger_ref_kind (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ");\n";
+    o << "INSERT INTO ledger_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ");\n";
   }
   o << "\n";
-  for (const auto& [id, d] : c.linkKinds())
+  for (const auto& [id, d] : c.linkTypes())
   {
-    o << "INSERT INTO ledger_link_kind (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ");\n";
+    o << "INSERT INTO ledger_link_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ");\n";
   }
   o << "\n";
   for (const auto& [id, d] : c.accountTypes())
   {
-    o << "INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (" << std::to_string(ledger_api::toInt(id))
-      << ", " << sqlString(d.code) << ", " << std::to_string(ledger_api::toInt(d.ownerKind)) << ", "
-      << (d.refKind ? std::to_string(ledger_api::toInt(*d.refKind)) : std::string("NULL")) << ", " << (d.allowNegative ? "TRUE" : "FALSE") << ", "
+    o << "INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (" << std::to_string(ledger_api::toInt(id))
+      << ", " << sqlString(d.code) << ", " << std::to_string(ledger_api::toInt(d.ownerType)) << ", "
+      << (d.refType ? std::to_string(ledger_api::toInt(*d.refType)) : std::string("NULL")) << ", " << (d.allowNegative ? "TRUE" : "FALSE") << ", "
       << sqlString(d.notes) << ");\n";
   }
   o << "\n-- migrate:down\n"
        "DELETE FROM ledger_account_type;\n"
-       "DELETE FROM ledger_link_kind;\n"
-       "DELETE FROM ledger_ref_kind;\n"
-       "DELETE FROM ledger_owner_kind;\n";
+       "DELETE FROM ledger_link_type;\n"
+       "DELETE FROM ledger_ref_type;\n"
+       "DELETE FROM ledger_owner_type;\n";
   return o.str();
 }
 

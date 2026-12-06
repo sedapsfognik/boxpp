@@ -66,7 +66,7 @@ are in `infra/local/main.tf`), except `GET /health`.
 | `Currency` | ISO 4217 numeric codes (EUR 978, USD 840, GBP 826, …); the platform's other currencies from 2001 (TournamentChip 2001, PlayMoneyChip 2002, CastaCoin 2003, USDT 2004) |
 | `Funds`, `MoneyConfig` (models) | Every amount: money type + currency + `amount` in cents; a kind of money without an amount: money type + currency. Never one without the other |
 | `PaymentProvider`, `UpdateBalanceReason`, `MoneyType` | The platform's own numbers |
-| `AccountType`, `JournalTemplate`, `OwnerKind`, `RefKind`, `LinkKind` | The ledger's chart: defined here, used by the ledger library through the generated enums |
+| `AccountType`, `JournalTemplate`, `OwnerType`, `RefType`, `LinkType` | The ledger's chart: defined here, used by the ledger library through the generated enums |
 | `PostingResult` | Posted 1, AlreadyPosted 2, NothingToPost 3 (a Receipt); the rest are the engine's refusals, answered as HTTP errors |
 | `MoneyType` non-cash units | Wager 1000, Allowance 1001, BonusSlot 1002, RakePoints* 1101–1105 (participation rake, 10⁶ points per minor unit) |
 

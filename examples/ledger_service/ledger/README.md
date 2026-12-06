@@ -13,7 +13,7 @@ schema snapshot).
 
 | Path | Contents |
 | --- | --- |
-| `include/ledger/core` | Value types, catalog (owner/ref/link kinds, account types, templates), validation, request hash, errors. Pure. |
+| `include/ledger/core` | Value types, catalog (owner/ref/link types, account types, templates), validation, request hash, errors. Pure. |
 | `include/ledger/engine` | `Ledger` (post, postInTransaction, reverse, closeAccount, reads) and the storage port. |
 | `include/ledger/storage` | `MemoryStorage` (tests, the oracle) and `pg::PostgresStorage` (sqlpp11). |
 | `include/ledger/templates` | The standard chart (`chart.h`) and template modules: `payments`, `poker`, `casino`, `other` (tournaments, promo, ops). The only code that knows about tables, hands, rounds or providers. |
@@ -45,7 +45,7 @@ After changing the chart, regenerate the seed (a test fails until you do):
 ```
 
 The ids themselves are the service's spec enums (`../protocol/spec/enums`: `AccountType`,
-`JournalTemplate`, `OwnerKind`, `RefKind`, `LinkKind`, `MoneyType`, …). The library includes the
+`JournalTemplate`, `OwnerType`, `RefType`, `LinkType`, `MoneyType`, …). The library includes the
 generated headers (`generated/cpp/enums/*.hpp`, namespace `ledger_api`) and never defines its own: a
 new account type is a YAML value first, then its description in the chart.
 
@@ -95,7 +95,7 @@ The storage was first written for MySQL (the MySQL C API); this copy runs on Pos
 ## Differences from the first draft of the proposal (reflected in it)
 
 - `ledger_journal_entry.request_hash` added (idempotency conflict detection).
-- Owner kind `pool` added for `tournament_pool` (players' money held collectively, not the house's).
+- Owner type `pool` added for `tournament_pool` (players' money held collectively, not the house's).
 - `fx_position` takes no ref: the currency is already in the unit.
 - `house_fee_income` allows negative (a tournament fee refund may hit a shard before the fee did).
 

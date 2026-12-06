@@ -521,7 +521,7 @@ PostOutcome realWin(MemoryLedger& m, OwnerId p, const std::string& tx, Amount am
 
 std::vector<casino::RolledBack> legsOfTx(MemoryLedger& m, const std::string& tx)
 {
-  const auto entries = m.entriesByLink(Link{.kind = LinkKind::AggregatorTx, .ref = tx});
+  const auto entries = m.entriesByLink(Link{.type = LinkType::AggregatorTx, .ref = tx});
   EXPECT_EQ(entries.size(), 1u);
   return casino::legsOf(entries.at(0),
                         [&](AccountId id) -> std::optional<AccountKey>

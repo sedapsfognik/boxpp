@@ -1,4 +1,4 @@
-name: RefKind
+name: RefType
 type: integer_enum
 description: >
   What an account's ref names, for account types that keep one account per something (a table,
