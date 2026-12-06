@@ -20,9 +20,9 @@ namespace boxpp
 class PostgresConnectionGuard
 {
 public:
-  PostgresConnectionGuard(std::shared_ptr<sqlpp::postgresql::connection> conn,
-                          std::function<void(std::shared_ptr<sqlpp::postgresql::connection>)> release_func)
-    : connection_(std::move(conn)), release_func_(std::move(release_func))
+  PostgresConnectionGuard(std::shared_ptr<sqlpp::postgresql::connection> conn, std::function<void(std::shared_ptr<sqlpp::postgresql::connection>)> release_func)
+    : connection_(std::move(conn))
+    , release_func_(std::move(release_func))
   {
   }
 
@@ -37,8 +37,7 @@ public:
   PostgresConnectionGuard(const PostgresConnectionGuard&)            = delete;
   PostgresConnectionGuard& operator=(const PostgresConnectionGuard&) = delete;
 
-  PostgresConnectionGuard(PostgresConnectionGuard&& other) noexcept
-    : connection_(std::move(other.connection_)), release_func_(std::move(other.release_func_))
+  PostgresConnectionGuard(PostgresConnectionGuard&& other) noexcept : connection_(std::move(other.connection_)), release_func_(std::move(other.release_func_))
   {
     other.connection_   = nullptr;
     other.release_func_ = nullptr;
@@ -95,7 +94,7 @@ private:
   std::string database_;
   uint16_t port_;
   bool debugOn_;
-  size_t poolSize_;
+  std::uint64_t poolSize_;
 
   std::vector<std::shared_ptr<sqlpp::postgresql::connection>> pool_;
   std::vector<std::shared_ptr<sqlpp::postgresql::connection>> availableConnections_;

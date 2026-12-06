@@ -1,8 +1,8 @@
-#include "ledger/templates/chart.h"
 #include "ledger/templates/payments.h"
 
+#include "ledger/templates/chart.h"
+
 #include <algorithm>
-#include <stdexcept>
 
 namespace ledger::templates::payments
 {
@@ -12,29 +12,44 @@ using namespace chart;
 namespace
 {
 
-void linkPayment(JournalEntrySpec& s, const std::string& uuid, const std::optional<std::string>& stateRow, const std::string& state)
+using R = Result<JournalEntrySpec>;
+
+// The key and links of a payment entry: "{transaction uuid}:{money-moving state}".
+std::string paymentKey(const std::string& uuid, const std::string& state)
 {
-  s.idempotencyKey = uuid + ":" + state;
-  s.links.push_back(Link{ link::PaymentTransaction, uuid });
-  if (stateRow)
-    s.links.push_back(Link{ link::PaymentTransactionState, *stateRow });
+  return uuid + ":" + state;
+}
+std::vector<Link> paymentLinks(const std::string& uuid, const std::optional<std::string>& stateRow)
+{
+  return stateRow ? std::vector<Link>{Link{
+                                        .kind = LinkKind::PaymentTransaction,
+                                        .ref  = uuid,
+                                      },
+                                      Link{
+                                        .kind = LinkKind::PaymentTransactionState,
+                                        .ref  = *stateRow,
+                                      }}
+                  : std::vector<Link>{Link{
+                      .kind = LinkKind::PaymentTransaction,
+                      .ref  = uuid,
+                    }};
 }
 
 AccountKey available(OwnerId p, Unit u)
 {
-  return playerKey(acct::PlayerAvailable, p, u);
+  return playerKey(AccountType::PlayerAvailable, p, u);
 }
 AccountKey receivable(OwnerId p, Unit u)
 {
-  return playerKey(acct::PlayerReceivable, p, u);
+  return playerKey(AccountType::PlayerReceivable, p, u);
 }
 AccountKey pending(OwnerId p, Unit u)
 {
-  return playerKey(acct::PlayerPendingWithdrawal, p, u);
+  return playerKey(AccountType::PlayerPendingWithdrawal, p, u);
 }
 AccountKey clearing(const std::string& provider, Unit u)
 {
-  return houseKey(acct::ProviderClearing, u, provider);
+  return houseKey(AccountType::ProviderClearing, u, provider);
 }
 
 Amount debtOf(const BalanceView& v, const AccountKey& receivableKey)
@@ -42,195 +57,272 @@ Amount debtOf(const BalanceView& v, const AccountKey& receivableKey)
   return std::max<Amount>(0, -v.balance(receivableKey));
 }
 
-// Splits `amount` coming from `from` between the player's debt and available money.
-void creditRepayingDebt(Plan& plan, const BalanceView& v, const AccountKey& from, OwnerId player, Unit unit, Amount amount)
+TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount)
 {
-  Amount repay = std::min(amount, debtOf(v, receivable(player, unit)));
-  plan.transfers.push_back(TransferSpec{ from, receivable(player, unit), repay, std::nullopt });
-  plan.transfers.push_back(TransferSpec{ from, available(player, unit), amount - repay, std::nullopt });
+  return TransferSpec{
+    .from     = from,
+    .to       = to,
+    .amount   = amount,
+    .groupRef = std::nullopt,
+  };
+}
+
+// `amount` coming from `from`, split between the player's debt and available money.
+Plan creditRepayingDebt(const BalanceView& v, const AccountKey& from, OwnerId player, Unit unit, Amount amount)
+{
+  const Amount repay = std::min(amount, debtOf(v, receivable(player, unit)));
+  return Plan{.transfers = {move(from, receivable(player, unit), repay), move(from, available(player, unit), amount - repay)}};
 }
 
 std::string args(std::initializer_list<std::string> parts)
 {
   std::string s;
   for (const auto& p : parts)
+  {
     s += p + ";";
+  }
   return s;
 }
 
 } // namespace
 
-JournalEntrySpec depositApprove(const Meta& meta, const DepositArgs& a)
+R depositApprove(const Meta& meta, const DepositArgs& a)
 {
-  if (a.amount <= 0)
-    throw std::invalid_argument("deposit amount must be > 0");
-  auto s = makeSpec(tpl::DepositApprove, meta);
-  linkPayment(s, a.transactionUuid, a.stateRowId, a.state);
-  if (a.houseAbsorbedFee > 0)
+  const Unit unit = a.funds.unit;
+  if (a.funds.amount <= 0)
   {
-    s.transfers.push_back(
-      TransferSpec{ houseKey(acct::HousePspFeeExpense, a.unit, a.provider), clearing(a.provider, a.unit), a.houseAbsorbedFee, std::nullopt });
+    return R::fail("deposit amount must be > 0");
   }
-  s.reads        = { receivable(a.player, a.unit), available(a.player, a.unit), clearing(a.provider, a.unit) };
-  s.plannerInput = args({ std::to_string(a.player), a.provider, std::to_string(a.amount) });
-  s.planner      = [a](const BalanceView& v)
+  if (!allIn(unit, {a.houseAbsorbedFee}))
   {
-    Plan p;
-    creditRepayingDebt(p, v, clearing(a.provider, a.unit), a.player, a.unit, a.amount);
-    return p;
-  };
-  return s;
+    return R::fail("the absorbed fee must be in the deposit's money type and currency");
+  }
+  const Amount fee = a.houseAbsorbedFee ? a.houseAbsorbedFee->amount : 0;
+  return R::of(
+    spec(JournalTemplate::DepositApprove,
+         meta,
+         {
+           .idempotencyKey = paymentKey(a.transactionUuid, a.state),
+           .links          = paymentLinks(a.transactionUuid, a.stateRowId),
+           .transfers = fee > 0 ? std::vector<TransferSpec>{move(houseKey(AccountType::HousePspFeeExpense, unit, a.provider), clearing(a.provider, unit), fee)}
+                                : std::vector<TransferSpec>{},
+           .reads     = {receivable(a.player, unit), available(a.player, unit), clearing(a.provider, unit)},
+           .planner =
+             [a, unit](const BalanceView& v)
+           {
+             return creditRepayingDebt(v, clearing(a.provider, unit), a.player, unit, a.funds.amount);
+           },
+           .plannerInput = args({std::to_string(a.player), a.provider, std::to_string(a.funds.amount)}),
+         }));
 }
 
-JournalEntrySpec depositHold(const Meta& meta, const DepositArgs& a)
+R depositHold(const Meta& meta, const DepositArgs& a)
 {
-  if (a.amount <= 0)
-    throw std::invalid_argument("deposit amount must be > 0");
-  auto s = makeSpec(tpl::DepositHold, meta);
-  linkPayment(s, a.transactionUuid, a.stateRowId, a.state);
-  s.transfers.push_back(
-    TransferSpec{ clearing(a.provider, a.unit), playerKey(acct::PlayerDepositHold, a.player, a.unit, a.transactionUuid), a.amount, std::nullopt });
-  return s;
+  const Unit unit = a.funds.unit;
+  if (a.funds.amount <= 0)
+  {
+    return R::fail("deposit amount must be > 0");
+  }
+  return R::of(
+    spec(JournalTemplate::DepositHold,
+         meta,
+         {
+           .idempotencyKey = paymentKey(a.transactionUuid, a.state),
+           .links          = paymentLinks(a.transactionUuid, a.stateRowId),
+           .transfers      = {move(clearing(a.provider, unit), playerKey(AccountType::PlayerDepositHold, a.player, unit, a.transactionUuid), a.funds.amount)},
+         }));
 }
 
 JournalEntrySpec depositHoldRelease(const Meta& meta, const DepositArgs& a)
 {
-  auto s = makeSpec(tpl::DepositHoldRelease, meta);
-  linkPayment(s, a.transactionUuid, a.stateRowId, a.state);
-  AccountKey hold = playerKey(acct::PlayerDepositHold, a.player, a.unit, a.transactionUuid);
-  s.reads         = { hold, receivable(a.player, a.unit), available(a.player, a.unit) };
-  s.closeAfter    = { hold };
-  s.plannerInput  = args({ std::to_string(a.player), a.transactionUuid });
-  s.planner       = [a, hold](const BalanceView& v)
-  {
-    Amount held = v.balance(hold);
-    if (held <= 0)
-      return Plan::rejected("nothing held for " + a.transactionUuid);
-    Plan p;
-    creditRepayingDebt(p, v, hold, a.player, a.unit, held);
-    return p;
-  };
-  return s;
+  const Unit unit       = a.funds.unit;
+  const AccountKey hold = playerKey(AccountType::PlayerDepositHold, a.player, unit, a.transactionUuid);
+  return spec(JournalTemplate::DepositHoldRelease,
+              meta,
+              {
+                .idempotencyKey = paymentKey(a.transactionUuid, a.state),
+                .links          = paymentLinks(a.transactionUuid, a.stateRowId),
+                .reads          = {hold, receivable(a.player, unit), available(a.player, unit)},
+                .planner =
+                  [a, hold, unit](const BalanceView& v)
+                {
+                  const Amount held = v.balance(hold);
+                  return held <= 0 ? Plan::rejected("nothing held for " + a.transactionUuid) : creditRepayingDebt(v, hold, a.player, unit, held);
+                },
+                .plannerInput = args({std::to_string(a.player), a.transactionUuid}),
+                .closeAfter   = {hold},
+              });
 }
 
 JournalEntrySpec depositHoldRefund(const Meta& meta, const DepositArgs& a)
 {
-  auto s = makeSpec(tpl::DepositHoldRefund, meta);
-  linkPayment(s, a.transactionUuid, a.stateRowId, a.state);
-  AccountKey hold = playerKey(acct::PlayerDepositHold, a.player, a.unit, a.transactionUuid);
-  AccountKey to   = clearing(a.provider, a.unit);
-  s.reads         = { hold, to };
-  s.closeAfter    = { hold };
-  s.plannerInput  = args({ std::to_string(a.player), a.transactionUuid, a.provider });
-  s.planner       = [a, hold, to](const BalanceView& v)
-  {
-    Amount held = v.balance(hold);
-    if (held <= 0)
-      return Plan::rejected("nothing held for " + a.transactionUuid);
-    Plan p;
-    p.transfers.push_back(TransferSpec{ hold, to, held, std::nullopt });
-    return p;
-  };
-  return s;
+  const AccountKey hold = playerKey(AccountType::PlayerDepositHold, a.player, a.funds.unit, a.transactionUuid);
+  const AccountKey to   = clearing(a.provider, a.funds.unit);
+  return spec(JournalTemplate::DepositHoldRefund,
+              meta,
+              {
+                .idempotencyKey = paymentKey(a.transactionUuid, a.state),
+                .links          = paymentLinks(a.transactionUuid, a.stateRowId),
+                .reads          = {hold, to},
+                .planner =
+                  [a, hold, to](const BalanceView& v)
+                {
+                  const Amount held = v.balance(hold);
+                  return held <= 0 ? Plan::rejected("nothing held for " + a.transactionUuid) : Plan{.transfers = {move(hold, to, held)}};
+                },
+                .plannerInput = args({std::to_string(a.player), a.transactionUuid, a.provider}),
+                .closeAfter   = {hold},
+              });
 }
 
-JournalEntrySpec withdrawalRequest(const Meta& meta, const WithdrawalArgs& a)
+namespace
 {
-  auto s = makeSpec(tpl::WithdrawalRequest, meta);
-  linkPayment(s, a.transactionUuid, a.stateRowId, a.state.empty() ? "withdrawal_requested" : a.state);
-  s.transfers.push_back(TransferSpec{ available(a.player, a.unit), pending(a.player, a.unit), a.amount, std::nullopt });
-  if (a.bonusForfeiture > 0)
+Amount amountOf(const std::optional<Funds>& f)
+{
+  return f ? f->amount : 0;
+}
+} // namespace
+
+R withdrawalRequest(const Meta& meta, const WithdrawalArgs& a)
+{
+  const Unit unit = a.funds.unit;
+  if (!allIn(unit, {a.bonusForfeiture}))
   {
-    s.transfers.push_back(TransferSpec{ available(a.player, a.unit), houseKey(acct::HouseBonusForfeit, a.unit), a.bonusForfeiture, std::nullopt });
+    return R::fail("the bonus forfeiture must be in the withdrawal's money type and currency");
   }
-  return s;
+  const Amount forfeited = amountOf(a.bonusForfeiture);
+  return R::of(
+    spec(JournalTemplate::WithdrawalRequest,
+         meta,
+         {
+           .idempotencyKey = paymentKey(a.transactionUuid, a.state.empty() ? "withdrawal_requested" : a.state),
+           .links          = paymentLinks(a.transactionUuid, a.stateRowId),
+           .transfers      = forfeited > 0 ? std::vector<TransferSpec>{move(available(a.player, unit), pending(a.player, unit), a.funds.amount),
+                                                                       move(available(a.player, unit), houseKey(AccountType::HouseBonusForfeit, unit), forfeited)}
+                                           : std::vector<TransferSpec>{move(available(a.player, unit), pending(a.player, unit), a.funds.amount)},
+         }));
 }
 
-JournalEntrySpec withdrawalPaid(const Meta& meta, const WithdrawalArgs& a)
+R withdrawalPaid(const Meta& meta, const WithdrawalArgs& a)
 {
-  if (a.feeToHouse < 0 || a.tax < 0 || a.feeToHouse + a.tax >= a.amount)
+  const Unit unit = a.funds.unit;
+  if (!allIn(unit, {a.feeToHouse, a.tax}))
   {
-    throw std::invalid_argument("fee and tax must be >= 0 and below the amount");
+    return R::fail("fee and tax must be in the withdrawal's money type and currency");
   }
-  if (a.tax > 0 && a.taxCountry.empty())
-    throw std::invalid_argument("tax needs a country");
-  auto s = makeSpec(tpl::WithdrawalPaid, meta);
-  linkPayment(s, a.transactionUuid, a.stateRowId, a.state.empty() ? "withdrawal_paid" : a.state);
-  auto from = pending(a.player, a.unit);
-  s.transfers.push_back(TransferSpec{ from, clearing(a.provider, a.unit), a.amount - a.feeToHouse - a.tax, std::nullopt });
-  if (a.feeToHouse > 0)
+  const Amount fee = amountOf(a.feeToHouse);
+  const Amount tax = amountOf(a.tax);
+  if (fee < 0 || tax < 0 || fee + tax >= a.funds.amount)
   {
-    s.transfers.push_back(TransferSpec{ from, houseKey(acct::HouseFeeIncome, a.unit, "0"), a.feeToHouse, std::nullopt });
+    return R::fail("fee and tax must be >= 0 and below the amount");
   }
-  if (a.tax > 0)
+  if (tax > 0 && a.taxCountry.empty())
   {
-    s.transfers.push_back(TransferSpec{ from, houseKey(acct::TaxPayable, a.unit, a.taxCountry), a.tax, std::nullopt });
+    return R::fail("tax needs a country");
   }
-  return s;
+  const AccountKey from = pending(a.player, unit);
+  // Zero-amount parts are left out: a transfer moves something.
+  const auto parts = [&]
+  {
+    std::vector<TransferSpec> t{move(from, clearing(a.provider, unit), a.funds.amount - fee - tax)};
+    if (fee > 0)
+    {
+      t.push_back(move(from, houseKey(AccountType::HouseFeeIncome, unit, "0"), fee));
+    }
+    if (tax > 0)
+    {
+      t.push_back(move(from, houseKey(AccountType::TaxPayable, unit, a.taxCountry), tax));
+    }
+    return t;
+  }();
+  return R::of(spec(JournalTemplate::WithdrawalPaid,
+                    meta,
+                    {
+                      .idempotencyKey = paymentKey(a.transactionUuid, a.state.empty() ? "withdrawal_paid" : a.state),
+                      .links          = paymentLinks(a.transactionUuid, a.stateRowId),
+                      .transfers      = parts,
+                    }));
 }
 
 JournalEntrySpec withdrawalReturn(const Meta& meta, const WithdrawalArgs& a)
 {
-  auto s = makeSpec(tpl::WithdrawalReturn, meta);
-  linkPayment(s, a.transactionUuid, a.stateRowId, a.state.empty() ? "withdrawal_returned" : a.state);
-  s.transfers.push_back(TransferSpec{ pending(a.player, a.unit), available(a.player, a.unit), a.amount, std::nullopt });
-  return s;
+  return spec(JournalTemplate::WithdrawalReturn,
+              meta,
+              {
+                .idempotencyKey = paymentKey(a.transactionUuid, a.state.empty() ? "withdrawal_returned" : a.state),
+                .links          = paymentLinks(a.transactionUuid, a.stateRowId),
+                .transfers      = {move(pending(a.player, a.funds.unit), available(a.player, a.funds.unit), a.funds.amount)},
+              });
 }
 
 JournalEntrySpec withdrawalWithhold(const Meta& meta, const WithdrawalArgs& a)
 {
-  auto s = makeSpec(tpl::WithdrawalWithhold, meta);
-  linkPayment(s, a.transactionUuid, a.stateRowId, a.state.empty() ? "withdrawal_withheld" : a.state);
-  s.transfers.push_back(
-    TransferSpec{ pending(a.player, a.unit), playerKey(acct::PlayerWithheld, a.player, a.unit, a.transactionUuid), a.amount, std::nullopt });
-  return s;
+  return spec(
+    JournalTemplate::WithdrawalWithhold,
+    meta,
+    {
+      .idempotencyKey = paymentKey(a.transactionUuid, a.state.empty() ? "withdrawal_withheld" : a.state),
+      .links          = paymentLinks(a.transactionUuid, a.stateRowId),
+      .transfers = {move(pending(a.player, a.funds.unit), playerKey(AccountType::PlayerWithheld, a.player, a.funds.unit, a.transactionUuid), a.funds.amount)},
+    });
 }
 
-JournalEntrySpec chargeback(const Meta& meta, const ChargebackArgs& a)
+R chargeback(const Meta& meta, const ChargebackArgs& a)
 {
-  if (a.amount <= 0)
-    throw std::invalid_argument("chargeback amount must be > 0");
-  auto s = makeSpec(tpl::Chargeback, meta);
-  linkPayment(s, a.transactionUuid, std::nullopt, "chargeback:" + a.providerStatus);
-  AccountKey avail = available(a.player, a.unit), debt = receivable(a.player, a.unit), to = clearing(a.provider, a.unit);
-  s.reads        = { avail, debt, to };
-  s.plannerInput = args({ std::to_string(a.player), a.provider, std::to_string(a.amount) });
-  s.planner      = [a, avail, debt, to](const BalanceView& v)
+  if (a.funds.amount <= 0)
   {
-    Amount fromAvailable = std::min(a.amount, std::max<Amount>(0, v.balance(avail)));
-    Plan p;
-    p.transfers.push_back(TransferSpec{ avail, to, fromAvailable, std::nullopt });
-    p.transfers.push_back(TransferSpec{ debt, to, a.amount - fromAvailable, std::nullopt });
-    return p;
-  };
-  return s;
+    return R::fail("chargeback amount must be > 0");
+  }
+  const AccountKey avail = available(a.player, a.funds.unit);
+  const AccountKey debt  = receivable(a.player, a.funds.unit);
+  const AccountKey to    = clearing(a.provider, a.funds.unit);
+  return R::of(spec(JournalTemplate::Chargeback,
+                    meta,
+                    {
+                      .idempotencyKey = paymentKey(a.transactionUuid, "chargeback:" + a.providerStatus),
+                      .links          = paymentLinks(a.transactionUuid, std::nullopt),
+                      .reads          = {avail, debt, to},
+                      .planner =
+                        [a, avail, debt, to](const BalanceView& v)
+                      {
+                        const Amount fromAvailable = std::min(a.funds.amount, std::max<Amount>(0, v.balance(avail)));
+                        return Plan{.transfers = {move(avail, to, fromAvailable), move(debt, to, a.funds.amount - fromAvailable)}};
+                      },
+                      .plannerInput = args({std::to_string(a.player), a.provider, std::to_string(a.funds.amount)}),
+                    }));
 }
 
 JournalEntrySpec debtWriteOff(const Meta& meta, OwnerId player, Unit unit, std::string idempotencyKey)
 {
-  auto s           = makeSpec(tpl::DebtWriteOff, meta);
-  s.idempotencyKey = std::move(idempotencyKey);
-  AccountKey debt = receivable(player, unit), expense = houseKey(acct::HouseBadDebtExpense, unit);
-  s.reads        = { debt, expense };
-  s.plannerInput = std::to_string(player);
-  s.planner      = [debt, expense](const BalanceView& v)
-  {
-    Amount owed = debtOf(v, debt);
-    if (owed == 0)
-      return Plan::rejected("no debt to write off");
-    Plan p;
-    p.transfers.push_back(TransferSpec{ expense, debt, owed, std::nullopt });
-    return p;
-  };
-  return s;
+  const AccountKey debt    = receivable(player, unit);
+  const AccountKey expense = houseKey(AccountType::HouseBadDebtExpense, unit);
+  return spec(JournalTemplate::DebtWriteOff,
+              meta,
+              {
+                .idempotencyKey = std::move(idempotencyKey),
+                .reads          = {debt, expense},
+                .planner =
+                  [debt, expense](const BalanceView& v)
+                {
+                  const Amount owed = debtOf(v, debt);
+                  return owed == 0 ? Plan::rejected("no debt to write off") : Plan{.transfers = {move(expense, debt, owed)}};
+                },
+                .plannerInput = std::to_string(player),
+              });
 }
 
-JournalEntrySpec confiscate(const Meta& meta, const AccountKey& from, Amount amount, std::string idempotencyKey)
+R confiscate(const Meta& meta, const AccountKey& from, const Funds& funds, std::string idempotencyKey)
 {
-  auto s           = makeSpec(tpl::Confiscation, meta);
-  s.idempotencyKey = std::move(idempotencyKey);
-  s.transfers.push_back(TransferSpec{ from, houseKey(acct::HouseConfiscation, from.unit), amount, std::nullopt });
-  return s;
+  if (funds.unit != from.unit)
+  {
+    return R::fail("the confiscated funds must be in the account's money type and currency");
+  }
+  return R::of(spec(JournalTemplate::Confiscation,
+                    meta,
+                    {
+                      .idempotencyKey = std::move(idempotencyKey),
+                      .transfers      = {move(from, houseKey(AccountType::HouseConfiscation, from.unit), funds.amount)},
+                    }));
 }
 
 } // namespace ledger::templates::payments

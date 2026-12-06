@@ -1,29 +1,30 @@
 #pragma once
 
+#include <memory>
+#include <string>
+#include <vector>
+
+#include <boxpp/service/ChronScheduler.hpp>
+#include <boxpp/service/HttpService.hpp>
 #include <boxpp/service/Logger.hpp>
 #include <boxpp/service/MysqlClient.hpp>
 #include <boxpp/service/PostgresClient.hpp>
-#include <boxpp/service/Resources.hpp>
 #include <boxpp/service/RedisClient.hpp>
+#include <boxpp/service/Resources.hpp>
 #include <boxpp/service/RmqClient.hpp>
-#include <boxpp/service/WsServer.hpp>
-#include <boxpp/service/TgBotClient.hpp>
-#include <boxpp/service/HttpService.hpp>
-#include <boxpp/service/ChronScheduler.hpp>
 #include <boxpp/service/ServiceLifecycle.hpp>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <vector>
-
+#include <boxpp/service/TgBotClient.hpp>
+#include <boxpp/service/WsServer.hpp>
 #include <settings/BaseSettings.hpp>
 #include <settings/DbSettings.hpp>
 #include <settings/HttpSettings.hpp>
-#include <settings/RmqSettings.hpp>
 #include <settings/RedisSettings.hpp>
+#include <settings/RmqSettings.hpp>
 #include <settings/Settings.hpp>
 #include <settings/TgBotSettings.hpp>
 #include <settings/WsSettings.hpp>
+
+#include <string_view>
 
 namespace boxpp
 {
@@ -204,11 +205,21 @@ protected:
   // every endpoint of its kind to the resource the endpoint names (`server:`,
   // `connection:`, `bot:` in the spec). start() calls each once, after the
   // kind's resources are created and before they start serving.
-  virtual void setupHttpRoutes() {}
-  virtual void setupRmqRoutes() {}
-  virtual void setupWsRoutes() {}
-  virtual void setupTgBotRoutes() {}
-  virtual void setupChronRoutes() {}
+  virtual void setupHttpRoutes()
+  {
+  }
+  virtual void setupRmqRoutes()
+  {
+  }
+  virtual void setupWsRoutes()
+  {
+  }
+  virtual void setupTgBotRoutes()
+  {
+  }
+  virtual void setupChronRoutes()
+  {
+  }
 
   // Log every configured resource at startup (passwords and tokens left out).
   void logSettings() const;
@@ -225,13 +236,13 @@ private:
   std::string serviceName_;
   bool shutdownCalled_ = false;
 
-  NamedResources<HttpServiceBase, HttpSettings> http_{ "http" };
-  NamedResources<MysqlClient, DbSettings> mysql_{ "mysql" };
-  NamedResources<PostgresClient, DbSettings> postgres_{ "postgres" };
-  NamedResources<RedisClient, RedisSettings> redis_{ "redis" };
-  NamedResources<RmqClient, RmqSettings> rabbitmq_{ "rabbitmq" };
-  NamedResources<WsServer, WsSettings> websocket_{ "websocket" };
-  NamedResources<TgBotClient, TgBotSettings> tgbot_{ "tgbot" };
+  NamedResources<HttpServiceBase, HttpSettings> http_{"http"};
+  NamedResources<MysqlClient, DbSettings> mysql_{"mysql"};
+  NamedResources<PostgresClient, DbSettings> postgres_{"postgres"};
+  NamedResources<RedisClient, RedisSettings> redis_{"redis"};
+  NamedResources<RmqClient, RmqSettings> rabbitmq_{"rabbitmq"};
+  NamedResources<WsServer, WsSettings> websocket_{"websocket"};
+  NamedResources<TgBotClient, TgBotSettings> tgbot_{"tgbot"};
   ChronScheduler chronScheduler_;
 };
 

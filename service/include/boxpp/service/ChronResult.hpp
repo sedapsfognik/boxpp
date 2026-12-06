@@ -29,16 +29,23 @@ public:
   // Failure — the reason is logged by the scheduler.
   static ChronResult error(std::string reason)
   {
-    ChronResult r;
-    r.error_ = std::move(reason);
-    return r;
+    return ChronResult(std::move(reason));
   }
 
-  bool                              isError() const { return error_.has_value(); }
-  const std::optional<std::string>& getError() const { return error_; }
+  bool isError() const
+  {
+    return error_.has_value();
+  }
+  const std::optional<std::string>& getError() const
+  {
+    return error_;
+  }
 
 private:
   ChronResult() = default;
+  explicit ChronResult(std::string reason) : error_(std::move(reason))
+  {
+  }
 
   std::optional<std::string> error_;
 };

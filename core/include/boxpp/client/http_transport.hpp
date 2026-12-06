@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -17,7 +18,7 @@ namespace boxpp
 /// Raw HTTP response returned by IHttpTransport.
 struct HttpClientResponse
 {
-  int statusCode = 0;
+  std::int32_t statusCode = 0;
   std::string contentType;
   std::string body;
 };
@@ -35,12 +36,12 @@ public:
   /// Perform a synchronous HTTP GET.
   /// @param timeoutMs  Request timeout (0 = no timeout).
   virtual HttpClientResponse
-  get(const std::string& url, const std::map<std::string, std::string>& headers, std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) = 0;
+  get(const std::string& url, const std::map<std::string, std::string>& headers, std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) = 0;
 
   /// Perform a synchronous HTTP DELETE (`delete` is a C++ keyword).
   /// @param timeoutMs  Request timeout (0 = no timeout).
   virtual HttpClientResponse
-  remove(const std::string& url, const std::map<std::string, std::string>& headers, std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) = 0;
+  remove(const std::string& url, const std::map<std::string, std::string>& headers, std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) = 0;
 
   /// Perform a synchronous HTTP POST.
   /// @param timeoutMs  Request timeout (0 = no timeout).
@@ -48,21 +49,21 @@ public:
                                   const std::string& body,
                                   const std::string& contentType,
                                   const std::map<std::string, std::string>& headers,
-                                  std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) = 0;
+                                  std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) = 0;
 
   /// Perform a synchronous HTTP PUT.
   virtual HttpClientResponse put(const std::string& url,
                                  const std::string& body,
                                  const std::string& contentType,
                                  const std::map<std::string, std::string>& headers,
-                                 std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) = 0;
+                                 std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) = 0;
 
   /// Perform a synchronous HTTP PATCH.
   virtual HttpClientResponse patch(const std::string& url,
                                    const std::string& body,
                                    const std::string& contentType,
                                    const std::map<std::string, std::string>& headers,
-                                   std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{ 10000 }) = 0;
+                                   std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) = 0;
 };
 
 // =============================================================================
@@ -75,7 +76,7 @@ struct ClientResult
 {
   std::shared_ptr<const T> data;    ///< Deserialised response (null on error)
   std::optional<std::string> error; ///< Error message (nullopt on success)
-  int statusCode = 0;               ///< Raw HTTP status code
+  std::int32_t statusCode = 0;      ///< Raw HTTP status code
 
   bool ok() const noexcept
   {
@@ -87,7 +88,7 @@ struct ClientResult
 struct ClientVoidResult
 {
   std::optional<std::string> error;
-  int statusCode = 0;
+  std::int32_t statusCode = 0;
 
   bool ok() const noexcept
   {

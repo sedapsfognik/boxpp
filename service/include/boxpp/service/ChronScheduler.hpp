@@ -15,17 +15,18 @@
 //   * Cron: standard 5-field expression (min hour day-of-month month
 //     day-of-week), evaluated in UTC at minute resolution.
 
-#include <boxpp/service/ChronResult.hpp>
-
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
+
+#include <boxpp/service/ChronResult.hpp>
+
+#include <condition_variable>
 
 namespace boxpp
 {
@@ -41,10 +42,10 @@ struct ChronSchedule
     Cron
   };
 
-  Kind                      kind       = Kind::Interval;
-  std::chrono::milliseconds interval   = std::chrono::milliseconds{0}; // Kind::Interval
-  std::string               cron;                                      // Kind::Cron (5 fields, UTC)
-  bool                      runOnStart = false;                        // fire once right after start()
+  Kind kind                          = Kind::Interval;
+  std::chrono::milliseconds interval = std::chrono::milliseconds{0}; // Kind::Interval
+  std::string cron;                                                  // Kind::Cron (5 fields, UTC)
+  bool runOnStart = false;                                           // fire once right after start()
 };
 
 /**
@@ -52,21 +53,21 @@ struct ChronSchedule
  *        headers. Picks Cron when @p cron is a non-empty string, otherwise an
  *        Interval of @p everyMs milliseconds.
  */
-inline ChronSchedule makeChronSchedule(unsigned long long everyMs, const char* cron, bool runOnStart)
+inline ChronSchedule makeChronSchedule(std::uint64_t everyMs, const char* cron, bool runOnStart)
 {
-  ChronSchedule s;
   if (cron != nullptr && cron[0] != '\0')
   {
-    s.kind = ChronSchedule::Kind::Cron;
-    s.cron = cron;
+    return ChronSchedule{
+      .kind       = ChronSchedule::Kind::Cron,
+      .cron       = cron,
+      .runOnStart = runOnStart,
+    };
   }
-  else
-  {
-    s.kind     = ChronSchedule::Kind::Interval;
-    s.interval = std::chrono::milliseconds(static_cast<long long>(everyMs));
-  }
-  s.runOnStart = runOnStart;
-  return s;
+  return ChronSchedule{
+    .kind       = ChronSchedule::Kind::Interval,
+    .interval   = std::chrono::milliseconds(static_cast<std::int64_t>(everyMs)),
+    .runOnStart = runOnStart,
+  };
 }
 
 class ChronScheduler
@@ -97,40 +98,46 @@ public:
    */
   void stop();
 
-  bool   isRunning() const { return running_.load(); }
-  size_t jobCount() const { return jobs_.size(); }
+  bool isRunning() const
+  {
+    return running_.load();
+  }
+  std::uint64_t jobCount() const
+  {
+    return jobs_.size();
+  }
 
 private:
   using SteadyTime = std::chrono::steady_clock::time_point;
 
   struct Job
   {
-    std::string   name;
+    std::string name;
     ChronSchedule schedule;
-    JobFn         fn;
+    JobFn fn;
 
     // Parsed cron field bitsets (bit i set ⇒ value i allowed). Cron only.
-    std::uint64_t minutes       = 0; // 0..59
-    std::uint64_t hours         = 0; // 0..23
-    std::uint64_t daysOfMonth   = 0; // 1..31
-    std::uint64_t months        = 0; // 1..12
-    std::uint64_t daysOfWeek    = 0; // 0..6 (Sun=0)
-    bool          domRestricted = false;
-    bool          dowRestricted = false;
+    std::uint64_t minutes     = 0; // 0..59
+    std::uint64_t hours       = 0; // 0..23
+    std::uint64_t daysOfMonth = 0; // 1..31
+    std::uint64_t months      = 0; // 1..12
+    std::uint64_t daysOfWeek  = 0; // 0..6 (Sun=0)
+    bool domRestricted        = false;
+    bool dowRestricted        = false;
 
-    bool       valid = true; // false ⇒ malformed cron, skip this job
+    bool valid = true; // false ⇒ malformed cron, skip this job
     SteadyTime nextRun{};
   };
 
-  void       run();
-  void       computeInitialRuns(SteadyTime now);
+  void run();
+  void computeInitialRuns(SteadyTime now);
   SteadyTime computeNextRun(const Job& job, SteadyTime now) const;
-  void       executeJob(const std::string& name, const JobFn& fn);
+  void executeJob(const std::string& name, const JobFn& fn);
 
-  std::vector<Job>        jobs_;
-  std::atomic<bool>       running_{false};
-  std::thread             thread_;
-  std::mutex              mutex_;
+  std::vector<Job> jobs_;
+  std::atomic<bool> running_{false};
+  std::thread thread_;
+  std::mutex mutex_;
   std::condition_variable cv_;
 };
 

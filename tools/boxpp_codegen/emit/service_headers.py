@@ -52,8 +52,8 @@ def _validator_args(h: Dict, cpp_type: str) -> str:
         if not (h.get("pattern") or h.get("min_length") is not None or h.get("max_length") is not None):
             return ""
         p = _cpp_string_literal(h["pattern"]) if h.get("pattern") else "std::nullopt"
-        mn = f"std::optional<std::size_t>{{{h['min_length']}}}" if h.get("min_length") is not None else "std::nullopt"
-        mx = f"std::optional<std::size_t>{{{h['max_length']}}}" if h.get("max_length") is not None else "std::nullopt"
+        mn = f"std::optional<std::uint64_t>{{{h['min_length']}}}" if h.get("min_length") is not None else "std::nullopt"
+        mx = f"std::optional<std::uint64_t>{{{h['max_length']}}}" if h.get("max_length") is not None else "std::nullopt"
         return f", {p}, {mn}, {mx}"
     if h.get("minimum") is None and h.get("maximum") is None:
         return ""
@@ -214,7 +214,7 @@ private:
     
     // Override validate to also extract values
     std::optional<std::string> validate(const boxpp::IDataReader& adapter) const noexcept override {
-        auto error = ObjectValidatorBase::validate(adapter);
+        const auto error = ObjectValidatorBase::validate(adapter);
         if (error) {
             return error;
         }

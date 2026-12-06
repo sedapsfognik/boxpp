@@ -1,13 +1,14 @@
-#include <boxpp/service/BaseService.hpp>
 #include "generated/cpp/service/LedgerService/LedgerService.hpp"
 #include "generated/cpp/settings/Settings.hpp"
 #include "generated/cpp/settings/SettingsValidator.hpp"
 #include "settings/BaseSettings.hpp"
 
-#include <boxpp/boxpp.hpp>
 #include <fstream>
 #include <iostream>
 #include <memory>
+
+#include <boxpp/boxpp.hpp>
+#include <boxpp/service/BaseService.hpp>
 
 // Ledger service entrypoint — the canonical main() of a service built on the boxpp service
 // runtime: read the settings JSON, validate it into a Settings model and hand it to the service.

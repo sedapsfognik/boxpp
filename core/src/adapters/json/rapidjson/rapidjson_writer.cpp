@@ -1,3 +1,5 @@
+#include <cstdint>
+
 #include <boxpp/adapters/adapter_registry.hpp>
 #include <boxpp/adapters/json/rapidjson/rapidjson_writer.hpp>
 
@@ -38,31 +40,23 @@ std::optional<int64_t> RapidJsonWriter::commit()
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setInt8Field(std::string_view fieldName, int8_t value) noexcept
+std::optional<std::string> RapidJsonWriter::setInt8Field(const std::string_view fieldName, const int8_t value) noexcept
 {
   rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
-  rapidjson::Value val(static_cast<int>(value));
+  rapidjson::Value val(static_cast<std::int32_t>(value));
   doc_.AddMember(key, val, doc_.GetAllocator());
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setInt16Field(std::string_view fieldName, int16_t value) noexcept
+std::optional<std::string> RapidJsonWriter::setInt16Field(const std::string_view fieldName, const int16_t value) noexcept
 {
   rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
-  rapidjson::Value val(static_cast<int>(value));
+  rapidjson::Value val(static_cast<std::int32_t>(value));
   doc_.AddMember(key, val, doc_.GetAllocator());
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setInt32Field(std::string_view fieldName, int32_t value) noexcept
-{
-  rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
-  rapidjson::Value val(value);
-  doc_.AddMember(key, val, doc_.GetAllocator());
-  return std::nullopt;
-}
-
-std::optional<std::string> RapidJsonWriter::setInt64Field(std::string_view fieldName, int64_t value) noexcept
+std::optional<std::string> RapidJsonWriter::setInt32Field(const std::string_view fieldName, const int32_t value) noexcept
 {
   rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
   rapidjson::Value val(value);
@@ -70,23 +64,7 @@ std::optional<std::string> RapidJsonWriter::setInt64Field(std::string_view field
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setUInt8Field(std::string_view fieldName, uint8_t value) noexcept
-{
-  rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
-  rapidjson::Value val(static_cast<unsigned int>(value));
-  doc_.AddMember(key, val, doc_.GetAllocator());
-  return std::nullopt;
-}
-
-std::optional<std::string> RapidJsonWriter::setUInt16Field(std::string_view fieldName, uint16_t value) noexcept
-{
-  rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
-  rapidjson::Value val(static_cast<unsigned int>(value));
-  doc_.AddMember(key, val, doc_.GetAllocator());
-  return std::nullopt;
-}
-
-std::optional<std::string> RapidJsonWriter::setUInt32Field(std::string_view fieldName, uint32_t value) noexcept
+std::optional<std::string> RapidJsonWriter::setInt64Field(const std::string_view fieldName, const int64_t value) noexcept
 {
   rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
   rapidjson::Value val(value);
@@ -94,7 +72,23 @@ std::optional<std::string> RapidJsonWriter::setUInt32Field(std::string_view fiel
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setUInt64Field(std::string_view fieldName, uint64_t value) noexcept
+std::optional<std::string> RapidJsonWriter::setUInt8Field(const std::string_view fieldName, const uint8_t value) noexcept
+{
+  rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
+  rapidjson::Value val(static_cast<std::uint32_t>(value));
+  doc_.AddMember(key, val, doc_.GetAllocator());
+  return std::nullopt;
+}
+
+std::optional<std::string> RapidJsonWriter::setUInt16Field(const std::string_view fieldName, const uint16_t value) noexcept
+{
+  rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
+  rapidjson::Value val(static_cast<std::uint32_t>(value));
+  doc_.AddMember(key, val, doc_.GetAllocator());
+  return std::nullopt;
+}
+
+std::optional<std::string> RapidJsonWriter::setUInt32Field(const std::string_view fieldName, const uint32_t value) noexcept
 {
   rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
   rapidjson::Value val(value);
@@ -102,7 +96,15 @@ std::optional<std::string> RapidJsonWriter::setUInt64Field(std::string_view fiel
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setStringField(std::string_view fieldName, const std::string& value) noexcept
+std::optional<std::string> RapidJsonWriter::setUInt64Field(const std::string_view fieldName, const uint64_t value) noexcept
+{
+  rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
+  rapidjson::Value val(value);
+  doc_.AddMember(key, val, doc_.GetAllocator());
+  return std::nullopt;
+}
+
+std::optional<std::string> RapidJsonWriter::setStringField(const std::string_view fieldName, const std::string& value) noexcept
 {
   rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
   rapidjson::Value val(value.data(), static_cast<rapidjson::SizeType>(value.size()), doc_.GetAllocator());
@@ -110,7 +112,7 @@ std::optional<std::string> RapidJsonWriter::setStringField(std::string_view fiel
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setBoolField(std::string_view fieldName, bool value) noexcept
+std::optional<std::string> RapidJsonWriter::setBoolField(const std::string_view fieldName, const bool value) noexcept
 {
   rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
   rapidjson::Value val(value);
@@ -118,7 +120,7 @@ std::optional<std::string> RapidJsonWriter::setBoolField(std::string_view fieldN
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setF32Field(std::string_view fieldName, float value) noexcept
+std::optional<std::string> RapidJsonWriter::setF32Field(const std::string_view fieldName, const float value) noexcept
 {
   rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
   rapidjson::Value val(value);
@@ -126,7 +128,7 @@ std::optional<std::string> RapidJsonWriter::setF32Field(std::string_view fieldNa
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setF64Field(std::string_view fieldName, double value) noexcept
+std::optional<std::string> RapidJsonWriter::setF64Field(const std::string_view fieldName, const double value) noexcept
 {
   rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
   rapidjson::Value val(value);
@@ -136,7 +138,7 @@ std::optional<std::string> RapidJsonWriter::setF64Field(std::string_view fieldNa
 
 std::optional<std::string> RapidJsonWriter::setRawJsonField(std::string_view /*fieldName*/, const std::string& /*jsonStr*/)
 {
-  return std::string{ "setRawJsonField not supported by this writer" };
+  return std::string{"setRawJsonField not supported by this writer"};
 }
 
 } // namespace boxpp

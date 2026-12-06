@@ -1,8 +1,8 @@
+#include "adapters/detail/sqlpp_test_support.hpp"
+
 #include <cstdint>
 #include <limits>
 #include <string>
-
-#include "adapters/detail/sqlpp_test_support.hpp"
 
 #include <gtest/gtest.h>
 
@@ -13,18 +13,24 @@ using FieldValue = detail::SqlppRowWriterBase::FieldValue;
 // skip(), executor), run against both MysqlSqlppRowWriter and
 // PostgresSqlppRowWriter. SQL generation against a real server is covered by
 // the *_integration tests in adapters/mysql/ and adapters/postgres/.
-template <typename Writer> class SqlppRowWriterBaseTest : public ::testing::Test {};
+template<typename Writer>
+class SqlppRowWriterBaseTest : public ::testing::Test
+{
+};
 TYPED_TEST_SUITE(SqlppRowWriterBaseTest, sqlpp_test::RowWriterTypes);
 
 // =============================================================================
 // Helper — extract typed value from the variant
 // =============================================================================
 
-template <typename T>
-T getField(const detail::SqlppRowWriterBase &w, const std::string &name) {
-  auto it = w.fields().find(name);
+template<typename T>
+T getField(const detail::SqlppRowWriterBase& w, const std::string& name)
+{
+  const auto it = w.fields().find(name);
   if (it == w.fields().end())
+  {
     throw std::runtime_error("field not found: " + name);
+  }
   return std::get<T>(it->second);
 }
 
@@ -32,22 +38,25 @@ T getField(const detail::SqlppRowWriterBase &w, const std::string &name) {
 // Construction tests
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, DefaultConstructIsInsertMode) {
-  TypeParam writer;
+TYPED_TEST(SqlppRowWriterBaseTest, DefaultConstructIsInsertMode)
+{
+  const TypeParam writer{};
   EXPECT_FALSE(writer.isUpdate());
   EXPECT_TRUE(writer.empty());
   EXPECT_EQ(writer.size(), 0u);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, IdConstructIsUpdateMode) {
-  TypeParam writer(42);
+TYPED_TEST(SqlppRowWriterBaseTest, IdConstructIsUpdateMode)
+{
+  const TypeParam writer(42);
   EXPECT_TRUE(writer.isUpdate());
   EXPECT_EQ(writer.updateId(), std::optional<uint64_t>{42u});
   EXPECT_TRUE(writer.empty());
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, UpdateIdReturnsNulloptInInsertMode) {
-  TypeParam writer;
+TYPED_TEST(SqlppRowWriterBaseTest, UpdateIdReturnsNulloptInInsertMode)
+{
+  const TypeParam writer{};
   EXPECT_FALSE(writer.updateId().has_value());
 }
 
@@ -59,7 +68,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, UpdateIdReturnsNulloptInInsertMode) {
 // skip() tests
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, SkipExcludesFields) {
+TYPED_TEST(SqlppRowWriterBaseTest, SkipExcludesFields)
+{
   TypeParam writer;
   writer.skip({"id", "created_at"});
   writer.setUInt64Field("id", 1);
@@ -74,7 +84,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, SkipExcludesFields) {
   EXPECT_EQ(getField<int64_t>(writer, "buy_in"), 1000);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, SkipDoesNotAffectNonSkippedFields) {
+TYPED_TEST(SqlppRowWriterBaseTest, SkipDoesNotAffectNonSkippedFields)
+{
   TypeParam writer;
   writer.skip({"x"});
   writer.setInt32Field("a", 1);
@@ -86,7 +97,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, SkipDoesNotAffectNonSkippedFields) {
   EXPECT_EQ(getField<int64_t>(writer, "b"), 2);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, SkipStringField) {
+TYPED_TEST(SqlppRowWriterBaseTest, SkipStringField)
+{
   TypeParam writer;
   writer.skip({"secret"});
   writer.setStringField("secret", "password");
@@ -96,7 +108,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, SkipStringField) {
   EXPECT_EQ(getField<std::string>(writer, "name"), "visible");
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, SkipRawJsonField) {
+TYPED_TEST(SqlppRowWriterBaseTest, SkipRawJsonField)
+{
   TypeParam writer;
   writer.skip({"metadata"});
   writer.setRawJsonField("metadata", R"({"key":"val"})");
@@ -105,7 +118,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, SkipRawJsonField) {
   EXPECT_EQ(writer.fields().count("metadata"), 0u);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, SkipBoolField) {
+TYPED_TEST(SqlppRowWriterBaseTest, SkipBoolField)
+{
   TypeParam writer;
   writer.skip({"flag"});
   writer.setBoolField("flag", true);
@@ -114,7 +128,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, SkipBoolField) {
   EXPECT_EQ(writer.fields().count("flag"), 0u);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, SkipFloatField) {
+TYPED_TEST(SqlppRowWriterBaseTest, SkipFloatField)
+{
   TypeParam writer;
   writer.skip({"rate"});
   writer.setF64Field("rate", 3.14);
@@ -127,49 +142,57 @@ TYPED_TEST(SqlppRowWriterBaseTest, SkipFloatField) {
 // Integer fields — all widths stored correctly
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, Int8Field) {
+TYPED_TEST(SqlppRowWriterBaseTest, Int8Field)
+{
   TypeParam writer;
   writer.setInt8Field("val", -42);
   EXPECT_EQ(getField<int64_t>(writer, "val"), -42);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, Int16Field) {
+TYPED_TEST(SqlppRowWriterBaseTest, Int16Field)
+{
   TypeParam writer;
   writer.setInt16Field("val", -1000);
   EXPECT_EQ(getField<int64_t>(writer, "val"), -1000);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, Int32Field) {
+TYPED_TEST(SqlppRowWriterBaseTest, Int32Field)
+{
   TypeParam writer;
   writer.setInt32Field("val", 2147483647);
   EXPECT_EQ(getField<int64_t>(writer, "val"), 2147483647);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, Int64Field) {
+TYPED_TEST(SqlppRowWriterBaseTest, Int64Field)
+{
   TypeParam writer;
   writer.setInt64Field("val", INT64_MAX);
   EXPECT_EQ(getField<int64_t>(writer, "val"), INT64_MAX);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, UInt8Field) {
+TYPED_TEST(SqlppRowWriterBaseTest, UInt8Field)
+{
   TypeParam writer;
   writer.setUInt8Field("val", 255);
   EXPECT_EQ(getField<uint64_t>(writer, "val"), 255u);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, UInt16Field) {
+TYPED_TEST(SqlppRowWriterBaseTest, UInt16Field)
+{
   TypeParam writer;
   writer.setUInt16Field("val", 65535);
   EXPECT_EQ(getField<uint64_t>(writer, "val"), 65535u);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, UInt32Field) {
+TYPED_TEST(SqlppRowWriterBaseTest, UInt32Field)
+{
   TypeParam writer;
   writer.setUInt32Field("val", 4294967295u);
   EXPECT_EQ(getField<uint64_t>(writer, "val"), 4294967295u);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, UInt64Field) {
+TYPED_TEST(SqlppRowWriterBaseTest, UInt64Field)
+{
   TypeParam writer;
   writer.setUInt64Field("val", UINT64_MAX);
   EXPECT_EQ(getField<uint64_t>(writer, "val"), UINT64_MAX);
@@ -179,13 +202,15 @@ TYPED_TEST(SqlppRowWriterBaseTest, UInt64Field) {
 // Bool fields
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, BoolTrue) {
+TYPED_TEST(SqlppRowWriterBaseTest, BoolTrue)
+{
   TypeParam writer;
   writer.setBoolField("active", true);
   EXPECT_EQ(getField<bool>(writer, "active"), true);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, BoolFalse) {
+TYPED_TEST(SqlppRowWriterBaseTest, BoolFalse)
+{
   TypeParam writer;
   writer.setBoolField("active", false);
   EXPECT_EQ(getField<bool>(writer, "active"), false);
@@ -195,25 +220,29 @@ TYPED_TEST(SqlppRowWriterBaseTest, BoolFalse) {
 // Floating-point fields
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, F32Field) {
+TYPED_TEST(SqlppRowWriterBaseTest, F32Field)
+{
   TypeParam writer;
   writer.setF32Field("rate", 5.5f);
   EXPECT_DOUBLE_EQ(getField<double>(writer, "rate"), 5.5);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, F64Field) {
+TYPED_TEST(SqlppRowWriterBaseTest, F64Field)
+{
   TypeParam writer;
   writer.setF64Field("rate", 3.14);
   EXPECT_DOUBLE_EQ(getField<double>(writer, "rate"), 3.14);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, F64Zero) {
+TYPED_TEST(SqlppRowWriterBaseTest, F64Zero)
+{
   TypeParam writer;
   writer.setF64Field("rate", 0.0);
   EXPECT_DOUBLE_EQ(getField<double>(writer, "rate"), 0.0);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, F64Negative) {
+TYPED_TEST(SqlppRowWriterBaseTest, F64Negative)
+{
   TypeParam writer;
   writer.setF64Field("rate", -9.99);
   EXPECT_DOUBLE_EQ(getField<double>(writer, "rate"), -9.99);
@@ -223,19 +252,22 @@ TYPED_TEST(SqlppRowWriterBaseTest, F64Negative) {
 // String fields
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, StringField) {
+TYPED_TEST(SqlppRowWriterBaseTest, StringField)
+{
   TypeParam writer;
   writer.setStringField("name", "Alice");
   EXPECT_EQ(getField<std::string>(writer, "name"), "Alice");
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, EmptyString) {
+TYPED_TEST(SqlppRowWriterBaseTest, EmptyString)
+{
   TypeParam writer;
   writer.setStringField("name", "");
   EXPECT_EQ(getField<std::string>(writer, "name"), "");
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, StringWithSpecialChars) {
+TYPED_TEST(SqlppRowWriterBaseTest, StringWithSpecialChars)
+{
   TypeParam writer;
   writer.setStringField("name", "O'Reilly\\test");
   // Values are stored raw — escaping is done by sqlpp11 at execute() time
@@ -246,13 +278,15 @@ TYPED_TEST(SqlppRowWriterBaseTest, StringWithSpecialChars) {
 // Raw JSON field
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, RawJsonField) {
+TYPED_TEST(SqlppRowWriterBaseTest, RawJsonField)
+{
   TypeParam writer;
   writer.setRawJsonField("config", R"({"key":"value"})");
   EXPECT_EQ(getField<std::string>(writer, "config"), R"({"key":"value"})");
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, RawJsonArrayField) {
+TYPED_TEST(SqlppRowWriterBaseTest, RawJsonArrayField)
+{
   TypeParam writer;
   writer.setRawJsonField("items", R"([1,2,3])");
   EXPECT_EQ(getField<std::string>(writer, "items"), "[1,2,3]");
@@ -262,7 +296,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, RawJsonArrayField) {
 // All setXXXField methods return nullopt
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, AllSetFieldsReturnNullopt) {
+TYPED_TEST(SqlppRowWriterBaseTest, AllSetFieldsReturnNullopt)
+{
   TypeParam writer;
   EXPECT_EQ(writer.setInt8Field("a", 1), std::nullopt);
   EXPECT_EQ(writer.setInt16Field("b", 2), std::nullopt);
@@ -283,7 +318,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, AllSetFieldsReturnNullopt) {
 // Multiple fields accumulation
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, MultipleFieldsAccumulated) {
+TYPED_TEST(SqlppRowWriterBaseTest, MultipleFieldsAccumulated)
+{
   TypeParam writer;
   writer.setStringField("name", "Alice");
   writer.setInt32Field("age", 30);
@@ -298,7 +334,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, MultipleFieldsAccumulated) {
   EXPECT_DOUBLE_EQ(getField<double>(writer, "balance"), 99.99);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, FieldOverwrite) {
+TYPED_TEST(SqlppRowWriterBaseTest, FieldOverwrite)
+{
   TypeParam writer;
   writer.setInt32Field("val", 1);
   EXPECT_EQ(getField<int64_t>(writer, "val"), 1);
@@ -311,7 +348,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, FieldOverwrite) {
 // Realistic scenario — simulates a validator write() call
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, RealisticInsertScenario) {
+TYPED_TEST(SqlppRowWriterBaseTest, RealisticInsertScenario)
+{
   TypeParam writer;
   writer.skip({"id", "created_at", "archived_at"});
 
@@ -342,7 +380,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, RealisticInsertScenario) {
   EXPECT_EQ(writer.fields().count("archived_at"), 0u);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, RealisticUpdateScenario) {
+TYPED_TEST(SqlppRowWriterBaseTest, RealisticUpdateScenario)
+{
   TypeParam writer(42);
   writer.skip({"id", "created_at"});
 
@@ -364,57 +403,62 @@ TYPED_TEST(SqlppRowWriterBaseTest, RealisticUpdateScenario) {
 // Variant type correctness
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, SignedIntsStoreAsInt64) {
+TYPED_TEST(SqlppRowWriterBaseTest, SignedIntsStoreAsInt64)
+{
   TypeParam writer;
   writer.setInt8Field("a", -1);
   writer.setInt16Field("b", -2);
   writer.setInt32Field("c", -3);
   writer.setInt64Field("d", -4);
-  for (const auto &[key, val] : writer.fields()) {
-    EXPECT_TRUE(std::holds_alternative<int64_t>(val))
-        << "field '" << key << "' should be int64_t";
+  for (const auto& [key, val] : writer.fields())
+  {
+    EXPECT_TRUE(std::holds_alternative<int64_t>(val)) << "field '" << key << "' should be int64_t";
   }
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, UnsignedIntsStoreAsUInt64) {
+TYPED_TEST(SqlppRowWriterBaseTest, UnsignedIntsStoreAsUInt64)
+{
   TypeParam writer;
   writer.setUInt8Field("a", 1);
   writer.setUInt16Field("b", 2);
   writer.setUInt32Field("c", 3);
   writer.setUInt64Field("d", 4);
-  for (const auto &[key, val] : writer.fields()) {
-    EXPECT_TRUE(std::holds_alternative<uint64_t>(val))
-        << "field '" << key << "' should be uint64_t";
+  for (const auto& [key, val] : writer.fields())
+  {
+    EXPECT_TRUE(std::holds_alternative<uint64_t>(val)) << "field '" << key << "' should be uint64_t";
   }
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, FloatsStoreAsDouble) {
+TYPED_TEST(SqlppRowWriterBaseTest, FloatsStoreAsDouble)
+{
   TypeParam writer;
   writer.setF32Field("a", 1.5f);
   writer.setF64Field("b", 2.5);
-  for (const auto &[key, val] : writer.fields()) {
-    EXPECT_TRUE(std::holds_alternative<double>(val))
-        << "field '" << key << "' should be double";
+  for (const auto& [key, val] : writer.fields())
+  {
+    EXPECT_TRUE(std::holds_alternative<double>(val)) << "field '" << key << "' should be double";
   }
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, StringsStoreAsString) {
+TYPED_TEST(SqlppRowWriterBaseTest, StringsStoreAsString)
+{
   TypeParam writer;
   writer.setStringField("a", "hello");
   writer.setRawJsonField("b", R"({"x":1})");
-  for (const auto &[key, val] : writer.fields()) {
-    EXPECT_TRUE(std::holds_alternative<std::string>(val))
-        << "field '" << key << "' should be std::string";
+  for (const auto& [key, val] : writer.fields())
+  {
+    EXPECT_TRUE(std::holds_alternative<std::string>(val)) << "field '" << key << "' should be std::string";
   }
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, BoolsStoreAsBool) {
+TYPED_TEST(SqlppRowWriterBaseTest, BoolsStoreAsBool)
+{
   TypeParam writer;
   writer.setBoolField("a", true);
   writer.setBoolField("b", false);
-  for (const auto &[key, val] : writer.fields()) {
-    EXPECT_TRUE(std::holds_alternative<bool>(val))
-        << "field '" << key << "' should be bool";
+  for (const auto& [key, val] : writer.fields())
+  {
+    EXPECT_TRUE(std::holds_alternative<bool>(val)) << "field '" << key << "' should be bool";
   }
 }
 
@@ -422,103 +466,132 @@ TYPED_TEST(SqlppRowWriterBaseTest, BoolsStoreAsBool) {
 // Executor / commit() tests
 // =============================================================================
 
-TYPED_TEST(SqlppRowWriterBaseTest, HasExecutorDefaultFalse) {
-  TypeParam writer;
+TYPED_TEST(SqlppRowWriterBaseTest, HasExecutorDefaultFalse)
+{
+  const TypeParam writer{};
   EXPECT_FALSE(writer.hasExecutor());
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, SetExecutorMakesHasExecutorTrue) {
+TYPED_TEST(SqlppRowWriterBaseTest, SetExecutorMakesHasExecutorTrue)
+{
   TypeParam writer;
-  writer.setExecutor([](const detail::SqlppRowWriterBase &) -> int64_t { return 99; });
+  writer.setExecutor(
+    [](const detail::SqlppRowWriterBase&) -> int64_t
+    {
+      return 99;
+    });
   EXPECT_TRUE(writer.hasExecutor());
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, CommitWithoutExecutorReturnsNullopt) {
+TYPED_TEST(SqlppRowWriterBaseTest, CommitWithoutExecutorReturnsNullopt)
+{
   TypeParam writer;
   writer.setInt32Field("x", 1);
-  IDataWriter &iWriter = writer;
+  IDataWriter& iWriter = writer;
   EXPECT_EQ(iWriter.commit(), std::nullopt);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, CommitWithExecutorCallsIt) {
+TYPED_TEST(SqlppRowWriterBaseTest, CommitWithExecutorCallsIt)
+{
   TypeParam writer;
   bool called = false;
-  writer.setExecutor([&called](const detail::SqlppRowWriterBase &w) -> int64_t {
-    called = true;
-    return static_cast<int64_t>(w.size() * 100);
-  });
+  writer.setExecutor(
+    [&called](const detail::SqlppRowWriterBase& w) -> int64_t
+    {
+      called = true;
+      return static_cast<int64_t>(w.size() * 100);
+    });
   writer.setInt32Field("a", 1);
   writer.setStringField("b", "two");
-  IDataWriter &iWriter = writer;
-  auto result = iWriter.commit();
+  IDataWriter& iWriter = writer;
+  const auto result    = iWriter.commit();
   EXPECT_TRUE(called);
   ASSERT_TRUE(result.has_value());
   EXPECT_EQ(*result, 200); // 2 fields * 100
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, CommitWithExecutorNoFieldsReturnsNullopt) {
+TYPED_TEST(SqlppRowWriterBaseTest, CommitWithExecutorNoFieldsReturnsNullopt)
+{
   TypeParam writer;
-  writer.setExecutor([](const detail::SqlppRowWriterBase &) -> int64_t { return 1; });
-  IDataWriter &iWriter = writer;
+  writer.setExecutor(
+    [](const detail::SqlppRowWriterBase&) -> int64_t
+    {
+      return 1;
+    });
+  IDataWriter& iWriter = writer;
   EXPECT_EQ(iWriter.commit(), std::nullopt);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, CommitInsertModePassesCorrectState) {
+TYPED_TEST(SqlppRowWriterBaseTest, CommitInsertModePassesCorrectState)
+{
   TypeParam writer;
-  writer.setExecutor([](const detail::SqlppRowWriterBase &w) -> int64_t {
-    EXPECT_FALSE(w.isUpdate());
-    EXPECT_EQ(w.size(), 2u);
-    return 42;
-  });
+  writer.setExecutor(
+    [](const detail::SqlppRowWriterBase& w) -> int64_t
+    {
+      EXPECT_FALSE(w.isUpdate());
+      EXPECT_EQ(w.size(), 2u);
+      return 42;
+    });
   writer.setInt32Field("x", 1);
   writer.setStringField("y", "hello");
-  IDataWriter &iWriter = writer;
-  auto id = iWriter.commit();
+  IDataWriter& iWriter = writer;
+  const auto id        = iWriter.commit();
   ASSERT_TRUE(id.has_value());
   EXPECT_EQ(*id, 42);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, CommitUpdateModePassesCorrectState) {
+TYPED_TEST(SqlppRowWriterBaseTest, CommitUpdateModePassesCorrectState)
+{
   TypeParam writer(77);
-  writer.setExecutor([](const detail::SqlppRowWriterBase &w) -> int64_t {
-    EXPECT_TRUE(w.isUpdate());
-    EXPECT_EQ(w.updateId(), std::optional<uint64_t>{77u});
-    return static_cast<int64_t>(w.updateId().value_or(0));
-  });
+  writer.setExecutor(
+    [](const detail::SqlppRowWriterBase& w) -> int64_t
+    {
+      EXPECT_TRUE(w.isUpdate());
+      EXPECT_EQ(w.updateId(), std::optional<uint64_t>{77u});
+      return static_cast<int64_t>(w.updateId().value_or(0));
+    });
   writer.setInt32Field("buy_in", 2000);
-  IDataWriter &iWriter = writer;
-  auto id = iWriter.commit();
+  IDataWriter& iWriter = writer;
+  const auto id        = iWriter.commit();
   ASSERT_TRUE(id.has_value());
   EXPECT_EQ(*id, 77);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, CommitRespectsSkippedFields) {
+TYPED_TEST(SqlppRowWriterBaseTest, CommitRespectsSkippedFields)
+{
   TypeParam writer;
   writer.skip({"id", "created_at"});
-  writer.setExecutor([](const detail::SqlppRowWriterBase &w) -> int64_t {
-    // Only "name" should be present, not "id" or "created_at"
-    EXPECT_EQ(w.fields().count("id"), 0u);
-    EXPECT_EQ(w.fields().count("created_at"), 0u);
-    EXPECT_EQ(w.fields().count("name"), 1u);
-    return 1;
-  });
+  writer.setExecutor(
+    [](const detail::SqlppRowWriterBase& w) -> int64_t
+    {
+      // Only "name" should be present, not "id" or "created_at"
+      EXPECT_EQ(w.fields().count("id"), 0u);
+      EXPECT_EQ(w.fields().count("created_at"), 0u);
+      EXPECT_EQ(w.fields().count("name"), 1u);
+      return 1;
+    });
   writer.setUInt64Field("id", 1);
   writer.setStringField("name", "test");
   writer.setInt64Field("created_at", 12345);
-  IDataWriter &iWriter = writer;
-  auto id = iWriter.commit();
+  IDataWriter& iWriter = writer;
+  const auto id        = iWriter.commit();
   ASSERT_TRUE(id.has_value());
   EXPECT_EQ(*id, 1);
 }
 
-TYPED_TEST(SqlppRowWriterBaseTest, CommitReturnsOptionalInt64) {
+TYPED_TEST(SqlppRowWriterBaseTest, CommitReturnsOptionalInt64)
+{
   // Verify commit() is accessible via IDataWriter&
   TypeParam writer;
-  writer.setExecutor([](const detail::SqlppRowWriterBase &) -> int64_t { return 55; });
+  writer.setExecutor(
+    [](const detail::SqlppRowWriterBase&) -> int64_t
+    {
+      return 55;
+    });
   writer.setStringField("x", "val");
 
-  IDataWriter &iWriter = writer;
-  auto result = iWriter.commit();
+  IDataWriter& iWriter = writer;
+  const auto result    = iWriter.commit();
   ASSERT_TRUE(result.has_value());
   EXPECT_EQ(*result, 55);
 }

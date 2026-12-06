@@ -26,7 +26,7 @@ static NlohmannReaderRegistrar nlohmannReaderRegistrar;
 #endif
 
 template<typename T>
-std::optional<std::string> narrowSigned(int64_t raw, std::optional<T>& out)
+std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out)
 {
   if (raw < static_cast<int64_t>(std::numeric_limits<T>::min()) || raw > static_cast<int64_t>(std::numeric_limits<T>::max()))
   {
@@ -37,7 +37,7 @@ std::optional<std::string> narrowSigned(int64_t raw, std::optional<T>& out)
 }
 
 template<typename T>
-std::optional<std::string> narrowUnsigned(uint64_t raw, std::optional<T>& out)
+std::optional<std::string> narrowUnsigned(const uint64_t raw, std::optional<T>& out)
 {
   if (raw > static_cast<uint64_t>(std::numeric_limits<T>::max()))
   {
@@ -54,15 +54,15 @@ std::string_view NlohmannJsonReader::getMimeType() const
   return "application/json";
 }
 
-NlohmannJsonReader::NlohmannJsonReader(const nlohmann::json& json) : json_(json), parsed_{ true }, parseOk_{ true }, parseError_{}, raw_{}
+NlohmannJsonReader::NlohmannJsonReader(const nlohmann::json& json) : json_(json), parsed_{true}, parseOk_{true}, parseError_{}, raw_{}
 {
 }
 
-NlohmannJsonReader::NlohmannJsonReader(const std::string& jsonText) : json_(), parsed_{ false }, parseOk_{ true }, parseError_{}, raw_(jsonText)
+NlohmannJsonReader::NlohmannJsonReader(const std::string& jsonText) : json_(), parsed_{false}, parseOk_{true}, parseError_{}, raw_(jsonText)
 {
 }
 
-std::optional<std::string> NlohmannJsonReader::hasField(std::string_view fieldName) const noexcept
+std::optional<std::string> NlohmannJsonReader::hasField(const std::string_view fieldName) const noexcept
 {
   if (!parsed_)
   {
@@ -97,7 +97,7 @@ std::optional<std::string> NlohmannJsonReader::hasField(std::string_view fieldNa
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonReader::isNullField(std::string_view fieldName) const noexcept
+std::optional<std::string> NlohmannJsonReader::isNullField(const std::string_view fieldName) const noexcept
 {
   if (!parsed_)
   {
@@ -137,7 +137,7 @@ std::optional<std::string> NlohmannJsonReader::isNullField(std::string_view fiel
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonReader::getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -152,7 +152,7 @@ std::optional<std::string> NlohmannJsonReader::getInt8Field(std::string_view fie
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> NlohmannJsonReader::getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -167,7 +167,7 @@ std::optional<std::string> NlohmannJsonReader::getInt16Field(std::string_view fi
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> NlohmannJsonReader::getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -182,7 +182,7 @@ std::optional<std::string> NlohmannJsonReader::getInt32Field(std::string_view fi
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> NlohmannJsonReader::getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
   if (!parsed_)
   {
@@ -218,7 +218,7 @@ std::optional<std::string> NlohmannJsonReader::getInt64Field(std::string_view fi
   }
   if (field.is_number_unsigned())
   {
-    auto raw = json_.value(std::string(fieldName), uint64_t{});
+    const auto raw = json_.value(std::string(fieldName), uint64_t{});
     if (raw > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
     {
       return "Field '" + std::string(fieldName) + "' value too large for int64";
@@ -229,7 +229,7 @@ std::optional<std::string> NlohmannJsonReader::getInt64Field(std::string_view fi
   return "Field '" + std::string(fieldName) + "' is not an integer";
 }
 
-std::optional<std::string> NlohmannJsonReader::getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -244,7 +244,7 @@ std::optional<std::string> NlohmannJsonReader::getUInt8Field(std::string_view fi
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> NlohmannJsonReader::getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -259,7 +259,7 @@ std::optional<std::string> NlohmannJsonReader::getUInt16Field(std::string_view f
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> NlohmannJsonReader::getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -274,7 +274,7 @@ std::optional<std::string> NlohmannJsonReader::getUInt32Field(std::string_view f
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> NlohmannJsonReader::getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
   if (!parsed_)
   {
@@ -310,7 +310,7 @@ std::optional<std::string> NlohmannJsonReader::getUInt64Field(std::string_view f
   }
   if (field.is_number_integer())
   {
-    auto raw = json_.value(std::string(fieldName), int64_t{});
+    const auto raw = json_.value(std::string(fieldName), int64_t{});
     if (raw < 0)
     {
       return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
@@ -321,7 +321,7 @@ std::optional<std::string> NlohmannJsonReader::getUInt64Field(std::string_view f
   return "Field '" + std::string(fieldName) + "' is not an unsigned integer";
 }
 
-std::optional<std::string> NlohmannJsonReader::isStringField(std::string_view fieldName) const noexcept
+std::optional<std::string> NlohmannJsonReader::isStringField(const std::string_view fieldName) const noexcept
 {
   if (!parsed_)
   {
@@ -354,7 +354,7 @@ std::optional<std::string> NlohmannJsonReader::isStringField(std::string_view fi
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonReader::getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   if (!parsed_)
   {
@@ -391,7 +391,7 @@ std::optional<std::string> NlohmannJsonReader::getStringField(std::string_view f
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonReader::isBoolField(std::string_view fieldName) const noexcept
+std::optional<std::string> NlohmannJsonReader::isBoolField(const std::string_view fieldName) const noexcept
 {
   if (!parsed_)
   {
@@ -424,7 +424,7 @@ std::optional<std::string> NlohmannJsonReader::isBoolField(std::string_view fiel
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonReader::getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
   if (!parsed_)
   {
@@ -461,7 +461,7 @@ std::optional<std::string> NlohmannJsonReader::getBoolField(std::string_view fie
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonReader::getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
   if (!parsed_)
   {
@@ -512,7 +512,7 @@ std::optional<std::string> NlohmannJsonReader::getF64Field(std::string_view fiel
   return "Field '" + std::string(fieldName) + "' failed to extract numeric value";
 }
 
-std::optional<std::string> NlohmannJsonReader::getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
   std::optional<double> tmp;
   if (auto err = getF64Field(fieldName, tmp))
@@ -532,7 +532,7 @@ std::optional<std::string> NlohmannJsonReader::getF32Field(std::string_view fiel
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonReader::isArrayField(std::string_view fieldName) const noexcept
+std::optional<std::string> NlohmannJsonReader::isArrayField(const std::string_view fieldName) const noexcept
 {
   if (!parsed_)
   {
@@ -565,7 +565,7 @@ std::optional<std::string> NlohmannJsonReader::isArrayField(std::string_view fie
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonReader::isNestedObjectField(std::string_view fieldName) const noexcept
+std::optional<std::string> NlohmannJsonReader::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
   if (!parsed_)
   {
@@ -597,7 +597,7 @@ std::optional<std::string> NlohmannJsonReader::isNestedObjectField(std::string_v
   }
   return std::nullopt;
 }
-std::optional<std::string> NlohmannJsonReader::getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept
+std::optional<std::string> NlohmannJsonReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
   if (!parsed_)
   {
@@ -632,7 +632,7 @@ std::optional<std::string> NlohmannJsonReader::getArrayFieldSize(std::string_vie
   return std::nullopt;
 }
 
-std::unique_ptr<IDataReader> NlohmannJsonReader::getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept
+std::unique_ptr<IDataReader> NlohmannJsonReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
   if (!parsed_)
   {
@@ -654,7 +654,7 @@ std::unique_ptr<IDataReader> NlohmannJsonReader::getArrayFieldElement(std::strin
   {
     return nullptr;
   }
-  auto it = json_.find(std::string(fieldName));
+  const auto it = json_.find(std::string(fieldName));
   if (it == json_.end() || !it->is_array())
   {
     return nullptr;
@@ -664,7 +664,7 @@ std::unique_ptr<IDataReader> NlohmannJsonReader::getArrayFieldElement(std::strin
     return nullptr;
   }
 
-  const nlohmann::json& elem = (*it)[index];
+  const nlohmann::json& elem = (*it)[static_cast<nlohmann::json::size_type>(index)];
 
   // For object or array elements, return a reader over the element itself so
   // object and nested validations see the natural JSON structure. For scalar
@@ -676,12 +676,11 @@ std::unique_ptr<IDataReader> NlohmannJsonReader::getArrayFieldElement(std::strin
     return std::make_unique<NlohmannJsonReader>(elem);
   }
 
-  nlohmann::json wrapper = nlohmann::json::object();
-  wrapper["value"]       = elem;
+  const nlohmann::json wrapper = nlohmann::json::object({{"value", elem}});
   return std::make_unique<NlohmannJsonReader>(wrapper);
 }
 
-std::unique_ptr<IDataReader> NlohmannJsonReader::getNestedObjectField(std::string_view fieldName) const noexcept
+std::unique_ptr<IDataReader> NlohmannJsonReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
   if (!parsed_)
   {
@@ -703,7 +702,7 @@ std::unique_ptr<IDataReader> NlohmannJsonReader::getNestedObjectField(std::strin
   {
     return nullptr;
   }
-  auto it = json_.find(std::string(fieldName));
+  const auto it = json_.find(std::string(fieldName));
   if (it == json_.end() || !it->is_object())
   {
     return nullptr;
@@ -711,7 +710,7 @@ std::unique_ptr<IDataReader> NlohmannJsonReader::getNestedObjectField(std::strin
   return std::make_unique<NlohmannJsonReader>(*it);
 }
 
-std::optional<std::string> NlohmannJsonReader::getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> NlohmannJsonReader::getRawJsonField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   if (!parsed_)
   {

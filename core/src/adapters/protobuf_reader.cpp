@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <variant>
@@ -108,7 +109,7 @@ public:
       value = std::nullopt;
       return std::nullopt;
     }
-    if (auto* str = std::get_if<std::string>(&value_))
+    if (const auto* str = std::get_if<std::string>(&value_))
     {
       value = *str;
       return std::nullopt;
@@ -136,7 +137,7 @@ public:
       value = std::nullopt;
       return std::nullopt;
     }
-    if (auto* b = std::get_if<bool>(&value_))
+    if (const auto* b = std::get_if<bool>(&value_))
     {
       value = *b;
       return std::nullopt;
@@ -151,12 +152,12 @@ public:
       value = std::nullopt;
       return std::nullopt;
     }
-    if (auto* f = std::get_if<float>(&value_))
+    if (const auto* f = std::get_if<float>(&value_))
     {
       value = *f;
       return std::nullopt;
     }
-    if (auto* d = std::get_if<double>(&value_))
+    if (const auto* d = std::get_if<double>(&value_))
     {
       value = static_cast<float>(*d);
       return std::nullopt;
@@ -171,12 +172,12 @@ public:
       value = std::nullopt;
       return std::nullopt;
     }
-    if (auto* d = std::get_if<double>(&value_))
+    if (const auto* d = std::get_if<double>(&value_))
     {
       value = *d;
       return std::nullopt;
     }
-    if (auto* f = std::get_if<float>(&value_))
+    if (const auto* f = std::get_if<float>(&value_))
     {
       value = static_cast<double>(*f);
       return std::nullopt;
@@ -189,12 +190,12 @@ public:
     return "Scalar element has no array fields";
   }
 
-  std::optional<std::string> getArrayFieldSize(std::string_view, size_t&) const noexcept override
+  std::optional<std::string> getArrayFieldSize(std::string_view, std::uint64_t&) const noexcept override
   {
     return "Scalar element has no array fields";
   }
 
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view, size_t) const noexcept override
+  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view, std::uint64_t) const noexcept override
   {
     return nullptr;
   }
@@ -225,22 +226,22 @@ private:
     }
 
     // Try to extract and convert from any integer type in the variant
-    if (auto* v = std::get_if<int32_t>(&value_))
+    if (const auto* v = std::get_if<int32_t>(&value_))
     {
       value = static_cast<T>(*v);
       return std::nullopt;
     }
-    if (auto* v = std::get_if<int64_t>(&value_))
+    if (const auto* v = std::get_if<int64_t>(&value_))
     {
       value = static_cast<T>(*v);
       return std::nullopt;
     }
-    if (auto* v = std::get_if<uint32_t>(&value_))
+    if (const auto* v = std::get_if<uint32_t>(&value_))
     {
       value = static_cast<T>(*v);
       return std::nullopt;
     }
-    if (auto* v = std::get_if<uint64_t>(&value_))
+    if (const auto* v = std::get_if<uint64_t>(&value_))
     {
       value = static_cast<T>(*v);
       return std::nullopt;
@@ -301,7 +302,7 @@ bool fieldIsFloating(const google::protobuf::FieldDescriptor* field)
 }
 
 template<typename T>
-std::optional<std::string> narrowSigned(int64_t raw, std::optional<T>& out)
+std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out)
 {
   if (raw < static_cast<int64_t>(std::numeric_limits<T>::min()) || raw > static_cast<int64_t>(std::numeric_limits<T>::max()))
   {
@@ -312,7 +313,7 @@ std::optional<std::string> narrowSigned(int64_t raw, std::optional<T>& out)
 }
 
 template<typename T>
-std::optional<std::string> narrowUnsigned(uint64_t raw, std::optional<T>& out)
+std::optional<std::string> narrowUnsigned(const uint64_t raw, std::optional<T>& out)
 {
   if (raw > static_cast<uint64_t>(std::numeric_limits<T>::max()))
   {
@@ -330,13 +331,15 @@ std::string_view ProtobufMessageReader::getMimeType() const
 }
 
 ProtobufMessageReader::ProtobufMessageReader(const google::protobuf::Message& message)
-  : message_(message), descriptor_(message.GetDescriptor()), reflection_(message.GetReflection())
+  : message_(message)
+  , descriptor_(message.GetDescriptor())
+  , reflection_(message.GetReflection())
 {
 }
 
-ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(std::string_view fieldPath) const
+ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(const std::string_view fieldPath) const
 {
-  ResolvedField resolved{ &message_, descriptor_, reflection_, nullptr };
+  ResolvedField resolved{&message_, descriptor_, reflection_, nullptr};
   if (!resolved.descriptor || !resolved.reflection)
   {
     return resolved;
@@ -394,7 +397,7 @@ ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(std::st
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::hasField(std::string_view fieldName) const noexcept
+std::optional<std::string> ProtobufMessageReader::hasField(const std::string_view fieldName) const noexcept
 {
   try
   {
@@ -432,7 +435,7 @@ std::optional<std::string> ProtobufMessageReader::hasField(std::string_view fiel
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::isNullField(std::string_view fieldName) const noexcept
+std::optional<std::string> ProtobufMessageReader::isNullField(const std::string_view fieldName) const noexcept
 {
   // Protobuf proto2 does not have explicit null representation.
   // Fields are either present or absent (have default values).
@@ -440,7 +443,7 @@ std::optional<std::string> ProtobufMessageReader::isNullField(std::string_view f
   return "Protobuf does not support explicit null values";
 }
 
-std::optional<std::string> ProtobufMessageReader::getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -455,7 +458,7 @@ std::optional<std::string> ProtobufMessageReader::getInt8Field(std::string_view 
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> ProtobufMessageReader::getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -470,7 +473,7 @@ std::optional<std::string> ProtobufMessageReader::getInt16Field(std::string_view
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> ProtobufMessageReader::getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -485,7 +488,7 @@ std::optional<std::string> ProtobufMessageReader::getInt32Field(std::string_view
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> ProtobufMessageReader::getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
   try
   {
@@ -561,7 +564,7 @@ std::optional<std::string> ProtobufMessageReader::getInt64Field(std::string_view
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
   try
   {
@@ -649,7 +652,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(std::string_vie
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -664,7 +667,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt8Field(std::string_view
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> ProtobufMessageReader::getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -679,7 +682,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt16Field(std::string_vie
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> ProtobufMessageReader::getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -694,7 +697,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt32Field(std::string_vie
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> ProtobufMessageReader::isStringField(std::string_view fieldName) const noexcept
+std::optional<std::string> ProtobufMessageReader::isStringField(const std::string_view fieldName) const noexcept
 {
   try
   {
@@ -715,7 +718,7 @@ std::optional<std::string> ProtobufMessageReader::isStringField(std::string_view
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   try
   {
@@ -758,7 +761,7 @@ std::optional<std::string> ProtobufMessageReader::getStringField(std::string_vie
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::isBoolField(std::string_view fieldName) const noexcept
+std::optional<std::string> ProtobufMessageReader::isBoolField(const std::string_view fieldName) const noexcept
 {
   try
   {
@@ -779,7 +782,7 @@ std::optional<std::string> ProtobufMessageReader::isBoolField(std::string_view f
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
   try
   {
@@ -822,7 +825,7 @@ std::optional<std::string> ProtobufMessageReader::getBoolField(std::string_view 
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
   try
   {
@@ -874,7 +877,7 @@ std::optional<std::string> ProtobufMessageReader::getF64Field(std::string_view f
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
   std::optional<double> tmp;
   if (auto err = getF64Field(fieldName, tmp))
@@ -894,7 +897,7 @@ std::optional<std::string> ProtobufMessageReader::getF32Field(std::string_view f
   return std::nullopt;
 }
 
-std::optional<std::string> ProtobufMessageReader::isArrayField(std::string_view fieldName) const noexcept
+std::optional<std::string> ProtobufMessageReader::isArrayField(const std::string_view fieldName) const noexcept
 {
   try
   {
@@ -922,7 +925,7 @@ std::optional<std::string> ProtobufMessageReader::isArrayField(std::string_view 
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept
+std::optional<std::string> ProtobufMessageReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
   try
   {
@@ -932,7 +935,7 @@ std::optional<std::string> ProtobufMessageReader::getArrayFieldSize(std::string_
     {
       return "Field '" + std::string(fieldName) + "' not found or not an array";
     }
-    size = static_cast<size_t>(resolved.reflection->FieldSize(*resolved.message, field));
+    size = static_cast<std::uint64_t>(resolved.reflection->FieldSize(*resolved.message, field));
     return std::nullopt;
   }
   catch (...)
@@ -941,7 +944,7 @@ std::optional<std::string> ProtobufMessageReader::getArrayFieldSize(std::string_
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::isNestedObjectField(std::string_view fieldName) const noexcept
+std::optional<std::string> ProtobufMessageReader::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
   try
   {
@@ -969,7 +972,7 @@ std::optional<std::string> ProtobufMessageReader::isNestedObjectField(std::strin
   }
 }
 
-std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept
+std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
   try
   {
@@ -979,14 +982,14 @@ std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(std::st
     {
       return nullptr;
     }
-    const int sz = resolved.reflection->FieldSize(*resolved.message, field);
-    if (index >= static_cast<size_t>(sz))
+    const std::int32_t sz = resolved.reflection->FieldSize(*resolved.message, field); // protobuf: int
+    if (index >= static_cast<std::uint64_t>(sz))
     {
       return nullptr;
     }
 
-    using FD      = google::protobuf::FieldDescriptor;
-    const int idx = static_cast<int>(index);
+    using FD               = google::protobuf::FieldDescriptor;
+    const std::int32_t idx = static_cast<std::int32_t>(index); // protobuf: int
 
     switch (field->cpp_type())
     {
@@ -998,47 +1001,47 @@ std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(std::st
       case FD::CPPTYPE_STRING:
       {
         std::string str = resolved.reflection->GetRepeatedString(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{ std::move(str) });
+        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{std::move(str)});
       }
       case FD::CPPTYPE_INT32:
       {
-        int32_t v = resolved.reflection->GetRepeatedInt32(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{ v });
+        const int32_t v = resolved.reflection->GetRepeatedInt32(*resolved.message, field, idx);
+        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
       }
       case FD::CPPTYPE_INT64:
       {
-        int64_t v = resolved.reflection->GetRepeatedInt64(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{ v });
+        const int64_t v = resolved.reflection->GetRepeatedInt64(*resolved.message, field, idx);
+        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
       }
       case FD::CPPTYPE_UINT32:
       {
-        uint32_t v = resolved.reflection->GetRepeatedUInt32(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{ v });
+        const uint32_t v = resolved.reflection->GetRepeatedUInt32(*resolved.message, field, idx);
+        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
       }
       case FD::CPPTYPE_UINT64:
       {
-        uint64_t v = resolved.reflection->GetRepeatedUInt64(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{ v });
+        const uint64_t v = resolved.reflection->GetRepeatedUInt64(*resolved.message, field, idx);
+        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
       }
       case FD::CPPTYPE_FLOAT:
       {
-        float v = resolved.reflection->GetRepeatedFloat(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{ v });
+        const float v = resolved.reflection->GetRepeatedFloat(*resolved.message, field, idx);
+        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
       }
       case FD::CPPTYPE_DOUBLE:
       {
-        double v = resolved.reflection->GetRepeatedDouble(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{ v });
+        const double v = resolved.reflection->GetRepeatedDouble(*resolved.message, field, idx);
+        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
       }
       case FD::CPPTYPE_BOOL:
       {
-        bool v = resolved.reflection->GetRepeatedBool(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{ v });
+        const bool v = resolved.reflection->GetRepeatedBool(*resolved.message, field, idx);
+        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
       }
       case FD::CPPTYPE_ENUM:
       {
-        int32_t v = resolved.reflection->GetRepeatedEnumValue(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{ v });
+        const int32_t v = resolved.reflection->GetRepeatedEnumValue(*resolved.message, field, idx);
+        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
       }
       default:
         return nullptr;
@@ -1050,7 +1053,7 @@ std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(std::st
   }
 }
 
-std::unique_ptr<IDataReader> ProtobufMessageReader::getNestedObjectField(std::string_view fieldName) const noexcept
+std::unique_ptr<IDataReader> ProtobufMessageReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
   try
   {
@@ -1088,7 +1091,7 @@ std::unique_ptr<IDataReader> ProtobufMessageReader::getNestedObjectField(std::st
   }
 }
 
-std::optional<std::string> ProtobufMessageReader::getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> ProtobufMessageReader::getRawJsonField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   return getStringField(fieldName, value);
 }

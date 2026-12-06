@@ -90,7 +90,7 @@ class TestFixtures(unittest.TestCase):
         self.assertEqual(puppy.chain, ["Puppy", "Dog", "Animal"])
         self.assertEqual(puppy.parent, "Dog")
         self.assertEqual(list(puppy.data["properties"]),
-                         ["id", "name", "legs", "nickname", "born_at", "breed", "friends", "age_weeks"])
+                         ["id", "name", "legs", "nickname", "born_at", "home", "breed", "friends", "age_weeks"])
 
     def test_inherited_fields_are_narrowed(self):
         puppy = flatten_model(_MODELS / "Puppy.yaml", self.registry).data["properties"]
@@ -105,7 +105,7 @@ class TestFixtures(unittest.TestCase):
     def test_proto_numbers_per_derivation_level(self):
         puppy = flatten_model(_MODELS / "Puppy.yaml", self.registry).data["properties"]
         numbers = {name: p["protoNumber"] for name, p in puppy.items()}
-        self.assertEqual(numbers, {"id": 1, "name": 2, "legs": 3, "nickname": 4, "born_at": 5,
+        self.assertEqual(numbers, {"id": 1, "name": 2, "legs": 3, "nickname": 4, "born_at": 5, "home": 6,
                                    "breed": 101, "friends": 102, "age_weeks": 201})
 
     def test_flattened_is_a_plain_object_spec(self):
@@ -152,7 +152,7 @@ class TestWithoutOwnFields(unittest.TestCase):
         registry = load_registry(str(_MODELS / "Pet.yaml"))
         pet = flatten_model(_MODELS / "Pet.yaml", registry)
         self.assertEqual(pet.chain, ["Pet", "Animal"])
-        self.assertEqual(list(pet.data["properties"]), ["id", "name", "legs", "nickname", "born_at"])
+        self.assertEqual(list(pet.data["properties"]), ["id", "name", "legs", "nickname", "born_at", "home"])
 
     def test_without_properties_needs_a_registry_to_be_recognised(self):
         spec = {"name": "Pet", "type": "Animal"}

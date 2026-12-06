@@ -266,12 +266,14 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     lines.append(f"    const std::string url = baseUrl_ + {url};")
 
     # ── Auth headers ──────────────────────────────────────────────────────────
+    # Optional HTTP headers are added below; without them the map is never changed.
+    headers_decl = "auto headers" if header_names else "const auto headers"
     if auth_type == "jwt":
-        lines.append("    auto headers = jwtHeaders();")
+        lines.append(f"    {headers_decl} = jwtHeaders();")
     elif auth_type == "api_key":
-        lines.append("    auto headers = apiKeyHeaders();")
+        lines.append(f"    {headers_decl} = apiKeyHeaders();")
     else:
-        lines.append("    auto headers = noAuthHeaders();")
+        lines.append(f"    {headers_decl} = noAuthHeaders();")
 
     # ── Optional HTTP headers ─────────────────────────────────────────────────
     for h in header_names:
@@ -286,14 +288,14 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             mime = "application/json"
         if mime == "application/json":
             lines.append("    boxpp::ensureNlohmannJsonWriterRegistered();")
-            lines.append(f'    auto writeResult = {body_model}Validator::write<nlohmann::json>(req, "{mime}");')
+            lines.append(f'    const auto writeResult = {body_model}Validator::write<nlohmann::json>(req, "{mime}");')
             lines.append("    if (!writeResult.ok() || !writeResult.data.has_value()) {")
             error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
             lines.append(f"        return {error_ret};")
             lines.append("    }")
             lines.append("    const std::string serializedBody = writeResult.data->dump();")
         else:
-            lines.append(f'    auto writeResult = {body_model}Validator::write<std::string>(req, "{mime}");')
+            lines.append(f'    const auto writeResult = {body_model}Validator::write<std::string>(req, "{mime}");')
             lines.append("    if (!writeResult.ok()) {")
             error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
             lines.append(f"        return {error_ret};")
@@ -401,6 +403,7 @@ def _prelude(spec: Dict, service_name: str, model_includes: str, namespace: str)
 
 #include <cctype>
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -540,7 +543,7 @@ inline std::string {service_name}Client::urlEncode(std::string_view text) {{
         if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {{
             out << c;
         }} else {{
-            out << '%' << std::setw(2) << static_cast<int>(c);
+            out << '%' << std::setw(2) << static_cast<std::uint32_t>(c);
         }}
     }}
     return out.str();
@@ -551,7 +554,7 @@ inline std::string {service_name}Client::buildQueryString(const QueryModel& para
                                                         const std::set<std::string>& inPath) {{
     // Serialise to JSON via the same validator used on the server side, then
     // convert the JSON object to a URL query string.
-    auto writeResult = QueryValidator::template write<nlohmann::json>(params, "application/json");
+    const auto writeResult = QueryValidator::template write<nlohmann::json>(params, "application/json");
     if (!writeResult.ok() || !writeResult.data.has_value()) return "";
     const auto& j = *writeResult.data;
     if (j.empty() || !j.is_object()) return "";
@@ -574,7 +577,7 @@ inline std::string {service_name}Client::buildQueryString(const QueryModel& para
 template<typename Model, typename Validator>
 inline boxpp::ClientResult<Model> {service_name}Client::parseJsonResponse(
     const boxpp::HttpClientResponse& resp) {{
-    auto result = Validator::template create<boxpp::NlohmannJsonReader>(resp.body);
+    const auto result = Validator::template create<boxpp::NlohmannJsonReader>(resp.body);
     if (!result.ok()) {{
         return {{ nullptr, result.error.value_or("response parse error"), resp.statusCode }};
     }}

@@ -28,9 +28,9 @@ namespace boxpp
 /// which body field tells its messages apart (empty: it takes one message).
 struct RmqQueueDef
 {
-  std::string                                      connection; ///< resources.rabbitmq name
-  std::string                                      queue;
-  std::string                                      field;    ///< the family's field; empty for a one-message queue
+  std::string connection; ///< resources.rabbitmq name
+  std::string queue;
+  std::string field;                                         ///< the family's field; empty for a one-message queue
   std::vector<std::pair<std::string, std::string>> bindings; ///< (exchange, routing key — wildcards allowed)
 };
 
@@ -38,7 +38,7 @@ struct RmqQueueDef
 struct RmqDiscriminator
 {
   std::optional<std::string> value; ///< "2" / "\"note_stored\""
-  std::string                error;
+  std::string error;
 };
 
 inline RmqDiscriminator rmqDiscriminator(const std::string& body, const std::string& field)
@@ -46,18 +46,18 @@ inline RmqDiscriminator rmqDiscriminator(const std::string& body, const std::str
   const auto json = nlohmann::json::parse(body, nullptr, /*allow_exceptions=*/false);
   if (json.is_discarded() || !json.is_object())
   {
-    return { std::nullopt, "the body is not a JSON object" };
+    return {std::nullopt, "the body is not a JSON object"};
   }
   const auto it = json.find(field);
   if (it == json.end())
   {
-    return { std::nullopt, "'" + field + "' is missing — it tells the queue's messages apart" };
+    return {std::nullopt, "'" + field + "' is missing — it tells the queue's messages apart"};
   }
   if (!it->is_number_integer() && !it->is_string())
   {
-    return { std::nullopt, "'" + field + "' must be an integer or a string" };
+    return {std::nullopt, "'" + field + "' must be an integer or a string"};
   }
-  return { it->dump(), {} };
+  return {it->dump(), {}};
 }
 
 } // namespace boxpp

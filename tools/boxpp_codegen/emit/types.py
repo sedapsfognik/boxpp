@@ -75,8 +75,8 @@ def _validator(t: TypeInfo):
     if root == "string":
         pattern = t.combined_pattern()
         p = _cpp_string_literal(pattern) if pattern else "std::nullopt"
-        mn = f"std::optional<std::size_t>{{{t.min_length}}}" if t.min_length is not None else "std::nullopt"
-        mx = f"std::optional<std::size_t>{{{t.max_length}}}" if t.max_length is not None else "std::nullopt"
+        mn = f"std::optional<std::uint64_t>{{{t.min_length}}}" if t.min_length is not None else "std::nullopt"
+        mx = f"std::optional<std::uint64_t>{{{t.max_length}}}" if t.max_length is not None else "std::nullopt"
         decl = f"boxpp::StringFieldValidator validator{{{name}, {p}, {mn}, {mx}, std::nullopt, false, false}}"
         return "<boxpp/validators/field/string_validator.hpp>", decl
     # bool: no constraints

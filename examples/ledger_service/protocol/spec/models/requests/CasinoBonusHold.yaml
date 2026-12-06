@@ -5,13 +5,11 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
   bonus:
     type: RefId
     description: The casino bonus (its uuid)
-  amount:
-    type: Money
+  funds:
+    type: Funds
   idempotency_key:
     type: IdempotencyKey
   reason:

@@ -5,8 +5,6 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
   aggregator:
     type: RefId
     description: The casino aggregator (its clearing account)
@@ -16,7 +14,7 @@ properties:
     type: RefId
     description: The aggregator's callback id - the idempotency key
   stake:
-    type: Money
+    type: Funds
   partial:
     type: optional<bool>
     description: Take what there is, up to the stake (CasinoWageringBet)

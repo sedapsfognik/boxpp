@@ -5,8 +5,6 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
   aggregator:
     type: RefId
     description: The casino aggregator (its clearing account)
@@ -15,8 +13,8 @@ properties:
   tx:
     type: RefId
     description: The aggregator's callback id - the idempotency key
-  amount:
-    type: MoneyOrZero
+  funds:
+    type: FundsOrZero
   bonus:
     type: optional<string>
     minLength: 1

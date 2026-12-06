@@ -48,22 +48,22 @@ public:
     }
 
     // Check if it's a valid nested object
-    auto typeErr = reader.isNestedObjectField(fieldName_);
+    const auto typeErr = reader.isNestedObjectField(fieldName_);
     if (typeErr.has_value())
     {
       return "Field '" + fieldName_ + "': " + *typeErr;
     }
 
     // Get the nested reader and validate
-    auto nestedReader = reader.getNestedObjectField(fieldName_);
+    const auto nestedReader = reader.getNestedObjectField(fieldName_);
     if (!nestedReader)
     {
       return "Field '" + fieldName_ + "' could not be read as nested object";
     }
 
     // Validate nested object using the inner validator
-    ObjectValidator innerValidator;
-    auto innerError = innerValidator.validate(*nestedReader);
+    const ObjectValidator innerValidator{};
+    const auto innerError = innerValidator.validate(*nestedReader);
     if (innerError.has_value())
     {
       return "Field '" + fieldName_ + "': " + *innerError;

@@ -1,10 +1,10 @@
 #pragma once
 
-#include <boxpp/adapters/data_writer.hpp>
+#include <string>
 
+#include <boxpp/adapters/data_writer.hpp>
 #include <sw/redis++/redis++.h>
 
-#include <string>
 #include <unordered_map>
 
 namespace boxpp

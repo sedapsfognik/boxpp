@@ -6,14 +6,12 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
   direction:
     type: AdjustmentDirection
     description: Credit gives the player the amount, Debit takes it
-  amount:
-    type: Money
-    description: Positive, like every amount (Money is at least 1, so a zero adjustment can't be sent)
+  funds:
+    type: Funds
+    description: Positive, like every amount (Cents is at least 1, so a zero adjustment can't be sent)
   actor:
     type: string
     minLength: 1

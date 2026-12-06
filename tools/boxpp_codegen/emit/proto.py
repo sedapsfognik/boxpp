@@ -57,16 +57,19 @@ _model_index: Dict[str, Path] = {}
 def _field_proto_type(type_name: str) -> Tuple[str, Optional[str]]:
     """(proto type, the model it imports) of a field's (element) type.
 
-    A model is its own message, imported from <Model>.proto next to this one;
-    an integer_enum travels as int32, a string_enum as string; anything else
-    maps through its root primitive.
+    A model is its own message, imported from <Model>.proto: one in the same
+    folder, or a shared one in the models root (spec/models/<Model>.yaml, e.g.
+    Funds used by requests/), which protoc finds through its second
+    --proto_path. An integer_enum travels as int32, a string_enum as string;
+    anything else maps through its root primitive.
     """
     if type_name in _model_index and type_name not in _type_registry:
-        here = Path(_schema_path).resolve().parent
-        if _model_index[type_name].resolve().parent != here:
+        here   = Path(_schema_path).resolve().parent
+        folder = _model_index[type_name].resolve().parent
+        if folder != here and folder.name != "models":
             raise ValueError(f"{_schema_path}: field type {type_name} is a model in another folder "
                              f"({_model_index[type_name]}); protobuf messages can only use models "
-                             f"from their own folder")
+                             f"from their own folder or the models root")
         return type_name, type_name
     enum = find_enum_spec(type_name, _schema_path)
     if enum:

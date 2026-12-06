@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Formats boxpp's hand-written C++ with the repository's .clang-format (clang-format 21).
+#   tools/boxpp-format          format in place
+#   tools/boxpp-format --check  list unformatted files and fail (the pre-push hook)
+# Generated code (generated/, *.pb.*) is never formatted.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+CLANG_FORMAT=${CLANG_FORMAT:-clang-format}
+if ! command -v "$CLANG_FORMAT" >/dev/null; then
+  echo "boxpp-format: clang-format not found (brew install clang-format, or set CLANG_FORMAT)" >&2
+  exit 2
+fi
+major=$("$CLANG_FORMAT" --version | sed -E 's/.*version ([0-9]+).*/\1/')
+if [ "$major" != "21" ]; then
+  echo "boxpp-format: clang-format $major found, the style is clang-format 21's (set CLANG_FORMAT)" >&2
+  exit 2
+fi
+
+files=$(git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' '*.h' | grep -v -E '(^|/)generated/|\.pb\.(cc|h)$|^third_party/' || true)
+# Tracked files deleted in the working tree are skipped.
+files=$(for f in $files; do if [ -f "$f" ]; then echo "$f"; fi; done)
+if [ "${1:-}" = "--check" ]; then
+  bad=0
+  for f in $files; do
+    if ! "$CLANG_FORMAT" --style=file --dry-run --Werror "$f" >/dev/null 2>&1; then
+      echo "not formatted: $f"
+      bad=1
+    fi
+  done
+  if [ "$bad" = 1 ]; then
+    echo "run tools/boxpp-format" >&2
+  fi
+  exit $bad
+fi
+echo "$files" | xargs "$CLANG_FORMAT" --style=file -i

@@ -1,9 +1,9 @@
-#include <boxpp/service/Logger.hpp>
 #include <chrono>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
 
+#include <boxpp/service/Logger.hpp>
 #include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
@@ -16,26 +16,26 @@ Logger::Logger(const std::string& logDirectory, const std::string& logPrefix) : 
   try
   {
     // Generate timestamp for log filename
-    auto now  = std::chrono::system_clock::now();
-    auto time = std::chrono::system_clock::to_time_t(now);
-    auto ms   = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
+    const auto now  = std::chrono::system_clock::now();
+    const auto time = std::chrono::system_clock::to_time_t(now);
+    const auto ms   = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
 
     std::ostringstream timestamp;
     timestamp << std::put_time(std::localtime(&time), "%Y%m%d_%H%M%S");
     timestamp << "_" << std::setfill('0') << std::setw(3) << ms.count();
 
-    std::string logPath = logDirectory + "/" + logPrefix + "_" + timestamp.str() + ".log";
+    const std::string logPath = logDirectory + "/" + logPrefix + "_" + timestamp.str() + ".log";
 
     // Create rotating file sink: 10MB max size, 3 rotating files
-    auto file_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(logPath, 1024 * 1024 * 10, 3);
+    const auto file_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(logPath, 1024 * 1024 * 10, 3);
     file_sink->set_level(spdlog::level::info);
 
     // Create console sink
-    auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+    const auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
     console_sink->set_level(spdlog::level::info);
 
     // Combine both sinks
-    std::vector<spdlog::sink_ptr> sinks{ file_sink, console_sink };
+    const std::vector<spdlog::sink_ptr> sinks{file_sink, console_sink};
     logger_ = std::make_shared<spdlog::logger>(logPrefix, sinks.begin(), sinks.end());
     logger_->set_level(spdlog::level::info);
     logger_->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] %v");

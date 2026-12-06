@@ -15,7 +15,7 @@
   {                                                                                                                                                            \
     auto apiKeyHeader = req.headers().tryGetRaw("X-API-Key");                                                                                                  \
     if (!apiKeyHeader)                                                                                                                                         \
-      apiKeyHeader = req.headers().tryGetRaw("X-Auth-Token");                                                                                                 \
+      apiKeyHeader = req.headers().tryGetRaw("X-Auth-Token");                                                                                                  \
     if (!apiKeyHeader)                                                                                                                                         \
     {                                                                                                                                                          \
       if (boxpp_http_log_401_enabled(self))                                                                                                                    \

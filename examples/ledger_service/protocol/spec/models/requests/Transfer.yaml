@@ -6,9 +6,7 @@ properties:
     type: PlayerId
   to_player:
     type: PlayerId
-  currency:
-    type: Currency
-  amount:
-    type: Money
+  funds:
+    type: Funds
   idempotency_key:
     type: IdempotencyKey

@@ -11,7 +11,9 @@ namespace boxpp
 template<typename T>
 inline DoubleFieldValidator<T>::DoubleFieldValidator(
   const std::string& fieldName, std::optional<T> minValue, std::optional<T> maxValue, bool isOptional, bool isNullable)
-  : FieldValidatorBase(fieldName, isOptional, isNullable), minValue_(minValue), maxValue_(maxValue)
+  : FieldValidatorBase(fieldName, isOptional, isNullable)
+  , minValue_(minValue)
+  , maxValue_(maxValue)
 {
 }
 
@@ -23,7 +25,7 @@ inline std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataR
     const std::string& fieldName = getFieldName();
 
     // First check if field is present
-    if (auto err = adapter.hasField(fieldName))
+    if (const auto err = adapter.hasField(fieldName))
     {
       // Field missing
       if (isOptional())
@@ -34,7 +36,7 @@ inline std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataR
     }
 
     // Check if field is null (must check before getting value)
-    if (auto nullErr = adapter.isNullField(fieldName); !nullErr)
+    if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
     {
       // Field is null
       if (isNullable())
@@ -46,7 +48,7 @@ inline std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataR
 
     // Field is present and not null, get the value
     std::optional<double> value;
-    if (auto err = adapter.getF64Field(fieldName, value))
+    if (const auto err = adapter.getF64Field(fieldName, value))
     {
       return err.value();
     }

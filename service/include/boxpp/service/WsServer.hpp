@@ -1,8 +1,5 @@
 #pragma once
 
-#include <boxpp/service/WsEnvelope.hpp>
-#include <settings/WsSettings.hpp>
-
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -11,6 +8,9 @@
 #include <mutex>
 #include <string>
 #include <thread>
+
+#include <boxpp/service/WsEnvelope.hpp>
+#include <settings/WsSettings.hpp>
 
 namespace boxpp
 {
@@ -69,7 +69,7 @@ public:
   void reply(WsConnectionHdl hdl, const WsMessage& to, const std::string& dataJson);
 
   /// Reply to a message with an error {code, message}.
-  void replyError(WsConnectionHdl hdl, const WsMessage& to, int code, const std::string& message);
+  void replyError(WsConnectionHdl hdl, const WsMessage& to, std::int32_t code, const std::string& message);
 
   /**
    * @brief Returns the remote IP address of a connection (captured at accept time).
@@ -83,11 +83,11 @@ private:
   // replies with an error.
   void dispatch(const WsConnectionHdl& hdl, const std::string& path, const std::string& text);
 
-  WsSettings::CPtr                       settings_;
-  std::mutex                             mutex_;
+  WsSettings::CPtr settings_;
+  std::mutex mutex_;
   std::map<std::string, std::map<uint32_t, MessageCallback>> handlers_; // path → type_id → handler
-  std::atomic<bool>                      running_{false};
-  std::thread                            serverThread_;
+  std::atomic<bool> running_{false};
+  std::thread serverThread_;
 
   struct Impl;
   std::unique_ptr<Impl> impl_;

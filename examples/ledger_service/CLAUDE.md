@@ -40,11 +40,30 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 ## Rules
 
 - **Everything on the wire is a number or an enum** (`protocol/spec/enums`): currencies are ISO 4217
-  numeric codes, reasons and providers the platform's enums, account types and templates the chart's
-  (`AccountType.yaml`, `JournalTemplate.yaml` are generated: `ledger_protocol_enums`). Strings only
-  for ids and free text.
+  numeric codes, reasons and providers the platform's enums. Strings only for ids and free text.
+- **The YAML enums are the definition, the ledger uses the generated ones.** Account types,
+  templates, owner/ref/link kinds, money types, currencies, reasons, posting results and storage
+  faults are `protocol/spec/enums/*.yaml`; the ledger library includes the generated headers and
+  never defines its own enum or numeric constant for them. A new account type or template is a YAML
+  value first, then the chart's description of it (`ledger/src/templates/chart.cpp`).
+- **Nothing in the ledger throws.** Templates that can refuse return `Result<JournalEntrySpec>`,
+  postings a `PostOutcome`, reads a `ReadResult`, the storage a `StorageResult`; sqlpp11's
+  exceptions are caught in `postgres_storage.cpp` and nowhere else. The repository's C++ rules
+  (`../../.claude/rules/cpp-code.md`: fixed-width integers, `const` one-statement initialisation)
+  apply here too.
 - **Money is integer minor units.** Never a float, never a negative transfer amount (the direction
   is from → to).
+- **A money type never goes without its currency, nor an amount without both.** In the spec every
+  amount is a `Funds` (`money_type`, `currency`, `amount` in `Cents`; `FundsOrZero`, `SignedFunds`),
+  and a kind of money without an amount is a `MoneyConfig` (`money_type`, `currency`). No request,
+  event or answer carries a bare `Currency`, `MoneyType` or amount field. A request with several
+  amounts carries each as its own `Funds`; the handler refuses (400) amounts in different units
+  (`ledger_service::sameUnit`). In the ledger a `Unit` is the same pair, both fields mandatory.
+- **One posting, one transaction.** A handler posts one entry; the engine runs it in one database
+  transaction (accounts locked, idempotency and the template's checks under the locks). Anything a
+  posting depends on is checked inside that transaction, never read before it: an entry that acts
+  on other entries (a rollback's targets) declares them in `actsOn`, and the engine refuses, under
+  the locks, a target that was reversed or already acted on.
 - **Postings go through templates** (`ledger/src/templates/`), never ad-hoc `JournalEntrySpec`s in a
   handler, and never SQL against the journal tables: they are append-only, and the reconciler
   reports anything that writes around the engine.

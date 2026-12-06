@@ -7,16 +7,18 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
-  amount:
-    type: Money
+  funds:
+    type: Funds
   provider:
     type: PaymentProvider
     description: Whose clearing account the money comes from or goes to
   transaction:
     type: uuid
   fee_to_house:
-    type: optional<i64>
-    minimum: 0
-    description: Paid only - the part of the amount the house keeps
+    type: optional<Funds>
+    description: Paid only - the part of the funds the house keeps (same money type and currency)
+  bonus_forfeiture:
+    type: optional<Funds>
+    description: >
+      Requested only - winnings of an old casino bonus the player confirmed giving up to withdraw
+      (the quote), forfeited in the same entry (same money type and currency)

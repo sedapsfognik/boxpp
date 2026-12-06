@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -18,7 +19,8 @@ class MysqlConnectionGuard
 {
 public:
   MysqlConnectionGuard(std::shared_ptr<sqlpp::mysql::connection> conn, std::function<void(std::shared_ptr<sqlpp::mysql::connection>)> release_func)
-    : connection_(conn), release_func_(release_func)
+    : connection_(conn)
+    , release_func_(release_func)
   {
   }
 
@@ -88,7 +90,7 @@ private:
   std::string database_;
   uint16_t port_;
   bool debugOn_;
-  size_t poolSize_;
+  std::uint64_t poolSize_;
 
   std::vector<std::shared_ptr<sqlpp::mysql::connection>> pool_;
   std::vector<std::shared_ptr<sqlpp::mysql::connection>> availableConnections_;

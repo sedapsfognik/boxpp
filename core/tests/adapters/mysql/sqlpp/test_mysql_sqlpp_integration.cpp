@@ -11,14 +11,14 @@
 
 #include "adapters/detail/sqlpp_integration_cases.hpp"
 
+#include <memory>
+#include <optional>
+#include <string>
+
 #include <boxpp/adapters/mysql/sqlpp/mysql_sqlpp_result_reader.hpp>
 #include <boxpp/adapters/mysql/sqlpp/mysql_sqlpp_row_reader.hpp>
 #include <boxpp/adapters/mysql/sqlpp/mysql_sqlpp_row_writer.hpp>
 #include <sqlpp11/mysql/mysql.h>
-
-#include <memory>
-#include <optional>
-#include <string>
 
 namespace mysql_it
 {
@@ -60,12 +60,12 @@ struct MysqlDb
 
   static std::unique_ptr<Connection> connect()
   {
-    auto config      = std::make_shared<sqlpp::mysql::connection_config>();
-    config->host     = sqlpp_it::env("BOXPP_TEST_MYSQL_HOST");
-    config->port     = static_cast<unsigned int>(std::stoul(sqlpp_it::env("BOXPP_TEST_MYSQL_PORT", "3306")));
-    config->user     = sqlpp_it::env("BOXPP_TEST_MYSQL_USER", "root");
-    config->password = sqlpp_it::env("BOXPP_TEST_MYSQL_PASSWORD");
-    config->database = sqlpp_it::env("BOXPP_TEST_MYSQL_DATABASE", "boxpp_test");
+    const auto config      = std::make_shared<sqlpp::mysql::connection_config>();
+    config->host           = sqlpp_it::env("BOXPP_TEST_MYSQL_HOST");
+    config->port           = static_cast<unsigned int>(std::stoul(sqlpp_it::env("BOXPP_TEST_MYSQL_PORT", "3306")));
+    config->user           = sqlpp_it::env("BOXPP_TEST_MYSQL_USER", "root");
+    config->password       = sqlpp_it::env("BOXPP_TEST_MYSQL_PASSWORD");
+    config->database       = sqlpp_it::env("BOXPP_TEST_MYSQL_DATABASE", "boxpp_test");
     config->charset        = "utf8mb4";
     config->auto_reconnect = false; // MYSQL_OPT_RECONNECT is deprecated (same as MysqlClient)
     return std::make_unique<Connection>(config);

@@ -4,7 +4,6 @@
 #include <string>
 
 #include <settings/RedisSettings.hpp>
-
 #include <sw/redis++/redis++.h>
 
 namespace boxpp

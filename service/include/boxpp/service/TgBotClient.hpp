@@ -1,8 +1,5 @@
 #pragma once
 
-#include <boxpp/service/TgText.hpp>
-#include <settings/TgBotSettings.hpp>
-
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -12,6 +9,9 @@
 #include <thread>
 #include <vector>
 
+#include <boxpp/service/TgText.hpp>
+#include <settings/TgBotSettings.hpp>
+
 namespace boxpp
 {
 
@@ -20,13 +20,13 @@ namespace boxpp
  */
 struct TgMessage
 {
-  std::int64_t updateId = 0;   ///< Telegram update_id
-  std::int64_t chatId   = 0;   ///< Chat the message was sent in
-  std::int64_t fromId   = 0;   ///< Sender user id
-  std::string  fromUser;       ///< Sender @username (falls back to first_name)
-  std::string  text;           ///< Raw message text
-  std::string  command;        ///< Command without '/' and "@bot", lower case (e.g. "start"); empty if not a command
-  std::string  args;           ///< The text after the command (trimmed); the whole text when not a command
+  std::int64_t updateId = 0; ///< Telegram update_id
+  std::int64_t chatId   = 0; ///< Chat the message was sent in
+  std::int64_t fromId   = 0; ///< Sender user id
+  std::string fromUser;      ///< Sender @username (falls back to first_name)
+  std::string text;          ///< Raw message text
+  std::string command;       ///< Command without '/' and "@bot", lower case (e.g. "start"); empty if not a command
+  std::string args;          ///< The text after the command (trimmed); the whole text when not a command
 };
 
 /**
@@ -106,27 +106,27 @@ private:
   bool isAuthorized(std::int64_t userId) const;
 
   // Low-level Bot API calls; return the raw response body ("" on error).
-  std::string apiGet(const std::string& method, const std::string& query, long timeoutMs);
-  std::string apiPost(const std::string& method, const std::string& jsonBody, long timeoutMs);
+  std::string apiGet(const std::string& method, const std::string& query, std::int64_t timeoutMs);
+  std::string apiPost(const std::string& method, const std::string& jsonBody, std::int64_t timeoutMs);
 
   TgBotSettings::CPtr settings_;
-  std::string         apiBase_;      ///< https://api.telegram.org/bot<token>
-  std::atomic<bool>   running_{ false };
-  std::thread         pollThread_;
-  std::int64_t        offset_ = 0;   ///< next getUpdates offset (ack cursor)
+  std::string apiBase_; ///< https://api.telegram.org/bot<token>
+  std::atomic<bool> running_{false};
+  std::thread pollThread_;
+  std::int64_t offset_ = 0; ///< next getUpdates offset (ack cursor)
 
   void publishMenu();
 
   struct Command
   {
-    std::string     description;
+    std::string description;
     CommandCallback handler;
   };
 
-  mutable std::mutex             mutex_;
+  mutable std::mutex mutex_;
   std::map<std::string, Command> commands_;
-  TextCallback                   textHandler_;
-  std::string                    username_; ///< the bot's @username (getMe), for "/cmd@bot"
+  TextCallback textHandler_;
+  std::string username_; ///< the bot's @username (getMe), for "/cmd@bot"
 };
 
 } // namespace boxpp

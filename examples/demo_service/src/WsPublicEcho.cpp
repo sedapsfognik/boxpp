@@ -1,6 +1,7 @@
+#include "generated/cpp/service/DemoService/endpoints/WsPublicEcho.hpp"
+
 #include "generated/cpp/models/EchoResponse.hpp"
 #include "generated/cpp/models/EchoResponseValidator.hpp"
-#include "generated/cpp/service/DemoService/endpoints/WsPublicEcho.hpp"
 
 using boxpp::WsResult;
 
@@ -11,9 +12,7 @@ using boxpp::WsResult;
 // Echo before this body runs; the EchoResponse goes back with the same
 // type_id and id.
 
-// clang-format off
 BOXPP_WS(DemoService, Echo, body)
-// clang-format on
 {
   return WsResult<EchoResponse>(EchoResponseValidator::create(body->text()).model);
 }

@@ -1,5 +1,6 @@
 #include <chrono>
 #include <csignal>
+#include <cstdint>
 #include <fcntl.h>
 #include <thread>
 #include <unistd.h>
@@ -20,12 +21,14 @@ bool ServiceProcess::start(const std::string& bin, const std::string& config)
 {
   pid_ = fork();
   if (pid_ < 0)
+  {
     return false;
+  }
 
   if (pid_ == 0)
   {
     // Child: redirect stdout/stderr to /dev/null, then exec
-    int devNull = open("/dev/null", O_WRONLY);
+    const std::int32_t devNull = open("/dev/null", O_WRONLY);
     if (devNull >= 0)
     {
       dup2(devNull, STDOUT_FILENO);
@@ -38,11 +41,13 @@ bool ServiceProcess::start(const std::string& bin, const std::string& config)
   return true;
 }
 
-bool ServiceProcess::waitForReady(const std::string& healthUrl, int timeoutSec)
+bool ServiceProcess::waitForReady(const std::string& healthUrl, const std::int32_t timeoutSec)
 {
   CURL* curl = curl_easy_init();
   if (!curl)
+  {
     return false;
+  }
 
   curl_easy_setopt(curl, CURLOPT_URL, healthUrl.c_str());
   curl_easy_setopt(
@@ -58,8 +63,8 @@ bool ServiceProcess::waitForReady(const std::string& healthUrl, int timeoutSec)
 
   while (std::chrono::steady_clock::now() < deadline)
   {
-    long code   = 0;
-    CURLcode rc = curl_easy_perform(curl);
+    long code         = 0; // curl_easy_getinfo(CURLINFO_RESPONSE_CODE) writes a long
+    const CURLcode rc = curl_easy_perform(curl);
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
     if (rc == CURLE_OK && code == 200)
     {
@@ -77,11 +82,13 @@ void ServiceProcess::stop()
   if (pid_ > 0)
   {
     kill(pid_, SIGTERM);
-    int status;
+    std::int32_t status = 0;
     waitpid(pid_, &status, WNOHANG);
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
     if (waitpid(pid_, &status, WNOHANG) == 0)
+    {
       kill(pid_, SIGKILL);
+    }
     pid_ = -1;
   }
 }

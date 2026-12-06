@@ -5,8 +5,6 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
   bonus:
     type: RefId
     description: The casino bonus (its uuid)
@@ -17,11 +15,10 @@ properties:
     type: RefId
     description: The settle's id (the bonus uuid for the main one)
   bonus_balance:
-    type: MoneyOrZero
+    type: FundsOrZero
     description: The casino's bonus balance being settled
   completed:
     type: bool
   cashout_cap:
-    type: optional<i64>
-    minimum: 1
+    type: optional<Funds>
     description: Freespin mode - the cap, frozen now

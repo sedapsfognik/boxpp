@@ -5,19 +5,20 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
   tournament:
     type: RefId
   session:
     type: RefId
     description: The game session (table) the player's tournament chips sit on
   buy_in:
-    type: MoneyOrZero
+    type: FundsOrZero
   fee:
-    type: MoneyOrZero
+    type: FundsOrZero
   idempotency_key:
     type: IdempotencyKey
   reason:
     type: UpdateBalanceReason
     description: "TournamentLogicErrorRestore or MaintenanceRestore"
+  chip_config:
+    type: MoneyConfig
+    description: The tournament chips to burn (TournamentChips and their currency)

@@ -1,9 +1,8 @@
-# Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp). Do not edit by
-# hand: a test fails when this file and the C++ catalog differ. Regenerate with ledger_protocol_enums.
 name: JournalTemplate
 type: integer_enum
 description: >
-  The journal entry templates: the posting rule that produced an entry. The numbers are the chart's template ids.
+  The journal entry templates: the posting rule that produced an entry. This file is the
+  definition: the chart registers each value's allowed flows, and a new template starts here.
 values:
   - DepositApprove: 1
   - DepositHold: 2

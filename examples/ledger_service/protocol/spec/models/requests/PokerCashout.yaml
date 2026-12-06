@@ -1,20 +1,18 @@
 name: PokerCashout
 type: object
 description: >
-  The player leaves the table (all chips, and the table account closes) or takes part of the stack (`amount`; the account closes if that empties it).
+  The player leaves the table (all chips, and the table account closes) or takes part of the stack (`funds`; the account closes if that empties it).
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
-  money_type:
-    type: optional<MoneyType>
-    description: RealMoney when absent (PlayMoney for play-money tables and grants)
   table:
     type: RefId
     description: The table (the game session the chips sit on)
-  amount:
-    type: optional<Money>
+  money_config:
+    type: MoneyConfig
+    description: The table's chips (money type and currency)
+  funds:
+    type: optional<Funds>
     description: Absent - every chip
   idempotency_key:
     type: IdempotencyKey

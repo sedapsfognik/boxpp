@@ -19,7 +19,7 @@ schema snapshot).
 | `include/ledger/templates` | The standard chart (`chart.h`) and template modules: `payments`, `poker`, `casino`, `other` (tournaments, promo, ops). The only code that knows about tables, hands, rounds or providers. |
 | `include/ledger/reconcile` | Incremental invariant checks I1–I11 with checkpoints (I11: the catalog's balance links, e.g. rake points = rake × 10⁶). |
 | `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests; `compat_test.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). |
-| `tools/seed_sql.cpp`, `tools/protocol_enums.cpp` | Print the chart's seed migration and the service's protocol enums. |
+| `tools/seed_sql.cpp` | Prints the chart's seed migration. |
 
 The schema is the service's: `../db/ledger/migrations` (dbmate) and its snapshot `../db/ledger/schema.sql`.
 
@@ -42,27 +42,30 @@ After changing the chart, regenerate the seed (a test fails until you do):
 
 ```sh
 ./ledger_seed_sql > ../db/ledger/migrations/20261205100001_standard_chart.sql
-./ledger_protocol_enums AccountType     > ../protocol/spec/enums/AccountType.yaml
-./ledger_protocol_enums JournalTemplate > ../protocol/spec/enums/JournalTemplate.yaml
-tools/boxpp db snapshot examples/ledger_service
 ```
 
-The service's API numbers account types and templates by the chart's ids, so those two enums are
-generated from it too; `core_test` fails when either file differs from the chart.
+The ids themselves are the service's spec enums (`../protocol/spec/enums`: `AccountType`,
+`JournalTemplate`, `OwnerKind`, `RefKind`, `LinkKind`, `MoneyType`, …). The library includes the
+generated headers (`generated/cpp/enums/*.hpp`, namespace `ledger_api`) and never defines its own: a
+new account type is a YAML value first, then its description in the chart.
 
 Once a migration has run anywhere that matters, it is never edited: a chart change is a new
 migration, and the seed test then compares against the chart as of that migration.
 
 ## How a posting works
 
+Nothing in the library throws (boxpp's error model): a template that can refuse returns
+`Result<JournalEntrySpec>`, a posting a `PostOutcome`, a read a `ReadResult`, the storage a
+`StorageResult` with a `StorageFault`. sqlpp11's exceptions are caught in `postgres_storage.cpp`.
+
 `Ledger::post(spec)`: validate against the catalog → resolve/lazily create every declared
 account → `SELECT … FOR UPDATE` in id order → idempotency check (locking read; same key with a
 different request = `IdempotencyConflict`) → run the template's planner on the locked balances →
 compute postings (`seq`, `balance_after`) → reject forbidden negatives / non-zero closes → insert
 entry, links, transfers, postings → `UPDATE … WHERE seq = expected` → commit. Deadlocks are retried
-by `post`; `postInTransaction` surfaces `RetryableError` to the caller. `post`, `reverse` and
-`closeAccount` never throw on a storage failure: a database that fails, or stays busy through every
-retry, is `PostResult::Unavailable` (nothing posted).
+by `post`; `postInTransaction` answers `RetryTransaction` so the caller retries its whole
+transaction. A database that fails, or stays busy through every retry, is
+`PostingResult::Unavailable` (nothing posted).
 
 Templates that decide amounts under the lock use a **planner**: a function of the locked balances
 that adds transfers (deposit repaying debt, casino real/restricted/bonus split and bonus
@@ -84,8 +87,8 @@ The storage was first written for MySQL (the MySQL C API); this copy runs on Pos
 - Append-only (invariant I6) is one plpgsql trigger function on the journal tables.
 - A failed statement aborts a PostgreSQL transaction, but the engine reads after a duplicate
   idempotency key: the entry insert runs in a savepoint.
-- Deadlocks (`40P01`), serialization failures (`40001`) and lock timeouts become `RetryableError`;
-  a unique violation becomes `DuplicateEntryError`.
+- Deadlocks (`40P01`), serialization failures (`40001`) and lock timeouts become a `Retryable`
+  failure, a unique violation a `Duplicate` one (`StorageFault`).
 - Text compares byte-wise, so refs and idempotency keys that differ in case or trailing spaces are
   different (what `utf8mb4_0900_bin` did in MySQL).
 

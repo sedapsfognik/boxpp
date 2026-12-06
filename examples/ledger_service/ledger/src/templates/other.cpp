@@ -1,8 +1,8 @@
-#include "ledger/templates/chart.h"
 #include "ledger/templates/other.h"
 
+#include "ledger/templates/chart.h"
+
 #include <algorithm>
-#include <stdexcept>
 
 namespace ledger::templates
 {
@@ -11,237 +11,323 @@ using namespace chart;
 
 namespace
 {
+
+using R = Result<JournalEntrySpec>;
+
 AccountKey available(OwnerId p, Unit u)
 {
-  return playerKey(acct::PlayerAvailable, p, u);
+  return playerKey(AccountType::PlayerAvailable, p, u);
 }
 AccountKey pool(Unit u, const std::string& t)
 {
-  return houseKey(acct::TournamentPool, u, t);
+  return houseKey(AccountType::TournamentPool, u, t);
 }
 AccountKey feeIncome(Unit u)
 {
-  return houseKey(acct::HouseFeeIncome, u, "0");
+  return houseKey(AccountType::HouseFeeIncome, u, "0");
 }
 AccountKey issuer(Unit chips, const std::string& t)
 {
-  return houseKey(acct::TournamentChipIssuer, chips, t);
+  return houseKey(AccountType::TournamentChipIssuer, chips, t);
 }
 AccountKey chipsInPlay(OwnerId p, Unit chips, const std::string& session)
 {
-  return playerKey(acct::PlayerInPlay, p, chips, session);
+  return playerKey(AccountType::PlayerInPlay, p, chips, session);
 }
 std::string orDefault(const std::string& key, std::string fallback)
 {
   return key.empty() ? std::move(fallback) : key;
 }
 
-// Burns every chip of `held` (planner), closing it; nothing when it holds none.
-void burnAll(JournalEntrySpec& s, const AccountKey& held, const AccountKey& iss)
+TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount)
 {
-  s.reads.push_back(held);
-  s.reads.push_back(iss);
-  s.plannerInput += "burn:" + held.toString();
-  s.planner = [held, iss](const BalanceView& v)
-  {
-    Plan p;
-    const Amount chips = v.balance(held);
-    if (chips > 0)
-    {
-      p.transfers.push_back(TransferSpec{ held, iss, chips, std::nullopt });
-      p.closeAfter.push_back(held);
-    }
-    return p;
+  return TransferSpec{
+    .from     = from,
+    .to       = to,
+    .amount   = amount,
+    .groupRef = std::nullopt,
   };
 }
 
-// Signed amount between a house account and the player's available money.
-void signedTransfer(JournalEntrySpec& s, const AccountKey& house, const AccountKey& player, Amount signedAmount)
+Link competition(const std::string& t)
+{
+  return Link{
+    .kind = LinkKind::Competition,
+    .ref  = t,
+  };
+}
+
+// The transfers that move something (amount > 0): optional parts of a fixed entry.
+std::vector<TransferSpec> positive(std::initializer_list<TransferSpec> transfers)
+{
+  std::vector<TransferSpec> out;
+  std::copy_if(transfers.begin(),
+               transfers.end(),
+               std::back_inserter(out),
+               [](const TransferSpec& t)
+               {
+                 return t.amount > 0;
+               });
+  return out;
+}
+
+// `body` that burns every chip of `held` (planner), closing it; nothing when it holds none.
+JournalEntrySpec burnAll(JournalEntrySpec body, const AccountKey& held, const AccountKey& iss)
+{
+  body.reads.push_back(held);
+  body.reads.push_back(iss);
+  body.plannerInput += "burn:" + held.toString();
+  body.planner = [held, iss](const BalanceView& v)
+  {
+    const Amount chips = v.balance(held);
+    return chips > 0 ? Plan{ .transfers = { move(held, iss, chips) }, .closeAfter = { held }, } : Plan{};
+  };
+  return body;
+}
+
+// A signed amount between a house account and the player's available money.
+std::optional<TransferSpec> signedTransfer(const AccountKey& house, const AccountKey& player, Amount signedAmount)
 {
   if (signedAmount == 0)
-    throw std::invalid_argument("amount must not be 0");
-  if (signedAmount > 0)
   {
-    s.transfers.push_back(TransferSpec{ house, player, signedAmount, std::nullopt });
+    return std::nullopt;
   }
-  else
-  {
-    s.transfers.push_back(TransferSpec{ player, house, -signedAmount, std::nullopt });
-  }
+  return signedAmount > 0 ? move(house, player, signedAmount) : move(player, house, -signedAmount);
 }
+
+R signedEntry(JournalTemplate id, const Meta& meta, AccountType houseType, OwnerId player, const Funds& signedFunds, std::string key)
+{
+  const auto transfer = signedTransfer(houseKey(houseType, signedFunds.unit), available(player, signedFunds.unit), signedFunds.amount);
+  if (!transfer)
+  {
+    return R::fail("amount must not be 0");
+  }
+  return R::of(spec(id,
+                    meta,
+                    {
+                      .idempotencyKey = std::move(key),
+                      .transfers      = {*transfer},
+                    }));
+}
+
+std::string notOneUnit()
+{
+  return "the amounts must be in one money type and currency";
+}
+
 } // namespace
 
 namespace tournaments
 {
 
-JournalEntrySpec registerPlayer(const Meta& meta, OwnerId player, Unit unit, const std::string& t, Amount buyIn, Amount fee)
+R registerPlayer(const Meta& meta, OwnerId player, const std::string& t, const Funds& buyIn, const Funds& fee)
 {
-  auto s           = makeSpec(tpl::TournamentRegister, meta);
-  s.idempotencyKey = "tournament:" + t + ":register:" + std::to_string(player);
-  s.links.push_back(Link{ link::Competition, t });
-  s.transfers.push_back(TransferSpec{ available(player, unit), pool(unit, t), buyIn, std::nullopt });
-  if (fee > 0)
-    s.transfers.push_back(TransferSpec{ available(player, unit), feeIncome(unit), fee, std::nullopt });
-  return s;
-}
-
-JournalEntrySpec unregisterPlayer(const Meta& meta, OwnerId player, Unit unit, const std::string& t, Amount buyIn, Amount fee)
-{
-  auto s           = makeSpec(tpl::TournamentUnregister, meta);
-  s.idempotencyKey = "tournament:" + t + ":unregister:" + std::to_string(player);
-  s.links.push_back(Link{ link::Competition, t });
-  s.transfers.push_back(TransferSpec{ pool(unit, t), available(player, unit), buyIn, std::nullopt });
-  if (fee > 0)
-    s.transfers.push_back(TransferSpec{ feeIncome(unit), available(player, unit), fee, std::nullopt });
-  return s;
-}
-
-JournalEntrySpec overlay(const Meta& meta, Unit unit, const std::string& t, Amount amount)
-{
-  auto s           = makeSpec(tpl::TournamentOverlay, meta);
-  s.idempotencyKey = "tournament:" + t + ":overlay";
-  s.links.push_back(Link{ link::Competition, t });
-  s.transfers.push_back(TransferSpec{ houseKey(acct::HouseOverlayExpense, unit), pool(unit, t), amount, std::nullopt });
-  return s;
-}
-
-JournalEntrySpec awardPrize(const Meta& meta, OwnerId player, Unit unit, const std::string& t, Amount amount, bool lastPrize)
-{
-  auto s           = makeSpec(tpl::TournamentPrize, meta);
-  s.idempotencyKey = "tournament:" + t + ":prize:" + std::to_string(player);
-  s.links.push_back(Link{ link::Competition, t });
-  s.transfers.push_back(TransferSpec{ pool(unit, t), available(player, unit), amount, std::nullopt });
-  if (lastPrize)
-    s.closeAfter.push_back(pool(unit, t));
-  return s;
-}
-
-JournalEntrySpec buyIn(const Meta& meta, const BuyInArgs& a)
-{
-  auto s           = makeSpec(tpl::TournamentBuyIn, meta);
-  s.idempotencyKey = orDefault(a.idempotencyKey, "tournament:" + a.tournamentId + ":buy_in:" + std::to_string(a.player));
-  s.links.push_back(Link{ link::Competition, a.tournamentId });
-  const AccountKey avail = available(a.player, a.unit);
-  const AccountKey p     = pool(a.unit, a.tournamentId);
-  const AccountKey fee   = feeIncome(a.unit);
-  if (a.chips > 0)
+  if (fee.unit != buyIn.unit)
   {
-    s.transfers.push_back(
-      TransferSpec{ issuer(a.chipUnit, a.tournamentId), chipsInPlay(a.player, a.chipUnit, a.session), a.chips, std::nullopt });
+    return R::fail(notOneUnit());
   }
+  const Unit unit = buyIn.unit;
+  return R::of(
+    spec(JournalTemplate::TournamentRegister,
+         meta,
+         {
+           .idempotencyKey = "tournament:" + t + ":register:" + std::to_string(player),
+           .links          = {competition(t)},
+           .transfers      = positive({move(available(player, unit), pool(unit, t), buyIn.amount), move(available(player, unit), feeIncome(unit), fee.amount)}),
+         }));
+}
+
+R unregisterPlayer(const Meta& meta, OwnerId player, const std::string& t, const Funds& buyIn, const Funds& fee)
+{
+  if (fee.unit != buyIn.unit)
+  {
+    return R::fail(notOneUnit());
+  }
+  const Unit unit = buyIn.unit;
+  return R::of(
+    spec(JournalTemplate::TournamentUnregister,
+         meta,
+         {
+           .idempotencyKey = "tournament:" + t + ":unregister:" + std::to_string(player),
+           .links          = {competition(t)},
+           .transfers      = positive({move(pool(unit, t), available(player, unit), buyIn.amount), move(feeIncome(unit), available(player, unit), fee.amount)}),
+         }));
+}
+
+JournalEntrySpec overlay(const Meta& meta, const std::string& t, const Funds& funds)
+{
+  return spec(JournalTemplate::TournamentOverlay,
+              meta,
+              {
+                .idempotencyKey = "tournament:" + t + ":overlay",
+                .links          = {competition(t)},
+                .transfers      = {move(houseKey(AccountType::HouseOverlayExpense, funds.unit), pool(funds.unit, t), funds.amount)},
+              });
+}
+
+JournalEntrySpec awardPrize(const Meta& meta, OwnerId player, const std::string& t, const Funds& funds, bool lastPrize)
+{
+  return spec(JournalTemplate::TournamentPrize,
+              meta,
+              {
+                .idempotencyKey = "tournament:" + t + ":prize:" + std::to_string(player),
+                .links          = {competition(t)},
+                .transfers      = {move(pool(funds.unit, t), available(player, funds.unit), funds.amount)},
+                .closeAfter     = lastPrize ? std::vector<AccountKey>{pool(funds.unit, t)} : std::vector<AccountKey>{},
+              });
+}
+
+R buyIn(const Meta& meta, const BuyInArgs& a)
+{
+  if (a.fee.unit != a.buyIn.unit)
+  {
+    return R::fail(notOneUnit());
+  }
+  const Unit unit        = a.buyIn.unit;
+  const AccountKey avail = available(a.player, unit);
+  const AccountKey p     = pool(unit, a.tournamentId);
+  const AccountKey fee   = feeIncome(unit);
+  const auto chips       = positive({move(issuer(a.chips.unit, a.tournamentId), chipsInPlay(a.player, a.chips.unit, a.session), a.chips.amount)});
+  const auto key         = orDefault(a.idempotencyKey, "tournament:" + a.tournamentId + ":buy_in:" + std::to_string(a.player));
   if (!a.entryId)
   {
-    if (a.buyIn > 0)
-      s.transfers.push_back(TransferSpec{ avail, p, a.buyIn, std::nullopt });
-    if (a.fee > 0)
-      s.transfers.push_back(TransferSpec{ avail, fee, a.fee, std::nullopt });
-    return s; // moving nothing at all is Invalid (the engine says so)
+    // Moving nothing at all is Invalid (the engine says so).
+    const auto money = positive({move(avail, p, a.buyIn.amount), move(avail, fee, a.fee.amount)});
+    auto transfers   = chips;
+    transfers.insert(transfers.end(), money.begin(), money.end());
+    return R::of(spec(JournalTemplate::TournamentBuyIn,
+                      meta,
+                      {
+                        .idempotencyKey = key,
+                        .links          = {competition(a.tournamentId)},
+                        .transfers      = transfers,
+                      }));
   }
   // From the waitlist entry: it pays the buy-in, then the fee; available covers what it lacks and
   // gets what it holds beyond them. The entry closes.
-  const AccountKey entry = playerKey(acct::PlayerInWaitlist, a.player, a.unit, *a.entryId);
-  s.reads                = { entry, avail, p, fee };
-  s.closeAfter           = { entry };
-  s.plannerInput         = std::to_string(a.buyIn) + ";" + std::to_string(a.fee);
-  s.planner              = [a, entry, avail, p, fee](const BalanceView& v)
-  {
-    if (!v.isOpen(entry))
-      return Plan::rejected("waitlist entry: already closed");
-    Amount held                 = v.balance(entry);
-    const Amount buyInFromEntry = std::min(held, a.buyIn);
-    held -= buyInFromEntry;
-    const Amount feeFromEntry = std::min(held, a.fee);
-    held -= feeFromEntry;
-    Plan plan;
-    plan.transfers.push_back(TransferSpec{ entry, p, buyInFromEntry, std::nullopt });
-    plan.transfers.push_back(TransferSpec{ entry, fee, feeFromEntry, std::nullopt });
-    plan.transfers.push_back(TransferSpec{ entry, avail, held, std::nullopt });
-    plan.transfers.push_back(TransferSpec{ avail, p, a.buyIn - buyInFromEntry, std::nullopt });
-    plan.transfers.push_back(TransferSpec{ avail, fee, a.fee - feeFromEntry, std::nullopt });
-    return plan;
-  };
-  return s;
+  const AccountKey entry   = playerKey(AccountType::PlayerInWaitlist, a.player, unit, *a.entryId);
+  const Amount buyInAmount = a.buyIn.amount;
+  const Amount feeAmount   = a.fee.amount;
+  return R::of(spec(JournalTemplate::TournamentBuyIn,
+                    meta,
+                    {
+                      .idempotencyKey = key,
+                      .links          = {competition(a.tournamentId)},
+                      .transfers      = chips,
+                      .reads          = {entry, avail, p, fee},
+                      .planner =
+                        [buyInAmount, feeAmount, entry, avail, p, fee](const BalanceView& v)
+                      {
+                        if (!v.isOpen(entry))
+                        {
+                          return Plan::rejected("waitlist entry: already closed");
+                        }
+                        const Amount held           = v.balance(entry);
+                        const Amount buyInFromEntry = std::min(held, buyInAmount);
+                        const Amount feeFromEntry   = std::min(held - buyInFromEntry, feeAmount);
+                        return Plan{.transfers = {move(entry, p, buyInFromEntry),
+                                                  move(entry, fee, feeFromEntry),
+                                                  move(entry, avail, held - buyInFromEntry - feeFromEntry),
+                                                  move(avail, p, buyInAmount - buyInFromEntry),
+                                                  move(avail, fee, feeAmount - feeFromEntry)}};
+                      },
+                      .plannerInput = std::to_string(buyInAmount) + ";" + std::to_string(feeAmount),
+                      .closeAfter   = {entry},
+                    }));
 }
 
-JournalEntrySpec
-chips(const Meta& meta, OwnerId player, Unit chipUnit, const std::string& t, const std::string& session, Amount signedChips, std::string key)
+R chips(const Meta& meta, OwnerId player, const std::string& t, const std::string& session, const Funds& chips, std::string key)
 {
+  const Amount signedChips = chips.amount;
   if (signedChips == 0)
-    throw std::invalid_argument("chips must not be 0");
-  auto s           = makeSpec(tpl::TournamentChips, meta);
-  s.idempotencyKey = std::move(key);
-  s.links.push_back(Link{ link::Competition, t });
-  const AccountKey iss  = issuer(chipUnit, t);
-  const AccountKey held = chipsInPlay(player, chipUnit, session);
-  if (signedChips > 0)
-    s.transfers.push_back(TransferSpec{ iss, held, signedChips, std::nullopt });
-  else
-    s.transfers.push_back(TransferSpec{ held, iss, -signedChips, std::nullopt });
-  return s;
+  {
+    return R::fail("chips must not be 0");
+  }
+  const AccountKey iss  = issuer(chips.unit, t);
+  const AccountKey held = chipsInPlay(player, chips.unit, session);
+  return R::of(spec(JournalTemplate::TournamentChips,
+                    meta,
+                    {
+                      .idempotencyKey = std::move(key),
+                      .links          = {competition(t)},
+                      .transfers      = {signedChips > 0 ? move(iss, held, signedChips) : move(held, iss, -signedChips)},
+                    }));
 }
 
 JournalEntrySpec burnChips(const Meta& meta, OwnerId player, Unit chipUnit, const std::string& t, const std::string& session, std::string key)
 {
-  auto s           = makeSpec(tpl::TournamentChips, meta);
-  s.idempotencyKey = std::move(key);
-  s.links.push_back(Link{ link::Competition, t });
-  burnAll(s, chipsInPlay(player, chipUnit, session), issuer(chipUnit, t));
-  return s;
+  return spec(JournalTemplate::TournamentChips,
+              meta,
+              burnAll(
+                {
+                  .idempotencyKey = std::move(key),
+                  .links          = {competition(t)},
+                },
+                chipsInPlay(player, chipUnit, session),
+                issuer(chipUnit, t)));
 }
 
-JournalEntrySpec refund(const Meta& meta, const RefundArgs& a)
+R refund(const Meta& meta, const RefundArgs& a)
 {
-  auto s           = makeSpec(tpl::TournamentUnregister, meta);
-  s.idempotencyKey = orDefault(a.idempotencyKey, "tournament:" + a.tournamentId + ":refund:" + std::to_string(a.player));
-  s.links.push_back(Link{ link::Competition, a.tournamentId });
-  if (a.buyIn > 0)
-    s.transfers.push_back(TransferSpec{ pool(a.unit, a.tournamentId), available(a.player, a.unit), a.buyIn, std::nullopt });
-  if (a.fee > 0)
-    s.transfers.push_back(TransferSpec{ feeIncome(a.unit), available(a.player, a.unit), a.fee, std::nullopt });
-  burnAll(s, chipsInPlay(a.player, a.chipUnit, a.session), issuer(a.chipUnit, a.tournamentId));
-  return s;
+  if (a.fee.unit != a.buyIn.unit)
+  {
+    return R::fail(notOneUnit());
+  }
+  const Unit unit = a.buyIn.unit;
+  return R::of(spec(JournalTemplate::TournamentUnregister,
+                    meta,
+                    burnAll(
+                      {
+                        .idempotencyKey = orDefault(a.idempotencyKey, "tournament:" + a.tournamentId + ":refund:" + std::to_string(a.player)),
+                        .links          = {competition(a.tournamentId)},
+                        .transfers      = positive({move(pool(unit, a.tournamentId), available(a.player, unit), a.buyIn.amount),
+                                                    move(feeIncome(unit), available(a.player, unit), a.fee.amount)}),
+                      },
+                      chipsInPlay(a.player, a.chipUnit, a.session),
+                      issuer(a.chipUnit, a.tournamentId))));
 }
 
 JournalEntrySpec prize(const Meta& meta, const PrizeArgs& a)
 {
-  auto s           = makeSpec(tpl::TournamentPrize, meta);
-  s.idempotencyKey = "tournament:" + a.tournamentId + ":prize:" + a.place;
-  s.links.push_back(Link{ link::Competition, a.tournamentId });
-  const AccountKey p       = pool(a.unit, a.tournamentId);
-  const AccountKey overlay = houseKey(acct::HouseOverlayExpense, a.unit);
-  const AccountKey winner  = available(a.player, a.unit);
-  s.reads                  = { p, overlay, winner };
-  s.plannerInput           = std::to_string(a.player) + ";" + std::to_string(a.amount);
-  s.planner                = [p, overlay, winner, amount = a.amount](const BalanceView& v)
-  {
-    Plan plan; // the overlay first: the pool never goes below zero, not even inside the entry
-    plan.transfers.push_back(TransferSpec{ overlay, p, std::max<Amount>(0, amount - v.balance(p)), std::nullopt });
-    plan.transfers.push_back(TransferSpec{ p, winner, amount, std::nullopt });
-    return plan;
-  };
-  return s;
+  const AccountKey p       = pool(a.funds.unit, a.tournamentId);
+  const AccountKey overlay = houseKey(AccountType::HouseOverlayExpense, a.funds.unit);
+  const AccountKey winner  = available(a.player, a.funds.unit);
+  return spec(JournalTemplate::TournamentPrize,
+              meta,
+              {
+                .idempotencyKey = "tournament:" + a.tournamentId + ":prize:" + a.place,
+                .links          = {competition(a.tournamentId)},
+                .reads          = {p, overlay, winner},
+                // The overlay first: the pool never goes below zero, not even inside the entry.
+                .planner =
+                  [p, overlay, winner, amount = a.funds.amount](const BalanceView& v)
+                {
+                  return Plan{.transfers = {move(overlay, p, std::max<Amount>(0, amount - v.balance(p))), move(p, winner, amount)}};
+                },
+                .plannerInput = std::to_string(a.player) + ";" + std::to_string(a.funds.amount),
+              });
 }
 
 JournalEntrySpec close(const Meta& meta, Unit unit, Unit chipUnit, const std::string& t)
 {
-  auto s           = makeSpec(tpl::TournamentClose, meta);
-  s.idempotencyKey = "tournament:" + t + ":close";
-  s.links.push_back(Link{ link::Competition, t });
   const AccountKey p   = pool(unit, t);
   const AccountKey fee = feeIncome(unit);
   const AccountKey iss = issuer(chipUnit, t);
-  s.reads              = { p, fee, iss };
-  s.closeAfter         = { p, iss };
-  s.plannerInput       = "close";
-  s.planner            = [p, fee](const BalanceView& v)
-  {
-    Plan plan;
-    if (!v.isOpen(p))
-      return plan; // already closed: nothing to do
-    plan.transfers.push_back(TransferSpec{ p, fee, v.balance(p), std::nullopt });
-    return plan;
-  };
-  return s;
+  return spec(JournalTemplate::TournamentClose,
+              meta,
+              {
+                .idempotencyKey = "tournament:" + t + ":close",
+                .links          = {competition(t)},
+                .reads          = {p, fee, iss},
+                // Already closed: nothing to do.
+                .planner =
+                  [p, fee](const BalanceView& v)
+                {
+                  return v.isOpen(p) ? Plan{.transfers = {move(p, fee, v.balance(p))}} : Plan{};
+                },
+                .plannerInput = "close",
+                .closeAfter   = {p, iss},
+              });
 }
 
 } // namespace tournaments
@@ -249,71 +335,76 @@ JournalEntrySpec close(const Meta& meta, Unit unit, Unit chipUnit, const std::st
 namespace promo
 {
 
-JournalEntrySpec credit(const Meta& meta,
-                        OwnerId player,
-                        Unit unit,
-                        const std::string& campaign,
-                        Amount amount,
-                        std::string key,
-                        const std::optional<std::string>& tableId)
+JournalEntrySpec
+credit(const Meta& meta, OwnerId player, const std::string& campaign, const Funds& funds, std::string key, const std::optional<std::string>& tableId)
 {
-  auto s           = makeSpec(tpl::PromoCredit, meta);
-  s.idempotencyKey = std::move(key);
-  s.links.push_back(Link{ link::Campaign, campaign });
-  if (tableId)
-    s.links.push_back(Link{ link::GameSession, *tableId });
-  const AccountKey to = tableId ? playerKey(acct::PlayerInPlay, player, unit, *tableId) : available(player, unit);
-  s.transfers.push_back(TransferSpec{ houseKey(acct::HouseBonusExpense, unit, campaign), to, amount, std::nullopt });
-  return s;
+  const Unit unit = funds.unit;
+  const Link campaignLink{
+    .kind = LinkKind::Campaign,
+    .ref  = campaign,
+  };
+  return spec(JournalTemplate::PromoCredit,
+              meta,
+              {
+                .idempotencyKey = std::move(key),
+                .links          = tableId ? std::vector<Link>{campaignLink,
+                                                              Link{
+                                                                .kind = LinkKind::GameSession,
+                                                                .ref  = *tableId,
+                                                     }}
+                                          : std::vector<Link>{campaignLink},
+                .transfers      = {move(houseKey(AccountType::HouseBonusExpense, unit, campaign),
+                                   tableId ? playerKey(AccountType::PlayerInPlay, player, unit, *tableId) : available(player, unit),
+                                   funds.amount)},
+              });
 }
 
-JournalEntrySpec compensation(const Meta& meta, OwnerId player, Unit unit, Amount amount, std::string key)
+JournalEntrySpec compensation(const Meta& meta, OwnerId player, const Funds& funds, std::string key)
 {
-  auto s           = makeSpec(tpl::Compensation, meta);
-  s.idempotencyKey = std::move(key);
-  s.transfers.push_back(TransferSpec{ houseKey(acct::HouseCompensationExpense, unit), available(player, unit), amount, std::nullopt });
-  return s;
+  return spec(JournalTemplate::Compensation,
+              meta,
+              {
+                .idempotencyKey = std::move(key),
+                .transfers      = {move(houseKey(AccountType::HouseCompensationExpense, funds.unit), available(player, funds.unit), funds.amount)},
+              });
 }
 
-JournalEntrySpec payroll(const Meta& meta, OwnerId player, Unit unit, Amount signedAmount, std::string key)
+R payroll(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string key)
 {
-  auto s           = makeSpec(tpl::Payroll, meta);
-  s.idempotencyKey = std::move(key);
-  signedTransfer(s, houseKey(acct::HousePayrollExpense, unit), available(player, unit), signedAmount);
-  return s;
+  return signedEntry(JournalTemplate::Payroll, meta, AccountType::HousePayrollExpense, player, signedFunds, std::move(key));
 }
 
-JournalEntrySpec p2pTransfer(const Meta& meta, OwnerId sender, OwnerId receiver, Unit unit, Amount amount, std::string key)
+JournalEntrySpec p2pTransfer(const Meta& meta, OwnerId sender, OwnerId receiver, const Funds& funds, std::string key)
 {
-  auto s           = makeSpec(tpl::P2PTransfer, meta);
-  s.idempotencyKey = std::move(key);
-  s.transfers.push_back(TransferSpec{ available(sender, unit), available(receiver, unit), amount, std::nullopt });
-  return s;
+  return spec(JournalTemplate::P2pTransfer,
+              meta,
+              {
+                .idempotencyKey = std::move(key),
+                .transfers      = {move(available(sender, funds.unit), available(receiver, funds.unit), funds.amount)},
+              });
 }
 
-JournalEntrySpec managedFloat(const Meta& meta, OwnerId player, Unit unit, Amount signedAmount, std::string key)
+R managedFloat(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string key)
 {
-  auto s           = makeSpec(tpl::ManagedFloat, meta);
-  s.idempotencyKey = std::move(key);
-  signedTransfer(s, houseKey(acct::HouseManagedFloat, unit), available(player, unit), signedAmount);
-  return s;
+  return signedEntry(JournalTemplate::ManagedFloat, meta, AccountType::HouseManagedFloat, player, signedFunds, std::move(key));
 }
 
 JournalEntrySpec managedFlush(const Meta& meta, OwnerId player, Unit unit, std::string key)
 {
-  auto s                 = makeSpec(tpl::ManagedFloat, meta);
-  s.idempotencyKey       = std::move(key);
   const AccountKey avail = available(player, unit);
-  const AccountKey flt   = houseKey(acct::HouseManagedFloat, unit);
-  s.reads                = { avail, flt };
-  s.plannerInput         = "flush";
-  s.planner              = [avail, flt](const BalanceView& v)
-  {
-    Plan p;
-    p.transfers.push_back(TransferSpec{ avail, flt, v.balance(avail), std::nullopt });
-    return p;
-  };
-  return s;
+  const AccountKey flt   = houseKey(AccountType::HouseManagedFloat, unit);
+  return spec(JournalTemplate::ManagedFloat,
+              meta,
+              {
+                .idempotencyKey = std::move(key),
+                .reads          = {avail, flt},
+                .planner =
+                  [avail, flt](const BalanceView& v)
+                {
+                  return Plan{.transfers = {move(avail, flt, v.balance(avail))}};
+                },
+                .plannerInput = "flush",
+              });
 }
 
 } // namespace promo
@@ -321,27 +412,28 @@ JournalEntrySpec managedFlush(const Meta& meta, OwnerId player, Unit unit, std::
 namespace ops
 {
 
-JournalEntrySpec manualAdjustment(const Meta& meta, OwnerId player, Unit unit, Amount signedAmount, std::string key)
+R manualAdjustment(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string key)
 {
-  auto s           = makeSpec(tpl::ManualAdjustment, meta);
-  s.idempotencyKey = std::move(key);
-  signedTransfer(s, houseKey(acct::ManualAdjustment, unit), available(player, unit), signedAmount);
-  return s;
+  return signedEntry(JournalTemplate::ManualAdjustment, meta, AccountType::ManualAdjustment, player, signedFunds, std::move(key));
 }
 
-JournalEntrySpec openingBalance(const Meta& meta, const AccountKey& account, Amount amount)
+R openingBalance(const Meta& meta, const AccountKey& account, const Funds& funds)
 {
-  auto s           = makeSpec(tpl::OpeningBalance, meta);
-  s.idempotencyKey = "opening:" + account.toString();
-  s.transfers.push_back(TransferSpec{ houseKey(acct::MigrationOpening, account.unit), account, amount, std::nullopt });
-  return s;
+  return openingBalance(meta, account, funds, "opening:" + account.toString());
 }
 
-JournalEntrySpec openingBalance(const Meta& meta, const AccountKey& account, Amount amount, std::string key)
+R openingBalance(const Meta& meta, const AccountKey& account, const Funds& funds, std::string key)
 {
-  auto s           = openingBalance(meta, account, amount);
-  s.idempotencyKey = std::move(key);
-  return s;
+  if (funds.unit != account.unit)
+  {
+    return R::fail("the opening balance must be in the account's money type and currency");
+  }
+  return R::of(spec(JournalTemplate::OpeningBalance,
+                    meta,
+                    {
+                      .idempotencyKey = std::move(key),
+                      .transfers      = {move(houseKey(AccountType::MigrationOpening, account.unit), account, funds.amount)},
+                    }));
 }
 
 } // namespace ops
@@ -349,15 +441,19 @@ JournalEntrySpec openingBalance(const Meta& meta, const AccountKey& account, Amo
 namespace fx
 {
 
-JournalEntrySpec convert(const Meta& meta, const ConvertArgs& a)
+R convert(const Meta& meta, const ConvertArgs& a)
 {
-  if (a.from == a.to)
-    throw std::invalid_argument("a conversion needs two different units");
-  auto s           = makeSpec(tpl::FxConversion, meta);
-  s.idempotencyKey = a.idempotencyKey;
-  s.transfers.push_back(TransferSpec{ available(a.player, a.from), houseKey(acct::FxPosition, a.from), a.fromAmount, std::nullopt });
-  s.transfers.push_back(TransferSpec{ houseKey(acct::FxPosition, a.to), available(a.player, a.to), a.toAmount, std::nullopt });
-  return s;
+  if (a.from.unit == a.to.unit)
+  {
+    return R::fail("a conversion needs two different units");
+  }
+  return R::of(spec(JournalTemplate::FxConversion,
+                    meta,
+                    {
+                      .idempotencyKey = a.idempotencyKey,
+                      .transfers      = {move(available(a.player, a.from.unit), houseKey(AccountType::FxPosition, a.from.unit), a.from.amount),
+                                         move(houseKey(AccountType::FxPosition, a.to.unit), available(a.player, a.to.unit), a.to.amount)},
+                    }));
 }
 
 } // namespace fx

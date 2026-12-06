@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 
 #include <boxpp/adapters/pistache/pistache_header_reader.hpp>
 
@@ -15,7 +16,7 @@ PistacheHeaderReader::PistacheHeaderReader(const std::map<std::string, std::stri
 {
 }
 
-std::string PistacheHeaderReader::normalizeHeaderName(std::string_view name) const noexcept
+std::string PistacheHeaderReader::normalizeHeaderName(const std::string_view name) const noexcept
 {
   std::string result(name);
   std::transform(result.begin(),
@@ -28,9 +29,9 @@ std::string PistacheHeaderReader::normalizeHeaderName(std::string_view name) con
   return result;
 }
 
-std::optional<std::string> PistacheHeaderReader::hasField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheHeaderReader::hasField(const std::string_view fieldName) const noexcept
 {
-  auto normalized = normalizeHeaderName(fieldName);
+  const auto normalized = normalizeHeaderName(fieldName);
   for (const auto& [key, value] : headers_)
   {
     if (normalizeHeaderName(key) == normalized)
@@ -41,21 +42,21 @@ std::optional<std::string> PistacheHeaderReader::hasField(std::string_view field
   return "Header not found";
 }
 
-std::optional<std::string> PistacheHeaderReader::isNullField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheHeaderReader::isNullField(const std::string_view fieldName) const noexcept
 {
   return "Pistache headers cannot be null";
 }
 
-std::optional<std::string> PistacheHeaderReader::getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
 {
-  auto normalized = normalizeHeaderName(fieldName);
+  const auto normalized = normalizeHeaderName(fieldName);
   for (const auto& [key, val] : headers_)
   {
     if (normalizeHeaderName(key) == normalized)
     {
       try
       {
-        value = std::stoi(val);
+        value = static_cast<std::int32_t>(std::stoi(val));
         return std::nullopt;
       }
       catch (...)
@@ -69,12 +70,14 @@ std::optional<std::string> PistacheHeaderReader::getInt32Field(std::string_view 
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
 {
   std::optional<int32_t> tmp;
   auto err = getInt32Field(fieldName, tmp);
   if (err)
+  {
     return err;
+  }
   if (!tmp.has_value())
   {
     value = std::nullopt;
@@ -84,12 +87,14 @@ std::optional<std::string> PistacheHeaderReader::getInt8Field(std::string_view f
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
 {
   std::optional<int32_t> tmp;
   auto err = getInt32Field(fieldName, tmp);
   if (err)
+  {
     return err;
+  }
   if (!tmp.has_value())
   {
     value = std::nullopt;
@@ -99,16 +104,16 @@ std::optional<std::string> PistacheHeaderReader::getInt16Field(std::string_view 
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
-  auto normalized = normalizeHeaderName(fieldName);
+  const auto normalized = normalizeHeaderName(fieldName);
   for (const auto& [key, val] : headers_)
   {
     if (normalizeHeaderName(key) == normalized)
     {
       try
       {
-        value = std::stoll(val);
+        value = static_cast<std::int64_t>(std::stoll(val));
         return std::nullopt;
       }
       catch (...)
@@ -122,12 +127,14 @@ std::optional<std::string> PistacheHeaderReader::getInt64Field(std::string_view 
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
 {
   std::optional<uint32_t> tmp;
   auto err = getUInt32Field(fieldName, tmp);
   if (err)
+  {
     return err;
+  }
   if (!tmp.has_value())
   {
     value = std::nullopt;
@@ -137,12 +144,14 @@ std::optional<std::string> PistacheHeaderReader::getUInt8Field(std::string_view 
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
 {
   std::optional<uint32_t> tmp;
   auto err = getUInt32Field(fieldName, tmp);
   if (err)
+  {
     return err;
+  }
   if (!tmp.has_value())
   {
     value = std::nullopt;
@@ -152,16 +161,16 @@ std::optional<std::string> PistacheHeaderReader::getUInt16Field(std::string_view
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
 {
-  auto normalized = normalizeHeaderName(fieldName);
+  const auto normalized = normalizeHeaderName(fieldName);
   for (const auto& [key, val] : headers_)
   {
     if (normalizeHeaderName(key) == normalized)
     {
       try
       {
-        value = std::stoul(val);
+        value = static_cast<std::uint32_t>(std::stoul(val));
         return std::nullopt;
       }
       catch (...)
@@ -175,16 +184,16 @@ std::optional<std::string> PistacheHeaderReader::getUInt32Field(std::string_view
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
-  auto normalized = normalizeHeaderName(fieldName);
+  const auto normalized = normalizeHeaderName(fieldName);
   for (const auto& [key, val] : headers_)
   {
     if (normalizeHeaderName(key) == normalized)
     {
       try
       {
-        value = std::stoull(val);
+        value = static_cast<std::uint64_t>(std::stoull(val));
         return std::nullopt;
       }
       catch (...)
@@ -198,14 +207,14 @@ std::optional<std::string> PistacheHeaderReader::getUInt64Field(std::string_view
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::isStringField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheHeaderReader::isStringField(const std::string_view fieldName) const noexcept
 {
   return hasField(fieldName);
 }
 
-std::optional<std::string> PistacheHeaderReader::getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
-  auto normalized = normalizeHeaderName(fieldName);
+  const auto normalized = normalizeHeaderName(fieldName);
   for (const auto& [key, val] : headers_)
   {
     if (normalizeHeaderName(key) == normalized)
@@ -219,9 +228,9 @@ std::optional<std::string> PistacheHeaderReader::getStringField(std::string_view
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::isBoolField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheHeaderReader::isBoolField(const std::string_view fieldName) const noexcept
 {
-  auto normalized = normalizeHeaderName(fieldName);
+  const auto normalized = normalizeHeaderName(fieldName);
   for (const auto& [key, value] : headers_)
   {
     if (normalizeHeaderName(key) == normalized)
@@ -244,12 +253,14 @@ std::optional<std::string> PistacheHeaderReader::isBoolField(std::string_view fi
   return "Header '" + std::string(fieldName) + "' not found";
 }
 
-std::optional<std::string> PistacheHeaderReader::getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
   std::optional<std::string> str;
   auto err = getStringField(fieldName, str);
   if (err)
+  {
     return err;
+  }
   if (!str.has_value())
   {
     value = std::nullopt;
@@ -278,9 +289,9 @@ std::optional<std::string> PistacheHeaderReader::getBoolField(std::string_view f
   return "Invalid boolean value";
 }
 
-std::optional<std::string> PistacheHeaderReader::getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
-  auto normalized = normalizeHeaderName(fieldName);
+  const auto normalized = normalizeHeaderName(fieldName);
   for (const auto& [key, val] : headers_)
   {
     if (normalizeHeaderName(key) == normalized)
@@ -301,9 +312,9 @@ std::optional<std::string> PistacheHeaderReader::getF32Field(std::string_view fi
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
-  auto normalized = normalizeHeaderName(fieldName);
+  const auto normalized = normalizeHeaderName(fieldName);
   for (const auto& [key, val] : headers_)
   {
     if (normalizeHeaderName(key) == normalized)
@@ -324,32 +335,32 @@ std::optional<std::string> PistacheHeaderReader::getF64Field(std::string_view fi
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::isArrayField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheHeaderReader::isArrayField(const std::string_view fieldName) const noexcept
 {
   return "Headers do not support arrays";
 }
 
-std::optional<std::string> PistacheHeaderReader::getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept
+std::optional<std::string> PistacheHeaderReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
   return "Headers do not support arrays";
 }
 
-std::unique_ptr<IDataReader> PistacheHeaderReader::getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept
+std::unique_ptr<IDataReader> PistacheHeaderReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
   return nullptr;
 }
 
-std::optional<std::string> PistacheHeaderReader::isNestedObjectField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheHeaderReader::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
   return "Headers do not support nested objects";
 }
 
-std::unique_ptr<IDataReader> PistacheHeaderReader::getNestedObjectField(std::string_view fieldName) const noexcept
+std::unique_ptr<IDataReader> PistacheHeaderReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
   return nullptr;
 }
 
-std::optional<std::string> PistacheHeaderReader::getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> PistacheHeaderReader::getRawJsonField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   return getStringField(fieldName, value);
 }

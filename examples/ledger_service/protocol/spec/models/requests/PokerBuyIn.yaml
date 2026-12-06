@@ -5,16 +5,11 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
-  money_type:
-    type: optional<MoneyType>
-    description: RealMoney when absent (PlayMoney for play-money tables and grants)
   table:
     type: RefId
     description: The table (the game session the chips sit on)
-  amount:
-    type: Money
+  funds:
+    type: Funds
   idempotency_key:
     type: IdempotencyKey
   reason:

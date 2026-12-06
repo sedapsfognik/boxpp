@@ -5,7 +5,7 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
+  money_config:
+    type: MoneyConfig
   deposit:
     type: uuid

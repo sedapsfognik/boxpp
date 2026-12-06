@@ -29,7 +29,7 @@ static RapidJsonReaderRegistrar rapidJsonReaderRegistrar;
 #endif
 
 template<typename T>
-std::optional<std::string> narrowSigned(int64_t raw, std::optional<T>& out)
+std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out)
 {
   if (raw < static_cast<int64_t>(std::numeric_limits<T>::min()) || raw > static_cast<int64_t>(std::numeric_limits<T>::max()))
   {
@@ -40,7 +40,7 @@ std::optional<std::string> narrowSigned(int64_t raw, std::optional<T>& out)
 }
 
 template<typename T>
-std::optional<std::string> narrowUnsigned(uint64_t raw, std::optional<T>& out)
+std::optional<std::string> narrowUnsigned(const uint64_t raw, std::optional<T>& out)
 {
   if (raw > static_cast<uint64_t>(std::numeric_limits<T>::max()))
   {
@@ -57,12 +57,12 @@ std::string_view RapidJsonReader::getMimeType() const
   return "application/json";
 }
 
-RapidJsonReader::RapidJsonReader(const rapidjson::Value& value) : parsed_{ true }, parseOk_{ true }, parseError_{}, raw_{}
+RapidJsonReader::RapidJsonReader(const rapidjson::Value& value) : parsed_{true}, parseOk_{true}, parseError_{}, raw_{}
 {
   doc_.CopyFrom(value, doc_.GetAllocator());
 }
 
-RapidJsonReader::RapidJsonReader(const std::string& jsonText) : parsed_{ false }, parseOk_{ true }, parseError_{}, raw_(jsonText)
+RapidJsonReader::RapidJsonReader(const std::string& jsonText) : parsed_{false}, parseOk_{true}, parseError_{}, raw_(jsonText)
 {
 }
 
@@ -89,7 +89,7 @@ const rapidjson::Value& RapidJsonReader::getDoc() const
   return doc_;
 }
 
-std::optional<std::string> RapidJsonReader::hasField(std::string_view fieldName) const noexcept
+std::optional<std::string> RapidJsonReader::hasField(const std::string_view fieldName) const noexcept
 {
   const auto& d = getDoc();
 
@@ -111,7 +111,7 @@ std::optional<std::string> RapidJsonReader::hasField(std::string_view fieldName)
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonReader::isNullField(std::string_view fieldName) const noexcept
+std::optional<std::string> RapidJsonReader::isNullField(const std::string_view fieldName) const noexcept
 {
   if (auto err = hasField(fieldName))
   {
@@ -127,7 +127,7 @@ std::optional<std::string> RapidJsonReader::isNullField(std::string_view fieldNa
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonReader::getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -142,7 +142,7 @@ std::optional<std::string> RapidJsonReader::getInt8Field(std::string_view fieldN
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> RapidJsonReader::getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -157,7 +157,7 @@ std::optional<std::string> RapidJsonReader::getInt16Field(std::string_view field
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> RapidJsonReader::getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -172,7 +172,7 @@ std::optional<std::string> RapidJsonReader::getInt32Field(std::string_view field
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> RapidJsonReader::getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
   const auto& d = getDoc();
   if (!parseOk_)
@@ -200,7 +200,7 @@ std::optional<std::string> RapidJsonReader::getInt64Field(std::string_view field
 
   if (field.IsUint64())
   {
-    auto raw = field.GetUint64();
+    const auto raw = field.GetUint64();
     if (raw > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
     {
       return "Field '" + std::string(fieldName) + "' value too large for int64";
@@ -224,7 +224,7 @@ std::optional<std::string> RapidJsonReader::getInt64Field(std::string_view field
   return "Field '" + std::string(fieldName) + "' is not an integer";
 }
 
-std::optional<std::string> RapidJsonReader::getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -239,7 +239,7 @@ std::optional<std::string> RapidJsonReader::getUInt8Field(std::string_view field
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> RapidJsonReader::getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -254,7 +254,7 @@ std::optional<std::string> RapidJsonReader::getUInt16Field(std::string_view fiel
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> RapidJsonReader::getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -269,7 +269,7 @@ std::optional<std::string> RapidJsonReader::getUInt32Field(std::string_view fiel
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> RapidJsonReader::getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
   const auto& d = getDoc();
   if (!parseOk_)
@@ -297,7 +297,7 @@ std::optional<std::string> RapidJsonReader::getUInt64Field(std::string_view fiel
 
   if (field.IsInt64())
   {
-    auto raw = field.GetInt64();
+    const auto raw = field.GetInt64();
     if (raw < 0)
     {
       return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
@@ -314,7 +314,7 @@ std::optional<std::string> RapidJsonReader::getUInt64Field(std::string_view fiel
 
   if (field.IsInt())
   {
-    auto raw = field.GetInt();
+    const auto raw = field.GetInt();
     if (raw < 0)
     {
       return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
@@ -326,7 +326,7 @@ std::optional<std::string> RapidJsonReader::getUInt64Field(std::string_view fiel
   return "Field '" + std::string(fieldName) + "' is not an unsigned integer";
 }
 
-std::optional<std::string> RapidJsonReader::isStringField(std::string_view fieldName) const noexcept
+std::optional<std::string> RapidJsonReader::isStringField(const std::string_view fieldName) const noexcept
 {
   if (auto err = hasField(fieldName))
   {
@@ -342,7 +342,7 @@ std::optional<std::string> RapidJsonReader::isStringField(std::string_view field
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonReader::getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   const auto& d = getDoc();
   if (!parseOk_)
@@ -370,7 +370,7 @@ std::optional<std::string> RapidJsonReader::getStringField(std::string_view fiel
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonReader::isBoolField(std::string_view fieldName) const noexcept
+std::optional<std::string> RapidJsonReader::isBoolField(const std::string_view fieldName) const noexcept
 {
   if (auto err = hasField(fieldName))
   {
@@ -386,7 +386,7 @@ std::optional<std::string> RapidJsonReader::isBoolField(std::string_view fieldNa
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonReader::getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
   const auto& d = getDoc();
   if (!parseOk_)
@@ -414,7 +414,7 @@ std::optional<std::string> RapidJsonReader::getBoolField(std::string_view fieldN
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonReader::getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
   const auto& d = getDoc();
   if (!parseOk_)
@@ -442,7 +442,7 @@ std::optional<std::string> RapidJsonReader::getF32Field(std::string_view fieldNa
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonReader::getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
   const auto& d = getDoc();
   if (!parseOk_)
@@ -470,7 +470,7 @@ std::optional<std::string> RapidJsonReader::getF64Field(std::string_view fieldNa
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonReader::isArrayField(std::string_view fieldName) const noexcept
+std::optional<std::string> RapidJsonReader::isArrayField(const std::string_view fieldName) const noexcept
 {
   if (auto err = hasField(fieldName))
   {
@@ -486,7 +486,7 @@ std::optional<std::string> RapidJsonReader::isArrayField(std::string_view fieldN
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonReader::getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept
+std::optional<std::string> RapidJsonReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
   if (auto err = isArrayField(fieldName))
   {
@@ -498,9 +498,9 @@ std::optional<std::string> RapidJsonReader::getArrayFieldSize(std::string_view f
   return std::nullopt;
 }
 
-std::unique_ptr<IDataReader> RapidJsonReader::getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept
+std::unique_ptr<IDataReader> RapidJsonReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
-  if (auto err = isArrayField(fieldName))
+  if (const auto err = isArrayField(fieldName))
   {
     return nullptr;
   }
@@ -514,7 +514,7 @@ std::unique_ptr<IDataReader> RapidJsonReader::getArrayFieldElement(std::string_v
   return std::make_unique<RapidJsonReader>(field[static_cast<rapidjson::SizeType>(index)]);
 }
 
-std::optional<std::string> RapidJsonReader::isNestedObjectField(std::string_view fieldName) const noexcept
+std::optional<std::string> RapidJsonReader::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
   if (auto err = hasField(fieldName))
   {
@@ -530,9 +530,9 @@ std::optional<std::string> RapidJsonReader::isNestedObjectField(std::string_view
   return std::nullopt;
 }
 
-std::unique_ptr<IDataReader> RapidJsonReader::getNestedObjectField(std::string_view fieldName) const noexcept
+std::unique_ptr<IDataReader> RapidJsonReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
-  if (auto err = isNestedObjectField(fieldName))
+  if (const auto err = isNestedObjectField(fieldName))
   {
     return nullptr;
   }
@@ -541,7 +541,7 @@ std::unique_ptr<IDataReader> RapidJsonReader::getNestedObjectField(std::string_v
   return std::make_unique<RapidJsonReader>(field);
 }
 
-std::optional<std::string> RapidJsonReader::getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> RapidJsonReader::getRawJsonField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   const auto& d = getDoc();
   if (!parseOk_)

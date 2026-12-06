@@ -14,66 +14,142 @@
 #include "ledger/templates/poker.h"
 
 #include <atomic>
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <string>
 
+#include <gtest/gtest.h>
+
 #ifdef LEDGER_WITH_POSTGRES
 #include "ledger/storage/postgres_storage.h"
-
-#include <sqlpp11/postgresql/postgresql.h>
 
 #include <algorithm>
 #include <filesystem>
 #include <mutex>
+#include <unistd.h>
 #include <vector>
 
-#include <unistd.h>
+#include <sqlpp11/postgresql/postgresql.h>
 #endif
 
 namespace ledger::test
 {
 
-inline const Unit kEur{ 1, 978 };
-inline const Unit kUsd{ 1, 840 };
-inline const Unit kPlay{ 2, 0 };
+inline const Unit kEur{
+  .moneyType = MoneyType::RealMoney,
+  .currency  = Currency::EUR,
+};
+inline const Unit kUsd{
+  .moneyType = MoneyType::RealMoney,
+  .currency  = Currency::USD,
+};
+inline const Unit kPlay{
+  .moneyType = MoneyType::PlayMoney,
+  .currency  = Currency::PlayMoneyChip,
+};
 
-inline templates::Meta meta(ReasonCode reason = 1)
+inline templates::Meta meta(UpdateBalanceReason reason = UpdateBalanceReason::Initial)
 {
-  templates::Meta m;
-  m.service = "test";
-  m.reason  = reason;
-  return m;
+  return templates::Meta{
+    .service = "test",
+    .reason  = reason,
+  };
 }
 
-inline templates::Meta staff(ReasonCode reason = 2)
+inline templates::Meta staff(UpdateBalanceReason reason = UpdateBalanceReason::ManualBalanceEdit)
 {
-  templates::Meta m = meta(reason);
-  m.actor           = "admin:7";
-  m.comment         = "support ticket 42";
-  return m;
+  return templates::Meta{
+    .service = "test",
+    .reason  = reason,
+    .actor   = "admin:7",
+    .comment = "support ticket 42",
+  };
 }
+
+// A read's value; a failed read fails the test.
+template<class T>
+T read(const ReadResult<T>& r)
+{
+  EXPECT_TRUE(r.ok()) << (r.failure ? r.failure->message : "");
+  return r.value;
+}
+
+// The ledger's reads, checked: what the tests compare.
+struct Reads
+{
+  const Ledger& ledger;
+  Amount balance(const AccountKey& key) const
+  {
+    return read(ledger.balanceOf(key));
+  }
+  std::optional<AccountBalance> account(const AccountKey& key) const
+  {
+    return read(ledger.account(key));
+  }
+  std::optional<JournalEntryRecord> entry(JournalEntryId id) const
+  {
+    return read(ledger.entry(id));
+  }
+  std::vector<JournalEntryRecord> entriesByLink(const Link& link) const
+  {
+    return read(ledger.entriesByLink(link));
+  }
+  std::vector<AccountBalance> balancesOf(OwnerKind kind, OwnerId owner, std::optional<Unit> unit = std::nullopt) const
+  {
+    return read(ledger.balancesOf(kind, owner, unit));
+  }
+  std::optional<JournalEntryId> latestEntryOf(OwnerId owner, AccountType type, JournalTemplate templ) const
+  {
+    return read(ledger.latestEntryOf(owner, type, templ));
+  }
+};
 
 struct MemoryLedger
 {
   std::shared_ptr<Catalog> catalog       = chart::standardCatalog();
   std::shared_ptr<MemoryStorage> storage = std::make_shared<MemoryStorage>();
-  Ledger ledger{ catalog, storage };
+  Ledger ledger{catalog, storage};
 
   Amount available(OwnerId p, Unit u = kEur) const
   {
-    return ledger.balanceOf(chart::playerKey(chart::acct::PlayerAvailable, p, u));
+    return balance(chart::playerKey(AccountType::PlayerAvailable, p, u));
+  }
+  Amount balance(const AccountKey& key) const
+  {
+    return Reads{ledger}.balance(key);
+  }
+  std::optional<AccountBalance> account(const AccountKey& key) const
+  {
+    return Reads{ledger}.account(key);
+  }
+  std::optional<JournalEntryRecord> entry(JournalEntryId id) const
+  {
+    return Reads{ledger}.entry(id);
+  }
+  std::vector<JournalEntryRecord> entriesByLink(const Link& link) const
+  {
+    return Reads{ledger}.entriesByLink(link);
+  }
+  std::vector<AccountBalance> balancesOf(OwnerKind kind, OwnerId owner, std::optional<Unit> unit = std::nullopt) const
+  {
+    return Reads{ledger}.balancesOf(kind, owner, unit);
+  }
+  std::optional<JournalEntryId> latestEntryOf(OwnerId owner, AccountType type, JournalTemplate templ) const
+  {
+    return Reads{ledger}.latestEntryOf(owner, type, templ);
   }
   // Credits a player through the opening-balance template.
   void fund(OwnerId p, Amount amount, Unit u = kEur)
   {
-    JournalEntrySpec s = templates::makeSpec(chart::tpl::OpeningBalance, meta());
-    s.idempotencyKey   = "fund:" + std::to_string(p) + ":" + std::to_string(++fundSeq_);
-    s.transfers.push_back(
-      TransferSpec{ chart::houseKey(chart::acct::MigrationOpening, u), chart::playerKey(chart::acct::PlayerAvailable, p, u), amount, std::nullopt });
-    auto out = ledger.post(s);
-    if (out.result != PostResult::Posted)
-      throw std::runtime_error("fund failed: " + out.message);
+    const auto out = ledger.post(templates::ops::openingBalance(meta(),
+                                                                chart::playerKey(AccountType::PlayerAvailable, p, u),
+                                                                Funds{
+                                                                  .unit   = chart::playerKey(AccountType::PlayerAvailable, p, u).unit,
+                                                                  .amount = amount,
+                                                                },
+                                                                "fund:" + std::to_string(p) + ":" + std::to_string(++fundSeq_)));
+    EXPECT_EQ(out.result, PostingResult::Posted) << "fund failed: " << out.message;
   }
   ReconcileReport reconcile()
   {
@@ -82,14 +158,16 @@ struct MemoryLedger
   }
 
 private:
-  int fundSeq_ = 0;
+  std::uint64_t fundSeq_ = 0;
 };
 
 inline std::string describe(const ReconcileReport& r)
 {
   std::string s;
   for (const auto& v : r.violations)
+  {
     s += v.invariant + " #" + std::to_string(v.subject) + ": " + v.message + "\n";
+  }
   return s;
 }
 
@@ -144,16 +222,26 @@ public:
       }
     }
     if (!c)
+    {
       c = std::make_unique<sqlpp::postgresql::connection>(config_);
+    }
     auto* raw = c.release();
     auto self = shared_from_this();
-    return pg::Lease{ raw, std::shared_ptr<void>(raw, [self](void* p) { self->release(static_cast<sqlpp::postgresql::connection*>(p)); }) };
+    return pg::Lease{raw,
+                     std::shared_ptr<void>(raw,
+                                           [self](void* p)
+                                           {
+                                             self->release(static_cast<sqlpp::postgresql::connection*>(p));
+                                           })};
   }
 
   pg::ConnectionSource source()
   {
     auto self = shared_from_this();
-    return [self] { return self->acquire(); };
+    return [self]
+    {
+      return self->acquire();
+    };
   }
 
 private:
@@ -173,30 +261,35 @@ private:
 class PostgresTestDb
 {
 public:
+  // Connecting is sqlpp11's and throws when the server isn't there (the caller decides whether that
+  // skips or fails); a statement that fails is kept in failure().
   PostgresTestDb()
+    : name_("ledger_test_" + std::to_string(::getpid()) + "_" + std::to_string(counter_++))
+    , admin_(std::make_unique<sqlpp::postgresql::connection>(postgresConfig(env("LEDGER_TEST_POSTGRES_ADMIN_DATABASE", "postgres"))))
   {
-    static std::atomic<int> counter{ 0 };
-    name_  = "ledger_test_" + std::to_string(::getpid()) + "_" + std::to_string(counter++);
-    admin_ = std::make_unique<sqlpp::postgresql::connection>(postgresConfig(env("LEDGER_TEST_POSTGRES_ADMIN_DATABASE", "postgres")));
-    pg::execute(*admin_, "DROP DATABASE IF EXISTS " + name_ + " WITH (FORCE)");
-    pg::execute(*admin_, "CREATE DATABASE " + name_);
-    auto c = connect();
+    keep(pg::execute(*admin_, "DROP DATABASE IF EXISTS " + name_ + " WITH (FORCE)"));
+    keep(pg::execute(*admin_, "CREATE DATABASE " + name_));
+    const auto c = connect();
     std::vector<std::string> files;
     for (const auto& f : std::filesystem::directory_iterator(LEDGER_MIGRATIONS_DIR))
+    {
       files.push_back(f.path().string());
+    }
     std::sort(files.begin(), files.end());
     for (const auto& f : files)
-      pg::applyMigrationFile(*c, f);
+    {
+      keep(pg::applyMigrationFile(*c, f));
+    }
+  }
+  const StorageStatus& failure() const
+  {
+    return failure_;
   }
   ~PostgresTestDb()
   {
-    try
+    if (std::getenv("LEDGER_TEST_KEEP_DB") == nullptr)
     {
-      if (std::getenv("LEDGER_TEST_KEEP_DB") == nullptr)
-        pg::execute(*admin_, "DROP DATABASE IF EXISTS " + name_ + " WITH (FORCE)");
-    }
-    catch (...)
-    {
+      pg::execute(*admin_, "DROP DATABASE IF EXISTS " + name_ + " WITH (FORCE)");
     }
   }
 
@@ -215,8 +308,18 @@ public:
   }
 
 private:
+  void keep(const StorageStatus& status)
+  {
+    if (status && !failure_)
+    {
+      failure_ = status;
+    }
+  }
+
+  static inline std::atomic<std::uint32_t> counter_{0};
   std::string name_;
   std::unique_ptr<sqlpp::postgresql::connection> admin_;
+  StorageStatus failure_;
 };
 #endif
 

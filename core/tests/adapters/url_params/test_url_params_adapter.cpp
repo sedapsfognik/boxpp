@@ -3,6 +3,11 @@
 #include "models/UserProfile.pb.h"
 #include "nlohmann/json.hpp"
 
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <string>
+
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/adapters/pistache/url_params_reader.hpp>
 #include <boxpp/adapters/protobuf/protobuf_reader.hpp>
@@ -10,8 +15,9 @@
 
 using namespace boxpp;
 
-TEST(UrlParamsReaderTest, ParsesSimpleQueryString) {
-  UrlParamsReader reader("x=1&y=2");
+TEST(UrlParamsReaderTest, ParsesSimpleQueryString)
+{
+  const UrlParamsReader reader("x=1&y=2");
 
   std::optional<int32_t> x, y;
   EXPECT_FALSE(reader.getInt32Field("x", x));
@@ -22,8 +28,9 @@ TEST(UrlParamsReaderTest, ParsesSimpleQueryString) {
   ASSERT_EQ(y.value(), 2);
 }
 
-TEST(UrlParamsReaderTest, ParsesQueryStringWithQuestionMark) {
-  UrlParamsReader reader("?name=test&age=25");
+TEST(UrlParamsReaderTest, ParsesQueryStringWithQuestionMark)
+{
+  const UrlParamsReader reader("?name=test&age=25");
 
   std::optional<std::string> name;
   std::optional<int32_t> age;
@@ -35,8 +42,9 @@ TEST(UrlParamsReaderTest, ParsesQueryStringWithQuestionMark) {
   ASSERT_EQ(age.value(), 25);
 }
 
-TEST(UrlParamsReaderTest, HandlesUrlEncoding) {
-  UrlParamsReader reader("name=John+Doe&message=Hello%20World");
+TEST(UrlParamsReaderTest, HandlesUrlEncoding)
+{
+  const UrlParamsReader reader("name=John+Doe&message=Hello%20World");
 
   std::optional<std::string> name, message;
   EXPECT_FALSE(reader.getStringField("name", name));
@@ -47,8 +55,9 @@ TEST(UrlParamsReaderTest, HandlesUrlEncoding) {
   ASSERT_EQ(message.value(), "Hello World");
 }
 
-TEST(UrlParamsReaderTest, ParsesBooleanValues) {
-  UrlParamsReader reader("flag1=true&flag2=false&flag3=1&flag4=0");
+TEST(UrlParamsReaderTest, ParsesBooleanValues)
+{
+  const UrlParamsReader reader("flag1=true&flag2=false&flag3=1&flag4=0");
 
   std::optional<bool> flag1, flag2, flag3, flag4;
   EXPECT_FALSE(reader.getBoolField("flag1", flag1));
@@ -65,8 +74,9 @@ TEST(UrlParamsReaderTest, ParsesBooleanValues) {
   ASSERT_FALSE(flag4.value());
 }
 
-TEST(UrlParamsReaderTest, ParsesFloatingPointValues) {
-  UrlParamsReader reader("price=19.99&rate=0.05");
+TEST(UrlParamsReaderTest, ParsesFloatingPointValues)
+{
+  const UrlParamsReader reader("price=19.99&rate=0.05");
 
   std::optional<double> price, rate;
   EXPECT_FALSE(reader.getF64Field("price", price));
@@ -77,8 +87,9 @@ TEST(UrlParamsReaderTest, ParsesFloatingPointValues) {
   ASSERT_DOUBLE_EQ(rate.value(), 0.05);
 }
 
-TEST(UrlParamsReaderTest, HandlesUnsignedIntegers) {
-  UrlParamsReader reader("count=100&id=42");
+TEST(UrlParamsReaderTest, HandlesUnsignedIntegers)
+{
+  const UrlParamsReader reader("count=100&id=42");
 
   std::optional<uint32_t> count, id;
   EXPECT_FALSE(reader.getUInt32Field("count", count));
@@ -89,8 +100,9 @@ TEST(UrlParamsReaderTest, HandlesUnsignedIntegers) {
   ASSERT_EQ(id.value(), 42u);
 }
 
-TEST(UrlParamsReaderTest, ReturnsNulloptForMissingFields) {
-  UrlParamsReader reader("x=1");
+TEST(UrlParamsReaderTest, ReturnsNulloptForMissingFields)
+{
+  const UrlParamsReader reader("x=1");
 
   std::optional<int32_t> y;
   EXPECT_FALSE(reader.getInt32Field("y", y));
@@ -98,55 +110,63 @@ TEST(UrlParamsReaderTest, ReturnsNulloptForMissingFields) {
   EXPECT_TRUE(reader.hasField("y"));
 }
 
-TEST(UrlParamsReaderTest, HandlesEmptyQueryString) {
-  UrlParamsReader reader("");
+TEST(UrlParamsReaderTest, HandlesEmptyQueryString)
+{
+  const UrlParamsReader reader("");
   EXPECT_TRUE(reader.hasField("anything"));
 }
 
-TEST(UrlParamsReaderTest, IsStringFieldReturnsTrue) {
-  UrlParamsReader reader("name=test");
+TEST(UrlParamsReaderTest, IsStringFieldReturnsTrue)
+{
+  const UrlParamsReader reader("name=test");
   EXPECT_FALSE(reader.isStringField("name"));
 }
 
-TEST(UrlParamsReaderTest, IsBoolFieldDetectsBooleans) {
-  UrlParamsReader reader("flag=true&notflag=hello");
+TEST(UrlParamsReaderTest, IsBoolFieldDetectsBooleans)
+{
+  const UrlParamsReader reader("flag=true&notflag=hello");
   EXPECT_FALSE(reader.isBoolField("flag"));
   EXPECT_TRUE(reader.isBoolField("notflag"));
 }
 
-TEST(UrlParamsReaderTest, HandlesInvalidInteger) {
-  UrlParamsReader reader("x=notanumber");
+TEST(UrlParamsReaderTest, HandlesInvalidInteger)
+{
+  const UrlParamsReader reader("x=notanumber");
 
   std::optional<int32_t> x;
   EXPECT_TRUE(reader.getInt32Field("x", x)); // Type error returns error
 }
 
-TEST(UrlParamsReaderTest, HandlesInvalidDouble) {
-  UrlParamsReader reader("price=notanumber");
+TEST(UrlParamsReaderTest, HandlesInvalidDouble)
+{
+  const UrlParamsReader reader("price=notanumber");
 
   std::optional<double> price;
   EXPECT_TRUE(reader.getF64Field("price", price)); // Type error returns error
 }
 
-TEST(UrlParamsReaderTest, ArrayMethodsReturnFalse) {
-  UrlParamsReader reader("x=1");
+TEST(UrlParamsReaderTest, ArrayMethodsReturnFalse)
+{
+  const UrlParamsReader reader("x=1");
 
   EXPECT_TRUE(reader.isArrayField("x"));
-  size_t size;
+  std::uint64_t size = 0;
   ASSERT_TRUE(reader.getArrayFieldSize("x", size));
   ASSERT_EQ(reader.getArrayFieldElement("x", 0), nullptr);
 }
 
-TEST(UrlParamsReaderTest, NestedObjectMethodsReturnFalse) {
-  UrlParamsReader reader("x=1");
+TEST(UrlParamsReaderTest, NestedObjectMethodsReturnFalse)
+{
+  const UrlParamsReader reader("x=1");
 
   EXPECT_TRUE(reader.isNestedObjectField("x"));
   ASSERT_EQ(reader.getNestedObjectField("x"), nullptr);
 }
 
-TEST(UrlParamsReaderTest, ConstructFromMap) {
-  std::map<std::string, std::string> params = {{"x", "1"}, {"name", "test"}};
-  UrlParamsReader reader(params);
+TEST(UrlParamsReaderTest, ConstructFromMap)
+{
+  const std::map<std::string, std::string> params = {{"x", "1"}, {"name", "test"}};
+  const UrlParamsReader reader(params);
 
   std::optional<int32_t> x;
   std::optional<std::string> name;
@@ -159,18 +179,14 @@ TEST(UrlParamsReaderTest, ConstructFromMap) {
 }
 
 // Cross-adapter test: validate the same Address model with all adapters
-TEST(CrossAdapterTest, AddressModelValidatesWithAllAdapters) {
+TEST(CrossAdapterTest, AddressModelValidatesWithAllAdapters)
+{
   // Test with JSON (using static API)
   {
-    nlohmann::json addressJson;
-    addressJson["street"] = "123 Main St";
-    addressJson["city"] = "Springfield";
-    addressJson["zipcode"] = "12345";
+    const nlohmann::json addressJson{{"street", "123 Main St"}, {"city", "Springfield"}, {"zipcode", "12345"}};
 
-    auto [model, error] =
-        AddressValidator::create<boxpp::NlohmannJsonReader>(addressJson.dump());
-    EXPECT_TRUE(model != nullptr)
-        << "JSON adapter validation failed: " << error.value_or("");
+    const auto [model, error] = AddressValidator::create<boxpp::NlohmannJsonReader>(addressJson.dump());
+    EXPECT_TRUE(model != nullptr) << "JSON adapter validation failed: " << error.value_or("");
     EXPECT_FALSE(error.has_value());
   }
 
@@ -181,32 +197,28 @@ TEST(CrossAdapterTest, AddressModelValidatesWithAllAdapters) {
     addressProto.set_city("Springfield");
 
     boxpp::ProtobufMessageReader reader(addressProto);
-    auto [model, error] = AddressValidator::create(reader);
-    EXPECT_TRUE(model != nullptr)
-        << "Protobuf adapter validation failed: " << error.value_or("");
+    const auto [model, error] = AddressValidator::create(reader);
+    EXPECT_TRUE(model != nullptr) << "Protobuf adapter validation failed: " << error.value_or("");
     EXPECT_FALSE(error.has_value());
   }
 
   // Test with URL params (using static API)
   {
-    std::string urlParams = "street=123+Main+St&city=Springfield&zipcode=12345";
-    auto [model, error] =
-        AddressValidator::create<boxpp::UrlParamsReader>(urlParams);
-    EXPECT_TRUE(model != nullptr)
-        << "URL params adapter validation failed: " << error.value_or("");
+    const std::string urlParams = "street=123+Main+St&city=Springfield&zipcode=12345";
+    const auto [model, error]   = AddressValidator::create<boxpp::UrlParamsReader>(urlParams);
+    EXPECT_TRUE(model != nullptr) << "URL params adapter validation failed: " << error.value_or("");
     EXPECT_FALSE(error.has_value());
   }
 }
 
 // Test validation failures across all adapters
-TEST(CrossAdapterTest, AddressModelFailsValidationWithMissingRequiredFields) {
+TEST(CrossAdapterTest, AddressModelFailsValidationWithMissingRequiredFields)
+{
   // Test with JSON - missing required 'city'
   {
-    nlohmann::json addressJson;
-    addressJson["street"] = "123 Main St";
+    const nlohmann::json addressJson{{"street", "123 Main St"}};
 
-    auto [model, error] =
-        AddressValidator::create<boxpp::NlohmannJsonReader>(addressJson.dump());
+    const auto [model, error] = AddressValidator::create<boxpp::NlohmannJsonReader>(addressJson.dump());
     EXPECT_TRUE(model == nullptr) << "JSON adapter should fail without 'city'";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[city]"), std::string::npos);
@@ -219,38 +231,31 @@ TEST(CrossAdapterTest, AddressModelFailsValidationWithMissingRequiredFields) {
     // city not set
 
     boxpp::ProtobufMessageReader reader(addressProto);
-    auto [model, error] = AddressValidator::create(reader);
-    EXPECT_TRUE(model == nullptr)
-        << "Protobuf adapter should fail without 'city'";
+    const auto [model, error] = AddressValidator::create(reader);
+    EXPECT_TRUE(model == nullptr) << "Protobuf adapter should fail without 'city'";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[city]"), std::string::npos);
   }
 
   // Test with URL params - missing required 'city'
   {
-    std::string urlParams = "street=123+Main+St";
-    auto [model, error] =
-        AddressValidator::create<boxpp::UrlParamsReader>(urlParams);
-    EXPECT_TRUE(model == nullptr)
-        << "URL params adapter should fail without 'city'";
+    const std::string urlParams = "street=123+Main+St";
+    const auto [model, error]   = AddressValidator::create<boxpp::UrlParamsReader>(urlParams);
+    EXPECT_TRUE(model == nullptr) << "URL params adapter should fail without 'city'";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[city]"), std::string::npos);
   }
 }
 
 // Test validation failures for invalid zipcode
-TEST(CrossAdapterTest, AddressModelFailsValidationWithInvalidZipcode) {
+TEST(CrossAdapterTest, AddressModelFailsValidationWithInvalidZipcode)
+{
   // Test with JSON - invalid zipcode format
   {
-    nlohmann::json addressJson;
-    addressJson["street"] = "123 Main St";
-    addressJson["city"] = "Springfield";
-    addressJson["zipcode"] = "invalid";
+    const nlohmann::json addressJson{{"street", "123 Main St"}, {"city", "Springfield"}, {"zipcode", "invalid"}};
 
-    auto [model, error] =
-        AddressValidator::create<boxpp::NlohmannJsonReader>(addressJson.dump());
-    EXPECT_TRUE(model == nullptr)
-        << "JSON adapter should fail with invalid zipcode";
+    const auto [model, error] = AddressValidator::create<boxpp::NlohmannJsonReader>(addressJson.dump());
+    EXPECT_TRUE(model == nullptr) << "JSON adapter should fail with invalid zipcode";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[zipcode]"), std::string::npos);
   }
@@ -263,38 +268,32 @@ TEST(CrossAdapterTest, AddressModelFailsValidationWithInvalidZipcode) {
     addressProto.set_zipcode("invalid");
 
     boxpp::ProtobufMessageReader reader(addressProto);
-    auto [model, error] = AddressValidator::create(reader);
-    EXPECT_TRUE(model == nullptr)
-        << "Protobuf adapter should fail with invalid zipcode";
+    const auto [model, error] = AddressValidator::create(reader);
+    EXPECT_TRUE(model == nullptr) << "Protobuf adapter should fail with invalid zipcode";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[zipcode]"), std::string::npos);
   }
 
   // Test with URL params - invalid zipcode format
   {
-    std::string urlParams =
-        "street=123+Main+St&city=Springfield&zipcode=invalid";
-    auto [model, error] =
-        AddressValidator::create<boxpp::UrlParamsReader>(urlParams);
-    EXPECT_TRUE(model == nullptr)
-        << "URL params adapter should fail with invalid zipcode";
+    const std::string urlParams = "street=123+Main+St&city=Springfield&zipcode=invalid";
+    const auto [model, error]   = AddressValidator::create<boxpp::UrlParamsReader>(urlParams);
+    EXPECT_TRUE(model == nullptr) << "URL params adapter should fail with invalid zipcode";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[zipcode]"), std::string::npos);
   }
 }
 
 // Test street validation across all adapters
-TEST(CrossAdapterTest, AddressModelFailsValidationWithTooShortStreet) {
+TEST(CrossAdapterTest, AddressModelFailsValidationWithTooShortStreet)
+{
   // Test with JSON - street too short
   {
-    nlohmann::json addressJson;
-    addressJson["street"] = "AB"; // Less than 3 characters
-    addressJson["city"] = "Springfield";
+    const nlohmann::json addressJson{{"street", "AB"}, // Less than 3 characters
+                                     {"city", "Springfield"}};
 
-    auto [model, error] =
-        AddressValidator::create<boxpp::NlohmannJsonReader>(addressJson.dump());
-    EXPECT_TRUE(model == nullptr)
-        << "JSON adapter should fail with street < 3 chars";
+    const auto [model, error] = AddressValidator::create<boxpp::NlohmannJsonReader>(addressJson.dump());
+    EXPECT_TRUE(model == nullptr) << "JSON adapter should fail with street < 3 chars";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[street]"), std::string::npos);
   }
@@ -306,29 +305,27 @@ TEST(CrossAdapterTest, AddressModelFailsValidationWithTooShortStreet) {
     addressProto.set_city("Springfield");
 
     boxpp::ProtobufMessageReader reader(addressProto);
-    auto [model, error] = AddressValidator::create(reader);
-    EXPECT_TRUE(model == nullptr)
-        << "Protobuf adapter should fail with street < 3 chars";
+    const auto [model, error] = AddressValidator::create(reader);
+    EXPECT_TRUE(model == nullptr) << "Protobuf adapter should fail with street < 3 chars";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[street]"), std::string::npos);
   }
 
   // Test with URL params - street too short
   {
-    std::string urlParams = "street=AB&city=Springfield";
-    auto [model, error] =
-        AddressValidator::create<boxpp::UrlParamsReader>(urlParams);
-    EXPECT_TRUE(model == nullptr)
-        << "URL params adapter should fail with street < 3 chars";
+    const std::string urlParams = "street=AB&city=Springfield";
+    const auto [model, error]   = AddressValidator::create<boxpp::UrlParamsReader>(urlParams);
+    EXPECT_TRUE(model == nullptr) << "URL params adapter should fail with street < 3 chars";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[street]"), std::string::npos);
   }
 }
 
-TEST(UrlParamsReaderTest, ParsesPathParameters) {
+TEST(UrlParamsReaderTest, ParsesPathParameters)
+{
   // Path pattern: /balance/{playerId}
   // Actual path:  /balance/123
-  UrlParamsReader reader("/balance/{playerId}", "/balance/123", "");
+  const UrlParamsReader reader("/balance/{playerId}", "/balance/123", "");
 
   std::optional<int64_t> playerId;
   EXPECT_FALSE(reader.getInt64Field("playerId", playerId));
@@ -336,12 +333,12 @@ TEST(UrlParamsReaderTest, ParsesPathParameters) {
   ASSERT_EQ(playerId.value(), 123);
 }
 
-TEST(UrlParamsReaderTest, ParsesPathParametersWithQueryString) {
+TEST(UrlParamsReaderTest, ParsesPathParametersWithQueryString)
+{
   // Path pattern: /users/{userId}/orders/{orderId}
   // Actual path:  /users/42/orders/999
   // Query string: status=active&limit=10
-  UrlParamsReader reader("/users/{userId}/orders/{orderId}",
-                         "/users/42/orders/999", "status=active&limit=10");
+  const UrlParamsReader reader("/users/{userId}/orders/{orderId}", "/users/42/orders/999", "status=active&limit=10");
 
   std::optional<int64_t> userId, orderId, limit;
   std::optional<std::string> status;
@@ -363,9 +360,10 @@ TEST(UrlParamsReaderTest, ParsesPathParametersWithQueryString) {
   ASSERT_EQ(limit.value(), 10);
 }
 
-TEST(UrlParamsReaderTest, ParsesPathParametersWithUrlEncodedValues) {
+TEST(UrlParamsReaderTest, ParsesPathParametersWithUrlEncodedValues)
+{
   // Path with URL-encoded value
-  UrlParamsReader reader("/search/{query}", "/search/hello%20world", "");
+  const UrlParamsReader reader("/search/{query}", "/search/hello%20world", "");
 
   std::optional<std::string> query;
   EXPECT_FALSE(reader.getStringField("query", query));

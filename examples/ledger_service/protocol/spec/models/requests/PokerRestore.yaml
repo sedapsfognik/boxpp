@@ -5,11 +5,8 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
-  money_type:
-    type: optional<MoneyType>
-    description: RealMoney when absent (PlayMoney for play-money tables and grants)
+  money_config:
+    type: MoneyConfig
   kind:
     type: HangingMoney
   ref:

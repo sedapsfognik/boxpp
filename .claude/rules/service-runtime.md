@@ -66,7 +66,7 @@ threads in its destructor, so a half-done `start()` needs no cleanup.
 
 ## Handlers
 
-| Transport | Handler macro (in `src/<Endpoint>.cpp`, between `// clang-format off/on`) | Returns |
+| Transport | Handler macro (in `src/<Endpoint>.cpp`) | Returns |
 | --- | --- | --- |
 | HTTP | `BOXPP_HTTP(Service[, Model, kind]…)`, kinds `body`, `headers`, `query` (query string + path parameters), `multipart`, `pathParams` | `boxpp::HttpResult<T>` |
 | WebSocket | `BOXPP_WS(Service, Model, body)` | `boxpp::WsResult<T>` (`makeError(msg, code)`) |

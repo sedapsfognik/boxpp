@@ -1,31 +1,29 @@
 #include "nlohmann/json.hpp"
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
-#include <gtest/gtest.h>
 #include <boxpp/validators/field/string_enum_field_validator.hpp>
+#include <gtest/gtest.h>
 
 using json = nlohmann::json;
 
-TEST(EnumFieldValidatorTest, AllowedValueValidates) {
-  json data;
-  data["status"] = "active";
+TEST(EnumFieldValidatorTest, AllowedValueValidates)
+{
+  const json data = {{"status", "active"}};
 
-  boxpp::NlohmannJsonReader reader(data);
-  boxpp::StringEnumFieldValidator validator(
-      "status", {"active", "inactive", "suspended"});
+  const boxpp::NlohmannJsonReader reader(data);
+  const boxpp::StringEnumFieldValidator validator("status", {"active", "inactive", "suspended"});
 
-  auto error = validator.validate(reader);
+  const auto error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
-TEST(EnumFieldValidatorTest, DisallowedValueFails) {
-  json data;
-  data["status"] = "unknown";
+TEST(EnumFieldValidatorTest, DisallowedValueFails)
+{
+  const json data = {{"status", "unknown"}};
 
-  boxpp::NlohmannJsonReader reader(data);
-  boxpp::StringEnumFieldValidator validator(
-      "status", {"active", "inactive", "suspended"});
+  const boxpp::NlohmannJsonReader reader(data);
+  const boxpp::StringEnumFieldValidator validator("status", {"active", "inactive", "suspended"});
 
-  auto error = validator.validate(reader);
+  const auto error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }

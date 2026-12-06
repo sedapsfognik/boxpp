@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <exception>
 #include <sstream>
 
@@ -13,7 +14,7 @@ namespace
 // rejected value does not become a huge error message (and log line).
 std::string quoteValue(const std::string& v)
 {
-  constexpr std::size_t kMax = 64;
+  constexpr std::uint64_t kMax = 64;
   if (v.size() <= kMax)
   {
     return "'" + v + "'";
@@ -41,11 +42,11 @@ bool matches(const std::string& v, const boost::regex& re, bool& failed) noexcep
 
 StringFieldValidator::StringFieldValidator(const std::string& fieldName,
                                            std::optional<std::string> regexPattern,
-                                           std::optional<size_t> minLength,
-                                           std::optional<size_t> maxLength,
+                                           std::optional<std::uint64_t> minLength,
+                                           std::optional<std::uint64_t> maxLength,
                                            std::optional<std::string> example,
-                                           bool isOptional,
-                                           bool isNullable)
+                                           const bool isOptional,
+                                           const bool isNullable)
   : FieldValidatorBase(fieldName, isOptional, isNullable)
   , pattern_(std::nullopt)
   , regex_(nullptr)
@@ -73,13 +74,13 @@ bool StringFieldValidator::setPattern(const std::string& regexPattern)
   }
 }
 
-StringFieldValidator& StringFieldValidator::setMinLength(size_t minLength)
+StringFieldValidator& StringFieldValidator::setMinLength(const std::uint64_t minLength)
 {
   minLength_ = minLength;
   return *this;
 }
 
-StringFieldValidator& StringFieldValidator::setMaxLength(size_t maxLength)
+StringFieldValidator& StringFieldValidator::setMaxLength(const std::uint64_t maxLength)
 {
   maxLength_ = maxLength;
   return *this;
@@ -92,7 +93,7 @@ std::optional<std::string> StringFieldValidator::validate(const IDataReader& ada
     const std::string& fieldName = getFieldName();
 
     // First check if field is present
-    if (auto err = adapter.hasField(fieldName))
+    if (const auto err = adapter.hasField(fieldName))
     {
       // Field missing
       if (isOptional())
@@ -108,7 +109,7 @@ std::optional<std::string> StringFieldValidator::validate(const IDataReader& ada
     }
 
     // Check if field is null (must check before getting value)
-    if (auto nullErr = adapter.isNullField(fieldName); !nullErr)
+    if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
     {
       // Field is null
       if (isNullable())
@@ -120,7 +121,7 @@ std::optional<std::string> StringFieldValidator::validate(const IDataReader& ada
 
     // Field is present and not null, get the value
     std::optional<std::string> value;
-    if (auto err = adapter.getStringField(fieldName, value))
+    if (const auto err = adapter.getStringField(fieldName, value))
     {
       return "Field '" + fieldName + "' is not a string: " + err.value();
     }

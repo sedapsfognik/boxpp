@@ -1,33 +1,37 @@
 #pragma once
 
+#include <cstdint>
+
 // Test utility header that provides JSON reader/writer based on build
 // configuration
 
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
+#include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
+#include <boxpp/adapters/json/rapidjson/rapidjson_writer.hpp>
 #include <rapidjson/document.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
-#include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
-#include <boxpp/adapters/json/rapidjson/rapidjson_writer.hpp>
-
-namespace boxpp::test {
+namespace boxpp::test
+{
 
 using JsonDocument = rapidjson::Document;
-using JsonReader = RapidJsonReader;
-using JsonWriter = RapidJsonWriter;
+using JsonReader   = RapidJsonReader;
+using JsonWriter   = RapidJsonWriter;
 
 // Helper to create a RapidJSON document from a JSON string
-inline JsonDocument parseJson(const char *jsonStr) {
+inline JsonDocument parseJson(const char* jsonStr)
+{
   JsonDocument doc;
   doc.Parse(jsonStr);
   return doc;
 }
 
 // Helper to set a string field
-inline void setJsonField(JsonDocument &doc, const char *key,
-                         const char *value) {
-  if (!doc.IsObject()) {
+inline void setJsonField(JsonDocument& doc, const char* key, const char* value)
+{
+  if (!doc.IsObject())
+  {
     doc.SetObject();
   }
   rapidjson::Value k(key, doc.GetAllocator());
@@ -36,8 +40,10 @@ inline void setJsonField(JsonDocument &doc, const char *key,
 }
 
 // Helper to set an int field
-inline void setJsonField(JsonDocument &doc, const char *key, int value) {
-  if (!doc.IsObject()) {
+inline void setJsonField(JsonDocument& doc, const char* key, std::int32_t value)
+{
+  if (!doc.IsObject())
+  {
     doc.SetObject();
   }
   rapidjson::Value k(key, doc.GetAllocator());
@@ -45,8 +51,10 @@ inline void setJsonField(JsonDocument &doc, const char *key, int value) {
 }
 
 // Helper to set a int64 field
-inline void setJsonField(JsonDocument &doc, const char *key, int64_t value) {
-  if (!doc.IsObject()) {
+inline void setJsonField(JsonDocument& doc, const char* key, std::int64_t value)
+{
+  if (!doc.IsObject())
+  {
     doc.SetObject();
   }
   rapidjson::Value k(key, doc.GetAllocator());
@@ -54,8 +62,10 @@ inline void setJsonField(JsonDocument &doc, const char *key, int64_t value) {
 }
 
 // Helper to set a double field
-inline void setJsonField(JsonDocument &doc, const char *key, double value) {
-  if (!doc.IsObject()) {
+inline void setJsonField(JsonDocument& doc, const char* key, double value)
+{
+  if (!doc.IsObject())
+  {
     doc.SetObject();
   }
   rapidjson::Value k(key, doc.GetAllocator());
@@ -63,8 +73,10 @@ inline void setJsonField(JsonDocument &doc, const char *key, double value) {
 }
 
 // Helper to set a bool field
-inline void setJsonField(JsonDocument &doc, const char *key, bool value) {
-  if (!doc.IsObject()) {
+inline void setJsonField(JsonDocument& doc, const char* key, bool value)
+{
+  if (!doc.IsObject())
+  {
     doc.SetObject();
   }
   rapidjson::Value k(key, doc.GetAllocator());
@@ -72,18 +84,20 @@ inline void setJsonField(JsonDocument &doc, const char *key, bool value) {
 }
 
 // Helper to set a null field
-inline void setJsonFieldNull(JsonDocument &doc, const char *key) {
-  if (!doc.IsObject()) {
+inline void setJsonFieldNull(JsonDocument& doc, const char* key)
+{
+  if (!doc.IsObject())
+  {
     doc.SetObject();
   }
   rapidjson::Value k(key, doc.GetAllocator());
-  rapidjson::Value v;
-  v.SetNull();
+  rapidjson::Value v(rapidjson::kNullType);
   doc.AddMember(k, v, doc.GetAllocator());
 }
 
 // Helper to create an empty JSON object
-inline JsonDocument createJsonObject() {
+inline JsonDocument createJsonObject()
+{
   JsonDocument doc;
   doc.SetObject();
   return doc;
@@ -97,50 +111,60 @@ inline JsonDocument createJsonObject() {
 #include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
 #include <nlohmann/json.hpp>
 
-namespace boxpp::test {
+namespace boxpp::test
+{
 
 using JsonDocument = nlohmann::json;
-using JsonReader = NlohmannJsonReader;
-using JsonWriter = NlohmannJsonWriter;
+using JsonReader   = NlohmannJsonReader;
+using JsonWriter   = NlohmannJsonWriter;
 
 // Helper to create a nlohmann::json document from a JSON string
-inline JsonDocument parseJson(const char *jsonStr) {
+inline JsonDocument parseJson(const char* jsonStr)
+{
   return nlohmann::json::parse(jsonStr);
 }
 
 // Helper to set a string field
-inline void setJsonField(JsonDocument &doc, const char *key,
-                         const char *value) {
+inline void setJsonField(JsonDocument& doc, const char* key, const char* value)
+{
   doc[key] = value;
 }
 
 // Helper to set an int field
-inline void setJsonField(JsonDocument &doc, const char *key, int value) {
+inline void setJsonField(JsonDocument& doc, const char* key, std::int32_t value)
+{
   doc[key] = value;
 }
 
 // Helper to set a int64 field
-inline void setJsonField(JsonDocument &doc, const char *key, int64_t value) {
+inline void setJsonField(JsonDocument& doc, const char* key, std::int64_t value)
+{
   doc[key] = value;
 }
 
 // Helper to set a double field
-inline void setJsonField(JsonDocument &doc, const char *key, double value) {
+inline void setJsonField(JsonDocument& doc, const char* key, double value)
+{
   doc[key] = value;
 }
 
 // Helper to set a bool field
-inline void setJsonField(JsonDocument &doc, const char *key, bool value) {
+inline void setJsonField(JsonDocument& doc, const char* key, bool value)
+{
   doc[key] = value;
 }
 
 // Helper to set a null field
-inline void setJsonFieldNull(JsonDocument &doc, const char *key) {
+inline void setJsonFieldNull(JsonDocument& doc, const char* key)
+{
   doc[key] = nullptr;
 }
 
 // Helper to create an empty JSON object
-inline JsonDocument createJsonObject() { return nlohmann::json::object(); }
+inline JsonDocument createJsonObject()
+{
+  return nlohmann::json::object();
+}
 
 } // namespace boxpp::test
 

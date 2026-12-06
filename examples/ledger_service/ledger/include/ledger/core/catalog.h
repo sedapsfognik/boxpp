@@ -2,10 +2,14 @@
 
 // The catalog is the data that gives the generic engine its meaning: owner kinds, ref kinds,
 // link kinds, ledger account types (the chart of accounts) and journal entry templates.
-// Template modules register what they need; the engine only checks specs against it.
+// Template modules register what they need; the engine only checks specs against it. The ids are
+// the spec's enums; the catalog says what each value means. Registering returns an error instead of
+// throwing, and the catalog keeps every error it was given: a ledger refuses to post on a catalog
+// that has any (errors()), and the service refuses to start.
 
 #include "ledger/core/types.h"
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -18,84 +22,90 @@ namespace ledger
 
 struct OwnerKindDef
 {
-  OwnerKindId id = 0;
+  OwnerKind id{};
   std::string code;
   bool hasOwnerId = false; // player: true (owner = player id); house/external: false (owner = 0)
 };
 
 struct RefKindDef
 {
-  RefKindId id = 0;
+  RefKind id{};
   std::string code;
 };
 
 struct LinkKindDef
 {
-  LinkKindId id = 0;
+  LinkKind id{};
   std::string code;
 };
 
 struct AccountTypeDef
 {
-  AccountTypeId id = 0;
+  AccountType id{};
   std::string code;
-  OwnerKindId ownerKind = 0;
-  std::optional<RefKindId> refKind; // nullopt: the type takes no ref
+  OwnerKind ownerKind{};
+  std::optional<RefKind> refKind; // nullopt: the type takes no ref
   bool allowNegative = false;
   std::string notes;
 };
 
-// A journal entry template: the unit of design, code and test. Every entry names the template
-// (and version) that produced it, and the engine checks each transfer against `flows`.
 // Invariant I11: two account types whose balances move in a fixed ratio across units. For every
 // unit U holding `source` accounts: Σ source(U) x ratio + Σ target(targetUnit(U)) == 0, and a
 // target unit with no source holds 0. Example: rake points issued (-Σ issuer) == house_rake x 10^6.
 struct BalanceLinkDef
 {
   std::string name;
-  AccountTypeId source = 0;
-  AccountTypeId target = 0;
-  Amount ratio         = 1;
-  MoneyType targetBase = 0; // targetUnit(U) = { targetBase + U.moneyType, U.currency }; U.moneyType < 100
+  AccountType source{};
+  AccountType target{};
+  Amount ratio = 1;
+  std::function<std::optional<Unit>(const Unit&)> targetUnit; // the target's unit for a source unit
 };
+
+// A journal entry template: the unit of design, code and test. Every entry names the template
+// (and version) that produced it, and the engine checks each transfer against `flows`.
 
 struct TemplateDef
 {
   TemplateRef ref;
   std::string code;
-  std::set<std::pair<AccountTypeId, AccountTypeId>> flows; // allowed (from type, to type)
-  std::set<ReasonCode> reasons;                            // empty: any reason code
-  std::set<std::string> services;                          // empty: any posting service
-  bool requiresActor = false;                              // actor and comment mandatory (manual operations)
-  bool enabled       = true;                               // kill switch (Appendix B, B3)
+  std::set<std::pair<AccountType, AccountType>> flows; // allowed (from type, to type)
+  std::set<UpdateBalanceReason> reasons;               // empty: any reason
+  std::set<std::string> services;                      // empty: any posting service
+  bool requiresActor = false;                          // actor and comment mandatory (manual operations)
+  bool enabled       = true;                           // kill switch (Appendix B, B3)
 };
 
 class Catalog
 {
 public:
-  void addOwnerKind(OwnerKindDef def);
-  void addRefKind(RefKindDef def);
-  void addLinkKind(LinkKindDef def);
-  void addAccountType(AccountTypeDef def);
-  void addTemplate(TemplateDef def);
+  // Each returns the error it recorded, or nullopt.
+  std::optional<std::string> addOwnerKind(OwnerKindDef def);
+  std::optional<std::string> addRefKind(RefKindDef def);
+  std::optional<std::string> addLinkKind(LinkKindDef def);
+  std::optional<std::string> addAccountType(AccountTypeDef def);
+  std::optional<std::string> addTemplate(TemplateDef def);
+  std::optional<std::string> addBalanceLink(BalanceLinkDef def);
 
   // Adjustments a consumer may make at startup.
-  void setTemplateEnabled(TemplateRef ref, bool enabled);
-  void restrictReasons(TemplateRef ref, std::set<ReasonCode> reasons);
-  void restrictServices(TemplateRef ref, std::set<std::string> services);
-  void addBalanceLink(BalanceLinkDef def);
+  std::optional<std::string> setTemplateEnabled(TemplateRef ref, bool enabled);
+  std::optional<std::string> restrictReasons(TemplateRef ref, std::set<UpdateBalanceReason> reasons);
+  std::optional<std::string> restrictServices(TemplateRef ref, std::set<std::string> services);
 
-  const OwnerKindDef* ownerKind(OwnerKindId id) const;
-  const RefKindDef* refKind(RefKindId id) const;
-  const LinkKindDef* linkKind(LinkKindId id) const;
-  const AccountTypeDef* accountType(AccountTypeId id) const;
+  // Every error registration hit; a catalog is usable only when there are none.
+  const std::vector<std::string>& errors() const;
+  bool ok() const;
+
+  const OwnerKindDef* ownerKind(OwnerKind id) const;
+  const RefKindDef* refKind(RefKind id) const;
+  const LinkKindDef* linkKind(LinkKind id) const;
+  const AccountTypeDef* accountType(AccountType id) const;
   const AccountTypeDef* accountTypeByCode(const std::string& code) const;
   const TemplateDef* templ(TemplateRef ref) const;
 
-  const std::map<OwnerKindId, OwnerKindDef>& ownerKinds() const;
-  const std::map<RefKindId, RefKindDef>& refKinds() const;
-  const std::map<LinkKindId, LinkKindDef>& linkKinds() const;
-  const std::map<AccountTypeId, AccountTypeDef>& accountTypes() const;
+  const std::map<OwnerKind, OwnerKindDef>& ownerKinds() const;
+  const std::map<RefKind, RefKindDef>& refKinds() const;
+  const std::map<LinkKind, LinkKindDef>& linkKinds() const;
+  const std::map<AccountType, AccountTypeDef>& accountTypes() const;
   const std::map<TemplateRef, TemplateDef>& templates() const;
   const std::vector<BalanceLinkDef>& balanceLinks() const;
 
@@ -103,14 +113,16 @@ public:
   std::optional<std::string> checkKeyShape(const AccountKey& key) const;
 
 private:
-  TemplateDef& mutableTemplate(TemplateRef ref);
+  std::optional<std::string> fail(std::string error);
+  TemplateDef* mutableTemplate(TemplateRef ref);
 
-  std::map<OwnerKindId, OwnerKindDef> ownerKinds_;
-  std::map<RefKindId, RefKindDef> refKinds_;
-  std::map<LinkKindId, LinkKindDef> linkKinds_;
-  std::map<AccountTypeId, AccountTypeDef> accountTypes_;
+  std::map<OwnerKind, OwnerKindDef> ownerKinds_;
+  std::map<RefKind, RefKindDef> refKinds_;
+  std::map<LinkKind, LinkKindDef> linkKinds_;
+  std::map<AccountType, AccountTypeDef> accountTypes_;
   std::map<TemplateRef, TemplateDef> templates_;
   std::vector<BalanceLinkDef> balanceLinks_;
+  std::vector<std::string> errors_;
 };
 
 } // namespace ledger

@@ -27,6 +27,7 @@ INSERT INTO ledger_link_kind (id, code) VALUES (7, 'provider_tx');
 INSERT INTO ledger_link_kind (id, code) VALUES (8, 'bonus');
 INSERT INTO ledger_link_kind (id, code) VALUES (9, 'restore_run');
 INSERT INTO ledger_link_kind (id, code) VALUES (10, 'campaign');
+INSERT INTO ledger_link_kind (id, code) VALUES (11, 'journal_entry');
 
 INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (1, 'player_available', 1, NULL, FALSE, 'Spendable and withdrawable money. Every credit to a player ends here unless it is locked.');
 INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (2, 'player_in_waitlist', 1, 2, FALSE, 'Buy-in reserved while the player waits for a seat. Closed when the entry ends.');
@@ -43,7 +44,7 @@ INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_neg
 INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (22, 'bonus_wager_source', 2, NULL, TRUE, 'Counterpart of wagering requirements and contributions (WAGER unit).');
 INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (23, 'bonus_allowance', 1, 6, FALSE, 'What a casino bonus may still pay into real money: its cash-out cap minus what it delivered (ALLOWANCE unit). Closed when the bonus is cancelled.');
 INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (24, 'bonus_control_source', 2, NULL, TRUE, 'Counterpart of bonus allowances and live-bonus slots (ALLOWANCE and SLOT units).');
-INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (25, 'bonus_live_slot', 1, NULL, FALSE, '1 while the player has a live casino bonus (SLOT unit): one at a time, across currencies.');
+INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (25, 'bonus_live_slot', 1, NULL, FALSE, '1 while the player has a live casino bonus in the currency (SLOT unit): one at a time per currency.');
 INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (26, 'bonus_live', 1, 6, FALSE, '1 while this casino bonus is live (SLOT unit); closed when it settles.');
 INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (27, 'player_rake_points', 1, NULL, FALSE, 'The player''s participation rake, exact (RAKE_POINTS unit: millionths of a minor unit). Only grows; rakeback, deposit and referral bonuses read it and pay money rounded once.');
 INSERT INTO ledger_account_type (id, code, owner_kind_id, ref_kind_id, allow_negative, notes) VALUES (28, 'rake_points_issuer', 2, 7, TRUE, 'Counterpart of rake attribution (RAKE_POINTS unit): minus every point issued, i.e. minus house_rake x 1,000,000. Sharded.');

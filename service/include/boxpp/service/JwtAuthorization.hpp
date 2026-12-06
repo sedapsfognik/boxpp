@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <ctime>
 #include <optional>
 #include <sstream>
@@ -19,9 +20,13 @@ inline std::string base64url_decode(const std::string& input)
   for (char& c : base64)
   {
     if (c == '-')
+    {
       c = '+';
+    }
     else if (c == '_')
+    {
       c = '/';
+    }
   }
   // Add padding
   while (base64.length() % 4 != 0)
@@ -29,18 +34,17 @@ inline std::string base64url_decode(const std::string& input)
     base64 += '=';
   }
 
-  BIO* bio = BIO_new_mem_buf(base64.data(), static_cast<int>(base64.length()));
-  BIO* b64 = BIO_new(BIO_f_base64());
+  BIO* const b64 = BIO_new(BIO_f_base64());
   BIO_set_flags(b64, BIO_FLAGS_BASE64_NO_NL);
-  bio = BIO_push(b64, bio);
+  BIO* const bio = BIO_push(b64, BIO_new_mem_buf(base64.data(), static_cast<int>(base64.length())));
 
   std::string decoded(base64.length(), '\0');
-  int decodedLength = BIO_read(bio, &decoded[0], static_cast<int>(base64.length()));
+  const std::int32_t decodedLength = BIO_read(bio, &decoded[0], static_cast<int>(base64.length()));
   BIO_free_all(bio);
 
   if (decodedLength > 0)
   {
-    decoded.resize(static_cast<std::size_t>(decodedLength));
+    decoded.resize(static_cast<std::uint64_t>(decodedLength));
   }
   else
   {
@@ -52,7 +56,7 @@ inline std::string base64url_decode(const std::string& input)
 // Helper function to verify HMAC-SHA512 signature
 inline bool verify_jwt_signature(const std::string& header_payload, const std::string& signature_b64, const std::string& secret)
 {
-  std::string signature = base64url_decode(signature_b64);
+  const std::string signature = base64url_decode(signature_b64);
 
   unsigned char hmac_result[EVP_MAX_MD_SIZE];
   unsigned int hmac_len;
@@ -69,28 +73,33 @@ inline bool verify_jwt_signature(const std::string& header_payload, const std::s
 }
 
 // Helper function to extract expiration from JWT payload
-inline std::optional<int64_t> extract_jwt_exp(const std::string& payload_json)
+inline std::optional<std::int64_t> extract_jwt_exp(const std::string& payload_json)
 {
   // Simple extraction of "exp": value from JSON
-  size_t exp_pos = payload_json.find("\"exp\"");
+  const std::uint64_t exp_pos = payload_json.find("\"exp\"");
   if (exp_pos == std::string::npos)
+  {
     return std::nullopt;
+  }
 
-  size_t colon_pos = payload_json.find(":", exp_pos);
+  const std::uint64_t colon_pos = payload_json.find(":", exp_pos);
   if (colon_pos == std::string::npos)
+  {
     return std::nullopt;
+  }
 
-  size_t num_start = payload_json.find_first_of("0123456789", colon_pos);
+  const std::uint64_t num_start = payload_json.find_first_of("0123456789", colon_pos);
   if (num_start == std::string::npos)
+  {
     return std::nullopt;
+  }
 
-  size_t num_end = payload_json.find_first_not_of("0123456789", num_start);
-  if (num_end == std::string::npos)
-    num_end = payload_json.length();
+  const std::uint64_t digits_end = payload_json.find_first_not_of("0123456789", num_start);
+  const std::uint64_t num_end    = digits_end == std::string::npos ? payload_json.length() : digits_end;
 
   try
   {
-    return std::stoll(payload_json.substr(num_start, num_end - num_start));
+    return static_cast<std::int64_t>(std::stoll(payload_json.substr(num_start, num_end - num_start)));
   }
   catch (...)
   {
@@ -104,35 +113,35 @@ inline std::optional<int64_t> extract_jwt_exp(const std::string& payload_json)
 // Returns 401 Unauthorized if validation fails
 #define BOXPP_AUTHORIZE_JWT(req, res, authSettings)                                                                                                            \
   {                                                                                                                                                            \
-    auto authHeader = req.headers().tryGet<Pistache::Http::Header::Authorization>();                                                                           \
+    const auto authHeader = req.headers().tryGet<Pistache::Http::Header::Authorization>();                                                                     \
     if (!authHeader)                                                                                                                                           \
     {                                                                                                                                                          \
       res.send(Pistache::Http::Code::Unauthorized, "Authorization header required");                                                                           \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
-    std::string authValue = authHeader->value();                                                                                                               \
+    const std::string authValue = authHeader->value();                                                                                                         \
     if (authValue.substr(0, 7) != "Bearer ")                                                                                                                   \
     {                                                                                                                                                          \
       res.send(Pistache::Http::Code::Unauthorized, "Invalid authorization header format. Expected: Bearer <token>");                                           \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
-    std::string token = authValue.substr(7);                                                                                                                   \
+    const std::string token = authValue.substr(7);                                                                                                             \
     if (token.empty())                                                                                                                                         \
     {                                                                                                                                                          \
       res.send(Pistache::Http::Code::Unauthorized, "Empty JWT token");                                                                                         \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     /* Parse JWT structure: header.payload.signature */                                                                                                        \
-    size_t first_dot  = token.find('.');                                                                                                                       \
-    size_t second_dot = token.find('.', first_dot + 1);                                                                                                        \
+    const std::uint64_t first_dot  = token.find('.');                                                                                                          \
+    const std::uint64_t second_dot = token.find('.', first_dot + 1);                                                                                           \
     if (first_dot == std::string::npos || second_dot == std::string::npos)                                                                                     \
     {                                                                                                                                                          \
       res.send(Pistache::Http::Code::Unauthorized, "Invalid JWT format");                                                                                      \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
-    std::string header_payload = token.substr(0, second_dot);                                                                                                  \
-    std::string signature_b64  = token.substr(second_dot + 1);                                                                                                 \
-    std::string payload_b64    = token.substr(first_dot + 1, second_dot - first_dot - 1);                                                                      \
+    const std::string header_payload = token.substr(0, second_dot);                                                                                            \
+    const std::string signature_b64  = token.substr(second_dot + 1);                                                                                           \
+    const std::string payload_b64    = token.substr(first_dot + 1, second_dot - first_dot - 1);                                                                \
     /* Verify signature using HMAC-SHA512 */                                                                                                                   \
     if (!verify_jwt_signature(header_payload, signature_b64, authSettings->jwt_hs512key()))                                                                    \
     {                                                                                                                                                          \
@@ -140,11 +149,11 @@ inline std::optional<int64_t> extract_jwt_exp(const std::string& payload_json)
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     /* Decode payload and check expiration */                                                                                                                  \
-    std::string payload_json = base64url_decode(payload_b64);                                                                                                  \
-    auto exp                 = extract_jwt_exp(payload_json);                                                                                                  \
+    const std::string payload_json = base64url_decode(payload_b64);                                                                                            \
+    const auto exp                 = extract_jwt_exp(payload_json);                                                                                            \
     if (exp)                                                                                                                                                   \
     {                                                                                                                                                          \
-      int64_t now = static_cast<int64_t>(std::time(nullptr));                                                                                                  \
+      const std::int64_t now = static_cast<std::int64_t>(std::time(nullptr));                                                                                  \
       if (now >= *exp)                                                                                                                                         \
       {                                                                                                                                                        \
         res.send(Pistache::Http::Code::Unauthorized, "JWT token expired");                                                                                     \

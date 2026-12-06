@@ -41,20 +41,20 @@
 // validate are answered with the error and the usage ("/echo <text…>"), and the
 // body does not run. Start / end / execution time are logged around every handler.
 
-#include <boxpp/service/HandlerGuard.hpp>
-#include <boxpp/service/TgBotClient.hpp>
-#include <boxpp/service/TgText.hpp>
-#include <boxpp/service/HttpRoutes.hpp> // BOXPP_CONCAT, boxpp::ScopedHandlerLog
-
-#include <boxpp/adapters/string/space_separated_string_reader.hpp>
-
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
+
+#include <boxpp/adapters/string/space_separated_string_reader.hpp>
+#include <boxpp/service/HandlerGuard.hpp>
+#include <boxpp/service/HttpRoutes.hpp> // BOXPP_CONCAT, boxpp::ScopedHandlerLog
+#include <boxpp/service/TgBotClient.hpp>
+#include <boxpp/service/TgText.hpp>
+
+#include <string_view>
 
 // ---------------------------------------------------------------------------
 // boxpp_tg_parse_message_sss — parse a command's arguments (or plain text) into
@@ -62,61 +62,70 @@
 // last one takes the rest of the line when restOfLine), then validated.
 // ---------------------------------------------------------------------------
 template<typename Model, typename Validator>
-inline std::pair<std::shared_ptr<Model>, std::optional<std::string>>
-boxpp_tg_parse_message_sss(const std::string& text, bool restOfLine)
+inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_tg_parse_message_sss(const std::string& text, bool restOfLine)
 {
-  Validator                         validator;
+  Validator validator;
   boxpp::SpaceSeparatedStringReader reader(text, validator.fieldNames(), restOfLine);
-  auto [model, error] = Validator::create(reader);
+  const auto [model, error] = Validator::create(reader);
   if (error)
-    return { nullptr, error };
-  return { model, std::nullopt };
+  {
+    return {nullptr, error};
+  }
+  return {model, std::nullopt};
 }
 
 // ---------------------------------------------------------------------------
 // Per-service route registry: one entry per tgbot/<bot>/<Model> (a command) or
 // tgbot/<bot>/text (plain text, command empty).
 // ---------------------------------------------------------------------------
-#define BOXPP_DEFINE_TG_ROUTE_TYPES(ServiceType, Registry)                                                 \
-  using ServiceType##_TgHandlerFn = std::function<void(ServiceType*, const boxpp::TgMessage&)>;           \
-  struct ServiceType##_TgRouteDef                                                                         \
-  {                                                                                                       \
-    std::string               bot;         /* resources.tgbot name */                                     \
-    std::string               command;     /* without '/'; empty for the plain-text handler */           \
-    std::string               description; /* the command's text in the bot's menu */                    \
-    std::string               label;       /* bot/Model, for the logs */                                 \
-    ServiceType##_TgHandlerFn handler;                                                                    \
-  };                                                                                                      \
-  inline std::vector<ServiceType##_TgRouteDef>& Registry()                                                \
-  {                                                                                                       \
-    static std::vector<ServiceType##_TgRouteDef> routes;                                                  \
-    return routes;                                                                                        \
+#define BOXPP_DEFINE_TG_ROUTE_TYPES(ServiceType, Registry)                                                                                                     \
+  using ServiceType##_TgHandlerFn = std::function<void(ServiceType*, const boxpp::TgMessage&)>;                                                                \
+  struct ServiceType##_TgRouteDef                                                                                                                              \
+  {                                                                                                                                                            \
+    std::string bot;         /* resources.tgbot name */                                                                                                        \
+    std::string command;     /* without '/'; empty for the plain-text handler */                                                                               \
+    std::string description; /* the command's text in the bot's menu */                                                                                        \
+    std::string label;       /* bot/Model, for the logs */                                                                                                     \
+    ServiceType##_TgHandlerFn handler;                                                                                                                         \
+  };                                                                                                                                                           \
+  inline std::vector<ServiceType##_TgRouteDef>& Registry()                                                                                                     \
+  {                                                                                                                                                            \
+    static std::vector<ServiceType##_TgRouteDef> routes;                                                                                                       \
+    return routes;                                                                                                                                             \
   }
 
 // Set the service context for TG route registration (used in each handler .cpp)
-#define BOXPP_TG_ROUTES_CONTEXT(ServiceType)                       \
-  BOXPP_DEFINE_TG_ROUTE_TYPES(ServiceType, ServiceType##TgRoutes) \
-  namespace boxpp_tg_route_ctx                                     \
-  {                                                                \
-  using CurrentService = ServiceType;                              \
-  inline auto& registry()                                          \
-  {                                                                \
-    return ServiceType##TgRoutes();                                \
-  }                                                                \
+#define BOXPP_TG_ROUTES_CONTEXT(ServiceType)                                                                                                                   \
+  BOXPP_DEFINE_TG_ROUTE_TYPES(ServiceType, ServiceType##TgRoutes)                                                                                              \
+  namespace boxpp_tg_route_ctx                                                                                                                                 \
+  {                                                                                                                                                            \
+  using CurrentService = ServiceType;                                                                                                                          \
+  inline auto& registry()                                                                                                                                      \
+  {                                                                                                                                                            \
+    return ServiceType##TgRoutes();                                                                                                                            \
+  }                                                                                                                                                            \
   }
 
 // Logging flags of one bot (its TgBotSettings).
-template<typename SettingsPtr> inline bool boxpp_tg_log_commands_enabled(const SettingsPtr& c) { return c && c->log_commands().value_or(false); }
-template<typename SettingsPtr> inline bool boxpp_tg_log_messages_enabled(const SettingsPtr& c) { return c && c->log_messages().value_or(false); }
+template<typename SettingsPtr>
+inline bool boxpp_tg_log_commands_enabled(const SettingsPtr& c)
+{
+  return c && c->log_commands().value_or(false);
+}
+template<typename SettingsPtr>
+inline bool boxpp_tg_log_messages_enabled(const SettingsPtr& c)
+{
+  return c && c->log_messages().value_or(false);
+}
 
 // What the generated endpoint header says about the current endpoint.
-#define BOXPP_TG_CURRENT(suffix)       BOXPP_CONCAT(BOXPP_TG_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_TG_ENDPOINT, suffix))
-#define BOXPP_TG_CURRENT_BOT           BOXPP_TG_CURRENT(_BOT)
-#define BOXPP_TG_CURRENT_COMMAND       BOXPP_TG_CURRENT(_COMMAND)
-#define BOXPP_TG_CURRENT_DESCRIPTION   BOXPP_TG_CURRENT(_DESCRIPTION)
-#define BOXPP_TG_CURRENT_USAGE         BOXPP_TG_CURRENT(_USAGE)
-#define BOXPP_TG_CURRENT_REST_OF_LINE  BOXPP_TG_CURRENT(_REST_OF_LINE)
-#define BOXPP_TG_CURRENT_LABEL         BOXPP_TG_CURRENT(_LABEL)
+#define BOXPP_TG_CURRENT(suffix) BOXPP_CONCAT(BOXPP_TG_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_TG_ENDPOINT, suffix))
+#define BOXPP_TG_CURRENT_BOT BOXPP_TG_CURRENT(_BOT)
+#define BOXPP_TG_CURRENT_COMMAND BOXPP_TG_CURRENT(_COMMAND)
+#define BOXPP_TG_CURRENT_DESCRIPTION BOXPP_TG_CURRENT(_DESCRIPTION)
+#define BOXPP_TG_CURRENT_USAGE BOXPP_TG_CURRENT(_USAGE)
+#define BOXPP_TG_CURRENT_REST_OF_LINE BOXPP_TG_CURRENT(_REST_OF_LINE)
+#define BOXPP_TG_CURRENT_LABEL BOXPP_TG_CURRENT(_LABEL)
 
 // ---------------------------------------------------------------------------
 // BOXPP_BIND_REGISTERED_TG_ROUTES — inside setupTgBotRoutes(): give every bot
@@ -127,7 +136,7 @@ template<typename SettingsPtr> inline bool boxpp_tg_log_messages_enabled(const S
 #define BOXPP_BIND_REGISTERED_TG_ROUTES(ServiceType)                                                       \
   for (const auto& boxppTgRoute_ : ServiceType##TgRoutes())                                                \
   {                                                                                                        \
-    ServiceType* boxppTgSelf_ = this;                                                                      \
+    ServiceType* const boxppTgSelf_ = this;                                                                \
     auto boxppTgCb_ = [boxppTgSelf_, boxppTgHandler_ = boxppTgRoute_.handler, boxppTgLabel_ = boxppTgRoute_.label, \
                        boxppTgIsCommand_ = !boxppTgRoute_.command.empty(),                                 \
                        boxppTgSettings_ = getTgBotSettings(boxppTgRoute_.bot)](const boxpp::TgMessage& msg) \
@@ -169,7 +178,7 @@ template<typename SettingsPtr> inline bool boxpp_tg_log_messages_enabled(const S
           [](boxpp_tg_route_ctx::CurrentService* self, const boxpp::TgMessage& boxppTgMsg_)                        \
           {                                                                                                        \
             constexpr bool boxppIsCommand_ = std::string_view(BOXPP_TG_CURRENT_COMMAND).size() > 0;               \
-            auto [boxppModel_, boxppErr_] = boxpp_tg_parse_message_sss<ModelType, ModelType##Validator>(           \
+            const auto [boxppModel_, boxppErr_] = boxpp_tg_parse_message_sss<ModelType, ModelType##Validator>(     \
               boxppIsCommand_ ? boxppTgMsg_.args : boxppTgMsg_.text, BOXPP_TG_CURRENT_REST_OF_LINE);              \
             if (boxppErr_ || !boxppModel_)                                                                         \
             {                                                                                                      \
@@ -234,5 +243,4 @@ template<typename SettingsPtr> inline bool boxpp_tg_log_messages_enabled(const S
 //   BOXPP_TG_MESSAGE(Service)                    -> plain text, unparsed
 //   BOXPP_TG_MESSAGE(Service, Model, msgVar)     -> a command / plain text parsed into Model
 #define BOXPP_TG_MESSAGE_PICK(_1, _2, _3, NAME, ...) NAME
-#define BOXPP_TG_MESSAGE(...) \
-  BOXPP_TG_MESSAGE_PICK(__VA_ARGS__, BOXPP_TG_MESSAGE_3, BOXPP_TG_MESSAGE_2, BOXPP_TG_MESSAGE_1)(__VA_ARGS__)
+#define BOXPP_TG_MESSAGE(...) BOXPP_TG_MESSAGE_PICK(__VA_ARGS__, BOXPP_TG_MESSAGE_3, BOXPP_TG_MESSAGE_2, BOXPP_TG_MESSAGE_1)(__VA_ARGS__)

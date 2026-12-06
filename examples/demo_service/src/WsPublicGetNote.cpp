@@ -1,4 +1,5 @@
 #include "generated/cpp/service/DemoService/endpoints/WsPublicGetNote.hpp"
+
 #include "src/storage/NotesStorage.hpp"
 
 using boxpp::WsResult;
@@ -9,9 +10,7 @@ using boxpp::WsResult;
 // {"type_id": 2, "id": …, "data": {"public_id": "…"}} and get the Note back, or
 // error 404 for an unknown public id.
 
-// clang-format off
 BOXPP_WS(DemoService, GetNote, body)
-// clang-format on
 {
   auto found = demo::storage::findNote(*this, body->public_id());
   if (!found)

@@ -5,15 +5,10 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
-  money_type:
-    type: optional<MoneyType>
-    description: RealMoney when absent (PlayMoney for play-money tables and grants)
   direction:
     type: AdjustmentDirection
-  amount:
-    type: Money
+  funds:
+    type: Funds
   idempotency_key:
     type: IdempotencyKey
   reason:

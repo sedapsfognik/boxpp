@@ -11,14 +11,14 @@
 
 #include "adapters/detail/sqlpp_integration_cases.hpp"
 
+#include <memory>
+#include <optional>
+#include <string>
+
 #include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_result_reader.hpp>
 #include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_reader.hpp>
 #include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_writer.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
-
-#include <memory>
-#include <optional>
-#include <string>
 
 namespace postgres_it
 {
@@ -60,12 +60,12 @@ struct PostgresDb
 
   static std::unique_ptr<Connection> connect()
   {
-    auto config      = std::make_shared<sqlpp::postgresql::connection_config>();
-    config->host     = sqlpp_it::env("BOXPP_TEST_POSTGRES_HOST");
-    config->port     = static_cast<uint32_t>(std::stoul(sqlpp_it::env("BOXPP_TEST_POSTGRES_PORT", "5432")));
-    config->user     = sqlpp_it::env("BOXPP_TEST_POSTGRES_USER", "postgres");
-    config->password = sqlpp_it::env("BOXPP_TEST_POSTGRES_PASSWORD");
-    config->dbname   = sqlpp_it::env("BOXPP_TEST_POSTGRES_DATABASE", "boxpp_test");
+    const auto config = std::make_shared<sqlpp::postgresql::connection_config>();
+    config->host      = sqlpp_it::env("BOXPP_TEST_POSTGRES_HOST");
+    config->port      = static_cast<uint32_t>(std::stoul(sqlpp_it::env("BOXPP_TEST_POSTGRES_PORT", "5432")));
+    config->user      = sqlpp_it::env("BOXPP_TEST_POSTGRES_USER", "postgres");
+    config->password  = sqlpp_it::env("BOXPP_TEST_POSTGRES_PASSWORD");
+    config->dbname    = sqlpp_it::env("BOXPP_TEST_POSTGRES_DATABASE", "boxpp_test");
     return std::make_unique<Connection>(config);
   }
 
@@ -92,11 +92,11 @@ INSTANTIATE_TYPED_TEST_SUITE_P(Postgres, SqlppIntegrationTest, ::testing::Types<
 // <table>_id_seq naming SERIAL uses, and that starts at 500.
 TEST(PostgresSqlppRowWriterIntegrationTest, InsertReturnsIdFromAnySequence)
 {
-  if (auto reason = PostgresDb::skipReason())
+  if (const auto reason = PostgresDb::skipReason())
   {
     GTEST_SKIP() << *reason;
   }
-  auto conn = PostgresDb::connect();
+  const auto conn = PostgresDb::connect();
   conn->execute("DROP TABLE IF EXISTS boxpp_it_items");
   conn->execute("DROP SEQUENCE IF EXISTS boxpp_it_custom_ids");
   conn->execute("CREATE SEQUENCE boxpp_it_custom_ids START WITH 500");
@@ -111,18 +111,18 @@ TEST(PostgresSqlppRowWriterIntegrationTest, InsertReturnsIdFromAnySequence)
       created_at TIMESTAMPTZ(3)  NOT NULL
     ))");
 
-  auto [draft, err] = SqlItemDraftValidator::create("custom", 1, 1.0, true, std::nullopt, std::chrono::system_clock::now());
+  const auto [draft, err] = SqlItemDraftValidator::create("custom", 1, 1.0, true, std::nullopt, std::chrono::system_clock::now());
   ASSERT_FALSE(err.has_value()) << *err;
 
   boxpp::PostgresSqlppRowWriter first(*conn, postgres_it::Items{});
-  auto firstResult = SqlItemDraftValidator::write(*draft, first);
+  const auto firstResult = SqlItemDraftValidator::write(*draft, first);
   ASSERT_FALSE(firstResult.error.has_value()) << *firstResult.error;
-  EXPECT_EQ(firstResult.id, std::optional<int64_t>{ 500 });
+  EXPECT_EQ(firstResult.id, std::optional<int64_t>{500});
 
   boxpp::PostgresSqlppRowWriter second(*conn, postgres_it::Items{});
-  auto secondResult = SqlItemDraftValidator::write(*draft, second);
+  const auto secondResult = SqlItemDraftValidator::write(*draft, second);
   ASSERT_FALSE(secondResult.error.has_value()) << *secondResult.error;
-  EXPECT_EQ(secondResult.id, std::optional<int64_t>{ 501 });
+  EXPECT_EQ(secondResult.id, std::optional<int64_t>{501});
 
   conn->execute("DROP TABLE boxpp_it_items");
   conn->execute("DROP SEQUENCE boxpp_it_custom_ids");

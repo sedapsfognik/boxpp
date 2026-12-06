@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <sstream>
@@ -23,7 +24,7 @@ static constexpr const char* kArrayElementFieldName = "value";
 // interface for ArrayFieldValidator:
 //
 // 1) Trait-style validators with
-//      static bool validate(const IDataReader&, const std::string&, size_t);
+//      static bool validate(const IDataReader&, const std::string&, std::uint64_t);
 //    (e.g., AnyElementValidator, ElementValidator<ScalarValidator>).
 // 2) Scalar field validators used directly as element validators, such as
 //    StringFieldValidator, IntegerFieldValidator<>, BoolFieldValidator,
@@ -45,7 +46,7 @@ struct has_trait_style_validate : std::false_type
 template<typename T>
 struct has_trait_style_validate<
   T,
-  std::void_t<decltype(T::validate(std::declval<const IDataReader&>(), std::declval<const std::string&>(), std::declval<size_t>()))>> : std::true_type
+  std::void_t<decltype(T::validate(std::declval<const IDataReader&>(), std::declval<const std::string&>(), std::declval<std::uint64_t>()))>> : std::true_type
 {
 };
 
@@ -68,7 +69,7 @@ struct has_string_ctor : std::bool_constant<std::is_constructible_v<T, std::stri
 template<typename T>
 struct ElementValidatorInvoker
 {
-  static bool validate(const IDataReader& adapter, const std::string& fieldName, size_t index) noexcept
+  static bool validate(const IDataReader& adapter, const std::string& fieldName, std::uint64_t index) noexcept
   {
     if constexpr (has_trait_style_validate<T>::value)
     {
@@ -83,13 +84,13 @@ struct ElementValidatorInvoker
       // detail::kArrayElementFieldName on the element reader.
       try
       {
-        auto elementReader = adapter.getArrayFieldElement(fieldName, index);
+        const auto elementReader = adapter.getArrayFieldElement(fieldName, index);
         if (!elementReader)
         {
           return false;
         }
-        T validator(detail::kArrayElementFieldName);
-        auto error = validator.validate(*elementReader);
+        const T validator(detail::kArrayElementFieldName);
+        const auto error = validator.validate(*elementReader);
         return !error.has_value();
       }
       catch (...)
@@ -103,13 +104,13 @@ struct ElementValidatorInvoker
       // each element reader directly.
       try
       {
-        auto elementReader = adapter.getArrayFieldElement(fieldName, index);
+        const auto elementReader = adapter.getArrayFieldElement(fieldName, index);
         if (!elementReader)
         {
           return false;
         }
-        T validator;
-        auto error = validator.validate(*elementReader);
+        const T validator{};
+        const auto error = validator.validate(*elementReader);
         return !error.has_value();
       }
       catch (...)
@@ -131,12 +132,12 @@ struct ElementValidatorInvoker
 // Each ElementValidator must provide:
 //   static bool validate(const IDataReader& adapter,
 //                        const std::string& fieldName,
-//                        size_t index) noexcept;
+//                        std::uint64_t index) noexcept;
 
 // Shape-only element validator: accepts any element type.
 struct AnyElementValidator
 {
-  static bool validate(const IDataReader&, const std::string&, size_t) noexcept
+  static bool validate(const IDataReader&, const std::string&, std::uint64_t) noexcept
   {
     return true;
   }
@@ -149,17 +150,17 @@ struct AnyElementValidator
 template<typename ScalarValidator>
 struct ElementValidator
 {
-  static bool validate(const IDataReader& adapter, const std::string& fieldName, size_t index) noexcept
+  static bool validate(const IDataReader& adapter, const std::string& fieldName, std::uint64_t index) noexcept
   {
     try
     {
-      auto elementReader = adapter.getArrayFieldElement(fieldName, index);
+      const auto elementReader = adapter.getArrayFieldElement(fieldName, index);
       if (!elementReader)
       {
         return false;
       }
-      ScalarValidator validator(detail::kArrayElementFieldName);
-      auto error = validator.validate(*elementReader);
+      const ScalarValidator validator(detail::kArrayElementFieldName);
+      const auto error = validator.validate(*elementReader);
       return !error.has_value();
     }
     catch (...)
@@ -173,16 +174,18 @@ template<typename ElementValidator>
 class ArrayFieldValidator : public FieldValidatorBase
 {
 private:
-  std::optional<size_t> minLength_;
-  std::optional<size_t> maxLength_;
+  std::optional<std::uint64_t> minLength_;
+  std::optional<std::uint64_t> maxLength_;
 
 public:
   explicit ArrayFieldValidator(const std::string& fieldName,
-                               std::optional<size_t> minLength = std::nullopt,
-                               std::optional<size_t> maxLength = std::nullopt,
-                               bool isOptional                 = false,
-                               bool isNullable                 = false)
-    : FieldValidatorBase(fieldName, isOptional, isNullable), minLength_(minLength), maxLength_(maxLength)
+                               std::optional<std::uint64_t> minLength = std::nullopt,
+                               std::optional<std::uint64_t> maxLength = std::nullopt,
+                               bool isOptional                        = false,
+                               bool isNullable                        = false)
+    : FieldValidatorBase(fieldName, isOptional, isNullable)
+    , minLength_(minLength)
+    , maxLength_(maxLength)
   {
   }
 
@@ -192,7 +195,7 @@ public:
     {
       const std::string& fieldName = getFieldName();
 
-      if (auto err = adapter.hasField(fieldName))
+      if (const auto err = adapter.hasField(fieldName))
       {
         if (isOptional())
         {
@@ -201,7 +204,7 @@ public:
         return err.value();
       }
 
-      if (auto nullErr = adapter.isNullField(fieldName); !nullErr)
+      if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
       {
         if (isNullable())
         {
@@ -210,13 +213,13 @@ public:
         return "Field '" + fieldName + "' cannot be null";
       }
 
-      if (auto err = adapter.isArrayField(fieldName))
+      if (const auto err = adapter.isArrayField(fieldName))
       {
         return err.value();
       }
 
-      size_t length = 0;
-      if (auto err = adapter.getArrayFieldSize(fieldName, length))
+      std::uint64_t length = 0;
+      if (const auto err = adapter.getArrayFieldSize(fieldName, length))
       {
         return err.value();
       }
@@ -235,7 +238,7 @@ public:
         return oss.str();
       }
 
-      for (size_t i = 0; i < length; ++i)
+      for (std::uint64_t i = 0; i < length; ++i)
       {
         if (!detail::ElementValidatorInvoker<ElementValidator>::validate(adapter, fieldName, i))
         {

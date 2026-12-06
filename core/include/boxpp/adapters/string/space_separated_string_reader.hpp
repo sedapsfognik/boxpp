@@ -1,11 +1,12 @@
 #pragma once
 
+#include <string>
+#include <vector>
+
 #include <boxpp/adapters/data_reader.hpp>
 
-#include <string>
 #include <string_view>
 #include <unordered_map>
-#include <vector>
 
 namespace boxpp
 {
@@ -66,8 +67,8 @@ public:
 
   /// Flat token lists do not support arrays.
   std::optional<std::string> isArrayField(std::string_view fieldName) const noexcept override;
-  std::optional<std::string> getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept override;
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept override;
+  std::optional<std::string> getArrayFieldSize(std::string_view fieldName, std::uint64_t& size) const noexcept override;
+  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
 
   /// Flat token lists do not support nested objects.
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
@@ -76,8 +77,8 @@ public:
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 private:
-  std::optional<std::string>                   arityError_; ///< Set when token count != field count.
-  std::unordered_map<std::string, std::string> values_;     ///< fieldName -> token.
+  std::optional<std::string> arityError_;               ///< Set when token count != field count.
+  std::unordered_map<std::string, std::string> values_; ///< fieldName -> token.
 
   /// Returns a pointer to the bound token or nullptr if the field is absent.
   const std::string* findField(std::string_view fieldName) const noexcept;

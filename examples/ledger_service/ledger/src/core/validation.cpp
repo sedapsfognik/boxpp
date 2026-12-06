@@ -10,19 +10,33 @@ namespace ledger
 std::optional<std::string> validateTransfer(const Catalog& catalog, const TemplateDef& templ, const TransferSpec& t, bool reversal)
 {
   if (t.amount <= 0)
+  {
     return "transfer amount must be > 0";
+  }
   if (t.from == t.to)
+  {
     return "transfer from and to are the same ledger account";
+  }
   if (t.from.unit != t.to.unit)
+  {
     return "transfer crosses units (" + t.from.toString() + " -> " + t.to.toString() + ")";
+  }
   if (auto e = catalog.checkKeyShape(t.from))
+  {
     return "from: " + *e;
+  }
   if (auto e = catalog.checkKeyShape(t.to))
+  {
     return "to: " + *e;
+  }
   if (t.from.ref.size() > kMaxAccountRef || t.to.ref.size() > kMaxAccountRef)
+  {
     return "account ref too long";
+  }
   if (t.groupRef && (t.groupRef->empty() || t.groupRef->size() > kMaxGroupRef))
+  {
     return "invalid group ref";
+  }
   auto flow = reversal ? std::make_pair(t.to.type, t.from.type) : std::make_pair(t.from.type, t.to.type);
   if (!templ.flows.count(flow))
   {
@@ -37,15 +51,21 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
 {
   const auto* templ = catalog.templ(spec.templ);
   if (!templ)
-    return "unknown template " + std::to_string(spec.templ.id) + " v" + std::to_string(spec.templ.version);
+  {
+    return "unknown template " + ledger_api::toStringStd(spec.templ.id) + " v" + std::to_string(spec.templ.version);
+  }
   if (!templ->enabled)
+  {
     return "template " + templ->code + " is disabled";
+  }
   if (!reversal && !templ->reasons.empty() && !templ->reasons.count(spec.reason))
   {
-    return "reason " + std::to_string(spec.reason) + " not allowed for template " + templ->code;
+    return "reason " + ledger_api::toStringStd(spec.reason) + " not allowed for template " + templ->code;
   }
   if (spec.service.empty() || spec.service.size() > kMaxService)
+  {
     return "invalid service";
+  }
   if (!templ->services.empty() && !templ->services.count(spec.service))
   {
     return "service " + spec.service + " may not post template " + templ->code;
@@ -55,9 +75,13 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
     return "template " + templ->code + " requires an actor and a comment";
   }
   if (spec.actor && spec.actor->size() > kMaxActor)
+  {
     return "actor too long";
+  }
   if (spec.comment && spec.comment->size() > kMaxComment)
+  {
     return "comment too long";
+  }
   if (spec.idempotencyKey && (spec.idempotencyKey->empty() || spec.idempotencyKey->size() > kMaxIdempotencyKey))
   {
     return "invalid idempotency key";
@@ -66,28 +90,42 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
   for (const auto& link : spec.links)
   {
     if (!catalog.linkKind(link.kind))
-      return "unknown link kind " + std::to_string(link.kind);
+    {
+      return "unknown link kind " + std::to_string(ledger_api::toInt(link.kind));
+    }
     if (link.ref.empty() || link.ref.size() > kMaxLinkRef)
+    {
       return "invalid link ref";
+    }
     if (!seen.insert(link).second)
+    {
       return "duplicate link";
+    }
   }
   if (spec.transfers.empty() && !spec.planner)
+  {
     return "journal entry has no transfers";
+  }
   for (const auto& t : spec.transfers)
   {
     if (auto e = validateTransfer(catalog, *templ, t, reversal))
+    {
       return e;
+    }
   }
   for (const auto& k : spec.reads)
   {
     if (auto e = catalog.checkKeyShape(k))
+    {
       return "read: " + *e;
+    }
   }
   for (const auto& k : spec.closeAfter)
   {
     if (auto e = catalog.checkKeyShape(k))
+    {
       return "closeAfter: " + *e;
+    }
   }
   return std::nullopt;
 }
@@ -98,10 +136,10 @@ namespace
 struct Fnv
 {
   std::uint64_t h = 1469598103934665603ULL;
-  void bytes(const void* data, std::size_t n)
+  void bytes(const void* data, std::uint64_t n)
   {
-    const auto* p = static_cast<const unsigned char*>(data);
-    for (std::size_t i = 0; i < n; ++i)
+    const auto* const p = static_cast<const std::uint8_t*>(data);
+    for (std::uint64_t i = 0; i < n; ++i)
     {
       h ^= p[i];
       h *= 1099511628211ULL;
@@ -120,14 +158,16 @@ struct Fnv
   {
     u64(s.has_value());
     if (s)
+    {
       str(*s);
+    }
   }
   void key(const AccountKey& k)
   {
-    u64(k.type);
+    u64(ledger_api::toInt(k.type));
     u64(k.owner);
-    u64(k.unit.moneyType);
-    u64(k.unit.currency);
+    u64(ledger_api::toInt(k.unit.moneyType));
+    u64(ledger_api::toInt(k.unit.currency));
     str(k.ref);
   }
 };
@@ -136,14 +176,14 @@ struct Fnv
 std::string requestHash(const JournalEntrySpec& spec)
 {
   Fnv f;
-  f.u64(spec.templ.id);
+  f.u64(ledger_api::toInt(spec.templ.id));
   f.u64(spec.templ.version);
-  f.u64(spec.reason);
+  f.u64(ledger_api::toInt(spec.reason));
   f.str(spec.service);
   f.u64(spec.links.size());
   for (const auto& l : std::set<Link>(spec.links.begin(), spec.links.end()))
   {
-    f.u64(l.kind);
+    f.u64(ledger_api::toInt(l.kind));
     f.str(l.ref);
   }
   f.u64(spec.transfers.size());
@@ -156,10 +196,19 @@ std::string requestHash(const JournalEntrySpec& spec)
   }
   f.u64(spec.reads.size());
   for (const auto& k : spec.reads)
+  {
     f.key(k);
+  }
+  f.u64(spec.actsOn.size());
+  for (const auto id : spec.actsOn)
+  {
+    f.u64(id);
+  }
   f.u64(spec.closeAfter.size());
   for (const auto& k : spec.closeAfter)
+  {
     f.key(k);
+  }
   f.u64(spec.planner ? 1 : 0);
   f.str(spec.plannerInput);
   char buf[17];

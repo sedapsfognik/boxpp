@@ -1,8 +1,10 @@
-#include <boxpp/types/uuid.hpp>
-
+#include <cinttypes>
+#include <cstdint>
 #include <cstdio>
 #include <random>
 #include <string>
+
+#include <boxpp/types/uuid.hpp>
 
 namespace boxpp
 {
@@ -13,7 +15,7 @@ Uuid generateUuid()
   thread_local std::mt19937_64 rng = []
   {
     std::random_device rd;
-    std::seed_seq seed{ rd(), rd(), rd(), rd(), rd(), rd(), rd(), rd() };
+    std::seed_seq seed{rd(), rd(), rd(), rd(), rd(), rd(), rd(), rd()};
     return std::mt19937_64(seed);
   }();
 
@@ -23,12 +25,12 @@ Uuid generateUuid()
   char buf[37];
   std::snprintf(buf,
                 sizeof(buf),
-                "%08x-%04x-%04x-%04x-%012llx",
-                static_cast<unsigned>(hi >> 32),
-                static_cast<unsigned>((hi >> 16) & 0xFFFF),
-                static_cast<unsigned>(hi & 0xFFFF),
-                static_cast<unsigned>(lo >> 48),
-                static_cast<unsigned long long>(lo & 0xFFFFFFFFFFFFull));
+                "%08" PRIx32 "-%04" PRIx32 "-%04" PRIx32 "-%04" PRIx32 "-%012" PRIx64,
+                static_cast<std::uint32_t>(hi >> 32),
+                static_cast<std::uint32_t>((hi >> 16) & 0xFFFF),
+                static_cast<std::uint32_t>(hi & 0xFFFF),
+                static_cast<std::uint32_t>(lo >> 48),
+                static_cast<std::uint64_t>(lo & 0xFFFFFFFFFFFFull));
   return detail::StrongTypeAccess::make<Uuid>(std::string(buf));
 }
 

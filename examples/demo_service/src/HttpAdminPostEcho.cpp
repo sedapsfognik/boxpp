@@ -1,6 +1,7 @@
+#include "generated/cpp/service/DemoService/endpoints/HttpAdminPostEcho.hpp"
+
 #include "generated/cpp/models/EchoResponse.hpp"
 #include "generated/cpp/models/EchoResponseValidator.hpp"
-#include "generated/cpp/service/DemoService/endpoints/HttpAdminPostEcho.hpp"
 
 using boxpp::HttpResult;
 
@@ -12,9 +13,7 @@ using boxpp::HttpResult;
 // is DemoService*, so every declared resource is available by its typed
 // accessor: notesPostgres(), auditMysql(), cacheRedis(), busRmq(), ….
 
-// clang-format off
 BOXPP_HTTP(DemoService, EchoRequest, body)
-// clang-format on
 {
   return HttpResult<EchoResponse>(Pistache::Http::Code::Ok, EchoResponseValidator::create(body->text()).model);
 }

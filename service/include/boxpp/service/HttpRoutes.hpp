@@ -1,25 +1,26 @@
 #pragma once
 
-#include <boxpp/service/ApiKeyAuthorization.hpp>
-#include <boxpp/service/JwtAuthorization.hpp>
-#include <boxpp/service/LogPreview.hpp>
 #include <algorithm>
 #include <cctype>
 #include <chrono>
-#include <random>
-#include <thread>
-#include <boxpp/boxpp.hpp>
-#include <spdlog/spdlog.h>
+#include <cstdint>
 #include <functional>
 #include <map>
+#include <random>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
-#include <settings/HttpSettings.hpp>
+#include <boxpp/boxpp.hpp>
+#include <boxpp/service/ApiKeyAuthorization.hpp>
+#include <boxpp/service/JwtAuthorization.hpp>
+#include <boxpp/service/LogPreview.hpp>
 #include <nlohmann/json.hpp>
 #include <pistache/router.h>
+#include <settings/HttpSettings.hpp>
+#include <spdlog/spdlog.h>
 
 #include <string_view>
 
@@ -48,12 +49,12 @@ inline std::map<std::string, std::string> boxpp_extract_form_data(const Pistache
   std::string pair;
   while (std::getline(stream, pair, '&'))
   {
-    auto eqPos = pair.find('=');
+    const auto eqPos = pair.find('=');
     if (eqPos != std::string::npos)
     {
-      std::string key   = pair.substr(0, eqPos);
-      std::string value = pair.substr(eqPos + 1);
-      formDataMap[key]  = value;
+      const std::string key   = pair.substr(0, eqPos);
+      const std::string value = pair.substr(eqPos + 1);
+      formDataMap[key]        = value;
     }
   }
   return formDataMap;
@@ -66,7 +67,7 @@ inline std::string boxpp_serialize_model(const Model& model, std::string_view mi
   if (mimeType == "application/json")
   {
     boxpp::ensureNlohmannJsonWriterRegistered();
-    auto writeResult = Validator::template write<nlohmann::json>(model, mimeType);
+    const auto writeResult = Validator::template write<nlohmann::json>(model, mimeType);
     if (writeResult.error)
     {
       throw std::runtime_error("Serialization error: " + *writeResult.error);
@@ -74,7 +75,7 @@ inline std::string boxpp_serialize_model(const Model& model, std::string_view mi
     return writeResult.data->dump();
   }
   // Fallback for protobuf or other MIME types
-  auto writeResult = Validator::template write<std::string>(model, mimeType);
+  const auto writeResult = Validator::template write<std::string>(model, mimeType);
   if (writeResult.error)
   {
     throw std::runtime_error("Serialization error: " + *writeResult.error);
@@ -100,21 +101,21 @@ inline std::string boxpp_thread_id_str()
 // Generates a random UUID v4 string (xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx).
 inline std::string boxpp_generate_request_uuid()
 {
-  static thread_local std::mt19937 rng([] {
-    return static_cast<std::mt19937::result_type>(
-      std::chrono::steady_clock::now().time_since_epoch().count() ^
-      std::hash<std::thread::id>{}(std::this_thread::get_id()));
-  }());
+  static thread_local std::mt19937 rng(
+    []
+    {
+      return static_cast<std::mt19937::result_type>(std::chrono::steady_clock::now().time_since_epoch().count() ^
+                                                    std::hash<std::thread::id>{}(std::this_thread::get_id()));
+    }());
   std::uniform_int_distribution<uint32_t> dist;
   const auto a  = dist(rng);
   const auto b  = dist(rng);
-  const auto c  = (dist(rng) & 0x0FFFu) | 0x4000u;  // version 4
-  const auto d  = (dist(rng) & 0x3FFFu) | 0x8000u;  // variant 10xx
+  const auto c  = (dist(rng) & 0x0FFFu) | 0x4000u; // version 4
+  const auto d  = (dist(rng) & 0x3FFFu) | 0x8000u; // variant 10xx
   const auto e1 = dist(rng);
   const auto e2 = dist(rng) & 0xFFFFu;
   char buf[37];
-  std::snprintf(buf, sizeof(buf), "%08x-%04x-%04x-%04x-%04x%08x",
-                a, b & 0xFFFFu, c, d, e2, e1);
+  std::snprintf(buf, sizeof(buf), "%08x-%04x-%04x-%04x-%04x%08x", a, b & 0xFFFFu, c, d, e2, e1);
   return buf;
 }
 
@@ -134,9 +135,17 @@ inline std::string boxpp_extract_request_uuid(const Pistache::Rest::Request& req
   for (const auto& [key, val] : hdrs)
   {
     std::string lower = key;
-    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return std::tolower(c); });
+    std::transform(lower.begin(),
+                   lower.end(),
+                   lower.begin(),
+                   [](unsigned char c)
+                   {
+                     return std::tolower(c);
+                   });
     if (lower == "x-request-id" && !val.empty())
+    {
       return val;
+    }
   }
   return boxpp_generate_request_uuid();
 }
@@ -148,7 +157,13 @@ inline std::string boxpp_http_client_ip(const Pistache::Rest::Request& req)
   for (const auto& [key, val] : hdrs)
   {
     std::string lower = key;
-    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return std::tolower(c); });
+    std::transform(lower.begin(),
+                   lower.end(),
+                   lower.begin(),
+                   [](unsigned char c)
+                   {
+                     return std::tolower(c);
+                   });
     if (lower == "x-forwarded-for" && !val.empty())
     {
       // X-Forwarded-For may be a comma-separated list; take the first entry
@@ -166,9 +181,12 @@ inline std::string boxpp_inject_debug_data(const std::string& jsonStr, double ha
   try
   {
     auto json          = nlohmann::json::parse(jsonStr);
-    json["debug_data"] = { { "handler_fn_ms", static_cast<int64_t>(handler_fn_ms) }, { "thread_id", boxpp_thread_id_str() } };
+    json["debug_data"] = {{"handler_fn_ms", static_cast<int64_t>(handler_fn_ms)}, {"thread_id", boxpp_thread_id_str()}};
     const auto& uuid   = boxpp_thread_request_uuid();
-    if (!uuid.empty()) json["debug_data"]["request_uuid"] = uuid;
+    if (!uuid.empty())
+    {
+      json["debug_data"]["request_uuid"] = uuid;
+    }
     return json.dump();
   }
   catch (...)
@@ -181,11 +199,12 @@ inline std::string boxpp_inject_debug_data(const std::string& jsonStr, double ha
 // Automatically includes request_uuid from boxpp_thread_request_uuid() when set.
 inline std::string boxpp_make_error_response(const std::string& error, double handler_fn_ms)
 {
-  nlohmann::json json;
-  json["error"]      = error;
-  json["debug_data"] = { { "handler_fn_ms", static_cast<int64_t>(handler_fn_ms) }, { "thread_id", boxpp_thread_id_str() } };
-  const auto& uuid   = boxpp_thread_request_uuid();
-  if (!uuid.empty()) json["debug_data"]["request_uuid"] = uuid;
+  nlohmann::json json = {{"error", error}, {"debug_data", {{"handler_fn_ms", static_cast<int64_t>(handler_fn_ms)}, {"thread_id", boxpp_thread_id_str()}}}};
+  const auto& uuid    = boxpp_thread_request_uuid();
+  if (!uuid.empty())
+  {
+    json["debug_data"]["request_uuid"] = uuid;
+  }
   return json.dump();
 }
 
@@ -205,32 +224,58 @@ inline std::string boxpp_make_error_response(const std::string& error, double ha
 inline void boxpp_log_http_request(bool enabled, std::string_view method, std::string_view path, const std::string& body, const std::string& clientIp = {})
 {
   if (!enabled)
+  {
     return;
+  }
   const auto& uuid = boxpp_thread_request_uuid();
   if (body.empty())
+  {
     spdlog::info("[http] request  {} {} ip={} request_uuid={}", method, path, clientIp, uuid);
+  }
   else
+  {
     spdlog::info("[http] request  {} {} ip={} request_uuid={} body={}", method, path, clientIp, uuid, boxpp_body_preview(body));
+  }
 }
 
-inline void boxpp_log_http_response(bool enabled, int httpCode, const std::string& body)
+inline void boxpp_log_http_response(bool enabled, std::int32_t httpCode, const std::string& body)
 {
   if (!enabled)
+  {
     return;
+  }
   if (httpCode >= 500)
   {
-    if (body.empty()) spdlog::error("[http] response {}", httpCode);
-    else spdlog::error("[http] response {} body={}", httpCode, boxpp_body_preview(body));
+    if (body.empty())
+    {
+      spdlog::error("[http] response {}", httpCode);
+    }
+    else
+    {
+      spdlog::error("[http] response {} body={}", httpCode, boxpp_body_preview(body));
+    }
   }
   else if (httpCode >= 400)
   {
-    if (body.empty()) spdlog::warn("[http] response {}", httpCode);
-    else spdlog::warn("[http] response {} body={}", httpCode, boxpp_body_preview(body));
+    if (body.empty())
+    {
+      spdlog::warn("[http] response {}", httpCode);
+    }
+    else
+    {
+      spdlog::warn("[http] response {} body={}", httpCode, boxpp_body_preview(body));
+    }
   }
   else
   {
-    if (body.empty()) spdlog::info("[http] response {} (empty body)", httpCode);
-    else spdlog::info("[http] response {} body={}", httpCode, boxpp_body_preview(body));
+    if (body.empty())
+    {
+      spdlog::info("[http] response {} (empty body)", httpCode);
+    }
+    else
+    {
+      spdlog::info("[http] response {} body={}", httpCode, boxpp_body_preview(body));
+    }
   }
 }
 
@@ -246,21 +291,63 @@ inline HttpSettings::CPtr& boxpp_thread_http_settings()
 
 // Per-category HTTP logging flag helpers, for the server handling the current
 // request. The service parameter is kept for the call sites' sake.
-template<typename Service> inline bool boxpp_http_log_request_enabled(const Service*) { const auto& c = boxpp_thread_http_settings(); return c && c->log_request().value_or(false); }
-template<typename Service> inline bool boxpp_http_log_200_enabled(const Service*)     { const auto& c = boxpp_thread_http_settings(); return c && c->log_200().value_or(false);     }
-template<typename Service> inline bool boxpp_http_log_400_enabled(const Service*)     { const auto& c = boxpp_thread_http_settings(); return c && c->log_400().value_or(false);     }
-template<typename Service> inline bool boxpp_http_log_401_enabled(const Service*)     { const auto& c = boxpp_thread_http_settings(); return c && c->log_401().value_or(false);     }
-template<typename Service> inline bool boxpp_http_log_404_enabled(const Service*)     { const auto& c = boxpp_thread_http_settings(); return c && c->log_404().value_or(false);     }
-template<typename Service> inline bool boxpp_http_log_500_enabled(const Service*)     { const auto& c = boxpp_thread_http_settings(); return c && c->log_500().value_or(false);     }
+template<typename Service>
+inline bool boxpp_http_log_request_enabled(const Service*)
+{
+  const auto& c = boxpp_thread_http_settings();
+  return c && c->log_request().value_or(false);
+}
+template<typename Service>
+inline bool boxpp_http_log_200_enabled(const Service*)
+{
+  const auto& c = boxpp_thread_http_settings();
+  return c && c->log_200().value_or(false);
+}
+template<typename Service>
+inline bool boxpp_http_log_400_enabled(const Service*)
+{
+  const auto& c = boxpp_thread_http_settings();
+  return c && c->log_400().value_or(false);
+}
+template<typename Service>
+inline bool boxpp_http_log_401_enabled(const Service*)
+{
+  const auto& c = boxpp_thread_http_settings();
+  return c && c->log_401().value_or(false);
+}
+template<typename Service>
+inline bool boxpp_http_log_404_enabled(const Service*)
+{
+  const auto& c = boxpp_thread_http_settings();
+  return c && c->log_404().value_or(false);
+}
+template<typename Service>
+inline bool boxpp_http_log_500_enabled(const Service*)
+{
+  const auto& c = boxpp_thread_http_settings();
+  return c && c->log_500().value_or(false);
+}
 
 // Selects the per-category enabled flag based on the HTTP status code.
 template<typename Service>
-inline bool boxpp_should_log_response(const Service* s, int code)
+inline bool boxpp_should_log_response(const Service* s, std::int32_t code)
 {
-  if (code >= 500) return boxpp_http_log_500_enabled(s);
-  if (code == 404) return boxpp_http_log_404_enabled(s);
-  if (code == 401 || code == 403) return boxpp_http_log_401_enabled(s);
-  if (code >= 400) return boxpp_http_log_400_enabled(s);
+  if (code >= 500)
+  {
+    return boxpp_http_log_500_enabled(s);
+  }
+  if (code == 404)
+  {
+    return boxpp_http_log_404_enabled(s);
+  }
+  if (code == 401 || code == 403)
+  {
+    return boxpp_http_log_401_enabled(s);
+  }
+  if (code >= 400)
+  {
+    return boxpp_http_log_400_enabled(s);
+  }
   return boxpp_http_log_200_enabled(s);
 }
 
@@ -294,7 +381,9 @@ namespace boxpp
 class ScopedHandlerLog
 {
 public:
-  ScopedHandlerLog(std::string_view /*category*/, std::string /*label*/) {}
+  ScopedHandlerLog(std::string_view /*category*/, std::string /*label*/)
+  {
+  }
   ~ScopedHandlerLog() = default;
 
   ScopedHandlerLog(const ScopedHandlerLog&)            = delete;
@@ -307,12 +396,18 @@ inline const char* boxpp_http_method_name(Pistache::Http::Method method)
 {
   switch (method)
   {
-    case Pistache::Http::Method::Get: return "GET";
-    case Pistache::Http::Method::Post: return "POST";
-    case Pistache::Http::Method::Put: return "PUT";
-    case Pistache::Http::Method::Delete: return "DELETE";
-    case Pistache::Http::Method::Patch: return "PATCH";
-    default: return "HTTP";
+    case Pistache::Http::Method::Get:
+      return "GET";
+    case Pistache::Http::Method::Post:
+      return "POST";
+    case Pistache::Http::Method::Put:
+      return "PUT";
+    case Pistache::Http::Method::Delete:
+      return "DELETE";
+    case Pistache::Http::Method::Patch:
+      return "PATCH";
+    default:
+      return "HTTP";
   }
 }
 
@@ -327,18 +422,19 @@ inline const char* boxpp_http_method_name(Pistache::Http::Method method)
 // service type is complete (the route-macro call site), keeping this header free
 // of BaseService.
 template<typename Service>
-inline Pistache::Rest::Route::Result
-boxpp_handle_not_found(const Service* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)
+inline Pistache::Rest::Route::Result boxpp_handle_not_found(const Service* self, const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)
 {
-  const char* method = boxpp_http_method_name(req.method());
-  if (boxpp_http_log_404_enabled(self)) spdlog::warn("[http] no matching route: {} {} -> 404", method, req.resource());
+  const char* const method = boxpp_http_method_name(req.method());
+  if (boxpp_http_log_404_enabled(self))
+  {
+    spdlog::warn("[http] no matching route: {} {} -> 404", method, req.resource());
+  }
   boxpp_log_http_request(boxpp_http_log_request_enabled(self), method, req.resource(), req.body(), boxpp_http_client_ip(req));
   const std::string body = "{\"error\":\"Not Found\"}";
   boxpp_log_http_response(boxpp_http_log_404_enabled(self), 404, body);
   res.send(Pistache::Http::Code::Not_Found, body, Pistache::Http::Mime::MediaType::fromString("application/json"));
   return Pistache::Rest::Route::Result::Ok;
 }
-
 
 // Helper macros for generating unique identifiers inside other macros.
 // Used to avoid ODR violations when the same handler function is bound to
@@ -355,11 +451,12 @@ boxpp_handle_not_found(const Service* self, const Pistache::Rest::Request& req, 
 // Validation code generators for each parameter type
 #define BOXPP_VALIDATE_headers(Model, req, res)                                                                                                                \
   Model headers;                                                                                                                                               \
-  auto headerMap   = boxpp_extract_headers(req);                                                                                                               \
-  auto headerError = headers.validate(boxpp::PistacheHeaderReader(headerMap));                                                                                 \
+  const auto headerMap   = boxpp_extract_headers(req);                                                                                                         \
+  const auto headerError = headers.validate(boxpp::PistacheHeaderReader(headerMap));                                                                           \
   if (headerError)                                                                                                                                             \
   {                                                                                                                                                            \
-    if (boxpp_http_log_400_enabled(self)) spdlog::warn("[http] 400 header validation: {}", *headerError);                                                     \
+    if (boxpp_http_log_400_enabled(self))                                                                                                                      \
+      spdlog::warn("[http] 400 header validation: {}", *headerError);                                                                                          \
     res.send(Pistache::Http::Code::Bad_Request, std::string("Header validation error: ") + *headerError);                                                      \
     return;                                                                                                                                                    \
   }
@@ -379,7 +476,7 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
       return nullptr;
     }
     boxpp::ProtobufMessageReader reader(protoMsg);
-    auto [model, error] = Validator::create(reader);
+    const auto [model, error] = Validator::create(reader);
     if (error)
     {
       spdlog::warn("[http] 400 body validation failed: {}", *error);
@@ -390,7 +487,7 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
   }
   else
   {
-    auto [model, error] = Validator::template create<boxpp::NlohmannJsonReader>(req.body());
+    const auto [model, error] = Validator::template create<boxpp::NlohmannJsonReader>(req.body());
     if (error)
     {
       spdlog::warn("[http] 400 body validation failed: {}", *error);
@@ -402,48 +499,49 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
 }
 
 #define BOXPP_VALIDATE_body(Model, req, res)                                                                                                                   \
-  std::shared_ptr<Model> body;                                                                                                                                 \
-  do                                                                                                                                                           \
+  const std::shared_ptr<Model> body =                                                                                                                          \
+    boxpp_parse_body<(std::string_view(BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _REQUEST_MIME))) ==                                  \
+                      std::string_view("application/x-protobuf")),                                                                                             \
+                     Model,                                                                                                                                    \
+                     Model##Validator,                                                                                                                         \
+                     BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _REQUEST_PROTO))>(req, res);                                           \
+  if (!body)                                                                                                                                                   \
   {                                                                                                                                                            \
-    using ProtoType_ = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _REQUEST_PROTO));                                                    \
-    constexpr bool isProto_ =                                                                                                                                  \
-      std::string_view(BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _REQUEST_MIME))) == std::string_view("application/x-protobuf");      \
-    body = boxpp_parse_body<isProto_, Model, Model##Validator, ProtoType_>(req, res);                                                                          \
-    if (!body)                                                                                                                                                 \
-    {                                                                                                                                                          \
-      return;                                                                                                                                                  \
-    }                                                                                                                                                          \
-  } while (0)
+    return;                                                                                                                                                    \
+  }
 
 #define BOXPP_VALIDATE_multipart(Model, req, res)                                                                                                              \
-  auto formDataMap = boxpp_extract_form_data(req);                                                                                                             \
+  const auto formDataMap = boxpp_extract_form_data(req);                                                                                                       \
   boxpp::PistacheFormDataReader multipartReader_(formDataMap);                                                                                                 \
-  auto [multipart, multipartError_] = Model##Validator::create(multipartReader_);                                                                              \
+  const auto [multipart, multipartError_] = Model##Validator::create(multipartReader_);                                                                        \
   if (multipartError_)                                                                                                                                         \
   {                                                                                                                                                            \
-    if (boxpp_http_log_400_enabled(self)) spdlog::warn("[http] 400 multipart validation: {}", *multipartError_);                                              \
+    if (boxpp_http_log_400_enabled(self))                                                                                                                      \
+      spdlog::warn("[http] 400 multipart validation: {}", *multipartError_);                                                                                   \
     res.send(Pistache::Http::Code::Bad_Request, std::string("Multipart validation error: ") + *multipartError_);                                               \
     return;                                                                                                                                                    \
   }
 
 #define BOXPP_VALIDATE_query(Model, req, res)                                                                                                                  \
   boxpp::UrlParamsReader queryReader_(req.query().as_str());                                                                                                   \
-  auto [query, queryError_] = Model##Validator::create(queryReader_);                                                                                          \
+  const auto [query, queryError_] = Model##Validator::create(queryReader_);                                                                                    \
   if (queryError_)                                                                                                                                             \
   {                                                                                                                                                            \
-    if (boxpp_http_log_400_enabled(self)) spdlog::warn("[http] 400 query validation: {}", *queryError_);                                                      \
+    if (boxpp_http_log_400_enabled(self))                                                                                                                      \
+      spdlog::warn("[http] 400 query validation: {}", *queryError_);                                                                                           \
     res.send(Pistache::Http::Code::Bad_Request, std::string("Query validation error: ") + *queryError_);                                                       \
     return;                                                                                                                                                    \
   }
 
 #define BOXPP_VALIDATE_pathParams(Model, req, res, pathPattern)                                                                                                \
-  std::string actualPath_  = req.resource();                                                                                                                   \
-  std::string queryString_ = req.query().as_str();                                                                                                             \
+  const std::string actualPath_  = req.resource();                                                                                                             \
+  const std::string queryString_ = req.query().as_str();                                                                                                       \
   boxpp::UrlParamsReader pathParamsReader_(pathPattern, actualPath_, queryString_);                                                                            \
-  auto [pathParams, pathParamsError_] = Model##Validator::create(pathParamsReader_);                                                                           \
+  const auto [pathParams, pathParamsError_] = Model##Validator::create(pathParamsReader_);                                                                     \
   if (pathParamsError_)                                                                                                                                        \
   {                                                                                                                                                            \
-    if (boxpp_http_log_400_enabled(self)) spdlog::warn("[http] 400 path param validation: {}", *pathParamsError_);                                            \
+    if (boxpp_http_log_400_enabled(self))                                                                                                                      \
+      spdlog::warn("[http] 400 path param validation: {}", *pathParamsError_);                                                                                 \
     res.send(Pistache::Http::Code::Bad_Request, std::string("Path parameter validation error: ") + *pathParamsError_);                                         \
     return;                                                                                                                                                    \
   }
@@ -451,13 +549,14 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
 // Query validation with path pattern - validates both path params and query
 // string as one model
 #define BOXPP_VALIDATE_query_with_path(Model, req, res, pathPattern)                                                                                           \
-  std::string actualPath_  = req.resource();                                                                                                                   \
-  std::string queryString_ = req.query().as_str();                                                                                                             \
+  const std::string actualPath_  = req.resource();                                                                                                             \
+  const std::string queryString_ = req.query().as_str();                                                                                                       \
   boxpp::UrlParamsReader queryReader_(pathPattern, actualPath_, queryString_);                                                                                 \
-  auto [query, queryError_] = Model##Validator::create(queryReader_);                                                                                          \
+  const auto [query, queryError_] = Model##Validator::create(queryReader_);                                                                                    \
   if (queryError_)                                                                                                                                             \
   {                                                                                                                                                            \
-    if (boxpp_http_log_400_enabled(self)) spdlog::warn("[http] 400 query validation: {}", *queryError_);                                                      \
+    if (boxpp_http_log_400_enabled(self))                                                                                                                      \
+      spdlog::warn("[http] 400 query validation: {}", *queryError_);                                                                                           \
     res.send(Pistache::Http::Code::Bad_Request, std::string("Query validation error: ") + *queryError_);                                                       \
     return;                                                                                                                                                    \
   }
@@ -493,7 +592,7 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
     Pistache::Http::Method method;                                                                                                                             \
     const char* path;                                                                                                                                          \
     ServiceType##_HandlerFn handler;                                                                                                                           \
-    const char* server = ""; /* resources.http name; "" = the only server */                                                                                    \
+    const char* server = ""; /* resources.http name; "" = the only server */                                                                                   \
   };                                                                                                                                                           \
   inline std::vector<ServiceType##_RouteDef>& RegistryName()                                                                                                   \
   {                                                                                                                                                            \
@@ -547,57 +646,55 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
 // setupHttpRoutes() calls it once per server the service declares.
 #define BOXPP_BIND_REGISTERED_HTTP_ROUTES(ServiceType, router, serverName)                                                                                     \
   {                                                                                                                                                            \
-  const std::string boxppHttpServer_ = (serverName);                                                                                                           \
-  const HttpSettings::CPtr boxppHttpSettings_ = getHttpSettings(boxppHttpServer_);                                                                             \
-  const bool boxppHttpOnlyServer_ = getDeclaredResources().http.size() == 1;                                                                                   \
-  for (const auto& route : ServiceType##Routes())                                                                                                              \
-  {                                                                                                                                                            \
-    if (route.server[0] == '\0' && !boxppHttpOnlyServer_)                                                                                                      \
+    const std::string boxppHttpServer_          = (serverName);                                                                                                \
+    const HttpSettings::CPtr boxppHttpSettings_ = getHttpSettings(boxppHttpServer_);                                                                           \
+    const bool boxppHttpOnlyServer_             = getDeclaredResources().http.size() == 1;                                                                     \
+    for (const auto& route : ServiceType##Routes())                                                                                                            \
     {                                                                                                                                                          \
-      spdlog::warn("[http] {} {} names no server and the service has several; not bound to '{}'",                                                              \
-                   boxpp_http_method_name(route.method), route.path, boxppHttpServer_);                                                                        \
-      continue;                                                                                                                                                \
+      if (route.server[0] == '\0' && !boxppHttpOnlyServer_)                                                                                                    \
+      {                                                                                                                                                        \
+        spdlog::warn(                                                                                                                                          \
+          "[http] {} {} names no server and the service has several; not bound to '{}'", boxpp_http_method_name(route.method), route.path, boxppHttpServer_);  \
+        continue;                                                                                                                                              \
+      }                                                                                                                                                        \
+      if (route.server[0] != '\0' && boxppHttpServer_ != route.server)                                                                                         \
+      {                                                                                                                                                        \
+        continue;                                                                                                                                              \
+      }                                                                                                                                                        \
+      router.addRoute(                                                                                                                                         \
+        route.method,                                                                                                                                          \
+        route.path,                                                                                                                                            \
+        [this, &route, boxppHttpSettings_](const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res) -> Pistache::Rest::Route::Result            \
+        {                                                                                                                                                      \
+          boxpp_thread_http_settings() = boxppHttpSettings_;                                                                                                   \
+          boxpp_thread_request_uuid()  = boxpp_extract_request_uuid(req);                                                                                      \
+          boxpp::ScopedHandlerLog boxppHandlerLog_("http", std::string(boxpp_http_method_name(route.method)) + " " + route.path);                              \
+          boxpp_log_http_request(                                                                                                                              \
+            boxpp_http_log_request_enabled(this), boxpp_http_method_name(route.method), route.path, req.body(), boxpp_http_client_ip(req));                    \
+          try                                                                                                                                                  \
+          {                                                                                                                                                    \
+            route.handler(this, req, std::move(res));                                                                                                          \
+          }                                                                                                                                                    \
+          catch (const std::exception& e)                                                                                                                      \
+          {                                                                                                                                                    \
+            if (boxpp_http_log_500_enabled(this))                                                                                                              \
+              spdlog::error(                                                                                                                                   \
+                "[http] uncaught exception in {} {} (raw handler, no response sent): {}", boxpp_http_method_name(route.method), route.path, e.what());         \
+          }                                                                                                                                                    \
+          catch (...)                                                                                                                                          \
+          {                                                                                                                                                    \
+            if (boxpp_http_log_500_enabled(this))                                                                                                              \
+              spdlog::error("[http] unknown exception in {} {} (raw handler, no response sent)", boxpp_http_method_name(route.method), route.path);            \
+          }                                                                                                                                                    \
+          return Pistache::Rest::Route::Result::Ok;                                                                                                            \
+        });                                                                                                                                                    \
     }                                                                                                                                                          \
-    if (route.server[0] != '\0' && boxppHttpServer_ != route.server)                                                                                           \
-    {                                                                                                                                                          \
-      continue;                                                                                                                                                \
-    }                                                                                                                                                          \
-    router.addRoute(                                                                                                                                           \
-      route.method,                                                                                                                                            \
-      route.path,                                                                                                                                              \
-      [this, &route, boxppHttpSettings_](const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                               \
-        -> Pistache::Rest::Route::Result                                                                                                                       \
+    router.addNotFoundHandler(                                                                                                                                 \
+      [this, boxppHttpSettings_](const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                                       \
       {                                                                                                                                                        \
         boxpp_thread_http_settings() = boxppHttpSettings_;                                                                                                     \
-        boxpp_thread_request_uuid() = boxpp_extract_request_uuid(req);                                                                                        \
-        boxpp::ScopedHandlerLog boxppHandlerLog_(                                                                                                              \
-          "http", std::string(boxpp_http_method_name(route.method)) + " " + route.path);                                                                       \
-        boxpp_log_http_request(boxpp_http_log_request_enabled(this), boxpp_http_method_name(route.method), route.path, req.body(), boxpp_http_client_ip(req));                            \
-        try                                                                                                                                                    \
-        {                                                                                                                                                      \
-          route.handler(this, req, std::move(res));                                                                                                            \
-        }                                                                                                                                                      \
-        catch (const std::exception& e)                                                                                                                        \
-        {                                                                                                                                                      \
-          if (boxpp_http_log_500_enabled(this))                                                                                                                \
-            spdlog::error("[http] uncaught exception in {} {} (raw handler, no response sent): {}",                                                                                       \
-                          boxpp_http_method_name(route.method), route.path, e.what());                                                                         \
-        }                                                                                                                                                      \
-        catch (...)                                                                                                                                            \
-        {                                                                                                                                                      \
-          if (boxpp_http_log_500_enabled(this))                                                                                                                \
-            spdlog::error("[http] unknown exception in {} {} (raw handler, no response sent)",                                                                                             \
-                          boxpp_http_method_name(route.method), route.path);                                                                                   \
-        }                                                                                                                                                      \
-        return Pistache::Rest::Route::Result::Ok;                                                                                                              \
+        return boxpp_handle_not_found(this, req, std::move(res));                                                                                              \
       });                                                                                                                                                      \
-  }                                                                                                                                                            \
-  router.addNotFoundHandler(                                                                                                                                   \
-    [this, boxppHttpSettings_](const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter res)                                                         \
-    {                                                                                                                                                          \
-      boxpp_thread_http_settings() = boxppHttpSettings_;                                                                                                       \
-      return boxpp_handle_not_found(this, req, std::move(res));                                                                                                \
-    });                                                                                                                                                        \
   }
 
 // Typed handlers: an exception thrown by the handler body becomes a 500
@@ -607,25 +704,27 @@ template<typename Service>
 inline void boxpp_log_handler_exception(const Service* self, const Pistache::Rest::Request& req, const char* what)
 {
   if (boxpp_http_log_500_enabled(self))
+  {
     spdlog::error("[http] 500 uncaught exception in {} {}: {}", boxpp_http_method_name(req.method()), req.resource(), what);
+  }
 }
 
-#define BOXPP_INVOKE_TYPED_HANDLER(call)                                                                                                                   \
-  [&]() -> decltype(call)                                                                                                                                  \
-  {                                                                                                                                                        \
-    try                                                                                                                                                    \
-    {                                                                                                                                                      \
-      return call;                                                                                                                                         \
-    }                                                                                                                                                      \
-    catch (const std::exception& e)                                                                                                                        \
-    {                                                                                                                                                      \
-      boxpp_log_handler_exception(self, req, e.what());                                                                                                    \
-    }                                                                                                                                                      \
-    catch (...)                                                                                                                                            \
-    {                                                                                                                                                      \
-      boxpp_log_handler_exception(self, req, "unknown exception");                                                                                         \
-    }                                                                                                                                                      \
-    return decltype(call)(Pistache::Http::Code::Internal_Server_Error, std::string("Internal server error"));                                              \
+#define BOXPP_INVOKE_TYPED_HANDLER(call)                                                                                                                       \
+  [&]() -> decltype(call)                                                                                                                                      \
+  {                                                                                                                                                            \
+    try                                                                                                                                                        \
+    {                                                                                                                                                          \
+      return call;                                                                                                                                             \
+    }                                                                                                                                                          \
+    catch (const std::exception& e)                                                                                                                            \
+    {                                                                                                                                                          \
+      boxpp_log_handler_exception(self, req, e.what());                                                                                                        \
+    }                                                                                                                                                          \
+    catch (...)                                                                                                                                                \
+    {                                                                                                                                                          \
+      boxpp_log_handler_exception(self, req, "unknown exception");                                                                                             \
+    }                                                                                                                                                          \
+    return decltype(call)(Pistache::Http::Code::Internal_Server_Error, std::string("Internal server error"));                                                  \
   }()
 
 // Helper macros for parameter types in handler signatures
@@ -640,18 +739,19 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
 #define BOXPP_SEND_TYPED_RESPONSE(result, res, handler_fn_ms)                                                                                                  \
   if (result.isError())                                                                                                                                        \
   {                                                                                                                                                            \
-    std::string boxppErrBody_ = boxpp_make_error_response(*result.getError(), handler_fn_ms);                                                                  \
-    boxpp_log_http_response(boxpp_should_log_response(self, static_cast<int>(result.getHttpCode())), static_cast<int>(result.getHttpCode()), boxppErrBody_);   \
-    res.send(result.getHttpCode(), boxppErrBody_, Pistache::Http::Mime::MediaType::fromString("application/json"));                                                        \
+    const std::string boxppErrBody_ = boxpp_make_error_response(*result.getError(), handler_fn_ms);                                                            \
+    boxpp_log_http_response(                                                                                                                                   \
+      boxpp_should_log_response(self, static_cast<std::int32_t>(result.getHttpCode())), static_cast<std::int32_t>(result.getHttpCode()), boxppErrBody_);       \
+    res.send(result.getHttpCode(), boxppErrBody_, Pistache::Http::Mime::MediaType::fromString("application/json"));                                            \
   }                                                                                                                                                            \
   else                                                                                                                                                         \
   {                                                                                                                                                            \
-    using ResponseValidator_ = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_VALIDATOR));                                       \
-    std::string mimeType     = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_MIME));                                            \
-    std::string responseBody = boxpp_serialize_model<std::decay_t<decltype(*result.getModel())>, ResponseValidator_>(*result.getModel(), mimeType);            \
-    responseBody             = boxpp_inject_debug_data(responseBody, handler_fn_ms);                                                                           \
-    boxpp_log_http_response(boxpp_http_log_200_enabled(self), static_cast<int>(result.getHttpCode()), responseBody);                                           \
-    res.send(result.getHttpCode(), responseBody, Pistache::Http::Mime::MediaType::fromString(mimeType));                                                                   \
+    using ResponseValidator_       = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_VALIDATOR));                                 \
+    const std::string mimeType     = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _RESPONSE_MIME));                                      \
+    const std::string responseBody = boxpp_inject_debug_data(                                                                                                  \
+      boxpp_serialize_model<std::decay_t<decltype(*result.getModel())>, ResponseValidator_>(*result.getModel(), mimeType), handler_fn_ms);                     \
+    boxpp_log_http_response(boxpp_http_log_200_enabled(self), static_cast<std::int32_t>(result.getHttpCode()), responseBody);                                  \
+    res.send(result.getHttpCode(), responseBody, Pistache::Http::Mime::MediaType::fromString(mimeType));                                                       \
   }
 
 // ---------------------------------------------------------------------------
@@ -671,17 +771,17 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
 // ({name} in the spec's path).
 // ---------------------------------------------------------------------------
 
-#define BOXPP_HTTP_CURRENT(suffix)        BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, suffix))
-#define BOXPP_HTTP_CURRENT_METHOD         BOXPP_HTTP_CURRENT(_METHOD)
-#define BOXPP_HTTP_CURRENT_ROUTE          BOXPP_HTTP_CURRENT(_ROUTE)
-#define BOXPP_HTTP_CURRENT_PATTERN        BOXPP_HTTP_CURRENT(_PATTERN)
-#define BOXPP_HTTP_RESULT_                boxpp::HttpResult<BOXPP_HTTP_CURRENT(_RESPONSE_TYPE)>
+#define BOXPP_HTTP_CURRENT(suffix) BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, suffix))
+#define BOXPP_HTTP_CURRENT_METHOD BOXPP_HTTP_CURRENT(_METHOD)
+#define BOXPP_HTTP_CURRENT_ROUTE BOXPP_HTTP_CURRENT(_ROUTE)
+#define BOXPP_HTTP_CURRENT_PATTERN BOXPP_HTTP_CURRENT(_PATTERN)
+#define BOXPP_HTTP_RESULT_ boxpp::HttpResult<BOXPP_HTTP_CURRENT(_RESPONSE_TYPE)>
 
 // Validation of one parameter kind (declares the parameter's variable).
-#define BOXPP_HTTP_VALIDATE_headers(Model)    BOXPP_VALIDATE_headers(Model, req, res);
-#define BOXPP_HTTP_VALIDATE_body(Model)       BOXPP_VALIDATE_body(Model, req, res);
-#define BOXPP_HTTP_VALIDATE_multipart(Model)  BOXPP_VALIDATE_multipart(Model, req, res);
-#define BOXPP_HTTP_VALIDATE_query(Model)      BOXPP_VALIDATE_query_with_path(Model, req, res, std::string(BOXPP_HTTP_CURRENT_PATTERN));
+#define BOXPP_HTTP_VALIDATE_headers(Model) BOXPP_VALIDATE_headers(Model, req, res);
+#define BOXPP_HTTP_VALIDATE_body(Model) BOXPP_VALIDATE_body(Model, req, res);
+#define BOXPP_HTTP_VALIDATE_multipart(Model) BOXPP_VALIDATE_multipart(Model, req, res);
+#define BOXPP_HTTP_VALIDATE_query(Model) BOXPP_VALIDATE_query_with_path(Model, req, res, std::string(BOXPP_HTTP_CURRENT_PATTERN));
 #define BOXPP_HTTP_VALIDATE_pathParams(Model) BOXPP_VALIDATE_pathParams(Model, req, res, std::string(BOXPP_HTTP_CURRENT_PATTERN));
 
 // The registration shared by every arity: VALIDATE declares the parameters,
@@ -699,9 +799,9 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
           {                                                                                                                         \
             BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                      \
             VALIDATE                                                                                                                \
-            auto boxpp_t0_         = std::chrono::steady_clock::now();                                                              \
-            auto result            = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler ARGS); \
-            auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count(); \
+            const auto boxpp_t0_         = std::chrono::steady_clock::now();                                                        \
+            const auto result            = BOXPP_INVOKE_TYPED_HANDLER(reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler ARGS); \
+            const auto boxpp_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_t0_).count(); \
             BOXPP_SEND_TYPED_RESPONSE(result, res, boxpp_handler_ms_)                                                               \
           } });                                                                                                                     \
     }                                                                                                                               \
@@ -763,7 +863,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
 
 // BOXPP_HTTP(Service[, Model, kind]...) — up to three validated parameters.
 #define BOXPP_HTTP_PICK_(_1, _2, _3, _4, _5, _6, _7, NAME, ...) NAME
-#define BOXPP_HTTP(...)                                                                                                     \
-  BOXPP_HTTP_PICK_(__VA_ARGS__, BOXPP_HTTP_3, BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_2, BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_1, \
-                   BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_0)                                                                   \
+#define BOXPP_HTTP(...)                                                                                                                                        \
+  BOXPP_HTTP_PICK_(                                                                                                                                            \
+    __VA_ARGS__, BOXPP_HTTP_3, BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_2, BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_1, BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_0)            \
   (__VA_ARGS__)

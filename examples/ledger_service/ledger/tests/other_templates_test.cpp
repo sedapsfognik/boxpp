@@ -15,25 +15,89 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
   for (OwnerId p = 1; p <= 3; ++p)
   {
     m.fund(p, 11);
-    ASSERT_EQ(m.ledger.post(tournaments::registerPlayer(test::meta(), p, kEur, "T1", 10, 1)).result, PostResult::Posted);
+    ASSERT_EQ(m.ledger
+                .post(tournaments::registerPlayer(test::meta(),
+                                                  p,
+                                                  "T1",
+                                                  Funds{
+                                                    .unit   = kEur,
+                                                    .amount = 10,
+                                                  },
+                                                  Funds{
+                                                    .unit   = kEur,
+                                                    .amount = 1,
+                                                  }))
+                .result,
+              PostingResult::Posted);
   }
-  AccountKey pool = houseKey(acct::TournamentPool, kEur, "T1");
-  EXPECT_EQ(m.ledger.balanceOf(pool), 30);
-  EXPECT_EQ(m.ledger.balanceOf(houseKey(acct::HouseFeeIncome, kEur, "0")), 3);
+  AccountKey pool = houseKey(AccountType::TournamentPool, kEur, "T1");
+  EXPECT_EQ(m.balance(pool), 30);
+  EXPECT_EQ(m.balance(houseKey(AccountType::HouseFeeIncome, kEur, "0")), 3);
 
   // Player 3 unregisters: buy-in and fee back.
-  ASSERT_EQ(m.ledger.post(tournaments::unregisterPlayer(test::meta(), 3, kEur, "T1", 10, 1)).result, PostResult::Posted);
+  ASSERT_EQ(m.ledger
+              .post(tournaments::unregisterPlayer(test::meta(),
+                                                  3,
+                                                  "T1",
+                                                  Funds{
+                                                    .unit   = kEur,
+                                                    .amount = 10,
+                                                  },
+                                                  Funds{
+                                                    .unit   = kEur,
+                                                    .amount = 1,
+                                                  }))
+              .result,
+            PostingResult::Posted);
   EXPECT_EQ(m.available(3), 11);
 
   // Guarantee of 50: the house tops up the overlay.
-  ASSERT_EQ(m.ledger.post(tournaments::overlay(test::meta(), kEur, "T1", 30)).result, PostResult::Posted);
-  EXPECT_EQ(m.ledger.balanceOf(houseKey(acct::HouseOverlayExpense, kEur)), -30);
+  ASSERT_EQ(m.ledger
+              .post(tournaments::overlay(test::meta(),
+                                         "T1",
+                                         Funds{
+                                           .unit   = kEur,
+                                           .amount = 30,
+                                         }))
+              .result,
+            PostingResult::Posted);
+  EXPECT_EQ(m.balance(houseKey(AccountType::HouseOverlayExpense, kEur)), -30);
 
-  ASSERT_EQ(m.ledger.post(tournaments::awardPrize(test::meta(), 1, kEur, "T1", 35, false)).result, PostResult::Posted);
+  ASSERT_EQ(m.ledger
+              .post(tournaments::awardPrize(test::meta(),
+                                            1,
+                                            "T1",
+                                            Funds{
+                                              .unit   = kEur,
+                                              .amount = 35,
+                                            },
+                                            false))
+              .result,
+            PostingResult::Posted);
   // Closing the pool with money left in it is refused (invariant I7).
-  EXPECT_EQ(m.ledger.post(tournaments::awardPrize(test::meta(), 2, kEur, "T1", 10, true)).result, PostResult::PreconditionFailed);
-  ASSERT_EQ(m.ledger.post(tournaments::awardPrize(test::meta(), 2, kEur, "T1", 15, true)).result, PostResult::Posted);
-  EXPECT_FALSE(m.ledger.account(pool)->open);
+  EXPECT_EQ(m.ledger
+              .post(tournaments::awardPrize(test::meta(),
+                                            2,
+                                            "T1",
+                                            Funds{
+                                              .unit   = kEur,
+                                              .amount = 10,
+                                            },
+                                            true))
+              .result,
+            PostingResult::PreconditionFailed);
+  ASSERT_EQ(m.ledger
+              .post(tournaments::awardPrize(test::meta(),
+                                            2,
+                                            "T1",
+                                            Funds{
+                                              .unit   = kEur,
+                                              .amount = 15,
+                                            },
+                                            true))
+              .result,
+            PostingResult::Posted);
+  EXPECT_FALSE(m.account(pool)->open);
   EXPECT_EQ(m.available(1), 35); // paid 11 to register, won 35
   EXPECT_TRUE(m.reconcile().clean());
 }
@@ -41,40 +105,150 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
 TEST(Promo, CreditsCompensationPayrollP2PAndManagedFloat)
 {
   MemoryLedger m;
-  ASSERT_EQ(m.ledger.post(promo::credit(test::meta(), 1, kEur, "daily", 10, "d1")).result, PostResult::Posted);
-  ASSERT_EQ(m.ledger.post(promo::compensation(test::meta(), 1, kEur, 5, "c1")).result, PostResult::Posted);
-  ASSERT_EQ(m.ledger.post(promo::payroll(test::meta(), 1, kEur, 20, "pay1")).result, PostResult::Posted);
-  ASSERT_EQ(m.ledger.post(promo::payroll(test::meta(), 1, kEur, -3, "pay2")).result, PostResult::Posted);
-  ASSERT_EQ(m.ledger.post(promo::managedFloat(test::meta(), 1, kEur, 8, "mf")).result, PostResult::Posted);
+  ASSERT_EQ(m.ledger
+              .post(promo::credit(test::meta(),
+                                  1,
+                                  "daily",
+                                  Funds{
+                                    .unit   = kEur,
+                                    .amount = 10,
+                                  },
+                                  "d1"))
+              .result,
+            PostingResult::Posted);
+  ASSERT_EQ(m.ledger
+              .post(promo::compensation(test::meta(),
+                                        1,
+                                        Funds{
+                                          .unit   = kEur,
+                                          .amount = 5,
+                                        },
+                                        "c1"))
+              .result,
+            PostingResult::Posted);
+  ASSERT_EQ(m.ledger
+              .post(promo::payroll(test::meta(),
+                                   1,
+                                   Funds{
+                                     .unit   = kEur,
+                                     .amount = 20,
+                                   },
+                                   "pay1"))
+              .result,
+            PostingResult::Posted);
+  ASSERT_EQ(m.ledger
+              .post(promo::payroll(test::meta(),
+                                   1,
+                                   Funds{
+                                     .unit   = kEur,
+                                     .amount = -3,
+                                   },
+                                   "pay2"))
+              .result,
+            PostingResult::Posted);
+  ASSERT_EQ(m.ledger
+              .post(promo::managedFloat(test::meta(),
+                                        1,
+                                        Funds{
+                                          .unit   = kEur,
+                                          .amount = 8,
+                                        },
+                                        "mf"))
+              .result,
+            PostingResult::Posted);
   EXPECT_EQ(m.available(1), 40);
 
   // P2P is one entry with one edge between the two players.
-  auto out = m.ledger.post(promo::p2pTransfer(test::meta(), 1, 2, kEur, 15, "p2p-1"));
-  ASSERT_EQ(out.result, PostResult::Posted);
+  auto out = m.ledger.post(promo::p2pTransfer(test::meta(),
+                                              1,
+                                              2,
+                                              Funds{
+                                                .unit   = kEur,
+                                                .amount = 15,
+                                              },
+                                              "p2p-1"));
+  ASSERT_EQ(out.result, PostingResult::Posted);
   EXPECT_EQ(out.transfers.size(), 1u);
   EXPECT_EQ(m.available(2), 15);
-  EXPECT_EQ(m.ledger.balanceOf(houseKey(acct::HouseBonusExpense, kEur, "daily")), -10);
-  EXPECT_EQ(m.ledger.balanceOf(houseKey(acct::HousePayrollExpense, kEur)), -17);
+  EXPECT_EQ(m.balance(houseKey(AccountType::HouseBonusExpense, kEur, "daily")), -10);
+  EXPECT_EQ(m.balance(houseKey(AccountType::HousePayrollExpense, kEur)), -17);
 }
 
 TEST(Ops, ManualAdjustmentNeedsActorAndComment)
 {
   MemoryLedger m;
-  EXPECT_EQ(m.ledger.post(ops::manualAdjustment(test::meta(), 1, kEur, 10, "m1")).result, PostResult::Invalid);
-  auto out = m.ledger.post(ops::manualAdjustment(test::staff(), 1, kEur, 10, "m1"));
-  ASSERT_EQ(out.result, PostResult::Posted);
-  EXPECT_EQ(m.ledger.entry(out.entryId)->actor, "admin:7");
-  ASSERT_EQ(m.ledger.post(ops::manualAdjustment(test::staff(), 1, kEur, -4, "m2")).result, PostResult::Posted);
+  EXPECT_EQ(m.ledger
+              .post(ops::manualAdjustment(test::meta(),
+                                          1,
+                                          Funds{
+                                            .unit   = kEur,
+                                            .amount = 10,
+                                          },
+                                          "m1"))
+              .result,
+            PostingResult::Invalid);
+  auto out = m.ledger.post(ops::manualAdjustment(test::staff(),
+                                                 1,
+                                                 Funds{
+                                                   .unit   = kEur,
+                                                   .amount = 10,
+                                                 },
+                                                 "m1"));
+  ASSERT_EQ(out.result, PostingResult::Posted);
+  EXPECT_EQ(m.entry(out.entryId)->actor, "admin:7");
+  ASSERT_EQ(m.ledger
+              .post(ops::manualAdjustment(test::staff(),
+                                          1,
+                                          Funds{
+                                            .unit   = kEur,
+                                            .amount = -4,
+                                          },
+                                          "m2"))
+              .result,
+            PostingResult::Posted);
   EXPECT_EQ(m.available(1), 6);
-  EXPECT_EQ(m.ledger.post(ops::manualAdjustment(test::staff(), 1, kEur, -7, "m3")).result, PostResult::InsufficientFunds);
+  EXPECT_EQ(m.ledger
+              .post(ops::manualAdjustment(test::staff(),
+                                          1,
+                                          Funds{
+                                            .unit   = kEur,
+                                            .amount = -7,
+                                          },
+                                          "m3"))
+              .result,
+            PostingResult::InsufficientFunds);
 }
 
 TEST(Ops, OpeningBalancesForEveryBucket)
 {
   MemoryLedger m;
-  ASSERT_EQ(m.ledger.post(ops::openingBalance(test::meta(), playerKey(acct::PlayerAvailable, 1, kEur), 100)).result, PostResult::Posted);
-  ASSERT_EQ(m.ledger.post(ops::openingBalance(test::meta(), playerKey(acct::PlayerInPlay, 1, kEur, "t1"), 40)).result, PostResult::Posted);
-  EXPECT_EQ(m.ledger.post(ops::openingBalance(test::meta(), playerKey(acct::PlayerAvailable, 1, kEur), 100)).result, PostResult::AlreadyPosted)
+  ASSERT_EQ(m.ledger
+              .post(ops::openingBalance(test::meta(),
+                                        playerKey(AccountType::PlayerAvailable, 1, kEur),
+                                        Funds{
+                                          .unit   = kEur,
+                                          .amount = 100,
+                                        }))
+              .result,
+            PostingResult::Posted);
+  ASSERT_EQ(m.ledger
+              .post(ops::openingBalance(test::meta(),
+                                        playerKey(AccountType::PlayerInPlay, 1, kEur, "t1"),
+                                        Funds{
+                                          .unit   = kEur,
+                                          .amount = 40,
+                                        }))
+              .result,
+            PostingResult::Posted);
+  EXPECT_EQ(m.ledger
+              .post(ops::openingBalance(test::meta(),
+                                        playerKey(AccountType::PlayerAvailable, 1, kEur),
+                                        Funds{
+                                          .unit   = kEur,
+                                          .amount = 100,
+                                        }))
+              .result,
+            PostingResult::AlreadyPosted)
     << "one opening balance per account";
-  EXPECT_EQ(m.ledger.balanceOf(houseKey(acct::MigrationOpening, kEur)), -140);
+  EXPECT_EQ(m.balance(houseKey(AccountType::MigrationOpening, kEur)), -140);
 }

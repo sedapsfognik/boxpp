@@ -102,19 +102,19 @@ inline auto printableInteger(T value)
 {
   if constexpr (std::is_same_v<T, int8_t> || std::is_same_v<T, uint8_t>)
   {
-    return static_cast<int>(value);
+    return static_cast<std::int32_t>(value);
   }
   else if constexpr (std::is_same_v<T, int16_t> || std::is_same_v<T, uint16_t>)
   {
-    return static_cast<int>(value);
+    return static_cast<std::int32_t>(value);
   }
   else if constexpr (std::is_signed_v<T>)
   {
-    return static_cast<long long>(value);
+    return static_cast<std::int64_t>(value);
   }
   else
   {
-    return static_cast<unsigned long long>(value);
+    return static_cast<std::uint64_t>(value);
   }
 }
 
@@ -123,7 +123,9 @@ inline auto printableInteger(T value)
 template<typename T>
 IntegerFieldValidator<T>::IntegerFieldValidator(
   const std::string& fieldName, std::optional<T> minValue, std::optional<T> maxValue, bool isOptional, bool isNullable)
-  : FieldValidatorBase(fieldName, isOptional, isNullable), minValue_(minValue), maxValue_(maxValue)
+  : FieldValidatorBase(fieldName, isOptional, isNullable)
+  , minValue_(minValue)
+  , maxValue_(maxValue)
 {
 }
 
@@ -135,7 +137,7 @@ std::optional<std::string> IntegerFieldValidator<T>::validate(const IDataReader&
     const std::string& fieldName = getFieldName();
 
     // First check if field is present
-    if (auto err = adapter.hasField(fieldName))
+    if (const auto err = adapter.hasField(fieldName))
     {
       // Field missing
       if (isOptional())
@@ -146,7 +148,7 @@ std::optional<std::string> IntegerFieldValidator<T>::validate(const IDataReader&
     }
 
     // Check if field is null (must check before getting value)
-    if (auto nullErr = adapter.isNullField(fieldName); !nullErr)
+    if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
     {
       // Field is null
       if (isNullable())
@@ -158,7 +160,7 @@ std::optional<std::string> IntegerFieldValidator<T>::validate(const IDataReader&
 
     // Field is present and not null, get the value
     std::optional<T> value;
-    if (auto err = detail::getIntegerFieldTyped(adapter, fieldName, value))
+    if (const auto err = detail::getIntegerFieldTyped(adapter, fieldName, value))
     {
       return "Field '" + fieldName + "' error: " + err.value();
     }

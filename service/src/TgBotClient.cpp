@@ -1,10 +1,10 @@
-#include <boxpp/service/TgBotClient.hpp>
-
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <exception>
 #include <mutex>
 
+#include <boxpp/service/TgBotClient.hpp>
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -27,7 +27,7 @@ std::size_t tgWriteCb(char* ptr, std::size_t size, std::size_t nmemb, void* user
 // the client's running_ flag.
 extern "C" int tgXferInfo(void* clientp, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
 {
-  auto* running = static_cast<std::atomic<bool>*>(clientp);
+  auto* const running = static_cast<std::atomic<bool>*>(clientp);
   return (running && running->load()) ? 0 : 1;
 }
 
@@ -35,14 +35,17 @@ extern "C" int tgXferInfo(void* clientp, curl_off_t, curl_off_t, curl_off_t, cur
 void ensureCurlGlobalInit()
 {
   static std::once_flag flag;
-  std::call_once(flag, []() { curl_global_init(CURL_GLOBAL_DEFAULT); });
+  std::call_once(flag,
+                 []()
+                 {
+                   curl_global_init(CURL_GLOBAL_DEFAULT);
+                 });
 }
 
 } // namespace
 
-TgBotClient::TgBotClient(TgBotSettings::CPtr settings) : settings_(std::move(settings))
+TgBotClient::TgBotClient(TgBotSettings::CPtr settings) : settings_(std::move(settings)), apiBase_("https://api.telegram.org/bot" + settings_->token())
 {
-  apiBase_ = "https://api.telegram.org/bot" + settings_->token();
 }
 
 TgBotClient::~TgBotClient()
@@ -63,25 +66,25 @@ std::string normalizeCommand(const std::string& command)
 
 void TgBotClient::onCommand(const std::string& command, const std::string& description, CommandCallback cb)
 {
-  std::lock_guard<std::mutex> lock(mutex_);
-  commands_[normalizeCommand(command)] = Command{ description, std::move(cb) };
+  const std::lock_guard<std::mutex> lock(mutex_);
+  commands_[normalizeCommand(command)] = Command{description, std::move(cb)};
 }
 
 void TgBotClient::onText(TextCallback cb)
 {
-  std::lock_guard<std::mutex> lock(mutex_);
+  const std::lock_guard<std::mutex> lock(mutex_);
   textHandler_ = std::move(cb);
 }
 
 bool TgBotClient::hasCommand(const std::string& command) const
 {
-  std::lock_guard<std::mutex> lock(mutex_);
+  const std::lock_guard<std::mutex> lock(mutex_);
   return commands_.find(normalizeCommand(command)) != commands_.end();
 }
 
 TgMenu TgBotClient::menu() const
 {
-  std::lock_guard<std::mutex> lock(mutex_);
+  const std::lock_guard<std::mutex> lock(mutex_);
   TgMenu out;
   for (const auto& [command, c] : commands_)
   {
@@ -95,10 +98,10 @@ void TgBotClient::publishMenu()
   nlohmann::json commands = nlohmann::json::array();
   for (const auto& [command, description] : menu())
   {
-    commands.push_back({ { "command", command }, { "description", description } });
+    commands.push_back({{"command", command}, {"description", description}});
   }
-  const std::string resp = apiPost("setMyCommands", nlohmann::json{ { "commands", commands } }.dump(), 10000);
-  const auto        j    = nlohmann::json::parse(resp, nullptr, /*allow_exceptions=*/false);
+  const std::string resp = apiPost("setMyCommands", nlohmann::json{{"commands", commands}}.dump(), 10000);
+  const auto j           = nlohmann::json::parse(resp, nullptr, /*allow_exceptions=*/false);
   if (j.is_object() && j.value("ok", false))
   {
     spdlog::info("[tgbot] @{} menu: {} command(s)", username_, commands.size());
@@ -147,7 +150,11 @@ bool TgBotClient::start()
   }
 
   publishMenu();
-  pollThread_ = std::thread([this]() { pollLoop(); });
+  pollThread_ = std::thread(
+    [this]()
+    {
+      pollLoop();
+    });
   return true;
 }
 
@@ -162,19 +169,15 @@ void TgBotClient::stop()
 
 void TgBotClient::pollLoop()
 {
-  const long pollSeconds = static_cast<long>(settings_->polling_timeout());
+  const std::int64_t pollSeconds = static_cast<std::int64_t>(settings_->polling_timeout());
   // The curl transfer timeout must exceed the server-side long-poll timeout.
-  const long curlTimeoutMs = (pollSeconds + 10) * 1000L;
+  const std::int64_t curlTimeoutMs = (pollSeconds + 10) * 1000;
 
   spdlog::info("[tgbot] long-polling started (timeout={}s)", pollSeconds);
 
   while (running_)
   {
-    std::string query = "timeout=" + std::to_string(pollSeconds);
-    if (offset_ != 0)
-    {
-      query += "&offset=" + std::to_string(offset_);
-    }
+    const std::string query = "timeout=" + std::to_string(pollSeconds) + (offset_ != 0 ? "&offset=" + std::to_string(offset_) : std::string());
 
     const std::string body = apiGet("getUpdates", query, curlTimeoutMs);
     if (!running_)
@@ -208,26 +211,22 @@ void TgBotClient::pollLoop()
         }
         const auto& m = upd["message"];
 
-        TgMessage msg;
-        msg.updateId = updateId;
-        if (m.contains("chat"))
-        {
-          msg.chatId = m["chat"].value("id", static_cast<std::int64_t>(0));
-        }
-        if (m.contains("from"))
-        {
-          msg.fromId   = m["from"].value("id", static_cast<std::int64_t>(0));
-          msg.fromUser = m["from"].value("username", m["from"].value("first_name", std::string{}));
-        }
-        msg.text = m.value("text", std::string{});
-
-        const TgText parsed = parseTgText(msg.text);
+        const std::string text = m.value("text", std::string{});
+        const TgText parsed    = parseTgText(text);
         if (tgForAnotherBot(parsed, username_))
         {
           continue; // "/cmd@other_bot" in a group: not ours to answer
         }
-        msg.command = parsed.command;
-        msg.args    = parsed.args;
+        const bool hasFrom = m.contains("from");
+        const TgMessage msg{
+          .updateId = updateId,
+          .chatId   = m.contains("chat") ? m["chat"].value("id", static_cast<std::int64_t>(0)) : std::int64_t{0},
+          .fromId   = hasFrom ? m["from"].value("id", static_cast<std::int64_t>(0)) : std::int64_t{0},
+          .fromUser = hasFrom ? m["from"].value("username", m["from"].value("first_name", std::string{})) : std::string{},
+          .text     = text,
+          .command  = parsed.command,
+          .args     = parsed.args,
+        };
 
         dispatch(msg);
       }
@@ -242,7 +241,7 @@ void TgBotClient::pollLoop()
   spdlog::info("[tgbot] long-polling stopped");
 }
 
-bool TgBotClient::isAuthorized(std::int64_t userId) const
+bool TgBotClient::isAuthorized(const std::int64_t userId) const
 {
   const auto& allow = settings_->allowed_user_ids();
   // No allowlist configured (absent or empty) => the bot is open to everyone.
@@ -269,22 +268,20 @@ void TgBotClient::dispatch(const TgMessage& msg)
 
   // A command runs its handler; plain text runs the text handler. Without one,
   // the reply lists the bot's commands.
-  std::function<void(const TgMessage&)> handler;
+  const std::function<void(const TgMessage&)> handler = [&]() -> std::function<void(const TgMessage&)>
   {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!msg.command.empty())
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (msg.command.empty())
     {
-      const auto it = commands_.find(msg.command);
-      if (it != commands_.end())
-      {
-        handler = it->second.handler;
-      }
+      return textHandler_;
     }
-    else
+    const auto it = commands_.find(msg.command);
+    if (it == commands_.end())
     {
-      handler = textHandler_;
+      return nullptr;
     }
-  }
+    return it->second.handler;
+  }();
 
   if (handler)
   {
@@ -301,14 +298,12 @@ void TgBotClient::dispatch(const TgMessage& msg)
   }
 }
 
-bool TgBotClient::sendMessage(std::int64_t chatId, const std::string& text)
+bool TgBotClient::sendMessage(const std::int64_t chatId, const std::string& text)
 {
-  nlohmann::json body;
-  body["chat_id"] = chatId;
-  body["text"]    = text;
+  const nlohmann::json body = {{"chat_id", chatId}, {"text", text}};
 
   // Retry transient Telegram/network failures a few times.
-  for (int attempt = 1; attempt <= 3; ++attempt)
+  for (std::int32_t attempt = 1; attempt <= 3; ++attempt)
   {
     const std::string resp = apiPost("sendMessage", body.dump(), 10000);
     if (resp.empty())
@@ -325,43 +320,32 @@ bool TgBotClient::sendMessage(std::int64_t chatId, const std::string& text)
         return true;
       }
 
-      spdlog::warn("[tgbot] sendMessage rejected by Telegram, attempt {}/3, chat={}, response={}",
-                   attempt,
-                   chatId,
-                   resp);
+      spdlog::warn("[tgbot] sendMessage rejected by Telegram, attempt {}/3, chat={}, response={}", attempt, chatId, resp);
     }
     catch (const std::exception& e)
     {
-      spdlog::warn("[tgbot] sendMessage parse error, attempt {}/3, chat={}, error={}, response={}",
-                   attempt,
-                   chatId,
-                   e.what(),
-                   resp);
+      spdlog::warn("[tgbot] sendMessage parse error, attempt {}/3, chat={}, error={}, response={}", attempt, chatId, e.what(), resp);
     }
   }
 
   return false;
 }
 
-std::string TgBotClient::apiGet(const std::string& method, const std::string& query, long timeoutMs)
+std::string TgBotClient::apiGet(const std::string& method, const std::string& query, const std::int64_t timeoutMs)
 {
-  CURL* curl = curl_easy_init();
+  CURL* const curl = curl_easy_init();
   if (!curl)
   {
     return {};
   }
 
-  std::string url = apiBase_ + "/" + method;
-  if (!query.empty())
-  {
-    url += "?" + query;
-  }
+  const std::string url = apiBase_ + "/" + method + (query.empty() ? std::string() : "?" + query);
 
   std::string resp;
   curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
   curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &tgWriteCb);
   curl_easy_setopt(curl, CURLOPT_WRITEDATA, &resp);
-  curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, timeoutMs);
+  curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, static_cast<long>(timeoutMs));
   // Allow prompt interruption on shutdown via the progress callback.
   curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
   curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, &tgXferInfo);
@@ -382,19 +366,18 @@ std::string TgBotClient::apiGet(const std::string& method, const std::string& qu
   return resp;
 }
 
-std::string TgBotClient::apiPost(const std::string& method, const std::string& jsonBody, long timeoutMs)
+std::string TgBotClient::apiPost(const std::string& method, const std::string& jsonBody, const std::int64_t timeoutMs)
 {
-  CURL* curl = curl_easy_init();
+  CURL* const curl = curl_easy_init();
   if (!curl)
   {
     return {};
   }
 
   const std::string url = apiBase_ + "/" + method;
-  std::string       resp;
+  std::string resp;
 
-  curl_slist* headers = nullptr;
-  headers             = curl_slist_append(headers, "Content-Type: application/json");
+  curl_slist* const headers = curl_slist_append(nullptr, "Content-Type: application/json");
 
   curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
   curl_easy_setopt(curl, CURLOPT_POST, 1L);
@@ -403,7 +386,7 @@ std::string TgBotClient::apiPost(const std::string& method, const std::string& j
   curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
   curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &tgWriteCb);
   curl_easy_setopt(curl, CURLOPT_WRITEDATA, &resp);
-  curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, timeoutMs);
+  curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, static_cast<long>(timeoutMs));
 
   const CURLcode rc = curl_easy_perform(curl);
   curl_slist_free_all(headers);

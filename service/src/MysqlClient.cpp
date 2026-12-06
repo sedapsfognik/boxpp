@@ -1,11 +1,10 @@
 #include <boxpp/service/MysqlClient.hpp>
-
 #include <spdlog/spdlog.h>
 
 namespace boxpp
 {
 
-MysqlClient::MysqlClient(DbSettings::CPtr settings)
+MysqlClient::MysqlClient(const DbSettings::CPtr settings)
   : host_(settings->host())
   , user_(settings->user())
   , password_(settings->password())
@@ -23,7 +22,7 @@ MysqlClient::~MysqlClient()
 
 std::shared_ptr<sqlpp::mysql::connection> MysqlClient::createConnection()
 {
-  auto config            = std::make_shared<sqlpp::mysql::connection_config>();
+  const auto config      = std::make_shared<sqlpp::mysql::connection_config>();
   config->host           = host_;
   config->user           = user_;
   config->password       = password_;
@@ -39,7 +38,7 @@ std::shared_ptr<sqlpp::mysql::connection> MysqlClient::createConnection()
 
 bool MysqlClient::connect()
 {
-  std::lock_guard<std::mutex> lock(poolMutex_);
+  const std::lock_guard<std::mutex> lock(poolMutex_);
 
   if (connected_)
   {
@@ -51,9 +50,9 @@ bool MysqlClient::connect()
     pool_.clear();
     availableConnections_.clear();
 
-    for (size_t i = 0; i < poolSize_; ++i)
+    for (std::uint64_t i = 0; i < poolSize_; ++i)
     {
-      auto conn = createConnection();
+      const auto conn = createConnection();
       pool_.push_back(conn);
       availableConnections_.push_back(conn);
     }
@@ -82,7 +81,7 @@ bool MysqlClient::connect()
 
 void MysqlClient::disconnect()
 {
-  std::lock_guard<std::mutex> lock(poolMutex_);
+  const std::lock_guard<std::mutex> lock(poolMutex_);
 
   if (connected_)
   {
@@ -95,7 +94,7 @@ void MysqlClient::disconnect()
 
 bool MysqlClient::isConnected() const
 {
-  std::lock_guard<std::mutex> lock(const_cast<std::mutex&>(poolMutex_));
+  const std::lock_guard<std::mutex> lock(const_cast<std::mutex&>(poolMutex_));
   return connected_;
 }
 
@@ -119,7 +118,7 @@ MysqlConnectionGuard MysqlClient::acquireConnection()
     throw std::runtime_error("No available MySQL connections in pool");
   }
 
-  auto conn = availableConnections_.back();
+  const auto conn = availableConnections_.back();
   availableConnections_.pop_back();
 
   return MysqlConnectionGuard(conn,
@@ -129,9 +128,9 @@ MysqlConnectionGuard MysqlClient::acquireConnection()
                               });
 }
 
-void MysqlClient::releaseConnection(std::shared_ptr<sqlpp::mysql::connection> conn)
+void MysqlClient::releaseConnection(const std::shared_ptr<sqlpp::mysql::connection> conn)
 {
-  std::lock_guard<std::mutex> lock(poolMutex_);
+  const std::lock_guard<std::mutex> lock(poolMutex_);
   availableConnections_.push_back(conn);
   poolCondition_.notify_one();
 }

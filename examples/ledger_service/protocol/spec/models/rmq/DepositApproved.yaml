@@ -6,10 +6,8 @@ properties:
     const: deposit_approved
   player:
     type: PlayerId
-  currency:
-    type: Currency
-  amount:
-    type: Money
+  funds:
+    type: Funds
   provider:
     type: PaymentProvider
     description: Whose clearing account the money comes from or goes to

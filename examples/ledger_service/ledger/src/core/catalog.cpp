@@ -1,91 +1,145 @@
 #include "ledger/core/catalog.h"
 
-#include <stdexcept>
+#include <string>
 
 namespace ledger
 {
 
 namespace
 {
-template<class Map, class Def>
-void insertUnique(Map& map, const typename Map::key_type& key, Def def, const char* what)
-{
-  if (!map.emplace(key, std::move(def)).second)
-  {
-    throw std::invalid_argument(std::string("duplicate ") + what);
-  }
-}
-
 template<class Map>
 const typename Map::mapped_type* find(const Map& map, const typename Map::key_type& key)
 {
-  auto it = map.find(key);
+  const auto it = map.find(key);
   return it == map.end() ? nullptr : &it->second;
+}
+
+std::string name(AccountType type)
+{
+  return ledger_api::toStringStd(type);
 }
 } // namespace
 
-void Catalog::addOwnerKind(OwnerKindDef def)
+std::optional<std::string> Catalog::fail(std::string error)
 {
-  auto id = def.id;
-  insertUnique(ownerKinds_, id, std::move(def), "owner kind");
+  errors_.push_back(error);
+  return error;
 }
 
-void Catalog::addRefKind(RefKindDef def)
+std::optional<std::string> Catalog::addOwnerKind(OwnerKindDef def)
 {
-  auto id = def.id;
-  insertUnique(refKinds_, id, std::move(def), "ref kind");
+  const auto id = def.id;
+  return ownerKinds_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate owner kind " + ledger_api::toStringStd(id));
 }
 
-void Catalog::addLinkKind(LinkKindDef def)
+std::optional<std::string> Catalog::addRefKind(RefKindDef def)
 {
-  auto id = def.id;
-  insertUnique(linkKinds_, id, std::move(def), "link kind");
+  const auto id = def.id;
+  return refKinds_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate ref kind " + ledger_api::toStringStd(id));
 }
 
-void Catalog::addAccountType(AccountTypeDef def)
+std::optional<std::string> Catalog::addLinkKind(LinkKindDef def)
+{
+  const auto id = def.id;
+  return linkKinds_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate link kind " + ledger_api::toStringStd(id));
+}
+
+std::optional<std::string> Catalog::addAccountType(AccountTypeDef def)
 {
   if (!ownerKind(def.ownerKind))
-    throw std::invalid_argument("account type " + def.code + ": unknown owner kind");
+  {
+    return fail("account type " + def.code + ": unknown owner kind");
+  }
   if (def.refKind && !refKind(*def.refKind))
-    throw std::invalid_argument("account type " + def.code + ": unknown ref kind");
+  {
+    return fail("account type " + def.code + ": unknown ref kind");
+  }
   if (accountTypeByCode(def.code))
-    throw std::invalid_argument("duplicate account type code " + def.code);
-  auto id = def.id;
-  insertUnique(accountTypes_, id, std::move(def), "account type");
+  {
+    return fail("duplicate account type code " + def.code);
+  }
+  const auto id = def.id;
+  return accountTypes_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate account type " + name(id));
 }
 
-void Catalog::addTemplate(TemplateDef def)
+std::optional<std::string> Catalog::addTemplate(TemplateDef def)
 {
   for (const auto& [from, to] : def.flows)
   {
     if (!accountType(from) || !accountType(to))
     {
-      throw std::invalid_argument("template " + def.code + ": flow references an unknown account type");
+      return fail("template " + def.code + ": flow references an unknown account type");
     }
   }
-  auto ref = def.ref;
-  insertUnique(templates_, ref, std::move(def), "template");
+  const auto ref = def.ref;
+  return templates_.emplace(ref, std::move(def)).second ? std::nullopt : fail("duplicate template " + ledger_api::toStringStd(ref.id));
 }
 
-TemplateDef& Catalog::mutableTemplate(TemplateRef ref)
-{
-  auto it = templates_.find(ref);
-  if (it == templates_.end())
-    throw std::invalid_argument("unknown template");
-  return it->second;
-}
-
-void Catalog::setTemplateEnabled(TemplateRef ref, bool enabled)
-{
-  mutableTemplate(ref).enabled = enabled;
-}
-void Catalog::addBalanceLink(BalanceLinkDef def)
+std::optional<std::string> Catalog::addBalanceLink(BalanceLinkDef def)
 {
   if (!accountType(def.source) || !accountType(def.target))
-    throw std::invalid_argument("balance link " + def.name + ": unknown account type");
+  {
+    return fail("balance link " + def.name + ": unknown account type");
+  }
   if (def.ratio == 0)
-    throw std::invalid_argument("balance link " + def.name + ": ratio is 0");
+  {
+    return fail("balance link " + def.name + ": ratio is 0");
+  }
+  if (!def.targetUnit)
+  {
+    return fail("balance link " + def.name + ": no target unit");
+  }
   balanceLinks_.push_back(std::move(def));
+  return std::nullopt;
+}
+
+TemplateDef* Catalog::mutableTemplate(TemplateRef ref)
+{
+  const auto it = templates_.find(ref);
+  return it == templates_.end() ? nullptr : &it->second;
+}
+
+std::optional<std::string> Catalog::setTemplateEnabled(TemplateRef ref, bool enabled)
+{
+  auto* const t = mutableTemplate(ref);
+  if (!t)
+  {
+    return fail("unknown template " + ledger_api::toStringStd(ref.id));
+  }
+  t->enabled = enabled;
+  return std::nullopt;
+}
+
+std::optional<std::string> Catalog::restrictReasons(TemplateRef ref, std::set<UpdateBalanceReason> reasons)
+{
+  auto* const t = mutableTemplate(ref);
+  if (!t)
+  {
+    return fail("unknown template " + ledger_api::toStringStd(ref.id));
+  }
+  t->reasons = std::move(reasons);
+  return std::nullopt;
+}
+
+std::optional<std::string> Catalog::restrictServices(TemplateRef ref, std::set<std::string> services)
+{
+  auto* const t = mutableTemplate(ref);
+  if (!t)
+  {
+    return fail("unknown template " + ledger_api::toStringStd(ref.id));
+  }
+  t->services = std::move(services);
+  return std::nullopt;
+}
+
+const std::vector<std::string>& Catalog::errors() const
+{
+  return errors_;
+}
+
+bool Catalog::ok() const
+{
+  return errors_.empty();
 }
 
 const std::vector<BalanceLinkDef>& Catalog::balanceLinks() const
@@ -93,28 +147,19 @@ const std::vector<BalanceLinkDef>& Catalog::balanceLinks() const
   return balanceLinks_;
 }
 
-void Catalog::restrictReasons(TemplateRef ref, std::set<ReasonCode> reasons)
-{
-  mutableTemplate(ref).reasons = std::move(reasons);
-}
-void Catalog::restrictServices(TemplateRef ref, std::set<std::string> services)
-{
-  mutableTemplate(ref).services = std::move(services);
-}
-
-const OwnerKindDef* Catalog::ownerKind(OwnerKindId id) const
+const OwnerKindDef* Catalog::ownerKind(OwnerKind id) const
 {
   return find(ownerKinds_, id);
 }
-const RefKindDef* Catalog::refKind(RefKindId id) const
+const RefKindDef* Catalog::refKind(RefKind id) const
 {
   return find(refKinds_, id);
 }
-const LinkKindDef* Catalog::linkKind(LinkKindId id) const
+const LinkKindDef* Catalog::linkKind(LinkKind id) const
 {
   return find(linkKinds_, id);
 }
-const AccountTypeDef* Catalog::accountType(AccountTypeId id) const
+const AccountTypeDef* Catalog::accountType(AccountType id) const
 {
   return find(accountTypes_, id);
 }
@@ -128,44 +173,56 @@ const AccountTypeDef* Catalog::accountTypeByCode(const std::string& code) const
   for (const auto& [id, def] : accountTypes_)
   {
     if (def.code == code)
+    {
       return &def;
+    }
   }
   return nullptr;
 }
 
 std::optional<std::string> Catalog::checkKeyShape(const AccountKey& key) const
 {
-  const auto* type = accountType(key.type);
+  const auto* const type = accountType(key.type);
   if (!type)
-    return "unknown account type " + std::to_string(key.type);
-  const auto* owner = ownerKind(type->ownerKind);
+  {
+    return "unknown account type " + name(key.type);
+  }
+  const auto* const owner = ownerKind(type->ownerKind);
   if (owner->hasOwnerId && key.owner == 0)
+  {
     return type->code + ": owner id required";
+  }
   if (!owner->hasOwnerId && key.owner != 0)
+  {
     return type->code + ": owner id must be 0";
+  }
   if (type->refKind && key.ref.empty())
+  {
     return type->code + ": ref required";
+  }
   if (!type->refKind && !key.ref.empty())
+  {
     return type->code + ": takes no ref";
+  }
   return std::nullopt;
 }
 
-const std::map<OwnerKindId, OwnerKindDef>& Catalog::ownerKinds() const
+const std::map<OwnerKind, OwnerKindDef>& Catalog::ownerKinds() const
 {
   return ownerKinds_;
 }
 
-const std::map<RefKindId, RefKindDef>& Catalog::refKinds() const
+const std::map<RefKind, RefKindDef>& Catalog::refKinds() const
 {
   return refKinds_;
 }
 
-const std::map<LinkKindId, LinkKindDef>& Catalog::linkKinds() const
+const std::map<LinkKind, LinkKindDef>& Catalog::linkKinds() const
 {
   return linkKinds_;
 }
 
-const std::map<AccountTypeId, AccountTypeDef>& Catalog::accountTypes() const
+const std::map<AccountType, AccountTypeDef>& Catalog::accountTypes() const
 {
   return accountTypes_;
 }

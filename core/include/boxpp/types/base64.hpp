@@ -7,11 +7,12 @@
 // ("" — no data — is valid), value() returns the text, which is what travels
 // on the wire. The functions below convert between it and bytes.
 
+#include <cstdint>
+#include <vector>
+
 #include <boxpp/types/generated/base64.hpp>
 
-#include <cstdint>
 #include <string_view>
-#include <vector>
 
 namespace boxpp
 {

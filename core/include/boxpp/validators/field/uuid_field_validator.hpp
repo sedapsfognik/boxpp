@@ -17,7 +17,6 @@ public:
   explicit UuidFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false);
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept override;
-
 };
 
 } // namespace boxpp

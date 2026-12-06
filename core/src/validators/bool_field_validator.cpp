@@ -5,7 +5,8 @@
 namespace boxpp
 {
 
-BoolFieldValidator::BoolFieldValidator(const std::string& fieldName, bool isOptional, bool isNullable) : FieldValidatorBase(fieldName, isOptional, isNullable)
+BoolFieldValidator::BoolFieldValidator(const std::string& fieldName, const bool isOptional, const bool isNullable)
+  : FieldValidatorBase(fieldName, isOptional, isNullable)
 {
 }
 
@@ -16,7 +17,7 @@ std::optional<std::string> BoolFieldValidator::validate(const IDataReader& adapt
     const std::string& fieldName = getFieldName();
 
     // First check if field is present
-    if (auto err = adapter.hasField(fieldName))
+    if (const auto err = adapter.hasField(fieldName))
     {
       // Field missing
       if (isOptional())
@@ -27,7 +28,7 @@ std::optional<std::string> BoolFieldValidator::validate(const IDataReader& adapt
     }
 
     // Check if field is null (must check before getting value)
-    if (auto nullErr = adapter.isNullField(fieldName); !nullErr)
+    if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
     {
       // Field is null
       if (isNullable())
@@ -39,7 +40,7 @@ std::optional<std::string> BoolFieldValidator::validate(const IDataReader& adapt
 
     // Field is present and not null, get the value
     std::optional<bool> value;
-    if (auto err = adapter.getBoolField(fieldName, value))
+    if (const auto err = adapter.getBoolField(fieldName, value))
     {
       return "Field '" + fieldName + "' is not a boolean: " + err.value();
     }

@@ -1,13 +1,12 @@
-#include <boxpp/service/PostgresClient.hpp>
-
-#include <spdlog/spdlog.h>
-
 #include <stdexcept>
+
+#include <boxpp/service/PostgresClient.hpp>
+#include <spdlog/spdlog.h>
 
 namespace boxpp
 {
 
-PostgresClient::PostgresClient(DbSettings::CPtr settings)
+PostgresClient::PostgresClient(const DbSettings::CPtr settings)
   : host_(settings->host())
   , user_(settings->user())
   , password_(settings->password())
@@ -25,20 +24,20 @@ PostgresClient::~PostgresClient()
 
 std::shared_ptr<sqlpp::postgresql::connection> PostgresClient::createConnection()
 {
-  auto config      = std::make_shared<sqlpp::postgresql::connection_config>();
-  config->host     = host_;
-  config->user     = user_;
-  config->password = password_;
-  config->dbname   = database_;
-  config->port     = port_;
-  config->debug    = debugOn_;
+  const auto config = std::make_shared<sqlpp::postgresql::connection_config>();
+  config->host      = host_;
+  config->user      = user_;
+  config->password  = password_;
+  config->dbname    = database_;
+  config->port      = port_;
+  config->debug     = debugOn_;
 
   return std::make_shared<sqlpp::postgresql::connection>(config);
 }
 
 bool PostgresClient::connect()
 {
-  std::lock_guard<std::mutex> lock(poolMutex_);
+  const std::lock_guard<std::mutex> lock(poolMutex_);
 
   if (connected_)
   {
@@ -50,9 +49,9 @@ bool PostgresClient::connect()
     pool_.clear();
     availableConnections_.clear();
 
-    for (size_t i = 0; i < poolSize_; ++i)
+    for (std::uint64_t i = 0; i < poolSize_; ++i)
     {
-      auto conn = createConnection();
+      const auto conn = createConnection();
       pool_.push_back(conn);
       availableConnections_.push_back(conn);
     }
@@ -73,7 +72,7 @@ bool PostgresClient::connect()
 
 void PostgresClient::disconnect()
 {
-  std::lock_guard<std::mutex> lock(poolMutex_);
+  const std::lock_guard<std::mutex> lock(poolMutex_);
 
   if (connected_)
   {
@@ -87,7 +86,7 @@ void PostgresClient::disconnect()
 
 bool PostgresClient::isConnected() const
 {
-  std::lock_guard<std::mutex> lock(poolMutex_);
+  const std::lock_guard<std::mutex> lock(poolMutex_);
   return connected_;
 }
 
@@ -106,7 +105,7 @@ PostgresConnectionGuard PostgresClient::acquireConnection()
     throw std::runtime_error("PostgreSQL connection pool not initialized");
   }
 
-  auto conn = availableConnections_.back();
+  const auto conn = availableConnections_.back();
   availableConnections_.pop_back();
 
   return PostgresConnectionGuard(conn,
@@ -118,7 +117,7 @@ PostgresConnectionGuard PostgresClient::acquireConnection()
 
 void PostgresClient::releaseConnection(std::shared_ptr<sqlpp::postgresql::connection> conn)
 {
-  std::lock_guard<std::mutex> lock(poolMutex_);
+  const std::lock_guard<std::mutex> lock(poolMutex_);
   if (!connected_)
   {
     return; // pool was closed while the connection was lent out

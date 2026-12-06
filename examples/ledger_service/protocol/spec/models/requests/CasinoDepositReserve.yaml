@@ -5,10 +5,8 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
   deposit:
     type: uuid
     description: The deposit's transaction uuid
-  amount:
-    type: Money
+  funds:
+    type: Funds

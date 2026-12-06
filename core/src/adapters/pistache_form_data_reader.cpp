@@ -1,3 +1,5 @@
+#include <cstdint>
+
 #include <boxpp/adapters/pistache/pistache_form_data_reader.hpp>
 
 namespace boxpp
@@ -12,7 +14,7 @@ PistacheFormDataReader::PistacheFormDataReader(const std::map<std::string, std::
 {
 }
 
-std::optional<std::string> PistacheFormDataReader::hasField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheFormDataReader::hasField(const std::string_view fieldName) const noexcept
 {
   if (formData_.find(std::string(fieldName)) != formData_.end())
   {
@@ -21,14 +23,14 @@ std::optional<std::string> PistacheFormDataReader::hasField(std::string_view fie
   return "Field not found";
 }
 
-std::optional<std::string> PistacheFormDataReader::isNullField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheFormDataReader::isNullField(const std::string_view fieldName) const noexcept
 {
   return "Form data fields cannot be null";
 }
 
-std::optional<std::string> PistacheFormDataReader::getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
 {
-  auto it = formData_.find(std::string(fieldName));
+  const auto it = formData_.find(std::string(fieldName));
   if (it == formData_.end())
   {
     // Field missing: set nullopt, return no error
@@ -37,7 +39,7 @@ std::optional<std::string> PistacheFormDataReader::getInt32Field(std::string_vie
   }
   try
   {
-    value = std::stoi(it->second);
+    value = static_cast<std::int32_t>(std::stoi(it->second));
     return std::nullopt;
   }
   catch (...)
@@ -46,12 +48,14 @@ std::optional<std::string> PistacheFormDataReader::getInt32Field(std::string_vie
   }
 }
 
-std::optional<std::string> PistacheFormDataReader::getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
 {
   std::optional<int32_t> tmp;
   auto err = getInt32Field(fieldName, tmp);
   if (err)
+  {
     return err;
+  }
   if (!tmp.has_value())
   {
     value = std::nullopt;
@@ -61,12 +65,14 @@ std::optional<std::string> PistacheFormDataReader::getInt8Field(std::string_view
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheFormDataReader::getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
 {
   std::optional<int32_t> tmp;
   auto err = getInt32Field(fieldName, tmp);
   if (err)
+  {
     return err;
+  }
   if (!tmp.has_value())
   {
     value = std::nullopt;
@@ -76,9 +82,9 @@ std::optional<std::string> PistacheFormDataReader::getInt16Field(std::string_vie
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheFormDataReader::getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
-  auto it = formData_.find(std::string(fieldName));
+  const auto it = formData_.find(std::string(fieldName));
   if (it == formData_.end())
   {
     // Field missing: set nullopt, return no error
@@ -87,7 +93,7 @@ std::optional<std::string> PistacheFormDataReader::getInt64Field(std::string_vie
   }
   try
   {
-    value = std::stoll(it->second);
+    value = static_cast<std::int64_t>(std::stoll(it->second));
     return std::nullopt;
   }
   catch (...)
@@ -96,12 +102,14 @@ std::optional<std::string> PistacheFormDataReader::getInt64Field(std::string_vie
   }
 }
 
-std::optional<std::string> PistacheFormDataReader::getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
 {
   std::optional<uint32_t> tmp;
   auto err = getUInt32Field(fieldName, tmp);
   if (err)
+  {
     return err;
+  }
   if (!tmp.has_value())
   {
     value = std::nullopt;
@@ -111,12 +119,14 @@ std::optional<std::string> PistacheFormDataReader::getUInt8Field(std::string_vie
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheFormDataReader::getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
 {
   std::optional<uint32_t> tmp;
   auto err = getUInt32Field(fieldName, tmp);
   if (err)
+  {
     return err;
+  }
   if (!tmp.has_value())
   {
     value = std::nullopt;
@@ -126,9 +136,9 @@ std::optional<std::string> PistacheFormDataReader::getUInt16Field(std::string_vi
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheFormDataReader::getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
 {
-  auto it = formData_.find(std::string(fieldName));
+  const auto it = formData_.find(std::string(fieldName));
   if (it == formData_.end())
   {
     // Field missing: set nullopt, return no error
@@ -137,7 +147,7 @@ std::optional<std::string> PistacheFormDataReader::getUInt32Field(std::string_vi
   }
   try
   {
-    value = std::stoul(it->second);
+    value = static_cast<std::uint32_t>(std::stoul(it->second));
     return std::nullopt;
   }
   catch (...)
@@ -146,9 +156,9 @@ std::optional<std::string> PistacheFormDataReader::getUInt32Field(std::string_vi
   }
 }
 
-std::optional<std::string> PistacheFormDataReader::getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
-  auto it = formData_.find(std::string(fieldName));
+  const auto it = formData_.find(std::string(fieldName));
   if (it == formData_.end())
   {
     // Field missing: set nullopt, return no error
@@ -157,7 +167,7 @@ std::optional<std::string> PistacheFormDataReader::getUInt64Field(std::string_vi
   }
   try
   {
-    value = std::stoull(it->second);
+    value = static_cast<std::uint64_t>(std::stoull(it->second));
     return std::nullopt;
   }
   catch (...)
@@ -166,14 +176,14 @@ std::optional<std::string> PistacheFormDataReader::getUInt64Field(std::string_vi
   }
 }
 
-std::optional<std::string> PistacheFormDataReader::isStringField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheFormDataReader::isStringField(const std::string_view fieldName) const noexcept
 {
   return hasField(fieldName);
 }
 
-std::optional<std::string> PistacheFormDataReader::getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
-  auto it = formData_.find(std::string(fieldName));
+  const auto it = formData_.find(std::string(fieldName));
   if (it == formData_.end())
   {
     // Field missing: set nullopt, return no error
@@ -184,9 +194,9 @@ std::optional<std::string> PistacheFormDataReader::getStringField(std::string_vi
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheFormDataReader::isBoolField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheFormDataReader::isBoolField(const std::string_view fieldName) const noexcept
 {
-  auto it = formData_.find(std::string(fieldName));
+  const auto it = formData_.find(std::string(fieldName));
   if (it == formData_.end())
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -206,12 +216,14 @@ std::optional<std::string> PistacheFormDataReader::isBoolField(std::string_view 
   return "Field '" + std::string(fieldName) + "' is not a boolean";
 }
 
-std::optional<std::string> PistacheFormDataReader::getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
   std::optional<std::string> str;
   auto err = getStringField(fieldName, str);
   if (err)
+  {
     return err;
+  }
   if (!str.has_value())
   {
     value = std::nullopt;
@@ -240,9 +252,9 @@ std::optional<std::string> PistacheFormDataReader::getBoolField(std::string_view
   return "Invalid boolean value";
 }
 
-std::optional<std::string> PistacheFormDataReader::getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
-  auto it = formData_.find(std::string(fieldName));
+  const auto it = formData_.find(std::string(fieldName));
   if (it == formData_.end())
   {
     // Field missing: set nullopt, return no error
@@ -260,9 +272,9 @@ std::optional<std::string> PistacheFormDataReader::getF32Field(std::string_view 
   }
 }
 
-std::optional<std::string> PistacheFormDataReader::getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
-  auto it = formData_.find(std::string(fieldName));
+  const auto it = formData_.find(std::string(fieldName));
   if (it == formData_.end())
   {
     // Field missing: set nullopt, return no error
@@ -280,32 +292,32 @@ std::optional<std::string> PistacheFormDataReader::getF64Field(std::string_view 
   }
 }
 
-std::optional<std::string> PistacheFormDataReader::isArrayField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheFormDataReader::isArrayField(const std::string_view fieldName) const noexcept
 {
   return "Form data does not support arrays";
 }
 
-std::optional<std::string> PistacheFormDataReader::getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept
+std::optional<std::string> PistacheFormDataReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
   return "Form data does not support arrays";
 }
 
-std::unique_ptr<IDataReader> PistacheFormDataReader::getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept
+std::unique_ptr<IDataReader> PistacheFormDataReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
   return nullptr;
 }
 
-std::optional<std::string> PistacheFormDataReader::isNestedObjectField(std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheFormDataReader::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
   return "Form data does not support nested objects";
 }
 
-std::unique_ptr<IDataReader> PistacheFormDataReader::getNestedObjectField(std::string_view fieldName) const noexcept
+std::unique_ptr<IDataReader> PistacheFormDataReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
   return nullptr;
 }
 
-std::optional<std::string> PistacheFormDataReader::getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> PistacheFormDataReader::getRawJsonField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   return getStringField(fieldName, value);
 }

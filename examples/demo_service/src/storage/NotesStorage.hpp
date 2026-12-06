@@ -15,12 +15,12 @@
 #include "generated/cpp/models/requests/CreateNoteRequest.hpp"
 #include "generated/cpp/service/DemoService/DemoService.hpp"
 
-#include <boxpp/model/model_validator.hpp>
-#include <boxpp/types/uuid.hpp>
-
 #include <cstdint>
 #include <optional>
 #include <string>
+
+#include <boxpp/model/model_validator.hpp>
+#include <boxpp/types/uuid.hpp>
 
 namespace demo::storage
 {

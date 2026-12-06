@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ledger/core/errors.h"
 #include "ledger/core/types.h"
 
 #include <optional>
@@ -12,30 +13,20 @@ namespace ledger::templates
 struct Meta
 {
   std::string service;
-  ReasonCode reason = 0; // the platform's reason code (today an UpdateBalanceReason value)
+  UpdateBalanceReason reason{}; // the platform's reason
   std::optional<std::string> actor;
   std::optional<std::string> comment;
   std::optional<std::string> metadataJson;
 };
 
-JournalEntrySpec makeSpec(TemplateId id, const Meta& meta);
+// A template's entry in one expression: `body` (key, links, transfers, reads, planner, ...) with the
+// template, the reason and the posting service from `meta`:
+//   return spec(JournalTemplate::DepositHold, meta, { .idempotencyKey = key, .transfers = { … } });
+JournalEntrySpec spec(JournalTemplate id, const Meta& meta, JournalEntrySpec body);
+// An entry with nothing in it yet (tests build their own transfers on it).
+JournalEntrySpec makeSpec(JournalTemplate id, const Meta& meta);
 
 // Stable shard for a string id (FNV-1a), so the same hand always lands on the same shard.
 std::string shardOf(const std::string& id, std::uint32_t shards);
-
-template<class T>
-struct Result
-{
-  std::optional<T> value;
-  std::string error;
-  bool ok() const
-  {
-    return value.has_value();
-  }
-  static Result fail(std::string e)
-  {
-    return Result{ std::nullopt, std::move(e) };
-  }
-};
 
 } // namespace ledger::templates

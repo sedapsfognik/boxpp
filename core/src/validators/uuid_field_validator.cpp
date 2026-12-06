@@ -1,16 +1,19 @@
+#include <cstdint>
+
 #include <boxpp/validators/field/uuid_field_validator.hpp>
 
 namespace boxpp
 {
 
-UuidFieldValidator::UuidFieldValidator(const std::string& fieldName, bool isOptional, bool isNullable) : FieldValidatorBase(fieldName, isOptional, isNullable)
+UuidFieldValidator::UuidFieldValidator(const std::string& fieldName, const bool isOptional, const bool isNullable)
+  : FieldValidatorBase(fieldName, isOptional, isNullable)
 {
 }
 
 namespace
 {
 
-bool isHex(char c) noexcept
+bool isHex(const char c) noexcept
 {
   return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
 }
@@ -22,7 +25,7 @@ bool isUuidText(const std::string& s) noexcept
   {
     return false;
   }
-  for (std::size_t i = 0; i < s.size(); ++i)
+  for (std::uint64_t i = 0; i < s.size(); ++i)
   {
     const bool hyphen = (i == 8 || i == 13 || i == 18 || i == 23);
     if (hyphen ? s[i] != '-' : !isHex(s[i]))
@@ -38,7 +41,7 @@ bool isUuidText(const std::string& s) noexcept
 std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapter) const noexcept
 {
   // First check if field is present
-  if (auto err = adapter.hasField(fieldName_))
+  if (const auto err = adapter.hasField(fieldName_))
   {
     // Field missing
     if (isOptional_)
@@ -49,7 +52,7 @@ std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapt
   }
 
   // Check if field is null (must check before getting value)
-  if (auto nullErr = adapter.isNullField(fieldName_); !nullErr)
+  if (const auto nullErr = adapter.isNullField(fieldName_); !nullErr)
   {
     // Field is null
     if (isNullable_)
@@ -61,7 +64,7 @@ std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapt
 
   // Field is present and not null, get the value
   std::optional<std::string> value;
-  if (auto err = adapter.getStringField(fieldName_, value))
+  if (const auto err = adapter.getStringField(fieldName_, value))
   {
     return "Field '" + fieldName_ + "' is not a string: " + err.value();
   }

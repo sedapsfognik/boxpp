@@ -607,13 +607,13 @@ def _generate_validator_member(field: FieldConstraint) -> str:
         if field.min_length is not None or field.max_length is not None:
             if field.min_length is not None:
                 code += (
-                    f", std::make_optional(static_cast<size_t>({field.min_length}))"
+                    f", std::make_optional(static_cast<std::uint64_t>({field.min_length}))"
                 )
             else:
                 code += ", std::nullopt"
             if field.max_length is not None:
                 code += (
-                    f", std::make_optional(static_cast<size_t>({field.max_length}))"
+                    f", std::make_optional(static_cast<std::uint64_t>({field.max_length}))"
                 )
             else:
                 code += ", std::nullopt"
@@ -818,6 +818,10 @@ def _upcast_value(expr: str, df: FieldConstraint, bf: FieldConstraint) -> str:
 def _upcast_arg(df: FieldConstraint, bf: FieldConstraint) -> str:
     """The parent's create() argument for one field, from `model`."""
     getter = f"model.{df.field_name}()"
+    if bf.is_custom_type and not bf.is_array and not bf.is_external_type and df.type == bf.type:
+        # A nested model: the getter hands out a shared_ptr<const T>, create() takes a shared_ptr<T>.
+        # Models are values, so the parent gets its own copy (null stays null for an optional one).
+        return f"({getter} ? std::make_shared<{bf.type}>(*{getter}) : std::shared_ptr<{bf.type}>())"
     needs_conversion = _upcast_value("x", df, bf) != "x"
     if not needs_conversion:
         if bf.is_custom_type or df.is_required == bf.is_required:
@@ -1019,10 +1023,10 @@ def _generate_header(defn: ModelDef) -> str:
     out.append(f"inline boxpp::WriteResult<OutputT> {class_name}::write(const {model_name}& model, std::string_view mimeType)\n")
     out.append(f"{{\n")
     out.append(f"    OutputT output{{}};\n")
-    out.append(f"    auto writer = boxpp::AdapterRegistry::instance().createWriter(mimeType, output);\n")
+    out.append(f"    const auto writer = boxpp::AdapterRegistry::instance().createWriter(mimeType, output);\n")
     out.append(f"    if (!writer)\n")
     out.append(f"        return {{ \"No writer registered for MIME type: \" + std::string(mimeType) }};\n")
-    out.append(f"    auto base = write(model, *writer);\n")
+    out.append(f"    const auto base = write(model, *writer);\n")
     out.append(f"    if (base.error)\n")
     out.append(f"        return {{ base.error }};\n")
     out.append(f"    return {{ std::nullopt, base.id, std::move(output) }};\n")
@@ -1030,7 +1034,7 @@ def _generate_header(defn: ModelDef) -> str:
 
     out.append(f"inline boxpp::WriteResult<> {class_name}::write(const {model_name}& model, boxpp::IDataWriter& writer)\n")
     out.append(f"{{\n")
-    out.append(f"    {class_name} validator;\n")
+    out.append(f"    const {class_name} validator;\n")
     out.append(f"    auto result = validator.writeImpl(model, writer);\n")
     out.append(f"    if (result.ok())\n")
     out.append(f"        result.id = writer.commit();\n")
@@ -1261,13 +1265,13 @@ def _enum_from_raw(f: FieldConstraint, enum_type: str, raw: str, target: str) ->
     lines = [f"    if ({raw}.has_value()) {{\n"]
     if f.type == "integer_enum":
         underlying = f"std::underlying_type_t<{enum_type}>"
-        lines.append(f"        std::optional<{enum_type}> v;\n")
-        lines.append(f"        if (static_cast<int64_t>(static_cast<{underlying}>({raw}.value())) == {raw}.value()) {{\n")
-        lines.append(f"            v = {_GENERATED_NS}::fromInt<{enum_type}>(static_cast<{underlying}>({raw}.value()));\n")
-        lines.append(f"        }}\n")
+        lines.append(f"        const std::optional<{enum_type}> v =\n")
+        lines.append(f"            static_cast<int64_t>(static_cast<{underlying}>({raw}.value())) == {raw}.value()\n")
+        lines.append(f"                ? {_GENERATED_NS}::fromInt<{enum_type}>(static_cast<{underlying}>({raw}.value()))\n")
+        lines.append(f"                : std::optional<{enum_type}>{{}};\n")
         shown = f"std::to_string({raw}.value())"
     else:
-        lines.append(f"        auto v = {_GENERATED_NS}::fromString<{enum_type}>({raw}.value());\n")
+        lines.append(f"        const auto v = {_GENERATED_NS}::fromString<{enum_type}>({raw}.value());\n")
         shown = f"{raw}.value()"
     lines.append(f"        if (v.has_value()) {{\n")
     lines.append(f"            {target} = v.value();\n")
@@ -1662,8 +1666,8 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
                 container = f.field_name if f.is_required else f"{f.field_name}.value()"
                 guard = "" if f.is_required else f"    if ({f.field_name}.has_value())\n"
                 lines.append(guard)
-                lines.append(f"    for (std::size_t i = 0; i < {container}.size(); ++i) {{\n")
-                lines.append(f"        if (auto r = {f.strong_type}::create({container}[i].value()); r.error) {{\n")
+                lines.append(f"    for (std::uint64_t i = 0; i < {container}.size(); ++i) {{\n")
+                lines.append(f"        if (const auto r = {f.strong_type}::create({container}[i].value()); r.error) {{\n")
                 lines.append(f"            errors.add(\"[{f.field_name}][\" + std::to_string(i) + \"] \" + r.error.value());\n")
                 lines.append("        }\n")
                 lines.append("    }\n")
@@ -1680,13 +1684,13 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
             validator_var = f"{f.field_name}Validator_"
             if f.is_required:
                 wire = ext.unwrap.replace("{value}", f.field_name)
-                lines.append(f"    if (auto err = {validator_var}.validateValue({wire})) {{\n")
+                lines.append(f"    if (const auto err = {validator_var}.validateValue({wire})) {{\n")
                 lines.append(f"        errors.add(\"[{f.field_name}] \" + err.value());\n")
                 lines.append("    }\n")
             else:
                 wire = ext.unwrap.replace("{value}", f"{f.field_name}.value()")
                 lines.append(f"    if ({f.field_name}.has_value()) {{\n")
-                lines.append(f"        if (auto err = {validator_var}.validateValue({wire})) {{\n")
+                lines.append(f"        if (const auto err = {validator_var}.validateValue({wire})) {{\n")
                 lines.append(f"            errors.add(\"[{f.field_name}] \" + err.value());\n")
                 lines.append("        }\n")
                 lines.append("    }\n")
@@ -1697,26 +1701,26 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
         if f.type == "string_enum":
             if not f.is_required:
                 lines.append(f"    if ({f.field_name}.has_value()) {{\n")
-                lines.append(f"        if (auto sv = {_GENERATED_NS}::toString({f.field_name}.value())) {{\n")
-                lines.append(f"            if (auto err = {validator_name_var}.validateValue(std::string(sv.value()))) {{\n")
+                lines.append(f"        if (const auto sv = {_GENERATED_NS}::toString({f.field_name}.value())) {{\n")
+                lines.append(f"            if (const auto err = {validator_name_var}.validateValue(std::string(sv.value()))) {{\n")
                 lines.append(f"                errors.add(\"[{f.field_name}] \" + err.value());\n")
                 lines.append("            }\n")
                 lines.append("        }\n")
                 lines.append("    }\n")
             else:
-                lines.append(f"    if (auto sv = {_GENERATED_NS}::toString({f.field_name})) {{\n")
-                lines.append(f"        if (auto err = {validator_name_var}.validateValue(std::string(sv.value()))) {{\n")
+                lines.append(f"    if (const auto sv = {_GENERATED_NS}::toString({f.field_name})) {{\n")
+                lines.append(f"        if (const auto err = {validator_name_var}.validateValue(std::string(sv.value()))) {{\n")
                 lines.append(f"            errors.add(\"[{f.field_name}] \" + err.value());\n")
                 lines.append("        }\n")
                 lines.append("    }\n")
         elif not f.is_required:
             lines.append(f"    if ({f.field_name}.has_value()) {{\n")
-            lines.append(f"        if (auto err = {validator_name_var}.validateValue({f.field_name}.value())) {{\n")
+            lines.append(f"        if (const auto err = {validator_name_var}.validateValue({f.field_name}.value())) {{\n")
             lines.append(f"            errors.add(\"[{f.field_name}] \" + err.value());\n")
             lines.append("        }\n")
             lines.append("    }\n")
         else:
-            lines.append(f"    if (auto err = {validator_name_var}.validateValue({f.field_name})) {{\n")
+            lines.append(f"    if (const auto err = {validator_name_var}.validateValue({f.field_name})) {{\n")
             lines.append(f"        errors.add(\"[{f.field_name}] \" + err.value());\n")
             lines.append("    }\n")
 
@@ -1745,7 +1749,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
         cpp = _get_primitive_type_name(c.type)
         lines.append(f"    // {c.field_name} is const {c.const_value}: it may be left out; when given it must be {c.const_value}\n")
         lines.append(f"    std::optional<{cpp}> {camel};\n")
-        lines.append(f"    if (auto readErr = {_build_reader_call(c, camel, 'reader')}; readErr.has_value()) {{\n")
+        lines.append(f"    if (const auto readErr = {_build_reader_call(c, camel, 'reader')}; readErr.has_value()) {{\n")
         lines.append(f"        errors.add(readErr.value());\n")
         lines.append(f"    }} else if ({camel}.has_value() && *{camel} != {model_name}::{_const_name(c)}) {{\n")
         lines.append(f"        errors.add(\"[{c.field_name}] must be {c.const_value}\");\n")
@@ -1773,14 +1777,14 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                 if f.is_required:
                     lines.append(f"    std::vector<{elem_type}> {camel};\n")
                     lines.append(f"    {{\n")
-                    lines.append(f"        size_t arrSize = 0;\n")
-                    lines.append(f"        if (auto sizeErr = reader.getArrayFieldSize(\"{f.field_name}\", arrSize); sizeErr.has_value()) {{\n")
+                    lines.append(f"        std::uint64_t arrSize = 0;\n")
+                    lines.append(f"        if (const auto sizeErr = reader.getArrayFieldSize(\"{f.field_name}\", arrSize); sizeErr.has_value()) {{\n")
                     lines.append(f"            errors.add(sizeErr.value());\n")
                     lines.append(f"        }} else {{\n")
-                    lines.append(f"            for (size_t i = 0; i < arrSize; ++i) {{\n")
-                    lines.append(f"                auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                    lines.append(f"            for (std::uint64_t i = 0; i < arrSize; ++i) {{\n")
+                    lines.append(f"                const auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                     lines.append(f"                if (!elemReader) continue;\n")
-                    lines.append(f"                auto [item, itemErr] = {elem_validator}::template create<boxpp::IDataReader>(*elemReader);\n")
+                    lines.append(f"                const auto [item, itemErr] = {elem_validator}::template create<boxpp::IDataReader>(*elemReader);\n")
                     lines.append(f"                if (itemErr.has_value()) return {{nullptr, itemErr.value()}};\n")
                     lines.append(f"                if (item) {camel}.push_back(*item);\n")
                     lines.append(f"            }}\n")
@@ -1789,14 +1793,14 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                 else:
                     lines.append(f"    {member_type} {camel};\n")
                     lines.append(f"    {{\n")
-                    lines.append(f"        size_t arrSize = 0;\n")
+                    lines.append(f"        std::uint64_t arrSize = 0;\n")
                     lines.append(f"        reader.getArrayFieldSize(\"{f.field_name}\", arrSize);\n")
                     lines.append(f"        if (arrSize > 0) {{\n")
                     lines.append(f"            {camel}.emplace();\n")
-                    lines.append(f"            for (size_t i = 0; i < arrSize; ++i) {{\n")
-                    lines.append(f"                auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                    lines.append(f"            for (std::uint64_t i = 0; i < arrSize; ++i) {{\n")
+                    lines.append(f"                const auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                     lines.append(f"                if (!elemReader) continue;\n")
-                    lines.append(f"                auto [item, itemErr] = {elem_validator}::template create<boxpp::IDataReader>(*elemReader);\n")
+                    lines.append(f"                const auto [item, itemErr] = {elem_validator}::template create<boxpp::IDataReader>(*elemReader);\n")
                     lines.append(f"                if (itemErr.has_value()) return {{nullptr, itemErr.value()}};\n")
                     lines.append(f"                if (item) {camel}->push_back(*item);\n")
                     lines.append(f"            }}\n")
@@ -1811,10 +1815,10 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                     if f.is_required:
                         lines.append(f"    std::vector<{gen_type}> {camel};\n")
                         lines.append(f"    {{\n")
-                        lines.append(f"        size_t arrSize = 0;\n")
+                        lines.append(f"        std::uint64_t arrSize = 0;\n")
                         lines.append(f"        reader.getArrayFieldSize(\"{f.field_name}\", arrSize);\n")
-                        lines.append(f"        for (size_t i = 0; i < arrSize; ++i) {{\n")
-                        lines.append(f"            auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                        lines.append(f"        for (std::uint64_t i = 0; i < arrSize; ++i) {{\n")
+                        lines.append(f"            const auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                         lines.append(f"            if (!elemReader) continue;\n")
                         lines.append(f"            std::optional<{transport_primitive}> rawVal;\n")
                         lines.append(f"            elemReader->{reader_method}(\"value\", rawVal);\n")
@@ -1825,12 +1829,12 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                     else:
                         lines.append(f"    {member_type} {camel};\n")
                         lines.append(f"    {{\n")
-                        lines.append(f"        size_t arrSize = 0;\n")
+                        lines.append(f"        std::uint64_t arrSize = 0;\n")
                         lines.append(f"        reader.getArrayFieldSize(\"{f.field_name}\", arrSize);\n")
                         lines.append(f"        if (arrSize > 0) {{\n")
                         lines.append(f"            {camel}.emplace();\n")
-                        lines.append(f"            for (size_t i = 0; i < arrSize; ++i) {{\n")
-                        lines.append(f"                auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                        lines.append(f"            for (std::uint64_t i = 0; i < arrSize; ++i) {{\n")
+                        lines.append(f"                const auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                         lines.append(f"                if (!elemReader) continue;\n")
                         lines.append(f"                std::optional<{transport_primitive}> rawVal;\n")
                         lines.append(f"                elemReader->{reader_method}(\"value\", rawVal);\n")
@@ -1844,10 +1848,10 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                     if f.is_required:
                         lines.append(f"    std::vector<{elem_type}> {camel};\n")
                         lines.append(f"    {{\n")
-                        lines.append(f"        size_t arrSize = 0;\n")
+                        lines.append(f"        std::uint64_t arrSize = 0;\n")
                         lines.append(f"        reader.getArrayFieldSize(\"{f.field_name}\", arrSize);\n")
-                        lines.append(f"        for (size_t i = 0; i < arrSize; ++i) {{\n")
-                        lines.append(f"            auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                        lines.append(f"        for (std::uint64_t i = 0; i < arrSize; ++i) {{\n")
+                        lines.append(f"            const auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                         lines.append(f"            if (!elemReader) continue;\n")
                         lines.append(f"            std::optional<{elem_type}> elemVal;\n")
                         lines.append(f"            elemReader->{reader_method}(\"value\", elemVal);\n")
@@ -1857,12 +1861,12 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                     else:
                         lines.append(f"    {member_type} {camel};\n")
                         lines.append(f"    {{\n")
-                        lines.append(f"        size_t arrSize = 0;\n")
+                        lines.append(f"        std::uint64_t arrSize = 0;\n")
                         lines.append(f"        reader.getArrayFieldSize(\"{f.field_name}\", arrSize);\n")
                         lines.append(f"        if (arrSize > 0) {{\n")
                         lines.append(f"            {camel}.emplace();\n")
-                        lines.append(f"            for (size_t i = 0; i < arrSize; ++i) {{\n")
-                        lines.append(f"                auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                        lines.append(f"            for (std::uint64_t i = 0; i < arrSize; ++i) {{\n")
+                        lines.append(f"                const auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                         lines.append(f"                if (!elemReader) continue;\n")
                         lines.append(f"                std::optional<{elem_type}> elemVal;\n")
                         lines.append(f"                elemReader->{reader_method}(\"value\", elemVal);\n")
@@ -1878,8 +1882,8 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
             nested_validator = f"{nested_type}Validator"
             nested_vars.append(camel)
             lines.append(f"    std::shared_ptr<{nested_type}> {camel};\n")
-            lines.append(f"    if (auto nestedReader = reader.getNestedObjectField(\"{f.field_name}\")) {{\n")
-            lines.append(f"        auto [nestedObj, nestedErr] = {nested_validator}::template create<boxpp::IDataReader>(*nestedReader);\n")
+            lines.append(f"    if (const auto nestedReader = reader.getNestedObjectField(\"{f.field_name}\")) {{\n")
+            lines.append(f"        const auto [nestedObj, nestedErr] = {nested_validator}::template create<boxpp::IDataReader>(*nestedReader);\n")
             lines.append(f"        if (nestedObj) {{\n")
             lines.append(f"            {camel} = std::const_pointer_cast<{nested_type}>(nestedObj);\n")
             lines.append(f"        }}\n")
@@ -1904,7 +1908,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                 read_expr = f"reader.getStringField(\"{f.field_name}\", {camel_raw})"
 
             if not f.is_required:
-                lines.append(f"    if (auto readErr = {read_expr}; readErr.has_value()) {{\n")
+                lines.append(f"    if (const auto readErr = {read_expr}; readErr.has_value()) {{\n")
                 lines.append(f"        errors.add(readErr.value());\n")
                 lines.append(f"    }}\n")
                 lines.append(f"    {member_type} {camel} = std::nullopt;\n")
@@ -1913,13 +1917,13 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                 if f.is_nullable:
                     lines.append(f"    if (!reader.isNullField(\"{f.field_name}\").has_value()) {{\n")
                     lines.append(f"        // field is null -- {camel_raw} stays nullopt, that is valid\n")
-                    lines.append(f"    }} else if (auto readErr = {read_expr}; readErr.has_value()) {{\n")
+                    lines.append(f"    }} else if (const auto readErr = {read_expr}; readErr.has_value()) {{\n")
                     lines.append(f"        errors.add(readErr.value());\n")
                     lines.append(f"    }} else if (!{camel_raw}.has_value()) {{\n")
                     lines.append(f"        errors.add(\"[{f.field_name}] is required\");\n")
                     lines.append(f"    }}\n")
                 else:
-                    lines.append(f"    if (auto readErr = {read_expr}; readErr.has_value()) {{\n")
+                    lines.append(f"    if (const auto readErr = {read_expr}; readErr.has_value()) {{\n")
                     lines.append(f"        errors.add(readErr.value());\n")
                     lines.append(f"    }} else if (!{camel_raw}.has_value()) {{\n")
                     lines.append(f"        errors.add(\"[{f.field_name}] is required\");\n")
@@ -1935,7 +1939,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                 camel_opt = f"{camel}Opt"
                 read_expr = _build_reader_call(f, camel_opt, 'reader')
                 lines.append(f"    std::optional<{primitive}> {camel_opt};\n")
-                lines.append(f"    if (auto readErr = {read_expr}; readErr.has_value()) {{\n")
+                lines.append(f"    if (const auto readErr = {read_expr}; readErr.has_value()) {{\n")
                 lines.append(f"        errors.add(readErr.value());\n")
                 if not f.is_required:
                     lines.append(f"    }}\n")
@@ -1963,12 +1967,12 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                     lines.append(f"    {member_type} {camel};\n")
                     lines.append(f"    if (!reader.isNullField(\"{f.field_name}\").has_value()) {{\n")
                     lines.append(f"        // field is null -- {camel} stays nullopt\n")
-                    lines.append(f"    }} else if (auto readErr = {_build_reader_call(f, camel, 'reader')}; readErr.has_value()) {{\n")
+                    lines.append(f"    }} else if (const auto readErr = {_build_reader_call(f, camel, 'reader')}; readErr.has_value()) {{\n")
                     lines.append(f"        errors.add(readErr.value());\n")
                     lines.append(f"    }}\n")
                 else:
                     lines.append(f"    {member_type} {camel};\n")
-                    lines.append(f"    if (auto readErr = {_build_reader_call(f, camel, 'reader')}; readErr.has_value()) {{\n")
+                    lines.append(f"    if (const auto readErr = {_build_reader_call(f, camel, 'reader')}; readErr.has_value()) {{\n")
                     lines.append(f"        errors.add(readErr.value());\n")
                     lines.append(f"    }}\n")
             else:
@@ -1978,13 +1982,13 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                 if f.is_nullable:
                     lines.append(f"    if (!reader.isNullField(\"{f.field_name}\").has_value()) {{\n")
                     lines.append(f"        // field is null -- {camel_opt} stays nullopt, that is valid\n")
-                    lines.append(f"    }} else if (auto readErr = {read_expr}; readErr.has_value()) {{\n")
+                    lines.append(f"    }} else if (const auto readErr = {read_expr}; readErr.has_value()) {{\n")
                     lines.append(f"        errors.add(readErr.value());\n")
                     lines.append(f"    }} else if (!{camel_opt}.has_value()) {{\n")
                     lines.append(f"        errors.add(\"[{f.field_name}] is required\");\n")
                     lines.append(f"    }}\n")
                 else:
-                    lines.append(f"    if (auto readErr = {read_expr}; readErr.has_value()) {{\n")
+                    lines.append(f"    if (const auto readErr = {read_expr}; readErr.has_value()) {{\n")
                     lines.append(f"        errors.add(readErr.value());\n")
                     lines.append(f"    }} else if (!{camel_opt}.has_value()) {{\n")
                     lines.append(f"        errors.add(\"[{f.field_name}] is required\");\n")
@@ -1995,9 +1999,9 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
 
     all_vars = primitive_vars + nested_vars + array_vars
     if all_vars:
-        lines.append(f"    auto [model, memErr] = createFromMemory({', '.join(f'std::move({v})' for v in all_vars)});\n")
+        lines.append(f"    const auto [model, memErr] = createFromMemory({', '.join(f'std::move({v})' for v in all_vars)});\n")
     else:
-        lines.append(f"    auto [model, memErr] = createFromMemory();\n")
+        lines.append(f"    const auto [model, memErr] = createFromMemory();\n")
     lines.append("    if (memErr.has_value()) {\n")
     lines.append("        errors.add(memErr.value());\n")
     lines.append("    }\n")
@@ -2028,7 +2032,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
 
     for c in defn.consts:
         value = f"std::string({model_name}::{_const_name(c)})" if _const_is_string(c) else f"{model_name}::{_const_name(c)}"
-        lines.append(f"    if (auto err = {_build_writer_call(c, value)}) {{\n")
+        lines.append(f"    if (const auto err = {_build_writer_call(c, value)}) {{\n")
         lines.append(f"        errors.add(err.value());\n")
         lines.append("    }\n")
 
@@ -2042,12 +2046,12 @@ def _generate_write_impl(defn: ModelDef) -> str:
         getter = f"model.{f.field_name}()"
         if not f.is_required:
             lines.append(f"    if ({getter}.has_value()) {{\n")
-            lines.append(f"        if (auto err = {_build_writer_call(f, getter + '.value()')}) {{\n")
+            lines.append(f"        if (const auto err = {_build_writer_call(f, getter + '.value()')}) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append("        }\n")
             lines.append("    }\n")
         else:
-            lines.append(f"    if (auto err = {_build_writer_call(f, getter)}) {{\n")
+            lines.append(f"    if (const auto err = {_build_writer_call(f, getter)}) {{\n")
             lines.append(f"        errors.add(err.value());\n")
             lines.append("    }\n")
 
@@ -2069,7 +2073,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
             lines.append(f"            if (elemResult.error.has_value()) return {{ elemResult.error.value() }};\n")
             lines.append(f"            arr.push_back(std::move(*elemResult.data));\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2081,7 +2085,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
             lines.append(f"            if (elemResult.error.has_value()) return {{ elemResult.error.value() }};\n")
             lines.append(f"            arr.push_back(std::move(*elemResult.data));\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2103,7 +2107,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
             lines.append(f"        for (const auto& elem : model.{fld}()) {{\n")
             lines.append(f"            arr.push_back({elem_expr});\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2113,7 +2117,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
             lines.append(f"        for (const auto& elem : model.{fld}().value()) {{\n")
             lines.append(f"            arr.push_back({elem_expr});\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2130,9 +2134,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
         fld = f.field_name
         if f.is_required:
             lines.append(f"    if (model.{fld}()) {{\n")
-            lines.append(f"        auto nestedResult = {obj_validator}::write<nlohmann::json>(*model.{fld}(), \"application/json\");\n")
+            lines.append(f"        const auto nestedResult = {obj_validator}::write<nlohmann::json>(*model.{fld}(), \"application/json\");\n")
             lines.append(f"        if (nestedResult.error.has_value()) return {{ nestedResult.error.value() }};\n")
-            lines.append(f"        if (auto err = writer.setRawJsonField(\"{fld}\", nestedResult.data->dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", nestedResult.data->dump())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2140,9 +2144,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
             # Optional nested object: a null CPtr encodes "absent" (same accessor
             # API as the required case), so test the pointer directly.
             lines.append(f"    if (model.{fld}()) {{\n")
-            lines.append(f"        auto nestedResult = {obj_validator}::write<nlohmann::json>(*model.{fld}(), \"application/json\");\n")
+            lines.append(f"        const auto nestedResult = {obj_validator}::write<nlohmann::json>(*model.{fld}(), \"application/json\");\n")
             lines.append(f"        if (nestedResult.error.has_value()) return {{ nestedResult.error.value() }};\n")
-            lines.append(f"        if (auto err = writer.setRawJsonField(\"{fld}\", nestedResult.data->dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", nestedResult.data->dump())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")

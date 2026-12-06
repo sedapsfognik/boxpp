@@ -1,4 +1,5 @@
 #include "generated/cpp/service/DemoService/endpoints/WsAdminNotesPage.hpp"
+
 #include "src/storage/NotesStorage.hpp"
 
 using boxpp::WsResult;
@@ -8,9 +9,7 @@ using boxpp::WsResult;
 // on its own, so 1 here is not the public server's Echo. Clients send
 // {"type_id": 1, "data": {"limit": 10}} and get the newest notes back.
 
-// clang-format off
 BOXPP_WS(DemoService, NotesPage, body)
-// clang-format on
 {
   auto notes = demo::storage::latestNotes(*this, body->limit());
   if (!notes.model)

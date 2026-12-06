@@ -8,8 +8,12 @@
 namespace boxpp
 {
 
-StringEnumFieldValidator::StringEnumFieldValidator(
-  const std::string& fieldName, const std::vector<std::string>& allowedValues, bool caseSensitive, const std::string& example, bool isOptional, bool isNullable)
+StringEnumFieldValidator::StringEnumFieldValidator(const std::string& fieldName,
+                                                   const std::vector<std::string>& allowedValues,
+                                                   const bool caseSensitive,
+                                                   const std::string& example,
+                                                   const bool isOptional,
+                                                   const bool isNullable)
   : FieldValidatorBase(fieldName, isOptional, isNullable)
   , allowedValues_(allowedValues.begin(), allowedValues.end())
   , caseSensitive_(caseSensitive)
@@ -24,7 +28,7 @@ std::optional<std::string> StringEnumFieldValidator::validate(const IDataReader&
     const std::string& fieldName = getFieldName();
 
     // First check if field is present
-    if (auto err = adapter.hasField(fieldName))
+    if (const auto err = adapter.hasField(fieldName))
     {
       // Field missing
       if (isOptional())
@@ -40,7 +44,7 @@ std::optional<std::string> StringEnumFieldValidator::validate(const IDataReader&
     }
 
     // Check if field is null (must check before getting value)
-    if (auto nullErr = adapter.isNullField(fieldName); !nullErr)
+    if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
     {
       // Field is null
       if (isNullable())
@@ -52,7 +56,7 @@ std::optional<std::string> StringEnumFieldValidator::validate(const IDataReader&
 
     // Field is present and not null, get the value
     std::optional<std::string> value;
-    if (auto err = adapter.getStringField(fieldName, value))
+    if (const auto err = adapter.getStringField(fieldName, value))
     {
       return "Field '" + fieldName + "' is not a string: " + err.value();
     }
@@ -75,7 +79,9 @@ std::optional<std::string> StringEnumFieldValidator::validate(const IDataReader&
     for (const auto& allowed : allowedValues_)
     {
       if (!first)
+      {
         ss << ", ";
+      }
       ss << "'" << allowed << "'";
       first = false;
     }
@@ -113,7 +119,9 @@ std::optional<std::string> StringEnumFieldValidator::validateValue(const std::st
     for (const auto& allowed : allowedValues_)
     {
       if (!first)
+      {
         ss << ", ";
+      }
       ss << "'" << allowed << "'";
       first = false;
     }
@@ -142,11 +150,13 @@ bool StringEnumFieldValidator::isValueAllowed(const std::string& value) const
   }
   else
   {
-    std::string normalizedValue = normalize(value);
+    const std::string normalizedValue = normalize(value);
     for (const auto& allowed : allowedValues_)
     {
       if (normalizedValue == normalize(allowed))
+      {
         return true;
+      }
     }
     return false;
   }

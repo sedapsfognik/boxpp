@@ -8,7 +8,8 @@ using namespace boxpp;
 // Basic conversions
 // ─────────────────────────────────────────────────────────────────────────────
 
-TEST(GameTypeTest, ToStringAllValues) {
+TEST(GameTypeTest, ToStringAllValues)
+{
   EXPECT_EQ(toString(GameType::Invalid), "Invalid");
   EXPECT_EQ(toString(GameType::NlhCash), "NlhCash");
   EXPECT_EQ(toString(GameType::PloCash), "PloCash");
@@ -24,11 +25,13 @@ TEST(GameTypeTest, ToStringAllValues) {
   EXPECT_EQ(toString(GameType::PloMttKnockout), "PloMttKnockout");
 }
 
-TEST(GameTypeTest, ToStringUnknownValueReturnsNullopt) {
+TEST(GameTypeTest, ToStringUnknownValueReturnsNullopt)
+{
   EXPECT_FALSE(toString(static_cast<GameType>(99)).has_value());
 }
 
-TEST(GameTypeTest, FromIntAllValues) {
+TEST(GameTypeTest, FromIntAllValues)
+{
   EXPECT_EQ(fromInt<GameType>(0), GameType::Invalid);
   EXPECT_EQ(fromInt<GameType>(1), GameType::NlhCash);
   EXPECT_EQ(fromInt<GameType>(2), GameType::PloCash);
@@ -44,25 +47,34 @@ TEST(GameTypeTest, FromIntAllValues) {
   EXPECT_EQ(fromInt<GameType>(12), GameType::PloMttKnockout);
 }
 
-TEST(GameTypeTest, FromIntUnknownValueReturnsNullopt) {
+TEST(GameTypeTest, FromIntUnknownValueReturnsNullopt)
+{
   EXPECT_FALSE(fromInt<GameType>(99).has_value());
   EXPECT_FALSE(fromInt<GameType>(13).has_value());
 }
 
-TEST(GameTypeTest, FromStringRoundTrip) {
+TEST(GameTypeTest, FromStringRoundTrip)
+{
   const GameType all[] = {
-      GameType::Invalid,        GameType::NlhCash,
-      GameType::PloCash,        GameType::NlhSng,
-      GameType::PloSng,         GameType::NlhMtt,
-      GameType::PloMtt,         GameType::NlhSpin,
-      GameType::PloSpin,        GameType::NlhSpinHeadsUp,
-      GameType::PloSpinHeadsUp, GameType::NlhMttKnockout,
-      GameType::PloMttKnockout,
+    GameType::Invalid,
+    GameType::NlhCash,
+    GameType::PloCash,
+    GameType::NlhSng,
+    GameType::PloSng,
+    GameType::NlhMtt,
+    GameType::PloMtt,
+    GameType::NlhSpin,
+    GameType::PloSpin,
+    GameType::NlhSpinHeadsUp,
+    GameType::PloSpinHeadsUp,
+    GameType::NlhMttKnockout,
+    GameType::PloMttKnockout,
   };
-  for (auto v : all) {
-    auto s = toString(v);
+  for (const auto v : all)
+  {
+    const auto s = toString(v);
     ASSERT_TRUE(s.has_value());
-    auto back = fromString<GameType>(*s);
+    const auto back = fromString<GameType>(*s);
     ASSERT_TRUE(back.has_value());
     EXPECT_EQ(*back, v);
   }
@@ -73,7 +85,8 @@ TEST(GameTypeTest, FromStringRoundTrip) {
 //   NlhMtt has value 5 and must be recognised as a tournament type.
 // ─────────────────────────────────────────────────────────────────────────────
 
-TEST(GameTypeTest, IsTournamentGameType_NlhMttIsId5) {
+TEST(GameTypeTest, IsTournamentGameType_NlhMttIsId5)
+{
   // Regression: numeric ID 5 (NlhMtt) must be a tournament type.
   // This is the exact check that was firing "player pool is not a tournament"
   // in TournamentTools when passed gameTypeId == 5.
@@ -86,39 +99,45 @@ TEST(GameTypeTest, IsTournamentGameType_NlhMttIsId5) {
   ASSERT_EQ(fromInt<GameType>(5), GameType::NlhMtt);
 }
 
-TEST(GameTypeTest, IsTournamentGameType_AllTournamentTypes) {
+TEST(GameTypeTest, IsTournamentGameType_AllTournamentTypes)
+{
   const GameType tournaments[] = {
-      GameType::NlhSng,         GameType::PloSng,
-      GameType::NlhMtt,         GameType::PloMtt,
-      GameType::NlhSpin,        GameType::PloSpin,
-      GameType::NlhSpinHeadsUp, GameType::PloSpinHeadsUp,
-      GameType::NlhMttKnockout, GameType::PloMttKnockout,
+    GameType::NlhSng,
+    GameType::PloSng,
+    GameType::NlhMtt,
+    GameType::PloMtt,
+    GameType::NlhSpin,
+    GameType::PloSpin,
+    GameType::NlhSpinHeadsUp,
+    GameType::PloSpinHeadsUp,
+    GameType::NlhMttKnockout,
+    GameType::PloMttKnockout,
   };
-  for (auto v : tournaments) {
-    EXPECT_TRUE(isTournamentGameType(v))
-        << "Expected tournament: " << toString(v).value_or("?");
+  for (const auto v : tournaments)
+  {
+    EXPECT_TRUE(isTournamentGameType(v)) << "Expected tournament: " << toString(v).value_or("?");
     // Also verify the integral overload works identically
-    EXPECT_TRUE(isTournamentGameType(static_cast<uint8_t>(toInt(v))))
-        << "Expected tournament via int: " << toString(v).value_or("?");
+    EXPECT_TRUE(isTournamentGameType(static_cast<uint8_t>(toInt(v)))) << "Expected tournament via int: " << toString(v).value_or("?");
   }
 }
 
-TEST(GameTypeTest, IsTournamentGameType_NonTournamentTypes) {
+TEST(GameTypeTest, IsTournamentGameType_NonTournamentTypes)
+{
   const GameType nonTournaments[] = {
-      GameType::Invalid,
-      GameType::NlhCash,
-      GameType::PloCash,
+    GameType::Invalid,
+    GameType::NlhCash,
+    GameType::PloCash,
   };
-  for (auto v : nonTournaments) {
-    EXPECT_FALSE(isTournamentGameType(v))
-        << "Expected non-tournament: " << toString(v).value_or("?");
-    EXPECT_FALSE(isTournamentGameType(static_cast<uint8_t>(toInt(v))))
-        << "Expected non-tournament via int: " << toString(v).value_or("?");
+  for (const auto v : nonTournaments)
+  {
+    EXPECT_FALSE(isTournamentGameType(v)) << "Expected non-tournament: " << toString(v).value_or("?");
+    EXPECT_FALSE(isTournamentGameType(static_cast<uint8_t>(toInt(v)))) << "Expected non-tournament via int: " << toString(v).value_or("?");
   }
 }
 
-TEST(GameTypeTest, GetTournamentGameTypesSet) {
-  const auto &s = getTournamentGameType();
+TEST(GameTypeTest, GetTournamentGameTypesSet)
+{
+  const auto& s = getTournamentGameType();
   // Must contain NlhMtt (5)
   EXPECT_TRUE(s.count(5));
   // Must not contain cash types
@@ -133,7 +152,8 @@ TEST(GameTypeTest, GetTournamentGameTypesSet) {
 // isMttGameType
 // ─────────────────────────────────────────────────────────────────────────────
 
-TEST(GameTypeTest, IsMttGameType) {
+TEST(GameTypeTest, IsMttGameType)
+{
   EXPECT_TRUE(isMttGameType(GameType::NlhMtt));
   EXPECT_TRUE(isMttGameType(GameType::PloMtt));
   EXPECT_TRUE(isMttGameType(GameType::NlhMttKnockout));
@@ -153,7 +173,8 @@ TEST(GameTypeTest, IsMttGameType) {
 // isCashGameType
 // ─────────────────────────────────────────────────────────────────────────────
 
-TEST(GameTypeTest, IsCashGameType) {
+TEST(GameTypeTest, IsCashGameType)
+{
   EXPECT_TRUE(isCashGameType(GameType::NlhCash));
   EXPECT_TRUE(isCashGameType(GameType::PloCash));
 
@@ -169,14 +190,16 @@ TEST(GameTypeTest, IsCashGameType) {
 // Other classifiers — smoke tests
 // ─────────────────────────────────────────────────────────────────────────────
 
-TEST(GameTypeTest, IsSngGameType) {
+TEST(GameTypeTest, IsSngGameType)
+{
   EXPECT_TRUE(isSngGameType(GameType::NlhSng));
   EXPECT_TRUE(isSngGameType(GameType::PloSng));
   EXPECT_FALSE(isSngGameType(GameType::NlhMtt));
   EXPECT_FALSE(isSngGameType(GameType::NlhCash));
 }
 
-TEST(GameTypeTest, IsSpinGameType) {
+TEST(GameTypeTest, IsSpinGameType)
+{
   EXPECT_TRUE(isSpinGameType(GameType::NlhSpin));
   EXPECT_TRUE(isSpinGameType(GameType::PloSpin));
   EXPECT_TRUE(isSpinGameType(GameType::NlhSpinHeadsUp));
@@ -184,21 +207,24 @@ TEST(GameTypeTest, IsSpinGameType) {
   EXPECT_FALSE(isSpinGameType(GameType::NlhMtt));
 }
 
-TEST(GameTypeTest, IsHeadsUpGameType) {
+TEST(GameTypeTest, IsHeadsUpGameType)
+{
   EXPECT_TRUE(isHeadsUpGameType(GameType::NlhSpinHeadsUp));
   EXPECT_TRUE(isHeadsUpGameType(GameType::PloSpinHeadsUp));
   EXPECT_FALSE(isHeadsUpGameType(GameType::NlhSpin));
   EXPECT_FALSE(isHeadsUpGameType(GameType::NlhMtt));
 }
 
-TEST(GameTypeTest, IsKnockoutGameType) {
+TEST(GameTypeTest, IsKnockoutGameType)
+{
   EXPECT_TRUE(isKnockoutGameType(GameType::NlhMttKnockout));
   EXPECT_TRUE(isKnockoutGameType(GameType::PloMttKnockout));
   EXPECT_FALSE(isKnockoutGameType(GameType::NlhMtt));
   EXPECT_FALSE(isKnockoutGameType(GameType::NlhSng));
 }
 
-TEST(GameTypeTest, IsPloGameType) {
+TEST(GameTypeTest, IsPloGameType)
+{
   EXPECT_TRUE(isPloGameType(GameType::PloCash));
   EXPECT_TRUE(isPloGameType(GameType::PloSng));
   EXPECT_TRUE(isPloGameType(GameType::PloMtt));
@@ -211,7 +237,8 @@ TEST(GameTypeTest, IsPloGameType) {
   EXPECT_FALSE(isPloGameType(GameType::Invalid));
 }
 
-TEST(GameTypeTest, IsSingleTableTournamentGameType) {
+TEST(GameTypeTest, IsSingleTableTournamentGameType)
+{
   EXPECT_TRUE(isSingleTableTournamentGameType(GameType::NlhSng));
   EXPECT_TRUE(isSingleTableTournamentGameType(GameType::PloSng));
   EXPECT_TRUE(isSingleTableTournamentGameType(GameType::NlhSpin));
@@ -230,8 +257,8 @@ TEST(GameTypeTest, IsSingleTableTournamentGameType) {
 // Underlying type and numeric values
 // ─────────────────────────────────────────────────────────────────────────────
 
-TEST(GameTypeTest, UnderlyingTypeIsUint8) {
-  static_assert(std::is_same_v<std::underlying_type_t<GameType>, uint8_t>,
-                "GameType should have uint8_t as underlying type");
+TEST(GameTypeTest, UnderlyingTypeIsUint8)
+{
+  static_assert(std::is_same_v<std::underlying_type_t<GameType>, uint8_t>, "GameType should have uint8_t as underlying type");
   EXPECT_EQ(static_cast<uint8_t>(GameType::NlhMtt), 5u);
 }

@@ -34,7 +34,7 @@ public:
       const std::string& fieldName = getFieldName();
 
       // First check if field is present
-      if (auto err = adapter.hasField(fieldName))
+      if (const auto err = adapter.hasField(fieldName))
       {
         // Field missing
         if (isOptional())
@@ -45,7 +45,7 @@ public:
       }
 
       // Check if field is null (must check before getting value)
-      if (auto nullErr = adapter.isNullField(fieldName); !nullErr)
+      if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
       {
         // Field is null
         if (isNullable())
@@ -57,7 +57,7 @@ public:
 
       // Field is present and not null, get the value
       std::optional<int64_t> rawValue;
-      if (auto err = adapter.getInt64Field(fieldName, rawValue))
+      if (const auto err = adapter.getInt64Field(fieldName, rawValue))
       {
         return err.value();
       }

@@ -1,10 +1,10 @@
 #pragma once
 
-#include <boxpp/adapters/data_reader.hpp>
+#include <string>
 
+#include <boxpp/adapters/data_reader.hpp>
 #include <sw/redis++/redis++.h>
 
-#include <string>
 #include <unordered_map>
 
 namespace boxpp
@@ -58,8 +58,8 @@ public:
 
   /// Redis hashes are flat — arrays are not supported.
   std::optional<std::string> isArrayField(std::string_view fieldName) const noexcept override;
-  std::optional<std::string> getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept override;
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept override;
+  std::optional<std::string> getArrayFieldSize(std::string_view fieldName, std::uint64_t& size) const noexcept override;
+  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
 
   /// Redis hashes are flat — nested objects are not supported.
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;

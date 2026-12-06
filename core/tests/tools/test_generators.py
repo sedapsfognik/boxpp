@@ -207,13 +207,27 @@ class TestProto(unittest.TestCase):
         self.assertIn("int32 level = 3;", proto)
         self.assertIn("string color = 4;", proto)
 
-    def test_a_model_from_another_folder_is_an_error(self):
+    def test_a_model_from_the_models_root_is_shared(self):
         spec = self.p.write("models/requests/Move.yaml", """
             name: Move
             type: object
             properties:
               to:
                 type: Address
+            """)
+        _run("proto", spec, "-o", self.p.out)
+        proto = (self.p.out / "Move.proto").read_text()
+        self.assertIn('import "Address.proto";', proto)
+        self.assertIn("Address to = 1;", proto)
+
+    def test_a_model_from_a_sibling_folder_is_an_error(self):
+        self.p.write("models/rmq/Parcel.yaml", "name: Parcel\ntype: object\nproperties:\n  weight:\n    type: integer\n")
+        spec = self.p.write("models/requests/Ship.yaml", """
+            name: Ship
+            type: object
+            properties:
+              parcel:
+                type: Parcel
             """)
         result = _boxpp("proto", spec, "-o", self.p.out)
         self.assertEqual(result.returncode, 1)

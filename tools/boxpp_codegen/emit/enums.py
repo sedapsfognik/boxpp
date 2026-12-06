@@ -189,7 +189,7 @@ inline {ut} toInt({name} value) noexcept {{
                 f"  return {conditions};\n"
                 f"}}\n"
                 f"template<typename T, typename> inline bool {fn_name}(T value) noexcept {{\n"
-                f"  auto e = fromInt<{name}>(static_cast<{ut}>(value));\n"
+                f"  const auto e = fromInt<{name}>(static_cast<{ut}>(value));\n"
                 f"  return e.has_value() && {fn_name}(*e);\n"
                 f"}}\n"
             )

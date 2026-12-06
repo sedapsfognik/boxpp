@@ -41,7 +41,7 @@ public:
 
   SqlppRowWriterBase& skip(std::initializer_list<std::string_view> fields);
   bool empty() const noexcept;
-  size_t size() const noexcept;
+  std::uint64_t size() const noexcept;
   const std::map<std::string, FieldValue, std::less<>>& fields() const noexcept;
 
   bool isUpdate() const noexcept;
@@ -94,19 +94,19 @@ private:
 
 #if __has_include(<sqlpp11/insert.h>)
 
-#include <boxpp/model/model_validator.hpp>
+#include <chrono>
+#include <tuple>
+#include <utility>
+#include <variant>
 
+#include <boxpp/model/model_validator.hpp>
 #include <sqlpp11/insert.h>
 #include <sqlpp11/type_traits.h>
 #include <sqlpp11/update.h>
 
-#include <chrono>
 #include <initializer_list>
 #include <string_view>
-#include <tuple>
 #include <type_traits>
-#include <utility>
-#include <variant>
 
 namespace boxpp
 {
@@ -134,15 +134,25 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, int64_t>)
+        {
           stmt.insert_list.add(col = v);
+        }
         else if constexpr (std::is_same_v<T, uint64_t>)
+        {
           stmt.insert_list.add(col = static_cast<int64_t>(v));
+        }
         else if constexpr (std::is_same_v<T, double>)
+        {
           stmt.insert_list.add(col = static_cast<int64_t>(v));
+        }
         else if constexpr (std::is_same_v<T, bool>)
+        {
           stmt.insert_list.add(col = static_cast<int64_t>(v ? 1 : 0));
+        }
         else if constexpr (std::is_same_v<T, std::string>)
+        {
           stmt.insert_list.add(col = static_cast<int64_t>(std::stoll(v)));
+        }
       },
       val);
   }
@@ -153,15 +163,25 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, uint64_t>)
+        {
           stmt.insert_list.add(col = v);
+        }
         else if constexpr (std::is_same_v<T, int64_t>)
+        {
           stmt.insert_list.add(col = static_cast<uint64_t>(v));
+        }
         else if constexpr (std::is_same_v<T, double>)
+        {
           stmt.insert_list.add(col = static_cast<uint64_t>(v));
+        }
         else if constexpr (std::is_same_v<T, bool>)
+        {
           stmt.insert_list.add(col = static_cast<uint64_t>(v ? 1 : 0));
+        }
         else if constexpr (std::is_same_v<T, std::string>)
+        {
           stmt.insert_list.add(col = static_cast<uint64_t>(std::stoull(v)));
+        }
       },
       val);
   }
@@ -172,15 +192,25 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, double>)
+        {
           stmt.insert_list.add(col = v);
+        }
         else if constexpr (std::is_same_v<T, int64_t>)
+        {
           stmt.insert_list.add(col = static_cast<double>(v));
+        }
         else if constexpr (std::is_same_v<T, uint64_t>)
+        {
           stmt.insert_list.add(col = static_cast<double>(v));
+        }
         else if constexpr (std::is_same_v<T, bool>)
+        {
           stmt.insert_list.add(col = static_cast<double>(v ? 1.0 : 0.0));
+        }
         else if constexpr (std::is_same_v<T, std::string>)
+        {
           stmt.insert_list.add(col = std::stod(v));
+        }
       },
       val);
   }
@@ -191,15 +221,25 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, std::string>)
+        {
           stmt.insert_list.add(col = v);
+        }
         else if constexpr (std::is_same_v<T, int64_t>)
+        {
           stmt.insert_list.add(col = std::to_string(v));
+        }
         else if constexpr (std::is_same_v<T, uint64_t>)
+        {
           stmt.insert_list.add(col = std::to_string(v));
+        }
         else if constexpr (std::is_same_v<T, double>)
+        {
           stmt.insert_list.add(col = std::to_string(v));
+        }
         else if constexpr (std::is_same_v<T, bool>)
+        {
           stmt.insert_list.add(col = std::string(v ? "1" : "0"));
+        }
       },
       val);
   }
@@ -210,15 +250,25 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, bool>)
+        {
           stmt.insert_list.add(col = v);
+        }
         else if constexpr (std::is_same_v<T, int64_t>)
+        {
           stmt.insert_list.add(col = (v != 0));
+        }
         else if constexpr (std::is_same_v<T, uint64_t>)
+        {
           stmt.insert_list.add(col = (v != 0));
+        }
         else if constexpr (std::is_same_v<T, double>)
+        {
           stmt.insert_list.add(col = (v != 0.0));
+        }
         else if constexpr (std::is_same_v<T, std::string>)
+        {
           stmt.insert_list.add(col = (!v.empty() && v != "0" && v != "false"));
+        }
       },
       val);
   }
@@ -233,7 +283,7 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
         if constexpr (std::is_same_v<T, int64_t>)
         {
           // The model's `timestamp` value: milliseconds since the Unix epoch.
-          CppType tp(std::chrono::floor<typename CppType::duration>(std::chrono::milliseconds(v)));
+          const CppType tp(std::chrono::floor<typename CppType::duration>(std::chrono::milliseconds(v)));
           stmt.insert_list.add(col = tp);
         }
       },
@@ -246,11 +296,17 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_integral_v<CppType> && std::is_same_v<T, int64_t>)
+        {
           stmt.insert_list.add(col = static_cast<CppType>(v));
+        }
         else if constexpr (std::is_integral_v<CppType> && std::is_same_v<T, uint64_t>)
+        {
           stmt.insert_list.add(col = static_cast<CppType>(v));
+        }
         else if constexpr (std::is_floating_point_v<CppType> && std::is_same_v<T, double>)
+        {
           stmt.insert_list.add(col = static_cast<CppType>(v));
+        }
       },
       val);
   }
@@ -266,15 +322,25 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, int64_t>)
+        {
           stmt.assignments.add(col = v);
+        }
         else if constexpr (std::is_same_v<T, uint64_t>)
+        {
           stmt.assignments.add(col = static_cast<int64_t>(v));
+        }
         else if constexpr (std::is_same_v<T, double>)
+        {
           stmt.assignments.add(col = static_cast<int64_t>(v));
+        }
         else if constexpr (std::is_same_v<T, bool>)
+        {
           stmt.assignments.add(col = static_cast<int64_t>(v ? 1 : 0));
+        }
         else if constexpr (std::is_same_v<T, std::string>)
+        {
           stmt.assignments.add(col = static_cast<int64_t>(std::stoll(v)));
+        }
       },
       val);
   }
@@ -285,15 +351,25 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, uint64_t>)
+        {
           stmt.assignments.add(col = v);
+        }
         else if constexpr (std::is_same_v<T, int64_t>)
+        {
           stmt.assignments.add(col = static_cast<uint64_t>(v));
+        }
         else if constexpr (std::is_same_v<T, double>)
+        {
           stmt.assignments.add(col = static_cast<uint64_t>(v));
+        }
         else if constexpr (std::is_same_v<T, bool>)
+        {
           stmt.assignments.add(col = static_cast<uint64_t>(v ? 1 : 0));
+        }
         else if constexpr (std::is_same_v<T, std::string>)
+        {
           stmt.assignments.add(col = static_cast<uint64_t>(std::stoull(v)));
+        }
       },
       val);
   }
@@ -304,15 +380,25 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, double>)
+        {
           stmt.assignments.add(col = v);
+        }
         else if constexpr (std::is_same_v<T, int64_t>)
+        {
           stmt.assignments.add(col = static_cast<double>(v));
+        }
         else if constexpr (std::is_same_v<T, uint64_t>)
+        {
           stmt.assignments.add(col = static_cast<double>(v));
+        }
         else if constexpr (std::is_same_v<T, bool>)
+        {
           stmt.assignments.add(col = static_cast<double>(v ? 1.0 : 0.0));
+        }
         else if constexpr (std::is_same_v<T, std::string>)
+        {
           stmt.assignments.add(col = std::stod(v));
+        }
       },
       val);
   }
@@ -323,15 +409,25 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, std::string>)
+        {
           stmt.assignments.add(col = v);
+        }
         else if constexpr (std::is_same_v<T, int64_t>)
+        {
           stmt.assignments.add(col = std::to_string(v));
+        }
         else if constexpr (std::is_same_v<T, uint64_t>)
+        {
           stmt.assignments.add(col = std::to_string(v));
+        }
         else if constexpr (std::is_same_v<T, double>)
+        {
           stmt.assignments.add(col = std::to_string(v));
+        }
         else if constexpr (std::is_same_v<T, bool>)
+        {
           stmt.assignments.add(col = std::string(v ? "1" : "0"));
+        }
       },
       val);
   }
@@ -342,15 +438,25 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, bool>)
+        {
           stmt.assignments.add(col = v);
+        }
         else if constexpr (std::is_same_v<T, int64_t>)
+        {
           stmt.assignments.add(col = (v != 0));
+        }
         else if constexpr (std::is_same_v<T, uint64_t>)
+        {
           stmt.assignments.add(col = (v != 0));
+        }
         else if constexpr (std::is_same_v<T, double>)
+        {
           stmt.assignments.add(col = (v != 0.0));
+        }
         else if constexpr (std::is_same_v<T, std::string>)
+        {
           stmt.assignments.add(col = (!v.empty() && v != "0" && v != "false"));
+        }
       },
       val);
   }
@@ -365,7 +471,7 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
         if constexpr (std::is_same_v<T, int64_t>)
         {
           // The model's `timestamp` value: milliseconds since the Unix epoch.
-          CppType tp(std::chrono::floor<typename CppType::duration>(std::chrono::milliseconds(v)));
+          const CppType tp(std::chrono::floor<typename CppType::duration>(std::chrono::milliseconds(v)));
           stmt.assignments.add(col = tp);
         }
       },
@@ -378,11 +484,17 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
       {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_integral_v<CppType> && std::is_same_v<T, int64_t>)
+        {
           stmt.assignments.add(col = static_cast<CppType>(v));
+        }
         else if constexpr (std::is_integral_v<CppType> && std::is_same_v<T, uint64_t>)
+        {
           stmt.assignments.add(col = static_cast<CppType>(v));
+        }
         else if constexpr (std::is_floating_point_v<CppType> && std::is_same_v<T, double>)
+        {
           stmt.assignments.add(col = static_cast<CppType>(v));
+        }
       },
       val);
   }
@@ -391,7 +503,7 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
 template<typename Col>
 constexpr bool isIdColumn()
 {
-  return std::string_view{ Col::_alias_t::_literal } == std::string_view{ "id" };
+  return std::string_view{Col::_alias_t::_literal} == std::string_view{"id"};
 }
 
 template<typename Col>
@@ -455,7 +567,7 @@ int64_t executeSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn)
             if constexpr (!sqlpp::must_not_insert_t<ColSpec>::value)
             {
               const char* colName = Col::_alias_t::_literal;
-              auto it             = fields.find(colName);
+              const auto it       = fields.find(colName);
               if (it != fields.end())
               {
                 using CppType = typename sqlpp::value_type_of<ColSpec>::_cpp_value_type;
@@ -483,7 +595,7 @@ int64_t executeSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn)
           if constexpr (!sqlpp::must_not_update_t<ColSpec>::value)
           {
             const char* colName = Col::_alias_t::_literal;
-            auto it             = fields.find(colName);
+            const auto it       = fields.find(colName);
             if (it != fields.end())
             {
               using CppType = typename sqlpp::value_type_of<ColSpec>::_cpp_value_type;
@@ -508,7 +620,7 @@ int64_t executeSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn)
           [&]
           {
             using Col = decltype(cols);
-            if constexpr (std::string_view{ Col::_alias_t::_literal } == std::string_view{ "id" })
+            if constexpr (std::string_view{Col::_alias_t::_literal} == std::string_view{"id"})
             {
               stmt.where.add(cols == static_cast<uint64_t>(writer.updateId().value_or(0)));
             }

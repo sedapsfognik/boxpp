@@ -38,7 +38,7 @@ public:
   // Register factories (used by adapters during static initialization)
   void registerStringReader(std::string_view mimeType, StringReaderFactory factory)
   {
-    std::string key(mimeType);
+    const std::string key(mimeType);
     if (stringReaders_.count(key))
     {
       throw std::runtime_error("Duplicate string reader registration for MIME type: " + key);
@@ -48,7 +48,7 @@ public:
 
   void registerProtobufReader(std::string_view mimeType, ProtobufReaderFactory factory)
   {
-    std::string key(mimeType);
+    const std::string key(mimeType);
     if (protobufReaders_.count(key))
     {
       throw std::runtime_error("Duplicate protobuf reader registration for MIME type: " + key);
@@ -60,7 +60,7 @@ public:
   template<typename JsonType>
   void registerJsonWriter(std::string_view mimeType, WriterFactory<JsonType> factory)
   {
-    std::string key(mimeType);
+    const std::string key(mimeType);
     if (jsonWriters_.count(key))
     {
       throw std::runtime_error("Duplicate JSON writer registration for MIME type: " + key);
@@ -75,7 +75,7 @@ public:
   // Register protobuf writer (writes to google::protobuf::Message)
   void registerProtobufWriter(std::string_view mimeType, WriterFactory<google::protobuf::Message> factory)
   {
-    std::string key(mimeType);
+    const std::string key(mimeType);
     if (protobufWriters_.count(key))
     {
       throw std::runtime_error("Duplicate protobuf writer registration for MIME type: " + key);
@@ -89,7 +89,7 @@ public:
   {
     if constexpr (std::is_same_v<T, std::string>)
     {
-      auto it = stringReaders_.find(std::string(mimeType));
+      const auto it = stringReaders_.find(std::string(mimeType));
       if (it != stringReaders_.end())
       {
         return it->second(data);
@@ -98,7 +98,7 @@ public:
     }
     else if constexpr (std::is_base_of_v<google::protobuf::Message, T>)
     {
-      auto it = protobufReaders_.find(std::string(mimeType));
+      const auto it = protobufReaders_.find(std::string(mimeType));
       if (it != protobufReaders_.end())
       {
         return it->second(data);
@@ -121,7 +121,7 @@ public:
   {
     if constexpr (std::is_base_of_v<google::protobuf::Message, T>)
     {
-      auto it = protobufWriters_.find(std::string(mimeType));
+      const auto it = protobufWriters_.find(std::string(mimeType));
       if (it != protobufWriters_.end())
       {
         return it->second(output);
@@ -131,7 +131,7 @@ public:
     else
     {
       // JSON types (nlohmann::json, rapidjson::Document, etc.)
-      auto it = jsonWriters_.find(std::string(mimeType));
+      const auto it = jsonWriters_.find(std::string(mimeType));
       if (it != jsonWriters_.end())
       {
         return it->second(&output);

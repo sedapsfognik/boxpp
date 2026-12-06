@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 #include <sys/types.h>
@@ -33,13 +34,13 @@ public:
   /// Uses a 1-second per-attempt curl timeout with 400 ms sleep between tries.
   /// @param timeoutSec  Maximum total seconds to wait.
   /// @returns true if the service became healthy within the timeout.
-  bool waitForReady(const std::string& healthUrl, int timeoutSec);
+  bool waitForReady(const std::string& healthUrl, std::int32_t timeoutSec);
 
   /// Send SIGTERM; if the process does not exit within 300 ms, send SIGKILL.
   void stop();
 
 private:
-  pid_t pid_{ -1 };
+  pid_t pid_{-1};
 };
 
 } // namespace boxpp

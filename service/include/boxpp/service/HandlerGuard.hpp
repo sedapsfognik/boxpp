@@ -1,9 +1,10 @@
 #pragma once
 
-#include <spdlog/spdlog.h>
-
 #include <exception>
 #include <string>
+
+#include <spdlog/spdlog.h>
+
 #include <string_view>
 
 namespace boxpp

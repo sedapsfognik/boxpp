@@ -1,5 +1,5 @@
-#include <boxpp/service/CrashHandler.hpp>
 #include <csignal>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -7,6 +7,7 @@
 #include <iostream>
 #include <unistd.h>
 
+#include <boxpp/service/CrashHandler.hpp>
 #include <sys/types.h>
 
 #ifdef __APPLE__
@@ -27,7 +28,7 @@ std::string CrashHandler::getDumpPath()
   return dumpPath_;
 }
 
-const char* CrashHandler::getSignalName(int signum)
+const char* CrashHandler::getSignalName(const std::int32_t signum)
 {
   switch (signum)
   {
@@ -49,12 +50,12 @@ const char* CrashHandler::getSignalName(int signum)
 void CrashHandler::signalHandler(int signum)
 {
   // Capture stack trace
-  const int max_frames = 128;
+  constexpr std::int32_t max_frames = 128;
   void* trace_buffer[max_frames];
 
 #if defined(__APPLE__) || defined(__linux__)
-  int trace_size = backtrace(trace_buffer, max_frames);
-  char** symbols = backtrace_symbols(trace_buffer, trace_size);
+  const std::int32_t trace_size = backtrace(trace_buffer, max_frames);
+  char** const symbols          = backtrace_symbols(trace_buffer, trace_size);
 
   writeCrashReport(signum, reinterpret_cast<void**>(symbols), trace_size);
 
@@ -68,15 +69,15 @@ void CrashHandler::signalHandler(int signum)
   std::raise(signum);
 }
 
-void CrashHandler::writeCrashReport(int signum, void* backtrace_symbols[], int trace_size)
+void CrashHandler::writeCrashReport(const std::int32_t signum, void* backtrace_symbols[], const std::int32_t trace_size)
 {
   // Get current timestamp
-  std::time_t now = std::time(nullptr);
+  const std::time_t now = std::time(nullptr);
   char timestamp[64];
   std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%d_%H-%M-%S", std::localtime(&now));
 
   // Create crash dump filename
-  std::string dumpFilename = dumpPath_ + "/crash_" + timestamp + "_pid" + std::to_string(getpid()) + ".txt";
+  const std::string dumpFilename = dumpPath_ + "/crash_" + timestamp + "_pid" + std::to_string(getpid()) + ".txt";
 
   // Write to stderr immediately
   std::cerr << "\n========================================" << std::endl;
@@ -102,7 +103,7 @@ void CrashHandler::writeCrashReport(int signum, void* backtrace_symbols[], int t
     {
       dumpFile << "Stack Trace:\n";
       dumpFile << "----------------------------------------\n";
-      for (int i = 0; i < trace_size; ++i)
+      for (std::int32_t i = 0; i < trace_size; ++i)
       {
         dumpFile << "#" << i << " " << static_cast<char*>(backtrace_symbols[i]) << "\n";
         std::cerr << "#" << i << " " << static_cast<char*>(backtrace_symbols[i]) << std::endl;
@@ -136,8 +137,8 @@ bool CrashHandler::initialize(const std::string& dumpPath)
   dumpPath_ = dumpPath;
 
   // Create crash dump directory
-  std::string mkdirCmd = "mkdir -p \"" + dumpPath + "\"";
-  int result           = std::system(mkdirCmd.c_str());
+  const std::string mkdirCmd = "mkdir -p \"" + dumpPath + "\"";
+  const std::int32_t result  = std::system(mkdirCmd.c_str());
   if (result != 0)
   {
     std::cerr << "[CrashHandler] Failed to create crash dump directory: " << dumpPath << std::endl;

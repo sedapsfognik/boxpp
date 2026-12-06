@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstddef>
+#include <cstdint>
 #include <memory>
 
 #include <pistache/endpoint.h>
@@ -22,10 +22,10 @@ public:
   // Create the Pistache endpoint bound to addr and configure worker threads.
   // Must be called before start(). Routes are registered separately by the
   // owning service via getRouter().
-  void init(const Pistache::Address& addr, std::size_t threads = 1)
+  void init(const Pistache::Address& addr, std::uint64_t threads = 1)
   {
-    httpEndpoint_ = std::make_shared<Pistache::Http::Endpoint>(addr);
-    auto opts     = Pistache::Http::Endpoint::options().threads(static_cast<int>(threads)).maxRequestSize(1024 * 1024);
+    httpEndpoint_   = std::make_shared<Pistache::Http::Endpoint>(addr);
+    const auto opts = Pistache::Http::Endpoint::options().threads(static_cast<int>(threads)).maxRequestSize(1024 * 1024);
     httpEndpoint_->init(opts);
   }
 
@@ -57,5 +57,5 @@ public:
 
 private:
   std::shared_ptr<Pistache::Http::Endpoint> httpEndpoint_;
-  Pistache::Rest::Router                    router_;
+  Pistache::Rest::Router router_;
 };

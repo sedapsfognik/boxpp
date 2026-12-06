@@ -1,8 +1,8 @@
-#include <boxpp/service/CrashHandler.hpp>
-#include <boxpp/service/ServiceLifecycle.hpp>
 #include <csignal>
 #include <iostream>
 
+#include <boxpp/service/CrashHandler.hpp>
+#include <boxpp/service/ServiceLifecycle.hpp>
 #include <spdlog/spdlog.h>
 
 namespace boxpp
@@ -87,22 +87,21 @@ void ServiceLifecycle::installSignalHandlers()
 
 void ServiceLifecycle::signalHandler(int signum)
 {
-  const char* signame = "UNKNOWN";
-  switch (signum)
+  const char* const signame = [signum]() -> const char*
   {
-    case SIGTERM:
-      signame = "SIGTERM";
-      break;
-    case SIGINT:
-      signame = "SIGINT";
-      break;
-    case SIGHUP:
-      signame = "SIGHUP";
-      break;
-    case SIGQUIT:
-      signame = "SIGQUIT";
-      break;
-  }
+    switch (signum)
+    {
+      case SIGTERM:
+        return "SIGTERM";
+      case SIGINT:
+        return "SIGINT";
+      case SIGHUP:
+        return "SIGHUP";
+      case SIGQUIT:
+        return "SIGQUIT";
+    }
+    return "UNKNOWN";
+  }();
 
   spdlog::warn("Received signal {} ({})", signum, signame);
   spdlog::warn("Requesting graceful shutdown...");

@@ -8,13 +8,8 @@ properties:
     description: The table (the game session the chips sit on)
   hand:
     type: RefId
-  currency:
-    type: Currency
-  money_type:
-    type: optional<MoneyType>
-    description: RealMoney when absent (PlayMoney for play-money tables and grants)
   rake:
-    type: MoneyOrZero
+    type: FundsOrZero
     description: The hand's rake, to the house
   players:
     type: array<HandPlayer>

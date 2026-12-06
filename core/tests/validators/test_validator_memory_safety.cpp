@@ -1,23 +1,26 @@
 #include "nlohmann/json.hpp"
 
+#include <cstdint>
 #include <memory>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
-#include <gtest/gtest.h>
 #include <boxpp/validators/field/integer_field_validator.hpp>
 #include <boxpp/validators/field/string_validator.hpp>
 #include <boxpp/validators/object/object_validator_base.hpp>
+#include <gtest/gtest.h>
 
 using json = nlohmann::json;
 
 // Proof 1: Field validators are owned by derived class as member variables
-class SimpleValidator : public boxpp::ObjectValidatorBase {
+class SimpleValidator : public boxpp::ObjectValidatorBase
+{
 private:
   boxpp::StringFieldValidator nameValidator_{"name", std::nullopt, 1, 50};
-  boxpp::IntegerFieldValidator<int> ageValidator_{"age", 0, 120};
+  boxpp::IntegerFieldValidator<std::int32_t> ageValidator_{"age", 0, 120};
 
 public:
-  SimpleValidator() {
+  SimpleValidator()
+  {
     registerValidator(nameValidator_); // Base stores pointer: &nameValidator_
     registerValidator(ageValidator_);  // Base stores pointer: &ageValidator_
   }
@@ -26,17 +29,16 @@ public:
   // ~nameValidator_
 };
 
-TEST(ValidatorMemorySafety, MemberValidatorsHaveCorrectLifetime) {
+TEST(ValidatorMemorySafety, MemberValidatorsHaveCorrectLifetime)
+{
   // Proof: Validators are stack-allocated members, destroyed with parent
   {
-    SimpleValidator validator; // nameValidator_ and ageValidator_ constructed
+    const SimpleValidator validator; // nameValidator_ and ageValidator_ constructed
 
-    json data;
-    data["name"] = "Alice";
-    data["age"] = 30;
+    const json data = {{"name", "Alice"}, {"age", 30}};
 
-    boxpp::NlohmannJsonReader reader(data);
-    auto error = validator.validate(reader);
+    const boxpp::NlohmannJsonReader reader(data);
+    const auto error = validator.validate(reader);
 
     EXPECT_FALSE(error.has_value());
   } // validator destroyed: ~ObjectValidatorBase(), then ~ageValidator_, then
@@ -44,16 +46,15 @@ TEST(ValidatorMemorySafety, MemberValidatorsHaveCorrectLifetime) {
     // validators
 }
 
-TEST(ValidatorMemorySafety, HeapAllocatedValidatorCorrectLifetime) {
+TEST(ValidatorMemorySafety, HeapAllocatedValidatorCorrectLifetime)
+{
   // Proof: Even heap-allocated validators manage member lifetime correctly
-  std::unique_ptr<SimpleValidator> validator =
-      std::make_unique<SimpleValidator>();
+  const std::unique_ptr<SimpleValidator> validator = std::make_unique<SimpleValidator>();
 
-  json data;
-  data["name"] = "Bob";
+  const json data = {{"name", "Bob"}};
 
-  boxpp::NlohmannJsonReader reader(data);
-  auto error = validator->validate(reader);
+  const boxpp::NlohmannJsonReader reader(data);
+  const auto error = validator->validate(reader);
 
   EXPECT_TRUE(error.has_value()); // Missing age
 
@@ -64,40 +65,48 @@ TEST(ValidatorMemorySafety, HeapAllocatedValidatorCorrectLifetime) {
   // ~nameValidator_
 }
 
-TEST(ValidatorMemorySafety, BaseClassNeverDeletesValidators) {
+TEST(ValidatorMemorySafety, BaseClassNeverDeletesValidators)
+{
   // Proof: ObjectValidatorBase stores const IFieldValidator*
   // It CANNOT delete because:
   // 1. Pointers are const IFieldValidator* (interface), not concrete types
   // 2. No ownership semantics (not std::unique_ptr)
   // 3. Derived class owns the actual objects
 
-  class TestValidator : public boxpp::ObjectValidatorBase {
+  class TestValidator : public boxpp::ObjectValidatorBase
+  {
   private:
-    boxpp::IntegerFieldValidator<int> idValidator_{"id"};
+    boxpp::IntegerFieldValidator<std::int32_t> idValidator_{"id"};
 
   public:
-    TestValidator() { registerValidator(idValidator_); }
+    TestValidator()
+    {
+      registerValidator(idValidator_);
+    }
     // ~TestValidator() -> ~ObjectValidatorBase() (clears validators_ vector)
     //                  -> ~idValidator_ (automatic cleanup)
   };
 
-  TestValidator validator;
+  const TestValidator validator;
   // Base class vectors store &idValidator_
   // Base class NEVER calls delete on these pointers
   // Only vector::clear() happens in ~ObjectValidatorBase()
 }
 
-TEST(ValidatorMemorySafety, MultipleValidatorsShareBaseStorage) {
+TEST(ValidatorMemorySafety, MultipleValidatorsShareBaseStorage)
+{
   // Proof: Multiple validators, all owned by derived class
-  class ComplexValidator : public boxpp::ObjectValidatorBase {
+  class ComplexValidator : public boxpp::ObjectValidatorBase
+  {
   private:
     boxpp::StringFieldValidator field1_{"field1", std::nullopt, 1, 10};
     boxpp::StringFieldValidator field2_{"field2", std::nullopt, 1, 10};
-    boxpp::IntegerFieldValidator<int> field3_{"field3"};
-    boxpp::IntegerFieldValidator<int64_t> field4_{"field4"};
+    boxpp::IntegerFieldValidator<std::int32_t> field3_{"field3"};
+    boxpp::IntegerFieldValidator<std::int64_t> field4_{"field4"};
 
   public:
-    ComplexValidator() {
+    ComplexValidator()
+    {
       registerValidator(field1_); // validators_[0] = &field1_
       registerValidator(field2_); // validators_[1] = &field2_
       registerValidator(field3_); // validators_[2] = &field3_
@@ -105,7 +114,7 @@ TEST(ValidatorMemorySafety, MultipleValidatorsShareBaseStorage) {
     }
   };
 
-  ComplexValidator validator;
+  const ComplexValidator validator;
   // All 4 validators owned by ComplexValidator as members
   // Base class only stores 4 pointers in validators_ vector
   // Destruction order guarantees members destroyed after base

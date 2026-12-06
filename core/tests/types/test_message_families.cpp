@@ -9,19 +9,21 @@
 #include "models/LeaveTableValidator.hpp"
 #include "models/TableMessageValidator.hpp"
 
-#include <string_view>
-#include <type_traits>
+#include <cstdint>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include <string_view>
+#include <type_traits>
+
 static_assert(JoinTable::kTypeId == 1);
 static_assert(LeaveTable::kTypeId == 2);
 static_assert(JoinTable::type_id() == 1);
-static_assert(std::is_same_v<decltype(JoinTable::kTypeId), const uint32_t>);
+static_assert(std::is_same_v<decltype(JoinTable::kTypeId), const std::uint32_t>);
 // The family base leaves it open: an ordinary field there.
-static_assert(std::is_same_v<decltype(std::declval<TableMessage>().type_id()), uint32_t>);
+static_assert(std::is_same_v<decltype(std::declval<TableMessage>().type_id()), std::uint32_t>);
 // A string family (BotCommand.yaml, the Telegram kind): the const is a string_view.
 static_assert(Greet::kCommand == "greet");
 static_assert(std::is_same_v<decltype(Greet::command()), std::string_view>);
@@ -39,7 +41,7 @@ auto fromJson(const nlohmann::json& j)
 
 TEST(MessageFamiliesTest, TheConstMayBeLeftOut)
 {
-  auto [join, err] = fromJson<JoinTableValidator>({ { "seat", 3 } });
+  const auto [join, err] = fromJson<JoinTableValidator>({{"seat", 3}});
   ASSERT_TRUE(join) << err.value_or("");
   EXPECT_EQ(join->type_id(), 1u);
   EXPECT_EQ(join->seat(), 3u);
@@ -47,10 +49,10 @@ TEST(MessageFamiliesTest, TheConstMayBeLeftOut)
 
 TEST(MessageFamiliesTest, WhenGivenTheConstMustMatch)
 {
-  auto [ok, okErr] = fromJson<JoinTableValidator>({ { "type_id", 1 }, { "seat", 3 } });
+  const auto [ok, okErr] = fromJson<JoinTableValidator>({{"type_id", 1}, {"seat", 3}});
   EXPECT_TRUE(ok) << okErr.value_or("");
 
-  auto [bad, err] = fromJson<JoinTableValidator>({ { "type_id", 2 }, { "seat", 3 } });
+  const auto [bad, err] = fromJson<JoinTableValidator>({{"type_id", 2}, {"seat", 3}});
   EXPECT_FALSE(bad);
   ASSERT_TRUE(err.has_value());
   EXPECT_NE(err->find("[type_id] must be 1"), std::string::npos) << *err;
@@ -58,47 +60,47 @@ TEST(MessageFamiliesTest, WhenGivenTheConstMustMatch)
 
 TEST(MessageFamiliesTest, AMessageWithOnlyTheConst)
 {
-  auto [leave, err] = fromJson<LeaveTableValidator>(nlohmann::json::object());
+  const auto [leave, err] = fromJson<LeaveTableValidator>(nlohmann::json::object());
   ASSERT_TRUE(leave) << err.value_or("");
-  auto written = LeaveTableValidator::write<nlohmann::json>(*leave, "application/json");
+  const auto written = LeaveTableValidator::write<nlohmann::json>(*leave, "application/json");
   ASSERT_FALSE(written.error.has_value()) << *written.error;
-  EXPECT_EQ(*written.data, (nlohmann::json{ { "type_id", 2 } }));
+  EXPECT_EQ(*written.data, (nlohmann::json{{"type_id", 2}}));
 }
 
 TEST(MessageFamiliesTest, WritesTheConst)
 {
-  auto [join, err] = fromJson<JoinTableValidator>({ { "seat", 3 } });
+  const auto [join, err] = fromJson<JoinTableValidator>({{"seat", 3}});
   ASSERT_TRUE(join) << err.value_or("");
-  auto written = JoinTableValidator::write<nlohmann::json>(*join, "application/json");
+  const auto written = JoinTableValidator::write<nlohmann::json>(*join, "application/json");
   ASSERT_FALSE(written.error.has_value()) << *written.error;
-  EXPECT_EQ(*written.data, (nlohmann::json{ { "type_id", 1 }, { "seat", 3 } }));
+  EXPECT_EQ(*written.data, (nlohmann::json{{"type_id", 1}, {"seat", 3}}));
 }
 
 TEST(MessageFamiliesTest, UpcastToTheFamilyCarriesTheConst)
 {
-  auto [join, err] = fromJson<JoinTableValidator>({ { "seat", 3 } });
+  const auto [join, err] = fromJson<JoinTableValidator>({{"seat", 3}});
   ASSERT_TRUE(join) << err.value_or("");
-  auto base = JoinTableValidator::toTableMessage(*join);
+  const auto base = JoinTableValidator::toTableMessage(*join);
   ASSERT_TRUE(base);
   EXPECT_EQ(base->type_id(), 1u);
 }
 
 TEST(MessageFamiliesTest, AStringConst)
 {
-  auto [greet, err] = fromJson<GreetValidator>({ { "name", "Ann" } });
+  const auto [greet, err] = fromJson<GreetValidator>({{"name", "Ann"}});
   ASSERT_TRUE(greet) << err.value_or("");
   EXPECT_EQ(greet->command(), "greet");
 
-  auto [bad, badErr] = fromJson<GreetValidator>({ { "command", "wave" }, { "name", "Ann" } });
+  const auto [bad, badErr] = fromJson<GreetValidator>({{"command", "wave"}, {"name", "Ann"}});
   EXPECT_FALSE(bad);
   ASSERT_TRUE(badErr.has_value());
   EXPECT_NE(badErr->find("[command] must be greet"), std::string::npos) << *badErr;
 
-  auto written = GreetValidator::write<nlohmann::json>(*greet, "application/json");
+  const auto written = GreetValidator::write<nlohmann::json>(*greet, "application/json");
   ASSERT_FALSE(written.error.has_value()) << *written.error;
-  EXPECT_EQ(*written.data, (nlohmann::json{ { "command", "greet" }, { "name", "Ann" } }));
+  EXPECT_EQ(*written.data, (nlohmann::json{{"command", "greet"}, {"name", "Ann"}}));
 
-  auto base = GreetValidator::toBotCommand(*greet);
+  const auto base = GreetValidator::toBotCommand(*greet);
   ASSERT_TRUE(base);
   EXPECT_EQ(base->command(), "greet");
 }

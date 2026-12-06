@@ -11,7 +11,8 @@
 namespace boxpp
 {
 
-JsonFieldValidator::JsonFieldValidator(const std::string& fieldName, bool isOptional, bool isNullable) : FieldValidatorBase(fieldName, isOptional, isNullable)
+JsonFieldValidator::JsonFieldValidator(const std::string& fieldName, const bool isOptional, const bool isNullable)
+  : FieldValidatorBase(fieldName, isOptional, isNullable)
 {
 }
 
@@ -22,7 +23,7 @@ std::optional<std::string> JsonFieldValidator::validate(const IDataReader& adapt
     const std::string& fieldName = getFieldName();
 
     // First check if field is present
-    if (auto err = adapter.hasField(fieldName))
+    if (const auto err = adapter.hasField(fieldName))
     {
       // Field missing
       if (isOptional())
@@ -33,7 +34,7 @@ std::optional<std::string> JsonFieldValidator::validate(const IDataReader& adapt
     }
 
     // Check if field is null (must check before getting value)
-    if (auto nullErr = adapter.isNullField(fieldName); !nullErr)
+    if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
     {
       // Field is null
       if (isNullable())
@@ -45,7 +46,7 @@ std::optional<std::string> JsonFieldValidator::validate(const IDataReader& adapt
 
     // Field is present and not null, get the raw JSON representation
     std::optional<std::string> raw;
-    if (auto err = adapter.getRawJsonField(fieldName, raw))
+    if (const auto err = adapter.getRawJsonField(fieldName, raw))
     {
       return "Field '" + fieldName + "' could not be read as JSON: " + err.value();
     }
@@ -72,10 +73,10 @@ std::optional<std::string> JsonFieldValidator::validate(const IDataReader& adapt
       return "Field '" + fieldName + "' contains invalid JSON payload";
     }
 #elif defined(BOXPP_USE_NLOHMANNJSON_ADAPTER)
-    auto parsed = nlohmann::json::parse(v,
-                                        nullptr,
-                                        /*allow_exceptions=*/false,
-                                        /*ignore_comments=*/true);
+    const auto parsed = nlohmann::json::parse(v,
+                                              nullptr,
+                                              /*allow_exceptions=*/false,
+                                              /*ignore_comments=*/true);
     if (parsed.is_discarded())
     {
       return "Field '" + fieldName + "' contains invalid JSON payload";
@@ -106,7 +107,9 @@ std::optional<std::string> JsonFieldValidator::validateValue(const std::string& 
     if (value.empty())
     {
       if (isOptional())
+      {
         return std::nullopt;
+      }
       return "Field '" + getFieldName() + "' contains empty JSON string";
     }
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
@@ -117,7 +120,7 @@ std::optional<std::string> JsonFieldValidator::validateValue(const std::string& 
       return "Field '" + getFieldName() + "' contains invalid JSON payload";
     }
 #elif defined(BOXPP_USE_NLOHMANNJSON_ADAPTER)
-    auto parsed = nlohmann::json::parse(value, nullptr, false, true);
+    const auto parsed = nlohmann::json::parse(value, nullptr, false, true);
     if (parsed.is_discarded())
     {
       return "Field '" + getFieldName() + "' contains invalid JSON payload";

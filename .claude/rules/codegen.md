@@ -33,7 +33,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | `emit/models.py` | Model YAML → `<Model>.hpp`, `<Model>Validator.hpp`, an empty `.cpp`. An enum spec goes to `emit/enums.py` |
 | `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` (`run`); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
 | `emit/enums.py`, `emit/js_enums.py` | Enum headers (`generate_enum_header`), and `BoxppEnums.js` |
-| `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message (imported from the same folder), an `integer_enum` `int32`, a `string_enum` `string` |
+| `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message, imported from the same folder or, for `requests/`, from the models root (shared models such as a `Funds`; `protoc` gets the root as a second `--proto_path`); an `integer_enum` `int32`, a `string_enum` `string` |
 | `emit/service.py` | The service class, one endpoint header per key, the route tables |
 | `emit/service_headers.py` | HTTP `header:` parameters → header validators; `list_models` names them for CMake |
 | `emit/cpp_client.py`, `emit/js_client.py` | Clients: one class per HTTP server, C++ and TypeScript |

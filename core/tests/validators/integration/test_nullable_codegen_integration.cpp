@@ -1,57 +1,52 @@
-#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include "models/NullableModelValidator.hpp"
 #include "nlohmann/json.hpp"
 
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <gtest/gtest.h>
 
 using json = nlohmann::json;
 
-TEST(NullableCodegenIntegrationTest, RequiredNullableFieldAcceptsJsonNull) {
-  json data;
-  data["requiredNullableString"] = nullptr;
-  data["requiredNonNullableString"] = "ok";
+TEST(NullableCodegenIntegrationTest, RequiredNullableFieldAcceptsJsonNull)
+{
+  const json data = {{"requiredNullableString", nullptr}, {"requiredNonNullableString", "ok"}};
 
-  auto [model, error] =
-      NullableModelValidator::create<boxpp::NlohmannJsonReader>(data.dump());
+  const auto [model, error] = NullableModelValidator::create<boxpp::NlohmannJsonReader>(data.dump());
   EXPECT_TRUE(model != nullptr);
   EXPECT_FALSE(error.has_value()) << (error ? *error : "");
 }
 
-TEST(NullableCodegenIntegrationTest, RequiredNonNullableFieldRejectsJsonNull) {
-  json data;
-  data["requiredNullableString"] = "ok";
-  data["requiredNonNullableString"] = nullptr;
+TEST(NullableCodegenIntegrationTest, RequiredNonNullableFieldRejectsJsonNull)
+{
+  const json data = {{"requiredNullableString", "ok"}, {"requiredNonNullableString", nullptr}};
 
-  auto [model, error] =
-      NullableModelValidator::create<boxpp::NlohmannJsonReader>(data.dump());
+  const auto [model, error] = NullableModelValidator::create<boxpp::NlohmannJsonReader>(data.dump());
   EXPECT_TRUE(model == nullptr);
   EXPECT_TRUE(error.has_value());
 }
 
-TEST(NullableCodegenIntegrationTest, OptionalNullableFieldsAcceptJsonNull) {
-  json data;
-  data["requiredNullableString"] = "ok";
-  data["requiredNonNullableString"] = "ok";
+TEST(NullableCodegenIntegrationTest, OptionalNullableFieldsAcceptJsonNull)
+{
+  const json data = {
+    {"requiredNullableString", "ok"},
+    {"requiredNonNullableString", "ok"},
 
-  data["optionalNullableInt"] = nullptr;
-  data["optionalNullableBool"] = nullptr;
-  data["optionalNullableArray"] = nullptr;
+    {"optionalNullableInt", nullptr},
+    {"optionalNullableBool", nullptr},
+    {"optionalNullableArray", nullptr},
+  };
 
-  auto [model, error] =
-      NullableModelValidator::create<boxpp::NlohmannJsonReader>(data.dump());
+  const auto [model, error] = NullableModelValidator::create<boxpp::NlohmannJsonReader>(data.dump());
   EXPECT_TRUE(model != nullptr);
   EXPECT_FALSE(error.has_value()) << (error ? *error : "");
 }
 
-TEST(NullableCodegenIntegrationTest, OptionalNullableFieldsMayBeMissing) {
-  json data;
-  data["requiredNullableString"] = "ok";
-  data["requiredNonNullableString"] = "ok";
+TEST(NullableCodegenIntegrationTest, OptionalNullableFieldsMayBeMissing)
+{
+  const json data = {{"requiredNullableString", "ok"}, {"requiredNonNullableString", "ok"}};
 
   // omit optionalNullable* entirely
 
-  auto [model, error] =
-      NullableModelValidator::create<boxpp::NlohmannJsonReader>(data.dump());
+  const auto [model, error] = NullableModelValidator::create<boxpp::NlohmannJsonReader>(data.dump());
   EXPECT_TRUE(model != nullptr);
   EXPECT_FALSE(error.has_value()) << (error ? *error : "");
 }

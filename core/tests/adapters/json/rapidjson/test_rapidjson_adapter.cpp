@@ -1,12 +1,15 @@
+#include <cstdint>
+#include <optional>
+#include <string>
+
 #include <gtest/gtest.h>
 
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
+#include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
+#include <boxpp/adapters/json/rapidjson/rapidjson_writer.hpp>
 #include <rapidjson/document.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
-
-#include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
-#include <boxpp/adapters/json/rapidjson/rapidjson_writer.hpp>
 #define JSON_READER_CLASS RapidJsonReader
 #define JSON_WRITER_CLASS RapidJsonWriter
 #else
@@ -22,9 +25,10 @@
 
 using namespace boxpp;
 
-TEST(JsonAdapterLegacyTest, ParsesSimpleJson) {
-  std::string json = R"({"name": "Alice", "age": 30, "active": true})";
-  JSON_READER_CLASS reader(json);
+TEST(JsonAdapterLegacyTest, ParsesSimpleJson)
+{
+  const std::string json = R"({"name": "Alice", "age": 30, "active": true})";
+  const JSON_READER_CLASS reader(json);
 
   std::optional<std::string> name;
   EXPECT_FALSE(reader.getStringField("name", name).has_value());
@@ -42,29 +46,32 @@ TEST(JsonAdapterLegacyTest, ParsesSimpleJson) {
   EXPECT_TRUE(active.value());
 }
 
-TEST(JsonAdapterLegacyTest, HandlesInvalidJson) {
-  std::string json = R"({invalid json})";
-  JSON_READER_CLASS reader(json);
+TEST(JsonAdapterLegacyTest, HandlesInvalidJson)
+{
+  const std::string json = R"({invalid json})";
+  const JSON_READER_CLASS reader(json);
 
   std::optional<std::string> name;
-  auto err = reader.getStringField("name", name);
+  const auto err = reader.getStringField("name", name);
   EXPECT_TRUE(err.has_value());
   EXPECT_NE(err->find("Invalid JSON"), std::string::npos);
 }
 
-TEST(JsonAdapterLegacyTest, HandlesMissingFields) {
-  std::string json = R"({"name": "Bob"})";
-  JSON_READER_CLASS reader(json);
+TEST(JsonAdapterLegacyTest, HandlesMissingFields)
+{
+  const std::string json = R"({"name": "Bob"})";
+  const JSON_READER_CLASS reader(json);
 
   std::optional<int32_t> age;
-  auto err = reader.getInt32Field("age", age);
+  const auto err = reader.getInt32Field("age", age);
   EXPECT_FALSE(err.has_value()); // Missing field no longer returns error
   EXPECT_FALSE(age.has_value()); // Value is nullopt
 }
 
-TEST(JsonAdapterLegacyTest, HandlesTypeConversions) {
-  std::string json = R"({"value": 42})";
-  JSON_READER_CLASS reader(json);
+TEST(JsonAdapterLegacyTest, HandlesTypeConversions)
+{
+  const std::string json = R"({"value": 42})";
+  const JSON_READER_CLASS reader(json);
 
   // Test narrowing to smaller types
   std::optional<int8_t> val8;
@@ -83,9 +90,10 @@ TEST(JsonAdapterLegacyTest, HandlesTypeConversions) {
   EXPECT_EQ(val64.value(), 42);
 }
 
-TEST(JsonAdapterLegacyTest, HandlesFloatingPoint) {
-  std::string json = R"({"pi": 3.14159, "e": 2.71828})";
-  JSON_READER_CLASS reader(json);
+TEST(JsonAdapterLegacyTest, HandlesFloatingPoint)
+{
+  const std::string json = R"({"pi": 3.14159, "e": 2.71828})";
+  const JSON_READER_CLASS reader(json);
 
   std::optional<double> pi;
   EXPECT_FALSE(reader.getF64Field("pi", pi).has_value());
@@ -98,18 +106,18 @@ TEST(JsonAdapterLegacyTest, HandlesFloatingPoint) {
   EXPECT_NEAR(e.value(), 2.71828f, 0.00001f);
 }
 
-TEST(JsonAdapterLegacyTest, HandlesArrays) {
-  std::string json =
-      R"({"items": [{"name": "item1"}, {"name": "item2"}, {"name": "item3"}]})";
-  JSON_READER_CLASS reader(json);
+TEST(JsonAdapterLegacyTest, HandlesArrays)
+{
+  const std::string json = R"({"items": [{"name": "item1"}, {"name": "item2"}, {"name": "item3"}]})";
+  const JSON_READER_CLASS reader(json);
 
   EXPECT_FALSE(reader.isArrayField("items").has_value());
 
-  size_t size;
+  std::uint64_t size = 0;
   EXPECT_FALSE(reader.getArrayFieldSize("items", size).has_value());
   EXPECT_EQ(size, 3);
 
-  auto elem = reader.getArrayFieldElement("items", 1);
+  const auto elem = reader.getArrayFieldElement("items", 1);
   ASSERT_NE(elem, nullptr);
 
   std::optional<std::string> name;
@@ -118,13 +126,14 @@ TEST(JsonAdapterLegacyTest, HandlesArrays) {
   EXPECT_EQ(name.value(), "item2");
 }
 
-TEST(JsonAdapterLegacyTest, HandlesNestedObjects) {
-  std::string json = R"({"person": {"name": "Charlie", "age": 25}})";
-  JSON_READER_CLASS reader(json);
+TEST(JsonAdapterLegacyTest, HandlesNestedObjects)
+{
+  const std::string json = R"({"person": {"name": "Charlie", "age": 25}})";
+  const JSON_READER_CLASS reader(json);
 
   EXPECT_FALSE(reader.isNestedObjectField("person").has_value());
 
-  auto nested = reader.getNestedObjectField("person");
+  const auto nested = reader.getNestedObjectField("person");
   ASSERT_NE(nested, nullptr);
 
   std::optional<std::string> name;
@@ -138,7 +147,8 @@ TEST(JsonAdapterLegacyTest, HandlesNestedObjects) {
   EXPECT_EQ(age.value(), 25);
 }
 
-TEST(JsonAdapterLegacyTest, CreatesSimpleJson) {
+TEST(JsonAdapterLegacyTest, CreatesSimpleJson)
+{
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
   rapidjson::Document doc;
   JSON_WRITER_CLASS writer(doc);
@@ -155,13 +165,13 @@ TEST(JsonAdapterLegacyTest, CreatesSimpleJson) {
   rapidjson::StringBuffer buffer;
   rapidjson::Writer<rapidjson::StringBuffer> rapidWriter(buffer);
   doc.Accept(rapidWriter);
-  std::string jsonStr = buffer.GetString();
+  const std::string jsonStr = buffer.GetString();
 #else
-  std::string jsonStr = json.dump();
+  const std::string jsonStr = json.dump();
 #endif
 
   // Parse back to verify
-  JSON_READER_CLASS reader(jsonStr);
+  const JSON_READER_CLASS reader(jsonStr);
   std::optional<std::string> name;
   std::optional<int32_t> age;
   std::optional<bool> active;
@@ -179,7 +189,8 @@ TEST(JsonAdapterLegacyTest, CreatesSimpleJson) {
   EXPECT_FALSE(active.value());
 }
 
-TEST(JsonAdapterLegacyTest, HandlesAllIntegerTypes) {
+TEST(JsonAdapterLegacyTest, HandlesAllIntegerTypes)
+{
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
   rapidjson::Document doc;
   JSON_WRITER_CLASS writer(doc);
@@ -202,20 +213,21 @@ TEST(JsonAdapterLegacyTest, HandlesAllIntegerTypes) {
   rapidjson::StringBuffer buffer;
   rapidjson::Writer<rapidjson::StringBuffer> rapidWriter(buffer);
   doc.Accept(rapidWriter);
-  std::string jsonStr = buffer.GetString();
+  const std::string jsonStr = buffer.GetString();
 #else
-  std::string jsonStr = json.dump();
+  const std::string jsonStr = json.dump();
 #endif
 
   // Verify we can read it back
-  JSON_READER_CLASS reader(jsonStr);
+  const JSON_READER_CLASS reader(jsonStr);
   std::optional<int8_t> i8;
   EXPECT_FALSE(reader.getInt8Field("i8", i8).has_value());
   ASSERT_TRUE(i8.has_value());
   EXPECT_EQ(i8.value(), 127);
 }
 
-TEST(JsonAdapterLegacyTest, WriterHandlesFloatingPoint) {
+TEST(JsonAdapterLegacyTest, WriterHandlesFloatingPoint)
+{
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
   rapidjson::Document doc;
   JSON_WRITER_CLASS writer(doc);
@@ -231,12 +243,12 @@ TEST(JsonAdapterLegacyTest, WriterHandlesFloatingPoint) {
   rapidjson::StringBuffer buffer;
   rapidjson::Writer<rapidjson::StringBuffer> rapidWriter(buffer);
   doc.Accept(rapidWriter);
-  std::string jsonStr = buffer.GetString();
+  const std::string jsonStr = buffer.GetString();
 #else
-  std::string jsonStr = json.dump();
+  const std::string jsonStr = json.dump();
 #endif
 
-  JSON_READER_CLASS reader(jsonStr);
+  const JSON_READER_CLASS reader(jsonStr);
   std::optional<float> f32;
   std::optional<double> f64;
 
@@ -249,9 +261,10 @@ TEST(JsonAdapterLegacyTest, WriterHandlesFloatingPoint) {
   EXPECT_NEAR(f64.value(), 2.71828, 0.00001);
 }
 
-TEST(JsonFactoryLegacyTest, CreatesReaderFromFactory) {
-  std::string json = R"({"test": "value"})";
-  auto reader = DataReaderFactory::createReader("application/json", json);
+TEST(JsonFactoryLegacyTest, CreatesReaderFromFactory)
+{
+  const std::string json = R"({"test": "value"})";
+  const auto reader      = DataReaderFactory::createReader("application/json", json);
 
   ASSERT_NE(reader, nullptr);
 
@@ -261,10 +274,11 @@ TEST(JsonFactoryLegacyTest, CreatesReaderFromFactory) {
   EXPECT_EQ(value.value(), "value");
 }
 
-TEST(JsonFactoryLegacyTest, CreatesWriterFromFactory) {
+TEST(JsonFactoryLegacyTest, CreatesWriterFromFactory)
+{
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
   rapidjson::Document doc;
-  auto writer = DataWriterFactory::createWriter("application/json", doc);
+  const auto writer = DataWriterFactory::createWriter("application/json", doc);
 
   ASSERT_NE(writer, nullptr);
   EXPECT_EQ(writer->getMimeType(), "application/json");
@@ -277,7 +291,7 @@ TEST(JsonFactoryLegacyTest, CreatesWriterFromFactory) {
   EXPECT_STREQ(doc["key"].GetString(), "value");
 #else
   nlohmann::json json;
-  auto writer = DataWriterFactory::createWriter("application/json", json);
+  const auto writer = DataWriterFactory::createWriter("application/json", json);
 
   ASSERT_NE(writer, nullptr);
   EXPECT_EQ(writer->getMimeType(), "application/json");

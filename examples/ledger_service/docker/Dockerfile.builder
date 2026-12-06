@@ -56,7 +56,7 @@ RUN cmake \
         -DCMAKE_COLOR_DIAGNOSTICS=ON \
         -DCMAKE_CXX_FLAGS="-fdiagnostics-color=always" \
         -DBOXPP_BUILD_TESTS=ON && \
-    CLICOLOR_FORCE=1 cmake --build /app/build --target ledger_service ledger_tests ledger_seed_sql ledger_protocol_enums boxpp_core_tests -j$(nproc)
+    CLICOLOR_FORCE=1 cmake --build /app/build --target ledger_service ledger_tests ledger_seed_sql boxpp_core_tests -j$(nproc)
 
 # -----------------------------------------------------------------------------
 # Tests (fail the build if any test fails)

@@ -6,15 +6,12 @@ properties:
     const: withdrawal_paid
   player:
     type: PlayerId
-  currency:
-    type: Currency
-  amount:
-    type: Money
+  funds:
+    type: Funds
   provider:
     type: PaymentProvider
     description: Whose clearing account the money comes from or goes to
   transaction:
     type: uuid
   fee_to_house:
-    type: optional<i64>
-    minimum: 0
+    type: optional<Funds>

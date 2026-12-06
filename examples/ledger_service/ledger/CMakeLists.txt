@@ -7,7 +7,6 @@
 #   ledger_core      engine, catalog, templates, reconciliation, in-memory storage (no I/O)
 #   ledger_postgres  the PostgreSQL storage (sqlpp11)
 #   ledger_seed_sql  prints the chart's seed migration
-#   ledger_protocol_enums  prints the chart's protocol enums (AccountType, JournalTemplate)
 #   ledger_tests     GTest: unit, template, property, differential and PostgreSQL tests
 # =============================================================================
 
@@ -30,6 +29,9 @@ add_library(ledger_core STATIC
 )
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(ledger_core PUBLIC cxx_std_20)
+# The enums are the spec's (protocol/spec/enums/*.yaml): #include "generated/cpp/enums/AccountType.hpp"
+target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../protocol)
+add_dependencies(ledger_core service_protocol_enums_codegen)
 
 # --- ledger_postgres: the PostgreSQL storage -----------------------------------------------------
 find_package(Sqlpp11 REQUIRED CONFIG)
@@ -46,8 +48,6 @@ boxpp_generate_sql_tables(
 # --- tools ---------------------------------------------------------------------------------------
 add_executable(ledger_seed_sql tools/seed_sql.cpp)
 target_link_libraries(ledger_seed_sql PRIVATE ledger_core)
-add_executable(ledger_protocol_enums tools/protocol_enums.cpp)
-target_link_libraries(ledger_protocol_enums PRIVATE ledger_core)
 
 # --- tests ---------------------------------------------------------------------------------------
 find_package(GTest CONFIG REQUIRED)
@@ -59,6 +59,7 @@ add_executable(ledger_tests
   tests/poker_test.cpp
   tests/casino_test.cpp
   tests/compat_test.cpp
+  tests/transaction_test.cpp
   tests/other_templates_test.cpp
   tests/reconcile_test.cpp
   tests/property_test.cpp
@@ -68,6 +69,5 @@ target_include_directories(ledger_tests PRIVATE tests)
 target_link_libraries(ledger_tests PRIVATE ledger_postgres GTest::gtest)
 target_compile_definitions(ledger_tests PRIVATE
   LEDGER_WITH_POSTGRES=1
-  LEDGER_MIGRATIONS_DIR="${LEDGER_DB_DIR}/ledger/migrations"
-  LEDGER_PROTOCOL_ENUMS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../protocol/spec/enums")
+  LEDGER_MIGRATIONS_DIR="${LEDGER_DB_DIR}/ledger/migrations")
 add_test(NAME ledger_tests COMMAND ledger_tests)

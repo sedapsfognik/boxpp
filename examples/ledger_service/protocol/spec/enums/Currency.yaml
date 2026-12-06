@@ -1,13 +1,20 @@
 name: Currency
 type: integer_enum
 description: >
-  A currency by its ISO 4217 numeric code: the number on the wire is the code, and the ledger stores exactly that. (The platform's own Currency enum numbers them 1, 2, 3, …; USDT has no ISO code and isn't here.)
+  A currency. Real currencies by their ISO 4217 numeric code (the number on the wire is the code,
+  and the ledger stores exactly that); the platform's currencies that ISO has no code for get the
+  ledger's own, from 2001 up. Every amount is in a money type and a currency (Funds): there is no
+  "no currency".
 values:
-  - GBP: 826
-  - EUR: 978
-  - USD: 840
-  - UAH: 980
-  - KZT: 398
-  - UZS: 860
-  - BRL: 986
   - ARS: 32
+  - KZT: 398
+  - GBP: 826
+  - USD: 840
+  - UZS: 860
+  - EUR: 978
+  - UAH: 980
+  - BRL: 986
+  - TournamentChip: 2001
+  - PlayMoneyChip: 2002
+  - CastaCoin: 2003
+  - USDT: 2004

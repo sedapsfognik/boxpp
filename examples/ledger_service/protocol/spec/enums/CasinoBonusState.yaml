@@ -1,0 +1,10 @@
+name: CasinoBonusState
+type: integer_enum
+description: >
+  A casino bonus wallet v2 bonus as the ledger sees it: Active while bonus_live holds 1; after it
+  settles, Completed if its allowance is still open, Cancelled if not; NotActive before activation.
+values:
+  - NotActive: 1
+  - Active: 2
+  - Completed: 3
+  - Cancelled: 4

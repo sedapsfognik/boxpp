@@ -1,7 +1,8 @@
+#include <variant>
+
 #include <boxpp/adapters/mysql/sqlpp/mysql_sqlpp_row_reader.hpp>
 
 #include <type_traits>
-#include <variant>
 
 namespace boxpp
 {
@@ -25,9 +26,13 @@ std::optional<bool> mysqlBool(const Variant& v) noexcept
       else if constexpr (std::is_integral_v<T>)
       {
         if (x == 0)
+        {
           return false;
+        }
         if (x == 1)
+        {
           return true;
+        }
         return std::nullopt;
       }
       else
@@ -45,7 +50,7 @@ std::string_view MysqlSqlppRowReader::getMimeType() const
   return "application/x-mysql-row";
 }
 
-std::optional<std::string> MysqlSqlppRowReader::isBoolField(std::string_view fieldName) const noexcept
+std::optional<std::string> MysqlSqlppRowReader::isBoolField(const std::string_view fieldName) const noexcept
 {
   const auto* scalar = findScalar(fieldName);
   if (!scalar)
@@ -59,7 +64,7 @@ std::optional<std::string> MysqlSqlppRowReader::isBoolField(std::string_view fie
   return std::nullopt;
 }
 
-std::optional<std::string> MysqlSqlppRowReader::getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept
+std::optional<std::string> MysqlSqlppRowReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
   const auto* scalar = findScalar(fieldName);
   if (!scalar)
@@ -67,7 +72,7 @@ std::optional<std::string> MysqlSqlppRowReader::getBoolField(std::string_view fi
     value = std::nullopt;
     return std::nullopt;
   }
-  if (auto b = mysqlBool(*scalar))
+  if (const auto b = mysqlBool(*scalar))
   {
     value = *b;
     return std::nullopt;

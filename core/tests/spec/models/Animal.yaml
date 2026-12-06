@@ -22,3 +22,6 @@ properties:
   born_at:
     type: optional<timestamp>
     description: Birth time
+  home:
+    type: optional<Address>
+    description: A nested model, so every upcast (toAnimal) has to carry one

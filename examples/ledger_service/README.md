@@ -63,19 +63,20 @@ are in `infra/local/main.tf`), except `GET /health`.
 
 | Enum (`protocol/spec/enums`) | Numbers |
 | --- | --- |
-| `Currency` | ISO 4217 numeric codes: EUR 978, USD 840, GBP 826, … |
+| `Currency` | ISO 4217 numeric codes (EUR 978, USD 840, GBP 826, …); the platform's other currencies from 2001 (TournamentChip 2001, PlayMoneyChip 2002, CastaCoin 2003, USDT 2004) |
+| `Funds`, `MoneyConfig` (models) | Every amount: money type + currency + `amount` in cents; a kind of money without an amount: money type + currency. Never one without the other |
 | `PaymentProvider`, `UpdateBalanceReason`, `MoneyType` | The platform's own numbers |
-| `AccountType`, `JournalTemplate` | The ledger chart's ids, generated from the C++ chart (`ledger_protocol_enums`; a test fails on drift) |
-| `PostingResult` | Posted 1, AlreadyPosted 2, NothingToPost 3 |
+| `AccountType`, `JournalTemplate`, `OwnerKind`, `RefKind`, `LinkKind` | The ledger's chart: defined here, used by the ledger library through the generated enums |
+| `PostingResult` | Posted 1, AlreadyPosted 2, NothingToPost 3 (a Receipt); the rest are the engine's refusals, answered as HTTP errors |
 | `MoneyType` non-cash units | Wager 1000, Allowance 1001, BonusSlot 1002, RakePoints* 1101–1105 (participation rake, 10⁶ points per minor unit) |
 
 ```sh
 curl -s -X POST localhost:9181/deposits -H 'X-API-Key: secret-api-key-change-in-production' \
   -H 'Content-Type: application/json' \
-  -d '{"player":1,"currency":978,"amount":10000,"provider":1,"transaction":"5f0c…"}'
+  -d '{"player":1,"funds":{"money_type":1,"currency":978,"amount":10000},"provider":1,"transaction":"5f0c…"}'
 # {"result":1,"entry":1,"balances":[
-#   {"account":{"type":1,"owner":1,"money_type":1,"currency":978,"ref":""},"balance":10000,"open":true},
-#   {"account":{"type":70,"owner":0,"money_type":1,"currency":978,"ref":"Skrill"},"balance":-10000,…}]}
+#   {"account":{"type":1,"owner":1,"money_config":{"money_type":1,"currency":978},"ref":""},"balance":10000,"open":true},
+#   {"account":{"type":70,"owner":0,"money_config":{"money_type":1,"currency":978},"ref":"Skrill"},"balance":-10000,…}]}
 
 curl -s localhost:9180/players/1/balances -H 'X-API-Key: public-api-key-change-in-production'
 curl -s localhost:9180/players/1/withdrawal_revision -H 'X-API-Key: public-api-key-change-in-production'

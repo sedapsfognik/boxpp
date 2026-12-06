@@ -25,10 +25,10 @@ struct ColName
 };
 
 // sqlpp11-ddl2cpp generates TINYINT(1) (MySQL's BOOL) as an integer column.
-using ActiveTinyIntField = mock_sqlpp::ResultField<ColActive, int64_t>;
+using ActiveTinyIntField  = mock_sqlpp::ResultField<ColActive, int64_t>;
 using ActiveUTinyIntField = mock_sqlpp::ResultField<ColActive, uint64_t>;
-using ActiveBoolField = mock_sqlpp::ResultField<ColActive, bool>;
-using NameField = mock_sqlpp::ResultField<ColName, std::string>;
+using ActiveBoolField     = mock_sqlpp::ResultField<ColActive, bool>;
+using NameField           = mock_sqlpp::ResultField<ColName, std::string>;
 
 } // namespace
 
@@ -38,15 +38,15 @@ using NameField = mock_sqlpp::ResultField<ColName, std::string>;
 
 TEST(MysqlSqlppAdaptersTest, MimeTypes)
 {
-  auto row = mock_sqlpp::makeRow(NameField{ "x", false });
-  MysqlSqlppRowReader rowReader(row);
+  auto row = mock_sqlpp::makeRow(NameField{"x", false});
+  const MysqlSqlppRowReader rowReader(row);
   EXPECT_EQ(rowReader.getMimeType(), "application/x-mysql-row");
 
-  mock_sqlpp::ResultSet<decltype(row)> rs;
-  MysqlSqlppResultReader resultReader(rs);
+  const mock_sqlpp::ResultSet<decltype(row)> rs{};
+  const MysqlSqlppResultReader resultReader(rs);
   EXPECT_EQ(resultReader.getMimeType(), "application/x-mysql-result");
 
-  MysqlSqlppRowWriter writer;
+  const MysqlSqlppRowWriter writer{};
   EXPECT_EQ(writer.getMimeType(), "application/x-mysql-row");
 }
 
@@ -56,8 +56,8 @@ TEST(MysqlSqlppAdaptersTest, MimeTypes)
 
 TEST(MysqlSqlppRowReaderTest, TinyIntOneReadsAsTrue)
 {
-  auto row = mock_sqlpp::makeRow(ActiveTinyIntField{ 1, false });
-  MysqlSqlppRowReader reader(row);
+  const auto row = mock_sqlpp::makeRow(ActiveTinyIntField{1, false});
+  const MysqlSqlppRowReader reader(row);
 
   EXPECT_FALSE(reader.isBoolField("active").has_value());
   std::optional<bool> val;
@@ -68,8 +68,8 @@ TEST(MysqlSqlppRowReaderTest, TinyIntOneReadsAsTrue)
 
 TEST(MysqlSqlppRowReaderTest, TinyIntZeroReadsAsFalse)
 {
-  auto row = mock_sqlpp::makeRow(ActiveTinyIntField{ 0, false });
-  MysqlSqlppRowReader reader(row);
+  const auto row = mock_sqlpp::makeRow(ActiveTinyIntField{0, false});
+  const MysqlSqlppRowReader reader(row);
 
   std::optional<bool> val;
   EXPECT_FALSE(reader.getBoolField("active", val).has_value());
@@ -79,8 +79,8 @@ TEST(MysqlSqlppRowReaderTest, TinyIntZeroReadsAsFalse)
 
 TEST(MysqlSqlppRowReaderTest, UnsignedTinyIntReadsAsBool)
 {
-  auto row = mock_sqlpp::makeRow(ActiveUTinyIntField{ 1, false });
-  MysqlSqlppRowReader reader(row);
+  const auto row = mock_sqlpp::makeRow(ActiveUTinyIntField{1, false});
+  const MysqlSqlppRowReader reader(row);
 
   std::optional<bool> val;
   EXPECT_FALSE(reader.getBoolField("active", val).has_value());
@@ -90,8 +90,8 @@ TEST(MysqlSqlppRowReaderTest, UnsignedTinyIntReadsAsBool)
 
 TEST(MysqlSqlppRowReaderTest, TinyIntOtherThanZeroOrOneIsNotABool)
 {
-  auto row = mock_sqlpp::makeRow(ActiveTinyIntField{ 2, false });
-  MysqlSqlppRowReader reader(row);
+  const auto row = mock_sqlpp::makeRow(ActiveTinyIntField{2, false});
+  const MysqlSqlppRowReader reader(row);
 
   EXPECT_TRUE(reader.isBoolField("active").has_value());
   std::optional<bool> val;
@@ -100,8 +100,8 @@ TEST(MysqlSqlppRowReaderTest, TinyIntOtherThanZeroOrOneIsNotABool)
 
 TEST(MysqlSqlppRowReaderTest, NegativeTinyIntIsNotABool)
 {
-  auto row = mock_sqlpp::makeRow(ActiveTinyIntField{ -1, false });
-  MysqlSqlppRowReader reader(row);
+  const auto row = mock_sqlpp::makeRow(ActiveTinyIntField{-1, false});
+  const MysqlSqlppRowReader reader(row);
 
   std::optional<bool> val;
   EXPECT_TRUE(reader.getBoolField("active", val).has_value());
@@ -109,8 +109,8 @@ TEST(MysqlSqlppRowReaderTest, NegativeTinyIntIsNotABool)
 
 TEST(MysqlSqlppRowReaderTest, BoolColumnReadsAsBool)
 {
-  auto row = mock_sqlpp::makeRow(ActiveBoolField{ true, false });
-  MysqlSqlppRowReader reader(row);
+  const auto row = mock_sqlpp::makeRow(ActiveBoolField{true, false});
+  const MysqlSqlppRowReader reader(row);
 
   std::optional<bool> val;
   EXPECT_FALSE(reader.getBoolField("active", val).has_value());
@@ -120,8 +120,8 @@ TEST(MysqlSqlppRowReaderTest, BoolColumnReadsAsBool)
 
 TEST(MysqlSqlppRowReaderTest, StringIsNotABool)
 {
-  auto row = mock_sqlpp::makeRow(NameField{ "1", false });
-  MysqlSqlppRowReader reader(row);
+  const auto row = mock_sqlpp::makeRow(NameField{"1", false});
+  const MysqlSqlppRowReader reader(row);
 
   EXPECT_TRUE(reader.isBoolField("name").has_value());
   std::optional<bool> val;
@@ -130,8 +130,8 @@ TEST(MysqlSqlppRowReaderTest, StringIsNotABool)
 
 TEST(MysqlSqlppRowReaderTest, NullTinyIntIsAbsentBool)
 {
-  auto row = mock_sqlpp::makeRow(ActiveTinyIntField{ 0, true });
-  MysqlSqlppRowReader reader(row);
+  const auto row = mock_sqlpp::makeRow(ActiveTinyIntField{0, true});
+  const MysqlSqlppRowReader reader(row);
 
   EXPECT_TRUE(reader.isBoolField("active").has_value()); // not found
   std::optional<bool> val = true;
@@ -141,8 +141,8 @@ TEST(MysqlSqlppRowReaderTest, NullTinyIntIsAbsentBool)
 
 TEST(MysqlSqlppRowReaderTest, TinyIntStillReadsAsInteger)
 {
-  auto row = mock_sqlpp::makeRow(ActiveTinyIntField{ 1, false });
-  MysqlSqlppRowReader reader(row);
+  const auto row = mock_sqlpp::makeRow(ActiveTinyIntField{1, false});
+  const MysqlSqlppRowReader reader(row);
 
   std::optional<int8_t> val;
   EXPECT_FALSE(reader.getInt8Field("active", val).has_value());
@@ -154,10 +154,10 @@ TEST(MysqlSqlppResultReaderTest, RowsUseMysqlBooleanRules)
 {
   using Row = decltype(mock_sqlpp::makeRow(ActiveTinyIntField{}));
   mock_sqlpp::ResultSet<Row> rs;
-  rs.rows.push_back(mock_sqlpp::makeRow(ActiveTinyIntField{ 1, false }));
+  rs.rows.push_back(mock_sqlpp::makeRow(ActiveTinyIntField{1, false}));
 
-  MysqlSqlppResultReader reader(rs);
-  auto elem = reader.getArrayFieldElement("items", 0);
+  const MysqlSqlppResultReader reader(rs);
+  const auto elem = reader.getArrayFieldElement("items", 0);
   ASSERT_NE(elem, nullptr);
 
   std::optional<bool> val;

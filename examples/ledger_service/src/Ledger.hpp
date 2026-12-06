@@ -10,24 +10,32 @@
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
 #include "generated/cpp/models/AccountBalanceValidator.hpp"
 #include "generated/cpp/models/AccountValidator.hpp"
+#include "generated/cpp/models/Funds.hpp"
+#include "generated/cpp/models/FundsOrZero.hpp"
+#include "generated/cpp/models/JournalEntryValidator.hpp"
+#include "generated/cpp/models/MoneyConfigValidator.hpp"
+#include "generated/cpp/models/PlayerBalancesValidator.hpp"
 #include "generated/cpp/models/ReceiptValidator.hpp"
+#include "generated/cpp/models/SignedFunds.hpp"
+#include "generated/cpp/models/WithdrawalRevisionValidator.hpp"
 #include "generated/cpp/models/rmq/EntryPostedValidator.hpp"
 #include "generated/cpp/service/LedgerService/LedgerService.hpp"
-
 #include "ledger/engine/ledger.h"
 #include "ledger/storage/postgres_storage.h"
 #include "ledger/templates/casino.h"
 #include "ledger/templates/common.h"
 
-#include <boxpp/service/HttpResult.hpp>
-#include <boxpp/service/RmqResult.hpp>
-
-#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <boxpp/service/ChronResult.hpp>
+#include <boxpp/service/HttpResult.hpp>
+#include <boxpp/service/RmqResult.hpp>
+
+#include <initializer_list>
 
 namespace ledger_service
 {
@@ -35,31 +43,73 @@ namespace ledger_service
 // The name every journal entry carries as its `service`.
 inline constexpr const char* kServiceName = "ledger_service";
 
-// onInit(): the engine over the `ledger` database. Refuses (false) when the database's catalog
-// tables differ from the C++ chart — a posting would otherwise use ids the database disagrees on.
+// onInit(): the engine over the `ledger` database. Refuses (false) when the chart has errors or the
+// database's catalog tables differ from it — a posting would otherwise use ids the database
+// disagrees on.
 bool start(LedgerService& service);
 // onShutdown().
 void stop();
 
+// The engine. Before start() (or after stop()) it is a ledger without storage: every posting is
+// Invalid and every read Failed, so nothing here throws.
 ledger::Ledger& engine();
-const ledger::Catalog& catalog();
-ledger::pg::PostgresStorage& storage();
 
-// Money in a currency (real money unless `moneyType` says otherwise); the enum's number is the ISO
-// 4217 code the ledger stores.
-ledger::Unit unitOf(ledger_api::Currency currency, std::optional<ledger_api::MoneyType> moneyType = std::nullopt);
-// A tournament's chips, counted per currency (the platform's TournamentChips money type).
-ledger::Unit chipsOf(ledger_api::Currency currency);
+// The ledger's unit of a MoneyConfig or of any Funds: its money type and currency, always both.
+template<class M>
+ledger::Unit unitOf(const M& m)
+{
+  return ledger::Unit{
+    .moneyType = m.money_type(),
+    .currency  = m.currency(),
+  };
+}
+// The cents of any Funds.
+template<class F>
+ledger::Amount centsOf(const F& f)
+{
+  return f.amount().value();
+}
+// Any API Funds as the ledger's.
+template<class F>
+ledger::Funds fundsOf(const F& f)
+{
+  return ledger::Funds{
+    .unit   = unitOf(f),
+    .amount = centsOf(f),
+  };
+}
+// An optional API Funds (a null pointer) as the ledger's.
+template<class F>
+std::optional<ledger::Funds> fundsOf(const std::shared_ptr<const F>& f)
+{
+  return f ? std::optional<ledger::Funds>(fundsOf(*f)) : std::nullopt;
+}
+// Funds with the sign of a direction: credit keeps it, debit negates it.
+template<class F>
+ledger::Funds signedFunds(const F& f, bool credit)
+{
+  return ledger::Funds{
+    .unit   = unitOf(f),
+    .amount = credit ? centsOf(f) : -centsOf(f),
+  };
+}
+// The error when Funds that must share `unit` don't (a withdrawal's fee in another currency than
+// its funds). A null pointer is an absent optional field and is skipped.
+template<class... F>
+std::optional<std::string> sameUnit(const ledger::Unit& unit, const std::shared_ptr<const F>&... others)
+{
+  const bool same = ((!others || unitOf(*others) == unit) && ...);
+  return same ? std::nullopt : std::optional<std::string>("every amount of the request must be in the same money type and currency (" + unit.toString() + ")");
+}
 // A provider's clearing account ref: its name ("Skrill").
 std::string providerRef(ledger_api::PaymentProvider provider);
-// The API's view of a ledger account key: its type, owner, unit and ref as numbers and enums.
-// nullptr only if the ledger holds a type or money type the protocol enums don't know (the chart
-// generates them, so that means a stale build).
+// The API's view of a ledger account key: its type, owner, unit and ref. nullptr only if the model
+// refuses it (an empty ref where one is required).
 std::shared_ptr<Account> accountOf(const ledger::AccountKey& key);
 
-// The platform's reason, as the ledger stores it (its number).
-ledger::templates::Meta meta(ledger_api::UpdateBalanceReason reason, std::optional<std::string> actor = std::nullopt,
-                             std::optional<std::string> comment = std::nullopt);
+// Who posts and why: this service, the platform's reason, and staff's actor and comment.
+ledger::templates::Meta
+meta(ledger_api::UpdateBalanceReason reason, std::optional<std::string> actor = std::nullopt, std::optional<std::string> comment = std::nullopt);
 
 // A posting's outcome as an HTTP answer: 200 with a Receipt (Posted / AlreadyPosted), 409 for an
 // idempotency conflict, 422 when the ledger refuses (insufficient funds, closed account, failed
@@ -68,16 +118,27 @@ ledger::templates::Meta meta(ledger_api::UpdateBalanceReason reason, std::option
 boxpp::HttpResult<Receipt> answer(const ledger::PostOutcome& out);
 // A template that checks what the model can't (a hand's results must sum to zero): 400 with its
 // error, else the posting's answer.
-boxpp::HttpResult<Receipt> answer(const ledger::templates::Result<ledger::JournalEntrySpec>& spec);
+boxpp::HttpResult<Receipt> answer(const ledger::Result<ledger::JournalEntrySpec>& spec);
 
 // The legs of the casino callbacks a rollback names (their entries are found by the callback id
-// link). `missing` is the first id no entry has.
+// link). `missing` is the first id no entry has; `unavailable` says why the ledger couldn't be read.
 struct CasinoLegs
 {
   std::vector<ledger::templates::casino::RolledBack> legs;
+  std::vector<ledger::JournalEntryId> entries; // the callbacks' entries: a rollback acts on each once
   std::string missing;
+  std::optional<std::string> unavailable;
 };
 CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds);
+
+// The read endpoints: 200 with the model, 404 for an entry that doesn't exist, 503 when the
+// database can't be read.
+boxpp::HttpResult<PlayerBalances> playerBalances(ledger::OwnerId player);
+boxpp::HttpResult<WithdrawalRevision> withdrawalRevision(ledger::OwnerId player);
+boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id);
+
+// chron/reconcile: one reconciliation run, its violations logged.
+boxpp::ChronResult reconcile();
 
 // A flat JSON object of strings, for an entry's metadata.
 std::string jsonObject(std::initializer_list<std::pair<const char*, std::string>> fields);

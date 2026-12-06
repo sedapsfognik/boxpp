@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -19,29 +20,43 @@ class WsResult
 {
 public:
   // Success — reply with the model
-  explicit WsResult(std::shared_ptr<T> model) : model_(std::move(model)) {}
+  explicit WsResult(std::shared_ptr<T> model) : model_(std::move(model))
+  {
+  }
 
   // Error — reply with {code, message}; codes follow HTTP (400 bad request,
   // 404 not found, 500 internal error)
-  static WsResult<T> makeError(std::string error, int code = 400)
+  static WsResult<T> makeError(std::string error, std::int32_t code = 400)
   {
-    WsResult<T> r;
-    r.error_ = std::move(error);
-    r.code_  = code;
-    return r;
+    return WsResult<T>(std::move(error), code);
   }
 
-  bool                              isError()  const { return error_.has_value(); }
-  const std::optional<std::string>& getError() const { return error_; }
-  int                               getCode()  const { return code_; }
-  std::shared_ptr<T>                getModel() const { return model_; }
+  bool isError() const
+  {
+    return error_.has_value();
+  }
+  const std::optional<std::string>& getError() const
+  {
+    return error_;
+  }
+  std::int32_t getCode() const
+  {
+    return code_;
+  }
+  std::shared_ptr<T> getModel() const
+  {
+    return model_;
+  }
 
 private:
   WsResult() = default;
+  WsResult(std::string error, std::int32_t code) : error_(std::move(error)), code_(code)
+  {
+  }
 
-  std::shared_ptr<T>         model_;
+  std::shared_ptr<T> model_;
   std::optional<std::string> error_;
-  int                        code_ = 0;
+  std::int32_t code_ = 0;
 };
 
 } // namespace boxpp

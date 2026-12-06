@@ -2,7 +2,7 @@ name: Account
 type: object
 description: >
   One ledger account, by what identifies it: its type in the chart, its owner,
-  its unit (money type and currency) and its ref. Every field is a number or
+  its money config (money type and currency) and its ref. Every field is a number or
   an enum except the ref, which is an id (a provider's name, a table, a bonus).
 properties:
   type:
@@ -10,11 +10,8 @@ properties:
   owner:
     type: u64
     description: The player's id for a player's account; 0 for the house and external counterparties
-  money_type:
-    type: MoneyType
-  currency:
-    type: optional<Currency>
-    description: Absent for a unit without a currency (play money)
+  money_config:
+    type: MoneyConfig
   ref:
     type: string
     description: The account's ref; empty when its type takes none

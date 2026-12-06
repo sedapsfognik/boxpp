@@ -107,10 +107,10 @@ public:
   template<typename T>
   CreateResult create(std::string_view mimeType, const T& data)
   {
-    auto reader = DataReaderFactory::createReader(mimeType, data);
+    const auto reader = DataReaderFactory::createReader(mimeType, data);
     if (!reader)
     {
-      return { nullptr, "No reader registered for MIME type: " + std::string(mimeType) };
+      return {nullptr, "No reader registered for MIME type: " + std::string(mimeType)};
     }
     return create(*reader);
   }

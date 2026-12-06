@@ -17,8 +17,9 @@ namespace
 
 JournalEntrySpec p2p(Amount amount, OwnerId from = 1, OwnerId to = 2)
 {
-  JournalEntrySpec s = templates::makeSpec(tpl::P2PTransfer, test::meta());
-  s.transfers.push_back(TransferSpec{ playerKey(acct::PlayerAvailable, from, kEur), playerKey(acct::PlayerAvailable, to, kEur), amount, std::nullopt });
+  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransfer, test::meta());
+  s.transfers.push_back(
+    TransferSpec{playerKey(AccountType::PlayerAvailable, from, kEur), playerKey(AccountType::PlayerAvailable, to, kEur), amount, std::nullopt});
   return s;
 }
 
@@ -27,26 +28,66 @@ JournalEntrySpec p2p(Amount amount, OwnerId from = 1, OwnerId to = 2)
 TEST(Catalog, KeyShapeFollowsAccountType)
 {
   auto c = standardCatalog();
-  EXPECT_FALSE(c->checkKeyShape(playerKey(acct::PlayerAvailable, 5, kEur)));
-  EXPECT_TRUE(c->checkKeyShape(playerKey(acct::PlayerAvailable, 0, kEur))) << "player types need an owner";
-  EXPECT_TRUE(c->checkKeyShape(playerKey(acct::PlayerAvailable, 5, kEur, "x"))) << "available takes no ref";
-  EXPECT_TRUE(c->checkKeyShape(playerKey(acct::PlayerInPlay, 5, kEur))) << "in_play needs a game session";
-  EXPECT_FALSE(c->checkKeyShape(playerKey(acct::PlayerInPlay, 5, kEur, "table-1")));
-  EXPECT_TRUE(c->checkKeyShape(AccountKey{ acct::HouseRake, 9, kEur, "0" })) << "house types have no owner id";
-  EXPECT_TRUE(c->checkKeyShape(AccountKey{ 999, 1, kEur, "" })) << "unknown type";
+  EXPECT_FALSE(c->checkKeyShape(playerKey(AccountType::PlayerAvailable, 5, kEur)));
+  EXPECT_TRUE(c->checkKeyShape(playerKey(AccountType::PlayerAvailable, 0, kEur))) << "player types need an owner";
+  EXPECT_TRUE(c->checkKeyShape(playerKey(AccountType::PlayerAvailable, 5, kEur, "x"))) << "available takes no ref";
+  EXPECT_TRUE(c->checkKeyShape(playerKey(AccountType::PlayerInPlay, 5, kEur))) << "in_play needs a game session";
+  EXPECT_FALSE(c->checkKeyShape(playerKey(AccountType::PlayerInPlay, 5, kEur, "table-1")));
+  EXPECT_TRUE(c->checkKeyShape(AccountKey{
+    .type  = AccountType::HouseRake,
+    .owner = 9,
+    .unit  = kEur,
+    .ref   = "0",
+  }))
+    << "house types have no owner id";
+  const Catalog empty;
+  EXPECT_TRUE(empty.checkKeyShape(playerKey(AccountType::PlayerAvailable, 1, kEur))) << "a type the catalog doesn't describe";
 }
 
 TEST(Catalog, RejectsDuplicatesAndDanglingReferences)
 {
-  auto c = standardCatalog();
-  EXPECT_THROW(c->addAccountType({ acct::PlayerAvailable, "dup", owner::Player, std::nullopt, false, "" }), std::invalid_argument);
-  EXPECT_THROW(c->addAccountType({ 200, "player_available", owner::Player, std::nullopt, false, "" }), std::invalid_argument);
-  EXPECT_THROW(c->addAccountType({ 201, "x", 99, std::nullopt, false, "" }), std::invalid_argument);
-  TemplateDef t;
-  t.ref   = { 200, 1 };
-  t.code  = "bad";
-  t.flows = { { acct::PlayerAvailable, 999 } };
-  EXPECT_THROW(c->addTemplate(t), std::invalid_argument);
+  // Registering returns the error and the catalog keeps it: a ledger refuses to post on it.
+  const auto c = standardCatalog();
+  ASSERT_TRUE(c->ok()) << c->errors().front();
+  EXPECT_TRUE(c->addAccountType({
+    .id        = AccountType::PlayerAvailable,
+    .code      = "dup",
+    .ownerKind = OwnerKind::Player,
+  }))
+    << "duplicate id";
+  Catalog fresh;
+  fresh.addOwnerKind({
+    .id         = OwnerKind::Player,
+    .code       = "player",
+    .hasOwnerId = true,
+  });
+  fresh.addAccountType({
+    .id        = AccountType::PlayerAvailable,
+    .code      = "player_available",
+    .ownerKind = OwnerKind::Player,
+  });
+  EXPECT_TRUE(fresh.addAccountType({
+    .id        = AccountType::PlayerInPlay,
+    .code      = "player_available",
+    .ownerKind = OwnerKind::Player,
+  }))
+    << "duplicate code";
+  EXPECT_TRUE(fresh.addAccountType({
+    .id        = AccountType::HouseRake,
+    .code      = "x",
+    .ownerKind = OwnerKind::House,
+  }))
+    << "unknown owner kind";
+  EXPECT_TRUE(fresh.addTemplate({
+    .ref   = v1(JournalTemplate::P2pTransfer),
+    .code  = "bad",
+    .flows = {{AccountType::PlayerAvailable, AccountType::HouseRake}},
+  }))
+    << "a flow to a type the catalog doesn't have";
+  EXPECT_EQ(fresh.errors().size(), 3u);
+  EXPECT_FALSE(fresh.ok());
+  EXPECT_EQ(Ledger(std::make_shared<Catalog>(fresh), std::make_shared<MemoryStorage>()).post(p2p(10)).result, PostingResult::Invalid)
+    << "a catalog with errors posts nothing";
 }
 
 TEST(Validation, AcceptsAWellFormedSpec)
@@ -67,12 +108,12 @@ TEST(Validation, RejectsBadTransfers)
   EXPECT_TRUE(validateSpec(*c, crossing)) << "transfer must stay in one unit";
 
   auto wrongFlow            = p2p(5);
-  wrongFlow.transfers[0].to = houseKey(acct::HouseRake, kEur, "0");
+  wrongFlow.transfers[0].to = houseKey(AccountType::HouseRake, kEur, "0");
   auto err                  = validateSpec(*c, wrongFlow);
   ASSERT_TRUE(err);
   EXPECT_NE(err->find("does not allow"), std::string::npos) << *err;
 
-  auto empty = templates::makeSpec(tpl::P2PTransfer, test::meta());
+  auto empty = templates::makeSpec(JournalTemplate::P2pTransfer, test::meta());
   EXPECT_TRUE(validateSpec(*c, empty));
 }
 
@@ -80,44 +121,62 @@ TEST(Validation, ChecksTemplatePolicy)
 {
   auto c     = standardCatalog();
   auto spec  = p2p(5);
-  spec.templ = { tpl::P2PTransfer, 2 };
+  spec.templ = {JournalTemplate::P2pTransfer, 2};
   EXPECT_TRUE(validateSpec(*c, spec)) << "unknown template version";
 
-  c->restrictReasons(tpl::v1(tpl::P2PTransfer), { 77 });
+  c->restrictReasons(v1(JournalTemplate::P2pTransfer), {UpdateBalanceReason::CasinoRollback});
   EXPECT_TRUE(validateSpec(*c, p2p(5)));
   auto ok   = p2p(5);
-  ok.reason = 77;
+  ok.reason = UpdateBalanceReason::CasinoRollback;
   EXPECT_FALSE(validateSpec(*c, ok));
 
-  c->restrictServices(tpl::v1(tpl::P2PTransfer), { "account" });
+  c->restrictServices(v1(JournalTemplate::P2pTransfer), {"account"});
   EXPECT_TRUE(validateSpec(*c, ok)) << "service not allowed";
   ok.service = "account";
   EXPECT_FALSE(validateSpec(*c, ok));
 
-  c->setTemplateEnabled(tpl::v1(tpl::P2PTransfer), false);
+  c->setTemplateEnabled(v1(JournalTemplate::P2pTransfer), false);
   EXPECT_TRUE(validateSpec(*c, ok)) << "kill switch";
 }
 
 TEST(Validation, ManualTemplatesNeedActorAndComment)
 {
-  auto c    = standardCatalog();
-  auto spec = templates::ops::manualAdjustment(test::meta(), 1, kEur, 10, "k");
-  EXPECT_TRUE(validateSpec(*c, spec));
-  spec = templates::ops::manualAdjustment(test::staff(), 1, kEur, 10, "k");
-  EXPECT_FALSE(validateSpec(*c, spec));
+  auto c               = standardCatalog();
+  const auto anonymous = templates::ops::manualAdjustment(test::meta(),
+                                                          1,
+                                                          Funds{
+                                                            .unit   = kEur,
+                                                            .amount = 10,
+                                                          },
+                                                          "k");
+  ASSERT_TRUE(anonymous.ok());
+  EXPECT_TRUE(validateSpec(*c, *anonymous.value));
+  const auto signed_ = templates::ops::manualAdjustment(test::staff(),
+                                                        1,
+                                                        Funds{
+                                                          .unit   = kEur,
+                                                          .amount = 10,
+                                                        },
+                                                        "k");
+  ASSERT_TRUE(signed_.ok());
+  EXPECT_FALSE(validateSpec(*c, *signed_.value));
 }
 
 TEST(Validation, ChecksLinks)
 {
-  auto c     = standardCatalog();
-  auto spec  = p2p(5);
-  spec.links = { Link{ 999, "x" } };
+  auto c    = standardCatalog();
+  auto spec = p2p(5);
+  const Catalog noLinks;
+  spec.links = {Link{
+    .kind = LinkKind::GameRound,
+    .ref  = "x",
+  }};
+  EXPECT_TRUE(validateSpec(noLinks, spec)) << "a link kind the catalog doesn't describe";
+  spec.links = {Link{LinkKind::GameRound, ""}};
   EXPECT_TRUE(validateSpec(*c, spec));
-  spec.links = { Link{ link::GameRound, "" } };
+  spec.links = {Link{LinkKind::GameRound, "h1"}, Link{LinkKind::GameRound, "h1"}};
   EXPECT_TRUE(validateSpec(*c, spec));
-  spec.links = { Link{ link::GameRound, "h1" }, Link{ link::GameRound, "h1" } };
-  EXPECT_TRUE(validateSpec(*c, spec));
-  spec.links = { Link{ link::GameRound, "h1" }, Link{ link::GameSession, "t1" } };
+  spec.links = {Link{LinkKind::GameRound, "h1"}, Link{LinkKind::GameSession, "t1"}};
   EXPECT_FALSE(validateSpec(*c, spec));
 }
 
@@ -126,7 +185,7 @@ TEST(RequestHash, StableAndSensitive)
   auto a = p2p(5), b = p2p(5);
   EXPECT_EQ(requestHash(a), requestHash(b));
   EXPECT_EQ(requestHash(a).size(), 16u);
-  b.links = { Link{ link::GameRound, "h" } };
+  b.links = {Link{LinkKind::GameRound, "h"}};
   EXPECT_NE(requestHash(a), requestHash(b));
   EXPECT_NE(requestHash(p2p(5)), requestHash(p2p(6)));
   auto c         = p2p(5);
@@ -134,8 +193,8 @@ TEST(RequestHash, StableAndSensitive)
   EXPECT_NE(requestHash(a), requestHash(c));
   // Links are hashed as a set: order doesn't matter.
   auto d = p2p(5), e = p2p(5);
-  d.links = { Link{ link::GameRound, "h" }, Link{ link::GameSession, "t" } };
-  e.links = { Link{ link::GameSession, "t" }, Link{ link::GameRound, "h" } };
+  d.links = {Link{LinkKind::GameRound, "h"}, Link{LinkKind::GameSession, "t"}};
+  e.links = {Link{LinkKind::GameSession, "t"}, Link{LinkKind::GameRound, "h"}};
   EXPECT_EQ(requestHash(d), requestHash(e));
 }
 
@@ -146,20 +205,6 @@ TEST(Chart, SeedMigrationMatchesCatalog)
   std::stringstream file;
   file << in.rdbuf();
   EXPECT_EQ(file.str(), seedSql(*standardCatalog())) << "the chart's seed migration is out of date: regenerate it with ledger_seed_sql";
-}
-
-TEST(Chart, ProtocolEnumsMatchCatalog)
-{
-  // The service's API numbers account types and templates by the chart's ids.
-  for (const auto& [file, expected] : { std::pair{ std::string("AccountType.yaml"), accountTypeEnumYaml(*standardCatalog()) },
-                                        std::pair{ std::string("JournalTemplate.yaml"), journalTemplateEnumYaml(*standardCatalog()) } })
-  {
-    std::ifstream in(std::string(LEDGER_PROTOCOL_ENUMS_DIR) + "/" + file);
-    ASSERT_TRUE(in) << file << " missing";
-    std::stringstream text;
-    text << in.rdbuf();
-    EXPECT_EQ(text.str(), expected) << file << " is out of date: regenerate it with ledger_protocol_enums";
-  }
 }
 
 TEST(Chart, EveryAccountTypeHasNotes)
@@ -176,7 +221,7 @@ TEST(Chart, EveryAccountTypeHasNotes)
 TEST(Types, ToStringFormatIsStable)
 {
   EXPECT_EQ(kEur.toString(), "1/978");
-  EXPECT_EQ(playerKey(acct::PlayerAvailable, 5, kEur).toString(), "type=1 owner=5 unit=1/978");
-  EXPECT_EQ(playerKey(acct::PlayerInPlay, 5, kEur, "t1").toString(), "type=3 owner=5 unit=1/978 ref=t1");
-  EXPECT_STREQ(toString(PostResult::IdempotencyConflict), "IdempotencyConflict");
+  EXPECT_EQ(playerKey(AccountType::PlayerAvailable, 5, kEur).toString(), "type=1 owner=5 unit=1/978");
+  EXPECT_EQ(playerKey(AccountType::PlayerInPlay, 5, kEur, "t1").toString(), "type=3 owner=5 unit=1/978 ref=t1");
+  EXPECT_EQ(ledger_api::toStringStd(PostingResult::IdempotencyConflict), "IdempotencyConflict");
 }

@@ -37,36 +37,36 @@
 // value, or whose handler returns an error is nacked (not requeued); otherwise
 // it is acked after the response is published.
 
-#include <boxpp/service/HandlerGuard.hpp>
-#include <boxpp/service/HttpRoutes.hpp>
-#include <boxpp/service/RmqDispatch.hpp>
-#include <boxpp/service/RmqResult.hpp>
-
-#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
-#include <nlohmann/json.hpp>
-#include <spdlog/spdlog.h>
-
 #include <chrono>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/service/HandlerGuard.hpp>
+#include <boxpp/service/HttpRoutes.hpp>
+#include <boxpp/service/RmqDispatch.hpp>
+#include <boxpp/service/RmqResult.hpp>
+#include <nlohmann/json.hpp>
+#include <spdlog/spdlog.h>
+
+#include <type_traits>
+
 // What the generated endpoint header says about the current endpoint.
-#define BOXPP_RMQ_CURRENT(suffix)                   BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, suffix))
-#define BOXPP_RMQ_CURRENT_CONNECTION                BOXPP_RMQ_CURRENT(_CONNECTION)
-#define BOXPP_RMQ_CURRENT_QUEUE                     BOXPP_RMQ_CURRENT(_QUEUE)
-#define BOXPP_RMQ_CURRENT_DISCRIMINATOR             BOXPP_RMQ_CURRENT(_DISCRIMINATOR)
-#define BOXPP_RMQ_CURRENT_LABEL                     BOXPP_RMQ_CURRENT(_LABEL)
-#define BOXPP_RMQ_CURRENT_RESPONSE_TYPE             BOXPP_RMQ_CURRENT(_RESPONSE_TYPE)
-#define BOXPP_RMQ_CURRENT_RESPONSE_VALIDATOR        BOXPP_RMQ_CURRENT(_RESPONSE_VALIDATOR)
-#define BOXPP_RMQ_CURRENT_RESPONSE_CONNECTION       BOXPP_RMQ_CURRENT(_RESPONSE_CONNECTION)
-#define BOXPP_RMQ_CURRENT_RESPONSE_EXCHANGE         BOXPP_RMQ_CURRENT(_RESPONSE_EXCHANGE)
-#define BOXPP_RMQ_CURRENT_RESPONSE_ROUTING_KEY      BOXPP_RMQ_CURRENT(_RESPONSE_ROUTING_KEY)
+#define BOXPP_RMQ_CURRENT(suffix) BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, suffix))
+#define BOXPP_RMQ_CURRENT_CONNECTION BOXPP_RMQ_CURRENT(_CONNECTION)
+#define BOXPP_RMQ_CURRENT_QUEUE BOXPP_RMQ_CURRENT(_QUEUE)
+#define BOXPP_RMQ_CURRENT_DISCRIMINATOR BOXPP_RMQ_CURRENT(_DISCRIMINATOR)
+#define BOXPP_RMQ_CURRENT_LABEL BOXPP_RMQ_CURRENT(_LABEL)
+#define BOXPP_RMQ_CURRENT_RESPONSE_TYPE BOXPP_RMQ_CURRENT(_RESPONSE_TYPE)
+#define BOXPP_RMQ_CURRENT_RESPONSE_VALIDATOR BOXPP_RMQ_CURRENT(_RESPONSE_VALIDATOR)
+#define BOXPP_RMQ_CURRENT_RESPONSE_CONNECTION BOXPP_RMQ_CURRENT(_RESPONSE_CONNECTION)
+#define BOXPP_RMQ_CURRENT_RESPONSE_EXCHANGE BOXPP_RMQ_CURRENT(_RESPONSE_EXCHANGE)
+#define BOXPP_RMQ_CURRENT_RESPONSE_ROUTING_KEY BOXPP_RMQ_CURRENT(_RESPONSE_ROUTING_KEY)
 
 // ---------------------------------------------------------------------------
 // Body validation: the message JSON → the typed model.
@@ -74,10 +74,12 @@
 template<typename Model, typename Validator>
 inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_rmq_parse_body(const std::string& message)
 {
-  auto [model, error] = Validator::template create<boxpp::NlohmannJsonReader>(message);
+  const auto [model, error] = Validator::template create<boxpp::NlohmannJsonReader>(message);
   if (error)
-    return { nullptr, error };
-  return { model, std::nullopt };
+  {
+    return {nullptr, error};
+  }
+  return {model, std::nullopt};
 }
 
 // ---------------------------------------------------------------------------
@@ -86,15 +88,15 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_rmq_p
 // instantiates the publishing part.
 // ---------------------------------------------------------------------------
 template<typename Resp, typename RespValidator, typename Service>
-inline void boxpp_rmq_finish(Service*                         self,
-                             const boxpp::RmqResult<Resp>&    result,
-                             uint64_t                         deliveryTag,
-                             double                           handlerMs,
-                             const char*                      label,
-                             const char*                      connection,
-                             [[maybe_unused]] const char*     responseConnection,
-                             [[maybe_unused]] const char*     exchange,
-                             [[maybe_unused]] const char*     routingKey)
+inline void boxpp_rmq_finish(Service* self,
+                             const boxpp::RmqResult<Resp>& result,
+                             uint64_t deliveryTag,
+                             double handlerMs,
+                             const char* label,
+                             const char* connection,
+                             [[maybe_unused]] const char* responseConnection,
+                             [[maybe_unused]] const char* exchange,
+                             [[maybe_unused]] const char* routingKey)
 {
   auto& rmq = self->getRmq(connection);
   if (result.isError())
@@ -105,15 +107,10 @@ inline void boxpp_rmq_finish(Service*                         self,
   }
   if constexpr (!std::is_void_v<Resp>)
   {
-    std::string exch = exchange;
-    std::string key  = routingKey;
-    if (result.getStrategy() == boxpp::RmqResult<Resp>::Strategy::Publish)
-    {
-      exch = result.getExchange();
-      key  = result.getRoutingKey();
-    }
-    std::string body = boxpp_serialize_model<Resp, RespValidator>(*result.getModel(), "application/json");
-    body             = boxpp_inject_debug_data(body, handlerMs);
+    const bool publishTo   = result.getStrategy() == boxpp::RmqResult<Resp>::Strategy::Publish;
+    const std::string exch = publishTo ? result.getExchange() : std::string(exchange);
+    const std::string key  = publishTo ? result.getRoutingKey() : std::string(routingKey);
+    const std::string body = boxpp_inject_debug_data(boxpp_serialize_model<Resp, RespValidator>(*result.getModel(), "application/json"), handlerMs);
     self->getRmq(responseConnection).publish(exch, key, body);
   }
   rmq.ack(deliveryTag);
@@ -122,34 +119,34 @@ inline void boxpp_rmq_finish(Service*                         self,
 // ---------------------------------------------------------------------------
 // Per-service route registry: one entry per rmq/<connection>/<queue>/<Model>.
 // ---------------------------------------------------------------------------
-#define BOXPP_DEFINE_RMQ_ROUTE_TYPES(ServiceType, RegistryName)                                       \
-  using ServiceType##_RmqHandlerFn = std::function<void(ServiceType*, const std::string&, uint64_t)>; \
-  struct ServiceType##_RmqRouteDef                                                                     \
-  {                                                                                                    \
-    std::string                connection;    /* resources.rabbitmq name */                            \
-    std::string                queue;                                                                  \
-    std::string                discriminator; /* the family field's value as JSON; "" for one message */ \
-    std::string                label;         /* queue/Model, for the logs */                          \
-    std::string                responseConnection; /* "" without a response */                         \
-    std::string                responseExchange;   /* declared at setup, like a binding's */           \
-    ServiceType##_RmqHandlerFn handler;                                                                \
-  };                                                                                                   \
-  inline std::vector<ServiceType##_RmqRouteDef>& RegistryName()                                       \
-  {                                                                                                    \
-    static std::vector<ServiceType##_RmqRouteDef> routes;                                             \
-    return routes;                                                                                     \
+#define BOXPP_DEFINE_RMQ_ROUTE_TYPES(ServiceType, RegistryName)                                                                                                \
+  using ServiceType##_RmqHandlerFn = std::function<void(ServiceType*, const std::string&, uint64_t)>;                                                          \
+  struct ServiceType##_RmqRouteDef                                                                                                                             \
+  {                                                                                                                                                            \
+    std::string connection; /* resources.rabbitmq name */                                                                                                      \
+    std::string queue;                                                                                                                                         \
+    std::string discriminator;      /* the family field's value as JSON; "" for one message */                                                                 \
+    std::string label;              /* queue/Model, for the logs */                                                                                            \
+    std::string responseConnection; /* "" without a response */                                                                                                \
+    std::string responseExchange;   /* declared at setup, like a binding's */                                                                                  \
+    ServiceType##_RmqHandlerFn handler;                                                                                                                        \
+  };                                                                                                                                                           \
+  inline std::vector<ServiceType##_RmqRouteDef>& RegistryName()                                                                                                \
+  {                                                                                                                                                            \
+    static std::vector<ServiceType##_RmqRouteDef> routes;                                                                                                      \
+    return routes;                                                                                                                                             \
   }
 
 // Set the service context for RMQ route registration (used in each handler .cpp)
-#define BOXPP_RMQ_ROUTES_CONTEXT(ServiceType)                       \
-  BOXPP_DEFINE_RMQ_ROUTE_TYPES(ServiceType, ServiceType##RmqRoutes) \
-  namespace boxpp_rmq_route_ctx                                      \
-  {                                                                  \
-  using CurrentService = ServiceType;                                \
-  inline auto& currentRegistry()                                     \
-  {                                                                  \
-    return ServiceType##RmqRoutes();                                 \
-  }                                                                  \
+#define BOXPP_RMQ_ROUTES_CONTEXT(ServiceType)                                                                                                                  \
+  BOXPP_DEFINE_RMQ_ROUTE_TYPES(ServiceType, ServiceType##RmqRoutes)                                                                                            \
+  namespace boxpp_rmq_route_ctx                                                                                                                                \
+  {                                                                                                                                                            \
+  using CurrentService = ServiceType;                                                                                                                          \
+  inline auto& currentRegistry()                                                                                                                               \
+  {                                                                                                                                                            \
+    return ServiceType##RmqRoutes();                                                                                                                           \
+  }                                                                                                                                                            \
   }
 
 // ---------------------------------------------------------------------------
@@ -163,7 +160,7 @@ inline void boxpp_rmq_finish(Service*                         self,
 #define BOXPP_BIND_REGISTERED_RMQ_ROUTES(ServiceType, queues)                                                     \
   for (const boxpp::RmqQueueDef& boxppRmqQueue_ : queues)                                                         \
   {                                                                                                               \
-    ServiceType*      boxppRmqSelf_   = this;                                                                     \
+    ServiceType* const boxppRmqSelf_   = this;                                                                    \
     boxpp::RmqClient& boxppRmqClient_ = getRmq(boxppRmqQueue_.connection);                                        \
     boxppRmqClient_.declareQueue(boxppRmqQueue_.queue, /*durable=*/true);                                         \
     for (const auto& [boxppRmqExchange_, boxppRmqKey_] : boxppRmqQueue_.bindings)                                 \
@@ -190,7 +187,7 @@ inline void boxpp_rmq_finish(Service*                         self,
         std::string boxppRmqValue_;                                                                               \
         if (!boxppRmqQueue_.field.empty())                                                                        \
         {                                                                                                         \
-          auto boxppRmqDisc_ = boxpp::rmqDiscriminator(msg, boxppRmqQueue_.field);                                \
+          const auto boxppRmqDisc_ = boxpp::rmqDiscriminator(msg, boxppRmqQueue_.field);                          \
           if (!boxppRmqDisc_.value)                                                                               \
           {                                                                                                       \
             spdlog::warn("[rmq] {}: {} — nacked", boxppRmqQueue_.queue, boxppRmqDisc_.error);                     \
@@ -237,7 +234,7 @@ inline void boxpp_rmq_finish(Service*                         self,
           BOXPP_RMQ_CURRENT_RESPONSE_CONNECTION, BOXPP_RMQ_CURRENT_RESPONSE_EXCHANGE,                                      \
           [](boxpp_rmq_route_ctx::CurrentService* self, const std::string& message, uint64_t deliveryTag)                 \
           {                                                                                                               \
-            auto [BOXPP_PASS_##type1, boxppBodyErr_] = boxpp_rmq_parse_body<model1, model1##Validator>(message);          \
+            const auto [BOXPP_PASS_##type1, boxppBodyErr_] = boxpp_rmq_parse_body<model1, model1##Validator>(message);    \
             if (boxppBodyErr_)                                                                                            \
             {                                                                                                             \
               spdlog::warn("[rmq] {}: {} — nacked", BOXPP_RMQ_CURRENT_LABEL, *boxppBodyErr_);                             \
@@ -245,7 +242,7 @@ inline void boxpp_rmq_finish(Service*                         self,
               return;                                                                                                     \
             }                                                                                                             \
             const auto boxppRmqT0_ = std::chrono::steady_clock::now();                                                    \
-            auto result = boxpp::guardHandler(                                                                            \
+            const auto result = boxpp::guardHandler(                                                                      \
               "rmq", BOXPP_RMQ_CURRENT_LABEL,                                                                             \
               [&] { return reinterpret_cast<BOXPP_CONCAT(RmqRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1); }, \
               [](std::string what)                                                                                        \

@@ -14,7 +14,9 @@ bool has(const ReconcileReport& r, const std::string& inv)
   for (const auto& v : r.violations)
   {
     if (v.invariant == inv)
+    {
       return true;
+    }
   }
   return false;
 }
@@ -39,7 +41,7 @@ TEST(Reconcile, DetectsABalanceEditedBehindTheEnginesBack)
 {
   MemoryLedger m;
   m.fund(1, 100);
-  auto id = m.ledger.account(playerKey(acct::PlayerAvailable, 1, kEur))->id;
+  auto id = m.account(playerKey(AccountType::PlayerAvailable, 1, kEur))->id;
   m.storage->tamperBalance(id, 1000);
   auto r = m.reconcile();
   EXPECT_TRUE(has(r, "I2")) << test::describe(r);
@@ -53,7 +55,7 @@ TEST(Reconcile, ChecksOwnerExistence)
   m.fund(666, 1);
   Reconciler rec(*m.catalog, *m.storage);
   ReconcileOptions opt;
-  opt.ownerExists = [](OwnerKindId, OwnerId id)
+  opt.ownerExists = [](OwnerKind, OwnerId id)
   {
     return id != 666;
   };

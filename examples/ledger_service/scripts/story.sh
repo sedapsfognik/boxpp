@@ -20,12 +20,21 @@ RABBITMQ=${RABBITMQ:-ledger-service-rabbitmq-payments}
 
 # Every value on the wire is a number or an enum (protocol/spec/enums):
 EUR=978                # Currency: ISO 4217 numeric
+CHIP=2001              # Currency: the ledger's own code for tournament chips
+REAL=1                 # MoneyType: real money
+CHIPS=4                # MoneyType: tournament chips
 SKRILL=1               # PaymentProvider
 LOGIC_ERROR_RESTORE=3  # UpdateBalanceReason
 PENDING_WITHDRAWAL=4   # AccountType: player_pending_withdrawal
 SHOWDOWN_WIN_LOSS=24   # UpdateBalanceReason
 CASINO_BET=74          # UpdateBalanceReason
 CASINO_WIN=75          # UpdateBalanceReason
+
+# Every amount is Funds (money type, currency, cents); a kind of money without one is a MoneyConfig.
+funds() { printf '{"money_type":%s,"currency":%s,"amount":%s}' "$REAL" "$EUR" "$1"; }
+chips() { printf '{"money_type":%s,"currency":%s,"amount":%s}' "$CHIPS" "$CHIP" "$1"; }
+euros() { printf '{"money_type":%s,"currency":%s}' "$REAL" "$EUR"; }
+chipConfig() { printf '{"money_type":%s,"currency":%s}' "$CHIPS" "$CHIP"; }
 
 run=$(date +%s)
 alice=$((run % 100000 * 10 + 1))
@@ -56,38 +65,38 @@ curl -s "$PUBLIC/health"; echo
 
 step "Alice ($alice) deposits 100.00 EUR through Skrill"
 deposit=$(uuid)
-out=$(post /deposits "{\"player\":$alice,\"currency\":$EUR,\"amount\":10000,\"provider\":$SKRILL,\"transaction\":\"$deposit\"}")
+out=$(post /deposits "{\"player\":$alice,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$deposit\"}")
 expect 200 "$out" "deposit posted"; echo "${out#* }" | pretty
 
 step "The provider's webhook arrives again: the same deposit, one entry"
-out=$(post /deposits "{\"player\":$alice,\"currency\":$EUR,\"amount\":10000,\"provider\":$SKRILL,\"transaction\":\"$deposit\"}")
+out=$(post /deposits "{\"player\":$alice,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$deposit\"}")
 expect 200 "$out" "repeat is already_posted"; echo "${out#* }"
 
 step "Alice sends Bob ($bob) 30.00"
-out=$(post /transfers "{\"from_player\":$alice,\"to_player\":$bob,\"currency\":$EUR,\"amount\":3000,\"idempotency_key\":\"story-$run-p2p\"}")
+out=$(post /transfers "{\"from_player\":$alice,\"to_player\":$bob,\"funds\":$(funds 3000),\"idempotency_key\":\"story-$run-p2p\"}")
 expect 200 "$out" "transfer posted"
 transfer=$(echo "${out#* }" | field entry)
 
 step "Same key, different amount: a conflict, not a second transfer"
-out=$(post /transfers "{\"from_player\":$alice,\"to_player\":$bob,\"currency\":$EUR,\"amount\":3100,\"idempotency_key\":\"story-$run-p2p\"}")
+out=$(post /transfers "{\"from_player\":$alice,\"to_player\":$bob,\"funds\":$(funds 3100),\"idempotency_key\":\"story-$run-p2p\"}")
 expect 409 "$out" "idempotency conflict"
 
 step "Bob tries to send 1000.00 he doesn't have"
-out=$(post /transfers "{\"from_player\":$bob,\"to_player\":$alice,\"currency\":$EUR,\"amount\":100000,\"idempotency_key\":\"story-$run-overdraft\"}")
+out=$(post /transfers "{\"from_player\":$bob,\"to_player\":$alice,\"funds\":$(funds 100000),\"idempotency_key\":\"story-$run-overdraft\"}")
 expect 422 "$out" "insufficient funds"
 
 step "Bad input never reaches the ledger"
-out=$(post /transfers "{\"from_player\":$alice,\"to_player\":$bob,\"currency\":999,\"amount\":-5,\"idempotency_key\":\"\"}")
+out=$(post /transfers "{\"from_player\":$alice,\"to_player\":$bob,\"funds\":{\"money_type\":1,\"currency\":999,\"amount\":-5},\"idempotency_key\":\"\"}")
 expect 400 "$out" "invalid request"
 
 step "Alice requests a 50.00 withdrawal: available → pending"
 withdrawal=$(uuid)
-out=$(post /withdrawals "{\"player\":$alice,\"currency\":$EUR,\"amount\":5000,\"provider\":$SKRILL,\"transaction\":\"$withdrawal\"}")
+out=$(post /withdrawals "{\"player\":$alice,\"funds\":$(funds 5000),\"provider\":$SKRILL,\"transaction\":\"$withdrawal\"}")
 expect 200 "$out" "withdrawal requested"
 
 step "The payments service publishes withdrawal_paid on RabbitMQ (1.00 fee kept by the house)"
 docker exec "$RABBITMQ" sh -c 'rabbitmqadmin -u "$RABBITMQ_DEFAULT_USER" -p "$RABBITMQ_DEFAULT_PASS" publish exchange=payments.events routing_key=payment.withdrawal.paid payload="$0"' \
-  "{\"event\":\"withdrawal_paid\",\"player\":$alice,\"currency\":$EUR,\"amount\":5000,\"provider\":$SKRILL,\"transaction\":\"$withdrawal\",\"fee_to_house\":100}"
+  "{\"event\":\"withdrawal_paid\",\"player\":$alice,\"funds\":$(funds 5000),\"provider\":$SKRILL,\"transaction\":\"$withdrawal\",\"fee_to_house\":$(funds 100)}"
 pending() {
   get "/players/$alice/balances" | python3 -c 'import json,sys; a=[x for x in json.load(sys.stdin)["accounts"] if x["account"]["type"]=='"$PENDING_WITHDRAWAL"']; print(a[0]["balance"] if a else 0)'
 }
@@ -113,60 +122,60 @@ balances "$bob"
 
 step "Carol ($carol) and Dave ($dave) deposit 100.00 each"
 for p in $carol $dave; do
-  out=$(post /deposits "{\"player\":$p,\"currency\":$EUR,\"amount\":10000,\"provider\":$SKRILL,\"transaction\":\"$(uuid)\"}")
+  out=$(post /deposits "{\"player\":$p,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$(uuid)\"}")
   expect 200 "$out" "deposit for $p"
 done
 
 step "Poker: both wait for a seat, sit down with 40.00, and play one hand"
 table="story-$run-table"
 for p in $carol $dave; do
-  out=$(post /poker/waitlist/reserve "{\"player\":$p,\"currency\":$EUR,\"entry\":\"story-$run-e$p\",\"amount\":5000,\"idempotency_key\":\"story-$run-wl$p\"}")
+  out=$(post /poker/waitlist/reserve "{\"player\":$p,\"entry\":\"story-$run-e$p\",\"funds\":$(funds 5000),\"idempotency_key\":\"story-$run-wl$p\"}")
   expect 200 "$out" "waitlist reserve ($p)"
-  out=$(post /poker/seats "{\"player\":$p,\"currency\":$EUR,\"entry\":\"story-$run-e$p\",\"table\":\"$table\",\"amount\":4000,\"idempotency_key\":\"story-$run-seat$p\"}")
+  out=$(post /poker/seats "{\"player\":$p,\"entry\":\"story-$run-e$p\",\"table\":\"$table\",\"funds\":$(funds 4000),\"idempotency_key\":\"story-$run-seat$p\"}")
   expect 200 "$out" "seated with 40.00, 10.00 back to available ($p)"
 done
 # Participation rake is fractional (24.666…c and 25.333…c of the 50c): the points keep it exact.
-hand="{\"table\":\"$table\",\"hand\":\"h1\",\"currency\":$EUR,\"reason\":$SHOWDOWN_WIN_LOSS,\"rake\":50,\"players\":[{\"player\":$carol,\"net\":1450,\"participation\":24666667,\"left_table\":false},{\"player\":$dave,\"net\":-1500,\"participation\":25333333,\"left_table\":false}]}"
+hand="{\"table\":\"$table\",\"hand\":\"h1\",\"reason\":$SHOWDOWN_WIN_LOSS,\"rake\":$(funds 50),\"players\":[{\"player\":$carol,\"net\":$(funds 1450),\"participation\":24666667,\"left_table\":false},{\"player\":$dave,\"net\":$(funds -1500),\"participation\":25333333,\"left_table\":false}]}"
 out=$(post /poker/hands "$hand")
 expect 200 "$out" "hand settled: Dave's 15.00 to Carol and 0.50 rake to the house; 24666667 and 25333333 rake points"; echo "${out#* }" | pretty
 out=$(post /poker/hands "$hand")
 expect 200 "$out" "the same hand again is already_posted"
-out=$(post /poker/hands "{\"table\":\"$table\",\"hand\":\"h2\",\"currency\":$EUR,\"reason\":$SHOWDOWN_WIN_LOSS,\"rake\":0,\"players\":[{\"player\":$carol,\"net\":10,\"participation\":0,\"left_table\":false}]}")
+out=$(post /poker/hands "{\"table\":\"$table\",\"hand\":\"h2\",\"reason\":$SHOWDOWN_WIN_LOSS,\"rake\":{\"money_type\":1,\"currency\":$EUR,\"amount\":0},\"players\":[{\"player\":$carol,\"net\":$(funds 10),\"participation\":0,\"left_table\":false}]}")
 expect 400 "$out" "results that don't sum to zero are refused"
-out=$(post /poker/cashouts "{\"player\":$carol,\"currency\":$EUR,\"table\":\"$table\",\"amount\":1000,\"idempotency_key\":\"story-$run-co1\",\"reason\":15}")
+out=$(post /poker/cashouts "{\"player\":$carol,\"money_config\":$(euros),\"table\":\"$table\",\"funds\":$(funds 1000),\"idempotency_key\":\"story-$run-co1\",\"reason\":15}")
 expect 200 "$out" "Carol takes 10.00 off the table"
 for p in $carol $dave; do
-  out=$(post /poker/cashouts "{\"player\":$p,\"currency\":$EUR,\"table\":\"$table\",\"idempotency_key\":\"story-$run-co$p\",\"reason\":15}")
+  out=$(post /poker/cashouts "{\"player\":$p,\"money_config\":$(euros),\"table\":\"$table\",\"idempotency_key\":\"story-$run-co$p\",\"reason\":15}")
   expect 200 "$out" "leaves the table with the rest ($p)"
 done
 
 step "A tournament: buy-ins to the pool, chips, a prize with an overlay, the close"
 t="story-$run-T"
 for p in $carol $dave; do
-  out=$(post /tournaments/buy_ins "{\"player\":$p,\"currency\":$EUR,\"tournament\":\"$t\",\"buy_in\":1000,\"fee\":100,\"session\":\"$t-table\",\"chips\":1500,\"idempotency_key\":\"story-$run-tb$p\"}")
+  out=$(post /tournaments/buy_ins "{\"player\":$p,\"tournament\":\"$t\",\"buy_in\":$(funds 1000),\"fee\":$(funds 100),\"session\":\"$t-table\",\"chips\":$(chips 1500),\"idempotency_key\":\"story-$run-tb$p\"}")
   expect 200 "$out" "registered: 10.00 to the pool, 1.00 to the house, 1500 chips ($p)"
-  out=$(post /tournaments/cashouts "{\"player\":$p,\"currency\":$EUR,\"tournament\":\"$t\",\"session\":\"$t-table\",\"idempotency_key\":\"story-$run-tc$p\"}")
+  out=$(post /tournaments/cashouts "{\"player\":$p,\"money_config\":$(chipConfig),\"tournament\":\"$t\",\"session\":\"$t-table\",\"idempotency_key\":\"story-$run-tc$p\"}")
   expect 200 "$out" "chips burned at the end ($p)"
 done
-out=$(post /tournaments/prizes "{\"player\":$carol,\"currency\":$EUR,\"tournament\":\"$t\",\"place\":\"1\",\"amount\":2500}")
+out=$(post /tournaments/prizes "{\"player\":$carol,\"tournament\":\"$t\",\"place\":\"1\",\"funds\":$(funds 2500)}")
 expect 200 "$out" "25.00 prize: the 20.00 pool plus a 5.00 overlay"
-out=$(post /tournaments/close "{\"currency\":$EUR,\"tournament\":\"$t\"}")
+out=$(post /tournaments/close "{\"money_config\":$(euros),\"chip_config\":$(chipConfig),\"tournament\":\"$t\"}")
 expect 200 "$out" "tournament closed (nothing left in the pool)"; echo "${out#* }"
 
 step "A casino bonus (wallet v2): Dave's deposit is its principal"
 dep=$(uuid)
 bonus="story-$run-bonus"
-out=$(post /casino/deposits/reserve "{\"player\":$dave,\"currency\":$EUR,\"deposit\":\"$dep\",\"amount\":2000}")
+out=$(post /casino/deposits/reserve "{\"player\":$dave,\"deposit\":\"$dep\",\"funds\":$(funds 2000)}")
 expect 200 "$out" "20.00 reserved"
-out=$(post /casino/bonuses/activate "{\"player\":$dave,\"currency\":$EUR,\"bonus\":\"$bonus\",\"deposit\":\"$dep\",\"cashout_cap\":10000}")
+out=$(post /casino/bonuses/activate "{\"player\":$dave,\"bonus\":\"$bonus\",\"deposit\":\"$dep\",\"cashout_cap\":$(funds 10000)}")
 expect 200 "$out" "bonus live, cap 100.00"
-out=$(post /casino/bets "{\"player\":$dave,\"currency\":$EUR,\"aggregator\":\"slotegrator\",\"round\":\"r1\",\"tx\":\"story-$run-bet1\",\"stake\":500,\"bonus\":\"$bonus\",\"reason\":$CASINO_BET}")
+out=$(post /casino/bets "{\"player\":$dave,\"aggregator\":\"slotegrator\",\"round\":\"r1\",\"tx\":\"story-$run-bet1\",\"stake\":$(funds 500),\"bonus\":\"$bonus\",\"reason\":$CASINO_BET}")
 expect 200 "$out" "a 5.00 stake from the principal"
-out=$(post /casino/wins "{\"player\":$dave,\"currency\":$EUR,\"aggregator\":\"slotegrator\",\"round\":\"r1\",\"tx\":\"story-$run-win1\",\"amount\":3000,\"bonus\":\"$bonus\",\"reason\":$CASINO_WIN}")
+out=$(post /casino/wins "{\"player\":$dave,\"aggregator\":\"slotegrator\",\"round\":\"r1\",\"tx\":\"story-$run-win1\",\"funds\":$(funds 3000),\"bonus\":\"$bonus\",\"reason\":$CASINO_WIN}")
 expect 200 "$out" "a 30.00 win, held by the bonus"
-out=$(post /casino/wins "{\"player\":$dave,\"currency\":$EUR,\"aggregator\":\"slotegrator\",\"round\":\"r2\",\"tx\":\"story-$run-win2\",\"amount\":0,\"bonus\":\"$bonus\",\"reason\":$CASINO_WIN}")
+out=$(post /casino/wins "{\"player\":$dave,\"aggregator\":\"slotegrator\",\"round\":\"r2\",\"tx\":\"story-$run-win2\",\"funds\":{\"money_type\":1,\"currency\":$EUR,\"amount\":0},\"bonus\":\"$bonus\",\"reason\":$CASINO_WIN}")
 expect 200 "$out" "a lost round posts nothing"; echo "${out#* }"
-out=$(post /casino/bonuses/settle "{\"player\":$dave,\"currency\":$EUR,\"bonus\":\"$bonus\",\"campaign\":\"welcome\",\"external_id\":\"$bonus\",\"bonus_balance\":9000,\"completed\":true}")
+out=$(post /casino/bonuses/settle "{\"player\":$dave,\"bonus\":\"$bonus\",\"campaign\":\"welcome\",\"external_id\":\"$bonus\",\"bonus_balance\":$(funds 9000),\"completed\":true}")
 expect 200 "$out" "completed: 30.00 held + 70.00 bonus money released (cap 100.00), principal unlocked"; echo "${out#* }" | pretty
 
 step "Carol and Dave"
@@ -174,6 +183,15 @@ balances "$carol"
 balances "$dave"
 
 step "Reconciliation (chron/reconcile, every minute)"
-docker logs "$SERVICE" 2>&1 | grep "\[ledger\] reconciled\|violated" | tail -3
+# The job runs every minute: wait for a run that starts after the story's last posting.
+runs() { docker logs "$SERVICE" 2>&1 | grep -c "\[ledger\] reconciled" || true; }
+before=$(runs)
+for _ in $(seq 1 75); do
+  if [ "$(runs)" -gt "$before" ]; then
+    break
+  fi
+  sleep 1
+done
+docker logs "$SERVICE" 2>&1 | grep "\[ledger\] reconciled\|violated" | tail -1
 
 printf '\n\033[1;32mStory complete.\033[0m\n'

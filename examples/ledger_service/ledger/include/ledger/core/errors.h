@@ -1,40 +1,100 @@
 #pragma once
 
-#include <stdexcept>
+// Errors are values (boxpp's error model, .claude/rules/cpp-code.md): nothing in the ledger throws.
+// The storage reports a failure as a StorageFailure; a third-party library that throws (sqlpp11) is
+// caught in the storage, the one place that calls it.
+
+#include "generated/cpp/enums/StorageFault.hpp"
+
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace ledger
 {
 
-// Any storage failure.
-class StorageError : public std::runtime_error
+using StorageFault = ledger_api::StorageFault;
+
+struct StorageFailure
 {
-public:
-  using std::runtime_error::runtime_error;
+  StorageFault fault{};
+  std::string message;
 };
 
-// Deadlock or lock-wait timeout: the whole transaction must be retried. Ledger::post retries it
-// itself; Ledger::postInTransaction surfaces it so the caller retries its whole transaction
-// (Appendix B, B7).
-class RetryableError : public StorageError
+// What a storage call returned: `value` when ok(), `failure` otherwise.
+template<class T>
+struct StorageResult
 {
-public:
-  using StorageError::StorageError;
+  T value{};
+  std::optional<StorageFailure> failure;
+
+  bool ok() const noexcept
+  {
+    return !failure.has_value();
+  }
+  static StorageResult of(T v)
+  {
+    return StorageResult{
+      .value   = std::move(v),
+      .failure = std::nullopt,
+    };
+  }
+  static StorageResult fail(StorageFailure f)
+  {
+    return StorageResult{
+      .value   = T{},
+      .failure = std::move(f),
+    };
+  }
+  static StorageResult fail(StorageFault fault, std::string message)
+  {
+    return fail(StorageFailure{
+      .fault   = fault,
+      .message = std::move(message),
+    });
+  }
 };
 
-// A journal entry with this idempotency key (or reversing this entry) was inserted concurrently.
-class DuplicateEntryError : public StorageError
-{
-public:
-  using StorageError::StorageError;
-};
+// A storage call with no value: nullopt is success.
+using StorageStatus = std::optional<StorageFailure>;
 
-// The `seq` guard failed: an account changed although we held its lock. Means a write bypassed
-// the engine. Never retried silently.
-class ConcurrencyViolation : public StorageError
+inline StorageFailure storageFailure(StorageFault fault, std::string message)
 {
-public:
-  using StorageError::StorageError;
+  return StorageFailure{
+    .fault   = fault,
+    .message = std::move(message),
+  };
+}
+
+// The ledger's reads (committed data) answer the same way.
+template<class T>
+using ReadResult = StorageResult<T>;
+
+// A value that a template or the catalog may refuse to build: `value` when ok(), `error` otherwise.
+template<class T>
+struct Result
+{
+  std::optional<T> value;
+  std::string error;
+
+  bool ok() const noexcept
+  {
+    return value.has_value();
+  }
+  static Result of(T v)
+  {
+    return Result{
+      .value = std::move(v),
+      .error = {},
+    };
+  }
+  static Result fail(std::string e)
+  {
+    return Result{
+      .value = std::nullopt,
+      .error = std::move(e),
+    };
+  }
 };
 
 } // namespace ledger

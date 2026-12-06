@@ -14,48 +14,48 @@
 //     return boxpp::ChronResult::ok();   // or ChronResult::error("reason")
 //   }
 
-#include <boxpp/service/HandlerGuard.hpp>
-#include <boxpp/service/ChronResult.hpp>
-#include <boxpp/service/ChronScheduler.hpp>
-#include <boxpp/service/HttpRoutes.hpp> // BOXPP_CONCAT
-
 #include <functional>
 #include <string>
 #include <vector>
+
+#include <boxpp/service/ChronResult.hpp>
+#include <boxpp/service/ChronScheduler.hpp>
+#include <boxpp/service/HandlerGuard.hpp>
+#include <boxpp/service/HttpRoutes.hpp> // BOXPP_CONCAT
 
 // ---------------------------------------------------------------------------
 // Per-service chron route type definitions and global registry
 // ---------------------------------------------------------------------------
 
-#define BOXPP_DEFINE_CHRON_ROUTE_TYPES(ServiceType, RegistryName)                                                       \
-  using ServiceType##_ChronHandlerFn = std::function<boxpp::ChronResult(ServiceType*)>;                                \
-  struct ServiceType##_ChronRouteDef                                                                                    \
-  {                                                                                                                      \
-    std::string                  name;                                                                                  \
-    boxpp::ChronSchedule         schedule;                                                                              \
-    ServiceType##_ChronHandlerFn handler;                                                                              \
-  };                                                                                                                    \
-  inline std::vector<ServiceType##_ChronRouteDef>& RegistryName()                                                      \
-  {                                                                                                                      \
-    static std::vector<ServiceType##_ChronRouteDef> routes;                                                            \
-    return routes;                                                                                                      \
-  }                                                                                                                      \
-  namespace                                                                                                             \
-  {                                                                                                                      \
-  using ChronHandlerFn = ServiceType##_ChronHandlerFn;                                                                 \
-  using ChronRouteDef  = ServiceType##_ChronRouteDef;                                                                  \
+#define BOXPP_DEFINE_CHRON_ROUTE_TYPES(ServiceType, RegistryName)                                                                                              \
+  using ServiceType##_ChronHandlerFn = std::function<boxpp::ChronResult(ServiceType*)>;                                                                        \
+  struct ServiceType##_ChronRouteDef                                                                                                                           \
+  {                                                                                                                                                            \
+    std::string name;                                                                                                                                          \
+    boxpp::ChronSchedule schedule;                                                                                                                             \
+    ServiceType##_ChronHandlerFn handler;                                                                                                                      \
+  };                                                                                                                                                           \
+  inline std::vector<ServiceType##_ChronRouteDef>& RegistryName()                                                                                              \
+  {                                                                                                                                                            \
+    static std::vector<ServiceType##_ChronRouteDef> routes;                                                                                                    \
+    return routes;                                                                                                                                             \
+  }                                                                                                                                                            \
+  namespace                                                                                                                                                    \
+  {                                                                                                                                                            \
+  using ChronHandlerFn = ServiceType##_ChronHandlerFn;                                                                                                         \
+  using ChronRouteDef  = ServiceType##_ChronRouteDef;                                                                                                          \
   }
 
 // Set the service context for chron route registration (used in each handler .cpp)
-#define BOXPP_CHRON_ROUTES_CONTEXT(ServiceType)                                                                         \
-  BOXPP_DEFINE_CHRON_ROUTE_TYPES(ServiceType, ServiceType##ChronRoutes)                                                \
-  namespace boxpp_chron_route_ctx                                                                                       \
-  {                                                                                                                      \
-  using CurrentService = ServiceType;                                                                                   \
-  inline auto& currentRegistry()                                                                                        \
-  {                                                                                                                      \
-    return ServiceType##ChronRoutes();                                                                                  \
-  }                                                                                                                      \
+#define BOXPP_CHRON_ROUTES_CONTEXT(ServiceType)                                                                                                                \
+  BOXPP_DEFINE_CHRON_ROUTE_TYPES(ServiceType, ServiceType##ChronRoutes)                                                                                        \
+  namespace boxpp_chron_route_ctx                                                                                                                              \
+  {                                                                                                                                                            \
+  using CurrentService = ServiceType;                                                                                                                          \
+  inline auto& currentRegistry()                                                                                                                               \
+  {                                                                                                                                                            \
+    return ServiceType##ChronRoutes();                                                                                                                         \
+  }                                                                                                                                                            \
   }
 
 // ---------------------------------------------------------------------------
@@ -68,8 +68,8 @@
 #define BOXPP_BIND_REGISTERED_CHRON_ROUTES(ServiceType)                                                                 \
   for (const auto& boxppChronRoute_ : ServiceType##ChronRoutes())                                                      \
   {                                                                                                                      \
-    ServiceType* boxppChronSelf_    = this;                                                                            \
-    auto         boxppChronHandler_ = boxppChronRoute_.handler;                                                        \
+    ServiceType* const boxppChronSelf_    = this;                                                                      \
+    const auto         boxppChronHandler_ = boxppChronRoute_.handler;                                                  \
     getChronScheduler().addJob(                                                                                         \
       boxppChronRoute_.name,                                                                                            \
       boxppChronRoute_.schedule,                                                                                        \

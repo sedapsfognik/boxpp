@@ -1,0 +1,16 @@
+name: LinkKind
+type: integer_enum
+description: >
+  What a journal entry's link points at outside the ledger.
+values:
+  - PaymentTransaction: 1 # transaction uuid
+  - PaymentTransactionState: 2 # state row id
+  - GameSession: 3
+  - GameRound: 4 # poker hand, casino round
+  - Competition: 5
+  - AggregatorTx: 6
+  - ProviderTx: 7
+  - Bonus: 8
+  - RestoreRun: 9
+  - Campaign: 10
+  - JournalEntry: 11 # another entry this one acts on (a rollback's targets): at most one per template

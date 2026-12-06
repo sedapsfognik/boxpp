@@ -5,53 +5,23 @@ namespace ledger
 
 std::string Unit::toString() const
 {
-  return std::to_string(moneyType) + "/" + std::to_string(currency);
+  return std::to_string(ledger_api::toInt(moneyType)) + "/" + std::to_string(ledger_api::toInt(currency));
 }
 
 std::string AccountKey::toString() const
 {
-  std::string s = "type=" + std::to_string(type) + " owner=" + std::to_string(owner) + " unit=" + unit.toString();
-  if (!ref.empty())
-    s += " ref=" + ref;
-  return s;
-}
-
-const char* toString(PostResult r)
-{
-  switch (r)
-  {
-    case PostResult::Posted:
-      return "Posted";
-    case PostResult::AlreadyPosted:
-      return "AlreadyPosted";
-    case PostResult::InsufficientFunds:
-      return "InsufficientFunds";
-    case PostResult::AccountClosed:
-      return "AccountClosed";
-    case PostResult::PreconditionFailed:
-      return "PreconditionFailed";
-    case PostResult::IdempotencyConflict:
-      return "IdempotencyConflict";
-    case PostResult::Invalid:
-      return "Invalid";
-    case PostResult::Unavailable:
-      return "Unavailable";
-    case PostResult::NothingToPost:
-      return "NothingToPost";
-  }
-  return "Unknown";
+  const std::string s = "type=" + std::to_string(ledger_api::toInt(type)) + " owner=" + std::to_string(owner) + " unit=" + unit.toString();
+  return ref.empty() ? s : s + " ref=" + ref;
 }
 
 Plan Plan::rejected(std::string why)
 {
-  Plan p;
-  p.reject = std::move(why);
-  return p;
+  return Plan{.reject = std::move(why)};
 }
 
 bool PostOutcome::ok() const
 {
-  return result == PostResult::Posted || result == PostResult::AlreadyPosted || result == PostResult::NothingToPost;
+  return result == PostingResult::Posted || result == PostingResult::AlreadyPosted || result == PostingResult::NothingToPost;
 }
 
 } // namespace ledger

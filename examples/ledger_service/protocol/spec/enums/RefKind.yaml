@@ -1,0 +1,15 @@
+name: RefKind
+type: integer_enum
+description: >
+  What an account's ref names, for account types that keep one account per something (a table,
+  a bonus, a shard).
+values:
+  - GameSession: 1 # poker: the table
+  - QueueEntry: 2 # waitlist entry
+  - Competition: 3 # tournament, leaderboard race
+  - Counterparty: 4 # payment provider, casino aggregator
+  - Campaign: 5
+  - Bonus: 6
+  - Shard: 7
+  - Transaction: 8 # payment transaction uuid
+  - Country: 9

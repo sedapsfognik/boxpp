@@ -1,9 +1,11 @@
-#include "generated/cpp/service/DemoService/DemoService.hpp"
 #include "generated/cpp/service/DemoService/endpoints/ChronDemoHeartbeat.hpp"
 
-#include <spdlog/spdlog.h>
+#include "generated/cpp/service/DemoService/DemoService.hpp"
 
+#include <cstdint>
 #include <string>
+
+#include <spdlog/spdlog.h>
 
 // Scheduled job. Declared in the spec as `chron/demo_heartbeat` with
 // `every: 1m` and `runOnStart: true`. The scheduler invokes this on its own
@@ -15,11 +17,9 @@
 // failure logged; a thrown Redis error is reported the same way by BOXPP_CHRON
 // (the job stays scheduled either way).
 
-// clang-format off
 BOXPP_CHRON(DemoService)
-// clang-format on
 {
-  const long long count = cacheRedis().getClient().incr("demo:heartbeats");
+  const std::int64_t count = cacheRedis().getClient().incr("demo:heartbeats");
   spdlog::info("[demo] heartbeat #{} — service '{}' is alive", count, getServiceName());
   return boxpp::ChronResult::ok();
 }

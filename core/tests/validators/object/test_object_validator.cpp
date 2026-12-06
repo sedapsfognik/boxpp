@@ -1,43 +1,40 @@
-#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include "models/Address.hpp"
 #include "models/AddressValidator.hpp"
 #include "nlohmann/json.hpp"
 
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 using json = nlohmann::json;
 
-TEST(ObjectValidatorTest, ValidAddressPasses) {
-  json data;
-  data["street"] = "123 Main St";
-  data["city"] = "Springfield";
-  data["zipcode"] = "12345";
+TEST(ObjectValidatorTest, ValidAddressPasses)
+{
+  const json data = {{"street", "123 Main St"}, {"city", "Springfield"}, {"zipcode", "12345"}};
 
-  auto [model, error] =
-      AddressValidator::create<boxpp::NlohmannJsonReader>(data.dump());
+  const auto [model, error] = AddressValidator::create<boxpp::NlohmannJsonReader>(data.dump());
   EXPECT_TRUE(model != nullptr);
   EXPECT_FALSE(error.has_value());
 }
 
-TEST(ObjectValidatorTest, MissingRequiredFieldFails) {
-  json data;
-  data["street"] = "123 Main St";
+TEST(ObjectValidatorTest, MissingRequiredFieldFails)
+{
+  const json data = {{"street", "123 Main St"}};
 
-  auto [model, error] =
-      AddressValidator::create<boxpp::NlohmannJsonReader>(data.dump());
+  const auto [model, error] = AddressValidator::create<boxpp::NlohmannJsonReader>(data.dump());
   EXPECT_TRUE(model == nullptr);
   EXPECT_TRUE(error.has_value());
 }
 
-TEST(ObjectValidatorTest, MultipleErrorsAreCollected) {
-  json data;
-  data["street"] = "A"; // Too short (min 3 chars)
-  // Missing "city" (required)
-  data["zipcode"] = "123"; // Too short (min 5 chars)
+TEST(ObjectValidatorTest, MultipleErrorsAreCollected)
+{
+  const json data = {
+    {"street", "A"},    // Too short (min 3 chars)
+                        // Missing "city" (required)
+    {"zipcode", "123"}, // Too short (min 5 chars)
+  };
 
-  auto [model, error] =
-      AddressValidator::create<boxpp::NlohmannJsonReader>(data.dump());
+  const auto [model, error] = AddressValidator::create<boxpp::NlohmannJsonReader>(data.dump());
   EXPECT_TRUE(model == nullptr);
   ASSERT_TRUE(error.has_value());
 

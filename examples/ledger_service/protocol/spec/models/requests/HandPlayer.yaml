@@ -5,7 +5,7 @@ properties:
   player:
     type: PlayerId
   net:
-    type: SignedMoney
+    type: SignedFunds
     description: The player's result after rake (negative - lost)
   participation:
     type: RakePoints

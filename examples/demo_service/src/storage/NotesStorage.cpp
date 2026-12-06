@@ -9,15 +9,14 @@
 #include "db/audit.h"
 #include "db/notes.h"
 
+#include <exception>
+#include <string>
+
 #include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_result_reader.hpp>
 #include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_reader.hpp>
 #include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_writer.hpp>
-
-#include <sqlpp11/sqlpp11.h>
 #include <spdlog/spdlog.h>
-
-#include <exception>
-#include <string>
+#include <sqlpp11/sqlpp11.h>
 
 namespace demo::storage
 {
@@ -28,7 +27,7 @@ namespace
 template<typename T>
 boxpp::CreateResult<T> failure(std::string message)
 {
-  return { nullptr, std::move(message) };
+  return {nullptr, std::move(message)};
 }
 
 /// Runs fn(); a database exception becomes onError("database error: …").
@@ -101,14 +100,11 @@ boxpp::CreateResult<Note> createNote(DemoService& service, const CreateNoteReque
   {
     auto conn = service.auditMysql().acquireConnection();
     const db::audit::NoteAudit audit{};
-    (*conn)(sqlpp::insert_into(audit).set(audit.notePublicId = stored.model->public_id().value(),
-                                          audit.action       = "created"));
+    (*conn)(sqlpp::insert_into(audit).set(audit.notePublicId = stored.model->public_id().value(), audit.action = "created"));
   }
   catch (const std::exception& e)
   {
-    spdlog::error("[demo] note {} stored, but writing its audit row to mysql 'audit' failed: {}",
-                  stored.model->public_id().value(),
-                  e.what());
+    spdlog::error("[demo] note {} stored, but writing its audit row to mysql 'audit' failed: {}", stored.model->public_id().value(), e.what());
   }
   return stored;
 }
@@ -120,8 +116,7 @@ boxpp::CreateResult<NoteList> listNotes(DemoService& service)
     {
       auto conn = service.notesPostgres().acquireConnection();
       const db::notes::Notes notes{};
-      boxpp::PostgresSqlppResultReader reader(
-        (*conn)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
+      boxpp::PostgresSqlppResultReader reader((*conn)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
       return NoteListValidator::create(reader);
     },
     failure<NoteList>);
@@ -134,8 +129,8 @@ boxpp::CreateResult<NoteList> latestNotes(DemoService& service, uint32_t limit)
     {
       auto conn = service.notesPostgres().acquireConnection();
       const db::notes::Notes notes{};
-      boxpp::PostgresSqlppResultReader reader((*conn)(
-        sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.desc()).limit(limit)));
+      boxpp::PostgresSqlppResultReader reader(
+        (*conn)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.desc()).limit(limit)));
       return NoteListValidator::create(reader);
     },
     failure<NoteList>);

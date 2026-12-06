@@ -3,7 +3,7 @@
 namespace boxpp::detail
 {
 
-SqlppRowWriterBase::SqlppRowWriterBase(uint64_t id) : id_(id)
+SqlppRowWriterBase::SqlppRowWriterBase(const uint64_t id) : id_(id)
 {
 }
 
@@ -22,7 +22,7 @@ bool SqlppRowWriterBase::empty() const noexcept
   return fields_.empty();
 }
 
-size_t SqlppRowWriterBase::size() const noexcept
+std::uint64_t SqlppRowWriterBase::size() const noexcept
 {
   return fields_.size();
 }
@@ -49,12 +49,14 @@ const std::optional<uint64_t>& SqlppRowWriterBase::id() const noexcept
 
 SqlppRowWriterBase& SqlppRowWriterBase::skip(std::initializer_list<std::string_view> fields)
 {
-  for (auto f : fields)
+  for (const auto f : fields)
+  {
     skipFields_.emplace(f);
+  }
   return *this;
 }
 
-bool SqlppRowWriterBase::isSkipped(std::string_view fieldName) const noexcept
+bool SqlppRowWriterBase::isSkipped(const std::string_view fieldName) const noexcept
 {
   return skipFields_.find(fieldName) != skipFields_.end();
 }
@@ -62,102 +64,132 @@ bool SqlppRowWriterBase::isSkipped(std::string_view fieldName) const noexcept
 std::optional<int64_t> SqlppRowWriterBase::commit()
 {
   if (!executor_)
+  {
     return std::nullopt;
+  }
 
   if (fields_.empty())
+  {
     return std::nullopt;
+  }
 
   return executor_(*this);
 }
 
-std::optional<std::string> SqlppRowWriterBase::setInt8Field(std::string_view fieldName, int8_t value)
+std::optional<std::string> SqlppRowWriterBase::setInt8Field(const std::string_view fieldName, const int8_t value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ static_cast<int64_t>(value) });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<int64_t>(value)});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setInt16Field(std::string_view fieldName, int16_t value)
+std::optional<std::string> SqlppRowWriterBase::setInt16Field(const std::string_view fieldName, const int16_t value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ static_cast<int64_t>(value) });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<int64_t>(value)});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setInt32Field(std::string_view fieldName, int32_t value)
+std::optional<std::string> SqlppRowWriterBase::setInt32Field(const std::string_view fieldName, const int32_t value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ static_cast<int64_t>(value) });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<int64_t>(value)});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setInt64Field(std::string_view fieldName, int64_t value)
+std::optional<std::string> SqlppRowWriterBase::setInt64Field(const std::string_view fieldName, const int64_t value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ value });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{value});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setUInt8Field(std::string_view fieldName, uint8_t value)
+std::optional<std::string> SqlppRowWriterBase::setUInt8Field(const std::string_view fieldName, const uint8_t value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ static_cast<uint64_t>(value) });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<uint64_t>(value)});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setUInt16Field(std::string_view fieldName, uint16_t value)
+std::optional<std::string> SqlppRowWriterBase::setUInt16Field(const std::string_view fieldName, const uint16_t value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ static_cast<uint64_t>(value) });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<uint64_t>(value)});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setUInt32Field(std::string_view fieldName, uint32_t value)
+std::optional<std::string> SqlppRowWriterBase::setUInt32Field(const std::string_view fieldName, const uint32_t value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ static_cast<uint64_t>(value) });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<uint64_t>(value)});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setUInt64Field(std::string_view fieldName, uint64_t value)
+std::optional<std::string> SqlppRowWriterBase::setUInt64Field(const std::string_view fieldName, const uint64_t value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ value });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{value});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setStringField(std::string_view fieldName, const std::string& value)
+std::optional<std::string> SqlppRowWriterBase::setStringField(const std::string_view fieldName, const std::string& value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ value });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{value});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setBoolField(std::string_view fieldName, bool value)
+std::optional<std::string> SqlppRowWriterBase::setBoolField(const std::string_view fieldName, const bool value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ value });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{value});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setF32Field(std::string_view fieldName, float value)
+std::optional<std::string> SqlppRowWriterBase::setF32Field(const std::string_view fieldName, const float value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ static_cast<double>(value) });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{static_cast<double>(value)});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setF64Field(std::string_view fieldName, double value)
+std::optional<std::string> SqlppRowWriterBase::setF64Field(const std::string_view fieldName, const double value)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ value });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{value});
+  }
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setRawJsonField(std::string_view fieldName, const std::string& jsonStr)
+std::optional<std::string> SqlppRowWriterBase::setRawJsonField(const std::string_view fieldName, const std::string& jsonStr)
 {
   if (!isSkipped(fieldName))
-    fields_.insert_or_assign(std::string(fieldName), FieldValue{ jsonStr });
+  {
+    fields_.insert_or_assign(std::string(fieldName), FieldValue{jsonStr});
+  }
   return std::nullopt;
 }
 

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <string>
@@ -27,7 +28,7 @@ using JsonReader = RapidJsonReader;
 using JsonReader = NlohmannJsonReader;
 #endif
 
-std::string jsonEscape(std::string_view text)
+std::string jsonEscape(const std::string_view text)
 {
   std::string out;
   out.reserve(text.size());
@@ -38,7 +39,7 @@ std::string jsonEscape(std::string_view text)
       out.push_back('\\');
       out.push_back(c);
     }
-    else if (static_cast<unsigned char>(c) < 0x20)
+    else if (static_cast<std::uint8_t>(c) < 0x20)
     {
       static constexpr char hex[] = "0123456789abcdef";
       out += "\\u00";
@@ -55,19 +56,18 @@ std::string jsonEscape(std::string_view text)
 
 } // namespace
 
-
-const SqlppRowReaderBase::ScalarValue* SqlppRowReaderBase::findScalar(std::string_view fieldName) const noexcept
+const SqlppRowReaderBase::ScalarValue* SqlppRowReaderBase::findScalar(const std::string_view fieldName) const noexcept
 {
-  auto it = scalars_.find(fieldName);
+  const auto it = scalars_.find(fieldName);
   return it == scalars_.end() ? nullptr : &it->second;
 }
 
-bool SqlppRowReaderBase::fieldExists(std::string_view name) const noexcept
+bool SqlppRowReaderBase::fieldExists(const std::string_view name) const noexcept
 {
   return scalars_.find(name) != scalars_.end();
 }
 
-std::optional<std::string> SqlppRowReaderBase::hasField(std::string_view fieldName) const noexcept
+std::optional<std::string> SqlppRowReaderBase::hasField(const std::string_view fieldName) const noexcept
 {
   if (!fieldExists(fieldName))
   {
@@ -76,7 +76,7 @@ std::optional<std::string> SqlppRowReaderBase::hasField(std::string_view fieldNa
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowReaderBase::isNullField(std::string_view fieldName) const noexcept
+std::optional<std::string> SqlppRowReaderBase::isNullField(const std::string_view fieldName) const noexcept
 {
   // SQL NULL is treated as "field absent" — not as "present but null".
   // Adapters that cannot distinguish null from absent always return error here.
@@ -87,59 +87,59 @@ std::optional<std::string> SqlppRowReaderBase::isNullField(std::string_view fiel
   return "Field '" + std::string(fieldName) + "' is not null";
 }
 
-std::optional<std::string> SqlppRowReaderBase::getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
 {
   return getNumericField(fieldName, value);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
 {
   return getNumericField(fieldName, value);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
 {
   return getNumericField(fieldName, value);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
   return getNumericField(fieldName, value);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
 {
   return getNumericField(fieldName, value);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
 {
   return getNumericField(fieldName, value);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
 {
   return getNumericField(fieldName, value);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
   return getNumericField(fieldName, value);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
   return getNumericField(fieldName, value);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
   return getNumericField(fieldName, value);
 }
 
-std::optional<std::string> SqlppRowReaderBase::isStringField(std::string_view fieldName) const noexcept
+std::optional<std::string> SqlppRowReaderBase::isStringField(const std::string_view fieldName) const noexcept
 {
-  auto it = scalars_.find(fieldName);
+  const auto it = scalars_.find(fieldName);
   if (it == scalars_.end())
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -151,15 +151,15 @@ std::optional<std::string> SqlppRowReaderBase::isStringField(std::string_view fi
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowReaderBase::getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
-  auto it = scalars_.find(fieldName);
+  const auto it = scalars_.find(fieldName);
   if (it == scalars_.end())
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  if (auto* s = std::get_if<std::string>(&it->second))
+  if (const auto* s = std::get_if<std::string>(&it->second))
   {
     value = *s;
     return std::nullopt;
@@ -167,9 +167,9 @@ std::optional<std::string> SqlppRowReaderBase::getStringField(std::string_view f
   return "Field '" + std::string(fieldName) + "' is not a string";
 }
 
-std::optional<std::string> SqlppRowReaderBase::isBoolField(std::string_view fieldName) const noexcept
+std::optional<std::string> SqlppRowReaderBase::isBoolField(const std::string_view fieldName) const noexcept
 {
-  auto it = scalars_.find(fieldName);
+  const auto it = scalars_.find(fieldName);
   if (it == scalars_.end())
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -181,15 +181,15 @@ std::optional<std::string> SqlppRowReaderBase::isBoolField(std::string_view fiel
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowReaderBase::getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
-  auto it = scalars_.find(fieldName);
+  const auto it = scalars_.find(fieldName);
   if (it == scalars_.end())
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  if (auto* b = std::get_if<bool>(&it->second))
+  if (const auto* b = std::get_if<bool>(&it->second))
   {
     value = *b;
     return std::nullopt;
@@ -201,7 +201,7 @@ std::optional<std::string> SqlppRowReaderBase::getBoolField(std::string_view fie
 // adapter's field queries see the column's value under its own name. Errors:
 // the field is absent/NULL or not a string column, or its text is not valid JSON.
 // The column text is never echoed into error messages.
-std::optional<std::string> SqlppRowReaderBase::jsonFieldReader(std::string_view fieldName, std::unique_ptr<IDataReader>& reader) const noexcept
+std::optional<std::string> SqlppRowReaderBase::jsonFieldReader(const std::string_view fieldName, std::unique_ptr<IDataReader>& reader) const noexcept
 {
   const auto* scalar = findScalar(fieldName);
   if (!scalar)
@@ -224,7 +224,7 @@ std::optional<std::string> SqlppRowReaderBase::jsonFieldReader(std::string_view 
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowReaderBase::isArrayField(std::string_view fieldName) const noexcept
+std::optional<std::string> SqlppRowReaderBase::isArrayField(const std::string_view fieldName) const noexcept
 {
   std::unique_ptr<IDataReader> json;
   if (auto err = jsonFieldReader(fieldName, json))
@@ -234,7 +234,7 @@ std::optional<std::string> SqlppRowReaderBase::isArrayField(std::string_view fie
   return json->isArrayField(fieldName);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
   std::unique_ptr<IDataReader> json;
   if (auto err = jsonFieldReader(fieldName, json))
@@ -244,7 +244,7 @@ std::optional<std::string> SqlppRowReaderBase::getArrayFieldSize(std::string_vie
   return json->getArrayFieldSize(fieldName, size);
 }
 
-std::unique_ptr<IDataReader> SqlppRowReaderBase::getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept
+std::unique_ptr<IDataReader> SqlppRowReaderBase::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
   std::unique_ptr<IDataReader> json;
   if (jsonFieldReader(fieldName, json))
@@ -254,7 +254,7 @@ std::unique_ptr<IDataReader> SqlppRowReaderBase::getArrayFieldElement(std::strin
   return json->getArrayFieldElement(fieldName, index);
 }
 
-std::optional<std::string> SqlppRowReaderBase::isNestedObjectField(std::string_view fieldName) const noexcept
+std::optional<std::string> SqlppRowReaderBase::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
   std::unique_ptr<IDataReader> json;
   if (auto err = jsonFieldReader(fieldName, json))
@@ -268,7 +268,7 @@ std::optional<std::string> SqlppRowReaderBase::isNestedObjectField(std::string_v
   return std::nullopt;
 }
 
-std::unique_ptr<IDataReader> SqlppRowReaderBase::getNestedObjectField(std::string_view fieldName) const noexcept
+std::unique_ptr<IDataReader> SqlppRowReaderBase::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
   std::unique_ptr<IDataReader> json;
   if (jsonFieldReader(fieldName, json))
@@ -278,7 +278,7 @@ std::unique_ptr<IDataReader> SqlppRowReaderBase::getNestedObjectField(std::strin
   return json->getNestedObjectField(fieldName);
 }
 
-std::optional<std::string> SqlppRowReaderBase::getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> SqlppRowReaderBase::getRawJsonField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   return getStringField(fieldName, value);
 }

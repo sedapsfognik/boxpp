@@ -1,12 +1,13 @@
-#include <boxpp/adapters/string/space_separated_string_reader.hpp>
-
 #include <cctype>
 #include <charconv>
+#include <cstdint>
 #include <limits>
 #include <sstream>
 #include <string>
-#include <vector>
 #include <utility>
+#include <vector>
+
+#include <boxpp/adapters/string/space_separated_string_reader.hpp>
 
 namespace boxpp
 {
@@ -15,10 +16,10 @@ namespace
 {
 
 template<typename T>
-std::optional<std::string> parseSignedInt(std::string_view fieldName, const std::string& raw, std::optional<T>& out) noexcept
+std::optional<std::string> parseSignedInt(const std::string_view fieldName, const std::string& raw, std::optional<T>& out) noexcept
 {
   int64_t tmp{};
-  auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
+  const auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
   if (ec != std::errc{} || ptr != raw.data() + raw.size())
   {
     return "Field '" + std::string(fieldName) + "' cannot be parsed as integer: '" + raw + "'";
@@ -37,7 +38,7 @@ template<>
 std::optional<std::string> parseSignedInt<int64_t>(std::string_view fieldName, const std::string& raw, std::optional<int64_t>& out) noexcept
 {
   int64_t tmp{};
-  auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
+  const auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
   if (ec != std::errc{} || ptr != raw.data() + raw.size())
   {
     return "Field '" + std::string(fieldName) + "' cannot be parsed as integer: '" + raw + "'";
@@ -47,10 +48,10 @@ std::optional<std::string> parseSignedInt<int64_t>(std::string_view fieldName, c
 }
 
 template<typename T>
-std::optional<std::string> parseUnsignedInt(std::string_view fieldName, const std::string& raw, std::optional<T>& out) noexcept
+std::optional<std::string> parseUnsignedInt(const std::string_view fieldName, const std::string& raw, std::optional<T>& out) noexcept
 {
   uint64_t tmp{};
-  auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
+  const auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
   if (ec != std::errc{} || ptr != raw.data() + raw.size())
   {
     return "Field '" + std::string(fieldName) + "' cannot be parsed as unsigned integer: '" + raw + "'";
@@ -68,7 +69,7 @@ template<>
 std::optional<std::string> parseUnsignedInt<uint64_t>(std::string_view fieldName, const std::string& raw, std::optional<uint64_t>& out) noexcept
 {
   uint64_t tmp{};
-  auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
+  const auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
   if (ec != std::errc{} || ptr != raw.data() + raw.size())
   {
     return "Field '" + std::string(fieldName) + "' cannot be parsed as unsigned integer: '" + raw + "'";
@@ -77,11 +78,11 @@ std::optional<std::string> parseUnsignedInt<uint64_t>(std::string_view fieldName
   return std::nullopt;
 }
 
-std::optional<std::string> parseDouble(std::string_view fieldName, const std::string& raw, double& out) noexcept
+std::optional<std::string> parseDouble(const std::string_view fieldName, const std::string& raw, double& out) noexcept
 {
   try
   {
-    size_t pos{};
+    std::size_t pos{}; // std::stod writes a std::size_t
     out = std::stod(raw, &pos);
     if (pos != raw.size())
     {
@@ -99,22 +100,25 @@ std::optional<std::string> parseDouble(std::string_view fieldName, const std::st
 
 // =============================================================================
 
-SpaceSeparatedStringReader::SpaceSeparatedStringReader(std::string text, std::vector<std::string> fieldNames, bool lastTakesRest) noexcept
+SpaceSeparatedStringReader::SpaceSeparatedStringReader(const std::string text, const std::vector<std::string> fieldNames, const bool lastTakesRest) noexcept
 {
   // Tokens split on runs of ASCII whitespace, with where each one starts and ends.
-  std::vector<std::string>                         tokens;
-  std::vector<std::pair<std::size_t, std::size_t>> spans;
+  std::vector<std::string> tokens;
+  std::vector<std::pair<std::uint64_t, std::uint64_t>> spans;
   try
   {
-    const auto isSpace = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
-    std::size_t i      = 0;
+    const auto isSpace = [](char c)
+    {
+      return std::isspace(static_cast<unsigned char>(c)) != 0;
+    };
+    std::uint64_t i = 0;
     while (i < text.size())
     {
       while (i < text.size() && isSpace(text[i]))
       {
         ++i;
       }
-      const std::size_t start = i;
+      const std::uint64_t start = i;
       while (i < text.size() && !isSpace(text[i]))
       {
         ++i;
@@ -127,8 +131,8 @@ SpaceSeparatedStringReader::SpaceSeparatedStringReader(std::string text, std::ve
     }
     if (lastTakesRest && !fieldNames.empty() && tokens.size() > fieldNames.size())
     {
-      const std::size_t last = fieldNames.size() - 1;
-      tokens[last]           = text.substr(spans[last].first, spans.back().second - spans[last].first);
+      const std::uint64_t last = fieldNames.size() - 1;
+      tokens[last]             = text.substr(spans[last].first, spans.back().second - spans[last].first);
       tokens.resize(fieldNames.size());
     }
   }
@@ -143,7 +147,7 @@ SpaceSeparatedStringReader::SpaceSeparatedStringReader(std::string text, std::ve
     return;
   }
 
-  for (std::size_t i = 0; i < fieldNames.size(); ++i)
+  for (std::uint64_t i = 0; i < fieldNames.size(); ++i)
   {
     values_.emplace(fieldNames[i], tokens[i]);
   }
@@ -154,9 +158,9 @@ std::string_view SpaceSeparatedStringReader::getMimeType() const
   return "text/x-space-separated";
 }
 
-const std::string* SpaceSeparatedStringReader::findField(std::string_view fieldName) const noexcept
+const std::string* SpaceSeparatedStringReader::findField(const std::string_view fieldName) const noexcept
 {
-  auto it = values_.find(std::string(fieldName));
+  const auto it = values_.find(std::string(fieldName));
   return it != values_.end() ? &it->second : nullptr;
 }
 
@@ -164,9 +168,12 @@ const std::string* SpaceSeparatedStringReader::findField(std::string_view fieldN
 // Presence / null
 // -----------------------------------------------------------------------------
 
-std::optional<std::string> SpaceSeparatedStringReader::hasField(std::string_view fieldName) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::hasField(const std::string_view fieldName) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   if (!findField(fieldName))
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -174,9 +181,12 @@ std::optional<std::string> SpaceSeparatedStringReader::hasField(std::string_view
   return std::nullopt;
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::isNullField(std::string_view fieldName) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::isNullField(const std::string_view fieldName) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   if (!findField(fieldName))
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -189,35 +199,63 @@ std::optional<std::string> SpaceSeparatedStringReader::isNullField(std::string_v
 // Signed integers
 // -----------------------------------------------------------------------------
 
-std::optional<std::string> SpaceSeparatedStringReader::getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   return parseSignedInt(fieldName, *raw, value);
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   return parseSignedInt(fieldName, *raw, value);
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   return parseSignedInt(fieldName, *raw, value);
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   return parseSignedInt(fieldName, *raw, value);
 }
 
@@ -225,35 +263,63 @@ std::optional<std::string> SpaceSeparatedStringReader::getInt64Field(std::string
 // Unsigned integers
 // -----------------------------------------------------------------------------
 
-std::optional<std::string> SpaceSeparatedStringReader::getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   return parseUnsignedInt(fieldName, *raw, value);
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   return parseUnsignedInt(fieldName, *raw, value);
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   return parseUnsignedInt(fieldName, *raw, value);
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   return parseUnsignedInt(fieldName, *raw, value);
 }
 
@@ -261,9 +327,12 @@ std::optional<std::string> SpaceSeparatedStringReader::getUInt64Field(std::strin
 // String
 // -----------------------------------------------------------------------------
 
-std::optional<std::string> SpaceSeparatedStringReader::isStringField(std::string_view fieldName) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::isStringField(const std::string_view fieldName) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   if (!findField(fieldName))
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -271,11 +340,18 @@ std::optional<std::string> SpaceSeparatedStringReader::isStringField(std::string
   return std::nullopt; // every token is a string
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   value = *raw;
   return std::nullopt;
 }
@@ -284,9 +360,12 @@ std::optional<std::string> SpaceSeparatedStringReader::getStringField(std::strin
 // Bool
 // -----------------------------------------------------------------------------
 
-std::optional<std::string> SpaceSeparatedStringReader::isBoolField(std::string_view fieldName) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::isBoolField(const std::string_view fieldName) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
   if (!raw)
   {
@@ -299,13 +378,28 @@ std::optional<std::string> SpaceSeparatedStringReader::isBoolField(std::string_v
   return "Field '" + std::string(fieldName) + "' is not a boolean";
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
-  if (*raw == "1" || *raw == "true")  { value = true;  return std::nullopt; }
-  if (*raw == "0" || *raw == "false") { value = false; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  if (*raw == "1" || *raw == "true")
+  {
+    value = true;
+    return std::nullopt;
+  }
+  if (*raw == "0" || *raw == "false")
+  {
+    value = false;
+    return std::nullopt;
+  }
   return "Field '" + std::string(fieldName) + "' cannot be parsed as bool: '" + *raw + "'";
 }
 
@@ -313,11 +407,18 @@ std::optional<std::string> SpaceSeparatedStringReader::getBoolField(std::string_
 // Floats
 // -----------------------------------------------------------------------------
 
-std::optional<std::string> SpaceSeparatedStringReader::getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   double tmp{};
   if (auto err = parseDouble(fieldName, *raw, tmp))
   {
@@ -327,17 +428,23 @@ std::optional<std::string> SpaceSeparatedStringReader::getF64Field(std::string_v
   return std::nullopt;
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   std::optional<double> tmp;
   if (auto err = getF64Field(fieldName, tmp))
   {
     return err;
   }
-  if (!tmp.has_value()) { value = std::nullopt; return std::nullopt; }
-  if (*tmp < -static_cast<double>(std::numeric_limits<float>::max()) ||
-      *tmp >  static_cast<double>(std::numeric_limits<float>::max()))
+  if (!tmp.has_value())
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  if (*tmp < -static_cast<double>(std::numeric_limits<float>::max()) || *tmp > static_cast<double>(std::numeric_limits<float>::max()))
   {
     return "Field '" + std::string(fieldName) + "' value out of range for float";
   }
@@ -349,26 +456,35 @@ std::optional<std::string> SpaceSeparatedStringReader::getF32Field(std::string_v
 // Arrays / nested objects — not supported by a flat token list
 // -----------------------------------------------------------------------------
 
-std::optional<std::string> SpaceSeparatedStringReader::isArrayField(std::string_view fieldName) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::isArrayField(const std::string_view fieldName) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   return "Field '" + std::string(fieldName) + "': arrays are not supported by SpaceSeparatedStringReader";
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::getArrayFieldSize(std::string_view fieldName, size_t& /*size*/) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& /*size*/) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   return "Field '" + std::string(fieldName) + "': arrays are not supported by SpaceSeparatedStringReader";
 }
 
-std::unique_ptr<IDataReader> SpaceSeparatedStringReader::getArrayFieldElement(std::string_view /*fieldName*/, size_t /*index*/) const noexcept
+std::unique_ptr<IDataReader> SpaceSeparatedStringReader::getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t /*index*/) const noexcept
 {
   return nullptr;
 }
 
-std::optional<std::string> SpaceSeparatedStringReader::isNestedObjectField(std::string_view fieldName) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   return "Field '" + std::string(fieldName) + "': nested objects are not supported by SpaceSeparatedStringReader";
 }
 
@@ -381,11 +497,18 @@ std::unique_ptr<IDataReader> SpaceSeparatedStringReader::getNestedObjectField(st
 // Raw JSON — forward the bound token as-is
 // -----------------------------------------------------------------------------
 
-std::optional<std::string> SpaceSeparatedStringReader::getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> SpaceSeparatedStringReader::getRawJsonField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
-  if (arityError_) return arityError_;
+  if (arityError_)
+  {
+    return arityError_;
+  }
   const auto* raw = findField(fieldName);
-  if (!raw) { value = std::nullopt; return std::nullopt; }
+  if (!raw)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
   value = *raw;
   return std::nullopt;
 }

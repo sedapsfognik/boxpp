@@ -17,7 +17,8 @@ C++ models and a service skeleton; the runtime libraries run it.
 
 Area rules load automatically from `.claude/rules/` when you touch matching files:
 `spec-dialect.md` (the YAML language and the owner's decisions), `codegen.md`,
-`core-runtime.md`, `service-runtime.md`, `testing.md`. Procedures are skills:
+`core-runtime.md`, `service-runtime.md`, `testing.md`, `cpp-code.md` (every C++ file).
+Procedures are skills:
 `boxpp-review`, `scale-transport`, `run-demo`.
 
 ## Hard rules
@@ -43,7 +44,14 @@ Area rules load automatically from `.claude/rules/` when you touch matching file
 - **Strong types have no conversions**, derived types and models only narrow, and
   the only way back to a parent model is the explicit `XxxValidator::toParent()`.
 - **Style:** `boxpp::` namespace, trailing-underscore members, 2-space Allman braces.
-  No `.clang-format` is committed, so match the surrounding file by hand.
+- **C++ code** (`.claude/rules/cpp-code.md`): only fixed-width integers (`std::int32_t`, never
+  `int`, `long` or `std::size_t`); every unchanged variable `const`, initialised in one statement
+  (designated initialisers in C++20); enums only from the spec's YAML, never hand-written or
+  synchronised from C++; errors are values everywhere, third-party exceptions caught at the
+  boundary that calls the library.
+- **Formatting:** `.clang-format` is the style; run `tools/boxpp-format` before every commit (the
+  pre-push hook checks it). Designated initialisers with several members end with a trailing comma
+  (one member per line); every `if`/`for`/`while` body is braced; no `clang-format off/on`.
 
 ## Build and test
 
@@ -71,6 +79,7 @@ In the same change, update the file that owns the fact you changed:
 | Spec dialect, a transport key, a family rule, an owner decision | `.claude/rules/spec-dialect.md` + `README.md` |
 | A generator, CMake codegen wiring, emitted files | `.claude/rules/codegen.md` |
 | `core/` API, adapters, the error model | `.claude/rules/core-runtime.md` + `README.md` |
+| A C++ coding rule (integers, const, enums, errors) | `.claude/rules/cpp-code.md` |
 | `service/` lifecycle, routing macros, settings contract | `.claude/rules/service-runtime.md` + `README.md` |
 | Test layout, the Dockerfile's test stages | `.claude/rules/testing.md` |
 | Demo build/run, Terraform, migrations | `examples/demo_service/CLAUDE.md`, `run-demo` skill |

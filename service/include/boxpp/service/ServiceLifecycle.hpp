@@ -48,7 +48,7 @@ private:
 
   std::string crashDumpsFolder_;
   bool crashHandlerInitialized_ = false;
-  std::atomic<bool> shutdownRequested_{ false };
+  std::atomic<bool> shutdownRequested_{false};
   ShutdownCallback shutdownCallback_;
 
   static ServiceLifecycle* instance_;

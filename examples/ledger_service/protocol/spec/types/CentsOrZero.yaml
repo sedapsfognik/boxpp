@@ -1,0 +1,7 @@
+name: CentsOrZero
+type: i64
+description: >
+  An amount in minor units that may be 0 (a freeroll's buy-in, a rake not paid, a lost casino
+  round). Always inside a FundsOrZero.
+minimum: 0
+maximum: 1000000000000000

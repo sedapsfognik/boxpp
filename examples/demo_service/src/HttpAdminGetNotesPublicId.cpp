@@ -1,4 +1,5 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminGetNotesPublicId.hpp"
+
 #include "src/storage/NotesStorage.hpp"
 
 using boxpp::HttpResult;
@@ -11,9 +12,7 @@ using boxpp::HttpResult;
 // Here query->public_id() is already a boxpp::Uuid, which is exactly what the
 // storage asks for.
 
-// clang-format off
 BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders, headers, NoteRef, query)
-// clang-format on
 {
   auto found = demo::storage::findNote(*this, query->public_id());
   if (!found)

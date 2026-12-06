@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace boxpp
@@ -25,8 +26,8 @@ private:
   static bool initialized_;
 
   static void signalHandler(int signum);
-  static void writeCrashReport(int signum, void* backtrace_symbols[], int trace_size);
-  static const char* getSignalName(int signum);
+  static void writeCrashReport(std::int32_t signum, void* backtrace_symbols[], std::int32_t trace_size);
+  static const char* getSignalName(std::int32_t signum);
 };
 
 } // namespace boxpp

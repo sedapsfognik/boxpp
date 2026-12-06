@@ -5,16 +5,11 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
-  money_type:
-    type: optional<MoneyType>
-    description: RealMoney when absent (PlayMoney for play-money tables and grants)
   campaign:
     type: RefId
     description: Whose budget pays it (house_bonus_expense per campaign)
-  amount:
-    type: Money
+  funds:
+    type: Funds
   table:
     type: optional<string>
     minLength: 1

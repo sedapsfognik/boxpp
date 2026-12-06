@@ -54,8 +54,8 @@ public:
   std::optional<std::string> getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept override;
 
   std::optional<std::string> isArrayField(std::string_view fieldName) const noexcept override;
-  std::optional<std::string> getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept override;
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept override;
+  std::optional<std::string> getArrayFieldSize(std::string_view fieldName, std::uint64_t& size) const noexcept override;
+  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
 
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
   std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
@@ -107,7 +107,7 @@ struct NumericExtractor
     {
       if constexpr (std::is_integral_v<Target> && std::is_floating_point_v<Source>)
       {
-        auto tgtVal = static_cast<Target>(src);
+        const auto tgtVal = static_cast<Target>(src);
         if (src != static_cast<Source>(tgtVal))
         {
           error = "Value cannot be exactly represented in target integer type";
@@ -142,7 +142,7 @@ struct NumericExtractor
         }
         else
         {
-          auto srcLD = static_cast<long double>(src);
+          const auto srcLD = static_cast<long double>(src);
           if (srcLD < static_cast<long double>(std::numeric_limits<Target>::min()) || srcLD > static_cast<long double>(std::numeric_limits<Target>::max()))
           {
             error = "Value out of range for target type";
@@ -184,7 +184,7 @@ struct is_duration<std::chrono::duration<Rep, Period>> : std::true_type
 template<typename Target>
 std::optional<std::string> SqlppRowReaderBase::getNumericField(std::string_view fieldName, std::optional<Target>& value) const noexcept
 {
-  auto it = scalars_.find(fieldName);
+  const auto it = scalars_.find(fieldName);
   if (it == scalars_.end())
   {
     value = std::nullopt;
@@ -211,15 +211,15 @@ void SqlppRowReaderBase::storeValue(const std::string& name, T&& value)
                 std::is_same_v<D, uint8_t> || std::is_same_v<D, uint16_t> || std::is_same_v<D, uint32_t> || std::is_same_v<D, uint64_t> ||
                 std::is_same_v<D, float> || std::is_same_v<D, double> || std::is_same_v<D, bool>)
   {
-    scalars_.insert_or_assign(name, ScalarValue{ static_cast<D>(value) });
+    scalars_.insert_or_assign(name, ScalarValue{static_cast<D>(value)});
   }
   else if constexpr (std::is_same_v<D, std::string>)
   {
-    scalars_.insert_or_assign(name, ScalarValue{ std::forward<T>(value) });
+    scalars_.insert_or_assign(name, ScalarValue{std::forward<T>(value)});
   }
   else if constexpr (std::is_convertible_v<D, std::string>)
   {
-    scalars_.insert_or_assign(name, ScalarValue{ std::string(std::forward<T>(value)) });
+    scalars_.insert_or_assign(name, ScalarValue{std::string(std::forward<T>(value))});
   }
   else if constexpr (is_time_point<D>::value)
   {
@@ -227,25 +227,25 @@ void SqlppRowReaderBase::storeValue(const std::string& name, T&& value)
     // column's precision (sqlpp11 gives microseconds for DATETIME/TIMESTAMP,
     // days for DATE).
     const auto ms = std::chrono::floor<std::chrono::milliseconds>(value.time_since_epoch());
-    scalars_.insert_or_assign(name, ScalarValue{ static_cast<int64_t>(ms.count()) });
+    scalars_.insert_or_assign(name, ScalarValue{static_cast<int64_t>(ms.count())});
   }
   else if constexpr (is_duration<D>::value)
   {
     // boxpp's `ms`: a duration in milliseconds.
     const auto ms = std::chrono::floor<std::chrono::milliseconds>(value);
-    scalars_.insert_or_assign(name, ScalarValue{ static_cast<int64_t>(ms.count()) });
+    scalars_.insert_or_assign(name, ScalarValue{static_cast<int64_t>(ms.count())});
   }
   else if constexpr (std::is_integral_v<D> && !std::is_same_v<D, bool> && std::is_signed_v<D>)
   {
-    scalars_.insert_or_assign(name, ScalarValue{ static_cast<int64_t>(value) });
+    scalars_.insert_or_assign(name, ScalarValue{static_cast<int64_t>(value)});
   }
   else if constexpr (std::is_integral_v<D> && !std::is_same_v<D, bool> && std::is_unsigned_v<D>)
   {
-    scalars_.insert_or_assign(name, ScalarValue{ static_cast<uint64_t>(value) });
+    scalars_.insert_or_assign(name, ScalarValue{static_cast<uint64_t>(value)});
   }
   else if constexpr (std::is_floating_point_v<D>)
   {
-    scalars_.insert_or_assign(name, ScalarValue{ static_cast<double>(value) });
+    scalars_.insert_or_assign(name, ScalarValue{static_cast<double>(value)});
   }
   else
   {
@@ -259,7 +259,7 @@ SqlppRowReaderBase::SqlppRowReaderBase(const Row& row)
     [this](const auto& field)
     {
       using Field = std::decay_t<decltype(field)>;
-      std::string name(Field::_alias_t::_literal);
+      const std::string name(Field::_alias_t::_literal);
       if (field.is_null())
       {
         return;

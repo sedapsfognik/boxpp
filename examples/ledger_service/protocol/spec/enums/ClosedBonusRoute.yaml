@@ -1,0 +1,9 @@
+name: ClosedBonusRoute
+type: integer_enum
+description: >
+  Where a win goes when the casino bonus (the ledger-held design, casino_bonus_activate /
+  casino_bonus_end) that owned its round has ended: Completed - to the player's available money;
+  Dead - forfeited to the house.
+values:
+  - Completed: 1
+  - Dead: 2

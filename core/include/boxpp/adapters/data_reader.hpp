@@ -39,11 +39,11 @@ public:
   virtual std::optional<std::string> getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept  = 0;
   virtual std::optional<std::string> getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept = 0;
 
-  virtual std::optional<std::string> isArrayField(std::string_view fieldName) const noexcept                         = 0;
-  virtual std::optional<std::string> getArrayFieldSize(std::string_view fieldName, size_t& size) const noexcept      = 0;
-  virtual std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, size_t index) const noexcept = 0;
-  virtual std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept                  = 0;
-  virtual std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept               = 0;
+  virtual std::optional<std::string> isArrayField(std::string_view fieldName) const noexcept                                = 0;
+  virtual std::optional<std::string> getArrayFieldSize(std::string_view fieldName, std::uint64_t& size) const noexcept      = 0;
+  virtual std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept = 0;
+  virtual std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept                         = 0;
+  virtual std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept                      = 0;
 
   virtual std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept = 0;
 };

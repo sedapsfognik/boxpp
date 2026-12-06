@@ -1,14 +1,14 @@
 #include "src/Ledger.hpp"
 
-#include "ledger/core/errors.h"
+#include "ledger/reconcile/reconciler.h"
 #include "ledger/templates/chart.h"
 
-#include <spdlog/spdlog.h>
-
-#include <limits>
+#include <algorithm>
+#include <map>
 #include <memory>
-#include <stdexcept>
 #include <vector>
+
+#include <spdlog/spdlog.h>
 
 namespace ledger_service
 {
@@ -27,20 +27,32 @@ struct Runtime
 };
 std::unique_ptr<Runtime> runtime_;
 
-Runtime& rt()
+// Before start(): a ledger with nothing to run on refuses everything, as values.
+ledger::Ledger& inert()
 {
-  if (!runtime_)
-    throw std::logic_error("the ledger is not started (LedgerService::onInit)");
-  return *runtime_;
+  static ledger::Ledger ledger{nullptr, nullptr};
+  return ledger;
 }
 
-template<typename E>
-std::optional<E> enumOf(std::uint64_t value)
+std::string why(const ledger::StorageFailure& f)
 {
-  using U = std::underlying_type_t<E>;
-  if (value > std::numeric_limits<U>::max())
-    return std::nullopt;
-  return ledger_api::fromInt<E>(static_cast<U>(value));
+  return ledger_api::toStringStd(f.fault) + ": " + f.message;
+}
+
+// An account's key by its row id, for the answers that name accounts.
+ledger::ReadResult<std::optional<ledger::AccountKey>> keyOf(ledger::AccountId id)
+{
+  using R = ledger::ReadResult<std::optional<ledger::AccountKey>>;
+  if (!runtime_)
+  {
+    return R::fail(ledger::StorageFault::Failed, "the ledger is not started");
+  }
+  const auto stored = runtime_->storage->account(id);
+  if (!stored.ok())
+  {
+    return R::fail(*stored.failure);
+  }
+  return R::of(stored.value ? std::optional<ledger::AccountKey>(stored.value->key) : std::nullopt);
 }
 
 std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger::Amount>& touched)
@@ -50,10 +62,16 @@ std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger
   {
     const auto view = accountOf(key);
     if (!view)
+    {
       continue;
+    }
+    // Whether the posting closed it; a failed read answers "open", the balance is the posting's.
     const auto stored = engine().account(key);
-    if (auto made = AccountBalanceValidator::create(balance, stored ? stored->open : true, view); made.model)
+    const bool open   = !stored.ok() || !stored.value || stored.value->open;
+    if (const auto made = AccountBalanceValidator::create(balance, open, view); made.model)
+    {
       out.push_back(*made.model);
+    }
   }
   return out;
 }
@@ -62,39 +80,49 @@ std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger
 
 bool start(LedgerService& service)
 {
-  auto r     = std::make_unique<Runtime>();
-  r->catalog = ledger::chart::standardCatalog();
-  // Every storage transaction borrows a connection from boxpp's pool for the `ledger` database;
-  // the guard returns it when the transaction (or read) is done.
-  r->storage = std::make_shared<ledger::pg::PostgresStorage>(
-    [&service]
+  const auto catalog = ledger::chart::standardCatalog();
+  if (!catalog->ok())
+  {
+    for (const auto& e : catalog->errors())
     {
-      auto guard = std::make_shared<boxpp::PostgresConnectionGuard>(service.ledgerPostgres().acquireConnection());
-      return ledger::pg::Lease{ &**guard, guard };
-    });
-
-  std::vector<std::string> diffs;
-  try
-  {
-    diffs = r->storage->verifyCatalog(*r->catalog);
-  }
-  catch (const std::exception& e)
-  {
-    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", e.what());
+      spdlog::error("[ledger] chart error: {}", e);
+    }
     return false;
   }
-  if (!diffs.empty())
+  // Every storage transaction borrows a connection from boxpp's pool for the `ledger` database;
+  // the guard returns it when the transaction (or read) is done.
+  const auto storage = std::make_shared<ledger::pg::PostgresStorage>(
+    [&service]
+    {
+      const auto guard = std::make_shared<boxpp::PostgresConnectionGuard>(service.ledgerPostgres().acquireConnection());
+      return ledger::pg::Lease{
+        .conn = &**guard,
+        .hold = guard,
+      };
+    });
+
+  const auto diffs = storage->verifyCatalog(*catalog);
+  if (!diffs.ok())
   {
-    for (const auto& d : diffs)
+    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", why(*diffs.failure));
+    return false;
+  }
+  if (!diffs.value.empty())
+  {
+    for (const auto& d : diffs.value)
+    {
       spdlog::error("[ledger] catalog differs from the chart: {}", d);
+    }
     spdlog::error("[ledger] refusing to start: run the migrations (db/ledger/migrations) that match this build");
     return false;
   }
 
-  r->ledger = std::make_unique<ledger::Ledger>(r->catalog, r->storage, ledger::LedgerOptions{ 10 });
-  spdlog::info("[ledger] chart in sync with postgres 'ledger': {} account types, {} templates", r->catalog->accountTypes().size(),
-               r->catalog->templates().size());
-  runtime_ = std::move(r);
+  runtime_ = std::make_unique<Runtime>(Runtime{
+    .catalog = catalog,
+    .storage = storage,
+    .ledger  = std::make_unique<ledger::Ledger>(catalog, storage, ledger::LedgerOptions{.maxRetries = 10}),
+  });
+  spdlog::info("[ledger] chart in sync with postgres 'ledger': {} account types, {} templates", catalog->accountTypes().size(), catalog->templates().size());
   return true;
 }
 
@@ -105,28 +133,7 @@ void stop()
 
 ledger::Ledger& engine()
 {
-  return *rt().ledger;
-}
-
-const ledger::Catalog& catalog()
-{
-  return *rt().catalog;
-}
-
-ledger::pg::PostgresStorage& storage()
-{
-  return *rt().storage;
-}
-
-ledger::Unit unitOf(ledger_api::Currency currency, std::optional<ledger_api::MoneyType> moneyType)
-{
-  return ledger::Unit{ static_cast<ledger::MoneyType>(ledger_api::toInt(moneyType.value_or(ledger_api::MoneyType::RealMoney))),
-                       static_cast<ledger::Currency>(ledger_api::toInt(currency)) };
-}
-
-ledger::Unit chipsOf(ledger_api::Currency currency)
-{
-  return unitOf(currency, ledger_api::MoneyType::TournamentChips);
+  return runtime_ ? *runtime_->ledger : inert();
 }
 
 std::string providerRef(ledger_api::PaymentProvider provider)
@@ -136,85 +143,224 @@ std::string providerRef(ledger_api::PaymentProvider provider)
 
 std::shared_ptr<Account> accountOf(const ledger::AccountKey& key)
 {
-  const auto type  = enumOf<ledger_api::AccountType>(key.type);
-  const auto money = enumOf<ledger_api::MoneyType>(key.unit.moneyType);
-  if (!type || !money)
-    return nullptr;
-  const std::optional<ledger_api::Currency> currency =
-    key.unit.currency == 0 ? std::nullopt : enumOf<ledger_api::Currency>(key.unit.currency);
-  return AccountValidator::create(*type, key.owner, *money, currency, key.ref).model;
+  return AccountValidator::create(key.type, key.owner, key.ref, MoneyConfigValidator::create(key.unit.moneyType, key.unit.currency).model).model;
 }
 
 ledger::templates::Meta meta(ledger_api::UpdateBalanceReason reason, std::optional<std::string> actor, std::optional<std::string> comment)
 {
-  ledger::templates::Meta m;
-  m.service = kServiceName;
-  m.reason  = static_cast<ledger::ReasonCode>(ledger_api::toInt(reason));
-  m.actor   = std::move(actor);
-  m.comment = std::move(comment);
-  return m;
+  return ledger::templates::Meta{
+    .service = kServiceName,
+    .reason  = reason,
+    .actor   = std::move(actor),
+    .comment = std::move(comment),
+  };
 }
 
 boxpp::HttpResult<Receipt> answer(const ledger::PostOutcome& out)
 {
-  const std::string why = std::string(ledger::toString(out.result)) + (out.message.empty() ? "" : ": " + out.message);
+  const std::string why = ledger_api::toStringStd(out.result) + (out.message.empty() ? "" : ": " + out.message);
   switch (out.result)
   {
-    case ledger::PostResult::Posted:
-      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger_api::PostingResult::Posted, out.entryId, balancesOf(out.balances)));
-    case ledger::PostResult::AlreadyPosted:
-      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger_api::PostingResult::AlreadyPosted, out.entryId, {}));
-    case ledger::PostResult::NothingToPost:
-      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger_api::PostingResult::NothingToPost, 0, {}));
-    case ledger::PostResult::IdempotencyConflict:
+    case ledger::PostingResult::Posted:
+      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger::PostingResult::Posted, out.entryId, balancesOf(out.balances)));
+    case ledger::PostingResult::AlreadyPosted:
+      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger::PostingResult::AlreadyPosted, out.entryId, {}));
+    case ledger::PostingResult::NothingToPost:
+      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger::PostingResult::NothingToPost, 0, {}));
+    case ledger::PostingResult::IdempotencyConflict:
       return boxpp::HttpResult<Receipt>(Code::Conflict, why);
-    case ledger::PostResult::InsufficientFunds:
-    case ledger::PostResult::AccountClosed:
-    case ledger::PostResult::PreconditionFailed:
+    case ledger::PostingResult::InsufficientFunds:
+    case ledger::PostingResult::AccountClosed:
+    case ledger::PostingResult::PreconditionFailed:
       return boxpp::HttpResult<Receipt>(Code::Unprocessable_Entity, why);
-    case ledger::PostResult::Unavailable:
+    case ledger::PostingResult::Unavailable:
+    case ledger::PostingResult::RetryTransaction:
       return boxpp::HttpResult<Receipt>(Code::Service_Unavailable, why);
-    case ledger::PostResult::Invalid:
+    case ledger::PostingResult::Invalid:
       break;
   }
   return boxpp::HttpResult<Receipt>(Code::Bad_Request, why);
 }
 
-boxpp::HttpResult<Receipt> answer(const ledger::templates::Result<ledger::JournalEntrySpec>& spec)
+boxpp::HttpResult<Receipt> answer(const ledger::Result<ledger::JournalEntrySpec>& spec)
 {
-  if (!spec.ok())
-    return boxpp::HttpResult<Receipt>(Code::Bad_Request, spec.error);
-  return answer(engine().post(*spec.value));
+  return spec.ok() ? answer(engine().post(*spec.value)) : boxpp::HttpResult<Receipt>(Code::Bad_Request, spec.error);
 }
 
 CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds)
 {
   CasinoLegs out;
-  auto keyOf = [](ledger::AccountId id) -> std::optional<ledger::AccountKey>
+  std::optional<std::string> unreadable; // a key read that failed inside legsOf
+  const auto key = [&unreadable](ledger::AccountId id) -> std::optional<ledger::AccountKey>
   {
-    const auto stored = storage().account(id);
-    return stored ? std::optional<ledger::AccountKey>(stored->key) : std::nullopt;
+    const auto k = keyOf(id);
+    if (!k.ok() && !unreadable)
+    {
+      unreadable = why(*k.failure);
+    }
+    return k.ok() ? k.value : std::nullopt;
   };
   for (const auto& id : callbackIds)
   {
-    const auto entries = engine().entriesByLink(ledger::Link{ ledger::chart::link::AggregatorTx, id });
+    const auto entries = engine().entriesByLink(ledger::Link{
+      .kind = ledger::LinkKind::AggregatorTx,
+      .ref  = id,
+    });
+    if (!entries.ok())
+    {
+      return CasinoLegs{.unavailable = why(*entries.failure)};
+    }
     // The callback's own entry is the one whose idempotency key is the callback (a rollback links
     // its targets too).
-    const ledger::JournalEntryRecord* own = nullptr;
-    for (const auto& e : entries)
+    const auto own = std::find_if(entries.value.begin(),
+                                  entries.value.end(),
+                                  [&](const auto& e)
+                                  {
+                                    return e.idempotencyKey == "casino:" + id;
+                                  });
+    if (own == entries.value.end())
     {
-      if (e.idempotencyKey == "casino:" + id)
-        own = &e;
+      return CasinoLegs{.missing = id};
     }
-    if (!own)
+    for (const auto& leg : ledger::templates::casino::legsOf(*own, key))
     {
-      out.missing = id;
-      return out;
-    }
-    for (const auto& leg : ledger::templates::casino::legsOf(*own, keyOf))
       out.legs.push_back(leg);
+    }
+    out.entries.push_back(own->id);
+    if (unreadable)
+    {
+      return CasinoLegs{.unavailable = unreadable};
+    }
   }
   return out;
+}
+
+boxpp::HttpResult<PlayerBalances> playerBalances(ledger::OwnerId player)
+{
+  const auto balances = engine().balancesOf(ledger::OwnerKind::Player, player);
+  if (!balances.ok())
+  {
+    return boxpp::HttpResult<PlayerBalances>(Code::Service_Unavailable, why(*balances.failure));
+  }
+  std::vector<AccountBalance> accounts;
+  for (const auto& a : balances.value)
+  {
+    const auto account = accountOf(a.key);
+    if (!account)
+    {
+      continue;
+    }
+    if (const auto made = AccountBalanceValidator::create(a.balance, a.open, account); made.model)
+    {
+      accounts.push_back(*made.model);
+    }
+  }
+  return boxpp::HttpResult<PlayerBalances>(PlayerBalancesValidator::create(player, accounts));
+}
+
+boxpp::HttpResult<WithdrawalRevision> withdrawalRevision(ledger::OwnerId player)
+{
+  const auto revision = engine().latestEntryOf(player, ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequest);
+  return revision.ok() ? boxpp::HttpResult<WithdrawalRevision>(WithdrawalRevisionValidator::create(player, revision.value.value_or(0)))
+                       : boxpp::HttpResult<WithdrawalRevision>(Code::Service_Unavailable, why(*revision.failure));
+}
+
+boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id)
+{
+  using R           = boxpp::HttpResult<JournalEntry>;
+  const auto stored = engine().entry(id);
+  if (!stored.ok())
+  {
+    return R(Code::Service_Unavailable, why(*stored.failure));
+  }
+  if (!stored.value)
+  {
+    return R(Code::Not_Found, "no journal entry " + std::to_string(id));
+  }
+  const ledger::JournalEntryRecord& entry = *stored.value;
+
+  // Transfers and postings name accounts by row id; the answer names them by what they are.
+  std::map<ledger::AccountId, std::shared_ptr<Account>> accounts;
+  for (const auto& t : entry.transfers)
+  {
+    for (const auto aid : {t.fromId, t.toId})
+    {
+      if (accounts.count(aid))
+      {
+        continue;
+      }
+      const auto key = keyOf(aid);
+      if (!key.ok())
+      {
+        return R(Code::Service_Unavailable, why(*key.failure));
+      }
+      const auto view = key.value ? accountOf(*key.value) : nullptr;
+      if (!view)
+      {
+        return R(Code::Internal_Server_Error, "account " + std::to_string(aid) + " of entry " + std::to_string(id) + " has no protocol view");
+      }
+      accounts.emplace(aid, view);
+    }
+  }
+  std::vector<TransferLine> transfers;
+  for (const auto& t : entry.transfers)
+  {
+    if (const auto made = TransferLineValidator::create(t.amount, accounts.at(t.fromId), accounts.at(t.toId)); made.model)
+    {
+      transfers.push_back(*made.model);
+    }
+  }
+  std::vector<PostingLine> postings;
+  for (const auto& p : entry.postings)
+  {
+    const auto it = accounts.find(p.accountId);
+    if (it == accounts.end())
+    {
+      return R(Code::Internal_Server_Error, "posting on account " + std::to_string(p.accountId) + " outside entry " + std::to_string(id) + "'s transfers");
+    }
+    if (const auto made = PostingLineValidator::create(p.seq, p.amount, p.balanceAfter, it->second); made.model)
+    {
+      postings.push_back(*made.model);
+    }
+  }
+  return R(JournalEntryValidator::create(entry.id,
+                                         entry.templ.id,
+                                         entry.templ.version,
+                                         entry.reason,
+                                         entry.service,
+                                         entry.idempotencyKey,
+                                         entry.reverses,
+                                         entry.actor,
+                                         entry.comment,
+                                         transfers,
+                                         postings));
+}
+
+boxpp::ChronResult reconcile()
+{
+  if (!runtime_)
+  {
+    return boxpp::ChronResult::error("the ledger is not started");
+  }
+  ledger::Reconciler reconciler(*runtime_->catalog, *runtime_->storage);
+  const auto report = reconciler.run();
+  if (report.clean())
+  {
+    spdlog::info("[ledger] reconciled: {} accounts, {} postings, {} entries — clean", report.accountsChecked, report.postingsChecked, report.entriesChecked);
+    return boxpp::ChronResult::ok();
+  }
+  const std::uint64_t shown = std::min<std::uint64_t>(report.violations.size(), 20);
+  for (std::uint64_t i = 0; i < shown; ++i)
+  {
+    const auto& v = report.violations[i];
+    spdlog::error("[ledger] {} violated on #{}: {}", v.invariant, v.subject, v.message);
+  }
+  if (report.error)
+  {
+    spdlog::error("[ledger] reconciliation stopped: {}", *report.error);
+  }
+  return boxpp::ChronResult::error(report.error ? "reconciliation stopped: " + *report.error
+                                                : std::to_string(report.violations.size()) + " invariant violation(s)");
 }
 
 std::string jsonObject(std::initializer_list<std::pair<const char*, std::string>> fields)
@@ -223,14 +369,20 @@ std::string jsonObject(std::initializer_list<std::pair<const char*, std::string>
   for (const auto& [name, value] : fields)
   {
     if (out.size() > 1)
+    {
       out += ",";
+    }
     out += "\"" + std::string(name) + "\":\"";
     for (const char ch : value)
     {
       if (ch == '"' || ch == '\\')
+      {
         out += '\\';
-      if (static_cast<unsigned char>(ch) >= 0x20)
+      }
+      if (static_cast<std::uint8_t>(ch) >= 0x20)
+      {
         out += ch;
+      }
     }
     out += "\"";
   }
@@ -239,17 +391,19 @@ std::string jsonObject(std::initializer_list<std::pair<const char*, std::string>
 
 boxpp::RmqResult<EntryPosted> published(const ledger::PostOutcome& out, const std::string& idempotencyKey)
 {
+  const std::string why = ledger_api::toStringStd(out.result) + ": " + out.message;
   switch (out.result)
   {
-    case ledger::PostResult::Posted:
-      return boxpp::RmqResult<EntryPosted>(EntryPostedValidator::create(out.entryId, ledger_api::PostingResult::Posted, idempotencyKey).model);
-    case ledger::PostResult::AlreadyPosted:
-      return boxpp::RmqResult<EntryPosted>(EntryPostedValidator::create(out.entryId, ledger_api::PostingResult::AlreadyPosted, idempotencyKey).model);
-    case ledger::PostResult::Unavailable:
-      return boxpp::RmqResult<EntryPosted>::makeRetry(std::string("Unavailable: ") + out.message);
+    case ledger::PostingResult::Posted:
+      return boxpp::RmqResult<EntryPosted>(EntryPostedValidator::create(out.entryId, ledger::PostingResult::Posted, idempotencyKey).model);
+    case ledger::PostingResult::AlreadyPosted:
+      return boxpp::RmqResult<EntryPosted>(EntryPostedValidator::create(out.entryId, ledger::PostingResult::AlreadyPosted, idempotencyKey).model);
+    case ledger::PostingResult::Unavailable:
+    case ledger::PostingResult::RetryTransaction:
+      return boxpp::RmqResult<EntryPosted>::makeRetry(why);
     default:
-      spdlog::error("[ledger] payment event {} refused: {} {}", idempotencyKey, ledger::toString(out.result), out.message);
-      return boxpp::RmqResult<EntryPosted>::makeError(std::string(ledger::toString(out.result)) + ": " + out.message);
+      spdlog::error("[ledger] payment event {} refused: {}", idempotencyKey, why);
+      return boxpp::RmqResult<EntryPosted>::makeError(why);
   }
 }
 

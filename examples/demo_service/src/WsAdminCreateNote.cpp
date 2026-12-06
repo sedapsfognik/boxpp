@@ -1,4 +1,5 @@
 #include "generated/cpp/service/DemoService/endpoints/WsAdminCreateNote.hpp"
+
 #include "src/storage/NotesStorage.hpp"
 
 using boxpp::WsResult;
@@ -8,9 +9,7 @@ using boxpp::WsResult;
 // twin of POST /notes (admin HTTP server): the same storage call, another transport.
 // Replies with the stored Note.
 
-// clang-format off
 BOXPP_WS(DemoService, CreateNote, body)
-// clang-format on
 {
   auto stored = demo::storage::createNote(*this, *body->note());
   if (!stored.model)

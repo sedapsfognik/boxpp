@@ -5,8 +5,8 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
+  money_config:
+    type: MoneyConfig
   aggregator:
     type: RefId
     description: The casino aggregator (its clearing account)

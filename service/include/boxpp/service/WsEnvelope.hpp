@@ -48,53 +48,38 @@ inline std::variant<WsMessage, WsEnvelopeError> parseWsEnvelope(const std::strin
   const auto json = nlohmann::json::parse(text, nullptr, /*allow_exceptions=*/false);
   if (json.is_discarded() || !json.is_object())
   {
-    return WsEnvelopeError{ std::nullopt, std::nullopt, "a message must be a JSON object {\"type_id\": …, \"data\": {…}}" };
+    return WsEnvelopeError{std::nullopt, std::nullopt, "a message must be a JSON object {\"type_id\": …, \"data\": {…}}"};
   }
 
-  WsEnvelopeError error;
-  const auto id = json.find("id");
-  if (id != json.end())
+  const auto idField = json.find("id");
+  if (idField != json.end() && !idField->is_number_unsigned())
   {
-    if (!id->is_number_unsigned())
-    {
-      error.message = "'id' must be a non-negative integer";
-      return error;
-    }
-    error.id = id->get<uint64_t>();
+    return WsEnvelopeError{std::nullopt, std::nullopt, "'id' must be a non-negative integer"};
   }
+  const std::optional<uint64_t> id = idField != json.end() ? std::optional<uint64_t>(idField->get<uint64_t>()) : std::nullopt;
 
-  const auto typeId = json.find("type_id");
-  if (typeId == json.end())
+  const auto typeIdField = json.find("type_id");
+  if (typeIdField == json.end())
   {
-    error.message = "'type_id' is missing";
-    return error;
+    return WsEnvelopeError{std::nullopt, id, "'type_id' is missing"};
   }
-  if (!typeId->is_number_unsigned() || typeId->get<uint64_t>() == 0 ||
-      typeId->get<uint64_t>() > std::numeric_limits<uint32_t>::max())
+  if (!typeIdField->is_number_unsigned() || typeIdField->get<uint64_t>() == 0 || typeIdField->get<uint64_t>() > std::numeric_limits<uint32_t>::max())
   {
-    error.message = "'type_id' must be a positive integer";
-    return error;
+    return WsEnvelopeError{std::nullopt, id, "'type_id' must be a positive integer"};
   }
-  error.typeId = static_cast<uint32_t>(typeId->get<uint64_t>());
+  const auto typeId = static_cast<uint32_t>(typeIdField->get<uint64_t>());
 
-  WsMessage message;
-  message.typeId = *error.typeId;
-  message.id     = error.id;
-  const auto data = json.find("data");
-  if (data == json.end() || data->is_null())
+  const auto data   = json.find("data");
+  const bool noData = data == json.end() || data->is_null();
+  if (!noData && !data->is_object())
   {
-    message.data = "{}";
+    return WsEnvelopeError{typeId, id, "'data' must be a JSON object"};
   }
-  else if (!data->is_object())
-  {
-    error.message = "'data' must be a JSON object";
-    return error;
-  }
-  else
-  {
-    message.data = data->dump();
-  }
-  return message;
+  return WsMessage{
+    .typeId = typeId,
+    .id     = id,
+    .data   = noData ? std::string("{}") : data->dump(),
+  };
 }
 
 /// The reply to a message: its type_id and id, and the data (JSON text of the reply model).
@@ -110,10 +95,7 @@ inline std::string wsReply(const WsMessage& to, const std::string& dataJson)
 }
 
 /// An error reply; type_id and id are included when they are known.
-inline std::string wsError(std::optional<uint32_t> typeId,
-                           std::optional<uint64_t> id,
-                           int code,
-                           const std::string& message)
+inline std::string wsError(std::optional<uint32_t> typeId, std::optional<uint64_t> id, std::int32_t code, const std::string& message)
 {
   nlohmann::json out = nlohmann::json::object();
   if (typeId)
@@ -124,7 +106,7 @@ inline std::string wsError(std::optional<uint32_t> typeId,
   {
     out["id"] = *id;
   }
-  out["error"] = { { "code", code }, { "message", message } };
+  out["error"] = {{"code", code}, {"message", message}};
   return out.dump();
 }
 

@@ -31,9 +31,7 @@ public:
   };
 
   // Success — response routed via endpoint-header defaults
-  explicit RmqResult(std::shared_ptr<T> model)
-    : model_(std::move(model))
-    , strategy_(Strategy::ReplyTo)
+  explicit RmqResult(std::shared_ptr<T> model) : model_(std::move(model)), strategy_(Strategy::ReplyTo)
   {
   }
 
@@ -49,17 +47,13 @@ public:
   // Error — message will be nacked
   static RmqResult<T> makeError(std::string error)
   {
-    RmqResult<T> r;
-    r.error_ = std::move(error);
-    return r;
+    return RmqResult<T>(std::move(error), false);
   }
 
   // Transient error — message will be nacked and requeued
   static RmqResult<T> makeRetry(std::string error)
   {
-    RmqResult<T> r = makeError(std::move(error));
-    r.requeue_     = true;
-    return r;
+    return RmqResult<T>(std::move(error), true);
   }
 
   bool isError() const
@@ -100,12 +94,17 @@ public:
 private:
   RmqResult() = default;
 
+  // Error — nacked, and requeued when requeue is set
+  RmqResult(std::string error, bool requeue) : error_(std::move(error)), requeue_(requeue)
+  {
+  }
+
   std::shared_ptr<T> model_;
-  Strategy           strategy_ = Strategy::ReplyTo;
-  std::string        exchange_;
-  std::string        routingKey_;
+  Strategy strategy_ = Strategy::ReplyTo;
+  std::string exchange_;
+  std::string routingKey_;
   std::optional<std::string> error_;
-  bool               requeue_ = false;
+  bool requeue_ = false;
 };
 
 /**
@@ -122,15 +121,11 @@ public:
   }
   static RmqResult<void> makeError(std::string error)
   {
-    RmqResult<void> r;
-    r.error_ = std::move(error);
-    return r;
+    return RmqResult<void>(std::move(error), false);
   }
   static RmqResult<void> makeRetry(std::string error)
   {
-    RmqResult<void> r = makeError(std::move(error));
-    r.requeue_        = true;
-    return r;
+    return RmqResult<void>(std::move(error), true);
   }
   bool isError() const
   {
@@ -147,6 +142,9 @@ public:
 
 private:
   RmqResult() = default;
+  RmqResult(std::string error, bool requeue) : error_(std::move(error)), requeue_(requeue)
+  {
+  }
   std::optional<std::string> error_;
   bool requeue_ = false;
 };

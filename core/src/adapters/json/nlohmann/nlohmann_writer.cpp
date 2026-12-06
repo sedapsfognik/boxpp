@@ -37,79 +37,79 @@ std::optional<int64_t> NlohmannJsonWriter::commit()
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setInt8Field(std::string_view fieldName, int8_t value)
+std::optional<std::string> NlohmannJsonWriter::setInt8Field(const std::string_view fieldName, const int8_t value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setInt16Field(std::string_view fieldName, int16_t value)
+std::optional<std::string> NlohmannJsonWriter::setInt16Field(const std::string_view fieldName, const int16_t value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setInt32Field(std::string_view fieldName, int32_t value)
+std::optional<std::string> NlohmannJsonWriter::setInt32Field(const std::string_view fieldName, const int32_t value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setInt64Field(std::string_view fieldName, int64_t value)
+std::optional<std::string> NlohmannJsonWriter::setInt64Field(const std::string_view fieldName, const int64_t value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setUInt8Field(std::string_view fieldName, uint8_t value)
+std::optional<std::string> NlohmannJsonWriter::setUInt8Field(const std::string_view fieldName, const uint8_t value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setUInt16Field(std::string_view fieldName, uint16_t value)
+std::optional<std::string> NlohmannJsonWriter::setUInt16Field(const std::string_view fieldName, const uint16_t value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setUInt32Field(std::string_view fieldName, uint32_t value)
+std::optional<std::string> NlohmannJsonWriter::setUInt32Field(const std::string_view fieldName, const uint32_t value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setUInt64Field(std::string_view fieldName, uint64_t value)
+std::optional<std::string> NlohmannJsonWriter::setUInt64Field(const std::string_view fieldName, const uint64_t value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setStringField(std::string_view fieldName, const std::string& value)
+std::optional<std::string> NlohmannJsonWriter::setStringField(const std::string_view fieldName, const std::string& value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setBoolField(std::string_view fieldName, bool value)
+std::optional<std::string> NlohmannJsonWriter::setBoolField(const std::string_view fieldName, const bool value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setF32Field(std::string_view fieldName, float value)
+std::optional<std::string> NlohmannJsonWriter::setF32Field(const std::string_view fieldName, const float value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setF64Field(std::string_view fieldName, double value)
+std::optional<std::string> NlohmannJsonWriter::setF64Field(const std::string_view fieldName, const double value)
 {
   json_[fieldName] = value;
   return std::nullopt;
 }
 
-std::optional<std::string> NlohmannJsonWriter::setRawJsonField(std::string_view fieldName, const std::string& jsonStr)
+std::optional<std::string> NlohmannJsonWriter::setRawJsonField(const std::string_view fieldName, const std::string& jsonStr)
 {
   try
   {
@@ -118,7 +118,7 @@ std::optional<std::string> NlohmannJsonWriter::setRawJsonField(std::string_view 
   }
   catch (const nlohmann::json::parse_error& e)
   {
-    return std::string{ "setRawJsonField parse error for '" } + std::string{ fieldName } + "': " + e.what();
+    return std::string{"setRawJsonField parse error for '"} + std::string{fieldName} + "': " + e.what();
   }
 }
 

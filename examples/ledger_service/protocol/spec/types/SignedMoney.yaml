@@ -1,7 +1,0 @@
-name: SignedMoney
-type: i64
-description: >
-  A result in minor units that can go either way (a poker hand's per-player
-  net): negative lost, positive won.
-minimum: -1000000000000000
-maximum: 1000000000000000

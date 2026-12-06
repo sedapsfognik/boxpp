@@ -1,9 +1,8 @@
-#include <boxpp/service/BaseService.hpp>
-
 #include <chrono>
 #include <optional>
 #include <thread>
 
+#include <boxpp/service/BaseService.hpp>
 #include <spdlog/spdlog.h>
 
 namespace boxpp
@@ -30,9 +29,7 @@ std::vector<std::string> configuredNames(const std::optional<std::vector<Setting
 // Settings object (aliasing constructor): no copies, and it lives as long as
 // the service does.
 template<typename SettingsT, typename Registry>
-void addEntries(Registry& registry,
-                const Settings::CPtr& owner,
-                const std::optional<std::vector<SettingsT>>& entries)
+void addEntries(Registry& registry, const Settings::CPtr& owner, const std::optional<std::vector<SettingsT>>& entries)
 {
   if (entries)
   {
@@ -52,9 +49,7 @@ BaseService::~BaseService() = default;
 bool BaseService::collectResources()
 {
   std::vector<std::string> errors;
-  auto check = [&errors](const std::string& kind,
-                         const std::vector<std::string>& declared,
-                         const std::vector<std::string>& configured)
+  const auto check = [&errors](const std::string& kind, const std::vector<std::string>& declared, const std::vector<std::string>& configured)
   {
     for (auto& e : checkResourceNames(kind, declared, configured))
     {
@@ -98,11 +93,7 @@ void BaseService::logSettings() const
 
   for (const auto& e : http_)
   {
-    spdlog::info("  http      '{}': port={} threads={} jwt_ttl={}s",
-                 e.name,
-                 e.settings->service_port(),
-                 e.settings->threads_count(),
-                 e.settings->jwt_ttl());
+    spdlog::info("  http      '{}': port={} threads={} jwt_ttl={}s", e.name, e.settings->service_port(), e.settings->threads_count(), e.settings->jwt_ttl());
   }
   for (const auto& e : mysql_)
   {
@@ -126,12 +117,7 @@ void BaseService::logSettings() const
   }
   for (const auto& e : redis_)
   {
-    spdlog::info("  redis     '{}': {}:{} db={} pool={}",
-                 e.name,
-                 e.settings->host(),
-                 e.settings->port(),
-                 e.settings->db(),
-                 e.settings->pool_size());
+    spdlog::info("  redis     '{}': {}:{} db={} pool={}", e.name, e.settings->host(), e.settings->port(), e.settings->db(), e.settings->pool_size());
   }
   for (const auto& e : rabbitmq_)
   {
@@ -139,11 +125,7 @@ void BaseService::logSettings() const
   }
   for (const auto& e : websocket_)
   {
-    spdlog::info("  websocket '{}': {}:{} threads={}",
-                 e.name,
-                 e.settings->host(),
-                 e.settings->port(),
-                 e.settings->threads_count());
+    spdlog::info("  websocket '{}': {}:{} threads={}", e.name, e.settings->host(), e.settings->port(), e.settings->threads_count());
   }
   for (const auto& e : tgbot_)
   {
@@ -278,8 +260,7 @@ bool BaseService::start()
     setupHttpRoutes();
     for (auto& e : http_)
     {
-      e.resource->init(Pistache::Address(Pistache::Ipv4::any(), Pistache::Port(e.settings->service_port())),
-                       e.settings->threads_count());
+      e.resource->init(Pistache::Address(Pistache::Ipv4::any(), Pistache::Port(e.settings->service_port())), e.settings->threads_count());
       e.resource->start();
       spdlog::info("[http] '{}' listening on port {}", e.name, e.settings->service_port());
     }

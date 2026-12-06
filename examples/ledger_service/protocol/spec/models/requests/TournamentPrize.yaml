@@ -5,12 +5,10 @@ description: >
 properties:
   player:
     type: PlayerId
-  currency:
-    type: Currency
   tournament:
     type: RefId
   place:
     type: RefId
     description: Which prize (a place, a knockout id)
-  amount:
-    type: Money
+  funds:
+    type: Funds

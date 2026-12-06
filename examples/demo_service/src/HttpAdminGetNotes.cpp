@@ -1,4 +1,5 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminGetNotes.hpp"
+
 #include "src/storage/NotesStorage.hpp"
 
 using boxpp::HttpResult;
@@ -8,9 +9,7 @@ using boxpp::HttpResult;
 // every stored note as a NoteList — the storage reads the whole result set
 // into the list model in one step.
 
-// clang-format off
 BOXPP_HTTP(DemoService)
-// clang-format on
 {
   return HttpResult<NoteList>(demo::storage::listNotes(*this));
 }

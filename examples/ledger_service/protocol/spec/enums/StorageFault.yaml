@@ -1,0 +1,13 @@
+name: StorageFault
+type: integer_enum
+description: >
+  Why the ledger's storage failed a call. Retryable - a deadlock, serialization failure or lock
+  timeout: the transaction is dead and is retried as a whole; Duplicate - a unique key (an
+  idempotency key, a reversal) was inserted concurrently; ConcurrencyViolation - an account changed
+  under its lock, so something wrote around the engine; Failed - anything else (the database is down,
+  a row the engine expects is missing, a value the enums don't know).
+values:
+  - Failed: 1
+  - Retryable: 2
+  - Duplicate: 3
+  - ConcurrencyViolation: 4

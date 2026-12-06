@@ -1,15 +1,13 @@
-#include <boxpp/service/RedisClient.hpp>
-
 #include <chrono>
 #include <stdexcept>
 
+#include <boxpp/service/RedisClient.hpp>
 #include <spdlog/spdlog.h>
 
 namespace boxpp
 {
 
-RedisClient::RedisClient(RedisSettings::CPtr settings)
-  : settings_(std::move(settings))
+RedisClient::RedisClient(RedisSettings::CPtr settings) : settings_(std::move(settings))
 {
 }
 
@@ -39,11 +37,7 @@ bool RedisClient::connect()
     auto redis = std::make_unique<sw::redis::Redis>(connection, pool);
     redis->ping(); // the pool connects lazily: make sure the server is there now
     redis_ = std::move(redis);
-    spdlog::info("Redis connection pool established: {}:{} (db: {}, pool size: {})",
-                 connection.host,
-                 connection.port,
-                 connection.db,
-                 pool.size);
+    spdlog::info("Redis connection pool established: {}:{} (db: {}, pool size: {})", connection.host, connection.port, connection.db, pool.size);
     return true;
   }
   catch (const sw::redis::Error& e)

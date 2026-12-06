@@ -2,7 +2,6 @@
 // message: the value of its family's field in the body, as JSON text.
 
 #include <boxpp/service/RmqDispatch.hpp>
-
 #include <gtest/gtest.h>
 
 using boxpp::rmqDiscriminator;
@@ -32,7 +31,7 @@ TEST(RmqDispatchTest, NoValue)
   EXPECT_NE(rmqDiscriminator("not json", "type_id").error.find("not a JSON object"), std::string::npos);
   EXPECT_NE(rmqDiscriminator("[1]", "type_id").error.find("not a JSON object"), std::string::npos);
   EXPECT_NE(rmqDiscriminator(R"({"text": "x"})", "type_id").error.find("'type_id' is missing"), std::string::npos);
-  for (const char* body : { R"({"type_id": 1.5})", R"({"type_id": null})", R"({"type_id": {}})", R"({"type_id": true})" })
+  for (const char* body : {R"({"type_id": 1.5})", R"({"type_id": null})", R"({"type_id": {}})", R"({"type_id": true})"})
   {
     const auto d = rmqDiscriminator(body, "type_id");
     EXPECT_FALSE(d.value.has_value()) << body;

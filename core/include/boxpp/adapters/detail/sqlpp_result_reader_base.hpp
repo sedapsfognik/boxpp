@@ -106,13 +106,13 @@ public:
     return std::nullopt;
   }
 
-  std::optional<std::string> getArrayFieldSize(std::string_view /*fieldName*/, size_t& size) const noexcept override
+  std::optional<std::string> getArrayFieldSize(std::string_view /*fieldName*/, std::uint64_t& size) const noexcept override
   {
     size = rows_.size();
     return std::nullopt;
   }
 
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view /*fieldName*/, size_t index) const noexcept override
+  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t index) const noexcept override
   {
     if (index < rows_.size())
     {
@@ -136,7 +136,7 @@ public:
     return getStringField(fieldName, value);
   }
 
-  size_t size() const noexcept
+  std::uint64_t size() const noexcept
   {
     return rows_.size();
   }

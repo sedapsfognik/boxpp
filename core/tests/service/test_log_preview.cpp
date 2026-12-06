@@ -1,10 +1,9 @@
 // boxpp/service/LogPreview.hpp — how message bodies appear in log lines.
 
-#include <boxpp/service/LogPreview.hpp>
-
-#include <gtest/gtest.h>
-
 #include <string>
+
+#include <boxpp/service/LogPreview.hpp>
+#include <gtest/gtest.h>
 
 TEST(LogPreviewTest, AsciiAndWhitespaceStayAsTheyAre)
 {
@@ -14,8 +13,8 @@ TEST(LogPreviewTest, AsciiAndWhitespaceStayAsTheyAre)
 TEST(LogPreviewTest, Utf8TextStaysReadable)
 {
   EXPECT_EQ(boxpp_body_preview("шоти"), "шоти");           // Cyrillic, 2-byte
-  EXPECT_EQ(boxpp_body_preview("日本語 ok"), "日本語 ok");  // 3-byte
-  EXPECT_EQ(boxpp_body_preview("ping 🏓"), "ping 🏓");      // 4-byte
+  EXPECT_EQ(boxpp_body_preview("日本語 ok"), "日本語 ok"); // 3-byte
+  EXPECT_EQ(boxpp_body_preview("ping 🏓"), "ping 🏓");     // 4-byte
   EXPECT_EQ(boxpp_body_preview("café"), "café");
 }
 
@@ -28,11 +27,11 @@ TEST(LogPreviewTest, ControlBytesAreEscaped)
 
 TEST(LogPreviewTest, InvalidUtf8IsEscaped)
 {
-  EXPECT_EQ(boxpp_body_preview("\xff\xfe"), "\\xff\\xfe");       // never valid
-  EXPECT_EQ(boxpp_body_preview("\xC0\xAF"), "\\xc0\\xaf");       // overlong '/'
+  EXPECT_EQ(boxpp_body_preview("\xff\xfe"), "\\xff\\xfe");          // never valid
+  EXPECT_EQ(boxpp_body_preview("\xC0\xAF"), "\\xc0\\xaf");          // overlong '/'
   EXPECT_EQ(boxpp_body_preview("\xED\xA0\x80"), "\\xed\\xa0\\x80"); // UTF-16 surrogate
-  EXPECT_EQ(boxpp_body_preview("\xD1"), "\\xd1");                 // truncated sequence
-  EXPECT_EQ(boxpp_body_preview("\x80ok"), "\\x80ok");             // stray continuation byte
+  EXPECT_EQ(boxpp_body_preview("\xD1"), "\\xd1");                   // truncated sequence
+  EXPECT_EQ(boxpp_body_preview("\x80ok"), "\\x80ok");               // stray continuation byte
 }
 
 TEST(LogPreviewTest, CapCutsByBytesAndEscapesAHalfCharacter)

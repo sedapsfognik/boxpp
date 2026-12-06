@@ -3,19 +3,20 @@
 #include "ledger/core/catalog.h"
 #include "ledger/core/types.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
 namespace ledger
 {
 
-inline constexpr std::size_t kMaxIdempotencyKey = 128;
-inline constexpr std::size_t kMaxAccountRef     = 64;
-inline constexpr std::size_t kMaxLinkRef        = 128;
-inline constexpr std::size_t kMaxGroupRef       = 32;
-inline constexpr std::size_t kMaxService        = 32;
-inline constexpr std::size_t kMaxActor          = 64;
-inline constexpr std::size_t kMaxComment        = 1024;
+inline constexpr std::uint64_t kMaxIdempotencyKey = 128;
+inline constexpr std::uint64_t kMaxAccountRef     = 64;
+inline constexpr std::uint64_t kMaxLinkRef        = 128;
+inline constexpr std::uint64_t kMaxGroupRef       = 32;
+inline constexpr std::uint64_t kMaxService        = 32;
+inline constexpr std::uint64_t kMaxActor          = 64;
+inline constexpr std::uint64_t kMaxComment        = 1024;
 
 // Static checks of a spec against the catalog, before any I/O. Returns an error or nullopt.
 // `reversal` skips the flow check (a reversal mirrors an entry that was already validated).

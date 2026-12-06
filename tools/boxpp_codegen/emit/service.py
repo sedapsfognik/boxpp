@@ -700,7 +700,7 @@ def generate_protobuf_bindings(spec: Dict, operations: List[Dict[str, str]]) -> 
         lines.append("")
         lines.append(f"template <>\nstruct ModelWriterBinding<{model_type}, ProtobufMessageWriter> {{")
         lines.append(f"  static std::string write(const {model_type}& model) {{")
-        lines.append(f"    auto writeResult = {validator_type}::write<std::string>(model, \"application/x-protobuf\");")
+        lines.append(f"    const auto writeResult = {validator_type}::write<std::string>(model, \"application/x-protobuf\");")
         lines.append(f"    (void)writeResult;  // Model is guaranteed valid by construction")
         lines.append(f"    return *writeResult.data;")
         lines.append(f"  }}")

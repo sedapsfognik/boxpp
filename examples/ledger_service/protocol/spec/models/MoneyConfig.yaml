@@ -1,0 +1,10 @@
+name: MoneyConfig
+type: object
+description: >
+  A kind of money without an amount: its money type and its currency, always both (a cashout of a
+  whole table, a rollback, a flush name the money they move but not how much).
+properties:
+  money_type:
+    type: MoneyType
+  currency:
+    type: Currency

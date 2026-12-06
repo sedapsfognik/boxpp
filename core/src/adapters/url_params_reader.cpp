@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <sstream>
@@ -30,7 +31,7 @@ struct UrlParamsReaderRegistrar
 static UrlParamsReaderRegistrar urlParamsReaderRegistrar;
 
 template<typename T>
-std::optional<std::string> narrowSigned(int64_t raw, std::optional<T>& out)
+std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out)
 {
   if (raw < static_cast<int64_t>(std::numeric_limits<T>::min()) || raw > static_cast<int64_t>(std::numeric_limits<T>::max()))
   {
@@ -41,7 +42,7 @@ std::optional<std::string> narrowSigned(int64_t raw, std::optional<T>& out)
 }
 
 template<typename T>
-std::optional<std::string> narrowUnsigned(uint64_t raw, std::optional<T>& out)
+std::optional<std::string> narrowUnsigned(const uint64_t raw, std::optional<T>& out)
 {
   if (raw > static_cast<uint64_t>(std::numeric_limits<T>::max()))
   {
@@ -67,7 +68,9 @@ UrlParamsReader::UrlParamsReader(const std::map<std::string, std::string>& param
 }
 
 UrlParamsReader::UrlParamsReader(const std::string& pathPattern, const std::string& actualPath, const std::string& queryString)
-  : raw_(queryString), pathPattern_(pathPattern), actualPath_(actualPath)
+  : raw_(queryString)
+  , pathPattern_(pathPattern)
+  , actualPath_(actualPath)
 {
 }
 
@@ -78,14 +81,14 @@ std::string UrlParamsReader::urlDecode(const std::string& str) const noexcept
     std::string result;
     result.reserve(str.size());
 
-    for (size_t i = 0; i < str.size(); ++i)
+    for (std::uint64_t i = 0; i < str.size(); ++i)
     {
       if (str[i] == '%' && i + 2 < str.size())
       {
         // URL encoded character
-        int value       = 0;
-        std::string hex = str.substr(i + 1, 2);
-        auto [ptr, ec]  = std::from_chars(hex.data(), hex.data() + hex.size(), value, 16);
+        std::int32_t value    = 0;
+        const std::string hex = str.substr(i + 1, 2);
+        const auto [ptr, ec]  = std::from_chars(hex.data(), hex.data() + hex.size(), value, 16);
         if (ec == std::errc())
         {
           result += static_cast<char>(value);
@@ -122,32 +125,23 @@ void UrlParamsReader::parseQueryString() const noexcept
     // First parse path parameters if we have a pattern
     parsePathParams();
 
-    std::string query = raw_;
-
     // Remove leading '?' if present
-    if (!query.empty() && query[0] == '?')
-    {
-      query = query.substr(1);
-    }
+    const std::string query = (!raw_.empty() && raw_[0] == '?') ? raw_.substr(1) : raw_;
 
     // Split by '&'
-    size_t pos = 0;
+    std::uint64_t pos = 0;
     while (pos < query.size())
     {
-      size_t ampPos = query.find('&', pos);
-      if (ampPos == std::string::npos)
-      {
-        ampPos = query.size();
-      }
+      const std::uint64_t ampPos = std::min(query.find('&', pos), query.size()); // npos -> end
 
-      std::string pair = query.substr(pos, ampPos - pos);
-      size_t eqPos     = pair.find('=');
+      const std::string pair    = query.substr(pos, ampPos - pos);
+      const std::uint64_t eqPos = pair.find('=');
 
       if (eqPos != std::string::npos)
       {
-        std::string key   = urlDecode(pair.substr(0, eqPos));
-        std::string value = urlDecode(pair.substr(eqPos + 1));
-        params_[key]      = value;
+        const std::string key   = urlDecode(pair.substr(0, eqPos));
+        const std::string value = urlDecode(pair.substr(eqPos + 1));
+        params_[key]            = value;
       }
       else if (!pair.empty())
       {
@@ -177,10 +171,10 @@ void UrlParamsReader::parsePathParams() const noexcept
   try
   {
     // Split pattern and actual path by '/'
-    auto split = [](const std::string& s)
+    const auto split = [](const std::string& s)
     {
       std::vector<std::string> parts;
-      size_t start = 0;
+      std::uint64_t start = 0;
       while (start < s.size())
       {
         if (s[start] == '/')
@@ -188,21 +182,19 @@ void UrlParamsReader::parsePathParams() const noexcept
           ++start;
           continue;
         }
-        size_t end = s.find('/', start);
-        if (end == std::string::npos)
-          end = s.size();
+        const std::uint64_t end = std::min(s.find('/', start), s.size()); // npos -> end
         parts.push_back(s.substr(start, end - start));
         start = end + 1;
       }
       return parts;
     };
 
-    auto patternParts = split(pathPattern_);
-    auto actualParts  = split(actualPath_);
+    const auto patternParts = split(pathPattern_);
+    const auto actualParts  = split(actualPath_);
 
     // Match pattern parts to actual parts
-    size_t minSize = std::min(patternParts.size(), actualParts.size());
-    for (size_t i = 0; i < minSize; ++i)
+    const std::uint64_t minSize = std::min(patternParts.size(), actualParts.size());
+    for (std::uint64_t i = 0; i < minSize; ++i)
     {
       const auto& pattern = patternParts[i];
       const auto& actual  = actualParts[i];
@@ -210,8 +202,8 @@ void UrlParamsReader::parsePathParams() const noexcept
       // Check if this is a path parameter {paramName}
       if (pattern.size() >= 3 && pattern.front() == '{' && pattern.back() == '}')
       {
-        std::string paramName = pattern.substr(1, pattern.size() - 2);
-        params_[paramName]    = urlDecode(actual);
+        const std::string paramName = pattern.substr(1, pattern.size() - 2);
+        params_[paramName]          = urlDecode(actual);
       }
     }
   }
@@ -221,7 +213,7 @@ void UrlParamsReader::parsePathParams() const noexcept
   }
 }
 
-std::optional<std::string> UrlParamsReader::hasField(std::string_view fieldName) const noexcept
+std::optional<std::string> UrlParamsReader::hasField(const std::string_view fieldName) const noexcept
 {
   if (!parsed_)
   {
@@ -246,14 +238,14 @@ std::optional<std::string> UrlParamsReader::hasField(std::string_view fieldName)
   }
 }
 
-std::optional<std::string> UrlParamsReader::isNullField(std::string_view fieldName) const noexcept
+std::optional<std::string> UrlParamsReader::isNullField(const std::string_view fieldName) const noexcept
 {
   // URL parameters cannot represent explicit null values.
   (void)fieldName;
   return "URL parameters do not support explicit null values";
 }
 
-std::optional<std::string> UrlParamsReader::getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -268,7 +260,7 @@ std::optional<std::string> UrlParamsReader::getInt8Field(std::string_view fieldN
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> UrlParamsReader::getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -283,7 +275,7 @@ std::optional<std::string> UrlParamsReader::getInt16Field(std::string_view field
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> UrlParamsReader::getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
   if (auto err = getInt64Field(fieldName, raw))
@@ -298,7 +290,7 @@ std::optional<std::string> UrlParamsReader::getInt32Field(std::string_view field
   return narrowSigned(*raw, value);
 }
 
-std::optional<std::string> UrlParamsReader::getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
   if (!parsed_)
   {
@@ -311,7 +303,7 @@ std::optional<std::string> UrlParamsReader::getInt64Field(std::string_view field
   }
   try
   {
-    auto it = params_.find(std::string(fieldName));
+    const auto it = params_.find(std::string(fieldName));
     if (it == params_.end())
     {
       // Field missing: set nullopt, return no error
@@ -327,7 +319,7 @@ std::optional<std::string> UrlParamsReader::getInt64Field(std::string_view field
 
     // Try to parse as integer
     int64_t tmp;
-    auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), tmp);
+    const auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), tmp);
     if (ec != std::errc())
     {
       return "Field '" + std::string(fieldName) + "' is not a valid integer";
@@ -345,7 +337,7 @@ std::optional<std::string> UrlParamsReader::getInt64Field(std::string_view field
   }
 }
 
-std::optional<std::string> UrlParamsReader::getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -360,7 +352,7 @@ std::optional<std::string> UrlParamsReader::getUInt8Field(std::string_view field
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> UrlParamsReader::getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -375,7 +367,7 @@ std::optional<std::string> UrlParamsReader::getUInt16Field(std::string_view fiel
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> UrlParamsReader::getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
   if (auto err = getUInt64Field(fieldName, raw))
@@ -390,7 +382,7 @@ std::optional<std::string> UrlParamsReader::getUInt32Field(std::string_view fiel
   return narrowUnsigned(*raw, value);
 }
 
-std::optional<std::string> UrlParamsReader::getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
   if (!parsed_)
   {
@@ -403,7 +395,7 @@ std::optional<std::string> UrlParamsReader::getUInt64Field(std::string_view fiel
   }
   try
   {
-    auto it = params_.find(std::string(fieldName));
+    const auto it = params_.find(std::string(fieldName));
     if (it == params_.end())
     {
       // Field missing: set nullopt, return no error
@@ -419,7 +411,7 @@ std::optional<std::string> UrlParamsReader::getUInt64Field(std::string_view fiel
 
     // Try to parse as unsigned integer
     uint64_t tmp;
-    auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), tmp);
+    const auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), tmp);
     if (ec != std::errc())
     {
       return "Field '" + std::string(fieldName) + "' is not a valid unsigned integer";
@@ -437,13 +429,13 @@ std::optional<std::string> UrlParamsReader::getUInt64Field(std::string_view fiel
   }
 }
 
-std::optional<std::string> UrlParamsReader::isStringField(std::string_view fieldName) const noexcept
+std::optional<std::string> UrlParamsReader::isStringField(const std::string_view fieldName) const noexcept
 {
   // All URL params are strings
   return hasField(fieldName);
 }
 
-std::optional<std::string> UrlParamsReader::getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   if (!parsed_)
   {
@@ -456,7 +448,7 @@ std::optional<std::string> UrlParamsReader::getStringField(std::string_view fiel
   }
   try
   {
-    auto it = params_.find(std::string(fieldName));
+    const auto it = params_.find(std::string(fieldName));
     if (it == params_.end())
     {
       // Field missing: set nullopt, return no error
@@ -472,7 +464,7 @@ std::optional<std::string> UrlParamsReader::getStringField(std::string_view fiel
   }
 }
 
-std::optional<std::string> UrlParamsReader::isBoolField(std::string_view fieldName) const noexcept
+std::optional<std::string> UrlParamsReader::isBoolField(const std::string_view fieldName) const noexcept
 {
   if (!parsed_)
   {
@@ -485,7 +477,7 @@ std::optional<std::string> UrlParamsReader::isBoolField(std::string_view fieldNa
   }
   try
   {
-    auto it = params_.find(std::string(fieldName));
+    const auto it = params_.find(std::string(fieldName));
     if (it == params_.end())
     {
       return "Field '" + std::string(fieldName) + "' not found";
@@ -503,7 +495,7 @@ std::optional<std::string> UrlParamsReader::isBoolField(std::string_view fieldNa
   }
 }
 
-std::optional<std::string> UrlParamsReader::getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
   if (!parsed_)
   {
@@ -516,7 +508,7 @@ std::optional<std::string> UrlParamsReader::getBoolField(std::string_view fieldN
   }
   try
   {
-    auto it = params_.find(std::string(fieldName));
+    const auto it = params_.find(std::string(fieldName));
     if (it == params_.end())
     {
       // Field missing: set nullopt, return no error
@@ -542,7 +534,7 @@ std::optional<std::string> UrlParamsReader::getBoolField(std::string_view fieldN
   }
 }
 
-std::optional<std::string> UrlParamsReader::getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
   if (!parsed_)
   {
@@ -555,7 +547,7 @@ std::optional<std::string> UrlParamsReader::getF64Field(std::string_view fieldNa
   }
   try
   {
-    auto it = params_.find(std::string(fieldName));
+    const auto it = params_.find(std::string(fieldName));
     if (it == params_.end())
     {
       // Field missing: set nullopt, return no error
@@ -570,8 +562,8 @@ std::optional<std::string> UrlParamsReader::getF64Field(std::string_view fieldNa
     }
 
     // Try to parse as double
-    size_t pos = 0;
-    double tmp = std::stod(str, &pos);
+    std::size_t pos  = 0; // std::stod writes a std::size_t
+    const double tmp = std::stod(str, &pos);
     if (pos != str.size())
     {
       return "Field '" + std::string(fieldName) + "' has invalid characters after number";
@@ -585,7 +577,7 @@ std::optional<std::string> UrlParamsReader::getF64Field(std::string_view fieldNa
   }
 }
 
-std::optional<std::string> UrlParamsReader::getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
   std::optional<double> tmp;
   if (auto err = getF64Field(fieldName, tmp))
@@ -605,35 +597,36 @@ std::optional<std::string> UrlParamsReader::getF32Field(std::string_view fieldNa
   return std::nullopt;
 }
 
-std::optional<std::string> UrlParamsReader::isArrayField(std::string_view fieldName) const noexcept
+std::optional<std::string> UrlParamsReader::isArrayField(const std::string_view fieldName) const noexcept
 {
   // URL params don't support arrays in the traditional sense
   // Could support ?arr[]=1&arr[]=2 syntax in the future
   return "Field '" + std::string(fieldName) + "' - URL params don't support arrays";
 }
 
-std::optional<std::string> UrlParamsReader::getArrayFieldSize(std::string_view fieldName, [[maybe_unused]] size_t& size) const noexcept
+std::optional<std::string> UrlParamsReader::getArrayFieldSize(const std::string_view fieldName, [[maybe_unused]] std::uint64_t& size) const noexcept
 {
   return "Field '" + std::string(fieldName) + "' - URL params don't support arrays";
 }
 
-std::unique_ptr<IDataReader> UrlParamsReader::getArrayFieldElement([[maybe_unused]] std::string_view fieldName, [[maybe_unused]] size_t index) const noexcept
+std::unique_ptr<IDataReader> UrlParamsReader::getArrayFieldElement([[maybe_unused]] const std::string_view fieldName,
+                                                                   [[maybe_unused]] const std::uint64_t index) const noexcept
 {
   return nullptr;
 }
 
-std::optional<std::string> UrlParamsReader::isNestedObjectField(std::string_view fieldName) const noexcept
+std::optional<std::string> UrlParamsReader::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
   // URL params don't support nested objects
   return "Field '" + std::string(fieldName) + "' - URL params don't support nested objects";
 }
 
-std::unique_ptr<IDataReader> UrlParamsReader::getNestedObjectField([[maybe_unused]] std::string_view fieldName) const noexcept
+std::unique_ptr<IDataReader> UrlParamsReader::getNestedObjectField([[maybe_unused]] const std::string_view fieldName) const noexcept
 {
   return nullptr;
 }
 
-std::optional<std::string> UrlParamsReader::getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept
+std::optional<std::string> UrlParamsReader::getRawJsonField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
   return getStringField(fieldName, value);
 }

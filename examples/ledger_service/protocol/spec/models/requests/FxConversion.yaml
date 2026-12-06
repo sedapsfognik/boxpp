@@ -5,14 +5,10 @@ description: >
 properties:
   player:
     type: PlayerId
-  from_currency:
-    type: Currency
-  from_amount:
-    type: Money
-  to_currency:
-    type: Currency
-  to_amount:
-    type: Money
+  from:
+    type: Funds
+  to:
+    type: Funds
   rate:
     type: string
     minLength: 1

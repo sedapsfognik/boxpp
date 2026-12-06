@@ -556,8 +556,11 @@ function(boxpp_generate_protocol)
         add_custom_command(
             OUTPUT ${PROTO_SRC} ${PROTO_HDR}
             COMMAND ${CMAKE_COMMAND} -E make_directory ${PROTO_DIR}
+            # The file's own folder first (its name stays <Model>.proto), then the models root,
+            # where requests/ find the shared models they import (Funds.proto).
             COMMAND ${CONAN_PROTOBUF_BIN_DIR}/protoc
                     --proto_path=${PROTO_DIR}
+                    --proto_path=${MODELS_GENERATED_DIR}
                     --cpp_out=${PROTO_DIR}
                     ${PROTO_FILE}
             DEPENDS ${PROTO_FILE} service_protocol_generate_protos

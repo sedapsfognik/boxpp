@@ -3,8 +3,10 @@
 namespace boxpp
 {
 
-FieldValidatorBase::FieldValidatorBase(const std::string& fieldName, bool isOptional, bool isNullable)
-  : fieldName_(fieldName), isOptional_(isOptional), isNullable_(isNullable)
+FieldValidatorBase::FieldValidatorBase(const std::string& fieldName, const bool isOptional, const bool isNullable)
+  : fieldName_(fieldName)
+  , isOptional_(isOptional)
+  , isNullable_(isNullable)
 {
 }
 

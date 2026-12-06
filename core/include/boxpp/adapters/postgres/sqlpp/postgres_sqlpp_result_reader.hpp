@@ -27,7 +27,7 @@ public:
   PostgresSqlppResultReader& operator=(const PostgresSqlppResultReader&)     = default;
   PostgresSqlppResultReader(PostgresSqlppResultReader&&) noexcept            = default;
   PostgresSqlppResultReader& operator=(PostgresSqlppResultReader&&) noexcept = default;
-  ~PostgresSqlppResultReader() noexcept override                          = default;
+  ~PostgresSqlppResultReader() noexcept override                             = default;
 
   std::string_view getMimeType() const override
   {

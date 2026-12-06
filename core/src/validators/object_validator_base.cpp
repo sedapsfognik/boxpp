@@ -22,7 +22,7 @@ std::optional<std::string> ObjectValidatorBase::validate(const IDataReader& adap
 
     const auto& fieldName = validator->getFieldName();
 
-    if (auto error = validator->validate(adapter))
+    if (const auto error = validator->validate(adapter))
     {
       if (!errors.empty())
       {
