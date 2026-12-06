@@ -156,6 +156,45 @@ class TestErrors(unittest.TestCase):
         self.assertEqual(reg.get("Big").maximum, 18446744073709551615)
 
 
+class TestExcept(unittest.TestCase):
+    """`except: [..]` — integer values the range allows but the type doesn't."""
+
+    def test_except_is_kept_and_inherited(self):
+        reg = _load({"Cents.yaml": "name: Cents\ntype: i64\nminimum: -100\nmaximum: 100\n",
+                     "NonZeroCents.yaml": "name: NonZeroCents\ntype: Cents\nexcept: [0]\n",
+                     "Odd.yaml": "name: Odd\ntype: NonZeroCents\nexcept: [2, 4]\n"})
+        self.assertEqual(reg.get("Cents").excluded, [])
+        self.assertEqual(reg.get("NonZeroCents").excluded, [0])
+        self.assertEqual(reg.get("Odd").excluded, [0, 2, 4], "a derived type keeps its parent's and adds its own")
+
+    def test_a_narrower_range_drops_what_it_already_rules_out(self):
+        reg = _load({"NonZero.yaml": "name: NonZero\ntype: i32\nexcept: [0]\n",
+                     "Positive.yaml": "name: Positive\ntype: NonZero\nminimum: 1\n"})
+        self.assertEqual(reg.get("Positive").excluded, [])
+
+    def test_a_field_adds_to_its_type(self):
+        reg = _load({"NonZero.yaml": "name: NonZero\ntype: i32\nexcept: [0]\n"})
+        merged = resolve_field_constraints(reg, "NonZero", {"except": [7]}, "field")
+        self.assertEqual(merged.excluded, [0, 7])
+        self.assertEqual(reg.get("NonZero").excluded, [0], "the type itself is unchanged")
+
+    def test_outside_the_range_is_an_error(self):
+        with self.assertRaisesRegex(TypeSpecError, "except 0 is outside the range \\[1, …\\], so it can never occur"):
+            _load({"A.yaml": "name: A\ntype: u32\nminimum: 1\nexcept: [0]\n"})
+
+    def test_only_integer_types(self):
+        with self.assertRaisesRegex(TypeSpecError, "'except' needs an integer type"):
+            _load({"A.yaml": "name: A\ntype: f64\nexcept: [0]\n"})
+        with self.assertRaisesRegex(TypeSpecError, "'except' needs an integer type"):
+            _load({"A.yaml": "name: A\ntype: string\nexcept: [0]\n"})
+
+    def test_must_be_a_list_of_integers(self):
+        with self.assertRaisesRegex(TypeSpecError, "non-empty list of integers"):
+            _load({"A.yaml": "name: A\ntype: i32\nexcept: 0\n"})
+        with self.assertRaisesRegex(TypeSpecError, "values must be integers"):
+            _load({"A.yaml": "name: A\ntype: i32\nexcept: [zero]\n"})
+
+
 class TestCombinePatterns(unittest.TestCase):
     def test_one_pattern_is_kept(self):
         self.assertEqual(combine_patterns(["a+"]), "a+")

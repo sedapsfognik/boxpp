@@ -131,6 +131,13 @@ class TestNarrowing(unittest.TestCase):
         flat = _flatten_child("id:\n  type: PetId\n", types={"PetId.yaml": "name: PetId\ntype: u64\nminimum: 1\n"})
         self.assertEqual(flat.data["properties"]["id"]["type"], "PetId")
 
+    def test_except_values_add_up(self):
+        flat = _flatten_child("id:\n  except: [7]\n")
+        self.assertEqual(flat.data["properties"]["id"]["except"], [7])
+        flat = _flatten_child("id:\n  type: PetId\n  except: [7]\n",
+                              types={"PetId.yaml": "name: PetId\ntype: u64\nminimum: 1\nexcept: [13]\n"})
+        self.assertEqual(flat.data["properties"]["id"]["except"], [7], "the type's own except stays on the type")
+
     def test_enum_subset(self):
         flat = _flatten_child("kind:\n  enum: [cat, dog]\n")
         self.assertEqual(flat.data["properties"]["kind"]["enum"], ["cat", "dog"])

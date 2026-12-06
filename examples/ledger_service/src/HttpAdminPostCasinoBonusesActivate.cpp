@@ -8,15 +8,19 @@
 
 BOXPP_HTTP(LedgerService, CasinoBonusActivate, body)
 {
+  if (const auto err = ledger_service::sameUnit(ledger_service::unitOf(*body->money_config()), body->cashout_cap()))
+  {
+    return boxpp::HttpResult<Receipt>(Pistache::Http::Code::Bad_Request, *err);
+  }
   const ledger::templates::casino::wallet::ActivateArgs activate{
     .owner =
       {
         .player  = body->player().value(),
-        .unit    = ledger_service::unitOf(*body->cashout_cap()),
+        .unit    = ledger_service::unitOf(*body->money_config()),
         .bonusId = body->bonus().value(),
       },
     .depositUuid = body->deposit(),
-    .cashoutCap  = ledger_service::fundsOf(*body->cashout_cap()),
+    .cashoutCap  = ledger_service::fundsOf(body->cashout_cap()),
   };
   return ledger_service::answer(
     ledger::templates::casino::wallet::activate(ledger_service::meta(ledger_api::UpdateBalanceReason::CasinoBonusActivate), activate));

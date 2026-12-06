@@ -4,8 +4,10 @@
 
 #include "models/TypedRecordValidator.hpp"
 #include "types/Deadline.hpp"
+#include "types/Delta.hpp"
 #include "types/Enabled.hpp"
 #include "types/Id.hpp"
+#include "types/OddDelta.hpp"
 #include "types/OrderId.hpp"
 #include "types/Percent.hpp"
 #include "types/SessionId.hpp"
@@ -83,6 +85,19 @@ TEST(DerivedTypesTest, FloatRange)
   EXPECT_TRUE(boxpp::Percent::create(100.0).ok());
   EXPECT_FALSE(boxpp::Percent::create(100.5).ok());
   EXPECT_FALSE(boxpp::Percent::create(-1.0).ok());
+}
+
+TEST(DerivedTypesTest, ExceptRejectsItsValues)
+{
+  EXPECT_TRUE(boxpp::Delta::create(-100).ok());
+  EXPECT_TRUE(boxpp::Delta::create(1).ok());
+  EXPECT_FALSE(boxpp::Delta::create(0).ok()); // except: [0]
+  EXPECT_FALSE(boxpp::Delta::create(101).ok());
+  // OddDelta: Delta's except plus its own
+  EXPECT_FALSE(boxpp::OddDelta::create(0).ok());
+  EXPECT_FALSE(boxpp::OddDelta::create(2).ok());
+  EXPECT_FALSE(boxpp::OddDelta::create(-2).ok());
+  EXPECT_TRUE(boxpp::OddDelta::create(3).ok());
 }
 
 TEST(DerivedTypesTest, BoolType)

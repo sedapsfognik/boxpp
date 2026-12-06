@@ -10,8 +10,10 @@ A type spec names its parent in `type:` and adds or narrows constraints:
 The chain ends at a root primitive (i8…u64, f32, f64, string, bool), which is
 what travels on the wire (JSON, protobuf, SQL, headers). Constraints are
 inherited and may only narrow: a type may raise `minimum`/`minLength`, lower
-`maximum`/`maxLength`, and add a `pattern` (a value must match every pattern in
-its chain). Widening is an error, so every value of a derived type is a valid
+`maximum`/`maxLength`, add a `pattern` (a value must match every pattern in
+its chain) and add integer values to `except: [..]` (values the range allows
+but the type doesn't, e.g. `except: [0]` for a non-zero amount; a derived type
+keeps its parent's and may add more). Widening is an error, so every value of a derived type is a valid
 value of its parent.
 
 How a type looks in C++ (`TypeInfo.kind`):
@@ -66,7 +68,7 @@ BOXPP_TYPES_DIR = _REPO / "spec" / "types"
 BOXPP_TYPE_HEADERS_DIR = _REPO / "core" / "include" / "boxpp" / "types"
 
 _NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-_CONSTRAINT_KEYS = ("minimum", "maximum", "minLength", "maxLength", "pattern")
+_CONSTRAINT_KEYS = ("minimum", "maximum", "minLength", "maxLength", "pattern", "except")
 
 
 class TypeSpecError(SpecError):
@@ -88,6 +90,7 @@ class TypeInfo:
     min_length: Optional[int] = None
     max_length: Optional[int] = None
     patterns: List[str] = field(default_factory=list)
+    excluded: List[int] = field(default_factory=list)       # `except: [..]`, sorted, within [minimum, maximum]
     kind: str = "strong"             # strong | representation
     cpp_class: str = ""              # strong: Pascal(name) (namespace added by the generator)
     rep_type: str = ""               # representation: the C++ type
@@ -307,6 +310,7 @@ def apply_constraints(target: TypeInfo, own: Dict[str, object], where: str) -> N
     """Narrow target's resolved constraints with `own`; raise on widening."""
     root = target.root
     numeric = root in INTEGER_PRIMITIVES or root in FLOAT_PRIMITIVES
+    own_excluded: List[int] = []
     for key, value in own.items():
         if key in ("minimum", "maximum") and not numeric:
             raise TypeSpecError(f"{where}: '{key}' needs a numeric type, '{target.name}' is a {root}")
@@ -340,10 +344,29 @@ def apply_constraints(target: TypeInfo, own: Dict[str, object], where: str) -> N
                 raise TypeSpecError(f"{where}: pattern {p!r} is not a valid regex: {exc}") from exc
             if p not in target.patterns:
                 target.patterns.append(p)
+        elif key == "except":
+            if root not in INTEGER_PRIMITIVES:
+                raise TypeSpecError(f"{where}: 'except' needs an integer type, '{target.name}' is a {root}")
+            if not isinstance(value, list) or not value:
+                raise TypeSpecError(f"{where}: 'except' must be a non-empty list of integers, got {value!r}")
+            for v in value:
+                if isinstance(v, bool) or not isinstance(v, int):
+                    raise TypeSpecError(f"{where}: 'except' values must be integers, got {v!r}")
+                own_excluded.append(v)
     if target.minimum is not None and target.maximum is not None and target.minimum > target.maximum:
         raise TypeSpecError(f"{where}: minimum {_fmt(target.minimum)} is greater than maximum {_fmt(target.maximum)}")
     if target.min_length is not None and target.max_length is not None and target.min_length > target.max_length:
         raise TypeSpecError(f"{where}: minLength {target.min_length} is greater than maxLength {target.max_length}")
+
+    def in_range(v: int) -> bool:
+        return (target.minimum is None or v >= target.minimum) and (target.maximum is None or v <= target.maximum)
+
+    for v in own_excluded:
+        if not in_range(v):
+            raise TypeSpecError(f"{where}: except {v} is outside the range [{_fmt(target.minimum) if target.minimum is not None else '…'}, "
+                                f"{_fmt(target.maximum) if target.maximum is not None else '…'}], so it can never occur")
+    # Inherited exceptions a narrower range already rules out are dropped.
+    target.excluded = sorted({v for v in target.excluded + own_excluded if in_range(v)})
 
 
 def _fmt(v: float) -> str:
@@ -366,6 +389,7 @@ def _resolve(registry: TypeRegistry, name: str, visiting: List[str]) -> TypeInfo
         t.minimum, t.maximum = parent.minimum, parent.maximum
         t.min_length, t.max_length = parent.min_length, parent.max_length
         t.patterns = list(parent.patterns)
+        t.excluded = list(parent.excluded)
     else:
         raise TypeSpecError(f"{t.source}: unknown parent type '{t.parent}' "
                             f"(expected a primitive — {', '.join(sorted(set(PRIMITIVE_CPP) - {'boolean'}))} — or a type in spec/types)")
@@ -405,7 +429,8 @@ def resolve_field_constraints(registry: TypeRegistry, type_name: str, field_cons
     """Constraints of a field of type `type_name`, narrowed by the field's own (copy)."""
     base = registry.types[type_name]
     merged = TypeInfo(name=type_name, parent=base.parent, root=base.root, minimum=base.minimum, maximum=base.maximum,
-                      min_length=base.min_length, max_length=base.max_length, patterns=list(base.patterns))
+                      min_length=base.min_length, max_length=base.max_length, patterns=list(base.patterns),
+                      excluded=list(base.excluded))
     apply_constraints(merged, {k: v for k, v in field_constraints.items() if v is not None}, where)
     return merged
 
@@ -415,5 +440,6 @@ if __name__ == "__main__":
     reg = load_registry_or_exit(sys.argv[1] if len(sys.argv) > 1 else None)
     for n, t in sorted(reg.types.items()):
         c = {k: v for k, v in (("minimum", t.minimum), ("maximum", t.maximum), ("minLength", t.min_length),
-                                ("maxLength", t.max_length), ("pattern", t.combined_pattern())) if v is not None}
+                                ("maxLength", t.max_length), ("pattern", t.combined_pattern()),
+                                ("except", t.excluded or None)) if v is not None}
         print(f"{n}: {' → '.join(t.chain)}  kind={t.kind}  {c}")

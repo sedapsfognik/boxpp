@@ -64,8 +64,9 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   - a model or enum by PascalCase name
   - a derived type
   - `array<T>`, which nests with `optional<…>`
-- Constraints: `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`. Patterns
-  use Boost.Regex.
+- Constraints: `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, and for
+  integers `except: [..]` (values the range allows but the field doesn't, e.g.
+  `except: [0]`; each must lie in the range). Patterns use Boost.Regex.
 - Generated: `<Model>.hpp`, an immutable class with const getters and a private
   constructor, plus `<Model>Validator.hpp`, the only way to build one
   (`create(...)` → `CreateResult`, `write<T>()` → `WriteResult`). A model instance
@@ -74,7 +75,8 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 ## Derived types (`spec/types/`)
 
 - `type:` names the parent, and the chain ends at a primitive, which is the wire
-  type. Constraints are inherited and may only narrow; patterns accumulate.
+  type. Constraints are inherited and may only narrow; patterns and `except`
+  values accumulate.
 - boxpp ships `uuid`, `base64`, `timestamp` (ms since the epoch) and `ms`
   (a duration) in the root `spec/types/`. A project's `spec/types/` is found by
   walking up to 3 levels from the spec. All types share one namespace: a

@@ -337,7 +337,7 @@ http/admin/post/tournaments/buy_ins:
     type: api_key
 
 http/admin/post/tournaments/chips:
-  summary: "Issue or burn tournament chips"
+  summary: "Give a player tournament chips (a positive amount) or take them back (a negative one)"
   operationId: handleTournamentChips
   parameters:
     - application/json: TournamentChips

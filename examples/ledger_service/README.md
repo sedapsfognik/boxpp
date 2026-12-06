@@ -28,7 +28,7 @@ domain — money — carried by boxpp end to end.
 | Path | What it is |
 | --- | --- |
 | `protocol/spec/service/LedgerService.yaml` | The service: resources and every endpoint — the contract, read top to bottom |
-| `protocol/spec/{models,types,enums}` | Requests, responses, payment events; `PlayerId`, `Money`, `IdempotencyKey`; `Currency` |
+| `protocol/spec/{models,types,enums}` | Requests, responses, payment events; `PlayerId`, `Cents`, `IdempotencyKey`; `Currency` |
 | `src/*.cpp` | One handler per endpoint: the business call only (auth, validation, JSON, logging are boxpp's) |
 | `src/Ledger.cpp` | The ledger inside the service: built over boxpp's PostgreSQL pool, outcomes → HTTP/RabbitMQ answers |
 | `ledger/` | The ledger library: engine, chart, templates, reconciliation, PostgreSQL storage — [its README](ledger/README.md) |

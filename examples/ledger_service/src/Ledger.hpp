@@ -11,6 +11,7 @@
 #include "generated/cpp/models/AccountBalanceValidator.hpp"
 #include "generated/cpp/models/AccountValidator.hpp"
 #include "generated/cpp/models/Funds.hpp"
+#include "generated/cpp/models/FundsChange.hpp"
 #include "generated/cpp/models/FundsOrZero.hpp"
 #include "generated/cpp/models/JournalEntryValidator.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
@@ -20,6 +21,7 @@
 #include "generated/cpp/models/WithdrawalRevisionValidator.hpp"
 #include "generated/cpp/models/rmq/EntryPostedValidator.hpp"
 #include "generated/cpp/service/LedgerService/LedgerService.hpp"
+#include "generated/cpp/types/Cents.hpp"
 #include "ledger/engine/ledger.h"
 #include "ledger/storage/postgres_storage.h"
 #include "ledger/templates/casino.h"
@@ -84,15 +86,9 @@ std::optional<ledger::Funds> fundsOf(const std::shared_ptr<const F>& f)
 {
   return f ? std::optional<ledger::Funds>(fundsOf(*f)) : std::nullopt;
 }
-// Funds with the sign of a direction: credit keeps it, debit negates it.
-template<class F>
-ledger::Funds signedFunds(const F& f, bool credit)
-{
-  return ledger::Funds{
-    .unit   = unitOf(f),
-    .amount = credit ? centsOf(f) : -centsOf(f),
-  };
-}
+// A ledger amount as the API's Cents (balances, posting lines). nullopt only beyond ±10^18,
+// which no balance reaches.
+std::optional<ledger_api::Cents> cents(ledger::Amount amount);
 // The error when Funds that must share `unit` don't (a withdrawal's fee in another currency than
 // its funds). A null pointer is an absent optional field and is skipped.
 template<class... F>

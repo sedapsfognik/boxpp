@@ -1,0 +1,12 @@
+name: FundsChange
+type: object
+description: >
+  Funds that change a player's balance either way: a positive amount gives it to the player, a
+  negative one takes it. Never 0, so a request that changes nothing can't be sent.
+properties:
+  money_type:
+    type: MoneyType
+  currency:
+    type: Currency
+  amount:
+    type: NonZeroCents

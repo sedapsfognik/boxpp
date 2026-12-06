@@ -25,8 +25,8 @@ story script then walks through the service:
 Then read one path end to end, top to bottom:
 
 1. `protocol/spec/service/LedgerService.yaml` — `http/admin/post/transfers`: the contract.
-2. `protocol/spec/models/requests/Transfer.yaml` — what a valid request is (`Money` is a positive
-   integer, `IdempotencyKey` 1–128 characters). boxpp rejects anything else with 400 before any
+2. `protocol/spec/models/requests/Transfer.yaml` — what a valid request is (a `Funds` amount is a
+   `PositiveCents`, `IdempotencyKey` 1–128 characters). boxpp rejects anything else with 400 before any
    code of ours runs.
 3. `src/HttpAdminPostTransfers.cpp` — the whole handler: one template call.
 4. `ledger/src/templates/other.cpp` (`p2pTransfer`) — the posting rule: which accounts, which amounts.
@@ -71,7 +71,7 @@ Then read one path end to end, top to bottom:
 | **The ledger runs on PostgreSQL**, its storage rewritten on boxpp's sqlpp11 stack | boxpp's way (generated tables, pooled connections); the MySQL C API storage was a separate stack | Keep MySQL (boxpp has a MySQL client too) |
 | **The ledger is its own service with its own database** | One owner per database (boxpp's rule) | Embedded in account_service, sharing its MySQL — see the first open question |
 | A refused payment event is **nacked, not requeued**; an `Unavailable` one (database down or busy) **is requeued** | A refused posting won't succeed on retry and needs a person; a database blip will, and postings are idempotent | A dead-letter queue (not wired yet) |
-| **Validation is the model's**: e.g. an adjustment is a positive `Money` plus a `direction`, never a signed amount checked in code | boxpp validates the body before the handler runs | Checks in handlers |
+| **Validation is the model's**: e.g. an adjustment is a `FundsChange` whose amount is `NonZeroCents` (`except: [0]`): signed, and 0 is refused by the model, never checked in code | boxpp validates the body before the handler runs | Checks in handlers |
 | The service **refuses to start** if the database's catalog differs from the C++ chart | A posting would use ids the database disagrees on | Warn and continue |
 | **Everything on the wire is a number or an enum**; strings only for ids and free text | Generated clients catch a wrong value at compile time | Strings (`"EUR"`, `"posted"`) |
 | `Currency` numbers are **ISO 4217 numeric codes** (EUR 978) | The standard code, and what the ledger stores: no mapping | The platform's own ids (GBP 1, EUR 2, USD 3), which `protocol/spec/enums/Currency.yaml` in the platform uses; USDT has no ISO code |
@@ -93,7 +93,7 @@ Then read one path end to end, top to bottom:
 | **D-R4. The withdrawal revision is the ledger's**: `GET /players/{p}/withdrawal_revision` = the entry of the player's latest withdrawal request — decided | Casino and account api both read the ledger; the casino stops storing welcome v2's `bonus/context.withdrawal_revision` | Drop it; or carry it in the settle request |
 | **D-R5. Participation rake is exact, in rake points** — decided | The hand books its rake in whole cents (as the pots were raked) and each player's participation rake, a double today, in the RAKE_POINTS unit: 10⁶ points per cent, `1100 + money type` (1101 for real money), split by largest remainder so a hand's points are exactly rake × 10⁶. Rakeback, deposit and referral bonuses read the points and round once, when they pay. Invariant I11 keeps points issued = `house_rake` × 10⁶ | Round per hand (loses fractions); doubles (sums depend on order, can't reconcile); NUMERIC everywhere |
 | **D-R6. Wins after a cancelled bonus are forfeited**; a rollback takes them back from the forfeit; a rollback of a win settled with a completed bonus is refused (422) for manual review — decided | Matches welcome v2, which reports a reconciliation error there | Take it back as debt and reopen the allowance |
-| **Every amount is `Funds`** (money type + currency + cents; `FundsOrZero`, `SignedFunds`), a kind of money without one a `MoneyConfig`; `Money` is now `Cents` | A money type never travels without its currency, nor an amount without both (as account api's Funds); several amounts in one request are each a `Funds`, refused (400) in different units | Currency + optional money type + bare amounts |
+| **Every amount is `Funds`** (money type + currency + cents; `FundsOrZero`, `SignedFunds`, `FundsChange`), a kind of money without one a `MoneyConfig`. `Cents` is any value (balances, results); requests use `PositiveCents` (≥ 1), `CentsOrZero` (≥ 0) and `NonZeroCents` (signed, `except: [0]`, instead of a `Direction` field) | A money type never travels without its currency, nor an amount without both (as account api's Funds); several amounts in one request are each a `Funds`, refused (400) in different units | Currency + optional money type + bare amounts |
 | `Currency` keeps ISO 4217 numbers; the platform's non-ISO currencies get the ledger's own codes from 2001 (TournamentChip, PlayMoneyChip, CastaCoin, USDT) | ISO where it exists; every unit has a currency now | The platform's own numbering (GBP 1, EUR 2, …) |
 | `MoneyType`: the platform's 1-5, the ledger's units contiguous from 1000 (Wager, Allowance, BonusSlot, RakePoints*) | Clear of future platform types; no arithmetic on enum values | Gaps (1100 + raked type) |
 | **One live casino bonus per player and currency** (the slot is booked in the bonus's currency) | A unit always has a currency | Across currencies (needed a currency-less unit) |

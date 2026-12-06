@@ -177,6 +177,33 @@ class TestModels(unittest.TestCase):
         _run("proto", model, "-o", p.out)
         self.assertIn("// One word, folded over two lines.", (p.out / "Word.proto").read_text())
 
+class TestExcept(unittest.TestCase):
+    """`except: [..]` reaches every validator: the strong type's and a model field's."""
+
+    def test_a_strong_type_and_a_field_reject_their_exceptions(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        p.write("types/NonZeroCents.yaml", "name: NonZeroCents\ntype: i64\nminimum: -100\nmaximum: 100\nexcept: [0]\n")
+        _run("types", p.spec / "types", "-o", p.out / "types", "--namespace", "demo")
+        header = (p.out / "types" / "NonZeroCents.hpp").read_text()
+        self.assertIn("false, false, std::vector<int64_t>{static_cast<int64_t>(0ll)}", header)
+        self.assertIn("except [0]", header)
+        model = p.write("models/Change.yaml", """
+            name: Change
+            type: object
+            properties:
+              amount:
+                type: NonZeroCents
+              level:
+                type: i32
+                except: [3, 1]
+            """)
+        _run("models", model, "-o", p.out)
+        validator = (p.out / "ChangeValidator.hpp").read_text()
+        self.assertIn("std::vector<int64_t>{0}", validator)
+        self.assertIn("std::vector<int32_t>{1, 3}", validator)
+
+
 class TestProto(unittest.TestCase):
     def setUp(self):
         self.p = _Protocol()

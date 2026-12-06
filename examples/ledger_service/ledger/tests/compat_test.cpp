@@ -760,11 +760,6 @@ TEST(Wallet, CancellationForfeitsHeldWinningsAndFreesTheSlot)
         .unit    = kEur,
         .bonusId = "bonus-2",
       },
-    .cashoutCap =
-      Funds{
-        .unit   = kEur,
-        .amount = 0,
-      },
   };
   expectPosted(m.ledger.post(activate(test::meta(UpdateBalanceReason::CasinoBonusCompleted), next)));
   expectClean(m);

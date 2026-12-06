@@ -712,7 +712,7 @@ Any type can be wrapped in the composite modifiers `optional<...>` and `array<..
 
 Signed (`i8`, `i16`, `i32`, `i64`) and unsigned (`u8`, `u16`, `u32`, `u64`). Each is
 validated against its natural bit-width bounds, plus any `minimum` / `maximum` you
-add. Transported as an integer in JSON/Protobuf.
+add, minus any values listed in `except`. Transported as an integer in JSON/Protobuf.
 
 ```yaml
 properties:
@@ -721,7 +721,13 @@ properties:
     minimum: 1         # extra domain constraint
   balance:
     type: i64          # signed 64-bit
+  change:
+    type: i64
+    except: [0]        # any amount but zero: "Field 'change' value 0 is not allowed"
 ```
+
+`except` takes a list of integers inside the range (a value the range already rules out is a
+generator error). It is for integer types only.
 
 ### Floating-Point Types
 
@@ -893,8 +899,8 @@ properties:
 **Rules**
 
 - A type inherits every constraint of its parent (`minimum`, `maximum`,
-  `minLength`, `maxLength`, `pattern`) and may only **narrow** them: raise a
-  minimum, lower a maximum, add a pattern. Widening is a generator error, so
+  `minLength`, `maxLength`, `pattern`, `except`) and may only **narrow** them: raise a
+  minimum, lower a maximum, add a pattern, add `except` values. Widening is a generator error, so
   every `NoteId` is also a valid `id`. A value must match **every** pattern in
   the chain.
 - A field may narrow its type further (`type: Percent` + `maximum: 50`).
@@ -990,7 +996,7 @@ request. Chains are fine (`Puppy: type: Dog`, `Dog: type: Animal`).
 valid `CreateNoteRequest`:
 
 - tighten `minimum` / `maximum` / `minLength` / `maxLength`, add a `pattern`
-  (all patterns must match), keep a subset of inline `enum` values;
+  (all patterns must match), add `except` values, keep a subset of inline `enum` values;
 - go from `optional<T>` to `T`, and from `nullable: true` to not nullable;
 - replace its type by a [derived type](#derived-types) of it (`u64` → `NoteId`,
   `string` → `uuid`);

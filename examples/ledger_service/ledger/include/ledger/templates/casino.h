@@ -142,7 +142,7 @@ struct ActivateArgs
 {
   Owner owner;
   std::optional<std::string> depositUuid; // its reservation becomes the bonus's principal
-  Funds cashoutCap;                       // fixed mode: 5×D; freespin mode: 0, frozen at settlement
+  std::optional<Funds> cashoutCap;        // fixed mode: the cap (e.g. 5×D); freespin mode: none, frozen at settlement
 };
 // Refused while another bonus of the player is live, or when the reservation was released.
 Result<JournalEntrySpec> activate(const Meta& meta, const ActivateArgs& a);

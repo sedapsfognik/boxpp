@@ -13,7 +13,9 @@ Rules (every Note must be a valid CreateNoteRequest, so a derived model may
 only narrow what it inherits):
   - new fields are added after the inherited ones;
   - an inherited field may tighten `minimum`/`maximum`/`minLength`/`maxLength`,
-    add a `pattern` (all patterns must match), go from `optional<T>` to `T`,
+    add a `pattern` (all patterns must match), add values to `except: [..]`
+    (an integer field's excluded values; inherited ones are kept), go from
+    `optional<T>` to `T`,
     from `nullable: true` to false, keep a subset of inline `enum` values, and
     replace its type by a type derived from it (u64 → NoteId, id → NoteId);
   - it may not remove a field, widen anything, change a field between array and
@@ -255,6 +257,10 @@ def _merge_property(name: str, parent: Dict, child: Dict, registry: TypeRegistry
             if (key in _NARROW_UP and new < old) or (key in _NARROW_DOWN and new > old):
                 raise ModelSpecError(f"{where}: field '{name}' {key} {value} widens the inherited {key} {parent[key]} (a derived model may only narrow)")
             merged[key] = value
+        elif key == "except":
+            if not isinstance(value, list):
+                raise ModelSpecError(f"{where}: field '{name}' except must be a list of integers, not {value!r}")
+            merged["except"] = sorted(set(parent.get("except") or []) | set(value))
         elif key == "pattern" and parent.get("pattern"):
             merged["pattern"] = combine_patterns([str(parent["pattern"]), str(value)])
         elif key in ("nullable", "isNullable"):

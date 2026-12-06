@@ -7,5 +7,5 @@ properties:
   to:
     type: Account
   amount:
-    type: i64
+    type: Cents
     description: Always positive - the direction is from → to

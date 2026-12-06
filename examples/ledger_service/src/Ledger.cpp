@@ -68,7 +68,8 @@ std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger
     // Whether the posting closed it; a failed read answers "open", the balance is the posting's.
     const auto stored = engine().account(key);
     const bool open   = !stored.ok() || !stored.value || stored.value->open;
-    if (const auto made = AccountBalanceValidator::create(balance, open, view); made.model)
+    const auto amount = cents(balance);
+    if (const auto made = amount ? AccountBalanceValidator::create(*amount, open, view) : AccountBalanceValidator::CreateResult{}; made.model)
     {
       out.push_back(*made.model);
     }
@@ -139,6 +140,11 @@ ledger::Ledger& engine()
 std::string providerRef(ledger_api::PaymentProvider provider)
 {
   return ledger_api::toStringStd(provider);
+}
+
+std::optional<ledger_api::Cents> cents(const ledger::Amount amount)
+{
+  return ledger_api::Cents::create(amount).value;
 }
 
 std::shared_ptr<Account> accountOf(const ledger::AccountKey& key)
@@ -250,7 +256,8 @@ boxpp::HttpResult<PlayerBalances> playerBalances(ledger::OwnerId player)
     {
       continue;
     }
-    if (const auto made = AccountBalanceValidator::create(a.balance, a.open, account); made.model)
+    const auto amount = cents(a.balance);
+    if (const auto made = amount ? AccountBalanceValidator::create(*amount, a.open, account) : AccountBalanceValidator::CreateResult{}; made.model)
     {
       accounts.push_back(*made.model);
     }
@@ -305,7 +312,9 @@ boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id)
   std::vector<TransferLine> transfers;
   for (const auto& t : entry.transfers)
   {
-    if (const auto made = TransferLineValidator::create(t.amount, accounts.at(t.fromId), accounts.at(t.toId)); made.model)
+    const auto amount = cents(t.amount);
+    if (const auto made = amount ? TransferLineValidator::create(*amount, accounts.at(t.fromId), accounts.at(t.toId)) : TransferLineValidator::CreateResult{};
+        made.model)
     {
       transfers.push_back(*made.model);
     }
@@ -318,7 +327,9 @@ boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id)
     {
       return R(Code::Internal_Server_Error, "posting on account " + std::to_string(p.accountId) + " outside entry " + std::to_string(id) + "'s transfers");
     }
-    if (const auto made = PostingLineValidator::create(p.seq, p.amount, p.balanceAfter, it->second); made.model)
+    const auto amount = cents(p.amount);
+    const auto after  = cents(p.balanceAfter);
+    if (const auto made = amount && after ? PostingLineValidator::create(p.seq, *amount, *after, it->second) : PostingLineValidator::CreateResult{}; made.model)
     {
       postings.push_back(*made.model);
     }

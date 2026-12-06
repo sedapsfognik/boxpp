@@ -29,6 +29,8 @@ PENDING_WITHDRAWAL=4   # AccountType: player_pending_withdrawal
 SHOWDOWN_WIN_LOSS=24   # UpdateBalanceReason
 CASINO_BET=74          # UpdateBalanceReason
 CASINO_WIN=75          # UpdateBalanceReason
+MANUAL_BALANCE_EDIT=2  # UpdateBalanceReason
+REBUY=13               # UpdateBalanceReason
 
 # Every amount is Funds (money type, currency, cents); a kind of money without one is a MoneyConfig.
 funds() { printf '{"money_type":%s,"currency":%s,"amount":%s}' "$REAL" "$EUR" "$1"; }
@@ -120,6 +122,17 @@ expect 200 "$out" "second reversal is already_posted"
 step "Bob after the reversal"
 balances "$bob"
 
+step "Staff adjust Bob: +5.00, then -2.00 (one signed amount, never 0)"
+adjust() { # adjust <signed cents> <key>
+  post /adjustments "{\"player\":$bob,\"funds\":$(funds $1),\"actor\":\"story-ops\",\"comment\":\"story correction\",\"idempotency_key\":\"story-$run-$2\",\"reason\":$MANUAL_BALANCE_EDIT}"
+}
+expect 200 "$(adjust 500 adjust-credit)" "+5.00 posted"
+expect 200 "$(adjust -200 adjust-debit)" "-2.00 posted"
+expect 400 "$(adjust 0 adjust-zero)" "a zero adjustment never reaches the ledger"
+expect 422 "$(adjust -100000 adjust-overdraft)" "taking more than Bob has is refused"
+available=$(get "/players/$bob/balances" | python3 -c 'import json,sys; print(sum(a["balance"] for a in json.load(sys.stdin)["accounts"] if a["account"]["type"] == 1))')
+[[ $available == 300 ]] && printf '\033[32mok\033[0m Bob has 3.00 available\n' || { printf '\033[31mFAILED\033[0m Bob has %s available, expected 300\n' "$available"; exit 1; }
+
 step "Carol ($carol) and Dave ($dave) deposit 100.00 each"
 for p in $carol $dave; do
   out=$(post /deposits "{\"player\":$p,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$(uuid)\"}")
@@ -154,6 +167,10 @@ t="story-$run-T"
 for p in $carol $dave; do
   out=$(post /tournaments/buy_ins "{\"player\":$p,\"tournament\":\"$t\",\"buy_in\":$(funds 1000),\"fee\":$(funds 100),\"session\":\"$t-table\",\"chips\":$(chips 1500),\"idempotency_key\":\"story-$run-tb$p\"}")
   expect 200 "$out" "registered: 10.00 to the pool, 1.00 to the house, 1500 chips ($p)"
+  chipsChange() { post /tournaments/chips "{\"player\":$p,\"tournament\":\"$t\",\"session\":\"$t-table\",\"chips\":$(chips $1),\"idempotency_key\":\"story-$run-$2$p\",\"reason\":$REBUY}"; }
+  expect 200 "$(chipsChange 500 rebuy)" "a re-buy gives 500 chips ($p)"
+  expect 200 "$(chipsChange -500 correction)" "a correction takes the 500 back ($p)"
+  expect 400 "$(chipsChange 0 nothing)" "zero chips never reach the ledger ($p)"
   out=$(post /tournaments/cashouts "{\"player\":$p,\"money_config\":$(chipConfig),\"tournament\":\"$t\",\"session\":\"$t-table\",\"idempotency_key\":\"story-$run-tc$p\"}")
   expect 200 "$out" "chips burned at the end ($p)"
 done
@@ -167,7 +184,7 @@ dep=$(uuid)
 bonus="story-$run-bonus"
 out=$(post /casino/deposits/reserve "{\"player\":$dave,\"deposit\":\"$dep\",\"funds\":$(funds 2000)}")
 expect 200 "$out" "20.00 reserved"
-out=$(post /casino/bonuses/activate "{\"player\":$dave,\"bonus\":\"$bonus\",\"deposit\":\"$dep\",\"cashout_cap\":$(funds 10000)}")
+out=$(post /casino/bonuses/activate "{\"player\":$dave,\"bonus\":\"$bonus\",\"deposit\":\"$dep\",\"money_config\":$(euros),\"cashout_cap\":$(funds 10000)}")
 expect 200 "$out" "bonus live, cap 100.00"
 out=$(post /casino/bets "{\"player\":$dave,\"aggregator\":\"slotegrator\",\"round\":\"r1\",\"tx\":\"story-$run-bet1\",\"stake\":$(funds 500),\"bonus\":\"$bonus\",\"reason\":$CASINO_BET}")
 expect 200 "$out" "a 5.00 stake from the principal"

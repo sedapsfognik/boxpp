@@ -8,4 +8,4 @@ properties:
   currency:
     type: Currency
   amount:
-    type: Cents
+    type: PositiveCents

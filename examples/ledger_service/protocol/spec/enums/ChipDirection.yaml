@@ -1,6 +1,0 @@
-name: ChipDirection
-type: integer_enum
-description: Tournament chips given to a player (Issue) or taken back (Burn)
-values:
-  - Issue: 1
-  - Burn: 2

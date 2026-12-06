@@ -1,7 +1,7 @@
 name: TournamentChips
 type: object
 description: >
-  Chips given to a player during a tournament (Issue) or taken back (Burn).
+  Chips given to a player during a tournament (a positive amount) or taken back (a negative one).
 properties:
   player:
     type: PlayerId
@@ -10,10 +10,8 @@ properties:
   session:
     type: RefId
     description: The game session (table) the player's tournament chips sit on
-  direction:
-    type: ChipDirection
   chips:
-    type: Funds
+    type: FundsChange
   idempotency_key:
     type: IdempotencyKey
   reason:

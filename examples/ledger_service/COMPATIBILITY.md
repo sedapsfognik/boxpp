@@ -57,7 +57,7 @@ abbreviations:
 | 41 | WithdrawalRequestByPlayer | `POST /withdrawals` | withdrawal_request (5) | A → PW of amount + fee + tax. A confirmed historical-bonus forfeiture goes A → house_bonus_forfeit in the same entry. |
 | 44 | WithdrawalApproveByPp | `POST /withdrawals/paid`, RabbitMQ `WithdrawalPaid` | withdrawal_paid (6) | PW → provider, plus the house's fee. |
 | 48, 52 | TransferMoneyP2P, ReceiveMoneyP2P | `POST /transfers` | p2p_transfer (53) | A → A, one entry (today: two audit rows). |
-| 60, 70–73 | VolounteerSalary, Volunteer/Employee sessions and prizes | `POST /payroll` | payroll (52) | house_payroll_expense ↔ A, signed by `direction`. |
+| 60, 70–73 | VolounteerSalary, Volunteer/Employee sessions and prizes | `POST /payroll` | payroll (52) | house_payroll_expense ↔ A, signed by the amount (`FundsChange`). |
 | 61 | MoralDamageRefund | `POST /promotions/compensations` | compensation (51) | house_compensation_expense → A. |
 | 68 | ShowdownBonuses | — | — | A pseudo-reason. Its KickStarter (#67) is a credit to the table. |
 | 74, 94 | CasinoBet, CasinoWageringBet | `POST /casino/bets` (`partial` for #94, `bonus` when a v2 bonus owns the round) | casino_bet (41) | A → aggregator. With a bonus: principal, then free money, then held winnings. |
@@ -92,7 +92,7 @@ rules stay in casino_service. The ledger holds four things:
 | --- | --- |
 | A, B: reserve D at approval or before activation | `POST /casino/deposits/reserve` |
 | C: release | `POST /casino/deposits/release` (refused once a bonus took it) |
-| D: activate (fixed 5×D, or freespin 0 then frozen at settle) | `POST /casino/bonuses/activate` |
+| D: activate (fixed: a cap of 5×D; freespin: no cap, frozen at settle) | `POST /casino/bonuses/activate` |
 | E: owned stake (74/94) | `POST /casino/bets` with `bonus` |
 | F: owned win (75) | `POST /casino/wins` with `bonus` |
 | G, H: owned refund and rollback (76/77) | `POST /casino/rollbacks` with `bonus` |

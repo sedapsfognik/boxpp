@@ -54,7 +54,8 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 - **Money is integer minor units.** Never a float, never a negative transfer amount (the direction
   is from → to).
 - **A money type never goes without its currency, nor an amount without both.** In the spec every
-  amount is a `Funds` (`money_type`, `currency`, `amount` in `Cents`; `FundsOrZero`, `SignedFunds`),
+  amount is a `Funds` (`money_type`, `currency`, `amount` in `PositiveCents`; `FundsOrZero` with
+  `CentsOrZero`, `SignedFunds` with any `Cents`, `FundsChange` with `NonZeroCents`: signed, never 0),
   and a kind of money without an amount is a `MoneyConfig` (`money_type`, `currency`). No request,
   event or answer carries a bare `Currency`, `MoneyType` or amount field. A request with several
   amounts carries each as its own `Funds`; the handler refuses (400) amounts in different units

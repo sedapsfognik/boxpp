@@ -8,9 +8,6 @@
 
 BOXPP_HTTP(LedgerService, Payroll, body)
 {
-  return ledger_service::answer(
-    ledger::templates::promo::payroll(ledger_service::meta(body->reason()),
-                                      body->player().value(),
-                                      ledger_service::signedFunds(*body->funds(), body->direction() == ledger_api::AdjustmentDirection::Credit),
-                                      body->idempotency_key().value()));
+  return ledger_service::answer(ledger::templates::promo::payroll(
+    ledger_service::meta(body->reason()), body->player().value(), ledger_service::fundsOf(*body->funds()), body->idempotency_key().value()));
 }

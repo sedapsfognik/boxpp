@@ -1,8 +1,9 @@
 name: Cents
 type: i64
 description: >
-  A positive amount in minor units (cents) of its currency: never a floating-point number, and an
-  amount that moves is never 0 or negative - the direction is the transfer's (from → to), not the
-  sign. Always inside a Funds, next to its money type and currency.
-minimum: 1
-maximum: 1000000000000000
+  An amount in minor units of its unit's money type (cents for money, points for the ledger's
+  control units): never a floating-point number. Any value - zero and negative too - so it types
+  balances and results; the request amounts use the narrower PositiveCents, CentsOrZero and
+  NonZeroCents. Always next to its money type and currency (a Funds, or an account's money_config).
+minimum: -1000000000000000000
+maximum: 1000000000000000000

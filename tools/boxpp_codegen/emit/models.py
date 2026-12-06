@@ -59,6 +59,7 @@ class FieldConstraint:
     pattern: str = ""
     min_value: Optional[int] = None
     max_value: Optional[int] = None
+    excluded: List[int] = field(default_factory=list)  # `except: [..]`: integers the range allows but the field doesn't
     min_length: Optional[int] = None
     max_length: Optional[int] = None
     expected_bool: Optional[bool] = None
@@ -217,6 +218,11 @@ def _field_from_spec(field_name: str, props) -> FieldConstraint:
             c.min_value = _number(value)
         elif key == "maximum":
             c.max_value = _number(value)
+        elif key == "except":
+            if not isinstance(value, list) or any(isinstance(v, bool) or not isinstance(v, int) for v in value):
+                print(f"ERROR: field '{c.field_name}': except must be a list of integers, got {value!r}", file=sys.stderr)
+                sys.exit(1)
+            c.excluded = sorted(set(value))
         elif key == "minLength":
             c.min_length = int(value)
         elif key == "maxLength":
@@ -280,6 +286,7 @@ def _resolve_field_refs(field: FieldConstraint, schema_path: str) -> None:
             "minLength": field.min_length,
             "maxLength": field.max_length,
             "pattern": field.pattern or None,
+            "except": field.excluded or None,
         }
         try:
             merged = resolve_field_constraints(_type_registry, type_to_check, own,
@@ -289,6 +296,7 @@ def _resolve_field_refs(field: FieldConstraint, schema_path: str) -> None:
             sys.exit(1)
         field.min_value = merged.minimum
         field.max_value = merged.maximum
+        field.excluded = merged.excluded
         field.min_length = merged.min_length
         field.max_length = merged.max_length
         field.pattern = merged.combined_pattern() or ""
@@ -711,7 +719,10 @@ def _generate_validator_member(field: FieldConstraint) -> str:
                 parts.append(", std::nullopt")
         else:
             parts.append(", std::nullopt, std::nullopt")
-        parts.append(f", {is_optional}, {is_nullable}" + "};")
+        parts.append(f", {is_optional}, {is_nullable}")
+        if field.excluded:
+            parts.append(f", std::vector<{int_type}>{{{', '.join(str(v) for v in field.excluded)}}}")
+        parts.append("};")
         return "".join(parts)
     if field.type in {"bool", "boolean"}:
         return (
@@ -1677,7 +1688,7 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
         if f.is_external_type:
             # Derived/external types: check the wire value against the type's
             # constraints narrowed by the field's own.
-            if f.is_nullable or not (f.min_value is not None or f.max_value is not None or f.min_length is not None
+            if f.is_nullable or not (f.min_value is not None or f.max_value is not None or f.excluded or f.min_length is not None
                                      or f.max_length is not None or f.pattern or f.strong_type):
                 continue
             ext = f.external_type_info

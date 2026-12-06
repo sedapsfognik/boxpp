@@ -1,14 +1,12 @@
 name: Payroll
 type: object
 description: >
-  Volunteer and employee pay, credited to the game balance; a debit takes it back (the signed session-end edits).
+  Volunteer and employee pay, credited to the game balance; a negative amount takes it back (the signed session-end edits).
 properties:
   player:
     type: PlayerId
-  direction:
-    type: AdjustmentDirection
   funds:
-    type: Funds
+    type: FundsChange
   idempotency_key:
     type: IdempotencyKey
   reason:

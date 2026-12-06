@@ -2,16 +2,13 @@ name: Adjustment
 type: object
 description: >
   A manual correction by staff, against the house's manual_adjustment account.
-  The direction says which way; the amount is positive. Who and why are mandatory.
+  A positive amount gives the player money, a negative one takes it. Who and why are mandatory.
 properties:
   player:
     type: PlayerId
-  direction:
-    type: AdjustmentDirection
-    description: Credit gives the player the amount, Debit takes it
   funds:
-    type: Funds
-    description: Positive, like every amount (Cents is at least 1, so a zero adjustment can't be sent)
+    type: FundsChange
+    description: Positive gives, negative takes; never 0, so an adjustment that changes nothing can't be sent
   actor:
     type: string
     minLength: 1

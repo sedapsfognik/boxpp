@@ -70,7 +70,11 @@ def _validator(t: TypeInfo):
                 literal += "ll"
             return f"std::make_optional(static_cast<{cpp}>({literal}))"
 
-        decl = f"boxpp::{cls}<{cpp}> validator{{{name}, {bound(t.minimum)}, {bound(t.maximum)}, false, false}}"
+        excluded = ""
+        if t.excluded:
+            suffix = "ull" if root.startswith("u") else "ll"
+            excluded = f", std::vector<{cpp}>{{{', '.join(f'static_cast<{cpp}>({v}{suffix})' for v in t.excluded)}}}"
+        decl = f"boxpp::{cls}<{cpp}> validator{{{name}, {bound(t.minimum)}, {bound(t.maximum)}, false, false{excluded}}}"
         return f"<boxpp/validators/field/{inc}>", decl
     if root == "string":
         pattern = t.combined_pattern()
@@ -97,6 +101,8 @@ def _describe(t: TypeInfo) -> List[str]:
         c.append(f"minLength {t.min_length}")
     if t.max_length is not None:
         c.append(f"maxLength {t.max_length}")
+    if t.excluded:
+        c.append(f"except {t.excluded}")
     for p in t.patterns:
         c.append(f"pattern {p}")
     if c:

@@ -2,12 +2,15 @@
 
 #include "integer_field_validator.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <limits>
 #include <optional>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <type_traits>
 
@@ -122,10 +125,11 @@ inline auto printableInteger(T value)
 
 template<typename T>
 IntegerFieldValidator<T>::IntegerFieldValidator(
-  const std::string& fieldName, std::optional<T> minValue, std::optional<T> maxValue, bool isOptional, bool isNullable)
+  const std::string& fieldName, std::optional<T> minValue, std::optional<T> maxValue, bool isOptional, bool isNullable, std::vector<T> excluded)
   : FieldValidatorBase(fieldName, isOptional, isNullable)
   , minValue_(minValue)
   , maxValue_(maxValue)
+  , excluded_(std::move(excluded))
 {
 }
 
@@ -171,23 +175,7 @@ std::optional<std::string> IntegerFieldValidator<T>::validate(const IDataReader&
       return "Field '" + fieldName + "' could not be read";
     }
 
-    if (minValue_ && value.value() < minValue_.value())
-    {
-      std::ostringstream oss;
-      oss << "Field '" << fieldName << "' value " << detail::printableInteger(value.value()) << " is less than minimum allowed value "
-          << detail::printableInteger(minValue_.value());
-      return oss.str();
-    }
-
-    if (maxValue_ && value.value() > maxValue_.value())
-    {
-      std::ostringstream oss;
-      oss << "Field '" << fieldName << "' value " << detail::printableInteger(value.value()) << " is greater than maximum allowed value "
-          << detail::printableInteger(maxValue_.value());
-      return oss.str();
-    }
-
-    return std::nullopt;
+    return validateValue(value.value());
   }
   catch (const std::exception& e)
   {
@@ -219,6 +207,13 @@ std::optional<std::string> IntegerFieldValidator<T>::validateValue(T value) cons
       std::ostringstream oss;
       oss << "Field '" << fieldName << "' value " << detail::printableInteger(value) << " is greater than maximum allowed value "
           << detail::printableInteger(maxValue_.value());
+      return oss.str();
+    }
+
+    if (std::find(excluded_.begin(), excluded_.end(), value) != excluded_.end())
+    {
+      std::ostringstream oss;
+      oss << "Field '" << fieldName << "' value " << detail::printableInteger(value) << " is not allowed";
       return oss.str();
     }
 

@@ -5,7 +5,7 @@ properties:
   account:
     type: Account
   balance:
-    type: i64
+    type: Cents
     description: Minor units; negative only where the chart allows it (house and external accounts, debt)
   open:
     type: bool

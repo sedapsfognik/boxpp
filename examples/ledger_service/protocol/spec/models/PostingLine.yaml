@@ -8,7 +8,7 @@ properties:
     type: u64
     description: The account's version after this posting (contiguous from 1)
   amount:
-    type: i64
+    type: Cents
     description: Signed - credit positive, debit negative
   balance_after:
-    type: i64
+    type: Cents

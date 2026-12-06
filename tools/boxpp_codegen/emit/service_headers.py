@@ -40,6 +40,7 @@ def _resolve_header_type(h: Dict) -> Dict:
     resolved["type"] = _ROOT_TO_HEADER_TYPE[t.root]
     resolved["minimum"] = t.minimum
     resolved["maximum"] = t.maximum
+    resolved["excluded"] = list(t.excluded)
     resolved["min_length"] = t.min_length
     resolved["max_length"] = t.max_length
     resolved["pattern"] = t.combined_pattern()
@@ -55,13 +56,17 @@ def _validator_args(h: Dict, cpp_type: str) -> str:
         mn = f"std::optional<std::uint64_t>{{{h['min_length']}}}" if h.get("min_length") is not None else "std::nullopt"
         mx = f"std::optional<std::uint64_t>{{{h['max_length']}}}" if h.get("max_length") is not None else "std::nullopt"
         return f", {p}, {mn}, {mx}"
-    if h.get("minimum") is None and h.get("maximum") is None:
+    excluded = h.get("excluded") or []
+    if h.get("minimum") is None and h.get("maximum") is None and not excluded:
         return ""
 
     def bound(v):
         return "std::nullopt" if v is None else f"std::make_optional(static_cast<{cpp_type}>({v}))"
 
-    return f", {bound(h.get('minimum'))}, {bound(h.get('maximum'))}"
+    args = f", {bound(h.get('minimum'))}, {bound(h.get('maximum'))}"
+    if excluded:
+        args += f", false, false, std::vector<{cpp_type}>{{{', '.join(f'static_cast<{cpp_type}>({v})' for v in excluded)}}}"
+    return args
 
 
 def _load_header_type_from_models(spec_path: Path, header_ref: str) -> Optional[Dict]:

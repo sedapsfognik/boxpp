@@ -586,8 +586,8 @@ R activate(const Meta& meta, const ActivateArgs& a)
   const std::optional<AccountKey> deposit =
     a.depositUuid ? std::optional<AccountKey>(playerKey(AccountType::PlayerRestricted, a.owner.player, a.owner.unit, *a.depositUuid)) : std::nullopt;
   const auto transfers =
-    a.cashoutCap.amount > 0
-      ? std::vector<TransferSpec>{move(k.slotSource, k.slot, 1), move(k.slotSource, k.live, 1), move(k.allowanceSource, k.allowance, a.cashoutCap.amount)}
+    a.cashoutCap
+      ? std::vector<TransferSpec>{move(k.slotSource, k.slot, 1), move(k.slotSource, k.live, 1), move(k.allowanceSource, k.allowance, a.cashoutCap->amount)}
       : std::vector<TransferSpec>{move(k.slotSource, k.slot, 1), move(k.slotSource, k.live, 1)};
   const auto planner = [k, deposit](const BalanceView& v)
   {
