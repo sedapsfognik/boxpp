@@ -1,9 +1,0 @@
-name: Opening
-type: PlayerOperationWithReason
-description: >
-  A starting grant at account creation (Initial: play money, bots) or a presaved balance found at KYC (PresavedBalance), credited to available.
-properties:
-  funds:
-    type: Funds
-  reason:
-    description: "Initial or PresavedBalance"

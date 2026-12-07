@@ -21,7 +21,7 @@ struct Meta
 
 // A template's entry in one expression: `body` (key, links, transfers, reads, planner, ...) with the
 // template, the reason and the posting service from `meta`:
-//   return spec(JournalTemplate::DepositHold, meta, { .idempotencyKey = key, .transfers = { … } });
+//   return spec(JournalTemplate::DepositHeld, meta, { .idempotencyKey = key, .transfers = { … } });
 JournalEntrySpec spec(JournalTemplate id, const Meta& meta, JournalEntrySpec body);
 // An entry with nothing in it yet (tests build their own transfers on it).
 JournalEntrySpec makeSpec(JournalTemplate id, const Meta& meta);

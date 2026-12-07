@@ -1,0 +1,19 @@
+name: PokerHandNetsSettled
+type: object
+description: >
+  One finished hand as the game server reports it: the hand's rake (whole minor units, as the pots were raked), every player's net (after rake) and participation rake. One journal entry; the nets sum to -rake.
+properties:
+  table:
+    type: RefId
+    description: The table (the game session the chips sit on)
+  hand:
+    type: RefId
+  rake:
+    type: FundsOrZero
+    description: The hand's rake, to the house
+  players:
+    type: array<HandPlayer>
+    description: Everyone with a result or a participation in the hand
+  reason:
+    type: UpdateBalanceReason
+    description: "WinLoss or ShowdownWinLoss (the hand's; a finalization is a player's left_table)"

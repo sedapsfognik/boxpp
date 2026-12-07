@@ -142,13 +142,13 @@ struct MemoryLedger
   // Credits a player through the opening-balance template.
   void fund(OwnerId p, Amount amount, Unit u = kEur)
   {
-    const auto out = ledger.post(templates::ops::openingBalance(meta(),
-                                                                chart::playerKey(AccountType::PlayerAvailable, p, u),
-                                                                Funds{
-                                                                  .unit   = chart::playerKey(AccountType::PlayerAvailable, p, u).unit,
-                                                                  .amount = amount,
-                                                                },
-                                                                "fund:" + std::to_string(p) + ":" + std::to_string(++fundSeq_)));
+    const auto out = ledger.post(templates::balance::opened(meta(),
+                                                            chart::playerKey(AccountType::PlayerAvailable, p, u),
+                                                            Funds{
+                                                              .unit   = chart::playerKey(AccountType::PlayerAvailable, p, u).unit,
+                                                              .amount = amount,
+                                                            },
+                                                            "fund:" + std::to_string(p) + ":" + std::to_string(++fundSeq_)));
     EXPECT_EQ(out.result, PostingResult::Posted) << "fund failed: " << out.message;
   }
   ReconcileReport reconcile()

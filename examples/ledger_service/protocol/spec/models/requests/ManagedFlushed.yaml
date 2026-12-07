@@ -1,0 +1,7 @@
+name: ManagedFlushed
+type: PlayerOperation
+description: >
+  Everything the managed player has available goes back to the house, read under the lock (ManagedPlayerFlushBalance).
+properties:
+  money_config:
+    type: MoneyConfig

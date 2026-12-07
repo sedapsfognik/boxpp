@@ -16,23 +16,6 @@ namespace
 
 using R = Result<JournalEntrySpec>;
 
-struct BonusKeys
-{
-  AccountKey locked, restricted, required, wagered, source;
-};
-
-BonusKeys bonusKeys(OwnerId player, Unit unit, const std::string& bonusId)
-{
-  const Unit w = wagerUnit(unit);
-  return BonusKeys{
-    .locked     = playerKey(AccountType::PlayerBonusLocked, player, unit, bonusId),
-    .restricted = playerKey(AccountType::PlayerRestricted, player, unit, bonusId),
-    .required   = playerKey(AccountType::BonusWagerRequired, player, w, bonusId),
-    .wagered    = playerKey(AccountType::BonusWagered, player, w, bonusId),
-    .source     = houseKey(AccountType::BonusWagerSource, w),
-  };
-}
-
 AccountKey available(OwnerId p, Unit u)
 {
   return playerKey(AccountType::PlayerAvailable, p, u);
@@ -77,278 +60,21 @@ std::vector<Link> roundLinks(const std::string& roundId, const std::string& txId
 
 } // namespace
 
-Unit wagerUnit(Unit money)
+// The bonus wallet's units.
+Unit allowanceUnit(Unit money)
 {
   return Unit{
-    .moneyType = MoneyType::Wager,
+    .moneyType = MoneyType::Allowance,
     .currency  = money.currency,
   };
 }
 
-R bonusActivate(const Meta& meta, const ActivateArgs& a)
+Unit slotUnit(Currency currency)
 {
-  if (a.bonusAmount.amount <= 0)
-  {
-    return R::fail("bonus amount must be > 0");
-  }
-  if (!allIn(a.bonus.unit, {a.bonusAmount, a.restrictedAmount}))
-  {
-    return R::fail("the bonus's amounts must be in its money type and currency");
-  }
-  const BonusKeys k    = bonusKeys(a.bonus.player, a.bonus.unit, a.bonus.bonusId);
-  const auto transfers = [&]
-  {
-    std::vector<TransferSpec> t{move(houseKey(AccountType::HouseBonusExpense, a.bonus.unit, a.campaign), k.locked, a.bonusAmount.amount)};
-    if (a.restrictedAmount && a.restrictedAmount->amount > 0)
-    {
-      t.push_back(move(available(a.bonus.player, a.bonus.unit), k.restricted, a.restrictedAmount->amount));
-    }
-    if (a.wagerRequirement > 0)
-    {
-      t.push_back(move(k.required, k.source, a.wagerRequirement));
-    }
-    return t;
-  }();
-  return R::of(spec(JournalTemplate::CasinoBonusActivate,
-                    meta,
-                    {
-                      .idempotencyKey = "bonus:" + a.bonus.bonusId + ":activate",
-                      .links          = {link(LinkType::Bonus, a.bonus.bonusId), link(LinkType::Campaign, a.campaign)},
-                      .transfers      = transfers,
-                    }));
-}
-
-R bet(const Meta& meta, const BetArgs& a)
-{
-  const Unit unit          = a.stake.unit;
-  const Amount stakeAmount = a.stake.amount;
-  if (stakeAmount <= 0)
-  {
-    return R::fail("stake must be > 0");
-  }
-  const AccountKey avail    = available(a.player, unit);
-  const AccountKey clearing = aggregator(a.aggregator, unit);
-  const std::string input   = std::to_string(a.player) + ";" + a.aggregator + ";" + std::to_string(stakeAmount) + ";" + a.bonusId.value_or("") + ";" +
-                            std::to_string(a.maxWageringBet) + ";" + std::to_string(a.completionCashoutCap);
-  const auto key   = roundKey(a.aggregatorTxId);
-  const auto links = roundLinks(a.roundId, a.aggregatorTxId, a.bonusId);
-  if (!a.bonusId && !a.partial)
-  {
-    return R::of(spec(JournalTemplate::CasinoBet,
-                      meta,
-                      {
-                        .idempotencyKey = key,
-                        .links          = links,
-                        .transfers      = {move(avail, clearing, stakeAmount)},
-                        .plannerInput   = input,
-                      }));
-  }
-  if (!a.bonusId)
-  {
-    return R::of(spec(JournalTemplate::CasinoBet,
-                      meta,
-                      {
-                        .idempotencyKey = key,
-                        .links          = links,
-                        .reads          = {avail, clearing},
-                        .planner =
-                          [avail, clearing, stake = stakeAmount](const BalanceView& v)
-                        {
-                          const Amount taken = std::min(stake, std::max<Amount>(0, v.balance(avail)));
-                          return taken == 0 ? Plan::rejected("no money for the stake") : Plan{.transfers = {move(avail, clearing, taken)}};
-                        },
-                        .plannerInput = input + ";partial",
-                      }));
-  }
-
-  const BonusKeys k     = bonusKeys(a.player, unit, *a.bonusId);
-  const AccountKey lost = forfeit(unit);
-  const auto planner    = [a, stakeAmount, avail, clearing, k, lost](const BalanceView& v)
-  {
-    const bool bonusLive      = v.isOpen(k.locked);
-    const bool restrictedLive = v.isOpen(k.restricted);
-
-    const Amount availFirst     = std::min(stakeAmount, std::max<Amount>(0, v.balance(avail)));
-    const Amount fromRestricted = restrictedLive ? std::min(stakeAmount - availFirst, v.balance(k.restricted)) : 0;
-    const Amount rest           = stakeAmount - availFirst - fromRestricted;
-    // A live bonus pays the rest (more than it holds is InsufficientFunds from the engine); a dead
-    // bonus can't pay, so available does, and the engine rejects if it is short.
-    const Amount fromBonus     = bonusLive ? rest : 0;
-    const Amount fromAvailable = bonusLive ? availFirst : availFirst + rest;
-    Plan p{.transfers = {move(avail, clearing, fromAvailable), move(k.restricted, clearing, fromRestricted), move(k.locked, clearing, fromBonus)}};
-    if (!bonusLive)
-    {
-      return p;
-    }
-
-    // Wagering contribution: the bonus part of the stake, capped per bet (rule R8).
-    const Amount contribution = a.maxWageringBet > 0 ? std::min(fromBonus, a.maxWageringBet) : fromBonus;
-    p.transfers.push_back(move(k.source, k.wagered, contribution));
-
-    // Completion (rule R3) under the same lock: requirement met by this very bet.
-    const Amount requirement = -v.balance(k.required);
-    const Amount before      = v.balance(k.wagered);
-    if (requirement > 0 && before < requirement && before + contribution >= requirement)
-    {
-      const Amount remaining = v.balance(k.locked) - fromBonus;
-      const Amount payout    = a.completionCashoutCap < 0 ? remaining : std::min(remaining, a.completionCashoutCap);
-      p.transfers.push_back(move(k.locked, avail, payout));
-      p.transfers.push_back(move(k.locked, lost, remaining - payout));
-      if (restrictedLive)
-      {
-        p.transfers.push_back(move(k.restricted, avail, v.balance(k.restricted) - fromRestricted));
-        p.closeAfter.push_back(k.restricted);
-      }
-      p.closeAfter.push_back(k.locked);
-    }
-    return p;
+  return Unit{
+    .moneyType = MoneyType::BonusSlot,
+    .currency  = currency,
   };
-  return R::of(spec(JournalTemplate::CasinoBet,
-                    meta,
-                    {
-                      .idempotencyKey = key,
-                      .links          = links,
-                      .reads          = {avail, clearing, k.locked, k.restricted, k.required, k.wagered, k.source, lost},
-                      .planner        = planner,
-                      .plannerInput   = input,
-                    }));
-}
-
-R win(const Meta& meta, const WinArgs& a)
-{
-  const Unit unit        = a.realAmount.unit;
-  const Amount real      = a.realAmount.amount;
-  const Amount bonusPart = a.bonusAmount ? a.bonusAmount->amount : 0;
-  if (!allIn(unit, {a.bonusAmount}))
-  {
-    return R::fail("a win's parts must be in one money type and currency");
-  }
-  if (real < 0 || bonusPart < 0)
-  {
-    return R::fail("win parts must be >= 0");
-  }
-  if (bonusPart > 0 && !a.bonusId)
-  {
-    return R::fail("a bonus part needs a bonus id");
-  }
-  const AccountKey avail    = available(a.player, unit);
-  const AccountKey clearing = aggregator(a.aggregator, unit);
-  const auto key            = roundKey(a.aggregatorTxId);
-  const auto links          = roundLinks(a.roundId, a.aggregatorTxId, a.bonusId);
-  // A lost round: accepted, nothing moves (NothingToPost).
-  if (real + bonusPart == 0)
-  {
-    return R::of(spec(JournalTemplate::CasinoWin,
-                      meta,
-                      {
-                        .idempotencyKey = key,
-                        .links          = links,
-                        .reads          = {avail},
-                        .planner =
-                          [](const BalanceView&)
-                        {
-                          return Plan{};
-                        },
-                        .plannerInput = "zero",
-                      }));
-  }
-  const auto realPart = real > 0 ? std::vector<TransferSpec>{move(clearing, avail, real)} : std::vector<TransferSpec>{};
-  if (bonusPart == 0)
-  {
-    return R::of(spec(JournalTemplate::CasinoWin,
-                      meta,
-                      {
-                        .idempotencyKey = key,
-                        .links          = links,
-                        .transfers      = realPart,
-                      }));
-  }
-
-  const AccountKey locked = playerKey(AccountType::PlayerBonusLocked, a.player, unit, *a.bonusId);
-  const AccountKey lost   = forfeit(unit);
-  const auto planner      = [a, bonusPart, locked, lost, avail, clearing](const BalanceView& v)
-  {
-    if (v.isOpen(locked))
-    {
-      return Plan{.transfers = {move(clearing, locked, bonusPart)}};
-    }
-    if (a.ifClosed == ClosedBonusRoute::Completed)
-    {
-      const Amount pay = a.completedHeadroom < 0 ? bonusPart : std::min(bonusPart, a.completedHeadroom);
-      return Plan{.transfers = {move(clearing, avail, pay), move(clearing, lost, bonusPart - pay)}};
-    }
-    return Plan{.transfers = {move(clearing, lost, bonusPart)}};
-  };
-  return R::of(
-    spec(JournalTemplate::CasinoWin,
-         meta,
-         {
-           .idempotencyKey = key,
-           .links          = links,
-           .transfers      = realPart,
-           .reads          = {locked, lost, avail, clearing},
-           .planner        = planner,
-           .plannerInput   = std::to_string(bonusPart) + ";" + std::to_string(ledger_api::toInt(a.ifClosed)) + ";" + std::to_string(a.completedHeadroom),
-         }));
-}
-
-JournalEntrySpec bonusEnd(const Meta& meta, const BonusRef& bonus, const std::string& why)
-{
-  const BonusKeys k      = bonusKeys(bonus.player, bonus.unit, bonus.bonusId);
-  const AccountKey avail = available(bonus.player, bonus.unit);
-  const AccountKey lost  = forfeit(bonus.unit);
-  return spec(JournalTemplate::CasinoBonusEnd,
-              meta,
-              {
-                .idempotencyKey = "bonus:" + bonus.bonusId + ":end",
-                .links          = {link(LinkType::Bonus, bonus.bonusId)},
-                .reads          = {k.locked, k.restricted, avail, lost},
-                .planner =
-                  [k, avail, lost](const BalanceView& v)
-                {
-                  if (!v.isOpen(k.locked))
-                  {
-                    return Plan::rejected("bonus already ended");
-                  }
-                  const Amount locked     = v.balance(k.locked);
-                  const Amount restricted = v.balance(k.restricted);
-                  return locked == 0 && restricted == 0 ? Plan::rejected("bonus holds no money; close its accounts instead")
-                                                        : Plan{.transfers = {move(k.locked, lost, locked), move(k.restricted, avail, restricted)}};
-                },
-                .plannerInput = why,
-                .closeAfter   = {k.locked, k.restricted},
-              });
-}
-
-// --- Rollback ----------------------------------------------------------------------------------
-
-std::vector<RolledBack> legsOf(const JournalEntryRecord& entry, const std::function<std::optional<AccountKey>(AccountId)>& keyOf)
-{
-  std::vector<RolledBack> legs;
-  for (const auto& t : entry.transfers)
-  {
-    const auto from = keyOf(t.fromId);
-    const auto to   = keyOf(t.toId);
-    if (!from || !to)
-    {
-      continue;
-    }
-    if (to->type == AccountType::CasinoAggregatorClearing && from->type != AccountType::CasinoAggregatorClearing)
-    {
-      legs.push_back(RolledBack{
-        .account  = from->type,
-        .toPlayer = -t.amount,
-      });
-    }
-    else if (from->type == AccountType::CasinoAggregatorClearing && to->type != AccountType::CasinoAggregatorClearing)
-    {
-      legs.push_back(RolledBack{
-        .account  = to->type,
-        .toPlayer = t.amount,
-      });
-    }
-  }
-  return legs;
 }
 
 namespace
@@ -363,10 +89,10 @@ struct WalletKeys
 
 WalletKeys walletKeys(OwnerId player, Unit unit, const std::string& bonusId)
 {
-  const Unit a = wallet::allowanceUnit(unit);
-  const Unit s = wallet::slotUnit(unit.currency);
+  const Unit a = allowanceUnit(unit);
+  const Unit s = slotUnit(unit.currency);
   return WalletKeys{
-    .restricted      = playerKey(AccountType::PlayerRestricted, player, unit, bonusId),
+    .restricted      = playerKey(AccountType::PlayerBonusDeposit, player, unit, bonusId),
     .winnings        = playerKey(AccountType::PlayerBonusWinnings, player, unit, bonusId),
     .allowance       = playerKey(AccountType::BonusAllowance, player, a, bonusId),
     .allowanceSource = houseKey(AccountType::BonusControlSource, a),
@@ -400,7 +126,220 @@ BonusState stateOf(const BalanceView& v, const WalletKeys& k)
 
 } // namespace
 
-JournalEntrySpec rollback(const Meta& meta, const RollbackArgs& a)
+namespace
+{
+
+R bonusBet(const Meta& meta, const BetArgs& a, const Owner& owner)
+{
+  if (!allIn(owner.unit, {a.stake}))
+  {
+    return R::fail(notInBonusUnit());
+  }
+  const WalletKeys k        = walletKeys(owner.player, owner.unit, owner.bonusId);
+  const AccountKey avail    = available(owner.player, owner.unit);
+  const AccountKey clearing = aggregator(a.aggregator, owner.unit);
+  const auto planner        = [a, k, avail, clearing](const BalanceView& v)
+  {
+    if (stateOf(v, k) != BonusState::Active)
+    {
+      return Plan::rejected("the bonus is not active");
+    }
+    const Amount principal = v.balance(k.restricted);
+    const Amount free      = std::max<Amount>(0, v.balance(avail));
+    const Amount held      = v.balance(k.winnings);
+    // Three balances can add up past int64; the stake can't, so the minimum fits.
+    const __int128 spendable = static_cast<__int128>(principal) + free + held;
+    const Amount wanted      = a.partial ? static_cast<Amount>(std::min<__int128>(a.stake.amount, spendable)) : a.stake.amount;
+    if (wanted == 0)
+    {
+      return Plan::rejected("no money for the stake");
+    }
+    const Amount fromPrinc = std::min(wanted, principal);
+    const Amount fromFree  = std::min(wanted - fromPrinc, free);
+    const Amount fromHeld  = std::min(wanted - fromPrinc - fromFree, held);
+    const Amount rest      = wanted - fromPrinc - fromFree - fromHeld;
+    return Plan{.transfers = {move(k.restricted, clearing, fromPrinc),
+                              move(avail, clearing, fromFree + rest), // short: the engine refuses
+                              move(k.winnings, clearing, fromHeld)}};
+  };
+  return R::of(spec(JournalTemplate::CasinoBetPlaced,
+                    meta,
+                    {
+                      .idempotencyKey = roundKey(a.aggregatorTxId),
+                      .links          = roundLinks(a.roundId, a.aggregatorTxId, owner.bonusId),
+                      .reads          = walletReads(k, {avail, clearing}),
+                      .planner        = planner,
+                      .plannerInput   = std::to_string(a.stake.amount) + (a.partial ? ";partial" : ""),
+                    }));
+}
+
+R bonusWin(const Meta& meta, const WinArgs& a, const Owner& owner)
+{
+  if (!allIn(owner.unit, {a.funds}))
+  {
+    return R::fail(notInBonusUnit());
+  }
+  const WalletKeys k        = walletKeys(owner.player, owner.unit, owner.bonusId);
+  const AccountKey avail    = available(owner.player, owner.unit);
+  const AccountKey clearing = aggregator(a.aggregator, owner.unit);
+  const AccountKey lost     = forfeit(owner.unit);
+  const auto planner        = [amount = a.funds.amount, k, avail, clearing, lost](const BalanceView& v)
+  {
+    switch (stateOf(v, k))
+    {
+      case BonusState::Active:
+        return Plan{.transfers = {move(clearing, k.winnings, amount)}};
+      case BonusState::Completed:
+      {
+        const Amount paid = std::min(amount, v.balance(k.allowance));
+        return Plan{.transfers = {move(clearing, avail, paid), move(k.allowance, k.allowanceSource, paid), move(clearing, lost, amount - paid)}};
+      }
+      case BonusState::Cancelled:
+        return Plan{.transfers = {move(clearing, lost, amount)}};
+      default:
+        return Plan::rejected("the bonus is not active");
+    }
+  };
+  return R::of(spec(JournalTemplate::CasinoWinPaid,
+                    meta,
+                    {
+                      .idempotencyKey = roundKey(a.aggregatorTxId),
+                      .links          = roundLinks(a.roundId, a.aggregatorTxId, owner.bonusId),
+                      .reads          = walletReads(k, {avail, clearing, lost}),
+                      .planner        = planner,
+                      .plannerInput   = std::to_string(a.funds.amount),
+                    }));
+}
+
+} // namespace
+
+R betPlaced(const Meta& meta, const BetArgs& a)
+{
+  const Unit unit          = a.stake.unit;
+  const Amount stakeAmount = a.stake.amount;
+  if (stakeAmount <= 0)
+  {
+    return R::fail("stake must be > 0");
+  }
+  if (a.bonusId)
+  {
+    return bonusBet(meta,
+                    a,
+                    Owner{
+                      .player  = a.player,
+                      .unit    = unit,
+                      .bonusId = *a.bonusId,
+                    });
+  }
+  const AccountKey avail    = available(a.player, unit);
+  const AccountKey clearing = aggregator(a.aggregator, unit);
+  const std::string input   = std::to_string(a.player) + ";" + a.aggregator + ";" + std::to_string(stakeAmount);
+  const auto key            = roundKey(a.aggregatorTxId);
+  const auto links          = roundLinks(a.roundId, a.aggregatorTxId, std::nullopt);
+  if (!a.partial)
+  {
+    return R::of(spec(JournalTemplate::CasinoBetPlaced,
+                      meta,
+                      {
+                        .idempotencyKey = key,
+                        .links          = links,
+                        .transfers      = {move(avail, clearing, stakeAmount)},
+                        .plannerInput   = input,
+                      }));
+  }
+  return R::of(spec(JournalTemplate::CasinoBetPlaced,
+                    meta,
+                    {
+                      .idempotencyKey = key,
+                      .links          = links,
+                      .reads          = {avail, clearing},
+                      .planner =
+                        [avail, clearing, stake = stakeAmount](const BalanceView& v)
+                      {
+                        const Amount taken = std::min(stake, std::max<Amount>(0, v.balance(avail)));
+                        return taken == 0 ? Plan::rejected("no money for the stake") : Plan{.transfers = {move(avail, clearing, taken)}};
+                      },
+                      .plannerInput = input + ";partial",
+                    }));
+}
+
+R winPaid(const Meta& meta, const WinArgs& a)
+{
+  if (a.funds.amount < 0)
+  {
+    return R::fail("a win must be >= 0");
+  }
+  if (a.bonusId)
+  {
+    return bonusWin(meta,
+                    a,
+                    Owner{
+                      .player  = a.player,
+                      .unit    = a.funds.unit,
+                      .bonusId = *a.bonusId,
+                    });
+  }
+  const AccountKey avail    = available(a.player, a.funds.unit);
+  const AccountKey clearing = aggregator(a.aggregator, a.funds.unit);
+  const auto key            = roundKey(a.aggregatorTxId);
+  const auto links          = roundLinks(a.roundId, a.aggregatorTxId, std::nullopt);
+  if (a.funds.amount == 0)
+  {
+    // A lost round: accepted, nothing moves (NothingToPost).
+    return R::of(spec(JournalTemplate::CasinoWinPaid,
+                      meta,
+                      {
+                        .idempotencyKey = key,
+                        .links          = links,
+                        .reads          = {avail},
+                        .planner =
+                          [](const BalanceView&)
+                        {
+                          return Plan{};
+                        },
+                        .plannerInput = "zero",
+                      }));
+  }
+  return R::of(spec(JournalTemplate::CasinoWinPaid,
+                    meta,
+                    {
+                      .idempotencyKey = key,
+                      .links          = links,
+                      .transfers      = {move(clearing, avail, a.funds.amount)},
+                    }));
+}
+
+// --- Rollback ----------------------------------------------------------------------------------
+std::vector<RolledBack> legsOf(const JournalEntryRecord& entry, const std::function<std::optional<AccountKey>(AccountId)>& keyOf)
+{
+  std::vector<RolledBack> legs;
+  for (const auto& t : entry.transfers)
+  {
+    const auto from = keyOf(t.fromId);
+    const auto to   = keyOf(t.toId);
+    if (!from || !to)
+    {
+      continue;
+    }
+    if (to->type == AccountType::CasinoAggregatorClearing && from->type != AccountType::CasinoAggregatorClearing)
+    {
+      legs.push_back(RolledBack{
+        .account  = from->type,
+        .toPlayer = -t.amount,
+      });
+    }
+    else if (from->type == AccountType::CasinoAggregatorClearing && to->type != AccountType::CasinoAggregatorClearing)
+    {
+      legs.push_back(RolledBack{
+        .account  = to->type,
+        .toPlayer = t.amount,
+      });
+    }
+  }
+  return legs;
+}
+
+JournalEntrySpec rolledBack(const Meta& meta, const RollbackArgs& a)
 {
   const auto links = [&]
   {
@@ -415,11 +354,11 @@ JournalEntrySpec rollback(const Meta& meta, const RollbackArgs& a)
     return l;
   }();
   const AccountKey avail              = available(a.player, a.unit);
-  const AccountKey receivable         = playerKey(AccountType::PlayerReceivable, a.player, a.unit);
+  const AccountKey debt               = playerKey(AccountType::PlayerDebt, a.player, a.unit);
   const AccountKey clearing           = aggregator(a.aggregator, a.unit);
   const AccountKey lost               = forfeit(a.unit);
   const std::optional<WalletKeys> k   = a.bonusId ? std::optional<WalletKeys>(walletKeys(a.player, a.unit, *a.bonusId)) : std::nullopt;
-  const std::vector<AccountKey> reads = k ? walletReads(*k, {avail, receivable, clearing, lost}) : std::vector<AccountKey>{avail, receivable, clearing, lost};
+  const std::vector<AccountKey> reads = k ? walletReads(*k, {avail, debt, clearing, lost}) : std::vector<AccountKey>{avail, debt, clearing, lost};
 
   std::map<AccountType, Amount> stakes, wins; // positive amounts per player-side account type
   std::string input;
@@ -429,7 +368,7 @@ JournalEntrySpec rollback(const Meta& meta, const RollbackArgs& a)
     input += std::to_string(ledger_api::toInt(leg.account)) + ":" + std::to_string(leg.toPlayer) + ";";
   }
 
-  const auto planner = [stakes, wins, k, avail, receivable, clearing, lost](const BalanceView& v)
+  const auto planner = [stakes, wins, k, avail, debt, clearing, lost](const BalanceView& v)
   {
     const auto amount = [](const std::map<AccountType, Amount>& m, AccountType t)
     {
@@ -441,7 +380,7 @@ JournalEntrySpec rollback(const Meta& meta, const RollbackArgs& a)
       for (const auto& [type, x] : *m)
       {
         const bool known = type == AccountType::PlayerAvailable || type == AccountType::HouseBonusForfeit ||
-                           ((type == AccountType::PlayerRestricted || type == AccountType::PlayerBonusWinnings) && m == &stakes) ||
+                           ((type == AccountType::PlayerBonusDeposit || type == AccountType::PlayerBonusWinnings) && m == &stakes) ||
                            (type == AccountType::PlayerBonusWinnings && m == &wins);
         if (!known)
         {
@@ -450,7 +389,7 @@ JournalEntrySpec rollback(const Meta& meta, const RollbackArgs& a)
       }
     }
     const bool walletLegs =
-      amount(stakes, AccountType::PlayerRestricted) + amount(stakes, AccountType::PlayerBonusWinnings) + amount(wins, AccountType::PlayerBonusWinnings) > 0;
+      amount(stakes, AccountType::PlayerBonusDeposit) + amount(stakes, AccountType::PlayerBonusWinnings) + amount(wins, AccountType::PlayerBonusWinnings) > 0;
     if (walletLegs && !k)
     {
       return Plan::rejected("the targets belong to a casino bonus: name it");
@@ -463,7 +402,7 @@ JournalEntrySpec rollback(const Meta& meta, const RollbackArgs& a)
 
     Plan p;
     Amount toAvailable = amount(stakes, AccountType::PlayerAvailable) - amount(wins, AccountType::PlayerAvailable);
-    if (const Amount x = amount(stakes, AccountType::PlayerRestricted); x > 0)
+    if (const Amount x = amount(stakes, AccountType::PlayerBonusDeposit); x > 0)
     {
       if (state == BonusState::Active)
       {
@@ -507,11 +446,11 @@ JournalEntrySpec rollback(const Meta& meta, const RollbackArgs& a)
       const Amount owed  = -toAvailable;
       const Amount taken = std::min(owed, std::max<Amount>(0, v.balance(avail)));
       p.transfers.push_back(move(avail, clearing, taken));
-      p.transfers.push_back(move(receivable, clearing, owed - taken));
+      p.transfers.push_back(move(debt, clearing, owed - taken));
     }
     return p;
   };
-  return spec(JournalTemplate::CasinoRollback,
+  return spec(JournalTemplate::CasinoRolledBack,
               meta,
               {
                 .idempotencyKey = roundKey(a.aggregatorTxId),
@@ -523,43 +462,24 @@ JournalEntrySpec rollback(const Meta& meta, const RollbackArgs& a)
               });
 }
 
-// --- Bonus wallet v2 ---------------------------------------------------------------------------
+// --- The bonus wallet --------------------------------------------------------------------------
 
-namespace wallet
+JournalEntrySpec depositReserved(const Meta& meta, OwnerId player, const std::string& depositUuid, const Funds& funds)
 {
-
-Unit allowanceUnit(Unit money)
-{
-  return Unit{
-    .moneyType = MoneyType::Allowance,
-    .currency  = money.currency,
-  };
-}
-
-Unit slotUnit(Currency currency)
-{
-  return Unit{
-    .moneyType = MoneyType::BonusSlot,
-    .currency  = currency,
-  };
-}
-
-JournalEntrySpec reserveDeposit(const Meta& meta, OwnerId player, const std::string& depositUuid, const Funds& funds)
-{
-  return spec(JournalTemplate::CasinoDepositReserve,
+  return spec(JournalTemplate::CasinoDepositReserved,
               meta,
               {
                 .idempotencyKey = "casino-deposit:" + depositUuid + ":reserve",
                 .links          = {link(LinkType::PaymentTransaction, depositUuid)},
-                .transfers = {move(available(player, funds.unit), playerKey(AccountType::PlayerRestricted, player, funds.unit, depositUuid), funds.amount)},
+                .transfers = {move(available(player, funds.unit), playerKey(AccountType::PlayerBonusDeposit, player, funds.unit, depositUuid), funds.amount)},
               });
 }
 
-JournalEntrySpec releaseDeposit(const Meta& meta, OwnerId player, Unit unit, const std::string& depositUuid)
+JournalEntrySpec depositReleased(const Meta& meta, OwnerId player, Unit unit, const std::string& depositUuid)
 {
-  const AccountKey reserved = playerKey(AccountType::PlayerRestricted, player, unit, depositUuid);
+  const AccountKey reserved = playerKey(AccountType::PlayerBonusDeposit, player, unit, depositUuid);
   const AccountKey avail    = available(player, unit);
-  return spec(JournalTemplate::CasinoDepositRelease,
+  return spec(JournalTemplate::CasinoDepositReleased,
               meta,
               {
                 .idempotencyKey = "casino-deposit:" + depositUuid + ":release",
@@ -576,7 +496,7 @@ JournalEntrySpec releaseDeposit(const Meta& meta, OwnerId player, Unit unit, con
               });
 }
 
-R activate(const Meta& meta, const ActivateArgs& a)
+R bonusActivated(const Meta& meta, const ActivateArgs& a)
 {
   if (!allIn(a.owner.unit, {a.cashoutCap}))
   {
@@ -584,7 +504,7 @@ R activate(const Meta& meta, const ActivateArgs& a)
   }
   const WalletKeys k = walletKeys(a.owner.player, a.owner.unit, a.owner.bonusId);
   const std::optional<AccountKey> deposit =
-    a.depositUuid ? std::optional<AccountKey>(playerKey(AccountType::PlayerRestricted, a.owner.player, a.owner.unit, *a.depositUuid)) : std::nullopt;
+    a.depositUuid ? std::optional<AccountKey>(playerKey(AccountType::PlayerBonusDeposit, a.owner.player, a.owner.unit, *a.depositUuid)) : std::nullopt;
   const auto transfers =
     a.cashoutCap
       ? std::vector<TransferSpec>{move(k.slotSource, k.slot, 1), move(k.slotSource, k.live, 1), move(k.allowanceSource, k.allowance, a.cashoutCap->amount)}
@@ -606,7 +526,7 @@ R activate(const Meta& meta, const ActivateArgs& a)
     return v.isOpen(*deposit) ? Plan{.transfers = {move(*deposit, k.restricted, v.balance(*deposit))}}
                               : Plan::rejected("the deposit's reservation was released or used by another bonus");
   };
-  return R::of(spec(JournalTemplate::CasinoWalletActivate,
+  return R::of(spec(JournalTemplate::CasinoBonusActivated,
                     meta,
                     {
                       .idempotencyKey = "wallet:" + a.owner.bonusId + ":activate",
@@ -620,96 +540,14 @@ R activate(const Meta& meta, const ActivateArgs& a)
                     }));
 }
 
-R stake(const Meta& meta, const StakeArgs& a)
-{
-  if (!allIn(a.owner.unit, {a.stake}))
-  {
-    return R::fail(notInBonusUnit());
-  }
-  const WalletKeys k        = walletKeys(a.owner.player, a.owner.unit, a.owner.bonusId);
-  const AccountKey avail    = available(a.owner.player, a.owner.unit);
-  const AccountKey clearing = aggregator(a.aggregator, a.owner.unit);
-  const auto planner        = [a, k, avail, clearing](const BalanceView& v)
-  {
-    if (stateOf(v, k) != BonusState::Active)
-    {
-      return Plan::rejected("the bonus is not active");
-    }
-    const Amount principal = v.balance(k.restricted);
-    const Amount free      = std::max<Amount>(0, v.balance(avail));
-    const Amount held      = v.balance(k.winnings);
-    // Three balances can add up past int64; the stake can't, so the minimum fits.
-    const __int128 spendable = static_cast<__int128>(principal) + free + held;
-    const Amount wanted      = a.partial ? static_cast<Amount>(std::min<__int128>(a.stake.amount, spendable)) : a.stake.amount;
-    if (wanted == 0)
-    {
-      return Plan::rejected("no money for the stake");
-    }
-    const Amount fromPrinc = std::min(wanted, principal);
-    const Amount fromFree  = std::min(wanted - fromPrinc, free);
-    const Amount fromHeld  = std::min(wanted - fromPrinc - fromFree, held);
-    const Amount rest      = wanted - fromPrinc - fromFree - fromHeld;
-    return Plan{.transfers = {move(k.restricted, clearing, fromPrinc),
-                              move(avail, clearing, fromFree + rest), // short: the engine refuses
-                              move(k.winnings, clearing, fromHeld)}};
-  };
-  return R::of(spec(JournalTemplate::CasinoBet,
-                    meta,
-                    {
-                      .idempotencyKey = roundKey(a.aggregatorTxId),
-                      .links          = roundLinks(a.roundId, a.aggregatorTxId, a.owner.bonusId),
-                      .reads          = walletReads(k, {avail, clearing}),
-                      .planner        = planner,
-                      .plannerInput   = std::to_string(a.stake.amount) + (a.partial ? ";partial" : ""),
-                    }));
-}
-
-R win(const Meta& meta, const WinArgs& a)
-{
-  if (!allIn(a.owner.unit, {a.funds}))
-  {
-    return R::fail(notInBonusUnit());
-  }
-  const WalletKeys k        = walletKeys(a.owner.player, a.owner.unit, a.owner.bonusId);
-  const AccountKey avail    = available(a.owner.player, a.owner.unit);
-  const AccountKey clearing = aggregator(a.aggregator, a.owner.unit);
-  const AccountKey lost     = forfeit(a.owner.unit);
-  const auto planner        = [amount = a.funds.amount, k, avail, clearing, lost](const BalanceView& v)
-  {
-    switch (stateOf(v, k))
-    {
-      case BonusState::Active:
-        return Plan{.transfers = {move(clearing, k.winnings, amount)}};
-      case BonusState::Completed:
-      {
-        const Amount paid = std::min(amount, v.balance(k.allowance));
-        return Plan{.transfers = {move(clearing, avail, paid), move(k.allowance, k.allowanceSource, paid), move(clearing, lost, amount - paid)}};
-      }
-      case BonusState::Cancelled:
-        return Plan{.transfers = {move(clearing, lost, amount)}};
-      default:
-        return Plan::rejected("the bonus is not active");
-    }
-  };
-  return R::of(spec(JournalTemplate::CasinoWin,
-                    meta,
-                    {
-                      .idempotencyKey = roundKey(a.aggregatorTxId),
-                      .links          = roundLinks(a.roundId, a.aggregatorTxId, a.owner.bonusId),
-                      .reads          = walletReads(k, {avail, clearing, lost}),
-                      .planner        = planner,
-                      .plannerInput   = std::to_string(a.funds.amount),
-                    }));
-}
-
-R hold(const Meta& meta, const Owner& owner, const Funds& funds, std::string idempotencyKey)
+R bonusWinHeld(const Meta& meta, const Owner& owner, const Funds& funds, std::string idempotencyKey)
 {
   if (funds.unit != owner.unit)
   {
     return R::fail(notInBonusUnit());
   }
   const WalletKeys k = walletKeys(owner.player, owner.unit, owner.bonusId);
-  return R::of(spec(JournalTemplate::CasinoWalletHold,
+  return R::of(spec(JournalTemplate::CasinoBonusWinHeld,
                     meta,
                     {
                       .idempotencyKey = std::move(idempotencyKey),
@@ -725,7 +563,7 @@ R hold(const Meta& meta, const Owner& owner, const Funds& funds, std::string ide
                     }));
 }
 
-R settle(const Meta& meta, const SettleArgs& a)
+R bonusSettled(const Meta& meta, const SettleArgs& a)
 {
   if (!allIn(a.owner.unit, {a.bonusBalance, a.cashoutCap}))
   {
@@ -786,7 +624,7 @@ R settle(const Meta& meta, const SettleArgs& a)
     p.transfers.push_back(move(k.allowance, k.allowanceSource, released));
     return p;
   };
-  return R::of(spec(JournalTemplate::CasinoWalletSettle,
+  return R::of(spec(JournalTemplate::CasinoBonusSettled,
                     meta,
                     {
                       .idempotencyKey = "wallet:" + a.owner.bonusId + ":settle:" + a.externalId,
@@ -797,7 +635,5 @@ R settle(const Meta& meta, const SettleArgs& a)
                                       (a.cashoutCap ? std::to_string(a.cashoutCap->amount) : ""),
                     }));
 }
-
-} // namespace wallet
 
 } // namespace ledger::templates::casino

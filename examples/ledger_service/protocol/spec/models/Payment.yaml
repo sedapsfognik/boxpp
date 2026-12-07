@@ -14,3 +14,6 @@ properties:
   transaction:
     type: uuid
     description: The payment's transaction uuid
+  provider_tx:
+    type: optional<RefId>
+    description: The provider's own transaction id, when known; linked to the entry (ProviderTx)

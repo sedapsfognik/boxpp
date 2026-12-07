@@ -6,12 +6,12 @@
 // POST /poker/waitlist/return on the `admin` server - leave a waitlist: the whole entry → available.
 // WaitlistReturn: the whole entry back to available; the entry closes.
 
-BOXPP_HTTP(LedgerService, WaitlistReturn, body)
+BOXPP_HTTP(LedgerService, PokerWaitlistReturned, body)
 {
   return ledger_service::answer(
-    ledger_service::engine().post(ledger::templates::poker::waitlistReturn(ledger_service::meta(ledger_api::UpdateBalanceReason::WaitlistReturn),
-                                                                           body->player().value(),
-                                                                           ledger_service::unitOf(*body->money_config()),
-                                                                           body->entry().value(),
-                                                                           body->idempotency_key().value())));
+    ledger_service::engine().post(ledger::templates::poker::waitlistReturned(ledger_service::meta(ledger_api::UpdateBalanceReason::WaitlistReturn),
+                                                                             body->player().value(),
+                                                                             ledger_service::unitOf(*body->money_config()),
+                                                                             body->entry().value(),
+                                                                             body->idempotency_key().value())));
 }

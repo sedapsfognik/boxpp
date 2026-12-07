@@ -24,12 +24,12 @@ story script then walks through the service:
 
 Then read one path end to end, top to bottom:
 
-1. `protocol/spec/service/LedgerService.yaml` — `http/admin/post/transfers`: the contract.
-2. `protocol/spec/models/requests/Transfer.yaml` — what a valid request is (a `Funds` amount is a
+1. `protocol/spec/service/LedgerService.yaml` — `http/admin/post/p2p/transfer`: the contract.
+2. `protocol/spec/models/requests/P2pTransferred.yaml` — what a valid request is (a `Funds` amount is a
    `PositiveCents`, `IdempotencyKey` 1–128 characters). boxpp rejects anything else with 400 before any
    code of ours runs.
-3. `src/HttpAdminPostTransfers.cpp` — the whole handler: one template call.
-4. `ledger/src/templates/other.cpp` (`p2pTransfer`) — the posting rule: which accounts, which amounts.
+3. `src/HttpAdminPostP2pTransfer.cpp` — the whole handler: one template call.
+4. `ledger/src/templates/other.cpp` (`p2p::transferred`) — the posting rule: which accounts, which amounts.
 5. `ledger/src/engine/ledger.cpp` (`postCore`) — locks, idempotency, planner, postings, the
    `seq` guard.
 6. `ledger/src/storage/postgres_storage.cpp` — the SQL, as typed sqlpp11 over tables generated
@@ -37,7 +37,7 @@ Then read one path end to end, top to bottom:
 
 ## What each part brings
 
-**boxpp** (the framework) — the service is 13 handler files and one wiring file:
+**boxpp** (the framework) — the service is one handler file per endpoint and one wiring file:
 
 - One YAML spec is the contract. Models, validation, routing, API-key auth, JSON, the C++ and
   TypeScript clients and the service skeleton are generated from it; the handler body holds
@@ -45,7 +45,7 @@ Then read one path end to end, top to bottom:
 - Resources by name (`http: [public, admin]`, `postgres: [ledger]`, `rabbitmq: [payments]`): the
   service refuses to start if the settings and the spec disagree.
 - The same posting over HTTP and RabbitMQ (`DepositApproved` is the event twin of
-  `POST /deposits`), and a scheduled job, each with its own handler macro.
+  `POST /deposit/approve`, the same model), and a scheduled job, each with its own handler macro.
 - Database: dbmate migrations → a committed `schema.sql` snapshot (`tools/boxpp db snapshot`,
   checked by `tools/boxpp db check`) → sqlpp11 table classes generated at build time. A query
   that names a column the schema lacks doesn't compile.
@@ -58,7 +58,7 @@ Then read one path end to end, top to bottom:
 - Idempotency on every posting (same key + same request = `already_posted`, different request =
   conflict), reversals at most once, accounts locked in id order with a `seq` guard.
 - The chart of accounts and the templates of payments, poker, casino, tournaments and promotions;
-  this service exposes the payments and P2P/adjustment templates.
+  this service exposes every one of them, one endpoint per operation.
 - Reconciliation of invariants I1–I11, incremental from checkpoints (I11: linked balances, e.g. rake points = rake × 10⁶).
 - Tests: unit, per template, property-based, a differential test (PostgreSQL storage vs the
   in-memory oracle on random operation sequences) and concurrency tests (deadlocks, idempotency
@@ -82,23 +82,28 @@ Then read one path end to end, top to bottom:
 | **The ledger never throws**: templates return `Result`, postings `PostOutcome`, reads `ReadResult`, the storage `StorageResult`; sqlpp11's exceptions are caught in the PostgreSQL storage only | boxpp's error model, everywhere | Exceptions inside the library (the first version) |
 | API keys on both servers | boxpp's simplest auth, enough locally | JWT (boxpp supports it per endpoint) |
 | **Every balance operation account_service performs has an endpoint** ([COMPATIBILITY.md](COMPATIBILITY.md)), limits staying with the callers | account_service's custom updates move to the ledger through the generated client | Limits in the ledger |
-| **Hand results are posted as today's per-player nets** (`hand_settlement_net`): rake from whoever paid it, losers' chips to winners in the order given | The game server sends nets, not pots | Pairwise settlement from pots (`hand_settlement`, kept), which needs a game-server change |
+| **Hand results are posted as today's per-player nets** (`PokerHandNetsSettled`): rake from whoever paid it, losers' chips to winners in the order given | The game server sends nets, not pots | Pairwise settlement from pots (`PokerHandSettled`, kept), which needs a game-server change |
+| **Target for hands: the game server sends each player-to-player transfer and each player's rake** (`PokerHandSettled`, 23); the ledger checks they balance and books them, it doesn't compute them from pots. `PokerHandNetsSettled` (27) is retired then. Until the game server sends them, nothing changes — decided | The money's real path from player to player is on record (chip dumping, disputes), and the game logic stays in the game server | `PokerHandSettled` computing the transfers from pots (what it does today) |
 | **Tournaments get a real pool and chips**: buy-in → `tournament_pool`, fee → `house_fee_income`, chips from `tournament_chip_issuer` | Today real money vanishes at buy-in and prizes appear from nowhere | No pool (chips only) |
-| **The casino bonus is wallet v2** (`fix/welcome-pack-withdrawal-v2`): the ledger holds the principal, held winnings and the allowance; bonus money stays in the casino | What casino_service `develop` calls | The library's first design (bonus money and wagering in the ledger), kept but not exposed |
-| **A rollback of spent money becomes debt** (`player_receivable`), not a negative available | Available is never negative in the ledger | Refuse the rollback |
+| **Chips move only with money** — decided: `TournamentChips` (35) is retired; a rebuy or add-on is `TournamentBoughtIn` again (`reason` Rebuy or AutoRebuy), leaving the table is `TournamentCashedOut` (37). `TournamentRegister` (30) and `TournamentOverlay` (32) are retired: `TournamentBoughtIn` issues the chips, `TournamentPrizeAwarded` covers what the pool lacks | Chips without money let a paid rebuy issue chips the pool never got, with any reason | A chip adjustment endpoint (with or without an actor) |
+| **The casino bonus is wallet v2** (`fix/welcome-pack-withdrawal-v2`): the ledger holds the principal (`player_bonus_deposit`), held winnings and the allowance; bonus money stays in the casino. The first design (bonus money and wagering in the ledger: operations 40 and 43, `player_bonus_locked`, `bonus_wager_*`, the `Wager` unit) is retired | What casino_service `develop` calls | Keep the first design in the library, unexposed |
+| **A rollback of spent money becomes debt** (`player_debt`), not a negative available | Available is never negative in the ledger | Refuse the rollback |
 | **`NothingToPost`** is a 200: a lost round, a late settle with no allowance left, an empty flush | Today they are accepted; nothing moves | 4xx |
-| **D-R1. New reasons** `CasinoDepositReserve` 97, `CasinoDepositRelease` 98, `CasinoBonusActivate` 99, `TournamentPoolClose` 100, `CurrencyConversion` 101 (and welcome v2's `CasinoBonusForfeiture` 96) — decided | Money the ledger books where account_service writes no audit row today. The platform takes the same numbers: game_engine `UpdateBalanceReason`, account_service `V1.362__ledger_update_balance_reasons.sql` | Reuse existing reasons |
+| **D-R1. New reasons** `CasinoDepositReserved` 97, `CasinoDepositReleased` 98, `CasinoBonusActivated` 99, `TournamentClosed` 100, `CurrencyConverted` 101 (and welcome v2's `CasinoBonusForfeiture` 96), named like their operations — decided | Money the ledger books where account_service writes no audit row today. The platform takes the same numbers: game_engine `UpdateBalanceReason`, account_service `V1.362__ledger_update_balance_reasons.sql` | Reuse existing reasons |
+| **D-R7. New reasons** `DepositHeld` 102, `DepositReleased` 103, `FundsConfiscated` 104, `DepositChargedBack` 105, `DebtWrittenOff` 106, for the six new endpoints (`/deposit/hold`, `/deposit/release`, `/deposit/refund` with #80–82, `/deposit/charge_back`, `/funds/confiscate`, `/debt/write_off`) — decided | account_service has no reason for holds, chargebacks, confiscations or write-offs. The platform takes the same numbers and names, as for D-R1 | Reuse #80–82 or ManualBalanceEdit |
 | **D-R2. Employee and volunteer prizes (#72, #73) are payroll** (`house_payroll_expense`) — decided | A payment to staff is a cost of staff, like #60, #70, #71 | Bonus expense (decision record §4.6) |
 | **D-R3. A PRM or risk-manager decline (#8, #91) keeps the money as `player_withheld`**, shown apart — decided | Still the player's money, not playable or withdrawable. Player-facing totals leave it out; admin views show it as its own line (`GET /players/{p}/balances` returns it as its own account type) | Book it to the house, as today's rows effectively do |
 | **D-R4. The withdrawal revision is the ledger's**: `GET /players/{p}/withdrawal_revision` = the entry of the player's latest withdrawal request — decided | Casino and account api both read the ledger; the casino stops storing welcome v2's `bonus/context.withdrawal_revision` | Drop it; or carry it in the settle request |
-| **D-R5. Participation rake is exact, in rake points** — decided | The hand books its rake in whole cents (as the pots were raked) and each player's participation rake, a double today, in the RAKE_POINTS unit: 10⁶ points per cent, `1100 + money type` (1101 for real money), split by largest remainder so a hand's points are exactly rake × 10⁶. Rakeback, deposit and referral bonuses read the points and round once, when they pay. Invariant I11 keeps points issued = `house_rake` × 10⁶ | Round per hand (loses fractions); doubles (sums depend on order, can't reconcile); NUMERIC everywhere |
+| **D-R5. Participation rake is exact, in rake points** — decided | The hand books its rake in whole cents (as the pots were raked) and each player's participation rake, a double today, in the RAKE_POINTS unit: 10⁶ points per cent, the money type's `RakePoints*` (1003 for real money), split by largest remainder so a hand's points are exactly rake × 10⁶. Rakeback, deposit and referral bonuses read the points and round once, when they pay. Invariant I11 keeps points issued = `house_rake` × 10⁶ | Round per hand (loses fractions); doubles (sums depend on order, can't reconcile); NUMERIC everywhere |
 | **D-R6. Wins after a cancelled bonus are forfeited**; a rollback takes them back from the forfeit; a rollback of a win settled with a completed bonus is refused (422) for manual review — decided | Matches welcome v2, which reports a reconciliation error there | Take it back as debt and reopen the allowance |
 | **Every amount is `Funds`** (money type + currency + cents; `FundsOrZero`, `SignedFunds`, `FundsChange`), a kind of money without one a `MoneyConfig`. `Cents` is any value (balances, results); requests use `PositiveCents` (≥ 1), `CentsOrZero` (≥ 0) and `NonZeroCents` (signed, `except: [0]`, instead of a `Direction` field) | A money type never travels without its currency, nor an amount without both (as account api's Funds); several amounts in one request are each a `Funds`, refused (400) in different units | Currency + optional money type + bare amounts |
 | `Currency` keeps ISO 4217 numbers; the platform's non-ISO currencies get the ledger's own codes from 2001 (TournamentChip, PlayMoneyChip, CastaCoin, USDT) | ISO where it exists; every unit has a currency now | The platform's own numbering (GBP 1, EUR 2, …) |
-| `MoneyType`: the platform's 1-5, the ledger's units contiguous from 1000 (Wager, Allowance, BonusSlot, RakePoints*) | Clear of future platform types; no arithmetic on enum values | Gaps (1100 + raked type) |
+| `MoneyType`: the platform's 1-5, the ledger's units from 1000 (Allowance, BonusSlot, RakePoints*; 1000 Wager is retired) | Clear of future platform types; no arithmetic on enum values | Gaps (1100 + raked type) |
 | **One live casino bonus per player and currency** (the slot is booked in the bonus's currency) | A unit always has a currency | Across currencies (needed a currency-less unit) |
 | **A rollback acts on its targets' entries** (`actsOn`): refused under the locks when a target was reversed or already rolled back, and a rolled-back entry can't be reversed | Two rollback callbacks of one bet, or a rollback and a reversal, returned the stake twice | Reading the targets before the posting's transaction |
 | `.clang-format` (team style + one member per line, braces everywhere, BOXPP macros declared) and `tools/boxpp-format`; the pre-push hook checks it | Formatting by tool, not by hand; no `clang-format off/on` | No committed style |
+| **One name per event** — decided: an operation is area + subject + verb in the past (`CasinoBonusActivated`); its request carries the same name; its endpoint is the same words in the present as a path (`/casino/bonus/activate`); its ledger function is the words after the area, in the area's namespace (`casino::bonusActivated`). House accounts start with `House`, player money accounts with `Player`. Numbers stay; a retired number is never reused | One name runs from the request to the stored entry, so a reader never maps between vocabularies | Names per layer (REST nouns, command requests, mixed operation names: what the service had) |
+| **VolunteerSalary (60)** is spelled right in the ledger's enum | Numbers go on the wire, so the name is the ledger's own | The platform's VolounteerSalary; the platform keeps it, since it stores the name in its database and maps it in its API |
 | The seed migration (`…_standard_chart.sql`) was **regenerated in place** for the new chart | Nothing is deployed yet; a local database must be recreated (`terraform destroy` + `apply`) | A new migration per chart change — required from the first deployment on |
 
 ## Open questions
@@ -115,9 +120,9 @@ Then read one path end to end, top to bottom:
    harmless (it reads, and the checkpoints are idempotent) but wasteful; a lock or a single
    scheduler instance would fix it.
 3. **Not done in the library** (from `ledger/README.md`):
-   - the FX conversion template;
    - compensation for a rejected casino bet;
-   - `WinLossFinalization`;
+   - `WinLossFinalization` as its own reason;
+   - `PokerHandSettled` from the game server's transfers;
    - reason allow-lists per template;
    - per-service database users and grants;
    - metrics;

@@ -267,7 +267,7 @@ boxpp::HttpResult<PlayerBalances> playerBalances(const ledger_api::PlayerId& pla
 
 boxpp::HttpResult<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player)
 {
-  const auto revision = engine().latestEntryOf(player.value(), ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequest);
+  const auto revision = engine().latestEntryOf(player.value(), ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequested);
   return revision.ok() ? boxpp::HttpResult<WithdrawalRevision>(WithdrawalRevisionValidator::create(player, revision.value.value_or(0)))
                        : boxpp::HttpResult<WithdrawalRevision>(Code::Service_Unavailable, why(*revision.failure));
 }

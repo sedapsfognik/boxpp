@@ -1,0 +1,11 @@
+name: DebtWrittenOff
+type: PlayerOperation
+description: >
+  The house forgives a player's whole debt in a money type and currency.
+properties:
+  money_config:
+    type: MoneyConfig
+  actor:
+    type: Actor
+  comment:
+    type: Comment

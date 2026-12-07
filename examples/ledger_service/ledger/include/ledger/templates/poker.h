@@ -12,13 +12,12 @@
 namespace ledger::templates::poker
 {
 
-JournalEntrySpec waitlistReserve(const Meta& meta, OwnerId player, const std::string& entryId, const Funds& funds, std::string idempotencyKey);
+JournalEntrySpec waitlistReserved(const Meta& meta, OwnerId player, const std::string& entryId, const Funds& funds, std::string idempotencyKey);
 // Returns the whole entry to available and closes it.
-JournalEntrySpec waitlistReturn(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, std::string idempotencyKey);
-JournalEntrySpec buyIn(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey);
+JournalEntrySpec waitlistReturned(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, std::string idempotencyKey);
+JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey);
 // Seats a waitlisted player: the whole entry → player_in_play(table); closes the entry.
-JournalEntrySpec
-buyInFromWaitlist(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, const std::string& tableId, std::string idempotencyKey);
+JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, const std::string& tableId, std::string idempotencyKey);
 // Seats a waitlisted player with `funds` chips (the table-rejoin rule may make it differ from what
 // the entry holds): the entry pays it, what the entry holds above it goes back to available, what it
 // lacks comes from available. Closes the entry.
@@ -30,16 +29,16 @@ struct SeatArgs
   std::string tableId;
   std::string idempotencyKey;
 };
-JournalEntrySpec seatFromWaitlist(const Meta& meta, const SeatArgs& a);
+JournalEntrySpec boughtIn(const Meta& meta, const SeatArgs& a);
 // Leaves the table: all chips back to available; closes player_in_play(table).
-JournalEntrySpec cashout(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, std::string idempotencyKey);
+JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, std::string idempotencyKey);
 // Takes `funds` chips off the table to available; closes player_in_play(table) when that empties it.
-JournalEntrySpec cashoutAmount(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey);
+JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey);
 // API restart after a game-server crash: returns hanging money (table or waitlist entry) to available.
-Result<JournalEntrySpec> maintenanceRestore(const Meta& meta, const AccountKey& hanging, const std::string& restoreRunId);
+Result<JournalEntrySpec> restored(const Meta& meta, const AccountKey& hanging, const std::string& restoreRunId);
 // Rakeback to available, or to the player's chips at a table (`tableId`).
 JournalEntrySpec
-rakeback(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey, const std::optional<std::string>& tableId = std::nullopt);
+rakebackPaid(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey, const std::optional<std::string>& tableId = std::nullopt);
 
 // --- Hand settlement --------------------------------------------------------------------------
 
@@ -95,7 +94,7 @@ Result<HandAllocation> allocateHand(const HandSettlementArgs& args);
 
 // One journal entry per hand. Rejected (error) if the allocation doesn't reproduce the reported
 // per-player results and rake exactly.
-Result<JournalEntrySpec> settleHand(const Meta& meta, const HandSettlementArgs& args);
+Result<JournalEntrySpec> handSettled(const Meta& meta, const HandSettlementArgs& args);
 
 // --- Hand settlement from per-player results ----------------------------------------------------
 // What the game server sends today: one signed result per player (after rake), the hand's rake and
@@ -134,9 +133,9 @@ std::vector<Amount> rakePoints(Amount rake, const std::vector<NetResult>& player
 
 // One journal entry per hand (idempotency key "hand:{table}:{hand}", like settleHand): the losers'
 // chips to the winners and the rake to house_rake (RAKE unit = the table's), and the rake points
-// from rake_points_issuer to each player. Rejected (error) if a player is listed twice, the rake or
+// from house_rake_points_issuer to each player. Rejected (error) if a player is listed twice, the rake or
 // a participation is negative, a net isn't in the rake's unit, the results don't sum to -rake, or
 // there is rake but no participation.
-Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlementArgs& args);
+Result<JournalEntrySpec> handNetsSettled(const Meta& meta, const NetSettlementArgs& args);
 
 } // namespace ledger::templates::poker

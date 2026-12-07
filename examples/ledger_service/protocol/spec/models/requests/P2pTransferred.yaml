@@ -1,0 +1,12 @@
+name: P2pTransferred
+type: object
+description: Player to player (P2P)
+properties:
+  from_player:
+    type: PlayerId
+  to_player:
+    type: PlayerId
+  funds:
+    type: Funds
+  idempotency_key:
+    type: IdempotencyKey

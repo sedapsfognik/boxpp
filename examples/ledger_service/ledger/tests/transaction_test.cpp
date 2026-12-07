@@ -248,128 +248,128 @@ std::vector<Step> story()
     {"deposit",
      [=](const MemoryLedger&)
      {
-       return payments::depositApprove(meta,
-                                       {
-                                         .player = kCarol,
-                                         .funds =
-                                           Funds{
-                                             .unit   = kEur,
-                                             .amount = 10000,
-                                           },
-                                         .provider        = "Skrill",
-                                         .transactionUuid = "dep-1",
-                                       });
+       return deposit::approved(meta,
+                                {
+                                  .player = kCarol,
+                                  .funds =
+                                    Funds{
+                                      .unit   = kEur,
+                                      .amount = 10000,
+                                    },
+                                  .provider        = "Skrill",
+                                  .transactionUuid = "dep-1",
+                                });
      }},
     {"deposit Dave",
      [=](const MemoryLedger&)
      {
-       return payments::depositApprove(meta,
-                                       {
-                                         .player = kDave,
-                                         .funds =
-                                           Funds{
-                                             .unit   = kEur,
-                                             .amount = 10000,
-                                           },
-                                         .provider        = "Skrill",
-                                         .transactionUuid = "dep-2",
-                                       });
+       return deposit::approved(meta,
+                                {
+                                  .player = kDave,
+                                  .funds =
+                                    Funds{
+                                      .unit   = kEur,
+                                      .amount = 10000,
+                                    },
+                                  .provider        = "Skrill",
+                                  .transactionUuid = "dep-2",
+                                });
      }},
     {"waitlist",
      [=](const MemoryLedger&)
      {
-       return ok(poker::waitlistReserve(meta,
-                                        kCarol,
-                                        "e1",
-                                        Funds{
-                                          .unit   = kEur,
-                                          .amount = 5000,
-                                        },
-                                        "wl1"));
+       return ok(poker::waitlistReserved(meta,
+                                         kCarol,
+                                         "e1",
+                                         Funds{
+                                           .unit   = kEur,
+                                           .amount = 5000,
+                                         },
+                                         "wl1"));
      }},
     {"seat",
      [=](const MemoryLedger&)
      {
-       return ok(poker::seatFromWaitlist(meta,
-                                         {
-                                           .player = kCarol,
-                                           .funds =
-                                             Funds{
-                                               .unit   = kEur,
-                                               .amount = 4000,
-                                             },
-                                           .entryId        = "e1",
-                                           .tableId        = "t1",
-                                           .idempotencyKey = "seat1",
-                                         }));
+       return ok(poker::boughtIn(meta,
+                                 {
+                                   .player = kCarol,
+                                   .funds =
+                                     Funds{
+                                       .unit   = kEur,
+                                       .amount = 4000,
+                                     },
+                                   .entryId        = "e1",
+                                   .tableId        = "t1",
+                                   .idempotencyKey = "seat1",
+                                 }));
      }},
     {"buy-in Dave",
      [=](const MemoryLedger&)
      {
-       return ok(poker::buyIn(meta,
-                              kDave,
-                              "t1",
-                              Funds{
-                                .unit   = kEur,
-                                .amount = 4000,
-                              },
-                              "bi2"));
+       return ok(poker::boughtIn(meta,
+                                 kDave,
+                                 "t1",
+                                 Funds{
+                                   .unit   = kEur,
+                                   .amount = 4000,
+                                 },
+                                 "bi2"));
      }},
     {"hand",
      [=](const MemoryLedger&)
      {
-       return poker::settleHandFromNets(meta,
-                                        {
-                                          .tableId = "t1",
-                                          .handId  = "h1",
-                                          .rake =
-                                            Funds{
-                                              .unit   = kEur,
-                                              .amount = 50,
-                                            },
-                                          .players =
-                                            {
-                                              {
-                                                .player = kCarol,
-                                                .net =
-                                                  Funds{
-                                                    .unit   = kEur,
-                                                    .amount = 1450,
-                                                  },
-                                                .participation = 1,
-                                              },
-                                              {
-                                                .player = kDave,
-                                                .net =
-                                                  Funds{
-                                                    .unit   = kEur,
-                                                    .amount = -1500,
-                                                  },
-                                                .participation = 1,
-                                              },
-                                            },
-                                        });
+       return poker::handNetsSettled(meta,
+                                     {
+                                       .tableId = "t1",
+                                       .handId  = "h1",
+                                       .rake =
+                                         Funds{
+                                           .unit   = kEur,
+                                           .amount = 50,
+                                         },
+                                       .players =
+                                         {
+                                           {
+                                             .player = kCarol,
+                                             .net =
+                                               Funds{
+                                                 .unit   = kEur,
+                                                 .amount = 1450,
+                                               },
+                                             .participation = 1,
+                                           },
+                                           {
+                                             .player = kDave,
+                                             .net =
+                                               Funds{
+                                                 .unit   = kEur,
+                                                 .amount = -1500,
+                                               },
+                                             .participation = 1,
+                                           },
+                                         },
+                                     });
      }},
     {"cashout",
      [=](const MemoryLedger&)
      {
-       return ok(poker::cashout(meta, kCarol, kEur, "t1", "co1"));
+       return ok(poker::cashedOut(meta, kCarol, kEur, "t1", "co1"));
      }},
     {"bet",
      [=](const MemoryLedger&)
      {
-       return bet(meta,
-                  {
-                    .player         = kDave,
-                    .aggregator     = "agg",
-                    .roundId        = "r1",
-                    .aggregatorTxId = "b1",
-                    .stake =
-                      Funds{
-                        .unit   = kEur,
-                        .amount = 300,
-                      },
-                  });
+       return casino::betPlaced(meta,
+                                {
+                                  .player         = kDave,
+                                  .aggregator     = "agg",
+                                  .roundId        = "r1",
+                                  .aggregatorTxId = "b1",
+                                  .stake =
+                                    Funds{
+                                      .unit   = kEur,
+                                      .amount = 300,
+                                    },
+                                });
      }},
     {"rollback",
      [=](const MemoryLedger& m)
@@ -378,85 +378,85 @@ std::vector<Step> story()
          .type = LinkType::AggregatorTx,
          .ref  = "b1",
        });
-       return ok(rollback(meta,
-                          {
-                            .player         = kDave,
-                            .unit           = kEur,
-                            .aggregator     = "agg",
-                            .roundId        = "r1",
-                            .aggregatorTxId = "rb1",
-                            .targetTxIds    = {"b1"},
-                            .targetEntries  = {entries.at(0).id},
-                            .legs           = {{
-                                        .account  = AccountType::PlayerAvailable,
-                                        .toPlayer = -300,
-                            }},
-                          }));
+       return ok(casino::rolledBack(meta,
+                                    {
+                                      .player         = kDave,
+                                      .unit           = kEur,
+                                      .aggregator     = "agg",
+                                      .roundId        = "r1",
+                                      .aggregatorTxId = "rb1",
+                                      .targetTxIds    = {"b1"},
+                                      .targetEntries  = {entries.at(0).id},
+                                      .legs           = {{
+                                                  .account  = AccountType::PlayerAvailable,
+                                                  .toPlayer = -300,
+                                      }},
+                                    }));
      }},
     {"reserve",
      [=](const MemoryLedger&)
      {
-       return ok(wallet::reserveDeposit(meta,
-                                        kDave,
-                                        "dep-2",
-                                        Funds{
-                                          .unit   = kEur,
-                                          .amount = 2000,
-                                        }));
+       return ok(casino::depositReserved(meta,
+                                         kDave,
+                                         "dep-2",
+                                         Funds{
+                                           .unit   = kEur,
+                                           .amount = 2000,
+                                         }));
      }},
     {"activate",
      [=](const MemoryLedger&)
      {
-       return wallet::activate(meta,
-                               {
-                                 .owner =
-                                   {
-                                     .player  = kDave,
-                                     .unit    = kEur,
-                                     .bonusId = "bonus-1",
-                                   },
-                                 .depositUuid = "dep-2",
-                                 .cashoutCap =
-                                   Funds{
-                                     .unit   = kEur,
-                                     .amount = 10000,
-                                   },
-                               });
+       return casino::bonusActivated(meta,
+                                     {
+                                       .owner =
+                                         {
+                                           .player  = kDave,
+                                           .unit    = kEur,
+                                           .bonusId = "bonus-1",
+                                         },
+                                       .depositUuid = "dep-2",
+                                       .cashoutCap =
+                                         Funds{
+                                           .unit   = kEur,
+                                           .amount = 10000,
+                                         },
+                                     });
      }},
     {"settle",
      [=](const MemoryLedger&)
      {
-       return wallet::settle(meta,
-                             {
-                               .owner =
-                                 {
-                                   .player  = kDave,
-                                   .unit    = kEur,
-                                   .bonusId = "bonus-1",
-                                 },
-                               .campaign   = "welcome",
-                               .externalId = "bonus-1",
-                               .bonusBalance =
-                                 Funds{
-                                   .unit   = kEur,
-                                   .amount = 500,
-                                 },
-                             });
+       return casino::bonusSettled(meta,
+                                   {
+                                     .owner =
+                                       {
+                                         .player  = kDave,
+                                         .unit    = kEur,
+                                         .bonusId = "bonus-1",
+                                       },
+                                     .campaign   = "welcome",
+                                     .externalId = "bonus-1",
+                                     .bonusBalance =
+                                       Funds{
+                                         .unit   = kEur,
+                                         .amount = 500,
+                                       },
+                                   });
      }},
     {"withdraw",
      [=](const MemoryLedger&)
      {
-       return payments::withdrawalRequest(meta,
-                                          {
-                                            .player = kCarol,
-                                            .funds =
-                                              Funds{
-                                                .unit   = kEur,
-                                                .amount = 1000,
-                                              },
-                                            .provider        = "Skrill",
-                                            .transactionUuid = "wd-1",
-                                          });
+       return withdrawal::requested(meta,
+                                    {
+                                      .player = kCarol,
+                                      .funds =
+                                        Funds{
+                                          .unit   = kEur,
+                                          .amount = 1000,
+                                        },
+                                      .provider        = "Skrill",
+                                      .transactionUuid = "wd-1",
+                                    });
      }},
   };
 }
@@ -520,18 +520,18 @@ namespace
 {
 PostOutcome stake(MemoryLedger& m, const std::string& tx)
 {
-  return m.ledger.post(casino::bet(test::meta(UpdateBalanceReason::CasinoBet),
-                                   {
-                                     .player         = kDave,
-                                     .aggregator     = "agg",
-                                     .roundId        = "r-" + tx,
-                                     .aggregatorTxId = tx,
-                                     .stake =
-                                       Funds{
-                                         .unit   = kEur,
-                                         .amount = 300,
-                                       },
-                                   }));
+  return m.ledger.post(casino::betPlaced(test::meta(UpdateBalanceReason::CasinoBet),
+                                         {
+                                           .player         = kDave,
+                                           .aggregator     = "agg",
+                                           .roundId        = "r-" + tx,
+                                           .aggregatorTxId = tx,
+                                           .stake =
+                                             Funds{
+                                               .unit   = kEur,
+                                               .amount = 300,
+                                             },
+                                         }));
 }
 
 PostOutcome rollBack(MemoryLedger& m, const std::string& tx, const std::string& target)
@@ -540,20 +540,20 @@ PostOutcome rollBack(MemoryLedger& m, const std::string& tx, const std::string& 
     .type = LinkType::AggregatorTx,
     .ref  = target,
   });
-  return m.ledger.post(casino::rollback(test::meta(UpdateBalanceReason::CasinoRollback),
-                                        {
-                                          .player         = kDave,
-                                          .unit           = kEur,
-                                          .aggregator     = "agg",
-                                          .roundId        = "r-" + target,
-                                          .aggregatorTxId = tx,
-                                          .targetTxIds    = {target},
-                                          .targetEntries  = {entries.at(0).id},
-                                          .legs           = {{
-                                                      .account  = AccountType::PlayerAvailable,
-                                                      .toPlayer = -300,
-                                          }},
-                                        }));
+  return m.ledger.post(casino::rolledBack(test::meta(UpdateBalanceReason::CasinoRollback),
+                                          {
+                                            .player         = kDave,
+                                            .unit           = kEur,
+                                            .aggregator     = "agg",
+                                            .roundId        = "r-" + target,
+                                            .aggregatorTxId = tx,
+                                            .targetTxIds    = {target},
+                                            .targetEntries  = {entries.at(0).id},
+                                            .legs           = {{
+                                                        .account  = AccountType::PlayerAvailable,
+                                                        .toPlayer = -300,
+                                            }},
+                                          }));
 }
 } // namespace
 

@@ -1,0 +1,19 @@
+#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostWithdrawalReturn.hpp"
+
+#include "ledger/templates/payments.h"
+#include "src/Ledger.hpp"
+
+// POST /withdrawal/return on the `admin` server: WithdrawalReturned. Cancelled or declined: pending →
+// available. The body says why (WithdrawalCancelByPlayer, WithdrawalWebhookDeclineByPp, ...).
+
+BOXPP_HTTP(LedgerService, WithdrawalReturned, body)
+{
+  const ledger::templates::withdrawal::Args withdrawal{
+    .player          = body->player().value(),
+    .funds           = ledger_service::fundsOf(*body->funds()),
+    .provider        = ledger_service::providerRef(body->provider()),
+    .transactionUuid = body->transaction().value(),
+    .providerTxId    = ledger_service::textOf(body->provider_tx()),
+  };
+  return ledger_service::answer(ledger_service::engine().post(ledger::templates::withdrawal::returned(ledger_service::meta(body->reason()), withdrawal)));
+}

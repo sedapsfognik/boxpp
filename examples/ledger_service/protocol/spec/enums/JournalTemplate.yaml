@@ -1,50 +1,60 @@
 name: JournalTemplate
 type: integer_enum
 description: >
-  The journal entry templates: the posting rule that produced an entry. This file is the
-  definition: the chart registers each value's allowed flows, and a new template starts here.
+  The operations: the event a journal entry records, named area first and in past tense. Its
+  request carries the same name, its endpoint the same words in the present as a path
+  (/casino/bonus/activate for CasinoBonusActivated), its ledger function the words after the area
+  in the area's namespace (casino::bonusActivated). This file is the definition: the chart registers
+  each value's allowed flows, and a new operation starts here. A retired number is never reused.
 values:
-  - DepositApprove: 1
-  - DepositHold: 2
-  - DepositHoldRelease: 3
-  - DepositHoldRefund: 4
-  - WithdrawalRequest: 5
-  - WithdrawalPaid: 6
-  - WithdrawalReturn: 7
-  - WithdrawalWithhold: 8
-  - Confiscation: 9
-  - Chargeback: 10
-  - DebtWriteOff: 11
-  - WaitlistReserve: 20
-  - WaitlistReturn: 21
-  - BuyIn: 22
-  - HandSettlement: 23
-  - Cashout: 24
-  - MaintenanceRestore: 25
-  - Rakeback: 26
-  - HandSettlementNet: 27
-  - TournamentRegister: 30
-  - TournamentUnregister: 31
-  - TournamentOverlay: 32
-  - TournamentPrize: 33
-  - TournamentBuyIn: 34
-  - TournamentChips: 35
-  - TournamentClose: 36
-  - CasinoBonusActivate: 40
-  - CasinoBet: 41
-  - CasinoWin: 42
-  - CasinoBonusEnd: 43
-  - CasinoRollback: 44
-  - CasinoDepositReserve: 45
-  - CasinoDepositRelease: 46
-  - CasinoWalletActivate: 47
-  - CasinoWalletHold: 48
-  - CasinoWalletSettle: 49
-  - PromoCredit: 50
-  - Compensation: 51
-  - Payroll: 52
-  - P2pTransfer: 53
-  - ManagedFloat: 54
-  - ManualAdjustment: 60
-  - OpeningBalance: 61
-  - FxConversion: 62
+  # Payments
+  - DepositApproved: 1 # the provider approved a deposit: repays debt first, the rest to available
+  - DepositHeld: 2 # a deposit arrived but is held for PRM review
+  - DepositReleased: 3 # PRM cleared a held deposit: the whole hold to debt, then available
+  - DepositRefunded: 4 # PRM refunded a held deposit to the payer
+  - WithdrawalRequested: 5 # the player asked to withdraw: available to pending (amount + fee + tax)
+  - WithdrawalPaid: 6 # the provider paid out; the house keeps its fee, tax goes to the authority
+  - WithdrawalReturned: 7 # a withdrawal was cancelled or declined: pending back to available
+  - WithdrawalWithheld: 8 # PRM declined a withdrawal: pending to withheld, still the player's
+  - FundsConfiscated: 9 # money taken from a player for good (actor and comment required)
+  - DepositChargedBack: 10 # the payer reversed a deposit; what the player no longer has becomes debt
+  - DebtWrittenOff: 11 # the house forgave a player's whole debt (actor and comment required)
+  # Poker
+  - PokerWaitlistReserved: 20 # the player joined a waitlist: the buy-in set aside
+  - PokerWaitlistReturned: 21 # the player left a waitlist: the whole entry back, the entry closed
+  - PokerBoughtIn: 22 # chips onto a table, from available or from a waitlist entry (seating)
+  - PokerHandSettled: 23 # a hand from the game server's player-to-player transfers and rake (waits for the game server)
+  - PokerCashedOut: 24 # chips off a table, all of them or part
+  - PokerRestored: 25 # money a crashed game left on a table or in a waitlist entry, back to the player
+  - PokerRakebackPaid: 26 # part of the rake returned to the player
+  - PokerHandNetsSettled: 27 # a hand from each player's net result; retires once PokerHandSettled is live
+  # Tournaments
+  # 30 retired: TournamentRegister (replaced by TournamentBoughtIn)
+  - TournamentRefunded: 31 # buy-in and fee back, chips burned (logic error, maintenance)
+  # 32 retired: TournamentOverlay (TournamentPrizeAwarded covers what the pool lacks)
+  - TournamentPrizeAwarded: 33 # a prize from the pool; the house covers what the pool lacks
+  - TournamentBoughtIn: 34 # register, rebuy or add-on: buy-in to the pool, fee to the house, chips issued
+  # 35 retired: TournamentChips (chips without money; rebuys are TournamentBoughtIn)
+  - TournamentClosed: 36 # the tournament ended: the pool's rest to the house; pool and issuer closed
+  - TournamentCashedOut: 37 # the player left the tournament table: every chip there burned
+  # Casino
+  # 40 retired: CasinoBonusActivate (the first bonus design; replaced by CasinoBonusActivated)
+  - CasinoBetPlaced: 41 # a stake to the aggregator; with a live bonus: its deposit, then available, then held winnings
+  - CasinoWinPaid: 42 # a win or refund from the aggregator; with a live bonus: held, paid within the allowance, or forfeited
+  # 43 retired: CasinoBonusEnd (the first bonus design; replaced by CasinoBonusSettled)
+  - CasinoRolledBack: 44 # earlier callbacks of a round undone in one entry; spent money becomes debt
+  - CasinoDepositReserved: 45 # a qualifying deposit set aside for a bonus
+  - CasinoDepositReleased: 46 # a reservation no bonus took, released
+  - CasinoBonusActivated: 47 # a bonus went live: the deposit becomes the bonus's, allowance and live flags open
+  - CasinoBonusWinHeld: 48 # a poker or tournament win held while a bonus is live
+  - CasinoBonusSettled: 49 # a bonus completed or was cancelled: paid within the allowance, the rest forfeited, the deposit unlocked
+  # Promotions, transfers and operations
+  - PromoCredited: 50 # a bonus or prize credited from a campaign's budget
+  - CompensationPaid: 51 # the house made good a problem it caused
+  - PayrollPaid: 52 # money paid (or taken back) for work
+  - P2pTransferred: 53 # one player sent money to another
+  - ManagedToppedUp: 54 # money for a house-managed player
+  - ManagedFlushed: 55 # all of a house-managed player's money taken back
+  - BalanceAdjusted: 60 # a staff correction (actor and comment required)
+  - BalanceOpened: 61 # a balance from outside the ledger's history (cut-over, presaved, starting grant)
+  - CurrencyConverted: 62 # a player's money converted between currencies

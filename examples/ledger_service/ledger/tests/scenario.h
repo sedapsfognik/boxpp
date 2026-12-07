@@ -90,7 +90,7 @@ private:
       case 1:
       {
         const Unit u = unit();
-        const payments::DepositArgs d{
+        const deposit::Args d{
           .player = player(),
           .funds =
             Funds{
@@ -105,11 +105,11 @@ private:
                                                 })
                                               : std::nullopt,
         };
-        return post(payments::depositApprove(m, d));
+        return post(deposit::approved(m, d));
       }
       case 2:
       {
-        const payments::WithdrawalArgs w{
+        const withdrawal::Args w{
           .player = player(),
           .funds =
             Funds{
@@ -120,7 +120,7 @@ private:
           .transactionUuid = id("wd", i),
         };
         pendingWithdrawals_.push_back(w);
-        return post(payments::withdrawalRequest(m, w));
+        return post(withdrawal::requested(m, w));
       }
       case 3:
       {
@@ -132,16 +132,16 @@ private:
         switch (rng_() % 3)
         {
           case 0:
-            return post(payments::withdrawalPaid(m, w));
+            return post(withdrawal::paid(m, w));
           case 1:
-            return post(payments::withdrawalReturn(m, w));
+            return post(withdrawal::returned(m, w));
           default:
-            return post(payments::withdrawalWithhold(m, w));
+            return post(withdrawal::withheld(m, w));
         }
       }
       case 4:
       {
-        const payments::ChargebackArgs c{
+        const deposit::ChargebackArgs c{
           .player = player(),
           .funds =
             Funds{
@@ -152,39 +152,39 @@ private:
           .transactionUuid = id("cb", i),
           .providerStatus  = "cb",
         };
-        return post(payments::chargeback(m, c));
+        return post(deposit::chargedBack(m, c));
       }
       case 5:
-        return post(promo::p2pTransfer(m,
-                                       player(),
-                                       player(),
-                                       Funds{
-                                         .unit   = unit(),
-                                         .amount = amount(100),
-                                       },
-                                       id("p2p", i)));
+        return post(p2p::transferred(m,
+                                     player(),
+                                     player(),
+                                     Funds{
+                                       .unit   = unit(),
+                                       .amount = amount(100),
+                                     },
+                                     id("p2p", i)));
       case 6:
-        return post(promo::credit(m,
-                                  player(),
-                                  "camp",
-                                  Funds{
-                                    .unit   = unit(),
-                                    .amount = amount(50),
-                                  },
-                                  id("promo", i)));
+        return post(promo::credited(m,
+                                    player(),
+                                    "camp",
+                                    Funds{
+                                      .unit   = unit(),
+                                      .amount = amount(50),
+                                    },
+                                    id("promo", i)));
       case 7:
       {
         OwnerId p         = player();
         std::string table = "tbl" + std::to_string(rng_() % 3);
         Amount chips      = amount(200);
-        auto r            = post(poker::buyIn(m,
-                                   p,
-                                   table,
-                                   Funds{
-                                                .unit   = kEur,
-                                                .amount = chips,
-                                   },
-                                   id("bi", i)));
+        auto r            = post(poker::boughtIn(m,
+                                      p,
+                                      table,
+                                      Funds{
+                                                   .unit   = kEur,
+                                                   .amount = chips,
+                                      },
+                                      id("bi", i)));
         if (r == PostingResult::Posted)
         {
           tables_.insert({p, table});
@@ -222,7 +222,7 @@ private:
         auto alloc     = poker::allocateHand(h);
         h.reportedNet  = alloc.value->net;
         h.reportedRake = rake;
-        auto spec      = poker::settleHand(m, h);
+        auto spec      = poker::handSettled(m, h);
         return post(*spec.value);
       }
       case 9:
@@ -232,37 +232,46 @@ private:
           return PostingResult::Invalid;
         }
         auto it = std::next(tables_.begin(), rng_() % tables_.size());
-        auto r  = post(poker::cashout(m, it->first, kEur, it->second, id("co", i)));
+        auto r  = post(poker::cashedOut(m, it->first, kEur, it->second, id("co", i)));
         tables_.erase(it);
         return r;
       }
       case 10:
       {
-        OwnerId p     = player();
-        std::string b = id("bonus", i);
-        bonuses_.push_back({p, b});
-        const Amount restricted = rng_() % 2 ? amount(20) : 0;
+        OwnerId p           = player();
+        std::string b       = id("bonus", i);
+        std::string d       = id("deposit", i);
+        const auto reserved = post(casino::depositReserved(m,
+                                                           p,
+                                                           d,
+                                                           Funds{
+                                                             .unit   = kEur,
+                                                             .amount = amount(20),
+                                                           }));
+        if (reserved != PostingResult::Posted)
+        {
+          return reserved;
+        }
         const casino::ActivateArgs a{
-          .bonus =
+          .owner =
             {
               .player  = p,
               .unit    = kEur,
               .bonusId = b,
             },
-          .campaign = "casino-welcome",
-          .bonusAmount =
+          .depositUuid = d,
+          .cashoutCap =
             Funds{
               .unit   = kEur,
               .amount = amount(100),
             },
-          .wagerRequirement = amount(150),
-          .restrictedAmount = restricted > 0 ? std::optional<Funds>(Funds{
-                                                 .unit   = kEur,
-                                                 .amount = restricted,
-                                               })
-                                             : std::nullopt,
         };
-        return post(casino::bonusActivate(m, a));
+        const auto activated = post(casino::bonusActivated(m, a));
+        if (activated == PostingResult::Posted)
+        {
+          bonuses_.push_back({p, b});
+        }
+        return activated;
       }
       case 11:
       case 12:
@@ -278,10 +287,9 @@ private:
               .unit   = kEur,
               .amount = amount(40),
             },
-          .bonusId              = bonusOf(p),
-          .completionCashoutCap = rng_() % 2 ? amount(50) : -1,
+          .bonusId = bonusOf(p),
         };
-        const auto out = ledger_.post(casino::bet(m, bet));
+        const auto out = ledger_.post(casino::betPlaced(m, bet));
         if (out.result == PostingResult::Posted)
         {
           posted_.push_back(out.entryId);
@@ -290,29 +298,20 @@ private:
       }
       case 13:
       {
-        const OwnerId p      = player();
-        const auto bonus     = bonusOf(p);
-        const Amount real    = amount(30) - 1;
-        const Amount inBonus = bonus ? amount(30) : 0;
+        const OwnerId p = player();
         const casino::WinArgs w{
           .player         = p,
           .aggregator     = "slotegrator",
           .roundId        = id("round", i),
           .aggregatorTxId = id("win", i),
-          .realAmount =
+          .funds =
             Funds{
               .unit   = kEur,
-              .amount = real + inBonus == 0 ? 1 : real,
+              .amount = amount(30),
             },
-          .bonusAmount =
-            Funds{
-              .unit   = kEur,
-              .amount = inBonus,
-            },
-          .bonusId  = bonus,
-          .ifClosed = rng_() % 2 ? casino::ClosedBonusRoute::Completed : casino::ClosedBonusRoute::Dead,
+          .bonusId = bonusOf(p),
         };
-        return post(casino::win(m, w));
+        return post(casino::winPaid(m, w));
       }
       case 14:
       {
@@ -354,7 +353,7 @@ private:
   int players_;
   std::vector<JournalEntryId> posted_;
   std::vector<JournalEntrySpec> replay_;
-  std::vector<templates::payments::WithdrawalArgs> pendingWithdrawals_;
+  std::vector<templates::withdrawal::Args> pendingWithdrawals_;
   std::set<std::pair<OwnerId, std::string>> tables_;
   std::vector<std::pair<OwnerId, std::string>> bonuses_;
 };

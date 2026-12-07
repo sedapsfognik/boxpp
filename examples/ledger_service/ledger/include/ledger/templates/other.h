@@ -1,24 +1,17 @@
 #pragma once
 
-// Tournaments (§4.4), promotions and transfers (§4.6), operational templates (§4.7).
+// Tournaments (§4.4), promotions and transfers (§4.6), operational templates (§4.7). Each function
+// builds the entry of the operation it is named after (tournament::boughtIn for TournamentBoughtIn,
+// the endpoint /tournament/buy_in).
 
 #include "ledger/templates/common.h"
 
 namespace ledger::templates
 {
 
-namespace tournaments
+namespace tournament
 {
-// player → tournament_pool(t) : buyIn, player → house_fee_income : fee. Both in one unit.
-Result<JournalEntrySpec> registerPlayer(const Meta& meta, OwnerId player, const std::string& tournamentId, const Funds& buyIn, const Funds& fee);
-// Unregistration / cancellation: buy-in and fee back to the player.
-Result<JournalEntrySpec> unregisterPlayer(const Meta& meta, OwnerId player, const std::string& tournamentId, const Funds& buyIn, const Funds& fee);
-// Guaranteed prize pool top-up by the house.
-JournalEntrySpec overlay(const Meta& meta, const std::string& tournamentId, const Funds& funds);
-// Prize to one winner. `lastPrize` closes the pool, which must then be empty (invariant I7).
-JournalEntrySpec awardPrize(const Meta& meta, OwnerId player, const std::string& tournamentId, const Funds& funds, bool lastPrize);
 
-// --- Pool and chips (today's game-server flow, with the money it implies booked) ---------------
 // A tournament holds real money in tournament_pool(t) and the house's fee in house_fee_income, and
 // issues its chips from tournament_chip_issuer(t) in the chip unit to player_in_play(session): the
 // session is the game-session ref the chips sit on (the table id the game server uses).
@@ -34,14 +27,12 @@ struct BuyInArgs
   Funds chips; // the chips issued, in the chip unit; 0: none issued now
   std::string idempotencyKey;
 };
-Result<JournalEntrySpec> buyIn(const Meta& meta, const BuyInArgs& a);
+// Register, rebuy or add-on.
+Result<JournalEntrySpec> boughtIn(const Meta& meta, const BuyInArgs& a);
 
-// Chips issued (a positive amount) or burned (negative) for a player during the tournament.
-Result<JournalEntrySpec>
-chips(const Meta& meta, OwnerId player, const std::string& tournamentId, const std::string& session, const Funds& signedChips, std::string idempotencyKey);
 // The player leaves the tournament table: every chip they hold there is burned and the account closed.
 JournalEntrySpec
-burnChips(const Meta& meta, OwnerId player, Unit chipUnit, const std::string& tournamentId, const std::string& session, std::string idempotencyKey);
+cashedOut(const Meta& meta, OwnerId player, Unit chipUnit, const std::string& tournamentId, const std::string& session, std::string idempotencyKey);
 
 // Restore or logic error: buy-in and fee back to the player, their chips burned.
 struct RefundArgs
@@ -54,7 +45,7 @@ struct RefundArgs
   std::string session;
   std::string idempotencyKey;
 };
-Result<JournalEntrySpec> refund(const Meta& meta, const RefundArgs& a);
+Result<JournalEntrySpec> refunded(const Meta& meta, const RefundArgs& a);
 
 // A prize from the pool; the house covers what the pool lacks (overlay) in the same entry. `place`
 // names the prize in its idempotency key, so a player may win several (knockouts, re-entries).
@@ -65,47 +56,63 @@ struct PrizeArgs
   std::string place;
   Funds funds;
 };
-JournalEntrySpec prize(const Meta& meta, const PrizeArgs& a);
+JournalEntrySpec prizeAwarded(const Meta& meta, const PrizeArgs& a);
 
 // The tournament is over: what is left in the pool goes to the house, the pool and the chip issuer
 // close (every chip must have been burned).
-JournalEntrySpec close(const Meta& meta, Unit unit, Unit chipUnit, const std::string& tournamentId);
-} // namespace tournaments
+JournalEntrySpec closed(const Meta& meta, Unit unit, Unit chipUnit, const std::string& tournamentId);
+} // namespace tournament
 
 namespace promo
 {
 // A promotional credit to available, or to the player's chips at a table (`tableId`).
-JournalEntrySpec credit(const Meta& meta,
-                        OwnerId player,
-                        const std::string& campaign,
-                        const Funds& funds,
-                        std::string idempotencyKey,
-                        const std::optional<std::string>& tableId = std::nullopt);
-JournalEntrySpec compensation(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey);
-// A positive amount is paid to the player, a negative one taken back.
-Result<JournalEntrySpec> payroll(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string idempotencyKey);
-// One entry: sender → receiver (today two unrelated audit rows).
-JournalEntrySpec p2pTransfer(const Meta& meta, OwnerId sender, OwnerId receiver, const Funds& funds, std::string idempotencyKey);
-Result<JournalEntrySpec> managedFloat(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string idempotencyKey);
-// Takes all of a managed player's available money back, read under the lock.
-JournalEntrySpec managedFlush(const Meta& meta, OwnerId player, Unit unit, std::string idempotencyKey);
+JournalEntrySpec credited(const Meta& meta,
+                          OwnerId player,
+                          const std::string& campaign,
+                          const Funds& funds,
+                          std::string idempotencyKey,
+                          const std::optional<std::string>& tableId = std::nullopt);
 } // namespace promo
 
-namespace ops
+namespace compensation
+{
+JournalEntrySpec paid(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey);
+} // namespace compensation
+
+namespace payroll
+{
+// A positive amount is paid to the player, a negative one taken back.
+Result<JournalEntrySpec> paid(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string idempotencyKey);
+} // namespace payroll
+
+namespace p2p
+{
+// One entry: sender → receiver (today two unrelated audit rows).
+JournalEntrySpec transferred(const Meta& meta, OwnerId sender, OwnerId receiver, const Funds& funds, std::string idempotencyKey);
+} // namespace p2p
+
+namespace managed
+{
+JournalEntrySpec toppedUp(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey);
+// Takes all of a managed player's available money back, read under the lock.
+JournalEntrySpec flushed(const Meta& meta, OwnerId player, Unit unit, std::string idempotencyKey);
+} // namespace managed
+
+namespace balance
 {
 // Staff edit of player_available. A positive amount credits, a negative one debits. Actor and
 // comment required.
-Result<JournalEntrySpec> manualAdjustment(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string idempotencyKey);
-// Cut-over: opening balance of any player bucket from migration_opening, in the account's unit.
-Result<JournalEntrySpec> openingBalance(const Meta& meta, const AccountKey& account, const Funds& funds);
+Result<JournalEntrySpec> adjusted(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string idempotencyKey);
+// Cut-over: opening balance of any player bucket from house_opening_balance, in the account's unit.
+Result<JournalEntrySpec> opened(const Meta& meta, const AccountKey& account, const Funds& funds);
 // The same with the caller's key: balances that arrive more than once per account (a starting grant,
 // then a presaved balance).
-Result<JournalEntrySpec> openingBalance(const Meta& meta, const AccountKey& account, const Funds& funds, std::string idempotencyKey);
-} // namespace ops
+Result<JournalEntrySpec> opened(const Meta& meta, const AccountKey& account, const Funds& funds, std::string idempotencyKey);
+} // namespace balance
 
-namespace fx
+namespace currency
 {
-// A player's money from one currency to another: two balanced halves through fx_position (one per
+// A player's money from one currency to another: two balanced halves through house_fx_position (one per
 // currency). The rate is the caller's, kept in the entry's metadata.
 struct ConvertArgs
 {
@@ -114,7 +121,7 @@ struct ConvertArgs
   Funds to;
   std::string idempotencyKey;
 };
-Result<JournalEntrySpec> convert(const Meta& meta, const ConvertArgs& a);
-} // namespace fx
+Result<JournalEntrySpec> converted(const Meta& meta, const ConvertArgs& a);
+} // namespace currency
 
 } // namespace ledger::templates

@@ -57,18 +57,18 @@ protected:
 
   void fund(OwnerId p, Amount amount)
   {
-    auto out = ledger_->post(templates::ops::openingBalance(test::meta(),
-                                                            avail(p),
-                                                            Funds{
-                                                              .unit   = avail(p).unit,
-                                                              .amount = amount,
-                                                            }));
+    auto out = ledger_->post(templates::balance::opened(test::meta(),
+                                                        avail(p),
+                                                        Funds{
+                                                          .unit   = avail(p).unit,
+                                                          .amount = amount,
+                                                        }));
     ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
   }
 
   JournalEntrySpec p2p(OwnerId from, OwnerId to, Amount amount, std::optional<std::string> key = std::nullopt)
   {
-    JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransfer, test::meta());
+    JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransferred, test::meta());
     s.idempotencyKey   = std::move(key);
     s.transfers.push_back(TransferSpec{avail(from), avail(to), amount, std::nullopt});
     return s;
@@ -179,25 +179,25 @@ TEST_F(PostgresLedgerTest, RefsAndKeysCompareExactly)
   auto a = playerKey(AccountType::PlayerInPlay, 1, kEur, "Table");
   auto b = playerKey(AccountType::PlayerInPlay, 1, kEur, "table");
   ASSERT_EQ(ledger_
-              ->post(templates::poker::buyIn(test::meta(),
-                                             1,
-                                             "Table",
-                                             Funds{
-                                               .unit   = kEur,
-                                               .amount = 4,
-                                             },
-                                             "x"))
+              ->post(templates::poker::boughtIn(test::meta(),
+                                                1,
+                                                "Table",
+                                                Funds{
+                                                  .unit   = kEur,
+                                                  .amount = 4,
+                                                },
+                                                "x"))
               .result,
             PostingResult::Posted);
   ASSERT_EQ(ledger_
-              ->post(templates::poker::buyIn(test::meta(),
-                                             1,
-                                             "table",
-                                             Funds{
-                                               .unit   = kEur,
-                                               .amount = 5,
-                                             },
-                                             "X"))
+              ->post(templates::poker::boughtIn(test::meta(),
+                                                1,
+                                                "table",
+                                                Funds{
+                                                  .unit   = kEur,
+                                                  .amount = 5,
+                                                },
+                                                "X"))
               .result,
             PostingResult::Posted);
   EXPECT_EQ(reads().balance(a), 4);
@@ -305,7 +305,7 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
         for (int i = 0; i < 150; ++i)
         {
           // Multi-transfer entries over random accounts provoke lock-order conflicts.
-          JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransfer, test::meta());
+          JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransferred, test::meta());
           for (int k = 0; k < 3; ++k)
           {
             OwnerId a = rng() % players + 1, b = rng() % players + 1;
@@ -381,18 +381,18 @@ TEST_F(PostgresLedgerTest, IdempotencyKeyRaceYieldsExactlyOnePosting)
 TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
 {
   fund(1, 1000);
-  const auto bet = ledger_->post(templates::casino::bet(test::meta(UpdateBalanceReason::CasinoBet),
-                                                        {
-                                                          .player         = 1,
-                                                          .aggregator     = "agg",
-                                                          .roundId        = "r1",
-                                                          .aggregatorTxId = "b1",
-                                                          .stake =
-                                                            Funds{
-                                                              .unit   = kEur,
-                                                              .amount = 300,
-                                                            },
-                                                        }));
+  const auto bet = ledger_->post(templates::casino::betPlaced(test::meta(UpdateBalanceReason::CasinoBet),
+                                                              {
+                                                                .player         = 1,
+                                                                .aggregator     = "agg",
+                                                                .roundId        = "r1",
+                                                                .aggregatorTxId = "b1",
+                                                                .stake =
+                                                                  Funds{
+                                                                    .unit   = kEur,
+                                                                    .amount = 300,
+                                                                  },
+                                                              }));
   ASSERT_EQ(bet.result, PostingResult::Posted) << bet.message;
   std::atomic<std::uint32_t> posted{0};
   std::atomic<std::uint32_t> refused{0};
@@ -403,20 +403,20 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
       [&, t]
       {
         const auto r = ledger_
-                         ->post(templates::casino::rollback(test::meta(UpdateBalanceReason::CasinoRollback),
-                                                            {
-                                                              .player         = 1,
-                                                              .unit           = kEur,
-                                                              .aggregator     = "agg",
-                                                              .roundId        = "r1",
-                                                              .aggregatorTxId = "rb" + std::to_string(t),
-                                                              .targetTxIds    = {"b1"},
-                                                              .targetEntries  = {bet.entryId},
-                                                              .legs           = {{
-                                                                          .account  = AccountType::PlayerAvailable,
-                                                                          .toPlayer = -300,
-                                                              }},
-                                                            }))
+                         ->post(templates::casino::rolledBack(test::meta(UpdateBalanceReason::CasinoRollback),
+                                                              {
+                                                                .player         = 1,
+                                                                .unit           = kEur,
+                                                                .aggregator     = "agg",
+                                                                .roundId        = "r1",
+                                                                .aggregatorTxId = "rb" + std::to_string(t),
+                                                                .targetTxIds    = {"b1"},
+                                                                .targetEntries  = {bet.entryId},
+                                                                .legs           = {{
+                                                                            .account  = AccountType::PlayerAvailable,
+                                                                            .toPlayer = -300,
+                                                                }},
+                                                              }))
                          .result;
         if (r == PostingResult::Posted)
         {
@@ -455,14 +455,14 @@ TEST_F(PostgresLedgerTest, ConcurrentLazyAccountCreation)
       {
         for (int i = 0; i < 10; ++i)
         {
-          auto s = templates::promo::credit(test::meta(),
-                                            t + 1,
-                                            "same-new-campaign",
-                                            Funds{
-                                              .unit   = kEur,
-                                              .amount = 1,
-                                            },
-                                            "c" + std::to_string(t) + ":" + std::to_string(i));
+          auto s = templates::promo::credited(test::meta(),
+                                              t + 1,
+                                              "same-new-campaign",
+                                              Funds{
+                                                .unit   = kEur,
+                                                .amount = 1,
+                                              },
+                                              "c" + std::to_string(t) + ":" + std::to_string(i));
           if (ledger_->post(s).result == PostingResult::Posted)
           {
             ++posted;
@@ -478,25 +478,30 @@ TEST_F(PostgresLedgerTest, ConcurrentLazyAccountCreation)
   EXPECT_EQ(reads().balance(houseKey(AccountType::HouseBonusExpense, kEur, "same-new-campaign")), -80);
 }
 
-TEST_F(PostgresLedgerTest, ConcurrentBonusBetsCompleteExactlyOnce)
+TEST_F(PostgresLedgerTest, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
 {
   using namespace templates::casino;
+  fund(1, 300);
+  const Funds deposit{
+    .unit   = kEur,
+    .amount = 200,
+  };
+  ASSERT_EQ(ledger_->post(depositReserved(test::meta(), 1, "dep-x", deposit)).result, PostingResult::Posted);
   const ActivateArgs act{
-    .bonus =
+    .owner =
       {
         .player  = 1,
         .unit    = kEur,
         .bonusId = "bonus-x",
       },
-    .campaign = "welcome",
-    .bonusAmount =
+    .depositUuid = "dep-x",
+    .cashoutCap =
       Funds{
         .unit   = kEur,
-        .amount = 1000,
+        .amount = 2000,
       },
-    .wagerRequirement = 100,
   };
-  ASSERT_EQ(ledger_->post(bonusActivate(test::meta(), act)).result, PostingResult::Posted);
+  ASSERT_EQ(ledger_->post(bonusActivated(test::meta(), act)).result, PostingResult::Posted);
   std::vector<std::thread> threads;
   for (int t = 0; t < 8; ++t)
   {
@@ -517,7 +522,7 @@ TEST_F(PostgresLedgerTest, ConcurrentBonusBetsCompleteExactlyOnce)
               },
             .bonusId = "bonus-x",
           };
-          ledger_->post(bet(test::meta(), b));
+          ledger_->post(betPlaced(test::meta(), b));
         }
       });
   }
@@ -525,11 +530,11 @@ TEST_F(PostgresLedgerTest, ConcurrentBonusBetsCompleteExactlyOnce)
   {
     th.join();
   }
-  auto locked = playerKey(AccountType::PlayerBonusLocked, 1, kEur, "bonus-x");
-  EXPECT_FALSE(reads().account(locked)->open);
-  EXPECT_EQ(reads().balance(playerKey(AccountType::BonusWagered, 1, wagerUnit(kEur), "bonus-x")), 100);
+  // 80 bets of 5 against 300 (200 of it the bonus's deposit): 60 post, the deposit first.
   auto clearing = houseKey(AccountType::CasinoAggregatorClearing, kEur, "slotegrator");
-  EXPECT_EQ(reads().balance(avail(1)) + reads().balance(clearing), 1000);
+  EXPECT_EQ(reads().balance(clearing), 300);
+  EXPECT_EQ(reads().balance(playerKey(AccountType::PlayerBonusDeposit, 1, kEur, "bonus-x")), 0);
+  EXPECT_EQ(reads().balance(avail(1)), 0);
   auto report = reconcile();
   EXPECT_TRUE(report.clean()) << test::describe(report);
 }

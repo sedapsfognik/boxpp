@@ -16,7 +16,7 @@ schema snapshot).
 | `include/ledger/core` | Value types, catalog (owner/ref/link types, account types, templates), validation, request hash, errors. Pure. |
 | `include/ledger/engine` | `Ledger` (post, postInTransaction, reverse, closeAccount, reads) and the storage port. |
 | `include/ledger/storage` | `MemoryStorage` (tests, the oracle) and `pg::PostgresStorage` (sqlpp11). |
-| `include/ledger/templates` | The standard chart (`chart.h`) and template modules: `payments`, `poker`, `casino`, `other` (tournaments, promo, ops). The only code that knows about tables, hands, rounds or providers. |
+| `include/ledger/templates` | The standard chart (`chart.h`) and template modules: `payments` (namespaces `deposit`, `withdrawal`, `funds`, `debt`), `poker`, `casino`, `other` (`tournament`, `promo`, `compensation`, `payroll`, `p2p`, `managed`, `balance`, `currency`). Each function builds the entry of the operation it is named after: `deposit::approved` for `DepositApproved`. The only code that knows about tables, hands, rounds or providers. |
 | `include/ledger/reconcile` | Incremental invariant checks I1–I11 with checkpoints (I11: the catalog's balance links, e.g. rake points = rake × 10⁶). |
 | `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests; `compat_test.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). |
 | `tools/seed_sql.cpp` | Prints the chart's seed migration. |
@@ -68,8 +68,8 @@ transaction. A database that fails, or stays busy through every retry, is
 `PostingResult::Unavailable` (nothing posted).
 
 Templates that decide amounts under the lock use a **planner**: a function of the locked balances
-that adds transfers (deposit repaying debt, casino real/restricted/bonus split and bonus
-completion, drains on cashout). The planner's parameters go into `plannerInput`, which is part of
+that adds transfers (deposit repaying debt, a casino stake's split between the bonus deposit,
+available and held winnings, a bonus settlement, drains on cashout). The planner's parameters go into `plannerInput`, which is part of
 the request hash.
 
 When a planner leaves nothing to move (a lost casino round, a late bonus settle with no allowance
@@ -96,13 +96,13 @@ The storage was first written for MySQL (the MySQL C API); this copy runs on Pos
 
 - `ledger_journal_entry.request_hash` added (idempotency conflict detection).
 - Owner type `pool` added for `tournament_pool` (players' money held collectively, not the house's).
-- `fx_position` takes no ref: the currency is already in the unit.
+- `house_fx_position` takes no ref: the currency is already in the unit.
 - `house_fee_income` allows negative (a tournament fee refund may hit a shard before the fee did).
 
 ## Not done yet
 
-- FX conversion template, rejected-casino-bet compensation, `WinLossFinalization` (needs the
-  `BalanceUpdaterApiImpl` analysis), withdrawal-restricted spending order sign-off (Appendix A).
+- Rejected-casino-bet compensation, `WinLossFinalization` as its own reason (today a hand's
+  `left_table`), and `PokerHandSettled` (23) from the game server's player-to-player transfers.
 - Reason allow-lists per template (`Catalog::restrictReasons`) with the real `UpdateBalanceReason`
   values: the catalog accepts any reason until the reason → template table is signed off.
 - Per-service DB users/grants, metrics.

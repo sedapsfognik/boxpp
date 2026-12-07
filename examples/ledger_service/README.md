@@ -14,7 +14,7 @@ domain — money — carried by boxpp end to end.
 
 ```
             HTTP  admin :9181 ─┐                      ┌─ ledger/ (the engine)
- POST /deposits, /withdrawals… │   ┌──────────────┐   │   templates → JournalEntrySpec
+ POST /deposit/approve, …     │   ┌──────────────┐   │   templates → JournalEntrySpec
             HTTP public :9180 ─┼──▶│ src/ handlers ├──▶│   Ledger::post / reverse
    GET balances, entries       │   └──────────────┘   │   PostgresStorage (sqlpp11)
  RabbitMQ payments.events ─────┘          │           └──────────┬───────────────
@@ -68,10 +68,10 @@ are in `infra/local/main.tf`), except `GET /health`.
 | `PaymentProvider`, `UpdateBalanceReason`, `MoneyType` | The platform's own numbers |
 | `AccountType`, `JournalTemplate`, `OwnerType`, `RefType`, `LinkType` | The ledger's chart: defined here, used by the ledger library through the generated enums |
 | `PostingResult` | Posted 1, AlreadyPosted 2, NothingToPost 3 (a Receipt); the rest are the engine's refusals, answered as HTTP errors |
-| `MoneyType` non-cash units | Wager 1000, Allowance 1001, BonusSlot 1002, RakePoints* 1101–1105 (participation rake, 10⁶ points per minor unit) |
+| `MoneyType` non-cash units | Allowance 1001, BonusSlot 1002, RakePoints* 1003–1007 (participation rake, 10⁶ points per minor unit) |
 
 ```sh
-curl -s -X POST localhost:9181/deposits -H 'X-API-Key: secret-api-key-change-in-production' \
+curl -s -X POST localhost:9181/deposit/approve -H 'X-API-Key: secret-api-key-change-in-production' \
   -H 'Content-Type: application/json' \
   -d '{"player":1,"funds":{"money_type":1,"currency":978,"amount":10000},"provider":1,"transaction":"5f0c…"}'
 # {"result":1,"entry":1,"balances":[
@@ -83,17 +83,24 @@ curl -s localhost:9180/players/1/withdrawal_revision -H 'X-API-Key: public-api-k
 curl -s localhost:9180/entries/1 -H 'X-API-Key: public-api-key-change-in-production'
 ```
 
+Each endpoint is named after the operation it posts, in the same words: the path is the operation in
+the present (`/deposit/approve`), the request and the operation in the past (`DepositApproved`), the
+ledger function the words after the area (`deposit::approved`).
+
 | Endpoint | Posts |
 | --- | --- |
-| `POST /deposits` | provider → player (repays debt first) |
-| `POST /withdrawals` | available → pending withdrawal |
-| `POST /withdrawals/paid` | pending → provider (`fee_to_house` stays with the house) |
-| `POST /withdrawals/returned` | pending → available (the body's `reason` says why) |
-| `POST /transfers` | player → player |
-| `POST /adjustments` | staff correction against `manual_adjustment` (actor, comment and reason required) |
-| `POST /reversals` | the mirror image of an entry, at most once (with a reason) |
-| `POST /withdrawals/withheld` | pending → withheld (a PRM decline: still the player's, terminal) |
-| RabbitMQ `deposit_approved`, `withdrawal_paid` | the same postings as their HTTP twins; an `EntryPosted` goes to `ledger.events` |
+| `POST /deposit/approve` | provider → player (repays debt first) |
+| `POST /deposit/hold`, `/deposit/release`, `/deposit/refund` | a deposit held for PRM review, then released to the player (debt first) or refunded to the payer |
+| `POST /deposit/charge_back` | the payer reversed a deposit: what the player has goes back, the rest becomes `player_debt` |
+| `POST /withdrawal/request` | available → pending withdrawal |
+| `POST /withdrawal/pay` | pending → provider (`fee_to_house` stays with the house) |
+| `POST /withdrawal/return` | pending → available (the body's `reason` says why) |
+| `POST /withdrawal/withhold` | pending → withheld (a PRM decline: still the player's, terminal) |
+| `POST /funds/confiscate`, `/debt/write_off` | money taken for good; debt the house forgives (actor and comment required) |
+| `POST /p2p/transfer` | player → player |
+| `POST /balance/adjust` | staff correction against `house_manual_adjustment` (actor, comment and reason required) |
+| `POST /entry/reverse` | the mirror image of an entry, at most once (with a reason) |
+| RabbitMQ `deposit_approved`, `withdrawal_paid` | the same models and postings as their HTTP twins; an `EntryPosted` goes to `ledger.events` |
 
 The rest of the admin server covers every other balance operation the platform performs today, so
 account_service can hand them to the ledger — [COMPATIBILITY.md](COMPATIBILITY.md) maps every
@@ -101,12 +108,13 @@ account_service can hand them to the ledger — [COMPATIBILITY.md](COMPATIBILITY
 
 | Endpoints | Posts |
 | --- | --- |
-| `/poker/waitlist/{reserve,return}`, `/poker/seats`, `/poker/buy_ins`, `/poker/cashouts`, `/poker/restores` | waitlist, seating (with the rejoin rule), rebuys, full and partial cashouts, crash restores |
-| `/poker/hands` | a hand from per-player nets, the rake and participation: one entry, losers' chips to winners, rake to the house, participation rake exactly as rake points |
-| `/tournaments/{buy_ins,chips,cashouts,refunds,prizes,close}` | a real prize pool and fee, chips from an issuer, refunds, prizes with overlay, the close |
-| `/casino/{bets,wins,rollbacks}` | stakes (partial for wagering bets), wins (0 posts nothing), rollbacks over several callbacks |
-| `/casino/deposits/{reserve,release}`, `/casino/bonuses/{activate,hold,settle}` | the casino bonus wallet v2: principal, held winnings, cash-out allowance |
-| `/promotions/{credits,rakeback,compensations}`, `/payroll`, `/managed/{top_ups,flushes}`, `/openings`, `/fx/conversions` | bonuses and prizes (to available or a table), pay, managed players, starting grants, FX |
+| `/poker/waitlist/{reserve,return}`, `/poker/buy_in`, `/poker/cash_out`, `/poker/restore` | waitlist, buy-ins and rebuys, seating from a waitlist entry (with the rejoin rule), full and partial cashouts, crash restores |
+| `/poker/hand_nets/settle` | a hand from per-player nets, the rake and participation: one entry, losers' chips to winners, rake to the house, participation rake exactly as rake points |
+| `/poker/rakeback/pay` | rakeback to available or a table |
+| `/tournament/{buy_in,cash_out,refund,prize/award,close}` | a real prize pool and fee, chips from an issuer, rebuys, refunds, prizes with overlay, the close |
+| `/casino/{bet/place,win/pay,roll_back}` | stakes (partial for wagering bets), wins (0 posts nothing), rollbacks over several callbacks |
+| `/casino/deposit/{reserve,release}`, `/casino/bonus/{activate,win/hold,settle}` | the casino bonus wallet: principal, held winnings, cash-out allowance |
+| `/promo/credit`, `/compensation/pay`, `/payroll/pay`, `/managed/{top_up,flush}`, `/balance/open`, `/currency/convert` | bonuses and prizes (to available or a table), compensation, pay, managed players, starting grants, FX |
 
 Answers: 200 `Receipt` (`Posted`, `AlreadyPosted` for a repeat, or `NothingToPost` when the
 balances leave nothing to move — a lost casino round), 400 invalid request, 409

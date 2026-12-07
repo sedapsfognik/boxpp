@@ -1,0 +1,8 @@
+name: ConfiscatedFrom
+type: integer_enum
+description: >
+  Which of the player's accounts a confiscation takes from.
+values:
+  - Available: 1 # player_available
+  - PendingWithdrawal: 2 # player_pending_withdrawal
+  - Withheld: 3 # player_withheld of one withdrawal (its transaction)

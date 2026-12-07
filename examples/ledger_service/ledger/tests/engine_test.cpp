@@ -22,7 +22,7 @@ AccountKey avail(OwnerId p, Unit u = kEur)
 
 JournalEntrySpec p2p(OwnerId from, OwnerId to, Amount amount, std::optional<std::string> key = std::nullopt)
 {
-  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransfer, test::meta());
+  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransferred, test::meta());
   s.idempotencyKey   = std::move(key);
   s.transfers.push_back(TransferSpec{avail(from), avail(to), amount, std::nullopt});
   return s;
@@ -45,7 +45,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
 
   auto e = m.entry(out.entryId);
   ASSERT_TRUE(e);
-  EXPECT_EQ(e->templ, v1(JournalTemplate::P2pTransfer));
+  EXPECT_EQ(e->templ, v1(JournalTemplate::P2pTransferred));
   EXPECT_EQ(e->idempotencyKey, "t1");
   ASSERT_EQ(e->links.size(), 1u);
   ASSERT_EQ(e->transfers.size(), 1u);
@@ -93,14 +93,14 @@ TEST(Engine, NegativeAllowedOnlyWhereTheTypeSaysSo)
 {
   MemoryLedger m;
   // house_bonus_expense may go negative (it is the source of promo money).
-  auto out = m.ledger.post(templates::promo::credit(test::meta(),
-                                                    1,
-                                                    "welcome",
-                                                    Funds{
-                                                      .unit   = kEur,
-                                                      .amount = 50,
-                                                    },
-                                                    "p1"));
+  auto out = m.ledger.post(templates::promo::credited(test::meta(),
+                                                      1,
+                                                      "welcome",
+                                                      Funds{
+                                                        .unit   = kEur,
+                                                        .amount = 50,
+                                                      },
+                                                      "p1"));
   ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
   EXPECT_EQ(m.balance(houseKey(AccountType::HouseBonusExpense, kEur, "welcome")), -50);
 }
@@ -135,7 +135,7 @@ TEST(Engine, PlannerDecidesOnLockedBalances)
   MemoryLedger m;
   m.fund(1, 40);
   // Move half of whatever player 1 has.
-  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransfer, test::meta());
+  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransferred, test::meta());
   s.reads            = {avail(1), avail(2)};
   s.planner          = [](const BalanceView& v)
   {
@@ -154,7 +154,7 @@ TEST(Engine, PlannerRejectionsAndMisuse)
 {
   MemoryLedger m;
   m.fund(1, 40);
-  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransfer, test::meta());
+  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransferred, test::meta());
   s.reads            = {avail(1)};
   s.planner          = [](const BalanceView&)
   {
@@ -224,7 +224,7 @@ TEST(Engine, MultiUnitEntryBalancesPerUnit)
   MemoryLedger m;
   m.fund(1, 100, kEur);
   m.fund(1, 100, kUsd);
-  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransfer, test::meta());
+  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransferred, test::meta());
   s.transfers.push_back(TransferSpec{avail(1, kEur), avail(2, kEur), 10, std::nullopt});
   s.transfers.push_back(TransferSpec{avail(1, kUsd), avail(2, kUsd), 20, std::nullopt});
   ASSERT_EQ(m.ledger.post(s).result, PostingResult::Posted);
@@ -271,14 +271,14 @@ TEST(Engine, BalancesOfOwner)
   m.fund(1, 100);
   m.fund(1, 7, kUsd);
   ASSERT_EQ(m.ledger
-              .post(templates::poker::buyIn(test::meta(),
-                                            1,
-                                            "t1",
-                                            Funds{
-                                              .unit   = kEur,
-                                              .amount = 40,
-                                            },
-                                            "b"))
+              .post(templates::poker::boughtIn(test::meta(),
+                                               1,
+                                               "t1",
+                                               Funds{
+                                                 .unit   = kEur,
+                                                 .amount = 40,
+                                               },
+                                               "b"))
               .result,
             PostingResult::Posted);
   auto all = m.balancesOf(OwnerType::Player, 1);
@@ -338,24 +338,24 @@ TEST(Engine, WorksOnAnyCatalog)
     .notes         = "House bank",
   });
   catalog->addAccountType({
-    .id            = AccountType::MigrationOpening,
+    .id            = AccountType::HouseOpeningBalance,
     .code          = "opening",
     .ownerType     = OwnerType::House,
     .allowNegative = true,
     .notes         = "Opening",
   });
   catalog->addTemplate({
-    .ref   = v1(JournalTemplate::OpeningBalance),
+    .ref   = v1(JournalTemplate::BalanceOpened),
     .code  = "fund",
-    .flows = {{AccountType::MigrationOpening, AccountType::PlayerAvailable}},
+    .flows = {{AccountType::HouseOpeningBalance, AccountType::PlayerAvailable}},
   });
   catalog->addTemplate({
-    .ref   = v1(JournalTemplate::BuyIn),
+    .ref   = v1(JournalTemplate::PokerBoughtIn),
     .code  = "sit",
     .flows = {{AccountType::PlayerAvailable, AccountType::PlayerInPlay}},
   });
   catalog->addTemplate({
-    .ref   = v1(JournalTemplate::HandSettlement),
+    .ref   = v1(JournalTemplate::PokerHandSettled),
     .code  = "settle",
     .flows = {{AccountType::PlayerInPlay, AccountType::HouseRake}, {AccountType::HouseRake, AccountType::PlayerInPlay}},
   });
@@ -366,17 +366,17 @@ TEST(Engine, WorksOnAnyCatalog)
   const AccountKey seat = playerKey(AccountType::PlayerInPlay, 1, kEur, "shoe-7:seat-2");
   const AccountKey bank = houseKey(AccountType::HouseRake, kEur);
   ASSERT_EQ(ledger
-              .post(templates::spec(JournalTemplate::OpeningBalance,
+              .post(templates::spec(JournalTemplate::BalanceOpened,
                                     test::meta(),
                                     {.transfers = {TransferSpec{
-                                       .from   = houseKey(AccountType::MigrationOpening, kEur),
+                                       .from   = houseKey(AccountType::HouseOpeningBalance, kEur),
                                        .to     = avail(1),
                                        .amount = 100,
                                      }}}))
               .result,
             PostingResult::Posted);
   ASSERT_EQ(ledger
-              .post(templates::spec(JournalTemplate::BuyIn,
+              .post(templates::spec(JournalTemplate::PokerBoughtIn,
                                     test::meta(),
                                     {.transfers = {TransferSpec{
                                        .from   = avail(1),
@@ -386,7 +386,7 @@ TEST(Engine, WorksOnAnyCatalog)
               .result,
             PostingResult::Posted);
   // The split hand is a group ref, the round is a generic game_round link.
-  const auto settled = ledger.post(templates::spec(JournalTemplate::HandSettlement,
+  const auto settled = ledger.post(templates::spec(JournalTemplate::PokerHandSettled,
                                                    test::meta(),
                                                    {
                                                      .links     = {Link{

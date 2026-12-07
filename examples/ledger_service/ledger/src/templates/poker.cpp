@@ -93,9 +93,9 @@ std::vector<Amount> split(Amount total, const std::vector<Amount>& weights)
 
 } // namespace
 
-JournalEntrySpec waitlistReserve(const Meta& meta, OwnerId player, const std::string& entryId, const Funds& funds, std::string idempotencyKey)
+JournalEntrySpec waitlistReserved(const Meta& meta, OwnerId player, const std::string& entryId, const Funds& funds, std::string idempotencyKey)
 {
-  return spec(JournalTemplate::WaitlistReserve,
+  return spec(JournalTemplate::PokerWaitlistReserved,
               meta,
               {
                 .idempotencyKey = std::move(idempotencyKey),
@@ -103,16 +103,16 @@ JournalEntrySpec waitlistReserve(const Meta& meta, OwnerId player, const std::st
               });
 }
 
-JournalEntrySpec waitlistReturn(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, std::string idempotencyKey)
+JournalEntrySpec waitlistReturned(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, std::string idempotencyKey)
 {
-  return spec(JournalTemplate::WaitlistReturn,
+  return spec(JournalTemplate::PokerWaitlistReturned,
               meta,
               drainAndClose({.idempotencyKey = std::move(idempotencyKey)}, inWaitlist(player, unit, entryId), available(player, unit), "waitlist entry"));
 }
 
-JournalEntrySpec buyIn(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey)
+JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey)
 {
-  return spec(JournalTemplate::BuyIn,
+  return spec(JournalTemplate::PokerBoughtIn,
               meta,
               {
                 .idempotencyKey = std::move(idempotencyKey),
@@ -121,10 +121,9 @@ JournalEntrySpec buyIn(const Meta& meta, OwnerId player, const std::string& tabl
               });
 }
 
-JournalEntrySpec
-buyInFromWaitlist(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, const std::string& tableId, std::string idempotencyKey)
+JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, const std::string& tableId, std::string idempotencyKey)
 {
-  return spec(JournalTemplate::BuyIn,
+  return spec(JournalTemplate::PokerBoughtIn,
               meta,
               drainAndClose(
                 {
@@ -136,12 +135,12 @@ buyInFromWaitlist(const Meta& meta, OwnerId player, Unit unit, const std::string
                 "waitlist entry"));
 }
 
-JournalEntrySpec seatFromWaitlist(const Meta& meta, const SeatArgs& a)
+JournalEntrySpec boughtIn(const Meta& meta, const SeatArgs& a)
 {
   const AccountKey entry = inWaitlist(a.player, a.funds.unit, a.entryId);
   const AccountKey table = inPlay(a.player, a.funds.unit, a.tableId);
   const AccountKey avail = available(a.player, a.funds.unit);
-  return spec(JournalTemplate::BuyIn,
+  return spec(JournalTemplate::PokerBoughtIn,
               meta,
               {
                 .idempotencyKey = a.idempotencyKey,
@@ -163,9 +162,9 @@ JournalEntrySpec seatFromWaitlist(const Meta& meta, const SeatArgs& a)
               });
 }
 
-JournalEntrySpec cashout(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, std::string idempotencyKey)
+JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, std::string idempotencyKey)
 {
-  return spec(JournalTemplate::Cashout,
+  return spec(JournalTemplate::PokerCashedOut,
               meta,
               drainAndClose(
                 {
@@ -177,11 +176,11 @@ JournalEntrySpec cashout(const Meta& meta, OwnerId player, Unit unit, const std:
                 "table"));
 }
 
-JournalEntrySpec cashoutAmount(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey)
+JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey)
 {
   const AccountKey table = inPlay(player, funds.unit, tableId);
   const Amount amount    = funds.amount;
-  return spec(JournalTemplate::Cashout,
+  return spec(JournalTemplate::PokerCashedOut,
               meta,
               {
                 .idempotencyKey = std::move(idempotencyKey),
@@ -198,13 +197,13 @@ JournalEntrySpec cashoutAmount(const Meta& meta, OwnerId player, const std::stri
               });
 }
 
-Result<JournalEntrySpec> maintenanceRestore(const Meta& meta, const AccountKey& hanging, const std::string& restoreRunId)
+Result<JournalEntrySpec> restored(const Meta& meta, const AccountKey& hanging, const std::string& restoreRunId)
 {
   if (hanging.type != AccountType::PlayerInPlay && hanging.type != AccountType::PlayerInWaitlist)
   {
     return Result<JournalEntrySpec>::fail("maintenance restore only returns in-play or waitlist money");
   }
-  return Result<JournalEntrySpec>::of(spec(JournalTemplate::MaintenanceRestore,
+  return Result<JournalEntrySpec>::of(spec(JournalTemplate::PokerRestored,
                                            meta,
                                            drainAndClose(
                                              {
@@ -219,11 +218,11 @@ Result<JournalEntrySpec> maintenanceRestore(const Meta& meta, const AccountKey& 
                                              "hanging money")));
 }
 
-JournalEntrySpec rakeback(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey, const std::optional<std::string>& tableId)
+JournalEntrySpec rakebackPaid(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey, const std::optional<std::string>& tableId)
 {
   const Unit unit = funds.unit;
   return spec(
-    JournalTemplate::Rakeback,
+    JournalTemplate::PokerRakebackPaid,
     meta,
     {
       .idempotencyKey = std::move(idempotencyKey),
@@ -334,7 +333,7 @@ Result<HandAllocation> allocateHand(const HandSettlementArgs& args)
   return R::of(std::move(out));
 }
 
-Result<JournalEntrySpec> settleHand(const Meta& meta, const HandSettlementArgs& args)
+Result<JournalEntrySpec> handSettled(const Meta& meta, const HandSettlementArgs& args)
 {
   using R          = Result<JournalEntrySpec>;
   const auto alloc = allocateHand(args);
@@ -378,7 +377,7 @@ Result<JournalEntrySpec> settleHand(const Meta& meta, const HandSettlementArgs& 
 
   const auto shard        = shardOf(args.handId, args.rakeShards);
   const AccountKey rake   = houseKey(AccountType::HouseRake, args.unit, shard);
-  const AccountKey issuer = houseKey(AccountType::RakePointsIssuer, *pointsUnit, shard);
+  const AccountKey issuer = houseKey(AccountType::HouseRakePointsIssuer, *pointsUnit, shard);
   std::vector<TransferSpec> transfers;
   std::map<OwnerId, Amount> raked; // who paid how much rake: exact here, so points = rake x 10^6
   for (const auto& e : a.edges)
@@ -404,7 +403,7 @@ Result<JournalEntrySpec> settleHand(const Meta& meta, const HandSettlementArgs& 
     }
     transfers.push_back(move(issuer, playerKey(AccountType::PlayerRakePoints, player, *pointsUnit), *points));
   }
-  return R::of(spec(JournalTemplate::HandSettlement,
+  return R::of(spec(JournalTemplate::PokerHandSettled,
                     meta,
                     {
                       .idempotencyKey = "hand:" + args.tableId + ":" + args.handId,
@@ -452,7 +451,7 @@ std::vector<Amount> rakePoints(Amount rake, const std::vector<NetResult>& player
   return points;
 }
 
-Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlementArgs& args)
+Result<JournalEntrySpec> handNetsSettled(const Meta& meta, const NetSettlementArgs& args)
 {
   using R = Result<JournalEntrySpec>;
   if (args.players.empty())
@@ -555,8 +554,9 @@ Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlemen
   {
     if (points[i] > 0)
     {
-      transfers.push_back(move(
-        houseKey(AccountType::RakePointsIssuer, *pointsUnit, shard), playerKey(AccountType::PlayerRakePoints, args.players[i].player, *pointsUnit), points[i]));
+      transfers.push_back(move(houseKey(AccountType::HouseRakePointsIssuer, *pointsUnit, shard),
+                               playerKey(AccountType::PlayerRakePoints, args.players[i].player, *pointsUnit),
+                               points[i]));
     }
   }
   if (transfers.empty())
@@ -590,7 +590,7 @@ Result<JournalEntrySpec> settleHandFromNets(const Meta& meta, const NetSettlemen
     }
     return Plan{.closeAfter = std::move(close)};
   };
-  return R::of(spec(JournalTemplate::HandSettlementNet,
+  return R::of(spec(JournalTemplate::PokerHandNetsSettled,
                     meta,
                     {
                       .idempotencyKey = "hand:" + args.tableId + ":" + args.handId,

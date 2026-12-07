@@ -3,44 +3,49 @@ type: integer_enum
 description: >
   The ledger's chart of accounts: what an account holds and who owns it. This file is the
   definition: the chart (ledger/src/templates/chart.cpp) describes each value, the seed migration
-  stores them, and a new account type starts here.
+  stores them, and a new account type starts here. A player's money account starts with Player and
+  a house account with House. A retired number is never reused.
 values:
-  - PlayerAvailable: 1
-  - PlayerInWaitlist: 2
-  - PlayerInPlay: 3
-  - PlayerPendingWithdrawal: 4
-  - PlayerWithheld: 5
-  - PlayerDepositHold: 6
-  - PlayerBonusLocked: 7
-  - PlayerRestricted: 8
-  - PlayerReceivable: 9
-  - PlayerBonusWinnings: 10
-  - BonusWagerRequired: 20
-  - BonusWagered: 21
-  - BonusWagerSource: 22
-  - BonusAllowance: 23
-  - BonusControlSource: 24
-  - BonusLiveSlot: 25
-  - BonusLive: 26
-  - PlayerRakePoints: 27
-  - RakePointsIssuer: 28
-  - TournamentPool: 30
-  - TournamentChipIssuer: 31
-  - HouseRake: 40
-  - HouseFeeIncome: 41
-  - HouseConfiscation: 42
-  - HouseBonusForfeit: 43
-  - HouseBonusExpense: 50
-  - HouseRakebackExpense: 51
-  - HousePayrollExpense: 52
-  - HouseCompensationExpense: 53
-  - HouseOverlayExpense: 54
-  - HousePspFeeExpense: 55
-  - HouseBadDebtExpense: 56
-  - HouseManagedFloat: 57
-  - ProviderClearing: 70
-  - CasinoAggregatorClearing: 71
-  - TaxPayable: 72
-  - FxPosition: 73
-  - ManualAdjustment: 74
-  - MigrationOpening: 75
+  # Player money
+  - PlayerAvailable: 1 # spendable and withdrawable; every credit ends here unless it is locked
+  - PlayerInWaitlist: 2 # a buy-in reserved while the player waits for a seat, one per waitlist entry
+  - PlayerInPlay: 3 # money brought into a game and not yet taken out, one per table or tournament session
+  - PlayerPendingWithdrawal: 4 # money the player asked to withdraw, not yet paid out
+  - PlayerWithheld: 5 # a withdrawal PRM declined: still the player's, neither playable nor withdrawable
+  - PlayerDepositHold: 6 # a deposit received but held for PRM review, one per payment transaction
+  # 7 retired: PlayerBonusLocked (the first casino bonus design's bonus money)
+  - PlayerBonusDeposit: 8 # the qualifying deposit a casino bonus locks: playable, not withdrawable
+  - PlayerDebt: 9 # what the player owes (chargeback, refund after credit, rollback of spent money); negative = owed
+  - PlayerBonusWinnings: 10 # real winnings held while a casino bonus is live, until it settles
+  # Casino bonus counters, not money
+  # 20-22 retired: BonusWagerRequired, BonusWagered, BonusWagerSource (wagering stays in the casino)
+  - BonusAllowance: 23 # what a casino bonus may still pay out as real money: its cap minus what it delivered
+  - BonusControlSource: 24 # house counterpart of allowances and live-bonus flags
+  - BonusLiveSlot: 25 # 1 while the player has a live casino bonus in the currency: one at a time
+  - BonusLive: 26 # 1 while this casino bonus is live
+  - PlayerRakePoints: 27 # the player's participation rake, exact, in points (a counter, not money)
+  - HouseRakePointsIssuer: 28 # counterpart of rake points: minus every point issued (house rake x 1,000,000)
+  # Tournaments (owner: Pool)
+  - TournamentPool: 30 # the prize pool owed to the participants; 0 when the tournament closes
+  - TournamentChipIssuer: 31 # issues the tournament's chips: minus the chips in play; 0 when it closes
+  # House income
+  - HouseRake: 40 # rake from player-vs-player games
+  - HouseFeeIncome: 41 # fees the house keeps other than rake (tournament fee, withdrawal fee, a closed pool's rest)
+  - HouseConfiscation: 42 # money taken from players for good
+  - HouseBonusForfeit: 43 # bonus money players lose (cancel, expiry, above the cash-out cap)
+  # House expenses
+  - HouseBonusExpense: 50 # every promotional credit, per campaign
+  - HouseRakebackExpense: 51 # rakeback returned to players
+  - HousePayrollExpense: 52 # money paid to people for work
+  - HouseCompensationExpense: 53 # making good a problem the house caused
+  - HouseOverlayExpense: 54 # topping up a guaranteed tournament prize pool
+  - HousePspFeeExpense: 55 # payment-provider fees the house absorbs
+  - HouseBadDebtExpense: 56 # player debt the house writes off
+  - HouseManagedFloat: 57 # source and sink of money for house-managed players
+  # Counterparties and operations
+  - ProviderClearing: 70 # money in transit with a payment provider
+  - CasinoAggregatorClearing: 71 # money in transit with a casino aggregator
+  - TaxPayable: 72 # tax withheld from players, owed to a tax authority, per country
+  - HouseFxPosition: 73 # open currency exposure from conversions, one per currency
+  - HouseManualAdjustment: 74 # counterpart of staff balance edits
+  - HouseOpeningBalance: 75 # counterpart of balances from outside the ledger's history (cut-over, presaved, grants)

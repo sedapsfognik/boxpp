@@ -1,0 +1,19 @@
+#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostWithdrawalWithhold.hpp"
+
+#include "ledger/templates/payments.h"
+#include "src/Ledger.hpp"
+
+// POST /withdrawal/withhold on the `admin` server: WithdrawalWithheld. PRM declined a withdrawal:
+// pending → withheld, still the player's money, neither playable nor withdrawable (terminal).
+
+BOXPP_HTTP(LedgerService, WithdrawalWithheld, body)
+{
+  const ledger::templates::withdrawal::Args withdrawal{
+    .player          = body->player().value(),
+    .funds           = ledger_service::fundsOf(*body->funds()),
+    .provider        = ledger_service::providerRef(body->provider()),
+    .transactionUuid = body->transaction().value(),
+    .providerTxId    = ledger_service::textOf(body->provider_tx()),
+  };
+  return ledger_service::answer(ledger_service::engine().post(ledger::templates::withdrawal::withheld(ledger_service::meta(body->reason()), withdrawal)));
+}

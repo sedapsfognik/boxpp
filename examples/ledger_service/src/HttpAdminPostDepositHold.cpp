@@ -1,0 +1,20 @@
+#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDepositHold.hpp"
+
+#include "ledger/templates/payments.h"
+#include "src/Ledger.hpp"
+
+// POST /deposit/hold on the `admin` server: DepositHeld. The deposit waits in the player's deposit
+// hold for PRM review.
+
+BOXPP_HTTP(LedgerService, DepositHeld, body)
+{
+  const ledger::templates::deposit::Args deposit{
+    .player          = body->player().value(),
+    .funds           = ledger_service::fundsOf(*body->funds()),
+    .provider        = ledger_service::providerRef(body->provider()),
+    .transactionUuid = body->transaction().value(),
+    .providerTxId    = ledger_service::textOf(body->provider_tx()),
+    .state           = "deposit_held",
+  };
+  return ledger_service::answer(ledger::templates::deposit::held(ledger_service::meta(ledger_api::UpdateBalanceReason::DepositHeld), deposit));
+}

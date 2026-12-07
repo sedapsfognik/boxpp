@@ -4,12 +4,12 @@ description: >
   What an account's ref names, for account types that keep one account per something (a table,
   a bonus, a shard).
 values:
-  - GameSession: 1 # poker: the table
-  - QueueEntry: 2 # waitlist entry
-  - Competition: 3 # tournament, leaderboard race
-  - Counterparty: 4 # payment provider, casino aggregator
-  - Campaign: 5
-  - Bonus: 6
-  - Shard: 7
-  - Transaction: 8 # payment transaction uuid
-  - Country: 9
+  - GameSession: 1 # a poker table or tournament session (PlayerInPlay)
+  - QueueEntry: 2 # a waitlist entry, cash table or tournament (PlayerInWaitlist)
+  - Competition: 3 # a tournament; later leaderboard races (TournamentPool, TournamentChipIssuer)
+  - Counterparty: 4 # a payment provider or casino aggregator (the clearing accounts, HousePspFeeExpense)
+  - Campaign: 5 # a promotional campaign (HouseBonusExpense)
+  - Bonus: 6 # one activated casino bonus (PlayerBonusDeposit, PlayerBonusWinnings, the bonus counters)
+  - Shard: 7 # a slice of a busy house account, so postings don't queue on one row
+  - PaymentTransaction: 8 # a payment transaction's uuid (PlayerWithheld, PlayerDepositHold)
+  - Country: 9 # a tax country (TaxPayable)

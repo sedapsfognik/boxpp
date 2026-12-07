@@ -4,7 +4,7 @@ description: >
   Who owns a ledger account. An account type has one owner type; the account's owner id is a
   player id for Player and 0 for the others.
 values:
-  - Player: 1
-  - House: 2
+  - Player: 1 # one player
+  - House: 2 # the operator: income, expenses, the counterparts of corrections and conversions
   - External: 3 # counterparties: payment providers, aggregators, tax authorities
-  - Pool: 4 # money held for a group of players (a tournament's prize pool)
+  - Pool: 4 # a tournament: its prize pool (money owed to the participants) and its chip issuer

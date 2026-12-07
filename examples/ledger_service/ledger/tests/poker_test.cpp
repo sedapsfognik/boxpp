@@ -25,14 +25,14 @@ AccountKey inPlay(OwnerId p, const std::string& table = "t1")
 void seat(MemoryLedger& m, OwnerId p, Amount chips, const std::string& table = "t1")
 {
   m.fund(p, chips);
-  auto out = m.ledger.post(buyIn(test::meta(),
-                                 p,
-                                 table,
-                                 Funds{
-                                   .unit   = kEur,
-                                   .amount = chips,
-                                 },
-                                 "buyin:" + table + ":" + std::to_string(p)));
+  auto out = m.ledger.post(boughtIn(test::meta(),
+                                    p,
+                                    table,
+                                    Funds{
+                                      .unit   = kEur,
+                                      .amount = chips,
+                                    },
+                                    "buyin:" + table + ":" + std::to_string(p)));
   ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
 }
 
@@ -202,7 +202,7 @@ TEST(Poker, CashGameRoundTrip)
   seat(m, C, 100);
   EXPECT_EQ(m.available(A), 0);
 
-  auto spec = settleHand(test::meta(UpdateBalanceReason::WinLoss), docExample());
+  auto spec = handSettled(test::meta(UpdateBalanceReason::WinLoss), docExample());
   ASSERT_TRUE(spec.ok()) << spec.error;
   auto out = m.ledger.post(*spec.value);
   ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
@@ -233,7 +233,7 @@ TEST(Poker, CashGameRoundTrip)
   EXPECT_EQ(m.entriesByLink(Link{LinkType::GameRound, "h1"}).size(), 1u);
   EXPECT_EQ(m.ledger.post(*spec.value).result, PostingResult::AlreadyPosted) << "a resent hand result posts nothing";
 
-  ASSERT_EQ(m.ledger.post(cashout(test::meta(), C, kEur, "t1", "co:C")).result, PostingResult::Posted);
+  ASSERT_EQ(m.ledger.post(cashedOut(test::meta(), C, kEur, "t1", "co:C")).result, PostingResult::Posted);
   EXPECT_EQ(m.available(C), 177);
   EXPECT_FALSE(m.account(inPlay(C))->open);
   auto report = m.reconcile();
@@ -244,10 +244,10 @@ TEST(Poker, SettlementRejectedWhenGameServerDisagrees)
 {
   auto h           = docExample();
   h.reportedNet[C] = 78;
-  EXPECT_FALSE(settleHand(test::meta(), h).ok());
+  EXPECT_FALSE(handSettled(test::meta(), h).ok());
   h              = docExample();
   h.reportedRake = 2;
-  EXPECT_FALSE(settleHand(test::meta(), h).ok());
+  EXPECT_FALSE(handSettled(test::meta(), h).ok());
 }
 
 TEST(Poker, HandCantMoveChipsThePlayerDoesntHave)
@@ -256,7 +256,7 @@ TEST(Poker, HandCantMoveChipsThePlayerDoesntHave)
   seat(m, A, 10); // only 10 on the table, but the hand says 50
   seat(m, B, 100);
   seat(m, C, 100);
-  auto spec = settleHand(test::meta(), docExample());
+  auto spec = handSettled(test::meta(), docExample());
   EXPECT_EQ(m.ledger.post(*spec.value).result, PostingResult::InsufficientFunds);
 }
 
@@ -265,28 +265,26 @@ TEST(Poker, WaitlistToSeatAndRestore)
   MemoryLedger m;
   m.fund(A, 100);
   ASSERT_EQ(m.ledger
-              .post(waitlistReserve(test::meta(),
-                                    A,
-                                    "w1",
-                                    Funds{
-                                      .unit   = kEur,
-                                      .amount = 60,
-                                    },
-                                    "wr"))
+              .post(waitlistReserved(test::meta(),
+                                     A,
+                                     "w1",
+                                     Funds{
+                                       .unit   = kEur,
+                                       .amount = 60,
+                                     },
+                                     "wr"))
               .result,
             PostingResult::Posted);
   EXPECT_EQ(m.available(A), 40);
-  ASSERT_EQ(m.ledger.post(buyInFromWaitlist(test::meta(), A, kEur, "w1", "t9", "seat")).result, PostingResult::Posted);
+  ASSERT_EQ(m.ledger.post(boughtIn(test::meta(), A, kEur, "w1", "t9", "seat")).result, PostingResult::Posted);
   EXPECT_EQ(m.balance(inPlay(A, "t9")), 60);
   EXPECT_FALSE(m.account(playerKey(AccountType::PlayerInWaitlist, A, kEur, "w1"))->open);
 
   // Game server crash: the API restart returns hanging chips, once per restore run.
-  ASSERT_EQ(m.ledger.post(maintenanceRestore(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(A, "t9"), "run-1")).result, PostingResult::Posted);
+  ASSERT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(A, "t9"), "run-1")).result, PostingResult::Posted);
   EXPECT_EQ(m.available(A), 100);
-  EXPECT_EQ(m.ledger.post(maintenanceRestore(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(A, "t9"), "run-1")).result,
-            PostingResult::AlreadyPosted);
-  EXPECT_EQ(m.ledger.post(maintenanceRestore(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(A, "t9"), "run-2")).result,
-            PostingResult::PreconditionFailed)
+  EXPECT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(A, "t9"), "run-1")).result, PostingResult::AlreadyPosted);
+  EXPECT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(A, "t9"), "run-2")).result, PostingResult::PreconditionFailed)
     << "already closed";
 }
 
@@ -295,16 +293,16 @@ TEST(Poker, WaitlistReturn)
   MemoryLedger m;
   m.fund(A, 100);
   ASSERT_EQ(m.ledger
-              .post(waitlistReserve(test::meta(),
-                                    A,
-                                    "w2",
-                                    Funds{
-                                      .unit   = kEur,
-                                      .amount = 30,
-                                    },
-                                    "wr"))
+              .post(waitlistReserved(test::meta(),
+                                     A,
+                                     "w2",
+                                     Funds{
+                                       .unit   = kEur,
+                                       .amount = 30,
+                                     },
+                                     "wr"))
               .result,
             PostingResult::Posted);
-  ASSERT_EQ(m.ledger.post(waitlistReturn(test::meta(), A, kEur, "w2", "wret")).result, PostingResult::Posted);
+  ASSERT_EQ(m.ledger.post(waitlistReturned(test::meta(), A, kEur, "w2", "wret")).result, PostingResult::Posted);
   EXPECT_EQ(m.available(A), 100);
 }

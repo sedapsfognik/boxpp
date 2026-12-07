@@ -3,14 +3,14 @@ type: integer_enum
 description: >
   What a journal entry's link points at outside the ledger.
 values:
-  - PaymentTransaction: 1 # transaction uuid
-  - PaymentTransactionState: 2 # state row id
-  - GameSession: 3
-  - GameRound: 4 # poker hand, casino round
-  - Competition: 5
-  - AggregatorTx: 6
-  - ProviderTx: 7
-  - Bonus: 8
-  - RestoreRun: 9
-  - Campaign: 10
-  - JournalEntry: 11 # another entry this one acts on (a rollback's targets): at most one per template
+  - PaymentTransaction: 1 # the payment transaction's uuid
+  - PaymentTransactionState: 2 # the payment's state row, when the caller sends it
+  - GameSession: 3 # the table
+  - GameRound: 4 # a poker hand or a casino round
+  - Competition: 5 # the tournament
+  - AggregatorTx: 6 # the casino aggregator's transaction
+  - ProviderTx: 7 # the payment provider's transaction, when the caller knows it
+  - Bonus: 8 # the casino bonus
+  - RestoreRun: 9 # the maintenance run that restored the money
+  - Campaign: 10 # the promotional campaign
+  - JournalEntry: 11 # another entry this one acts on (a reversal's or a rollback's targets)

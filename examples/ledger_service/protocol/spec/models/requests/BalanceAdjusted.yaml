@@ -1,0 +1,15 @@
+name: BalanceAdjusted
+type: PlayerOperationWithReason
+description: >
+  A manual correction by staff, against the house's manual_adjustment account.
+  A positive amount gives the player money, a negative one takes it. Who and why are mandatory.
+properties:
+  funds:
+    type: FundsChange
+    description: Positive gives, negative takes; never 0, so an adjustment that changes nothing can't be sent
+  actor:
+    type: Actor
+  comment:
+    type: Comment
+  reason:
+    description: "Why - usually ManualBalanceEdit"

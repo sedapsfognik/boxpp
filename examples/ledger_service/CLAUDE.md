@@ -32,7 +32,7 @@ examples/ledger_service/scripts/story.sh                                    # th
 | Port | What |
 | --- | --- |
 | 9180 | HTTP `public`: `/health`, `/players/{player}/balances`, `/entries/{entry}` (`X-API-Key`) |
-| 9181 | HTTP `admin`: deposits, withdrawals, transfers, adjustments, reversals (`X-API-Key`) |
+| 9181 | HTTP `admin`: every posting, one endpoint per operation (`X-API-Key`) |
 
 Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 `ledger-service-rabbitmq-payments` (publish with `rabbitmqadmin` inside it, as `story.sh` does).
@@ -60,10 +60,16 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   event or answer carries a bare `Currency`, `MoneyType` or amount field. A request with several
   amounts carries each as its own `Funds`; the handler refuses (400) amounts in different units
   (`ledger_service::sameUnit`). In the ledger a `Unit` is the same pair, both fields mandatory.
+- **One name per event.** An operation (`JournalTemplate`) is area + subject + verb in the past
+  (`CasinoBonusActivated`); its request carries the same name; its endpoint is the same words in
+  the present as a path (`/casino/bonus/activate`); its ledger function is the words after the area
+  in the area's namespace (`casino::bonusActivated`). A ledger-owned reason (97 and up) uses the
+  operation's name. An account owned by the house starts with `House`, a player's money account
+  with `Player`. Numbers never change; a retired number is a comment and is never reused.
 - **A request says what kind of operation it is.** It derives from its base model and adds only
   its own fields: `PlayerOperation` (player + idempotency key), `PlayerOperationWithReason`,
-  `TournamentSeat`, `CasinoRound`, `CasinoBonus` (in `models/requests/`) and `Payment` (also the
-  root of the RabbitMQ payment events). A value used in several places is a type, never repeated
+  `TournamentSeat`, `CasinoRound`, `CasinoBonus`, `PaymentHold` (in `models/requests/`) and
+  `Payment` (also the root of the RabbitMQ payment events, which are the HTTP requests too). A value used in several places is a type, never repeated
   constraints: `RefId`, `IdempotencyKey`, `Actor`, `Comment`, `PlayerId`, `EntryId`.
 - **Amount types carry meaning, not invented limits**: `Cents` is any `i64`, `PositiveCents` is at
   least 1, `CentsOrZero` at least 0, `NonZeroCents` `except: [0]`. Templates that add, negate or

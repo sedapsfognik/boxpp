@@ -1,0 +1,21 @@
+#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoBetPlace.hpp"
+
+#include "ledger/templates/casino.h"
+#include "src/Ledger.hpp"
+
+// POST /casino/bet/place on the `admin` server - a casino stake: the player → the aggregator.
+// CasinoBetPlaced (CasinoBet, CasinoWageringBet): available, or with a live bonus its deposit, then available, then held winnings → casino_aggregator_clearing.
+
+BOXPP_HTTP(LedgerService, CasinoBetPlaced, body)
+{
+  const ledger::templates::casino::BetArgs bet{
+    .player         = body->player().value(),
+    .aggregator     = body->aggregator().value(),
+    .roundId        = body->round().value(),
+    .aggregatorTxId = body->tx().value(),
+    .stake          = ledger_service::fundsOf(*body->stake()),
+    .bonusId        = ledger_service::textOf(body->bonus()),
+    .partial        = body->partial().value_or(false),
+  };
+  return ledger_service::answer(ledger::templates::casino::betPlaced(ledger_service::meta(body->reason()), bet));
+}

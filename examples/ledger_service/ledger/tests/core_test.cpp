@@ -17,7 +17,7 @@ namespace
 
 JournalEntrySpec p2p(Amount amount, OwnerId from = 1, OwnerId to = 2)
 {
-  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransfer, test::meta());
+  JournalEntrySpec s = templates::makeSpec(JournalTemplate::P2pTransferred, test::meta());
   s.transfers.push_back(
     TransferSpec{playerKey(AccountType::PlayerAvailable, from, kEur), playerKey(AccountType::PlayerAvailable, to, kEur), amount, std::nullopt});
   return s;
@@ -79,7 +79,7 @@ TEST(Catalog, RejectsDuplicatesAndDanglingReferences)
   }))
     << "unknown owner type";
   EXPECT_TRUE(fresh.addTemplate({
-    .ref   = v1(JournalTemplate::P2pTransfer),
+    .ref   = v1(JournalTemplate::P2pTransferred),
     .code  = "bad",
     .flows = {{AccountType::PlayerAvailable, AccountType::HouseRake}},
   }))
@@ -113,7 +113,7 @@ TEST(Validation, RejectsBadTransfers)
   ASSERT_TRUE(err);
   EXPECT_NE(err->find("does not allow"), std::string::npos) << *err;
 
-  auto empty = templates::makeSpec(JournalTemplate::P2pTransfer, test::meta());
+  auto empty = templates::makeSpec(JournalTemplate::P2pTransferred, test::meta());
   EXPECT_TRUE(validateSpec(*c, empty));
 }
 
@@ -121,43 +121,43 @@ TEST(Validation, ChecksTemplatePolicy)
 {
   auto c     = standardCatalog();
   auto spec  = p2p(5);
-  spec.templ = {JournalTemplate::P2pTransfer, 2};
+  spec.templ = {JournalTemplate::P2pTransferred, 2};
   EXPECT_TRUE(validateSpec(*c, spec)) << "unknown template version";
 
-  c->restrictReasons(v1(JournalTemplate::P2pTransfer), {UpdateBalanceReason::CasinoRollback});
+  c->restrictReasons(v1(JournalTemplate::P2pTransferred), {UpdateBalanceReason::CasinoRollback});
   EXPECT_TRUE(validateSpec(*c, p2p(5)));
   auto ok   = p2p(5);
   ok.reason = UpdateBalanceReason::CasinoRollback;
   EXPECT_FALSE(validateSpec(*c, ok));
 
-  c->restrictServices(v1(JournalTemplate::P2pTransfer), {"account"});
+  c->restrictServices(v1(JournalTemplate::P2pTransferred), {"account"});
   EXPECT_TRUE(validateSpec(*c, ok)) << "service not allowed";
   ok.service = "account";
   EXPECT_FALSE(validateSpec(*c, ok));
 
-  c->setTemplateEnabled(v1(JournalTemplate::P2pTransfer), false);
+  c->setTemplateEnabled(v1(JournalTemplate::P2pTransferred), false);
   EXPECT_TRUE(validateSpec(*c, ok)) << "kill switch";
 }
 
 TEST(Validation, ManualTemplatesNeedActorAndComment)
 {
   auto c               = standardCatalog();
-  const auto anonymous = templates::ops::manualAdjustment(test::meta(),
-                                                          1,
-                                                          Funds{
-                                                            .unit   = kEur,
-                                                            .amount = 10,
-                                                          },
-                                                          "k");
+  const auto anonymous = templates::balance::adjusted(test::meta(),
+                                                      1,
+                                                      Funds{
+                                                        .unit   = kEur,
+                                                        .amount = 10,
+                                                      },
+                                                      "k");
   ASSERT_TRUE(anonymous.ok());
   EXPECT_TRUE(validateSpec(*c, *anonymous.value));
-  const auto signed_ = templates::ops::manualAdjustment(test::staff(),
-                                                        1,
-                                                        Funds{
-                                                          .unit   = kEur,
-                                                          .amount = 10,
-                                                        },
-                                                        "k");
+  const auto signed_ = templates::balance::adjusted(test::staff(),
+                                                    1,
+                                                    Funds{
+                                                      .unit   = kEur,
+                                                      .amount = 10,
+                                                    },
+                                                    "k");
   ASSERT_TRUE(signed_.ok());
   EXPECT_FALSE(validateSpec(*c, *signed_.value));
 }
