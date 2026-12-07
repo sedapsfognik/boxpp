@@ -17,6 +17,7 @@ template<typename Writer>
 class SqlppRowWriterBaseTest : public ::testing::Test
 {
 };
+
 TYPED_TEST_SUITE(SqlppRowWriterBaseTest, sqlpp_test::RowWriterTypes);
 
 // =============================================================================

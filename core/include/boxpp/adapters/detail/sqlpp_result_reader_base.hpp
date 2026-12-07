@@ -44,14 +44,17 @@ public:
   {
     return noScalar(fieldName, value);
   }
+
   std::optional<std::string> getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept override
   {
     return noScalar(fieldName, value);
   }
+
   std::optional<std::string> getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept override
   {
     return noScalar(fieldName, value);
   }
+
   std::optional<std::string> getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept override
   {
     return noScalar(fieldName, value);
@@ -61,14 +64,17 @@ public:
   {
     return noScalar(fieldName, value);
   }
+
   std::optional<std::string> getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept override
   {
     return noScalar(fieldName, value);
   }
+
   std::optional<std::string> getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept override
   {
     return noScalar(fieldName, value);
   }
+
   std::optional<std::string> getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept override
   {
     return noScalar(fieldName, value);
@@ -78,6 +84,7 @@ public:
   {
     return notFound(fieldName);
   }
+
   std::optional<std::string> getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override
   {
     return noScalar(fieldName, value);
@@ -87,6 +94,7 @@ public:
   {
     return notFound(fieldName);
   }
+
   std::optional<std::string> getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept override
   {
     return noScalar(fieldName, value);
@@ -96,6 +104,7 @@ public:
   {
     return noScalar(fieldName, value);
   }
+
   std::optional<std::string> getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept override
   {
     return noScalar(fieldName, value);

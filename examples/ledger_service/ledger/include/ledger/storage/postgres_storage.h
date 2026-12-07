@@ -28,6 +28,7 @@ struct Lease
   sqlpp::postgresql::connection* conn = nullptr;
   std::shared_ptr<void> hold;
 };
+
 using ConnectionSource = std::function<Lease()>;
 
 class PostgresStorage final : public Storage

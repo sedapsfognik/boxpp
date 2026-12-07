@@ -296,6 +296,7 @@ TEST(TypedRecordTest, RejectsValuesOutsideTheirTypes)
     const char* field;
     nlohmann::json value;
   };
+
   for (const auto& c : {Case{"user_id", 0},         // id: minimum 1
                         Case{"order_id", 2000000},  // OrderId: maximum 1000000
                         Case{"session", "nope"},    // uuid pattern

@@ -119,22 +119,27 @@ public:
   {
     return RmqResult<void>();
   }
+
   static RmqResult<void> makeError(std::string error)
   {
     return RmqResult<void>(std::move(error), false);
   }
+
   static RmqResult<void> makeRetry(std::string error)
   {
     return RmqResult<void>(std::move(error), true);
   }
+
   bool isError() const
   {
     return error_.has_value();
   }
+
   bool shouldRequeue() const
   {
     return requeue_;
   }
+
   const std::optional<std::string>& getError() const
   {
     return error_;
@@ -142,9 +147,11 @@ public:
 
 private:
   RmqResult() = default;
+
   RmqResult(std::string error, bool requeue) : error_(std::move(error)), requeue_(requeue)
   {
   }
+
   std::optional<std::string> error_;
   bool requeue_ = false;
 };

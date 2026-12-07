@@ -112,6 +112,7 @@ inline bool boxpp_tg_log_commands_enabled(const SettingsPtr& c)
 {
   return c && c->log_commands().value_or(false);
 }
+
 template<typename SettingsPtr>
 inline bool boxpp_tg_log_messages_enabled(const SettingsPtr& c)
 {

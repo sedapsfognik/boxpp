@@ -33,16 +33,19 @@ public:
   explicit LockedView(const std::map<AccountKey, AccountState>& states) : states_(states)
   {
   }
+
   Amount balance(const AccountKey& key) const override
   {
     const auto* const s = get(key);
     return s ? s->balance : 0;
   }
+
   bool isOpen(const AccountKey& key) const override
   {
     const auto* const s = get(key);
     return s && s->open;
   }
+
   // The first key the planner read without declaring it.
   const std::optional<std::string>& misuse() const
   {
@@ -63,6 +66,7 @@ private:
     }
     return nullptr;
   }
+
   const std::map<AccountKey, AccountState>& states_;
   mutable std::optional<std::string> misuse_;
 };
@@ -532,6 +536,7 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     Seq seq;
     Seq originalSeq;
   };
+
   std::map<AccountKey, Working> work;
   const auto touch = [&](const AccountKey& key) -> Working&
   {

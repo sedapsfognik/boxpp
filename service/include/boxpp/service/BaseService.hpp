@@ -100,6 +100,7 @@ public:
   {
     return logger_;
   }
+
   const Logger& getLogger() const
   {
     return logger_;
@@ -116,6 +117,7 @@ public:
   {
     return http_.get(name, serviceName_);
   }
+
   HttpSettings::CPtr getHttpSettings(std::string_view name) const
   {
     return http_.settings(name, serviceName_);
@@ -125,6 +127,7 @@ public:
   {
     return mysql_.get(name, serviceName_);
   }
+
   DbSettings::CPtr getMysqlSettings(std::string_view name) const
   {
     return mysql_.settings(name, serviceName_);
@@ -134,6 +137,7 @@ public:
   {
     return postgres_.get(name, serviceName_);
   }
+
   DbSettings::CPtr getPostgresSettings(std::string_view name) const
   {
     return postgres_.settings(name, serviceName_);
@@ -143,6 +147,7 @@ public:
   {
     return redis_.get(name, serviceName_);
   }
+
   RedisSettings::CPtr getRedisSettings(std::string_view name) const
   {
     return redis_.settings(name, serviceName_);
@@ -152,6 +157,7 @@ public:
   {
     return rabbitmq_.get(name, serviceName_);
   }
+
   RmqSettings::CPtr getRmqSettings(std::string_view name) const
   {
     return rabbitmq_.settings(name, serviceName_);
@@ -161,6 +167,7 @@ public:
   {
     return websocket_.get(name, serviceName_);
   }
+
   WsSettings::CPtr getWsSettings(std::string_view name) const
   {
     return websocket_.settings(name, serviceName_);
@@ -170,6 +177,7 @@ public:
   {
     return tgbot_.get(name, serviceName_);
   }
+
   TgBotSettings::CPtr getTgBotSettings(std::string_view name) const
   {
     return tgbot_.settings(name, serviceName_);
@@ -179,6 +187,7 @@ public:
   {
     return chronScheduler_;
   }
+
   const ChronScheduler& getChronScheduler() const
   {
     return chronScheduler_;
@@ -208,15 +217,19 @@ protected:
   virtual void setupHttpRoutes()
   {
   }
+
   virtual void setupRmqRoutes()
   {
   }
+
   virtual void setupWsRoutes()
   {
   }
+
   virtual void setupTgBotRoutes()
   {
   }
+
   virtual void setupChronRoutes()
   {
   }

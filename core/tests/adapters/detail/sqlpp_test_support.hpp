@@ -39,6 +39,7 @@ struct ResultField
   {
     return val_;
   }
+
   bool is_null() const
   {
     return null_;
@@ -83,14 +84,17 @@ struct ResultSet
   {
     return rows.begin();
   }
+
   auto end()
   {
     return rows.end();
   }
+
   auto begin() const
   {
     return rows.begin();
   }
+
   auto end() const
   {
     return rows.end();
@@ -109,11 +113,13 @@ using RowWriterTypes    = ::testing::Types<boxpp::MysqlSqlppRowWriter, boxpp::Po
 /// The row reader a result reader hands out for each row.
 template<typename ResultReader>
 struct RowReaderOf;
+
 template<>
 struct RowReaderOf<boxpp::MysqlSqlppResultReader>
 {
   using type = boxpp::MysqlSqlppRowReader;
 };
+
 template<>
 struct RowReaderOf<boxpp::PostgresSqlppResultReader>
 {

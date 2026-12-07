@@ -17,6 +17,7 @@ template<typename Reader>
 class SqlppResultReaderBaseTest : public ::testing::Test
 {
 };
+
 TYPED_TEST_SUITE(SqlppResultReaderBaseTest, sqlpp_test::ResultReaderTypes);
 
 // =============================================================================
@@ -27,10 +28,12 @@ struct ColId
 {
   static constexpr const char _literal[] = "id";
 };
+
 struct ColName
 {
   static constexpr const char _literal[] = "name";
 };
+
 struct ColScore
 {
   static constexpr const char _literal[] = "score";

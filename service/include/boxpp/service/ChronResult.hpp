@@ -36,6 +36,7 @@ public:
   {
     return error_.has_value();
   }
+
   const std::optional<std::string>& getError() const
   {
     return error_;
@@ -43,6 +44,7 @@ public:
 
 private:
   ChronResult() = default;
+
   explicit ChronResult(std::string reason) : error_(std::move(reason))
   {
   }

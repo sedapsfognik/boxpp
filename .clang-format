@@ -56,6 +56,9 @@ InsertBraces: true
 KeepEmptyLines:
   AtStartOfBlock: false
 MaxEmptyLinesToKeep: 1
+# Exactly one empty line between definitions (functions, classes, structs, enums): it is inserted
+# where missing, and MaxEmptyLinesToKeep folds more than one into one.
+SeparateDefinitionBlocks: Always
 NamespaceIndentation: None
 PointerAlignment: Left
 ReflowComments: true

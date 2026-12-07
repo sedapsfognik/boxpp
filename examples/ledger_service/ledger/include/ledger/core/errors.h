@@ -32,6 +32,7 @@ struct StorageResult
   {
     return !failure.has_value();
   }
+
   static StorageResult of(T v)
   {
     return StorageResult{
@@ -39,6 +40,7 @@ struct StorageResult
       .failure = std::nullopt,
     };
   }
+
   static StorageResult fail(StorageFailure f)
   {
     return StorageResult{
@@ -46,6 +48,7 @@ struct StorageResult
       .failure = std::move(f),
     };
   }
+
   static StorageResult fail(StorageFault fault, std::string message)
   {
     return fail(StorageFailure{
@@ -81,6 +84,7 @@ struct Result
   {
     return value.has_value();
   }
+
   static Result of(T v)
   {
     return Result{
@@ -88,6 +92,7 @@ struct Result
       .error = {},
     };
   }
+
   static Result fail(std::string e)
   {
     return Result{

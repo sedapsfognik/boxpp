@@ -102,6 +102,7 @@ public:
   {
     return running_.load();
   }
+
   std::uint64_t jobCount() const
   {
     return jobs_.size();

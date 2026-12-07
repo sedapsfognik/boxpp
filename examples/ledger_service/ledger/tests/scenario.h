@@ -48,14 +48,17 @@ private:
   {
     return rng_() % players_ + 1;
   }
+
   Amount amount(Amount max)
   {
     return static_cast<Amount>(rng_() % max) + 1;
   }
+
   Unit unit()
   {
     return rng_() % 4 == 0 ? kUsd : kEur;
   }
+
   std::string id(const char* p, int i)
   {
     return std::string(p) + std::to_string(i);

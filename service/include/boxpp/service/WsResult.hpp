@@ -35,14 +35,17 @@ public:
   {
     return error_.has_value();
   }
+
   const std::optional<std::string>& getError() const
   {
     return error_;
   }
+
   std::int32_t getCode() const
   {
     return code_;
   }
+
   std::shared_ptr<T> getModel() const
   {
     return model_;
@@ -50,6 +53,7 @@ public:
 
 private:
   WsResult() = default;
+
   WsResult(std::string error, std::int32_t code) : error_(std::move(error)), code_(code)
   {
   }

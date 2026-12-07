@@ -17,6 +17,7 @@ AccountKey key(AccountType t, OwnerId p = 1, std::string ref = {})
 {
   return playerKey(t, p, kEur, std::move(ref));
 }
+
 AccountKey clearing(const std::string& pp = "payplace")
 {
   return houseKey(AccountType::ProviderClearing, kEur, pp);

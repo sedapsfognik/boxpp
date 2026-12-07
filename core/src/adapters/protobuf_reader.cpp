@@ -264,6 +264,7 @@ struct ProtobufReaderRegistrar
                                                        });
   }
 };
+
 static ProtobufReaderRegistrar protobufReaderRegistrar;
 
 bool fieldIsInteger(const google::protobuf::FieldDescriptor* field)

@@ -24,6 +24,7 @@ public:
     registerValidator(nameValidator_); // Base stores pointer: &nameValidator_
     registerValidator(ageValidator_);  // Base stores pointer: &ageValidator_
   }
+
   // Destructor: validators destroyed AFTER base class destructor
   // Order: ~ObjectValidatorBase() runs, THEN ~ageValidator_, THEN
   // ~nameValidator_
@@ -83,6 +84,7 @@ TEST(ValidatorMemorySafety, BaseClassNeverDeletesValidators)
     {
       registerValidator(idValidator_);
     }
+
     // ~TestValidator() -> ~ObjectValidatorBase() (clears validators_ vector)
     //                  -> ~idValidator_ (automatic cleanup)
   };

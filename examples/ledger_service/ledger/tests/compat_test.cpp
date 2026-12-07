@@ -585,14 +585,17 @@ AccountKey principal()
 {
   return playerKey(AccountType::PlayerBonusDeposit, A, kEur, "bonus-1");
 }
+
 AccountKey held()
 {
   return playerKey(AccountType::PlayerBonusWinnings, A, kEur, "bonus-1");
 }
+
 AccountKey allowance()
 {
   return playerKey(AccountType::BonusAllowance, A, allowanceUnit(kEur), "bonus-1");
 }
+
 AccountKey forfeit()
 {
   return houseKey(AccountType::HouseBonusForfeit, kEur);

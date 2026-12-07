@@ -136,6 +136,7 @@ namespace
 struct Fnv
 {
   std::uint64_t h = 1469598103934665603ULL;
+
   void bytes(const void* data, std::uint64_t n)
   {
     const auto* const p = static_cast<const std::uint8_t*>(data);
@@ -145,15 +146,18 @@ struct Fnv
       h *= 1099511628211ULL;
     }
   }
+
   void u64(std::uint64_t v)
   {
     bytes(&v, sizeof v);
   }
+
   void str(const std::string& s)
   {
     u64(s.size());
     bytes(s.data(), s.size());
   }
+
   void optStr(const std::optional<std::string>& s)
   {
     u64(s.has_value());
@@ -162,6 +166,7 @@ struct Fnv
       str(*s);
     }
   }
+
   void key(const AccountKey& k)
   {
     u64(ledger_api::toInt(k.type));

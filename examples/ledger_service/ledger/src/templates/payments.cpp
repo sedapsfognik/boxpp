@@ -19,6 +19,7 @@ std::string paymentKey(const std::string& uuid, const std::string& state)
 {
   return uuid + ":" + state;
 }
+
 std::vector<Link> paymentLinks(const std::string& uuid, const std::optional<std::string>& stateRow, const std::optional<std::string>& providerTx)
 {
   std::vector<Link> links{Link{
@@ -46,14 +47,17 @@ AccountKey available(OwnerId p, Unit u)
 {
   return playerKey(AccountType::PlayerAvailable, p, u);
 }
+
 AccountKey debtAccount(OwnerId p, Unit u)
 {
   return playerKey(AccountType::PlayerDebt, p, u);
 }
+
 AccountKey pending(OwnerId p, Unit u)
 {
   return playerKey(AccountType::PlayerPendingWithdrawal, p, u);
 }
+
 AccountKey clearing(const std::string& provider, Unit u)
 {
   return houseKey(AccountType::ProviderClearing, u, provider);

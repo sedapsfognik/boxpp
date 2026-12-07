@@ -19,22 +19,27 @@ AccountKey available(OwnerId p, Unit u)
 {
   return playerKey(AccountType::PlayerAvailable, p, u);
 }
+
 AccountKey pool(Unit u, const std::string& t)
 {
   return houseKey(AccountType::TournamentPool, u, t);
 }
+
 AccountKey feeIncome(Unit u)
 {
   return houseKey(AccountType::HouseFeeIncome, u, "0");
 }
+
 AccountKey issuer(Unit chips, const std::string& t)
 {
   return houseKey(AccountType::TournamentChipIssuer, chips, t);
 }
+
 AccountKey chipsInPlay(OwnerId p, Unit chips, const std::string& session)
 {
   return playerKey(AccountType::PlayerInPlay, p, chips, session);
 }
+
 std::string orDefault(const std::string& key, std::string fallback)
 {
   return key.empty() ? std::move(fallback) : key;

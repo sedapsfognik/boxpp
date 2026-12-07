@@ -45,6 +45,7 @@ public:
   {
     return *connection_;
   }
+
   sqlpp::mysql::connection* operator->()
   {
     return connection_.get();

@@ -25,10 +25,12 @@ AccountKey bonusDeposit()
 {
   return playerKey(AccountType::PlayerBonusDeposit, P, kEur, kBonus);
 }
+
 AccountKey winnings()
 {
   return playerKey(AccountType::PlayerBonusWinnings, P, kEur, kBonus);
 }
+
 AccountKey clearing()
 {
   return houseKey(AccountType::CasinoAggregatorClearing, kEur, "slotegrator");

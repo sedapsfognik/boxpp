@@ -19,6 +19,7 @@ struct NlohmannWriterRegistrar
                                                                    });
   }
 };
+
 static NlohmannWriterRegistrar nlohmannWriterRegistrar;
 #endif
 } // namespace

@@ -20,6 +20,7 @@ template<typename Reader>
 class SqlppRowReaderBaseTest : public ::testing::Test
 {
 };
+
 TYPED_TEST_SUITE(SqlppRowReaderBaseTest, sqlpp_test::RowReaderTypes);
 
 // =============================================================================
@@ -30,50 +31,62 @@ struct ColId
 {
   static constexpr const char _literal[] = "id";
 };
+
 struct ColTitle
 {
   static constexpr const char _literal[] = "title";
 };
+
 struct ColNotes
 {
   static constexpr const char _literal[] = "notes";
 };
+
 struct ColStreet
 {
   static constexpr const char _literal[] = "street";
 };
+
 struct ColCity
 {
   static constexpr const char _literal[] = "city";
 };
+
 struct ColZipcode
 {
   static constexpr const char _literal[] = "zipcode";
 };
+
 struct ColCount
 {
   static constexpr const char _literal[] = "count";
 };
+
 struct ColPrice
 {
   static constexpr const char _literal[] = "price";
 };
+
 struct ColRate
 {
   static constexpr const char _literal[] = "rate";
 };
+
 struct ColActive
 {
   static constexpr const char _literal[] = "active";
 };
+
 struct ColName
 {
   static constexpr const char _literal[] = "name";
 };
+
 struct ColCreatedAt
 {
   static constexpr const char _literal[] = "created_at";
 };
+
 struct ColVal
 {
   static constexpr const char _literal[] = "val";
@@ -506,12 +519,14 @@ struct ColMeta
 {
   static constexpr const char _literal[] = "meta";
 };
+
 using MetaField = mock_sqlpp::ResultField<ColMeta, std::string>;
 
 struct ColTags
 {
   static constexpr const char _literal[] = "tags";
 };
+
 using TagsField = mock_sqlpp::ResultField<ColTags, std::string>;
 
 TYPED_TEST(SqlppRowReaderBaseTest, JsonNestedObjectField)

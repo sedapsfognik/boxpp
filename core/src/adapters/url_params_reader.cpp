@@ -28,6 +28,7 @@ struct UrlParamsReaderRegistrar
                                                      });
   }
 };
+
 static UrlParamsReaderRegistrar urlParamsReaderRegistrar;
 
 template<typename T>

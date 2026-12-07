@@ -119,6 +119,7 @@ template<typename T>
 struct is_chrono_time_point : std::false_type
 {
 };
+
 template<typename Clock, typename Duration>
 struct is_chrono_time_point<std::chrono::time_point<Clock, Duration>> : std::true_type
 {

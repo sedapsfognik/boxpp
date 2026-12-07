@@ -28,6 +28,7 @@ class MysqlSqlppRowWriter final : public detail::SqlppRowWriterBase
 public:
   /// Collects fields only; commit() does nothing until an executor is set.
   MysqlSqlppRowWriter() = default;
+
   /// Update mode without a connection (see setExecutor()).
   explicit MysqlSqlppRowWriter(uint64_t id) : SqlppRowWriterBase(id)
   {

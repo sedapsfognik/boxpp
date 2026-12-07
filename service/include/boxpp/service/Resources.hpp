@@ -164,22 +164,27 @@ public:
   {
     return entries_.begin();
   }
+
   auto end() noexcept
   {
     return entries_.end();
   }
+
   auto begin() const noexcept
   {
     return entries_.begin();
   }
+
   auto end() const noexcept
   {
     return entries_.end();
   }
+
   bool empty() const noexcept
   {
     return entries_.empty();
   }
+
   std::uint64_t size() const noexcept
   {
     return entries_.size();

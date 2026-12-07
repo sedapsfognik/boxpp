@@ -34,6 +34,7 @@ public:
   {
     return router_;
   }
+
   const Pistache::Rest::Router& getRouter() const
   {
     return router_;

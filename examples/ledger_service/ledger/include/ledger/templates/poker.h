@@ -18,6 +18,7 @@ JournalEntrySpec waitlistReturned(const Meta& meta, OwnerId player, Unit unit, c
 JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey);
 // Seats a waitlisted player: the whole entry → player_in_play(table); closes the entry.
 JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, const std::string& tableId, std::string idempotencyKey);
+
 // Seats a waitlisted player with `funds` chips (the table-rejoin rule may make it differ from what
 // the entry holds): the entry pays it, what the entry holds above it goes back to available, what it
 // lacks comes from available. Closes the entry.
@@ -29,6 +30,7 @@ struct SeatArgs
   std::string tableId;
   std::string idempotencyKey;
 };
+
 JournalEntrySpec boughtIn(const Meta& meta, const SeatArgs& a);
 // Leaves the table: all chips back to available; closes player_in_play(table).
 JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, std::string idempotencyKey);
@@ -47,11 +49,13 @@ struct PotContribution
   OwnerId player = 0;
   Amount amount  = 0; // chips in this pot (uncalled bets excluded)
 };
+
 struct PotWinner
 {
   OwnerId player      = 0;
   std::uint32_t share = 1; // relative share of the pot (1 winner: 1; split pot: 1 and 1)
 };
+
 struct Pot
 {
   Amount rake = 0;
@@ -79,6 +83,7 @@ struct HandAllocation
     Amount amount   = 0;
     std::size_t pot = 0;
   };
+
   std::vector<Edge> edges;
   std::map<OwnerId, Amount> net;
   Amount rake = 0;

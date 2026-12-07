@@ -79,26 +79,32 @@ T read(const ReadResult<T>& r)
 struct Reads
 {
   const Ledger& ledger;
+
   Amount balance(const AccountKey& key) const
   {
     return read(ledger.balanceOf(key));
   }
+
   std::optional<AccountBalance> account(const AccountKey& key) const
   {
     return read(ledger.account(key));
   }
+
   std::optional<JournalEntryRecord> entry(JournalEntryId id) const
   {
     return read(ledger.entry(id));
   }
+
   std::vector<JournalEntryRecord> entriesByLink(const Link& link) const
   {
     return read(ledger.entriesByLink(link));
   }
+
   std::vector<AccountBalance> balancesOf(OwnerType ownerType, OwnerId owner, std::optional<Unit> unit = std::nullopt) const
   {
     return read(ledger.balancesOf(ownerType, owner, unit));
   }
+
   std::optional<JournalEntryId> latestEntryOf(OwnerId owner, AccountType type, JournalTemplate templ) const
   {
     return read(ledger.latestEntryOf(owner, type, templ));
@@ -115,30 +121,37 @@ struct MemoryLedger
   {
     return balance(chart::playerKey(AccountType::PlayerAvailable, p, u));
   }
+
   Amount balance(const AccountKey& key) const
   {
     return Reads{ledger}.balance(key);
   }
+
   std::optional<AccountBalance> account(const AccountKey& key) const
   {
     return Reads{ledger}.account(key);
   }
+
   std::optional<JournalEntryRecord> entry(JournalEntryId id) const
   {
     return Reads{ledger}.entry(id);
   }
+
   std::vector<JournalEntryRecord> entriesByLink(const Link& link) const
   {
     return Reads{ledger}.entriesByLink(link);
   }
+
   std::vector<AccountBalance> balancesOf(OwnerType ownerType, OwnerId owner, std::optional<Unit> unit = std::nullopt) const
   {
     return Reads{ledger}.balancesOf(ownerType, owner, unit);
   }
+
   std::optional<JournalEntryId> latestEntryOf(OwnerId owner, AccountType type, JournalTemplate templ) const
   {
     return Reads{ledger}.latestEntryOf(owner, type, templ);
   }
+
   // Credits a player through the opening-balance template.
   void fund(OwnerId p, Amount amount, Unit u = kEur)
   {
@@ -151,6 +164,7 @@ struct MemoryLedger
                                                             "fund:" + std::to_string(p) + ":" + std::to_string(++fundSeq_)));
     EXPECT_EQ(out.result, PostingResult::Posted) << "fund failed: " << out.message;
   }
+
   ReconcileReport reconcile()
   {
     Reconciler r(*catalog, *storage);
@@ -281,10 +295,12 @@ public:
       keep(pg::applyMigrationFile(*c, f));
     }
   }
+
   const StorageStatus& failure() const
   {
     return failure_;
   }
+
   ~PostgresTestDb()
   {
     if (std::getenv("LEDGER_TEST_KEEP_DB") == nullptr)
@@ -297,11 +313,13 @@ public:
   {
     return std::make_unique<sqlpp::postgresql::connection>(postgresConfig(name_));
   }
+
   std::shared_ptr<pg::PostgresStorage> storage() const
   {
     auto pool = std::make_shared<TestPool>(postgresConfig(name_));
     return std::make_shared<pg::PostgresStorage>(pool->source());
   }
+
   const std::string& name() const
   {
     return name_;

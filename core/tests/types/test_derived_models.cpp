@@ -74,6 +74,7 @@ TEST(DerivedModelsTest, DogEnforcesWhatItNarrows)
     const char* field;
     nlohmann::json value;
   };
+
   for (const auto& c : {Case{"name", "rex"},                // Dog: must start with a capital
                         Case{"name", std::string(33, 'A')}, // Dog: maxLength 32 (Animal: 64)
                         Case{"legs", 5},                    // Dog: maximum 4

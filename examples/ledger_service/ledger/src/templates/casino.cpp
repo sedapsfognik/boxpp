@@ -20,10 +20,12 @@ AccountKey available(OwnerId p, Unit u)
 {
   return playerKey(AccountType::PlayerAvailable, p, u);
 }
+
 AccountKey aggregator(const std::string& a, Unit u)
 {
   return houseKey(AccountType::CasinoAggregatorClearing, u, a);
 }
+
 AccountKey forfeit(Unit u)
 {
   return houseKey(AccountType::HouseBonusForfeit, u);
@@ -52,6 +54,7 @@ std::string roundKey(const std::string& txId)
 {
   return "casino:" + txId;
 }
+
 std::vector<Link> roundLinks(const std::string& roundId, const std::string& txId, const std::optional<std::string>& bonusId)
 {
   return bonusId ? std::vector<Link>{link(LinkType::GameRound, roundId), link(LinkType::AggregatorTx, txId), link(LinkType::Bonus, *bonusId)}

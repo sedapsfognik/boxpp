@@ -20,10 +20,12 @@ AccountKey available(OwnerId p, Unit u)
 {
   return playerKey(AccountType::PlayerAvailable, p, u);
 }
+
 AccountKey inPlay(OwnerId p, Unit u, const std::string& table)
 {
   return playerKey(AccountType::PlayerInPlay, p, u, table);
 }
+
 AccountKey inWaitlist(OwnerId p, Unit u, const std::string& entry)
 {
   return playerKey(AccountType::PlayerInWaitlist, p, u, entry);

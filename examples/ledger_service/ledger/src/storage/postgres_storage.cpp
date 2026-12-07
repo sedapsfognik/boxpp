@@ -30,6 +30,7 @@ std::int64_t s(std::uint64_t v)
 {
   return static_cast<std::int64_t>(v);
 }
+
 std::uint64_t u(std::int64_t v)
 {
   return static_cast<std::uint64_t>(v);
@@ -42,6 +43,7 @@ std::int64_t col(E e)
 {
   return static_cast<std::int64_t>(ledger_api::toInt(e));
 }
+
 template<class E>
 std::optional<E> enumFrom(std::int64_t v)
 {
@@ -57,6 +59,7 @@ sqlpp::value_or_null_t<sqlpp::text> textOrNull(const std::optional<std::string>&
 {
   return v ? sqlpp::value_or_null(*v) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null);
 }
+
 sqlpp::value_or_null_t<sqlpp::integer> idOrNull(const std::optional<std::uint64_t>& v)
 {
   return v ? sqlpp::value_or_null(s(*v)) : sqlpp::value_or_null<sqlpp::integer>(sqlpp::null);
@@ -310,6 +313,7 @@ public:
   explicit PgTx(Lease lease) noexcept : lease_(std::move(lease)), conn_(lease_.conn), owned_(true)
   {
   }
+
   // Joined: the caller's connection and transaction.
   explicit PgTx(Conn& conn) noexcept : conn_(&conn), owned_(false)
   {

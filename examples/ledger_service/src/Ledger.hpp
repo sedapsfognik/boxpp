@@ -70,12 +70,14 @@ ledger::Unit unitOf(const M& m)
     .currency  = m.currency(),
   };
 }
+
 // The cents of any Funds.
 template<class F>
 ledger::Amount centsOf(const F& f)
 {
   return f.amount().value();
 }
+
 // Any API Funds as the ledger's.
 template<class F>
 ledger::Funds fundsOf(const F& f)
@@ -85,18 +87,21 @@ ledger::Funds fundsOf(const F& f)
     .amount = centsOf(f),
   };
 }
+
 // An optional API Funds (a null pointer) as the ledger's.
 template<class F>
 std::optional<ledger::Funds> fundsOf(const std::shared_ptr<const F>& f)
 {
   return f ? std::optional<ledger::Funds>(fundsOf(*f)) : std::nullopt;
 }
+
 // An optional id or text of the API (RefId, uuid, Actor, Comment) as the templates' string.
 template<class T>
 std::optional<std::string> textOf(const std::optional<T>& v)
 {
   return v ? std::optional<std::string>(v->value()) : std::nullopt;
 }
+
 // A stored optional value as the API's strong type T. The outer nullopt: the store holds what T
 // refuses, which only a corrupt row could.
 template<class T, class V>
@@ -109,9 +114,11 @@ std::optional<std::optional<T>> optionalAs(const std::optional<V>& v)
   const auto made = T::create(*v).value;
   return made ? std::optional<std::optional<T>>(made) : std::nullopt;
 }
+
 // A ledger amount as the API's Cents (balances, posting lines). nullopt only beyond ±10^18,
 // which no balance reaches.
 std::optional<ledger_api::Cents> cents(ledger::Amount amount);
+
 // The error when Funds that must share `unit` don't (a withdrawal's fee in another currency than
 // its funds). A null pointer is an absent optional field and is skipped.
 template<class... F>
@@ -120,6 +127,7 @@ std::optional<std::string> sameUnit(const ledger::Unit& unit, const std::shared_
   const bool same = ((!others || unitOf(*others) == unit) && ...);
   return same ? std::nullopt : std::optional<std::string>("every amount of the request must be in the same money type and currency (" + unit.toString() + ")");
 }
+
 // A provider's clearing account ref: its name ("Skrill").
 std::string providerRef(ledger_api::PaymentProvider provider);
 // The API's view of a ledger account key: its type, owner, unit and ref. nullptr only if the model
@@ -148,6 +156,7 @@ struct CasinoLegs
   std::string missing;
   std::optional<std::string> unavailable;
 };
+
 CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds);
 
 // The read endpoints: 200 with the model, 404 for an entry that doesn't exist, 503 when the

@@ -297,30 +297,35 @@ inline bool boxpp_http_log_request_enabled(const Service*)
   const auto& c = boxpp_thread_http_settings();
   return c && c->log_request().value_or(false);
 }
+
 template<typename Service>
 inline bool boxpp_http_log_200_enabled(const Service*)
 {
   const auto& c = boxpp_thread_http_settings();
   return c && c->log_200().value_or(false);
 }
+
 template<typename Service>
 inline bool boxpp_http_log_400_enabled(const Service*)
 {
   const auto& c = boxpp_thread_http_settings();
   return c && c->log_400().value_or(false);
 }
+
 template<typename Service>
 inline bool boxpp_http_log_401_enabled(const Service*)
 {
   const auto& c = boxpp_thread_http_settings();
   return c && c->log_401().value_or(false);
 }
+
 template<typename Service>
 inline bool boxpp_http_log_404_enabled(const Service*)
 {
   const auto& c = boxpp_thread_http_settings();
   return c && c->log_404().value_or(false);
 }
+
 template<typename Service>
 inline bool boxpp_http_log_500_enabled(const Service*)
 {
@@ -384,6 +389,7 @@ public:
   ScopedHandlerLog(std::string_view /*category*/, std::string /*label*/)
   {
   }
+
   ~ScopedHandlerLog() = default;
 
   ScopedHandlerLog(const ScopedHandlerLog&)            = delete;

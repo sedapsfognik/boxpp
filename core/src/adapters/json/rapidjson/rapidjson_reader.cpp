@@ -25,6 +25,7 @@ struct RapidJsonReaderRegistrar
                                                      });
   }
 };
+
 static RapidJsonReaderRegistrar rapidJsonReaderRegistrar;
 #endif
 

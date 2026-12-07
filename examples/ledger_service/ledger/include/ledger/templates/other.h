@@ -27,6 +27,7 @@ struct BuyInArgs
   Funds chips; // the chips issued, in the chip unit; 0: none issued now
   std::string idempotencyKey;
 };
+
 // Register, rebuy or add-on.
 Result<JournalEntrySpec> boughtIn(const Meta& meta, const BuyInArgs& a);
 
@@ -45,6 +46,7 @@ struct RefundArgs
   std::string session;
   std::string idempotencyKey;
 };
+
 Result<JournalEntrySpec> refunded(const Meta& meta, const RefundArgs& a);
 
 // A prize from the pool; the house covers what the pool lacks (overlay) in the same entry. `place`
@@ -56,6 +58,7 @@ struct PrizeArgs
   std::string place;
   Funds funds;
 };
+
 JournalEntrySpec prizeAwarded(const Meta& meta, const PrizeArgs& a);
 
 // The tournament is over: what is left in the pool goes to the house, the pool and the chip issuer
@@ -121,6 +124,7 @@ struct ConvertArgs
   Funds to;
   std::string idempotencyKey;
 };
+
 Result<JournalEntrySpec> converted(const Meta& meta, const ConvertArgs& a);
 } // namespace currency
 

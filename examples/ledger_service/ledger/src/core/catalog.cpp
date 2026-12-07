@@ -151,18 +151,22 @@ const OwnerTypeDef* Catalog::ownerType(OwnerType id) const
 {
   return find(ownerTypes_, id);
 }
+
 const RefTypeDef* Catalog::refType(RefType id) const
 {
   return find(refTypes_, id);
 }
+
 const LinkTypeDef* Catalog::linkType(LinkType id) const
 {
   return find(linkTypes_, id);
 }
+
 const AccountTypeDef* Catalog::accountType(AccountType id) const
 {
   return find(accountTypes_, id);
 }
+
 const TemplateDef* Catalog::templ(TemplateRef ref) const
 {
   return find(templates_, ref);

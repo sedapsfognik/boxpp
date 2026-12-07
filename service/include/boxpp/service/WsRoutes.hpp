@@ -60,6 +60,7 @@ inline bool boxpp_ws_log_request_enabled(const SettingsPtr& c)
 {
   return c && c->log_request().value_or(false);
 }
+
 template<typename SettingsPtr>
 inline bool boxpp_ws_log_response_enabled(const SettingsPtr& c)
 {

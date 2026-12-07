@@ -47,6 +47,7 @@ public:
   {
     return *connection_;
   }
+
   sqlpp::postgresql::connection* operator->()
   {
     return connection_.get();

@@ -44,6 +44,7 @@ struct BetArgs
   std::optional<std::string> bonusId; // the live bonus that owns the round, if any
   bool partial = false;               // CasinoWageringBet: take what the real wallet holds, the casino covers the rest
 };
+
 // Without a bonus: available → the aggregator. With one: its deposit first, then available, then
 // held winnings; refused unless the bonus is Active.
 Result<JournalEntrySpec> betPlaced(const Meta& meta, const BetArgs& a);
@@ -57,6 +58,7 @@ struct WinArgs
   Funds funds;
   std::optional<std::string> bonusId;
 };
+
 // Without a bonus: the aggregator → available; a win of 0 (a lost round) posts nothing
 // (NothingToPost). With one: Active, held; Completed, paid within the allowance, the rest
 // forfeited; Cancelled, forfeited.
@@ -88,6 +90,7 @@ struct RollbackArgs
   std::vector<JournalEntryId> targetEntries; // the targets' entries: each is rolled back at most once
   std::vector<RolledBack> legs;              // of every target
 };
+
 // Stakes come back to where they came from; wins go back to the aggregator. Taking back more than
 // available holds makes the rest a debt (player_debt), as today's balance could go negative. With a
 // bonus: on a live bonus everything is mirrored (a held win already spent is refused:
@@ -112,6 +115,7 @@ struct ActivateArgs
   std::optional<std::string> depositUuid; // its reservation becomes the bonus's principal
   std::optional<Funds> cashoutCap;        // fixed mode: the cap (e.g. 5×D); freespin mode: none, frozen at settlement
 };
+
 // Refused while another bonus of the player is live, or when the reservation was released.
 Result<JournalEntrySpec> bonusActivated(const Meta& meta, const ActivateArgs& a);
 
@@ -127,6 +131,7 @@ struct SettleArgs
   bool completed = true;
   std::optional<Funds> cashoutCap; // freespin mode: the cap, frozen now
 };
+
 // Live bonus, completed: released = min(winnings + bonus, allowance); held winnings first, then
 // bonus money (from the campaign's expense); the rest of the winnings is forfeited; the principal is
 // unlocked in full. Cancelled: winnings forfeited, principal unlocked, allowance closed. Either way

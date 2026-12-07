@@ -31,10 +31,12 @@ public:
   {
     return record("GET", url, {}, {}, headers);
   }
+
   boxpp::HttpClientResponse remove(const std::string& url, const std::map<std::string, std::string>& headers, std::chrono::milliseconds) override
   {
     return record("DELETE", url, {}, {}, headers);
   }
+
   boxpp::HttpClientResponse post(const std::string& url,
                                  const std::string& body,
                                  const std::string& contentType,
@@ -43,6 +45,7 @@ public:
   {
     return record("POST", url, body, contentType, headers);
   }
+
   boxpp::HttpClientResponse put(const std::string& url,
                                 const std::string& body,
                                 const std::string& contentType,
@@ -51,6 +54,7 @@ public:
   {
     return record("PUT", url, body, contentType, headers);
   }
+
   boxpp::HttpClientResponse patch(const std::string& url,
                                   const std::string& body,
                                   const std::string& contentType,

@@ -15,6 +15,7 @@ public:
   explicit BoolFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false);
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
+
   std::optional<std::string> validateValue([[maybe_unused]] bool value) const noexcept
   {
     return std::nullopt; // No constraints for bool values

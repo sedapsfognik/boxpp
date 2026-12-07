@@ -29,6 +29,7 @@ struct ProtobufWriterRegistrar
                                                        });
   }
 };
+
 static ProtobufWriterRegistrar protobufWriterRegistrar;
 
 } // namespace

@@ -24,6 +24,7 @@ struct MemoryStorage::Data
   {
     return id == 0 || id > accounts.size() ? nullptr : &accounts[id - 1];
   }
+
   JournalEntryRecord* ent(JournalEntryId id)
   {
     return id == 0 || id > entries.size() ? nullptr : &entries[id - 1];
@@ -44,6 +45,7 @@ public:
   explicit MemoryTx(MemoryStorage& s) : lock_(s.mutex_), d_(*s.data_)
   {
   }
+
   ~MemoryTx() override
   {
     if (!done_)
@@ -316,6 +318,7 @@ public:
     done_ = true;
     return std::nullopt;
   }
+
   StorageStatus rollback() override
   {
     undoAll();
@@ -344,6 +347,7 @@ private:
 MemoryStorage::MemoryStorage() : data_(std::make_unique<Data>())
 {
 }
+
 MemoryStorage::~MemoryStorage() = default;
 
 StorageResult<std::unique_ptr<StorageTx>> MemoryStorage::begin()

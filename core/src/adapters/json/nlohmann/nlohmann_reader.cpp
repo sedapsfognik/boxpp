@@ -22,6 +22,7 @@ struct NlohmannReaderRegistrar
                                                      });
   }
 };
+
 static NlohmannReaderRegistrar nlohmannReaderRegistrar;
 #endif
 
@@ -597,6 +598,7 @@ std::optional<std::string> NlohmannJsonReader::isNestedObjectField(const std::st
   }
   return std::nullopt;
 }
+
 std::optional<std::string> NlohmannJsonReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
   if (!parsed_)

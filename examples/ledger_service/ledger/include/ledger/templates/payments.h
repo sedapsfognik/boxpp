@@ -44,6 +44,7 @@ struct ChargebackArgs
   std::optional<std::string> providerTxId;
   std::string providerStatus; // part of the idempotency key
 };
+
 // Takes back what the player still has; the rest becomes debt (player_debt < 0).
 Result<JournalEntrySpec> chargedBack(const Meta& meta, const ChargebackArgs& a);
 

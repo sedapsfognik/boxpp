@@ -90,19 +90,23 @@ public:
   virtual StorageResult<std::vector<AccountRecord>> accountsAfter(AccountId afterId, std::uint64_t limit)          = 0;
   virtual StorageResult<std::vector<PostingRecord>> postingsOf(AccountId account, Seq afterSeq)                    = 0;
   virtual StorageResult<std::vector<JournalEntryRecord>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) = 0;
+
   struct UnitSum
   {
     Unit unit;
     Amount sum = 0;
   };
+
   virtual StorageResult<std::vector<UnitSum>> balanceSumsByUnit() = 0;
   // Σ balance per unit of the accounts of one type (invariant I11).
   virtual StorageResult<std::vector<UnitSum>> balanceSumsOfType(AccountType type) = 0;
+
   struct Checkpoint
   {
     Seq seq        = 0;
     Amount balance = 0;
   };
+
   virtual StorageResult<std::optional<Checkpoint>> checkpoint(AccountId account) = 0;
   virtual StorageStatus saveCheckpoint(AccountId account, Checkpoint cp)         = 0;
 };

@@ -19,6 +19,7 @@ struct ColActive
 {
   static constexpr const char _literal[] = "active";
 };
+
 struct ColName
 {
   static constexpr const char _literal[] = "name";

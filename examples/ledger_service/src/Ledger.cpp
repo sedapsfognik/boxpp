@@ -25,6 +25,7 @@ struct Runtime
   std::shared_ptr<ledger::pg::PostgresStorage> storage;
   std::unique_ptr<ledger::Ledger> ledger;
 };
+
 std::unique_ptr<Runtime> runtime_;
 
 // Before start(): a ledger with nothing to run on refuses everything, as values.

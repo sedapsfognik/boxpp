@@ -39,60 +39,74 @@ public:
   {
     return failing() ? StorageResult<AccountId>::fail(failure()) : inner_->resolveAccount(key);
   }
+
   StorageResult<std::vector<AccountState>> lockAccounts(const std::vector<AccountId>& ids) override
   {
     return failing() ? StorageResult<std::vector<AccountState>>::fail(failure()) : inner_->lockAccounts(ids);
   }
+
   StorageResult<std::optional<ExistingEntry>> findByIdempotencyKey(const std::string& key) override
   {
     return failing() ? StorageResult<std::optional<ExistingEntry>>::fail(failure()) : inner_->findByIdempotencyKey(key);
   }
+
   StorageResult<std::optional<JournalEntryId>> findReversalOf(JournalEntryId id) override
   {
     return failing() ? StorageResult<std::optional<JournalEntryId>>::fail(failure()) : inner_->findReversalOf(id);
   }
+
   StorageResult<std::vector<JournalEntryId>> entriesWithLink(const Link& link) override
   {
     return failing() ? StorageResult<std::vector<JournalEntryId>>::fail(failure()) : inner_->entriesWithLink(link);
   }
+
   StorageResult<JournalEntryId> insertEntry(const NewJournalEntry& entry) override
   {
     return failing() ? StorageResult<JournalEntryId>::fail(failure()) : inner_->insertEntry(entry);
   }
+
   StorageStatus insertLinks(JournalEntryId entry, const std::vector<Link>& links) override
   {
     return failing() ? StorageStatus(failure()) : inner_->insertLinks(entry, links);
   }
+
   StorageResult<TransferId>
   insertTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) override
   {
     return failing() ? StorageResult<TransferId>::fail(failure()) : inner_->insertTransfer(entry, from, to, amount, groupRef);
   }
+
   StorageStatus insertPostings(const std::vector<PostingRecord>& postings) override
   {
     return failing() ? StorageStatus(failure()) : inner_->insertPostings(postings);
   }
+
   StorageResult<bool> updateAccount(AccountId id, Amount balance, Seq newSeq, Seq expectedSeq) override
   {
     return failing() ? StorageResult<bool>::fail(failure()) : inner_->updateAccount(id, balance, newSeq, expectedSeq);
   }
+
   StorageStatus closeAccount(AccountId id) override
   {
     return failing() ? StorageStatus(failure()) : inner_->closeAccount(id);
   }
+
   StorageResult<std::optional<JournalEntryRecord>> loadEntry(JournalEntryId id) override
   {
     return failing() ? StorageResult<std::optional<JournalEntryRecord>>::fail(failure()) : inner_->loadEntry(id);
   }
+
   StorageResult<std::optional<AccountRecord>> loadAccount(AccountId id) override
   {
     return failing() ? StorageResult<std::optional<AccountRecord>>::fail(failure()) : inner_->loadAccount(id);
   }
+
   // A failed commit leaves nothing behind: the in-memory transaction rolls back when dropped.
   StorageStatus commit() override
   {
     return failing() ? StorageStatus(failure()) : inner_->commit();
   }
+
   StorageStatus rollback() override
   {
     return inner_->rollback();
@@ -103,6 +117,7 @@ private:
   {
     return ++calls_ == failAt_;
   }
+
   StorageFailure failure() const
   {
     return storageFailure(fault_, "injected at storage call " + std::to_string(failAt_));
@@ -128,6 +143,7 @@ public:
     failAt_ = failAt;
     fault_  = fault;
   }
+
   // Storage calls the last transaction made.
   std::uint32_t calls() const
   {
@@ -151,54 +167,67 @@ public:
   {
     return inner_->findAccount(key);
   }
+
   StorageResult<std::optional<AccountRecord>> account(AccountId id) override
   {
     return inner_->account(id);
   }
+
   StorageResult<std::vector<AccountRecord>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) override
   {
     return inner_->accountsOfOwner(owner, types);
   }
+
   StorageResult<std::optional<JournalEntryRecord>> entry(JournalEntryId id) override
   {
     return inner_->entry(id);
   }
+
   StorageResult<std::vector<JournalEntryId>> entriesByLink(const Link& link) override
   {
     return inner_->entriesByLink(link);
   }
+
   StorageResult<std::vector<TransferRecord>> transfersOf(AccountId account, std::uint64_t limit) override
   {
     return inner_->transfersOf(account, limit);
   }
+
   StorageResult<std::optional<JournalEntryId>> latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) override
   {
     return inner_->latestEntryOf(accounts, templ);
   }
+
   StorageResult<std::vector<AccountRecord>> accountsAfter(AccountId afterId, std::uint64_t limit) override
   {
     return inner_->accountsAfter(afterId, limit);
   }
+
   StorageResult<std::vector<PostingRecord>> postingsOf(AccountId account, Seq afterSeq) override
   {
     return inner_->postingsOf(account, afterSeq);
   }
+
   StorageResult<std::vector<JournalEntryRecord>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) override
   {
     return inner_->entriesAfter(afterId, limit);
   }
+
   StorageResult<std::vector<UnitSum>> balanceSumsByUnit() override
   {
     return inner_->balanceSumsByUnit();
   }
+
   StorageResult<std::vector<UnitSum>> balanceSumsOfType(AccountType type) override
   {
     return inner_->balanceSumsOfType(type);
   }
+
   StorageResult<std::optional<Checkpoint>> checkpoint(AccountId account) override
   {
     return inner_->checkpoint(account);
   }
+
   StorageStatus saveCheckpoint(AccountId account, Checkpoint cp) override
   {
     return inner_->saveCheckpoint(account, cp);

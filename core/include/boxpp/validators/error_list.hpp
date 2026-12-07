@@ -26,10 +26,12 @@ public:
   {
     return str_.empty();
   }
+
   [[nodiscard]] const std::string& str() const& noexcept
   {
     return str_;
   }
+
   [[nodiscard]] std::string str() && noexcept
   {
     return std::move(str_);

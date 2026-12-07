@@ -21,6 +21,7 @@ struct RapidJsonWriterRegistrar
                                                                         });
   }
 };
+
 static RapidJsonWriterRegistrar rapidJsonWriterRegistrar;
 #endif
 } // namespace
