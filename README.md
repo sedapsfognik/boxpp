@@ -1562,13 +1562,11 @@ resources:
 
 ws/public/Echo:                    # server `public` takes the message Echo
   operationId: handleWsPublicEcho
-  response:
-    application/json: EchoResponse
+  response: json::EchoResponse
 
 ws/public/GetNote:
   operationId: handleWsPublicGetNote
-  response:
-    application/json: Note
+  response: json::Note
 ```
 
 The `type_id` comes from the model. A **family** of messages is a base model with
@@ -1638,7 +1636,7 @@ rmq/bus/demo_commands/StoreNote:         # rmq/<connection>/<queue>/<Model>
   response:                              # optional: publish the handler's result
     exchange: demo.events
     routingKey: demo.events.note_stored
-    application/json: NoteStored
+    body: json::NoteStored
     # connection: partners               # defaults to the consuming connection
 ```
 

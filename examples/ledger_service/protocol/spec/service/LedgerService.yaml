@@ -392,7 +392,7 @@ rmq/payments/payment_events/DepositApproved:
   response:
     exchange: ledger.events
     routingKey: ledger.entry_posted
-    application/json: EntryPosted
+    body: json::EntryPosted
 
 rmq/payments/payment_events/WithdrawalPaid:
   summary: "A withdrawal paid by the provider (the same posting as POST /withdrawal/pay)"
@@ -400,7 +400,7 @@ rmq/payments/payment_events/WithdrawalPaid:
   response:
     exchange: ledger.events
     routingKey: ledger.entry_posted
-    application/json: EntryPosted
+    body: json::EntryPosted
 
 # --- reconciliation ----------------------------------------------------------------
 

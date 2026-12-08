@@ -96,8 +96,7 @@ ws/public/Echo:
   summary: "Echo a text back"
   description: Replies with the same text as an EchoResponse.
   operationId: handleWsPublicEcho
-  response:
-    application/json: EchoResponse
+  response: json::EchoResponse
 
 ws/public/GetNote:
   summary: "Get a note by its public id"
@@ -105,15 +104,13 @@ ws/public/GetNote:
     Reads the note from the `notes` database; an unknown public id is
     answered with error 404.
   operationId: handleWsPublicGetNote
-  response:
-    application/json: Note
+  response: json::Note
 
 ws/admin/NotesPage:
   summary: "The latest notes"
   description: Replies with the newest `limit` notes, newest first.
   operationId: handleWsAdminNotesPage
-  response:
-    application/json: NoteList
+  response: json::NoteList
 
 ws/admin/CreateNote:
   summary: "Store a note"
@@ -121,8 +118,7 @@ ws/admin/CreateNote:
     The WebSocket twin of POST /notes (admin HTTP server): stores the note (PostgreSQL
     `notes`, audit row in MySQL `audit`) and replies with the stored Note.
   operationId: handleWsAdminCreateNote
-  response:
-    application/json: Note
+  response: json::Note
 
 # RabbitMQ: rmq/<connection>/<queue> declares a queue on a resources.rabbitmq
 # connection and binds it (`bindings:`, wildcards allowed);
@@ -148,7 +144,7 @@ rmq/bus/demo_commands/EchoCommand:
   response:
     exchange: demo.events
     routingKey: demo.events.echoed
-    application/json: Echoed
+    body: json::Echoed
 
 rmq/bus/demo_commands/StoreNote:
   summary: "Store a note over RabbitMQ"
@@ -160,7 +156,7 @@ rmq/bus/demo_commands/StoreNote:
   response:
     exchange: demo.events
     routingKey: demo.events.note_stored
-    application/json: NoteStored
+    body: json::NoteStored
 
 rmq/bus/demo_events:
   summary: "The demo's own events, consumed back"

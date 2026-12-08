@@ -496,17 +496,6 @@ def headers_model_name(op_id: str) -> str:
 _WS_MODEL = re.compile(r"[A-Z][A-Za-z0-9]*")
 
 
-def _first_json_model(block) -> Optional[str]:
-    """The model of the first `application/…: Model` entry of a response mapping."""
-    items = block if isinstance(block, list) else [block]
-    for item in items:
-        if isinstance(item, dict):
-            for mime, model in item.items():
-                if isinstance(mime, str) and mime.startswith("application/") and isinstance(model, str):
-                    return model
-    return None
-
-
 def ws_operations(spec: Dict, messages: Optional[Dict[str, MessageType]] = None) -> List[Dict]:
     """`ws/<server>/<Model>` keys: a message type the WebSocket server <server> handles.
 
@@ -542,9 +531,16 @@ def ws_operations(spec: Dict, messages: Optional[Dict[str, MessageType]] = None)
         reject_parameters(key, op, f"the message is the key's model ({model}), JSON in the envelope's data")
         if "body" in op:
             raise ServiceSpecError(f"{key}: a WebSocket message takes no `body:` — its model is in the key ({model})")
-        response_model = _first_json_model(op.get("response") or op.get("responses") or {})
-        if response_model is None:
-            raise ServiceSpecError(f"{key}: `response:` must name the reply model (`application/json: <Model>`)")
+        if "responses" in op:
+            raise ServiceSpecError(f"{key}: a WebSocket message has one reply — `response: json::<Model>`")
+        reply = op.get("response")
+        if reply is None:
+            raise ServiceSpecError(f"{key}: `response:` must name the reply model (`response: json::<Model>`)")
+        if isinstance(reply, dict):
+            raise ServiceSpecError(f"{key}: `response:` is `json::<Model>`, not a mapping")
+        _, response_model, reply_list = payload(key, reply, "the response", ("json",))
+        if reply_list:
+            raise ServiceSpecError(f"{key}: a WebSocket reply is one model, not a list")
 
         message = messages.get(model)
         if message is None:
@@ -686,12 +682,17 @@ def rmq_operations(spec: Dict, messages: Optional[Dict[str, MessageType]] = None
         response_connection = connection
         if response is not None:
             if not isinstance(response, dict):
-                raise ServiceSpecError(f"{key}: `response:` is {{exchange, routingKey, application/json: <Model>}}")
-            response_model = _first_json_model(response)
+                raise ServiceSpecError(f"{key}: `response:` is {{exchange, routingKey, body: json::<Model>}}")
+            if any(isinstance(k, str) and k.startswith("application/") for k in response):
+                raise ServiceSpecError(f"{key}: the published message is `body: json::<Model>` in `response:`, "
+                                       f"not a media-type key")
             exchange, routing_key = response.get("exchange"), response.get("routingKey")
-            if not response_model or not exchange or not routing_key:
-                raise ServiceSpecError(f"{key}: `response:` needs `exchange:`, `routingKey:` and the model "
-                                 f"(`application/json: <Model>`)")
+            if response.get("body") is None or not exchange or not routing_key:
+                raise ServiceSpecError(f"{key}: `response:` needs `exchange:`, `routingKey:` and "
+                                       f"`body: json::<Model>`")
+            _, response_model, published_list = payload(key, response["body"], "the published body", ("json",))
+            if published_list:
+                raise ServiceSpecError(f"{key}: a published message is one model, not a list")
             if not _RMQ_EXACT_KEY.fullmatch(str(routing_key)):
                 raise ServiceSpecError(f"{key}: response routingKey '{routing_key}' must be an exact key — a message "
                                  f"is published on one key, no * or #")

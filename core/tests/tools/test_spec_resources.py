@@ -109,12 +109,12 @@ class TestGeneratedService(unittest.TestCase):
             "http/admin/get/orders/{id}": {"operationId": "handleOrders", "query": "OrderCreated",
                                         "responses": {200: "json::OrderCreated"}},
             "ws/live/OrderUpdate": {"operationId": "handleLive",
-                                    "response": {"application/json": "OrderAck"}},
+                                    "response": "json::OrderAck"},
             "rmq/bus/orders_queue": {"bindings": [{"exchange": "orders", "routingKey": "orders.created"}]},
             "rmq/bus/orders_queue/OrderCreated": {
                 "operationId": "handleCreated",
                 "response": {"connection": "partners", "exchange": "p", "routingKey": "k",
-                             "application/json": "OrderAck"}},
+                             "body": "json::OrderAck"}},
             "tgbot/support/Hello": {"operationId": "handleStart"},
         })
 
@@ -183,7 +183,7 @@ class TestGeneratedService(unittest.TestCase):
     def test_rmq_response_defaults_to_the_consuming_connection(self):
         spec = _spec({"rabbitmq": ["bus"]}, **{
             "rmq/bus/q": {"bindings": [{"exchange": "x", "routingKey": "k"}]},
-            "rmq/bus/q/OrderCreated": {"response": {"exchange": "e", "routingKey": "r", "application/json": "OrderAck"}}})
+            "rmq/bus/q/OrderCreated": {"response": {"exchange": "e", "routingKey": "r", "body": "json::OrderAck"}}})
         op = svc.rmq_operations(spec, {})[0]
         self.assertEqual((op["connection"], op["responseConnection"]), ("bus", "bus"))
 
@@ -491,7 +491,7 @@ _MESSAGES = {
 
 def _handler(model, **extra):
     op = {"operationId": f"handle{model}",
-          "response": {"application/json": "Reply"}}
+          "response": "json::Reply"}
     op.update(extra)
     return {k: v for k, v in op.items() if v is not None}
 
@@ -529,6 +529,8 @@ class TestWsMessages(unittest.TestCase):
                             "`parameters:` is gone")
         self.assertRejected({"ws/public/Echo": dict(_handler("Echo"), body="json::Echo")}, "takes no `body:`")
         self.assertRejected({"ws/public/Echo": _handler("Echo", response=None)}, "`response:`")
+        self.assertRejected({"ws/public/Echo": _handler("Echo", response={"application/json": "Reply"})}, "not a mapping")
+        self.assertRejected({"ws/public/Echo": _handler("Echo", response="json::array<Reply>")}, "one model, not a list")
         self.assertRejected({"ws/public/echo": _handler("echo")}, "PascalCase")
         self.assertRejected({"ws/public": _handler("Echo")}, "`ws/<server>/<Model>`")
         self.assertRejected({"ws/public/x/Echo": _handler("Echo")}, "`ws/<server>/<Model>`")
@@ -656,7 +658,7 @@ class TestRmqQueues(unittest.TestCase):
         keys = {
             "rmq/bus/demo_commands": self.QUEUE,
             "rmq/bus/demo_commands/EchoCommand": {"response": {"exchange": "demo.events", "routingKey": "demo.events.echoed",
-                                                                "application/json": "Echoed"}},
+                                                                "body": "json::Echoed"}},
             "rmq/bus/demo_commands/StoreNote": {"operationId": "handleStore"},
             "rmq/partners/demo_events": {"bindings": [{"exchange": "demo.events", "routingKey": "demo.events.#"},
                                                       {"exchange": "other", "routingKey": "*.echoed"}]},
@@ -705,7 +707,11 @@ class TestRmqQueues(unittest.TestCase):
         self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"body": "json::Plain"}}), "takes no `body:`")
         self.assertRejected(dict(q, **{"rmq/bus/q/Nope": {}}), "not a model of the protocol")
         self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"response": {"exchange": "e", "routingKey": "a.*",
-                                                                        "application/json": "Other"}}}), "exact key")
+                                                                        "body": "json::Other"}}}), "exact key")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"response": {"exchange": "e", "routingKey": "a",
+                                                                        "application/json": "Other"}}}), "not a media-type key")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"response": {"exchange": "e", "routingKey": "a",
+                                                                        "body": "Other"}}}), "`<encoding>::<Model>`")
         self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"response": {"exchange": "e"}}}), "needs `exchange:`, `routingKey:`")
         self.assertRejected({"rmq/bus/q": {}}, "`bindings:`")
         self.assertRejected({"rmq/bus/q": {"bindings": [{"exchange": "e"}]}}, "a binding is")

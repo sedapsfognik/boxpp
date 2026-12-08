@@ -43,8 +43,9 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   `protobuf::`, `multipart::`; `json::array<Model>` for a list), each at most
   once; there is no `parameters:` list. A message key (`ws/`, `rmq/`, a
   `tgbot/` command) names its model in the key and has no `body:`; plain text
-  is `body: sss::<Model>`. An HTTP response is `<status>: <encoding>::<Model>`;
-  WebSocket and RabbitMQ replies keep their media-type keys for now.
+  is `body: sss::<Model>`. An HTTP response is `<status>: <encoding>::<Model>`, a
+  WebSocket reply `response: json::<Model>`, a RabbitMQ publish
+  `response: {exchange, routingKey, body: json::<Model>}`: no media-type keys anywhere.
 - **Every HTTP status is declared or boxpp's** (decided 2026-12-08): the
   handler answers only the statuses its spec declares (a generated `Result`),
   boxpp only 400, 401, 500 and 404 for no route, every error as a JSON `Error`.
@@ -211,7 +212,7 @@ resources:            # every kind is a list of names; each name needs a setting
 - Clients connect to `ws://host:port/<server>`.
 - One server takes one family whose field is an integer `type_id` (u32, 1 or
   more). `<Model>` is a member.
-- The message is the key's `<Model>` (no `body:`); `response: {application/json: <Reply>}`.
+- The message is the key's `<Model>` (no `body:`); the reply is `response: json::<Reply>`.
 - The envelope is `{"type_id": n, "id": <optional integer, echoed>, "data": {…}}`.
   The reply carries the same `type_id` and `id`, with `data` or `error: {code, message}`.
 
@@ -234,7 +235,7 @@ resources:            # every kind is a list of names; each name needs a setting
 - A queue taking several messages takes one family. The discriminator is any
   integer or string field, read from the body. A queue with one message may take
   any model.
-- `response: {exchange, routingKey, application/json: <Model>}` publishes the
+- `response: {exchange, routingKey, body: json::<Model>}` publishes the
   handler's result. Add `connection: <name>` to publish on another connection.
   Without a `response:`, the handler returns `boxpp::RmqAck`.
 

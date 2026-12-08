@@ -15,7 +15,7 @@
 //     response:                                 # optional
 //       exchange: demo.events
 //       routingKey: demo.events.note_stored
-//       application/json: NoteStored
+//       body: json::NoteStored
 //
 // A queue that takes several messages takes one family: a base model with a
 // `unique: override` field (integer or string, any name) that each message
