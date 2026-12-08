@@ -5,9 +5,6 @@ description: >
   touched afterwards. A repeated request (same idempotency key, same request)
   gets the first entry back with AlreadyPosted and no balances.
 properties:
-  result:
-    type: PostingResult
-  entry:
-    type: u64
-  balances:
-    type: array<AccountBalance>
+  result: PostingResult
+  entry: u64
+  balances: array<AccountBalance>

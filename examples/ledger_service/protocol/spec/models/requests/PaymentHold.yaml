@@ -4,15 +4,8 @@ description: >
   A held deposit, named by its transaction. The whole hold moves, so only its money type and
   currency are given.
 properties:
-  player:
-    type: PlayerId
-  money_config:
-    type: MoneyConfig
-  provider:
-    type: PaymentProvider
-  transaction:
-    type: uuid
-    description: The held deposit's transaction uuid
-  provider_tx:
-    type: optional<RefId>
-    description: The provider's own transaction id, when known
+  player: PlayerId
+  money_config: MoneyConfig
+  provider: PaymentProvider
+  transaction: uuid # The held deposit's transaction uuid
+  provider_tx: optional<RefId> # The provider's own transaction id, when known

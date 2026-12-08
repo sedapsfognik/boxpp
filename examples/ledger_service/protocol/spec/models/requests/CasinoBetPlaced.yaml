@@ -3,10 +3,6 @@ type: CasinoRound
 description: >
   A stake. Without a bonus it comes from available; with a live bonus (wallet v2) from its principal, then free money, then held winnings. A partial bet (CasinoWageringBet) takes what the real wallet holds and the receipt shows it.
 properties:
-  stake:
-    type: Funds
-  partial:
-    type: optional<bool>
-    description: Take what there is, up to the stake (CasinoWageringBet)
-  reason:
-    description: "CasinoBet or CasinoWageringBet"
+  stake: Funds
+  partial: optional<bool> # Take what there is, up to the stake (CasinoWageringBet)
+  # reason: CasinoBet or CasinoWageringBet

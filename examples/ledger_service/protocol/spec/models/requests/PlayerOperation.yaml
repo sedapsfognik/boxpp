@@ -4,7 +4,5 @@ description: >
   A posting for one player that the caller identifies with its own key. Posting the same request
   again returns the first entry; the same key with a different request is a conflict (409).
 properties:
-  player:
-    type: PlayerId
-  idempotency_key:
-    type: IdempotencyKey
+  player: PlayerId
+  idempotency_key: IdempotencyKey

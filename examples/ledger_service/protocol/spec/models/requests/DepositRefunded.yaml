@@ -3,6 +3,6 @@ type: PaymentHold
 description: >
   PRM refunded a held deposit to the payer: the whole hold goes back to the provider.
 properties:
-  reason:
-    type: UpdateBalanceReason
-    description: DepositRefundedByPrmPersonMismatch, DepositRefundedByPrmNonVerifiedCard or DepositRefundedByPrmNonVerifiedAccount
+  # DepositRefundedByPrmPersonMismatch, DepositRefundedByPrmNonVerifiedCard or
+  # DepositRefundedByPrmNonVerifiedAccount
+  reason: UpdateBalanceReason

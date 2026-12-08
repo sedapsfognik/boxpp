@@ -3,8 +3,5 @@ type: PlayerOperation
 description: >
   A buy-in reserved while the player waits for a seat (buy-in plus rake).
 properties:
-  entry:
-    type: RefId
-    description: The waitlist entry
-  funds:
-    type: Funds
+  entry: RefId # The waitlist entry
+  funds: Funds

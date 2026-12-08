@@ -5,18 +5,8 @@ description: >
   beyond goes back) or from available: the buy-in to the prize pool, the fee to the house, and the
   chips issued in their own Funds (TournamentChips).
 properties:
-  entry:
-    type: optional<RefId>
-    description: Pays from this waitlist entry
-  buy_in:
-    type: FundsOrZero
-    description: To the prize pool (0 for a freeroll)
-  fee:
-    type: FundsOrZero
-    description: To the house (the platform's tournament rake)
-  chips:
-    type: FundsOrZero
-    description: Starting chips (0 - issued later)
-  reason:
-    type: UpdateBalanceReason
-    description: "BuyIn, Rebuy or AutoRebuy"
+  entry: optional<RefId> # Pays from this waitlist entry
+  buy_in: FundsOrZero # To the prize pool (0 for a freeroll)
+  fee: FundsOrZero # To the house (the platform's tournament rake)
+  chips: FundsOrZero # Starting chips (0 - issued later)
+  reason: UpdateBalanceReason # BuyIn, Rebuy or AutoRebuy

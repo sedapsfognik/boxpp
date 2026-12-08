@@ -4,12 +4,7 @@ description: >
   Posts the mirror image of an entry. An entry is reversed at most once (a
   repeat returns the reversal, already_posted), and a reversal is never reversed.
 properties:
-  entry:
-    type: EntryId
-  actor:
-    type: Actor
-  comment:
-    type: Comment
-  reason:
-    type: UpdateBalanceReason
-    description: "Why - e.g. LogicErrorRestore"
+  entry: EntryId
+  actor: Actor
+  comment: Comment
+  reason: UpdateBalanceReason # Why - e.g. LogicErrorRestore

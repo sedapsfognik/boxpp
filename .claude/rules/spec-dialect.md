@@ -56,6 +56,14 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 
 ## Models
 
+- A field with only a type may be written short: `funds: FundsChange` is
+  `funds: {type: FundsChange}`. A field with constraints keeps the mapping
+  (`type:` plus `minimum:`, `pattern:`, …). The loader turns the short form into
+  the long one (`load_spec`), so generators never see it. A short field is
+  documented with a YAML `# comment`, which no generator carries over (a field's
+  `description:` only reaches the TypeScript client). The ledger's models use the
+  short form throughout; model-level `description:` stays (a bot uses it as menu
+  text).
 - Fields go under `properties:` and are **required by default**. `optional<T>` means
   the field may be absent. `nullable: true` means it may be JSON `null`; the two
   are separate.

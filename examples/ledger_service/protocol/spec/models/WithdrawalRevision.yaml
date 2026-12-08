@@ -6,8 +6,5 @@ description: >
   value knows a withdrawal was requested since. Casino and account api both read it here (the
   welcome v2 bonus/context withdrawal_revision).
 properties:
-  player:
-    type: PlayerId
-  revision:
-    type: u64
-    description: The latest withdrawal_request entry's id, 0 if none
+  player: PlayerId
+  revision: u64 # The latest withdrawal_request entry's id, 0 if none

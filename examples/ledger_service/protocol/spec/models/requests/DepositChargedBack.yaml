@@ -4,6 +4,4 @@ description: >
   The payer reversed a deposit: what the player still has goes back to the provider, the rest
   becomes the player's debt.
 properties:
-  provider_status:
-    type: RefId
-    description: The provider's chargeback status; with the transaction it is the idempotency key
+  provider_status: RefId # The provider's chargeback status; with the transaction it is the idempotency key

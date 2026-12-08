@@ -3,7 +3,5 @@ type: PlayerOperationWithReason
 description: >
   Money paid to make good a problem the house caused (MoralDamageRefund).
 properties:
-  funds:
-    type: Funds
-  reason:
-    description: "Why - e.g. MoralDamageRefund"
+  funds: Funds
+  # reason: Why - e.g. MoralDamageRefund

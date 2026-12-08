@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "tools"))
 
-from boxpp_codegen.spec.models import ModelSpecError, flatten_model, is_derived_model  # noqa: E402
+from boxpp_codegen.spec.models import ModelSpecError, flatten_model, is_derived_model, load_spec  # noqa: E402
 from boxpp_codegen.spec.types import load_registry  # noqa: E402
 
 _MODELS = Path(__file__).resolve().parent.parent / "spec" / "models"
@@ -288,6 +288,49 @@ class TestConstAndUnique(unittest.TestCase):
         with _Spec({"Message.yaml": _MESSAGE, "Ping.yaml": child, "Pong.yaml": grandchild}) as spec:
             with self.assertRaisesRegex(ModelSpecError, "already const 1"):
                 spec.flatten("Pong.yaml")
+
+
+class TestShortForm(unittest.TestCase):
+    """`name: Type` is `name: {type: Type}`; generators only ever see the long form."""
+
+    _LONG = "name: Pet\ntype: object\nproperties:\n  id:\n    type: u64\n  tags:\n    type: array<string>\n  nick:\n    type: optional<string>\n"
+    _SHORT = "name: Pet\ntype: object\nproperties:\n  id: u64 # a comment is not a description\n  tags: array<string>\n  nick: optional<string>\n"
+
+    def test_short_and_long_forms_flatten_the_same(self):
+        with _Spec({"Long.yaml": self._LONG, "Short.yaml": self._SHORT}) as spec:
+            self.assertEqual(spec.flatten("Long.yaml").data["properties"], spec.flatten("Short.yaml").data["properties"])
+
+    def test_load_spec_returns_the_long_form(self):
+        with _Spec({"Short.yaml": self._SHORT}) as spec:
+            props = load_spec(spec.root / "models" / "Short.yaml")["properties"]
+        self.assertEqual(props["id"], {"type": "u64"})
+        self.assertEqual(props["tags"], {"type": "array<string>"})
+
+    def test_forms_mix_in_one_model(self):
+        flat = _flatten_child("owner: string\nextra:\n  type: bool\n  protoNumber: 150\n")
+        self.assertEqual(flat.data["properties"]["owner"]["type"], "string")
+        self.assertEqual(flat.data["properties"]["extra"]["protoNumber"], 150)
+
+    def test_an_inherited_field_narrowed_to_a_derived_type(self):
+        flat = _flatten_child("id: PetId\n", types={"PetId.yaml": "name: PetId\ntype: u64\nminimum: 1\n"})
+        self.assertEqual(flat.data["properties"]["id"]["type"], "PetId")
+        self.assertEqual(flat.data["properties"]["id"]["minimum"], 1, "the parent's constraints are kept")
+
+    def test_the_short_form_narrows_like_the_long_one(self):
+        with self.assertRaises(ModelSpecError):
+            _flatten_child("legs: string\n")
+
+    def test_an_empty_field_takes_the_inherited_one_as_it_is(self):
+        flat = _flatten_child("name:\n")
+        self.assertEqual(flat.data["properties"]["name"]["maxLength"], 64)
+
+    def test_anything_else_is_an_error(self):
+        for bad in ("id: [u64]\n", "id: 7\n", "id: ''\n"):
+            with self.subTest(bad=bad):
+                spec_text = "name: Pet\ntype: object\nproperties:\n  " + bad
+                with _Spec({"Pet.yaml": spec_text}) as spec:
+                    with self.assertRaisesRegex(ModelSpecError, "field 'id'"):
+                        spec.flatten("Pet.yaml")
 
 
 if __name__ == "__main__":

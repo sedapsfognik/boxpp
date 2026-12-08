@@ -3,13 +3,7 @@ type: TournamentSeat
 description: >
   A restore or a logic error: the player's buy-in and fee come back and their chips are burned.
 properties:
-  buy_in:
-    type: FundsOrZero
-  fee:
-    type: FundsOrZero
-  reason:
-    type: UpdateBalanceReason
-    description: "TournamentLogicErrorRestore or MaintenanceRestore"
-  chip_config:
-    type: MoneyConfig
-    description: The tournament chips to burn (TournamentChips and their currency)
+  buy_in: FundsOrZero
+  fee: FundsOrZero
+  reason: UpdateBalanceReason # TournamentLogicErrorRestore or MaintenanceRestore
+  chip_config: MoneyConfig # The tournament chips to burn (TournamentChips and their currency)

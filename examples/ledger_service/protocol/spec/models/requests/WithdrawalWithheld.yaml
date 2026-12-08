@@ -4,6 +4,4 @@ description: >
   PRM declined a withdrawal: the money stays the player's but leaves pending for withheld, where it
   is neither playable nor withdrawable.
 properties:
-  reason:
-    type: UpdateBalanceReason
-    description: WithdrawalDeclineByPrm or WithdrawalRejectByRiskManager
+  reason: UpdateBalanceReason # WithdrawalDeclineByPrm or WithdrawalRejectByRiskManager

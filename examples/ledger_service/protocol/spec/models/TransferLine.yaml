@@ -2,10 +2,6 @@ name: TransferLine
 type: object
 description: One movement inside a journal entry
 properties:
-  from:
-    type: Account
-  to:
-    type: Account
-  amount:
-    type: Cents
-    description: Always positive - the direction is from → to
+  from: Account
+  to: Account
+  amount: Cents # Always positive - the direction is from → to

@@ -3,10 +3,6 @@ type: object
 description: >
   Closes the prize pool and the chip issuer (every chip must have been burned); what is left in the pool goes to the house.
 properties:
-  money_config:
-    type: MoneyConfig
-  tournament:
-    type: RefId
-  chip_config:
-    type: MoneyConfig
-    description: "The tournament chips (TournamentChips and their currency) - their issuer closes"
+  money_config: MoneyConfig
+  tournament: RefId
+  chip_config: MoneyConfig # The tournament chips (TournamentChips and their currency) - their issuer closes

@@ -3,8 +3,6 @@ type: Payment
 description: >
   The player asked to withdraw: the amount (with fee and tax) moves from available to pending.
 properties:
-  bonus_forfeiture:
-    type: optional<Funds>
-    description: >
-      Winnings of an old casino bonus the player confirmed giving up to withdraw (the quote),
-      forfeited in the same entry (same money type and currency)
+  # Winnings of an old casino bonus the player confirmed giving up to withdraw (the quote), forfeited in
+  # the same entry (same money type and currency)
+  bonus_forfeiture: optional<Funds>

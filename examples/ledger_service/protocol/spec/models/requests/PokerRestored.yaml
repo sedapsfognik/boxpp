@@ -3,15 +3,8 @@ type: object
 description: >
   Maintenance restore after a game-server crash: the whole table account or waitlist entry goes back to available and closes.
 properties:
-  player:
-    type: PlayerId
-  money_config:
-    type: MoneyConfig
-  kind:
-    type: HangingMoney
-  ref:
-    type: RefId
-    description: The table or the waitlist entry
-  restore_run:
-    type: RefId
-    description: The restore run (one entry per account per run)
+  player: PlayerId
+  money_config: MoneyConfig
+  kind: HangingMoney
+  ref: RefId # The table or the waitlist entry
+  restore_run: RefId # The restore run (one entry per account per run)

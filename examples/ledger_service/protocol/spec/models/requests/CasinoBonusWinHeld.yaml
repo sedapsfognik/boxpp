@@ -3,10 +3,6 @@ type: PlayerOperationWithReason
 description: >
   A positive poker result or a tournament prize while the player's casino bonus is live: that much of available becomes held winnings.
 properties:
-  bonus:
-    type: RefId
-    description: The casino bonus (its uuid)
-  funds:
-    type: Funds
-  reason:
-    description: "The win's reason (WinLoss, ShowdownWinLoss, AwardTournamentPrizes, ...)"
+  bonus: RefId # The casino bonus (its uuid)
+  funds: Funds
+  # reason: The win's reason (WinLoss, ShowdownWinLoss, AwardTournamentPrizes, ...)

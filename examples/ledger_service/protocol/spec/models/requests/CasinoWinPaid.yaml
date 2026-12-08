@@ -3,7 +3,5 @@ type: CasinoRound
 description: >
   A win (or a refund that names no bet). 0 is a lost round: accepted, nothing moves. With a bonus (wallet v2): held while it is live, paid within its allowance after completion, forfeited after a cancel.
 properties:
-  funds:
-    type: FundsOrZero
-  reason:
-    description: "CasinoWin or CasinoRefund"
+  funds: FundsOrZero
+  # reason: CasinoWin or CasinoRefund

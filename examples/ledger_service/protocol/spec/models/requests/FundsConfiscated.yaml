@@ -3,14 +3,8 @@ type: PlayerOperation
 description: >
   Money taken from a player for good, from available, pending withdrawal or a withheld withdrawal.
 properties:
-  funds:
-    type: Funds
-  from:
-    type: ConfiscatedFrom
-  transaction:
-    type: optional<uuid>
-    description: Withheld only - the withdrawal's transaction, whose withheld account it is
-  actor:
-    type: Actor
-  comment:
-    type: Comment
+  funds: Funds
+  from: ConfiscatedFrom
+  transaction: optional<uuid> # Withheld only - the withdrawal's transaction, whose withheld account it is
+  actor: Actor
+  comment: Comment

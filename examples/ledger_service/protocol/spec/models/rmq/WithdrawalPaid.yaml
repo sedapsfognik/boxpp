@@ -6,6 +6,4 @@ description: >
 properties:
   event:
     const: withdrawal_paid
-  fee_to_house:
-    type: optional<Funds>
-    description: The part of the funds the house keeps (same money type and currency)
+  fee_to_house: optional<Funds> # The part of the funds the house keeps (same money type and currency)

@@ -3,10 +3,6 @@ type: CasinoRound
 description: >
   The aggregator cancels earlier bets and wins (`targets`, their callback ids): stakes come back, wins go back, in one entry. Taking back more than the player holds leaves a debt (player_receivable). A refund of one bet (CasinoRefund with a target) is the same.
 properties:
-  money_config:
-    type: MoneyConfig
-  targets:
-    type: array<string>
-    description: The callback ids rolled back (each must have been posted)
-  reason:
-    description: "CasinoRollback, or CasinoRefund of one bet"
+  money_config: MoneyConfig
+  targets: array<string> # The callback ids rolled back (each must have been posted)
+  # reason: CasinoRollback, or CasinoRefund of one bet

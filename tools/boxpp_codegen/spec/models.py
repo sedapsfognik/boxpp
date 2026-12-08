@@ -4,8 +4,7 @@
     name: Note
     type: CreateNoteRequest        # the parent model: its fields are inherited
     properties:
-      id:                          # a new field
-        type: NoteId
+      id: NoteId                   # a new field: `name: Type` is short for `name: {type: Type}`
       text:                        # an inherited field, narrowed
         maxLength: 512
 
@@ -79,8 +78,33 @@ class FlatModel:
 
 
 def load_spec(path: Path) -> Dict:
+    """A spec file as a mapping, with its properties in the long form (see normalize_properties)."""
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    normalize_properties(data, str(path))
+    return data
+
+
+def normalize_properties(data: Dict, where: str) -> None:
+    """Turns every property into a mapping, in place, so no generator sees the short form.
+
+    `name: Type` is `name: {type: Type}`; an empty `name:` is `name: {}` (an inherited field taken as
+    it is). Anything else must already be a mapping.
+    """
+    props = data.get("properties")
+    if not isinstance(props, dict):
+        return
+    for fname, value in props.items():
+        if value is None:
+            props[fname] = {}
+        elif isinstance(value, str):
+            if not value.strip():
+                raise ModelSpecError(f"{where}: field '{fname}' has an empty type")
+            props[fname] = {"type": value.strip()}
+        elif not isinstance(value, dict):
+            raise ModelSpecError(f"{where}: field '{fname}' must be a type name (`{fname}: Type`) or a mapping, "
+                                 f"not {value!r}")
 
 
 def is_derived_model(data: Dict, registry: Optional[TypeRegistry] = None) -> bool:

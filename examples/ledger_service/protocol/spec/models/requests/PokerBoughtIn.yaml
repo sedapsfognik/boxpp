@@ -6,13 +6,7 @@ description: >
   what it lacks comes from available, and the entry closes. The caller applies the limits (low
   balance, game transfer, the rejoin rule) and posts the amount it allowed.
 properties:
-  table:
-    type: RefId
-    description: The table (the game session the chips sit on)
-  funds:
-    type: Funds
-  entry:
-    type: optional<RefId>
-    description: Seats the player from this waitlist entry
-  reason:
-    description: "BuyIn, Rebuy or AutoRebuy"
+  table: RefId # The table (the game session the chips sit on)
+  funds: Funds
+  entry: optional<RefId> # Seats the player from this waitlist entry
+  # reason: BuyIn, Rebuy or AutoRebuy

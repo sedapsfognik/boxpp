@@ -5,28 +5,14 @@ description: >
   and every transfer and posting. Entries never change; a mistake is corrected
   by a reversal (a new entry), never by editing this one.
 properties:
-  id:
-    type: EntryId
-  journal_template:
-    type: JournalTemplate
-    description: The posting rule that produced the entry
-  template_version:
-    type: u32
-  reason:
-    type: UpdateBalanceReason
-  service:
-    type: string
-    description: The service that posted it
-  idempotency_key:
-    type: optional<IdempotencyKey>
-  reverses:
-    type: optional<EntryId>
-    description: The entry this one reverses
-  actor:
-    type: optional<Actor>
-  comment:
-    type: optional<Comment>
-  transfers:
-    type: array<TransferLine>
-  postings:
-    type: array<PostingLine>
+  id: EntryId
+  journal_template: JournalTemplate # The posting rule that produced the entry
+  template_version: u32
+  reason: UpdateBalanceReason
+  service: string # The service that posted it
+  idempotency_key: optional<IdempotencyKey>
+  reverses: optional<EntryId> # The entry this one reverses
+  actor: optional<Actor>
+  comment: optional<Comment>
+  transfers: array<TransferLine>
+  postings: array<PostingLine>

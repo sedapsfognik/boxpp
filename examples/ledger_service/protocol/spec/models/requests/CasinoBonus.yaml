@@ -2,8 +2,5 @@ name: CasinoBonus
 type: object
 description: A casino bonus of a player (wallet v2); the bonus's id makes the operation idempotent
 properties:
-  player:
-    type: PlayerId
-  bonus:
-    type: RefId
-    description: The casino bonus (its uuid)
+  player: PlayerId
+  bonus: RefId # The casino bonus (its uuid)
