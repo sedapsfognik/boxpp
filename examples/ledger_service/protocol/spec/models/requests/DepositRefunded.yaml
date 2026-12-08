@@ -1,0 +1,8 @@
+name: DepositRefunded
+type: PaymentHold
+description: >
+  PRM refunded a held deposit to the payer: the whole hold goes back to the provider.
+properties:
+  # DepositRefundedByPrmPersonMismatch, DepositRefundedByPrmNonVerifiedCard or
+  # DepositRefundedByPrmNonVerifiedAccount
+  reason: UpdateBalanceReason

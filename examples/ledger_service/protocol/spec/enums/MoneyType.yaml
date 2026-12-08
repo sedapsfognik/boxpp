@@ -1,0 +1,21 @@
+name: MoneyType
+type: integer_enum
+description: >
+  What kind of money a unit is: the platform's MoneyType (same numbers, 1-5), and from 1000 up the
+  ledger's own non-cash units, which are never money - Allowance (what a casino bonus may still pay
+  into real money), BonusSlot (one live casino bonus per player and currency) and RakePoints*
+  (participation rake, exact, 1000000 points per minor unit, one unit per raked money type). A money type always comes with a currency (Funds).
+values:
+  - RealMoney: 1
+  - PlayMoney: 2
+  - TournamentMoney: 3
+  - TournamentChips: 4
+  - Token: 5
+  # 1000 retired: Wager (the first casino bonus design's wagering; wagering stays in the casino)
+  - Allowance: 1001
+  - BonusSlot: 1002
+  - RakePointsRealMoney: 1003
+  - RakePointsPlayMoney: 1004
+  - RakePointsTournamentMoney: 1005
+  - RakePointsTournamentChips: 1006
+  - RakePointsToken: 1007

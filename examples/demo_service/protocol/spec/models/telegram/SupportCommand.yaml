@@ -1,0 +1,12 @@
+name: SupportCommand
+type: object
+description: >
+  The family of commands the `support` bot takes. Its commands are its own: it
+  has a /start too, independent of MainCommand's.
+
+properties:
+  command:
+    type: string
+    pattern: "^[a-z0-9_]{1,32}$"   # Telegram's rule for a command
+    unique: override               # each derived command overrides it with its own const
+    description: The command, without the leading /

@@ -1,0 +1,10 @@
+name: Greet
+type: BotCommand
+description: A BotCommand with command const greet
+
+properties:
+  command:
+    const: greet
+  name:
+    type: string
+    description: Who to greet

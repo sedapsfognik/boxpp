@@ -1,0 +1,13 @@
+name: DemoEvent
+type: object
+description: >
+  The family of events the service publishes, and the demo_events queue takes
+  back. Told apart by a string, `event` — a family's field is whatever integer
+  or string field its base declares.
+
+properties:
+  event:
+    type: string
+    pattern: "^[a-z_]+$"
+    unique: override        # each derived event overrides it with its own const
+    description: The event's name — the value the consumer dispatches on

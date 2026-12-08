@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Terraform from its pinned image, so Docker is the only prerequisite:
+#
+#   tools/boxpp-terraform -chdir=examples/demo_service/infra/local init
+#   tools/boxpp-terraform -chdir=examples/demo_service/infra/local apply
+#
+# The repository is mounted at its own path, so paths Terraform hands to Docker
+# (the migrations folders) are valid on the host, and Terraform drives the
+# host's Docker through its socket. TF_VAR_* variables are passed through.
+# Set BOXPP_TERRAFORM=native to use a terraform installed on this machine.
+set -euo pipefail
+
+IMAGE="hashicorp/terraform:1.9.8"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+if [ "${BOXPP_TERRAFORM:-}" = "native" ]; then
+  exec terraform "$@"
+fi
+
+case "$PWD/" in
+  "$ROOT"/*) ;;
+  *) echo "boxpp-terraform: run it from inside $ROOT" >&2; exit 2 ;;
+esac
+
+args=(--rm -v /var/run/docker.sock:/var/run/docker.sock -v "$ROOT:$ROOT" -w "$PWD")
+if [ -t 0 ] && [ -t 1 ]; then
+  args+=(-it)
+fi
+while IFS='=' read -r name _; do
+  args+=(-e "$name")
+done < <(env | grep -E '^TF_(VAR_[A-Za-z0-9_]+|LOG|IN_AUTOMATION|CLI_ARGS[A-Za-z_]*)=' || true)
+
+exec docker run "${args[@]}" "$IMAGE" "$@"

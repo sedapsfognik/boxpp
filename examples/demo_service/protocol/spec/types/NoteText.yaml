@@ -1,0 +1,5 @@
+name: NoteText
+type: string
+description: The text of a note
+minLength: 1
+maxLength: 1024

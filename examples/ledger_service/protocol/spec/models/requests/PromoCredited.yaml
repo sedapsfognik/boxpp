@@ -1,0 +1,9 @@
+name: PromoCredited
+type: PlayerOperationWithReason
+description: >
+  Every bonus and prize the house pays (referral, sign-up, daily, AdMob, prizes, deposit bonus, KickStarter, FireKeeper, promo codes, ...), to available or to the player's chips at a table.
+properties:
+  campaign: RefId # Whose budget pays it (house_bonus_expense per campaign)
+  funds: Funds
+  table: optional<RefId> # Paid to the player's chips at this table instead of available
+  # reason: Why - e.g. ReferralBonus, DailyBonus, DepositBonus, KickStarterBonus

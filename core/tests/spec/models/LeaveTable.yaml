@@ -1,0 +1,7 @@
+name: LeaveTable
+type: TableMessage
+description: A TableMessage with type_id const 2 and no other field
+
+properties:
+  type_id:
+    const: 2

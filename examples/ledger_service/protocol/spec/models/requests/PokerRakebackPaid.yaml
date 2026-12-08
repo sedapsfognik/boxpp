@@ -1,0 +1,7 @@
+name: PokerRakebackPaid
+type: PlayerOperation
+description: >
+  Rakeback paid to available (spin games) or to the player's chips at a table.
+properties:
+  funds: Funds
+  table: optional<RefId> # Paid to the player's chips at this table instead of available

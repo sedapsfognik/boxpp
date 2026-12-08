@@ -1,0 +1,11 @@
+name: HandPlayer
+type: object
+description: One player's part in a hand
+properties:
+  player: PlayerId
+  net: SignedFunds # The player's result after rake (negative - lost)
+  # The player's participation rake, exact: llround(the game server's rake double x 1000000). A weight -
+  # the hand's points always sum to rake x 1000000 (largest remainder), booked to the player's rake
+  # points account
+  participation: RakePoints
+  left_table: bool # Finalization - the player has left; their table account closes if the hand empties it

@@ -1,0 +1,81 @@
+# Build directories
+build/
+cmake-build-*/
+
+# Generated code
+**/generated/
+*.pb.cc
+*.pb.h
+*.proto
+
+# CMake generated files
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Makefile
+*_include.cmake
+
+# Conan
+conan.lock
+.conan/
+
+# Conan-generated files in root (should be in build/)
+*-Target-release.cmake
+*-release-armv8-data.cmake
+*Config.cmake
+*ConfigVersion.cmake
+*Targets.cmake
+*-config.cmake
+*-config-version.cmake
+Find*.cmake
+module-*.cmake
+cmakedeps_macros.cmake
+conandeps_legacy.cmake
+conan_toolchain.cmake
+conan*.sh
+deactivate_*.sh
+conanbuildenv-*.sh
+conanrunenv-*.sh
+
+# Compiled objects and libraries
+*.o
+*.obj
+*.lo
+*.la
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+
+# Executables
+*.exe
+*.out
+*.app
+
+# Test binaries and coverage
+*.gcno
+*.gcda
+*.gcov
+
+# IDE / editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Misc
+*.log
+__pycache__/
+
+# Terraform: providers and local state (the lock file is committed)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log

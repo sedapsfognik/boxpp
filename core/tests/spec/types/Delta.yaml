@@ -1,0 +1,6 @@
+name: Delta
+type: i32
+description: A non-zero change (except fixture)
+minimum: -100
+maximum: 100
+except: [0]

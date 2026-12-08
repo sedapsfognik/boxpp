@@ -1,0 +1,46 @@
+name: TypedRecord
+type: object
+description: Test model whose fields use derived types (spec/types and boxpp's types)
+
+properties:
+  user_id:
+    type: UserId
+    description: strong type derived from id (u64, minimum 1)
+  order_id:
+    type: optional<OrderId>
+    description: optional strong type with a narrowed maximum
+  session:
+    type: SessionId
+    description: strong type derived from boxpp's uuid
+  request_id:
+    type: uuid
+    description: boxpp::Uuid
+  avatar:
+    type: optional<base64>
+    description: boxpp::Base64
+  slug:
+    type: ShortSlug
+    description: two accumulated patterns and a narrowed maxLength
+  share:
+    type: Percent
+    maximum: 50
+    description: field-level narrowing of Percent (0..100) to 0..50
+  enabled:
+    type: Enabled
+    description: strong bool
+  deadline:
+    type: Deadline
+    description: strong type over timestamp — value() is a time_point
+  created_at:
+    type: timestamp
+    description: plain timestamp — std::chrono::system_clock::time_point
+  timeout:
+    type: TurnTimeout
+    description: strong type over ms, minimum 1000
+  delay:
+    type: optional<ms>
+    minimum: 0
+    description: ms with a field-level minimum
+  friends:
+    type: array<UserId>
+    description: array of a strong type

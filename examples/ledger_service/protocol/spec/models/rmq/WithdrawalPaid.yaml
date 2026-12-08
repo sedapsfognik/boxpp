@@ -1,0 +1,9 @@
+name: WithdrawalPaid
+type: PaymentEvent
+description: >
+  The provider paid a withdrawal out: it leaves pending for the provider. The same model over HTTP
+  (POST /withdrawal/pay, `event` may be left out) and RabbitMQ.
+properties:
+  event:
+    const: withdrawal_paid
+  fee_to_house: optional<Funds> # The part of the funds the house keeps (same money type and currency)

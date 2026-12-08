@@ -1,0 +1,8 @@
+name: Funds
+type: object
+description: >
+  An amount of money: its money type, its currency and how many cents. Every amount in the API is one - a money type never travels without its currency, nor an amount without both.
+properties:
+  money_type: MoneyType
+  currency: Currency
+  amount: PositiveCents

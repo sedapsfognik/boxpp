@@ -1,0 +1,9 @@
+name: TournamentRefunded
+type: TournamentSeat
+description: >
+  A restore or a logic error: the player's buy-in and fee come back and their chips are burned.
+properties:
+  buy_in: FundsOrZero
+  fee: FundsOrZero
+  reason: UpdateBalanceReason # TournamentLogicErrorRestore or MaintenanceRestore
+  chip_config: MoneyConfig # The tournament chips to burn (TournamentChips and their currency)

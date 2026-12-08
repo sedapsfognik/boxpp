@@ -1,0 +1,10 @@
+name: EntryReversed
+type: object
+description: >
+  Posts the mirror image of an entry. An entry is reversed at most once (a
+  repeat returns the reversal, already_posted), and a reversal is never reversed.
+properties:
+  entry: EntryId
+  actor: Actor
+  comment: Comment
+  reason: UpdateBalanceReason # Why - e.g. LogicErrorRestore

@@ -1,0 +1,10 @@
+name: CasinoBonusActivated
+type: CasinoBonus
+description: >
+  The bonus goes live: the deposit's reservation (if any) becomes its principal, its cash-out allowance opens (fixed mode: the cap, e.g. 5×D; freespin mode: no cap now, frozen at settlement). Refused (422) while another bonus of the player is live.
+properties:
+  deposit: optional<uuid> # The qualifying deposit's uuid
+  money_config: MoneyConfig # The bonus's money type and currency
+  # Fixed mode - what the bonus may pay into real money, in the bonus's unit. Absent in freespin mode,
+  # where the cap is frozen at settlement
+  cashout_cap: optional<Funds>

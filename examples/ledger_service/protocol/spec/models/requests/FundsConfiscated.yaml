@@ -1,0 +1,10 @@
+name: FundsConfiscated
+type: PlayerOperation
+description: >
+  Money taken from a player for good, from available, pending withdrawal or a withheld withdrawal.
+properties:
+  funds: Funds
+  from: ConfiscatedFrom
+  transaction: optional<uuid> # Withheld only - the withdrawal's transaction, whose withheld account it is
+  actor: Actor
+  comment: Comment

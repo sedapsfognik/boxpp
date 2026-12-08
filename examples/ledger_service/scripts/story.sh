@@ -1,0 +1,258 @@
+#!/usr/bin/env bash
+# A walk through the ledger, against the local environment (infra/local):
+# deposits, an idempotent repeat, P2P transfers (and the ledger refusing two of
+# them), a withdrawal paid by a RabbitMQ event, a journal entry read back, a
+# reversal, then the platform's other operations (COMPATIBILITY.md): a poker
+# hand from per-player nets, a tournament with a pool, chips and a rebuy, a casino
+# bonus, held deposits, a chargeback, its write-off and a confiscation - and the
+# reconciliation job's verdict.
+#
+#   examples/ledger_service/scripts/story.sh
+#
+# Every run uses fresh transactions and keys, so it can run again; balances add up.
+set -euo pipefail
+
+PUBLIC=${PUBLIC:-http://localhost:9180}
+ADMIN=${ADMIN:-http://localhost:9181}
+PUBLIC_KEY=${PUBLIC_KEY:-public-api-key-change-in-production}
+ADMIN_KEY=${ADMIN_KEY:-secret-api-key-change-in-production}
+SERVICE=${SERVICE:-ledger-service-service}
+RABBITMQ=${RABBITMQ:-ledger-service-rabbitmq-payments}
+
+# Every value on the wire is a number or an enum (protocol/spec/enums):
+EUR=978                # Currency: ISO 4217 numeric
+CHIP=2001              # Currency: the ledger's own code for tournament chips
+REAL=1                 # MoneyType: real money
+CHIPS=4                # MoneyType: tournament chips
+SKRILL=1               # PaymentProvider
+LOGIC_ERROR_RESTORE=3  # UpdateBalanceReason
+PENDING_WITHDRAWAL=4   # AccountType: player_pending_withdrawal
+SHOWDOWN_WIN_LOSS=24   # UpdateBalanceReason
+CASINO_BET=74          # UpdateBalanceReason
+CASINO_WIN=75          # UpdateBalanceReason
+MANUAL_BALANCE_EDIT=2  # UpdateBalanceReason
+BUY_IN=12              # UpdateBalanceReason
+REBUY=13               # UpdateBalanceReason
+REFUNDED_CARD=81       # UpdateBalanceReason: DepositRefundedByPrmNonVerifiedCard
+FROM_AVAILABLE=1       # ConfiscatedFrom
+FROM_WITHHELD=3        # ConfiscatedFrom
+
+# Every amount is Funds (money type, currency, cents); a kind of money without one is a MoneyConfig.
+funds() { printf '{"money_type":%s,"currency":%s,"amount":%s}' "$REAL" "$EUR" "$1"; }
+chips() { printf '{"money_type":%s,"currency":%s,"amount":%s}' "$CHIPS" "$CHIP" "$1"; }
+euros() { printf '{"money_type":%s,"currency":%s}' "$REAL" "$EUR"; }
+chipConfig() { printf '{"money_type":%s,"currency":%s}' "$CHIPS" "$CHIP"; }
+
+run=$(date +%s)
+alice=$((run % 100000 * 10 + 1))
+bob=$((alice + 1))
+carol=$((alice + 2))
+dave=$((alice + 3))
+erin=$((alice + 4))
+uuid() { python3 -c 'import uuid; print(uuid.uuid4())'; }
+pretty() { python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), indent=2))'; }
+field() { python3 -c "import json,sys; print(json.load(sys.stdin)['$1'])"; }
+
+step() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
+# batch <path> <json list> → prints "<http status> <list of receipts>"
+batch() {
+  curl -s -o /tmp/ledger-story.body -w '%{http_code}' -X POST "$ADMIN$1" \
+    -H "X-API-Key: $ADMIN_KEY" -H 'Content-Type: application/json' -d "$2"
+  printf ' '; cat /tmp/ledger-story.body; echo
+}
+# post <path> <json> → one operation as a batch of one; prints "<status> <receipt>", the status
+# being the item's result as HTTP would say it (posted 200, conflict 409, refused 422, invalid 400,
+# unavailable 503). A body the endpoint rejects as a whole keeps its own status.
+post() {
+  local out status
+  out=$(batch "$1" "[$2]")
+  status=${out%% *}
+  if [[ $status != 200 ]]; then echo "$out"; return; fi
+  echo "${out#* }" | python3 -c '
+import json, sys
+r = json.load(sys.stdin)[0]
+code = {1: 200, 2: 200, 3: 200, 4: 422, 5: 422, 6: 422, 7: 409, 8: 400, 9: 503, 10: 503}[r["result"]]
+print(code, json.dumps(r))'
+}
+get() { curl -s -H "X-API-Key: $PUBLIC_KEY" "$PUBLIC$1"; }
+expect() { # expect <status> <"status body"> <what>
+  local status=${2%% *}
+  if [[ $status == "$1" ]]; then printf '\033[32mok\033[0m %s (%s)\n' "$3" "$status"
+  else printf '\033[31mFAILED\033[0m %s: expected %s, got %s\n' "$3" "$1" "$2"; exit 1; fi
+}
+balances() { get "/players/$1/balances" | pretty; }
+
+step "Health"
+curl -s "$PUBLIC/health"; echo
+
+step "Alice ($alice) deposits 100.00 EUR through Skrill"
+deposit=$(uuid)
+out=$(post /deposit/approve "{\"player\":$alice,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$deposit\"}")
+expect 200 "$out" "deposit posted"; echo "${out#* }" | pretty
+
+step "The provider's webhook arrives again: the same deposit, one entry"
+out=$(post /deposit/approve "{\"player\":$alice,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$deposit\"}")
+expect 200 "$out" "repeat is already_posted"; echo "${out#* }"
+
+step "Alice sends Bob ($bob) 30.00"
+out=$(post /p2p/transfer "{\"from_player\":$alice,\"to_player\":$bob,\"funds\":$(funds 3000),\"idempotency_key\":\"story-$run-p2p\"}")
+expect 200 "$out" "transfer posted"
+transfer=$(echo "${out#* }" | field entry)
+
+step "Same key, different amount: a conflict, not a second transfer"
+out=$(post /p2p/transfer "{\"from_player\":$alice,\"to_player\":$bob,\"funds\":$(funds 3100),\"idempotency_key\":\"story-$run-p2p\"}")
+expect 409 "$out" "idempotency conflict"
+
+step "Bob tries to send 1000.00 he doesn't have"
+out=$(post /p2p/transfer "{\"from_player\":$bob,\"to_player\":$alice,\"funds\":$(funds 100000),\"idempotency_key\":\"story-$run-overdraft\"}")
+expect 422 "$out" "insufficient funds"
+
+step "Bad input never reaches the ledger"
+out=$(post /p2p/transfer "{\"from_player\":$alice,\"to_player\":$bob,\"funds\":{\"money_type\":1,\"currency\":999,\"amount\":-5},\"idempotency_key\":\"\"}")
+expect 400 "$out" "invalid request"
+
+step "Alice requests a 50.00 withdrawal: available → pending"
+withdrawal=$(uuid)
+out=$(post /withdrawal/request "{\"player\":$alice,\"funds\":$(funds 5000),\"provider\":$SKRILL,\"transaction\":\"$withdrawal\"}")
+expect 200 "$out" "withdrawal requested"
+
+step "The payments service publishes withdrawal_paid on RabbitMQ (1.00 fee kept by the house)"
+docker exec "$RABBITMQ" sh -c 'rabbitmqadmin -u "$RABBITMQ_DEFAULT_USER" -p "$RABBITMQ_DEFAULT_PASS" publish exchange=payments.events routing_key=payment.withdrawal.paid payload="$0"' \
+  "{\"event\":\"withdrawal_paid\",\"player\":$alice,\"funds\":$(funds 5000),\"provider\":$SKRILL,\"transaction\":\"$withdrawal\",\"fee_to_house\":$(funds 100)}"
+pending() {
+  get "/players/$alice/balances" | python3 -c 'import json,sys; a=[x for x in json.load(sys.stdin)["accounts"] if x["account"]["type"]=='"$PENDING_WITHDRAWAL"']; print(a[0]["balance"] if a else 0)'
+}
+for _ in 1 2 3 4 5 6 7 8 9 10; do [[ $(pending) == 0 ]] && break; sleep 0.5; done
+if [[ $(pending) == 0 ]]; then printf '\033[32mok\033[0m the event was posted: nothing left pending\n'
+else printf '\033[31mFAILED\033[0m the withdrawal is still pending\n'; exit 1; fi
+
+step "Balances"
+balances "$alice"
+balances "$bob"
+
+step "The transfer as the journal stored it (entry $transfer)"
+get "/entries/$transfer" | pretty
+
+step "Reverse the transfer: a new entry, the original never changes"
+out=$(post /entry/reverse "{\"entry\":$transfer,\"actor\":\"support:7\",\"comment\":\"sent to the wrong player (story)\",\"reason\":$LOGIC_ERROR_RESTORE}")
+expect 200 "$out" "reversal posted"; echo "${out#* }" | pretty
+out=$(post /entry/reverse "{\"entry\":$transfer,\"actor\":\"support:7\",\"comment\":\"again\",\"reason\":$LOGIC_ERROR_RESTORE}")
+expect 200 "$out" "second reversal is already_posted"
+
+step "Bob after the reversal"
+balances "$bob"
+
+step "Staff adjust Bob: +5.00, then -2.00 (one signed amount, never 0)"
+adjust() { # adjust <signed cents> <key>
+  post /balance/adjust "{\"player\":$bob,\"funds\":$(funds $1),\"actor\":\"story-ops\",\"comment\":\"story correction\",\"idempotency_key\":\"story-$run-$2\",\"reason\":$MANUAL_BALANCE_EDIT}"
+}
+expect 200 "$(adjust 500 adjust-credit)" "+5.00 posted"
+expect 200 "$(adjust -200 adjust-debit)" "-2.00 posted"
+expect 400 "$(adjust 0 adjust-zero)" "a zero adjustment never reaches the ledger"
+expect 422 "$(adjust -100000 adjust-overdraft)" "taking more than Bob has is refused"
+available=$(get "/players/$bob/balances" | python3 -c 'import json,sys; print(sum(a["balance"] for a in json.load(sys.stdin)["accounts"] if a["account"]["type"] == 1))')
+[[ $available == 300 ]] && printf '\033[32mok\033[0m Bob has 3.00 available\n' || { printf '\033[31mFAILED\033[0m Bob has %s available, expected 300\n' "$available"; exit 1; }
+
+step "Carol ($carol) and Dave ($dave) deposit 100.00 each, in one batch with a bad third item"
+deposit=$(uuid)
+out=$(batch /deposit/approve "[{\"player\":$carol,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$deposit\"},{\"player\":$dave,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$(uuid)\"},{\"player\":$dave,\"funds\":$(funds 500),\"provider\":$SKRILL,\"transaction\":\"$deposit\"}]")
+expect 200 "$out" "the batch is answered item by item"
+results=$(echo "${out#* }" | python3 -c 'import json,sys; print(" ".join(str(r["result"]) for r in json.load(sys.stdin)))')
+[[ $results == "1 1 7" ]] && printf '\033[32mok\033[0m two deposits posted, the third (a reused transaction) refused on its own\n' \
+  || { printf '\033[31mFAILED\033[0m results %s, expected 1 1 7\n' "$results"; exit 1; }
+expect 400 "$(batch /deposit/approve "{\"player\":$carol}")" "a body that isn't a list is refused whole"
+
+step "Poker: both wait for a seat, sit down with 40.00, and play one hand"
+table="story-$run-table"
+for p in $carol $dave; do
+  out=$(post /poker/waitlist/reserve "{\"player\":$p,\"entry\":\"story-$run-e$p\",\"funds\":$(funds 5000),\"idempotency_key\":\"story-$run-wl$p\"}")
+  expect 200 "$out" "waitlist reserve ($p)"
+  out=$(post /poker/buy_in "{\"player\":$p,\"entry\":\"story-$run-e$p\",\"table\":\"$table\",\"funds\":$(funds 4000),\"idempotency_key\":\"story-$run-seat$p\",\"reason\":$BUY_IN}")
+  expect 200 "$out" "seated with 40.00, 10.00 back to available ($p)"
+done
+# Participation rake is fractional (24.666…c and 25.333…c of the 50c): the points keep it exact.
+hand="{\"table\":\"$table\",\"hand\":\"h1\",\"reason\":$SHOWDOWN_WIN_LOSS,\"rake\":$(funds 50),\"players\":[{\"player\":$carol,\"net\":$(funds 1450),\"participation\":24666667,\"left_table\":false},{\"player\":$dave,\"net\":$(funds -1500),\"participation\":25333333,\"left_table\":false}]}"
+out=$(post /poker/hand_nets/settle "$hand")
+expect 200 "$out" "hand settled: Dave's 15.00 to Carol and 0.50 rake to the house; 24666667 and 25333333 rake points"; echo "${out#* }" | pretty
+out=$(post /poker/hand_nets/settle "$hand")
+expect 200 "$out" "the same hand again is already_posted"
+out=$(post /poker/hand_nets/settle "{\"table\":\"$table\",\"hand\":\"h2\",\"reason\":$SHOWDOWN_WIN_LOSS,\"rake\":{\"money_type\":1,\"currency\":$EUR,\"amount\":0},\"players\":[{\"player\":$carol,\"net\":$(funds 10),\"participation\":0,\"left_table\":false}]}")
+expect 400 "$out" "results that don't sum to zero are refused"
+out=$(post /poker/cash_out "{\"player\":$carol,\"money_config\":$(euros),\"table\":\"$table\",\"funds\":$(funds 1000),\"idempotency_key\":\"story-$run-co1\",\"reason\":15}")
+expect 200 "$out" "Carol takes 10.00 off the table"
+for p in $carol $dave; do
+  out=$(post /poker/cash_out "{\"player\":$p,\"money_config\":$(euros),\"table\":\"$table\",\"idempotency_key\":\"story-$run-co$p\",\"reason\":15}")
+  expect 200 "$out" "leaves the table with the rest ($p)"
+done
+
+step "A tournament: buy-ins and a rebuy to the pool, chips, a prize with an overlay, the close"
+t="story-$run-T"
+for p in $carol $dave; do
+  out=$(post /tournament/buy_in "{\"player\":$p,\"tournament\":\"$t\",\"buy_in\":$(funds 1000),\"fee\":$(funds 100),\"session\":\"$t-table\",\"chips\":$(chips 1500),\"idempotency_key\":\"story-$run-tb$p\",\"reason\":$BUY_IN}")
+  expect 200 "$out" "registered: 10.00 to the pool, 1.00 to the house, 1500 chips ($p)"
+  out=$(post /tournament/buy_in "{\"player\":$p,\"tournament\":\"$t\",\"buy_in\":$(funds 1000),\"fee\":$(funds 100),\"session\":\"$t-table\",\"chips\":$(chips 500),\"idempotency_key\":\"story-$run-rb$p\",\"reason\":$REBUY}")
+  expect 200 "$out" "a rebuy: 10.00 to the pool, 1.00 to the house, 500 chips ($p)"
+  out=$(post /tournament/cash_out "{\"player\":$p,\"money_config\":$(chipConfig),\"tournament\":\"$t\",\"session\":\"$t-table\",\"idempotency_key\":\"story-$run-tc$p\"}")
+  expect 200 "$out" "all 2000 chips burned at the end ($p)"
+done
+out=$(post /tournament/prize/award "{\"player\":$carol,\"tournament\":\"$t\",\"place\":\"1\",\"funds\":$(funds 4500)}")
+expect 200 "$out" "45.00 prize: the 40.00 pool plus a 5.00 overlay"
+out=$(post /tournament/close "{\"money_config\":$(euros),\"chip_config\":$(chipConfig),\"tournament\":\"$t\"}")
+expect 200 "$out" "tournament closed (nothing left in the pool)"; echo "${out#* }"
+
+step "A casino bonus: Dave's deposit is its principal"
+dep=$(uuid)
+bonus="story-$run-bonus"
+out=$(post /casino/deposit/reserve "{\"player\":$dave,\"deposit\":\"$dep\",\"funds\":$(funds 2000)}")
+expect 200 "$out" "20.00 reserved"
+out=$(post /casino/bonus/activate "{\"player\":$dave,\"bonus\":\"$bonus\",\"deposit\":\"$dep\",\"money_config\":$(euros),\"cashout_cap\":$(funds 10000)}")
+expect 200 "$out" "bonus live, cap 100.00"
+out=$(post /casino/bet/place "{\"player\":$dave,\"aggregator\":\"slotegrator\",\"round\":\"r1\",\"tx\":\"story-$run-bet1\",\"stake\":$(funds 500),\"bonus\":\"$bonus\",\"reason\":$CASINO_BET}")
+expect 200 "$out" "a 5.00 stake from the principal"
+out=$(post /casino/win/pay "{\"player\":$dave,\"aggregator\":\"slotegrator\",\"round\":\"r1\",\"tx\":\"story-$run-win1\",\"funds\":$(funds 3000),\"bonus\":\"$bonus\",\"reason\":$CASINO_WIN}")
+expect 200 "$out" "a 30.00 win, held by the bonus"
+out=$(post /casino/win/pay "{\"player\":$dave,\"aggregator\":\"slotegrator\",\"round\":\"r2\",\"tx\":\"story-$run-win2\",\"funds\":{\"money_type\":1,\"currency\":$EUR,\"amount\":0},\"bonus\":\"$bonus\",\"reason\":$CASINO_WIN}")
+expect 200 "$out" "a lost round posts nothing"; echo "${out#* }"
+out=$(post /casino/bonus/settle "{\"player\":$dave,\"bonus\":\"$bonus\",\"campaign\":\"welcome\",\"external_id\":\"$bonus\",\"bonus_balance\":$(funds 9000),\"completed\":true}")
+expect 200 "$out" "completed: 30.00 held + 70.00 bonus money released (cap 100.00), principal unlocked"; echo "${out#* }" | pretty
+
+step "Carol and Dave"
+balances "$carol"
+balances "$dave"
+
+step "Erin ($erin): a held deposit released, another refunded, a chargeback, its write-off and a confiscation"
+held=$(uuid)
+out=$(post /deposit/hold "{\"player\":$erin,\"funds\":$(funds 5000),\"provider\":$SKRILL,\"transaction\":\"$held\"}")
+expect 200 "$out" "50.00 held for PRM review"
+out=$(post /deposit/release "{\"player\":$erin,\"money_config\":$(euros),\"provider\":$SKRILL,\"transaction\":\"$held\"}")
+expect 200 "$out" "PRM cleared it: 50.00 available"
+refused=$(uuid)
+out=$(post /deposit/hold "{\"player\":$erin,\"funds\":$(funds 2000),\"provider\":$SKRILL,\"transaction\":\"$refused\"}")
+expect 200 "$out" "20.00 held"
+out=$(post /deposit/refund "{\"player\":$erin,\"money_config\":$(euros),\"provider\":$SKRILL,\"transaction\":\"$refused\",\"reason\":$REFUNDED_CARD}")
+expect 200 "$out" "PRM refunded it to the payer"
+out=$(post /deposit/charge_back "{\"player\":$erin,\"funds\":$(funds 7000),\"provider\":$SKRILL,\"transaction\":\"$held\",\"provider_status\":\"chargeback\"}")
+expect 200 "$out" "a 70.00 chargeback: 50.00 taken back, 20.00 becomes debt"
+out=$(post /debt/write_off "{\"player\":$erin,\"money_config\":$(euros),\"idempotency_key\":\"story-$run-wo\",\"actor\":\"risk\",\"comment\":\"uncollectable\"}")
+expect 200 "$out" "the house writes the 20.00 debt off"
+out=$(post /deposit/approve "{\"player\":$erin,\"funds\":$(funds 1000),\"provider\":$SKRILL,\"transaction\":\"$(uuid)\"}")
+expect 200 "$out" "10.00 deposited"
+out=$(post /funds/confiscate "{\"player\":$erin,\"funds\":$(funds 500),\"from\":$FROM_AVAILABLE,\"idempotency_key\":\"story-$run-cf\",\"actor\":\"risk\",\"comment\":\"bonus abuse\"}")
+expect 200 "$out" "5.00 confiscated from available"
+out=$(post /funds/confiscate "{\"player\":$erin,\"funds\":$(funds 500),\"from\":$FROM_WITHHELD,\"idempotency_key\":\"story-$run-cf2\",\"actor\":\"risk\",\"comment\":\"no transaction\"}")
+expect 400 "$out" "a withheld confiscation needs the withdrawal's transaction"
+balances "$erin"
+
+step "Reconciliation (chron/reconcile, every minute)"
+# The job runs every minute: wait for a run that starts after the story's last posting.
+runs() { docker logs "$SERVICE" 2>&1 | grep -c "\[ledger\] reconciled" || true; }
+before=$(runs)
+for _ in $(seq 1 75); do
+  if [ "$(runs)" -gt "$before" ]; then
+    break
+  fi
+  sleep 1
+done
+docker logs "$SERVICE" 2>&1 | grep "\[ledger\] reconciled\|violated" | tail -1
+
+printf '\n\033[1;32mStory complete.\033[0m\n'

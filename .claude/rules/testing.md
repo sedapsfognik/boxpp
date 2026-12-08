@@ -1,0 +1,45 @@
+---
+paths:
+  - "core/tests/**"
+  - "service/tests/**"
+  - "**/Dockerfile*"
+---
+
+# Tests
+
+All tests live in `core/tests/`, including the ones for the service runtime and the
+generators. The Docker build (`examples/demo_service/docker/Dockerfile.builder`)
+compiles them, then runs them in its `tester` stage, which the runtime image
+depends on. An image therefore only exists when the tests are green.
+
+## Where things go
+
+| Area | Tests |
+| --- | --- |
+| Generators and their modules | `core/tests/tools/test_*.py` (`unittest`): `test_spec_types`, `test_spec_models`, `test_spec_resources` (`spec/service.py`: service keys for every transport, families), `test_spec_external`, `test_common`, `test_boxpp_db` (`boxpp db`, `boxpp sql-tables`), `test_generators` (each `tools/boxpp` command run as CMake runs it on a temporary protocol; checks what it writes, and the CLI's errors) |
+| Generated C++ | Fixtures in `core/tests/spec/{models,types,enums,external*}`, generated into `core/tests/generated/` at build time. Tests in `core/tests/types/` (derived types, derived models, message families) and `core/tests/model/` |
+| Adapters | `core/tests/adapters/<source>/…`. JSON-adapter-specific tests go under a `nlohmann/` or `rapidjson/` folder, so the build picks only the compiled adapter's |
+| SQL adapters | `adapters/detail/test_sqlpp_*_base.cpp`: typed tests run against both databases with mock rows. `adapters/{mysql,postgres}/sqlpp/*_integration.cpp`: a real server, configured by `BOXPP_TEST_{MYSQL,POSTGRES}_{HOST,PORT,USER,PASSWORD,DATABASE}` and skipped without them |
+| Redis adapters | `core/tests/adapters/redis/`, need Redis at `localhost:6379` |
+| Validators | `core/tests/validators/{field,object,integration}` |
+| Generated clients | `examples/demo_service/tests/ClientTest.cpp`: the demo's generated C++ client against a recording transport (`demo_service_client_test`, run in the tester stage) |
+| The ledger | `examples/ledger_service/ledger/tests/` (`ledger_tests`): unit, template, property, a differential test (PostgreSQL vs the in-memory oracle) and concurrency tests, in the ledger image's tester stage (`examples/ledger_service/docker/Dockerfile.builder`), next to `boxpp_core_tests` |
+| Service runtime pieces | `core/tests/service/`: `test_ws_envelope`, `test_tg_text`, `test_rmq_dispatch`, `test_resources`, `test_log_preview`. Test pure logic here, not live servers |
+
+`service/tests/E2E_TEST_PLAN.md` is a wish list. It describes no existing tests.
+
+## What a change must verify
+
+| Change | Minimum |
+| --- | --- |
+| Generator or `boxpp_*.py` rule | Python tests for the rule and its errors; a fixture plus a C++ test when the emitted code changes; Docker build |
+| Spec dialect / transport key | The above, plus the demo uses it and is tested live (`run-demo` skill) |
+| Adapter | Docker build (nlohmann) **and** a RapidJSON build (`-DBOXPP_USE_RAPIDJSON_ADAPTER=ON`). The Docker build doesn't cover RapidJSON, so if you didn't run it, say so |
+| SQL adapter | Both databases' integration tests (they run in Docker) |
+| Runtime macro or lifecycle | Docker build: macros only expand inside a service's endpoint files. Then a live check of the affected transport |
+| Settings YAML | Docker build, plus the demo's settings and Terraform still start the service |
+| `cmake/BoxppCodegen.cmake` | Both Docker builds: the demo's (boxpp as the top-level project) and the ledger's (boxpp added with `add_subdirectory()` by the service) |
+| Dockerfile | Keep the colour flags (`-fdiagnostics-color=always`, `CMAKE_COLOR_DIAGNOSTICS=ON`, `CLICOLOR_FORCE=1`, `--gtest_color=yes`). Never skip or detach the tester stage |
+
+Report what ran, with counts (for example "181 Python, 566 C++ tests"), and say
+what didn't run and why.

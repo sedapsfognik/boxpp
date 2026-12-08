@@ -1,0 +1,16 @@
+name: Currency
+type: integer_enum
+description: Currency identifier
+values:
+  - GBP: 1
+  - EUR: 2
+  - USD: 3
+  - TC: 4
+  - PMC: 5
+  - UAH: 6
+  - CC: 7
+  - KZT: 8
+  - UZS: 9
+  - BRL: 10
+  - ARS: 11
+  - USDT: 12

@@ -1,0 +1,5 @@
+name: DepositHeld
+type: Payment
+description: >
+  A deposit the provider approved but PRM holds for review: it waits in the player's deposit hold
+  until DepositReleased or DepositRefunded.

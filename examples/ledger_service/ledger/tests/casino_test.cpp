@@ -1,0 +1,185 @@
+#include "ledger/templates/casino.h"
+
+#include "test_support.h"
+
+#include <thread>
+
+#include <gtest/gtest.h>
+
+// The aggregator's callbacks without a bonus, and the bonus wallet's spending order under load. The
+// wallet's lifecycle (activation, settlement, rollbacks) is in compat_test.
+
+using namespace ledger;
+using namespace ledger::chart;
+using namespace ledger::templates::casino;
+using ledger::test::kEur;
+using ledger::test::MemoryLedger;
+
+namespace
+{
+
+const OwnerId P          = 1;
+const std::string kBonus = "b-uuid-1";
+
+AccountKey bonusDeposit()
+{
+  return playerKey(AccountType::PlayerBonusDeposit, P, kEur, kBonus);
+}
+
+AccountKey winnings()
+{
+  return playerKey(AccountType::PlayerBonusWinnings, P, kEur, kBonus);
+}
+
+AccountKey clearing()
+{
+  return houseKey(AccountType::CasinoAggregatorClearing, kEur, "slotegrator");
+}
+
+Funds eur(Amount amount)
+{
+  return Funds{
+    .unit   = kEur,
+    .amount = amount,
+  };
+}
+
+PostOutcome placeBet(MemoryLedger& m, Amount stake, const std::string& tx, std::optional<std::string> bonus = std::nullopt, bool partial = false)
+{
+  const BetArgs b{
+    .player         = P,
+    .aggregator     = "slotegrator",
+    .roundId        = "round-" + tx,
+    .aggregatorTxId = tx,
+    .stake          = eur(stake),
+    .bonusId        = std::move(bonus),
+    .partial        = partial,
+  };
+  return m.ledger.post(betPlaced(test::meta(), b));
+}
+
+PostOutcome payWin(MemoryLedger& m, Amount amount, const std::string& tx, std::optional<std::string> bonus = std::nullopt)
+{
+  const WinArgs w{
+    .player         = P,
+    .aggregator     = "slotegrator",
+    .roundId        = "round-" + tx,
+    .aggregatorTxId = tx,
+    .funds          = eur(amount),
+    .bonusId        = std::move(bonus),
+  };
+  return m.ledger.post(winPaid(test::meta(), w));
+}
+
+// A live bonus whose principal is `deposit` (reserved from available, then activated).
+void activateWithDeposit(MemoryLedger& m, Amount deposit)
+{
+  ASSERT_EQ(m.ledger.post(depositReserved(test::meta(), P, "dep-1", eur(deposit))).result, PostingResult::Posted);
+  const ActivateArgs a{
+    .owner =
+      {
+        .player  = P,
+        .unit    = kEur,
+        .bonusId = kBonus,
+      },
+    .depositUuid = "dep-1",
+    .cashoutCap  = eur(10 * deposit),
+  };
+  const auto out = m.ledger.post(bonusActivated(test::meta(), a));
+  ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
+}
+
+} // namespace
+
+TEST(Casino, BetWithoutBonusDebitsAvailable)
+{
+  MemoryLedger m;
+  m.fund(P, 20);
+  ASSERT_EQ(placeBet(m, 15, "tx0").result, PostingResult::Posted);
+  EXPECT_EQ(m.available(P), 5);
+  EXPECT_EQ(m.balance(clearing()), 15);
+  EXPECT_EQ(placeBet(m, 15, "tx1").result, PostingResult::InsufficientFunds);
+}
+
+TEST(Casino, PartialBetTakesWhatAvailableHolds)
+{
+  MemoryLedger m;
+  m.fund(P, 20);
+  ASSERT_EQ(placeBet(m, 50, "tx0", std::nullopt, true).result, PostingResult::Posted);
+  EXPECT_EQ(m.available(P), 0);
+  EXPECT_EQ(m.balance(clearing()), 20);
+  EXPECT_EQ(placeBet(m, 50, "tx1", std::nullopt, true).result, PostingResult::PreconditionFailed);
+}
+
+TEST(Casino, WinWithoutBonusCreditsAvailableAndALostRoundPostsNothing)
+{
+  MemoryLedger m;
+  m.fund(P, 20);
+  ASSERT_EQ(placeBet(m, 10, "b1").result, PostingResult::Posted);
+  ASSERT_EQ(payWin(m, 25, "w1").result, PostingResult::Posted);
+  EXPECT_EQ(m.available(P), 35);
+  EXPECT_EQ(m.balance(clearing()), -15);
+  EXPECT_EQ(payWin(m, 0, "w2").result, PostingResult::NothingToPost);
+  auto report = m.reconcile();
+  EXPECT_TRUE(report.clean()) << test::describe(report);
+}
+
+TEST(Casino, BonusBetSpendsTheDepositThenAvailableThenHeldWinnings)
+{
+  MemoryLedger m;
+  m.fund(P, 30);
+  activateWithDeposit(m, 20); // deposit 20, available 10
+  ASSERT_EQ(payWin(m, 15, "w1", kBonus).result, PostingResult::Posted);
+  EXPECT_EQ(m.balance(winnings()), 15);
+
+  auto out = placeBet(m, 25, "b1", kBonus);
+  ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
+  EXPECT_EQ(m.balance(bonusDeposit()), 0);
+  EXPECT_EQ(m.available(P), 5);
+  EXPECT_EQ(m.balance(winnings()), 15);
+
+  out = placeBet(m, 10, "b2", kBonus);
+  ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
+  EXPECT_EQ(m.available(P), 0);
+  EXPECT_EQ(m.balance(winnings()), 10);
+  EXPECT_EQ(placeBet(m, 11, "b3", kBonus).result, PostingResult::InsufficientFunds);
+}
+
+TEST(Casino, ResentCallbackPostsOnce)
+{
+  MemoryLedger m;
+  m.fund(P, 100);
+  ASSERT_EQ(placeBet(m, 40, "dup").result, PostingResult::Posted);
+  EXPECT_EQ(placeBet(m, 40, "dup").result, PostingResult::AlreadyPosted);
+  EXPECT_EQ(placeBet(m, 41, "dup").result, PostingResult::IdempotencyConflict);
+  EXPECT_EQ(m.available(P), 60);
+}
+
+TEST(Casino, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
+{
+  MemoryLedger m;
+  m.fund(P, 300);
+  activateWithDeposit(m, 200); // deposit 200, available 100
+  std::vector<std::thread> threads;
+  for (int t = 0; t < 8; ++t)
+  {
+    threads.emplace_back(
+      [&, t]
+      {
+        for (int i = 0; i < 10; ++i)
+        {
+          placeBet(m, 5, "c" + std::to_string(t) + "-" + std::to_string(i), kBonus);
+        }
+      });
+  }
+  for (auto& th : threads)
+  {
+    th.join();
+  }
+  // 80 bets of 5 against 300: 60 post, the deposit first, and the money is conserved.
+  EXPECT_EQ(m.balance(clearing()), 300);
+  EXPECT_EQ(m.balance(bonusDeposit()), 0);
+  EXPECT_EQ(m.available(P), 0);
+  auto report = m.reconcile();
+  EXPECT_TRUE(report.clean()) << test::describe(report);
+}

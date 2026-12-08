@@ -1,0 +1,5 @@
+name: HealthResponse
+type: object
+description: Service status
+properties:
+  status: string # ok

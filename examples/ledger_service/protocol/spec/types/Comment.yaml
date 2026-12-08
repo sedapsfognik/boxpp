@@ -1,0 +1,5 @@
+name: Comment
+type: string
+description: Why, in staff's own words - kept on the journal entry next to the actor
+minLength: 1
+maxLength: 1024

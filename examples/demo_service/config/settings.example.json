@@ -1,0 +1,111 @@
+{
+  "base": {
+    "service_name": "demo_service",
+    "crash_dumps_folder": "./build/crashes",
+    "logs_folder": "./build/logs"
+  },
+  "http": [
+    {
+      "name": "public",
+      "service_port": 9080,
+      "threads_count": 4,
+      "jwt_hs512key": "your-secret-key-here-change-in-production",
+      "jwt_ttl": 3600,
+      "log_request": true,
+      "log_200": true,
+      "log_400": true,
+      "log_401": true,
+      "log_404": true,
+      "log_500": true,
+      "api_key": "public-api-key-change-in-production"
+    },
+    {
+      "name": "admin",
+      "service_port": 9081,
+      "threads_count": 4,
+      "jwt_hs512key": "your-secret-key-here-change-in-production",
+      "jwt_ttl": 3600,
+      "log_request": true,
+      "log_200": true,
+      "log_400": true,
+      "log_401": true,
+      "log_404": true,
+      "log_500": true,
+      "api_key": "secret-api-key-change-in-production"
+    }
+  ],
+  "postgres": [
+    {
+      "name": "notes",
+      "host": "127.0.0.1",
+      "user": "demo",
+      "password": "12345",
+      "database": "demo_db",
+      "port": 5432,
+      "debug_on": false,
+      "pool_size": 10
+    }
+  ],
+  "mysql": [
+    {
+      "name": "audit",
+      "host": "127.0.0.1",
+      "user": "root",
+      "password": "12345",
+      "database": "demo_db",
+      "port": 3306,
+      "debug_on": false,
+      "pool_size": 10
+    }
+  ],
+  "redis": [
+    {
+      "name": "cache",
+      "host": "127.0.0.1",
+      "port": 6379,
+      "password": "",
+      "db": 0,
+      "pool_size": 5
+    }
+  ],
+  "rabbitmq": [
+    {
+      "name": "bus",
+      "host": "127.0.0.1",
+      "port": 5672,
+      "vhost": "/",
+      "username": "guest",
+      "password": "guest",
+      "tls": false,
+      "heartbeat": 60
+    }
+  ],
+  "websocket": [
+    {
+      "name": "public",
+      "host": "0.0.0.0",
+      "port": 9002,
+      "tls": false,
+      "threads_count": 4
+    },
+    {
+      "name": "admin",
+      "host": "0.0.0.0",
+      "port": 9003,
+      "tls": false,
+      "threads_count": 4
+    }
+  ],
+  "tgbot": [
+    {
+      "name": "main",
+      "token": "REPLACE-WITH-THE-MAIN-BOT-TOKEN",
+      "polling_timeout": 30
+    },
+    {
+      "name": "support",
+      "token": "REPLACE-WITH-THE-SUPPORT-BOT-TOKEN",
+      "polling_timeout": 30
+    }
+  ]
+}

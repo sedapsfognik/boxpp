@@ -1,0 +1,10 @@
+name: BotCommand
+type: object
+description: A family of Telegram-style messages, told apart by their command
+
+properties:
+  command:
+    type: string
+    pattern: "^[a-z0-9_]{1,32}$"
+    unique: override
+    description: The command, without the leading /

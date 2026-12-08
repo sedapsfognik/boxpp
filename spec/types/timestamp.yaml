@@ -1,0 +1,11 @@
+name: timestamp
+type: i64
+description: >
+  A point in time: milliseconds since the Unix epoch (UTC) on the wire, a
+  std::chrono::system_clock::time_point in C++. SQL timestamp columns are read
+  and written in the same unit.
+cpp:
+  type: std::chrono::system_clock::time_point
+  from: "std::chrono::system_clock::time_point(std::chrono::milliseconds({value}))"
+  to: "std::chrono::duration_cast<std::chrono::milliseconds>({value}.time_since_epoch()).count()"
+  include: "<chrono>"

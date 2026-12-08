@@ -1,0 +1,23 @@
+[requires]
+# JSON adapters (nlohmann is the default; RapidJSON is an opt-in alternative)
+nlohmann_json/3.11.3
+rapidjson/cci.20230929
+# Protobuf adapters
+protobuf/3.21.12
+# HTTP adapters (pulls OpenSSL + libevent transitively)
+pistache/0.4.25
+
+[test_requires]
+# Linked into boxpp_core_tests, so it is a host (test) requirement — not a build tool
+gtest/1.14.0
+
+[generators]
+CMakeDeps
+CMakeToolchain
+
+[layout]
+cmake_layout
+
+[options]
+# Static libraries by default
+*/*:shared=False

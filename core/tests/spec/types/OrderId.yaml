@@ -1,0 +1,4 @@
+name: OrderId
+type: id
+description: An order's id, at most one million (narrows id)
+maximum: 1000000

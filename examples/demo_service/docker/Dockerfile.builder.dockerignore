@@ -1,0 +1,11 @@
+# Per-Dockerfile ignore (BuildKit): applies to examples/demo_service/docker/Dockerfile.builder
+build/
+build_check/
+.git/
+.venv/
+.vscode/
+**/.git
+**/build
+**/*.o
+**/*.a
+**/generated

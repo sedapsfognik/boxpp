@@ -1,0 +1,8 @@
+name: CasinoDepositReleased
+type: object
+description: >
+  The bonus was not granted: the reservation goes back to available. Refused (422) once a bonus took it.
+properties:
+  player: PlayerId
+  money_config: MoneyConfig
+  deposit: uuid

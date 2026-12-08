@@ -1,0 +1,12 @@
+name: TimedEvent
+type: object
+description: A test model that uses external types as field properties.
+fields:
+  - name: event_id
+    type: string
+  - name: score
+    type: i64
+  - name: duration
+    type: ms
+  - name: created_at
+    type: timestamp

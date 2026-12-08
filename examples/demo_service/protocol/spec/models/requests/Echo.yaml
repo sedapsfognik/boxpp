@@ -1,0 +1,13 @@
+name: Echo
+type: PublicMessage
+description: Echo a text back
+
+properties:
+  type_id:
+    const: 1
+  text:
+    type: string
+    minLength: 1
+    maxLength: 4096
+    description: Text to echo back
+    example: "hello"

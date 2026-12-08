@@ -1,0 +1,8 @@
+name: FundsOrZero
+type: object
+description: >
+  Funds that may be 0 (a freeroll's buy-in, a lost round's win, a rake not paid).
+properties:
+  money_type: MoneyType
+  currency: Currency
+  amount: CentsOrZero

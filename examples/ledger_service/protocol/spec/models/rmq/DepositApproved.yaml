@@ -1,0 +1,10 @@
+name: DepositApproved
+type: PaymentEvent
+description: >
+  The provider approved a deposit: the money comes from the provider's clearing account; if the
+  player owes the house (after a chargeback), the deposit repays that debt first and only the rest
+  becomes available. The same model over HTTP (POST /deposit/approve, `event` may be left out) and
+  RabbitMQ.
+properties:
+  event:
+    const: deposit_approved

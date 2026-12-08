@@ -1,0 +1,12 @@
+name: PublicMessage
+type: object
+description: >
+  The family of messages the public WebSocket server takes. Every message
+  derived from it fixes type_id with its own `const:` — the envelope's type_id
+  on the wire, no two the same within the family.
+
+properties:
+  type_id:
+    type: u32
+    unique: override        # each derived message overrides it with its own const
+    description: The message's type on the wire (the envelope's type_id)

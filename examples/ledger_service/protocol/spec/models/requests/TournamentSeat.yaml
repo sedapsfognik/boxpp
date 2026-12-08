@@ -1,0 +1,6 @@
+name: TournamentSeat
+type: PlayerOperation
+description: A player's operation in a tournament, on the game session (table) that holds their chips
+properties:
+  tournament: RefId
+  session: RefId # The game session (table) the player's tournament chips sit on

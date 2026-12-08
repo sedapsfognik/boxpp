@@ -1,0 +1,552 @@
+boxpp: "1.0"
+name: LedgerService
+type: service
+info:
+  version: 1.0.0
+  title: Ledger Service
+  description: >
+    A double-entry ledger as a service, built on boxpp. Every money movement
+    is a journal entry of balanced transfers between accounts; balances are
+    derived, entries are append-only, and every posting is idempotent. The
+    same postings arrive over HTTP (the admin server) and as payment events
+    over RabbitMQ; a scheduled job re-checks the ledger's invariants.
+    The engine and its templates are ledger/ (the ledger library); this
+    service is the thin boxpp layer around it.
+
+# Every resource, by name. The generated LedgerService has a typed accessor per
+# name: publicHttp(), adminHttp(), ledgerPostgres(), paymentsRmq().
+resources:
+  http: [public, admin]   # public: reads; admin: postings (both behind an API key, except health)
+  postgres: [ledger]      # the ledger's tables (db/ledger/migrations)
+  rabbitmq: [payments]    # payment events in, posted entries out
+
+# --- reads (public) ----------------------------------------------------------------
+
+http/public/get/health:
+  summary: "Health check"
+  operationId: handleHealth
+  responses:
+    "200":
+      application/json: HealthResponse
+
+http/public/get/players/{player}/balances:
+  summary: "A player's accounts and balances"
+  description: >
+    Every account the player owns (available, pending withdrawal, debt, …), in
+    every currency, read from committed data.
+  operationId: handlePlayerBalances
+  parameters:
+    - query: PlayerRef
+  responses:
+    "200":
+      application/json: PlayerBalances
+  authorization:
+    type: api_key
+
+http/public/get/players/{player}/withdrawal_revision:
+  summary: "The entry of the player's latest withdrawal request"
+  description: >
+    0 if none. Gates a legacy casino bonus settlement that a withdrawal request has overtaken
+    (welcome v2 bonus/context); read from committed data.
+  operationId: handlePlayerWithdrawalRevision
+  parameters:
+    - query: PlayerRef
+  responses:
+    "200":
+      application/json: WithdrawalRevision
+  authorization:
+    type: api_key
+
+http/public/get/entries/{entry}:
+  summary: "One journal entry with its transfers and postings"
+  operationId: handleGetEntry
+  parameters:
+    - query: EntryRef
+  responses:
+    "200":
+      application/json: JournalEntry
+    "404":
+      description: "No such entry"
+  authorization:
+    type: api_key
+
+# --- postings (admin) --------------------------------------------------------------
+# Everything on the wire is a number or an enum (currencies are ISO 4217 numeric
+# codes, reasons are the platform's UpdateBalanceReason, providers its
+# PaymentProvider); strings are only ids (idempotency keys) and free text (actor,
+# comment). Every posting endpoint takes a JSON list of its operation (a batch; one
+# operation is a list of one) and answers 200 with a list of Receipts, one per item in
+# the same order. The items are independent: each is posted on its own, and its
+# Receipt says what happened to it (Posted, AlreadyPosted, NothingToPost, or the
+# refusal with its error). A body that isn't a list of valid operations is a 400 for
+# the whole request, and nothing is posted.
+# One endpoint per operation: the path is the operation's words in the present
+# (/casino/bonus/activate for CasinoBonusActivated), the request is named after the
+# operation, and so is the ledger function (casino::bonusActivated). Limits stay with
+# the callers; the ledger books what they allowed (COMPATIBILITY.md).
+
+# Payments
+
+http/admin/post/deposit/approve:
+  summary: "A deposit approved by the provider: the player's debt first, the rest to available"
+  parameters:
+    - application/json: array<DepositApproved>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/deposit/hold:
+  summary: "A deposit held for PRM review"
+  parameters:
+    - application/json: array<DepositHeld>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/deposit/release:
+  summary: "PRM cleared a held deposit: the whole hold to debt, then available"
+  parameters:
+    - application/json: array<DepositReleased>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/deposit/refund:
+  summary: "PRM refunded a held deposit to the payer"
+  parameters:
+    - application/json: array<DepositRefunded>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/deposit/charge_back:
+  summary: "The payer reversed a deposit: what the player has goes back, the rest becomes debt"
+  parameters:
+    - application/json: array<DepositChargedBack>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/withdrawal/request:
+  summary: "A withdrawal requested: available to pending"
+  parameters:
+    - application/json: array<WithdrawalRequested>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/withdrawal/pay:
+  summary: "A withdrawal paid by the provider: pending to the provider (and the house's fee, tax)"
+  parameters:
+    - application/json: array<WithdrawalPaid>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/withdrawal/return:
+  summary: "A withdrawal cancelled or declined: pending to available"
+  parameters:
+    - application/json: array<WithdrawalReturned>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/withdrawal/withhold:
+  summary: "PRM declined a withdrawal: pending to withheld"
+  parameters:
+    - application/json: array<WithdrawalWithheld>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/funds/confiscate:
+  summary: "Money taken from a player for good"
+  parameters:
+    - application/json: array<FundsConfiscated>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/debt/write_off:
+  summary: "The house forgives a player's whole debt"
+  parameters:
+    - application/json: array<DebtWrittenOff>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+# Poker
+
+http/admin/post/poker/waitlist/reserve:
+  summary: "The player joins a waitlist: available to the entry"
+  parameters:
+    - application/json: array<PokerWaitlistReserved>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/poker/waitlist/return:
+  summary: "The player leaves a waitlist: the whole entry to available"
+  parameters:
+    - application/json: array<PokerWaitlistReturned>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/poker/buy_in:
+  summary: "Chips onto a table: from available (buy-in, rebuy), or from a waitlist entry (seating)"
+  parameters:
+    - application/json: array<PokerBoughtIn>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/poker/cash_out:
+  summary: "Chips off a table: the table to available"
+  parameters:
+    - application/json: array<PokerCashedOut>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/poker/hand_nets/settle:
+  summary: "A hand from each player's net result: losers' chips to the winners and the rake to the house"
+  parameters:
+    - application/json: array<PokerHandNetsSettled>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/poker/restore:
+  summary: "Money a crashed game left behind, back to available"
+  parameters:
+    - application/json: array<PokerRestored>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/poker/rakeback/pay:
+  summary: "Rakeback: the house's rakeback expense to the player"
+  parameters:
+    - application/json: array<PokerRakebackPaid>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+# Tournaments
+
+http/admin/post/tournament/buy_in:
+  summary: "Register, rebuy or add-on: buy-in to the pool, fee to the house, chips issued"
+  parameters:
+    - application/json: array<TournamentBoughtIn>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/tournament/cash_out:
+  summary: "The player leaves the tournament table: their chips are burned"
+  parameters:
+    - application/json: array<TournamentCashedOut>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/tournament/refund:
+  summary: "Buy-in and fee back, chips burned"
+  parameters:
+    - application/json: array<TournamentRefunded>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/tournament/prize/award:
+  summary: "A prize from the pool (the house covers an overlay)"
+  parameters:
+    - application/json: array<TournamentPrizeAwarded>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/tournament/close:
+  summary: "The tournament is over: what is left in the pool to the house"
+  parameters:
+    - application/json: array<TournamentClosed>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+# Casino
+
+http/admin/post/casino/bet/place:
+  summary: "A casino stake: the player to the aggregator"
+  parameters:
+    - application/json: array<CasinoBetPlaced>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/casino/win/pay:
+  summary: "A casino win or refund: the aggregator to the player"
+  parameters:
+    - application/json: array<CasinoWinPaid>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/casino/roll_back:
+  summary: "Roll back earlier callbacks of a round"
+  parameters:
+    - application/json: array<CasinoRolledBack>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/casino/deposit/reserve:
+  summary: "Reserve a qualifying deposit for a casino bonus"
+  parameters:
+    - application/json: array<CasinoDepositReserved>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/casino/deposit/release:
+  summary: "Release a deposit reservation no bonus took"
+  parameters:
+    - application/json: array<CasinoDepositReleased>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/casino/bonus/activate:
+  summary: "Activate a casino bonus"
+  parameters:
+    - application/json: array<CasinoBonusActivated>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/casino/bonus/win/hold:
+  summary: "Hold a poker or tournament win while a bonus is live"
+  parameters:
+    - application/json: array<CasinoBonusWinHeld>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/casino/bonus/settle:
+  summary: "Settle a casino bonus: completed or cancelled"
+  parameters:
+    - application/json: array<CasinoBonusSettled>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+# Promotions, transfers and operations
+
+http/admin/post/promo/credit:
+  summary: "A promotional credit: the campaign's expense to the player"
+  parameters:
+    - application/json: array<PromoCredited>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/compensation/pay:
+  summary: "Compensation: the house makes good a problem it caused"
+  parameters:
+    - application/json: array<CompensationPaid>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/payroll/pay:
+  summary: "Pay (or take back) money for work"
+  parameters:
+    - application/json: array<PayrollPaid>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/managed/top_up:
+  summary: "Top up a house-managed player"
+  parameters:
+    - application/json: array<ManagedToppedUp>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/managed/flush:
+  summary: "Take all of a house-managed player's money back"
+  parameters:
+    - application/json: array<ManagedFlushed>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/p2p/transfer:
+  summary: "Player to player"
+  parameters:
+    - application/json: array<P2pTransferred>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/balance/adjust:
+  summary: "A manual correction by staff"
+  parameters:
+    - application/json: array<BalanceAdjusted>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/balance/open:
+  summary: "A balance that comes from outside the ledger's history"
+  parameters:
+    - application/json: array<BalanceOpened>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/currency/convert:
+  summary: "Convert a player's money between currencies"
+  parameters:
+    - application/json: array<CurrencyConverted>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+http/admin/post/entry/reverse:
+  summary: "Reverse an entry: its moves backwards, under its operation"
+  parameters:
+    - application/json: array<EntryReversed>
+  responses:
+    "200":
+      application/json: array<Receipt>
+  authorization:
+    type: api_key
+
+# --- payment events (RabbitMQ) -----------------------------------------------------
+# The payments service publishes its events to the payments.events exchange; the
+# ledger posts each one exactly once (the transaction and state are the
+# idempotency key, so a redelivered event is already_posted) and publishes an
+# EntryPosted to ledger.events. Each event is the same model as its HTTP request.
+
+rmq/payments/payment_events:
+  summary: "Payment events for the ledger"
+  bindings:
+    - exchange: payments.events
+      routingKey: payment.#
+
+rmq/payments/payment_events/DepositApproved:
+  summary: "A deposit approved by the provider (the same posting as POST /deposit/approve)"
+  operationId: handleDepositApprovedEvent
+  parameters:
+    - application/json: DepositApproved
+  response:
+    exchange: ledger.events
+    routingKey: ledger.entry_posted
+    application/json: EntryPosted
+
+rmq/payments/payment_events/WithdrawalPaid:
+  summary: "A withdrawal paid by the provider (the same posting as POST /withdrawal/pay)"
+  operationId: handleWithdrawalPaidEvent
+  parameters:
+    - application/json: WithdrawalPaid
+  response:
+    exchange: ledger.events
+    routingKey: ledger.entry_posted
+    application/json: EntryPosted
+
+# --- reconciliation ----------------------------------------------------------------
+
+chron/reconcile:
+  summary: "Re-check the ledger's invariants"
+  description: >
+    Runs the reconciler (ledger/reconcile): every account's postings are
+    contiguous and sum to its balance, every entry balances, money is
+    conserved per currency, and so on (I1-I10). Incremental: it resumes from
+    each account's last verified checkpoint. A violation is logged as an error.
+  operationId: handleReconcile
+  schedule:
+    every: 1m
+    runOnStart: true

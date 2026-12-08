@@ -1,0 +1,7 @@
+name: Welcome
+type: SupportCommand
+description: Greet and list the support commands
+
+properties:
+  command:
+    const: start

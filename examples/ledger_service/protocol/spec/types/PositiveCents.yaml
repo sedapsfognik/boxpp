@@ -1,0 +1,6 @@
+name: PositiveCents
+type: Cents
+description: >
+  An amount that moves one way (a deposit, a transfer, a bet). The direction is the endpoint's,
+  never the sign. Always inside a Funds.
+minimum: 1

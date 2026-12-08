@@ -1,0 +1,7 @@
+name: missing_gen_type
+type: external
+transport_type: i64
+cpp:
+  wrap: "SomeType({value})"
+  unwrap: "{value}.get()"
+  include: "<some_header>"

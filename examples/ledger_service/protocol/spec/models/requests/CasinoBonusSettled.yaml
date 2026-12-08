@@ -1,0 +1,10 @@
+name: CasinoBonusSettled
+type: CasinoBonus
+description: >
+  The casino settles a bonus. Completed: held winnings, then bonus money, are released within the allowance (the rest forfeited) and the principal is unlocked. Cancelled: held winnings forfeited, principal unlocked. Later settles of the same bonus (late wins, refunds; each its own external_id) pay within what is left of the allowance.
+properties:
+  campaign: RefId # The budget that pays bonus money becoming real
+  external_id: RefId # The settle's id (the bonus uuid for the main one)
+  bonus_balance: FundsOrZero # The casino's bonus balance being settled
+  completed: bool
+  cashout_cap: optional<Funds> # Freespin mode - the cap, frozen now

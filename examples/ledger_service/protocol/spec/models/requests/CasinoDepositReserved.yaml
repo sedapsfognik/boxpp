@@ -1,0 +1,8 @@
+name: CasinoDepositReserved
+type: object
+description: >
+  At deposit approval (or right before activation), the qualifying deposit D leaves available for its reservation, so it can't be spent or withdrawn until the bonus activates or the reservation is released.
+properties:
+  player: PlayerId
+  deposit: uuid # The deposit's transaction uuid
+  funds: Funds

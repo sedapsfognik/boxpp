@@ -1,0 +1,94 @@
+# ledger_service
+
+A double-entry ledger as a boxpp service: HTTP `public` (reads) and `admin` (postings), RabbitMQ
+`payments` (payment events in, `EntryPosted` out), `chron/reconcile`, PostgreSQL `ledger`. The spec
+is `protocol/spec/service/LedgerService.yaml`; handlers are `src/<EndpointHeaderName>.cpp`;
+`src/Ledger.cpp` wires the engine. The engine is the library in `ledger/` (its own README).
+`README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the
+map from every platform balance operation (`UpdateBalanceReason`) to its endpoint — keep it in
+step when an endpoint or template changes.
+
+## Building
+
+The demo's rules apply (`examples/demo_service/CLAUDE.md`, "Building"): Docker only, from the
+repository root, the log live in a visible terminal tab, never piped or redirected, colour kept,
+tests always built and run in the `tester` stage.
+
+```sh
+docker build -f examples/ledger_service/docker/Dockerfile.builder -t ledger-service --progress=plain .
+```
+
+It builds standalone (`cmake -S examples/ledger_service`), not inside boxpp's main build:
+`boxpp_generate_protocol()`'s target names are global, so two protocols can't share a tree.
+
+## Local environment
+
+```sh
+tools/boxpp-terraform -chdir=examples/ledger_service/infra/local init     # once
+tools/boxpp-terraform -chdir=examples/ledger_service/infra/local apply -auto-approve
+examples/ledger_service/scripts/story.sh                                    # the live walk-through
+```
+
+| Port | What |
+| --- | --- |
+| 9180 | HTTP `public`: `/health`, `/players/{player}/balances`, `/entries/{entry}` (`X-API-Key`) |
+| 9181 | HTTP `admin`: every posting, one endpoint per operation (`X-API-Key`) |
+
+Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
+`ledger-service-rabbitmq-payments` (publish with `rabbitmqadmin` inside it, as `story.sh` does).
+
+## Rules
+
+- **Everything on the wire is a number or an enum** (`protocol/spec/enums`): currencies are ISO 4217
+  numeric codes, reasons and providers the platform's enums. Strings only for ids and free text.
+- **The YAML enums are the definition, the ledger uses the generated ones.** Account types,
+  templates, owner/ref/link types, money types, currencies, reasons, posting results and storage
+  faults are `protocol/spec/enums/*.yaml`; the ledger library includes the generated headers and
+  never defines its own enum or numeric constant for them. A new account type or template is a YAML
+  value first, then the chart's description of it (`ledger/src/templates/chart.cpp`).
+- **Nothing in the ledger throws.** Templates that can refuse return `Result<JournalEntrySpec>`,
+  postings a `PostOutcome`, reads a `ReadResult`, the storage a `StorageResult`; sqlpp11's
+  exceptions are caught in `postgres_storage.cpp` and nowhere else. The repository's C++ rules
+  (`../../.claude/rules/cpp-code.md`: fixed-width integers, `const` one-statement initialisation)
+  apply here too.
+- **Money is integer minor units.** Never a float, never a negative transfer amount (the direction
+  is from → to).
+- **A money type never goes without its currency, nor an amount without both.** In the spec every
+  amount is a `Funds` (`money_type`, `currency`, `amount` in `PositiveCents`; `FundsOrZero` with
+  `CentsOrZero`, `SignedFunds` with any `Cents`, `FundsChange` with `NonZeroCents`: signed, never 0),
+  and a kind of money without an amount is a `MoneyConfig` (`money_type`, `currency`). No request,
+  event or answer carries a bare `Currency`, `MoneyType` or amount field. A request with several
+  amounts carries each as its own `Funds`; the handler refuses (400) amounts in different units
+  (`ledger_service::sameUnit`). In the ledger a `Unit` is the same pair, both fields mandatory.
+- **One name per event.** An operation (`JournalTemplate`) is area + subject + verb in the past
+  (`CasinoBonusActivated`); its request carries the same name; its endpoint is the same words in
+  the present as a path (`/casino/bonus/activate`); its ledger function is the words after the area
+  in the area's namespace (`casino::bonusActivated`). A ledger-owned reason (97 and up) uses the
+  operation's name. An account owned by the house starts with `House`, a player's money account
+  with `Player`. Numbers never change; a retired number is a comment and is never reused.
+- **A request says what kind of operation it is.** It derives from its base model and adds only
+  its own fields: `PlayerOperation` (player + idempotency key), `PlayerOperationWithReason`,
+  `TournamentSeat`, `CasinoRound`, `CasinoBonus`, `PaymentHold` (in `models/requests/`) and
+  `Payment` (also the root of the RabbitMQ payment events, which are the HTTP requests too). A value used in several places is a type, never repeated
+  constraints: `RefId`, `IdempotencyKey`, `Actor`, `Comment`, `PlayerId`, `EntryId`.
+- **Amount types carry meaning, not invented limits**: `Cents` is any `i64`, `PositiveCents` is at
+  least 1, `CentsOrZero` at least 0, `NonZeroCents` `except: [0]`. Templates that add, negate or
+  scale request amounts use `ledger/core/checked.h` and refuse an overflow as Invalid.
+- **One posting, one transaction.** A handler posts one entry; the engine runs it in one database
+  transaction (accounts locked, idempotency and the template's checks under the locks). Anything a
+  posting depends on is checked inside that transaction, never read before it: an entry that acts
+  on other entries (a rollback's targets) declares them in `actsOn`, and the engine refuses, under
+  the locks, a target that was reversed or already acted on.
+- **Postings go through templates** (`ledger/src/templates/`), never ad-hoc `JournalEntrySpec`s in a
+  handler, and never SQL against the journal tables: they are append-only, and the reconciler
+  reports anything that writes around the engine.
+- **Every posting has an idempotency key**, from the caller or the template (payments: transaction
+  + state).
+- **A schema change is a new migration**, then `tools/boxpp db snapshot examples/ledger_service`;
+  commit `schema.sql` with it. The storage's table classes come from that snapshot.
+- **The seed migration is generated** from the chart (`ledger_seed_sql`); `core_test` fails when
+  they differ.
+- Every posting endpoint takes a list (`array<Model>`) and answers a list of Receipts: the handler
+  is `ledger_service::each(items, post)` over a per-item `post` that answers through
+  `ledger_service::answer()` / `refused()`, so every outcome becomes the same Receipt. RabbitMQ
+  handlers answer through `published()`.

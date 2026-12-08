@@ -1,0 +1,10 @@
+name: WithdrawalRevision
+type: object
+description: >
+  The player's withdrawal revision: the entry of their latest withdrawal request, in any
+  currency (0 if they never asked for one). It only grows, so a reader that remembered an older
+  value knows a withdrawal was requested since. Casino and account api both read it here (the
+  welcome v2 bonus/context withdrawal_revision).
+properties:
+  player: PlayerId
+  revision: u64 # The latest withdrawal_request entry's id, 0 if none

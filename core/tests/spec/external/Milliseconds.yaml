@@ -1,0 +1,12 @@
+name: ms
+type: external
+description: >
+  Duration in milliseconds. Transported as a 64-bit signed integer over the wire
+  (JSON, Protobuf, etc.) but represented as std::chrono::milliseconds in C++ code.
+  The codegen automatically wraps/unwraps the transport value at serialization boundaries.
+transport_type: i64
+cpp:
+  gen_type: std::chrono::milliseconds
+  wrap: "std::chrono::milliseconds({value})"
+  unwrap: "{value}.count()"
+  include: "<chrono>"

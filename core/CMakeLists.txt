@@ -1,0 +1,467 @@
+# =============================================================================
+# boxpp core — models, validators, readers/writers, HTTP client transport
+# =============================================================================
+# Built from the repository root (add_subdirectory(core)). The generators live
+# in ../tools (tools/boxpp).
+# =============================================================================
+
+cmake_minimum_required(VERSION 3.15)
+project(boxpp_core VERSION 0.1.0 LANGUAGES CXX)
+
+include(GNUInstallDirs)
+
+get_filename_component(BOXPP_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+if(NOT DEFINED BOXPP_TOOLS_DIR)
+    set(BOXPP_TOOLS_DIR "${BOXPP_ROOT_DIR}/tools")
+endif()
+# Every generator runs as `${BOXPP_CLI} <command> …` (tools/boxpp); a codegen
+# command depends on it and on the whole package it runs.
+file(GLOB_RECURSE BOXPP_CODEGEN_PACKAGE CONFIGURE_DEPENDS "${BOXPP_TOOLS_DIR}/boxpp_codegen/*.py")
+set(BOXPP_CLI python3 "${BOXPP_TOOLS_DIR}/boxpp")
+set(BOXPP_CODEGEN_DEPENDS "${BOXPP_TOOLS_DIR}/boxpp" ${BOXPP_CODEGEN_PACKAGE})
+
+# =============================================================================
+# Options
+# =============================================================================
+option(BOXPP_USE_RAPIDJSON_ADAPTER "Use RapidJSON instead of nlohmann::json" OFF)
+option(BOXPP_BUILD_TESTS "Build boxpp core tests" ON)
+option(BOXPP_BUILD_CURL_TRANSPORT "Build CurlTransport and ServiceProcess (requires libcurl)" ON)
+
+# =============================================================================
+# Dependencies
+# =============================================================================
+find_package(protobuf CONFIG REQUIRED)
+find_package(Pistache REQUIRED)
+
+if(BOXPP_BUILD_CURL_TRANSPORT)
+    find_package(CURL QUIET)
+    if(NOT CURL_FOUND)
+        message(STATUS "[boxpp] CURL not found — CurlTransport/ServiceProcess will not be built")
+        set(BOXPP_BUILD_CURL_TRANSPORT OFF)
+    endif()
+endif()
+
+if(BOXPP_USE_RAPIDJSON_ADAPTER)
+    message(STATUS "[boxpp] Using RapidJSON for JSON adapter")
+    find_package(RapidJSON REQUIRED)
+else()
+    message(STATUS "[boxpp] Using nlohmann::json for JSON adapter")
+    find_package(nlohmann_json REQUIRED)
+endif()
+
+# Force Conan protoc to prevent using system protoc
+if(DEFINED protobuf_PACKAGE_FOLDER_RELEASE)
+    set(Protobuf_PROTOC_EXECUTABLE "${protobuf_PACKAGE_FOLDER_RELEASE}/bin/protoc" 
+        CACHE FILEPATH "Conan protoc" FORCE)
+    message(STATUS "[boxpp] Using Conan protoc: ${Protobuf_PROTOC_EXECUTABLE}")
+endif()
+
+# redis-plus-plus (Conan) for the redis/redis_plus_plus adapters. Its target is
+# redis++::redis++_static for a static build, redis++::redis++ for a shared one.
+find_package(redis++ CONFIG REQUIRED)
+# Boost.Regex (header-only) for pattern validation: libstdc++'s std::regex
+# overflows the stack on long input.
+find_package(Boost REQUIRED)
+if(TARGET redis++::redis++_static)
+    set(BOXPP_REDIS_TARGET redis++::redis++_static CACHE INTERNAL "redis-plus-plus target")
+else()
+    set(BOXPP_REDIS_TARGET redis++::redis++ CACHE INTERNAL "redis-plus-plus target")
+endif()
+
+# =============================================================================
+# Library Sources
+# =============================================================================
+if(BOXPP_USE_RAPIDJSON_ADAPTER)
+    set(JSON_ADAPTER_SOURCES
+        src/adapters/json/rapidjson/rapidjson_reader.cpp
+        src/adapters/json/rapidjson/rapidjson_writer.cpp
+    )
+else()
+    set(JSON_ADAPTER_SOURCES
+        src/adapters/json/nlohmann/nlohmann_reader.cpp
+        src/adapters/json/nlohmann/nlohmann_writer.cpp
+    )
+endif()
+
+if(BOXPP_BUILD_CURL_TRANSPORT)
+    set(BOXPP_CLIENT_SOURCES
+        src/client/curl_transport.cpp
+        src/client/service_process.cpp
+    )
+else()
+    set(BOXPP_CLIENT_SOURCES "")
+endif()
+
+set(BOXPP_SOURCES
+    ${JSON_ADAPTER_SOURCES}
+    ${BOXPP_CLIENT_SOURCES}
+    src/adapters/redis/redis_plus_plus/redis_hash_reader.cpp
+    src/adapters/redis/redis_plus_plus/redis_hash_writer.cpp
+    src/adapters/space_separated_string_reader.cpp
+    src/validators/json_field_validator.cpp
+    src/adapters/url_params_reader.cpp
+    src/adapters/pistache_header_reader.cpp
+    src/adapters/pistache_form_data_reader.cpp
+    src/adapters/detail/sqlpp_row_reader_base.cpp
+    src/adapters/detail/sqlpp_row_writer_base.cpp
+    src/adapters/mysql/sqlpp/mysql_sqlpp_row_reader.cpp
+    src/types/uuid.cpp
+    src/types/base64.cpp
+    src/validators/field_validator_base.cpp
+    src/validators/bool_field_validator.cpp
+    src/validators/string_enum_field_validator.cpp
+    src/validators/string_validator.cpp
+    src/validators/uuid_field_validator.cpp
+    src/validators/object_validator_base.cpp
+    src/adapters/protobuf_reader.cpp
+    src/adapters/protobuf_writer.cpp
+)
+
+# =============================================================================
+# Library Target
+# =============================================================================
+add_library(boxpp_core ${BOXPP_SOURCES})
+add_library(boxpp::core ALIAS boxpp_core)
+
+# boxpp's own strong types (spec/types: uuid, base64) — generated once, into
+# namespace boxpp, from their specs: <boxpp/types/generated/<name>.hpp>, included
+# through <boxpp/types/<name>.hpp>, which adds their free functions. Every
+# protocol uses these (projects never generate them again).
+file(GLOB BOXPP_CORE_TYPE_SPECS "${BOXPP_ROOT_DIR}/spec/types/*.yaml")
+set(BOXPP_CORE_TYPES_ROOT "${CMAKE_CURRENT_BINARY_DIR}/boxpp_types_generated")
+set(BOXPP_CORE_TYPES_DIR "${BOXPP_CORE_TYPES_ROOT}/boxpp/types/generated")
+execute_process(
+    COMMAND ${BOXPP_CLI} types --boxpp -o "${BOXPP_CORE_TYPES_DIR}" --list
+    OUTPUT_VARIABLE BOXPP_CORE_TYPE_HEADERS
+    RESULT_VARIABLE _boxpp_types_rc
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(NOT _boxpp_types_rc EQUAL 0)
+    message(FATAL_ERROR "[boxpp] listing boxpp's own types failed")
+endif()
+string(REPLACE "\n" ";" BOXPP_CORE_TYPE_HEADERS "${BOXPP_CORE_TYPE_HEADERS}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${BOXPP_CORE_TYPE_SPECS})
+add_custom_command(
+    OUTPUT ${BOXPP_CORE_TYPE_HEADERS}
+    COMMAND ${BOXPP_CLI} types --boxpp -o "${BOXPP_CORE_TYPES_DIR}"
+    DEPENDS ${BOXPP_CORE_TYPE_SPECS} ${BOXPP_CODEGEN_DEPENDS}
+    COMMENT "[boxpp codegen] boxpp's own types (spec/types)")
+add_custom_target(boxpp_core_types_codegen DEPENDS ${BOXPP_CORE_TYPE_HEADERS})
+add_dependencies(boxpp_core boxpp_core_types_codegen)
+target_include_directories(boxpp_core PUBLIC $<BUILD_INTERFACE:${BOXPP_CORE_TYPES_ROOT}>)
+
+target_compile_features(boxpp_core PUBLIC cxx_std_17)
+
+target_include_directories(boxpp_core
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+
+target_link_libraries(boxpp_core
+    PUBLIC
+        protobuf::libprotobuf
+        Pistache::Pistache
+)
+
+if(BOXPP_USE_RAPIDJSON_ADAPTER)
+    target_compile_definitions(boxpp_core PUBLIC BOXPP_USE_RAPIDJSON_ADAPTER)
+    target_link_libraries(boxpp_core PUBLIC rapidjson)
+else()
+    target_compile_definitions(boxpp_core PUBLIC BOXPP_USE_NLOHMANNJSON_ADAPTER)
+    target_link_libraries(boxpp_core PUBLIC nlohmann_json::nlohmann_json)
+endif()
+
+if(BOXPP_BUILD_CURL_TRANSPORT)
+    target_link_libraries(boxpp_core PUBLIC CURL::libcurl)
+    target_compile_definitions(boxpp_core PUBLIC BOXPP_HAS_CURL_TRANSPORT)
+    message(STATUS "[boxpp] Building CurlTransport and ServiceProcess")
+endif()
+
+target_link_libraries(boxpp_core PUBLIC ${BOXPP_REDIS_TARGET} Boost::headers)
+
+# =============================================================================
+# Tests
+# =============================================================================
+if(BOXPP_BUILD_TESTS)
+    enable_testing()
+    include(GoogleTest)
+    find_package(GTest CONFIG REQUIRED)
+
+    set(BOXPP_TESTS_ENUM_SPEC_DIR       "${CMAKE_CURRENT_SOURCE_DIR}/tests/spec/enums")
+    set(BOXPP_TESTS_ENUM_GENERATED_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/tests/generated/enums")
+    set(BOXPP_TESTS_MODELS_SPEC_DIR     "${CMAKE_CURRENT_SOURCE_DIR}/tests/spec/models")
+    set(BOXPP_TESTS_MODELS_GENERATED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/generated/models")
+    set(BOXPP_TESTS_PROTO_GENERATED_DIR "${BOXPP_TESTS_MODELS_GENERATED_DIR}")
+    set(BOXPP_TESTS_TYPES_SPEC_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/tests/spec/types")
+    set(BOXPP_TESTS_TYPES_GENERATED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/generated/types")
+
+    # Derived types: the test fixtures (tests/spec/types) and boxpp's own types
+    # (spec/types). Models are regenerated when any of them, or the registry, changes.
+    file(GLOB BOXPP_TESTS_TYPE_SPECS "${BOXPP_TESTS_TYPES_SPEC_DIR}/*.yaml")
+    file(GLOB BOXPP_OWN_TYPE_SPECS "${BOXPP_ROOT_DIR}/spec/types/*.yaml")
+    set(BOXPP_TYPE_DEPENDS
+        ${BOXPP_CODEGEN_PACKAGE}
+        ${BOXPP_TESTS_TYPE_SPECS}
+        ${BOXPP_OWN_TYPE_SPECS})
+
+    # ---------------------------------------------------------------------------
+    # Per-model output lists (validators, models, protobuf) — computed once.
+    # ---------------------------------------------------------------------------
+    file(GLOB BOXPP_TESTS_MODEL_YAMLS "${BOXPP_TESTS_MODELS_SPEC_DIR}/*.yaml")
+    set(BOXPP_TESTS_MODEL_GENERATED_FILES "")
+    set(BOXPP_TESTS_PROTO_GENERATED_FILES "")
+    set(BOXPP_TESTS_GENERATED_VALIDATOR_SOURCES "")
+    set(BOXPP_TESTS_GENERATED_PROTO_SOURCES "")
+    set(BOXPP_TESTS_PROTO_FILES "")
+    foreach(YAML_FILE ${BOXPP_TESTS_MODEL_YAMLS})
+        get_filename_component(MODEL_NAME ${YAML_FILE} NAME_WE)
+        list(APPEND BOXPP_TESTS_MODEL_GENERATED_FILES
+            ${BOXPP_TESTS_MODELS_GENERATED_DIR}/${MODEL_NAME}Validator.hpp
+            ${BOXPP_TESTS_MODELS_GENERATED_DIR}/${MODEL_NAME}Validator.cpp
+            ${BOXPP_TESTS_MODELS_GENERATED_DIR}/${MODEL_NAME}.hpp)
+        list(APPEND BOXPP_TESTS_PROTO_GENERATED_FILES
+            ${BOXPP_TESTS_PROTO_GENERATED_DIR}/${MODEL_NAME}.proto
+            ${BOXPP_TESTS_PROTO_GENERATED_DIR}/${MODEL_NAME}.pb.cc
+            ${BOXPP_TESTS_PROTO_GENERATED_DIR}/${MODEL_NAME}.pb.h)
+        list(APPEND BOXPP_TESTS_GENERATED_VALIDATOR_SOURCES
+            ${BOXPP_TESTS_MODELS_GENERATED_DIR}/${MODEL_NAME}Validator.cpp)
+        list(APPEND BOXPP_TESTS_GENERATED_PROTO_SOURCES
+            ${BOXPP_TESTS_PROTO_GENERATED_DIR}/${MODEL_NAME}.pb.cc)
+        list(APPEND BOXPP_TESTS_PROTO_FILES ${BOXPP_TESTS_PROTO_GENERATED_DIR}/${MODEL_NAME}.proto)
+    endforeach()
+
+    # ---------------------------------------------------------------------------
+    # Enum codegen (one command per spec).
+    # ---------------------------------------------------------------------------
+    file(GLOB BOXPP_TESTS_ENUM_SPECS "${BOXPP_TESTS_ENUM_SPEC_DIR}/*.yaml")
+    set(BOXPP_TESTS_ENUM_GENERATED_FILES "")
+    foreach(ENUM_SPEC ${BOXPP_TESTS_ENUM_SPECS})
+        get_filename_component(ENUM_NAME "${ENUM_SPEC}" NAME_WE)
+        list(APPEND BOXPP_TESTS_ENUM_GENERATED_FILES
+            ${BOXPP_TESTS_ENUM_GENERATED_DIR}/${ENUM_NAME}.hpp)
+        add_custom_command(
+            OUTPUT ${BOXPP_TESTS_ENUM_GENERATED_DIR}/${ENUM_NAME}.hpp
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${BOXPP_TESTS_ENUM_GENERATED_DIR}
+            COMMAND ${BOXPP_CLI} enums ${ENUM_SPEC} -o ${BOXPP_TESTS_ENUM_GENERATED_DIR}
+            DEPENDS ${BOXPP_CODEGEN_DEPENDS} ${ENUM_SPEC}
+            COMMENT "[boxpp] Generating test enum: ${ENUM_NAME}")
+    endforeach()
+    add_custom_target(boxpp_core_tests_enum_codegen ALL DEPENDS ${BOXPP_TESTS_ENUM_GENERATED_FILES})
+
+    # ---------------------------------------------------------------------------
+    # Strong types codegen (one stamp for the whole folder).
+    # ---------------------------------------------------------------------------
+    add_custom_command(
+        OUTPUT ${BOXPP_TESTS_TYPES_GENERATED_DIR}/.stamp
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${BOXPP_TESTS_TYPES_GENERATED_DIR}
+        COMMAND ${BOXPP_CLI} types ${BOXPP_TESTS_TYPES_SPEC_DIR} -o ${BOXPP_TESTS_TYPES_GENERATED_DIR}
+                --stamp ${BOXPP_TESTS_TYPES_GENERATED_DIR}/.stamp
+        DEPENDS ${BOXPP_CODEGEN_DEPENDS} ${BOXPP_TYPE_DEPENDS}
+        COMMENT "[boxpp] Generating test strong types")
+    add_custom_target(boxpp_core_tests_types_codegen ALL DEPENDS ${BOXPP_TESTS_TYPES_GENERATED_DIR}/.stamp)
+
+    # ---------------------------------------------------------------------------
+    # Model validator codegen (one command for every fixture).
+    # ---------------------------------------------------------------------------
+    add_custom_command(
+        OUTPUT ${BOXPP_TESTS_MODEL_GENERATED_FILES}
+        COMMAND ${BOXPP_CLI} models ${BOXPP_TESTS_MODEL_YAMLS} -o ${BOXPP_TESTS_MODELS_GENERATED_DIR}
+        DEPENDS ${BOXPP_CODEGEN_DEPENDS}
+                ${BOXPP_TESTS_MODEL_YAMLS}
+                ${BOXPP_TESTS_ENUM_SPECS}
+                ${BOXPP_TYPE_DEPENDS}
+        COMMENT "[boxpp] Generating test model validators")
+    add_custom_target(boxpp_core_tests_models_codegen ALL DEPENDS ${BOXPP_TESTS_MODEL_GENERATED_FILES})
+
+    # ---------------------------------------------------------------------------
+    # Protobuf codegen: every fixture's .proto, then protoc on all of them.
+    # ---------------------------------------------------------------------------
+    add_custom_command(
+        OUTPUT ${BOXPP_TESTS_PROTO_GENERATED_FILES}
+        COMMAND ${BOXPP_CLI} proto ${BOXPP_TESTS_MODEL_YAMLS} -o ${BOXPP_TESTS_PROTO_GENERATED_DIR}
+                --package boxpp.testproto --syntax proto2
+        COMMAND ${Protobuf_PROTOC_EXECUTABLE} --cpp_out=${BOXPP_TESTS_PROTO_GENERATED_DIR}
+                -I${BOXPP_TESTS_PROTO_GENERATED_DIR} ${BOXPP_TESTS_PROTO_FILES}
+        DEPENDS ${BOXPP_CODEGEN_DEPENDS}
+                ${BOXPP_TYPE_DEPENDS}
+                ${BOXPP_TESTS_MODEL_YAMLS}
+        COMMENT "[boxpp] Generating test protobuf files")
+    add_custom_target(boxpp_core_tests_proto_gen ALL DEPENDS ${BOXPP_TESTS_PROTO_GENERATED_FILES})
+
+    # ---------------------------------------------------------------------------
+    # Test Executable
+    # ---------------------------------------------------------------------------
+    # Discover test source files
+    file(GLOB_RECURSE BOXPP_TEST_SOURCES "tests/*.cpp")
+    # Exclude generated files from glob (they're added explicitly)
+    list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/generated/.*")
+    
+    # Database integration tests (tests/adapters/*/sqlpp/*_integration.cpp) run
+    # the SQL adapters against a real server through the sqlpp11 connectors.
+    # They are built when the connector's client library is available and skip
+    # at runtime unless the server is configured through environment variables
+    # (BOXPP_TEST_MYSQL_* / BOXPP_TEST_POSTGRES_*, see the test files).
+    find_package(Sqlpp11 CONFIG QUIET)
+    find_package(libmysqlclient QUIET)
+    find_package(PostgreSQL QUIET)
+    set(BOXPP_TESTS_MYSQL_INTEGRATION OFF)
+    set(BOXPP_TESTS_POSTGRES_INTEGRATION OFF)
+    if(Sqlpp11_FOUND AND libmysqlclient_FOUND)
+        set(BOXPP_TESTS_MYSQL_INTEGRATION ON)
+    endif()
+    if(Sqlpp11_FOUND AND PostgreSQL_FOUND)
+        set(BOXPP_TESTS_POSTGRES_INTEGRATION ON)
+    endif()
+    message(STATUS "[boxpp] MySQL integration tests: ${BOXPP_TESTS_MYSQL_INTEGRATION}")
+    message(STATUS "[boxpp] PostgreSQL integration tests: ${BOXPP_TESTS_POSTGRES_INTEGRATION}")
+    if(NOT BOXPP_TESTS_MYSQL_INTEGRATION)
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/mysql/.*_integration\\.cpp$")
+    endif()
+    if(NOT BOXPP_TESTS_POSTGRES_INTEGRATION)
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/postgres/.*_integration\\.cpp$")
+    endif()
+
+    # Exclude JSON adapter-specific tests based on configuration
+    if(BOXPP_USE_RAPIDJSON_ADAPTER)
+        # Using RapidJSON - exclude nlohmann adapter tests and nlohmann model tests
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/json/nlohmann/.*")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/model/nlohmann/.*")
+        # Tests still need nlohmann_json for test data setup
+        find_package(nlohmann_json REQUIRED)
+    else()
+        # Using nlohmann - exclude rapidjson adapter tests and rapidjson model tests
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/json/rapidjson/.*")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/model/rapidjson/.*")
+    endif()
+
+    # When building with RapidJSON, tests still need nlohmann adapter sources
+    # because many tests use NlohmannJsonReader directly for test data setup
+    if(BOXPP_USE_RAPIDJSON_ADAPTER)
+        set(BOXPP_TESTS_EXTRA_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters/json/nlohmann/nlohmann_reader.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters/json/nlohmann/nlohmann_writer.cpp
+        )
+    else()
+        set(BOXPP_TESTS_EXTRA_SOURCES "")
+    endif()
+
+    add_executable(boxpp_core_tests
+        ${BOXPP_TEST_SOURCES}
+        ${BOXPP_TESTS_GENERATED_VALIDATOR_SOURCES}
+        ${BOXPP_TESTS_GENERATED_PROTO_SOURCES}
+        ${BOXPP_TESTS_EXTRA_SOURCES}
+    )
+
+    add_dependencies(boxpp_core_tests 
+        boxpp_core_tests_types_codegen
+        boxpp_core_tests_enum_codegen
+        boxpp_core_tests_models_codegen
+        boxpp_core_tests_proto_gen
+    )
+
+    target_include_directories(boxpp_core_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/generated
+    )
+    # The service runtime's dependency-free headers (boxpp/service/Resources.hpp:
+    # the spec ↔ settings resource-name check; LogPreview.hpp: bodies in logs;
+    # WsEnvelope.hpp: the WebSocket message envelope; TgText.hpp: how a Telegram bot
+    # reads a message; RmqDispatch.hpp: how a RabbitMQ queue picks a handler)
+    # are unit-tested here too; tests include only those, never a header that
+    # needs Pistache/AMQP/sqlpp.
+    target_include_directories(boxpp_core_tests PRIVATE ${BOXPP_ROOT_DIR}/service/include)
+
+    # Link boxpp core library - use force_load on Apple to include static registration objects
+    # This is needed because linkers strip unreferenced symbols from static libs
+    if(APPLE)
+        target_link_options(boxpp_core_tests PRIVATE
+            "SHELL:-Wl,-force_load $<TARGET_FILE:boxpp_core>"
+        )
+        # Still need to link for transitive dependencies
+        target_link_libraries(boxpp_core_tests PRIVATE boxpp::core)
+    else()
+        target_link_libraries(boxpp_core_tests PRIVATE
+            -Wl,--whole-archive
+            boxpp::core
+            -Wl,--no-whole-archive
+        )
+    endif()
+
+    target_link_libraries(boxpp_core_tests PRIVATE
+        GTest::gtest_main
+        GTest::gmock
+        nlohmann_json::nlohmann_json
+    )
+
+    if(BOXPP_TESTS_MYSQL_INTEGRATION)
+        target_link_libraries(boxpp_core_tests PRIVATE sqlpp11::sqlpp11 libmysqlclient::libmysqlclient)
+    endif()
+    if(BOXPP_TESTS_POSTGRES_INTEGRATION)
+        target_link_libraries(boxpp_core_tests PRIVATE sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
+    endif()
+
+    # Propagate RapidJSON flag to test target (for conditional code in nlohmann adapters)
+    if(BOXPP_USE_RAPIDJSON_ADAPTER)
+        target_compile_definitions(boxpp_core_tests PRIVATE BOXPP_USE_RAPIDJSON_ADAPTER)
+    endif()
+
+    gtest_discover_tests(boxpp_core_tests)
+endif()
+
+# =============================================================================
+# Code Formatting
+# =============================================================================
+find_program(CLANG_FORMAT_EXE NAMES clang-format)
+if(CLANG_FORMAT_EXE)
+    # Build the format list from the same source variables used for compilation —
+    # no separate glob to maintain.  Relative paths resolve against WORKING_DIRECTORY.
+    set(BOXPP_FORMAT_SOURCES ${BOXPP_SOURCES})
+
+    # Public headers (not enumerated in BOXPP_SOURCES which contains only .cpp files)
+    file(GLOB_RECURSE _boxpp_include_headers
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp
+    )
+    list(APPEND BOXPP_FORMAT_SOURCES ${_boxpp_include_headers})
+
+    # Hand-written test sources — always formatted regardless of BOXPP_BUILD_TESTS
+    file(GLOB_RECURSE _boxpp_test_sources
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.hpp
+    )
+    list(FILTER _boxpp_test_sources EXCLUDE REGEX ".*/generated/.*")
+    list(APPEND BOXPP_FORMAT_SOURCES ${_boxpp_test_sources})
+
+    # Generated sources/headers — variables are populated when BOXPP_BUILD_TESTS=ON;
+    # appending empty variables is harmless when tests are disabled.
+    list(APPEND BOXPP_FORMAT_SOURCES
+        ${BOXPP_TESTS_EXTRA_SOURCES}
+        ${BOXPP_TESTS_GENERATED_VALIDATOR_SOURCES}
+        ${BOXPP_TESTS_ENUM_GENERATED_FILES}
+    )
+    foreach(_f ${BOXPP_TESTS_MODEL_GENERATED_FILES})
+        if(_f MATCHES "\\.hpp$")
+            list(APPEND BOXPP_FORMAT_SOURCES ${_f})
+        endif()
+    endforeach()
+
+    # Safety net: never pass protobuf-generated files to clang-format
+    list(FILTER BOXPP_FORMAT_SOURCES EXCLUDE REGEX ".*\\.pb\\.(cc|h)$")
+
+    add_custom_target(boxpp_core_format ALL
+        COMMAND ${CLANG_FORMAT_EXE} -i -style=file ${BOXPP_FORMAT_SOURCES}
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMENT "[boxpp] Running clang-format"
+        VERBATIM
+    )
+
+    # Generated files must exist before we can format them; use if(TARGET) so
+    # this works regardless of whether BOXPP_BUILD_TESTS is ON or OFF.
+    if(TARGET boxpp_core_tests_enum_codegen)
+        add_dependencies(boxpp_core_format
+            boxpp_core_tests_enum_codegen
+            boxpp_core_tests_models_codegen
+        )
+    endif()
+endif()

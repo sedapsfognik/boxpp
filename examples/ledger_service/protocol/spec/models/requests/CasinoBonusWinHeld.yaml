@@ -1,0 +1,8 @@
+name: CasinoBonusWinHeld
+type: PlayerOperationWithReason
+description: >
+  A positive poker result or a tournament prize while the player's casino bonus is live: that much of available becomes held winnings.
+properties:
+  bonus: RefId # The casino bonus (its uuid)
+  funds: Funds
+  # reason: The win's reason (WinLoss, ShowdownWinLoss, AwardTournamentPrizes, ...)

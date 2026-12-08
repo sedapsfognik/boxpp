@@ -1,0 +1,12 @@
+name: PokerBoughtIn
+type: PlayerOperationWithReason
+description: >
+  Chips onto a table. From available: a buy-in, a rebuy or an auto-rebuy. From a waitlist entry
+  (`entry`): seating, where the entry pays, what it holds beyond the chips goes back to available,
+  what it lacks comes from available, and the entry closes. The caller applies the limits (low
+  balance, game transfer, the rejoin rule) and posts the amount it allowed.
+properties:
+  table: RefId # The table (the game session the chips sit on)
+  funds: Funds
+  entry: optional<RefId> # Seats the player from this waitlist entry
+  # reason: BuyIn, Rebuy or AutoRebuy

@@ -1,0 +1,94 @@
+---
+# boxpp's C++ style (clang-format 21). Run tools/boxpp-format before every commit; the pre-push hook
+# (.githooks/pre-push) refuses a push whose hand-written C++ isn't formatted. Generated code is
+# never formatted or committed.
+Language: Cpp
+Standard: Latest
+
+AlignAfterOpenBracket: Align
+AlignConsecutiveAssignments: true
+AlignConsecutiveDeclarations: false
+AlignOperands: true
+AlignTrailingComments: true
+AllowAllArgumentsOnNextLine: true
+AllowAllParametersOfDeclarationOnNextLine: true
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: None
+AllowShortLoopsOnASingleLine: false
+AlwaysBreakBeforeMultilineStrings: true
+AlwaysBreakTemplateDeclarations: Yes
+BinPackArguments: false
+BinPackParameters: false
+BreakBeforeBraces: Allman
+BreakBeforeTernaryOperators: true
+BreakConstructorInitializers: BeforeComma
+BreakStringLiterals: false
+ColumnLimit: 160
+CompactNamespaces: false
+PackConstructorInitializers: CurrentLine
+ConstructorInitializerIndentWidth: 2
+ContinuationIndentWidth: 2
+# A designated initialiser ends with a trailing comma, so each member goes on its own line:
+#   const Unit unit{
+#     .moneyType = MoneyType::RealMoney,
+#     .currency  = Currency::EUR,
+#   };
+Cpp11BracedListStyle: true
+DerivePointerAlignment: false
+FixNamespaceComments: true
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^".*"$'
+    Priority: 10
+  - Regex: '^<[[:alnum:].]+>$'
+    Priority: 20
+  - Regex: '^<[[:alnum:].]+/'
+    Priority: 30
+IncludeIsMainRegex: '(_test)?$'
+IndentCaseLabels: true
+IndentWidth: 2
+IndentWrappedFunctionNames: false
+# Every if, else, for and while body is a block, even a one-line one.
+InsertBraces: true
+KeepEmptyLines:
+  AtStartOfBlock: false
+MaxEmptyLinesToKeep: 1
+# Exactly one empty line between definitions (functions, classes, structs, enums): it is inserted
+# where missing, and MaxEmptyLinesToKeep folds more than one into one.
+SeparateDefinitionBlocks: Always
+NamespaceIndentation: None
+PointerAlignment: Left
+ReflowComments: true
+SortIncludes: true
+SortUsingDeclarations: true
+SpaceAfterCStyleCast: false
+SpaceAfterLogicalNot: false
+SpaceAfterTemplateKeyword: false
+SpaceBeforeAssignmentOperators: true
+SpaceBeforeParens: ControlStatements
+SpaceInEmptyParentheses: false
+SpacesInAngles: false
+SpacesInContainerLiterals: true
+SpacesInParentheses: false
+SpacesInSquareBrackets: false
+TabWidth: 2
+UseTab: Never
+# The handler macros read as function definitions, so a handler needs no clang-format off/on.
+Macros:
+  - BOXPP_HTTP(s)=void s()
+  - BOXPP_HTTP(s,m,k)=void s(m k)
+  - BOXPP_HTTP(s,m1,k1,m2,k2)=void s(m1 k1, m2 k2)
+  - BOXPP_HTTP(s,m1,k1,m2,k2,m3,k3)=void s(m1 k1, m2 k2, m3 k3)
+  - BOXPP_WS(s,m,k)=void s(m k)
+  - BOXPP_RMQ(s,m,k)=void s(m k)
+  - BOXPP_RMQ(s)=void s()
+  - BOXPP_TG_MESSAGE(s,m,k)=void s(m k)
+  - BOXPP_TG_COMMAND(s,m,k)=void s(m k)
+  - BOXPP_CHRON(s)=void s()
+
+---
+Language: Proto
+DisableFormat: true

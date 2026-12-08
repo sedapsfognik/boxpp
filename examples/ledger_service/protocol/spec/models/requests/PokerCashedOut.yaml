@@ -1,0 +1,9 @@
+name: PokerCashedOut
+type: PlayerOperationWithReason
+description: >
+  The player leaves the table (all chips, and the table account closes) or takes part of the stack (`funds`; the account closes if that empties it).
+properties:
+  table: RefId # The table (the game session the chips sit on)
+  money_config: MoneyConfig # The table's chips (money type and currency)
+  funds: optional<Funds> # Absent - every chip
+  # reason: Cashout, or LogicErrorRestore for a game-server logic error

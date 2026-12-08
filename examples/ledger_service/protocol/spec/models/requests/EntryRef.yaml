@@ -1,0 +1,5 @@
+name: EntryRef
+type: object
+description: Path parameters of GET /entries/{entry}
+properties:
+  entry: EntryId

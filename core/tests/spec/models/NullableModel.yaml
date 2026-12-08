@@ -1,0 +1,28 @@
+name: NullableModel
+type: object
+description: Test model to validate YAML nullable -> generated validator behavior
+properties:
+  requiredNullableString:
+    type: string
+    description: Required field that may be JSON null
+    nullable: true
+    example: null
+  requiredNonNullableString:
+    type: string
+    description: Required field that must not be JSON null
+    example: "hello"
+  optionalNullableInt:
+    type: optional<i64>
+    description: Optional integer that may be JSON null
+    nullable: true
+    example: null
+  optionalNullableBool:
+    type: optional<boolean>
+    description: Optional boolean that may be JSON null
+    nullable: true
+    example: null
+  optionalNullableArray:
+    type: optional<array<string>>
+    description: Optional array that may be JSON null
+    nullable: true
+    example: null

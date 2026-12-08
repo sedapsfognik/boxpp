@@ -1,0 +1,7 @@
+name: AccountBalance
+type: object
+description: One ledger account and its balance
+properties:
+  account: Account
+  balance: Cents # Minor units; negative only where the chart allows it (house and external accounts, debt)
+  open: bool

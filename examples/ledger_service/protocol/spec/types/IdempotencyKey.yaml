@@ -1,0 +1,8 @@
+name: IdempotencyKey
+type: string
+description: >
+  The caller's key for one business event. Posting the same request again
+  returns the first entry (already_posted); the same key with a different
+  request is a conflict (409).
+minLength: 1
+maxLength: 128

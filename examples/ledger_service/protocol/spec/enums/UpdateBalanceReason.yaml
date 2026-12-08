@@ -1,0 +1,117 @@
+name: UpdateBalanceReason
+type: integer_enum
+description: >
+  Why a balance changed: the platform's reasons (account_service's engine::game::UpdateBalanceReason),
+  same numbers, and the same names except VolunteerSalary (60), which the platform spells
+  VolounteerSalary. Every journal entry carries one. The enum is also the platform's payment state
+  log, so some reasons move no money: "state only" below, and the ledger never posts them. Append
+  only; a number never changes meaning.
+values:
+  - Initial: 1 # a new account's starting balance (play money and bots get a grant) -> BalanceOpened
+  - ManualBalanceEdit: 2 # a staff correction -> BalanceAdjusted
+  - LogicErrorRestore: 3 # money returned after a game-server logic error -> PokerCashedOut
+  - MaintenanceRestore: 4 # money a crashed or stopped game left behind -> PokerRestored
+  - DepositApproveByPp: 5 # the provider approved a deposit -> DepositApproved
+  - PendingWithdrawal: 6 # unused; never posted
+  - WithdrawalApproveByPrm: 7 # PRM approved a withdrawal; state only
+  - WithdrawalDeclineByPrm: 8 # PRM declined a withdrawal -> WithdrawalWithheld
+  - WithdrawalCancelByPlayer: 9 # the player cancelled a withdrawal -> WithdrawalReturned
+  - WaitlistReserve: 10 # the player joined a waitlist -> PokerWaitlistReserved
+  - WaitlistReturn: 11 # the player left a waitlist (by hand, logout or restore) -> PokerWaitlistReturned
+  - BuyIn: 12 # seated from a waitlist; a tournament registration -> PokerBoughtIn, TournamentBoughtIn
+  - Rebuy: 13 # more chips, at a cash table or in a tournament -> PokerBoughtIn, TournamentBoughtIn
+  - AutoRebuy: 14 # an automatic rebuy -> PokerBoughtIn, TournamentBoughtIn
+  - Cashout: 15 # chips off a table -> PokerCashedOut
+  - WinLoss: 16 # a poker hand's result -> PokerHandNetsSettled
+  - WinLossFinalization: 17 # the last hand of a player leaving the table -> PokerHandNetsSettled (as left_table)
+  - Rakeback: 18 # rake returned to the player -> PokerRakebackPaid
+  - ReferralBonus: 19 # a bonus for referring players -> PromoCredited
+  - TournamentCashout: 20 # the player left a tournament table; chips burned -> TournamentCashedOut
+  - CalculateTournamentPrize: 21 # prize calculation; moves no money, never posted
+  - TournamentLogicErrorRestore: 22 # a tournament refunded after a logic error -> TournamentRefunded
+  - TournamentMaintenanceRestore: 23 # a tournament refunded after maintenance -> TournamentRefunded
+  - ShowdownWinLoss: 24 # a Showdown hand's result -> PokerHandNetsSettled
+  - ShowdownWinLossFinalization: 25 # the last Showdown hand of a player leaving -> PokerHandNetsSettled (as left_table)
+  - AdMobReward: 26 # a reward for watching an ad -> PromoCredited
+  - WithdrawalWebhookDeclineByPp: 27 # the provider declined a withdrawal -> WithdrawalReturned
+  - AwardTournamentPrizes: 28 # a tournament prize -> TournamentPrizeAwarded
+  - DepositBonus: 29 # a deposit bonus, credited to the table -> PromoCredited
+  - WithdrawalRequestApproveByPp: 30 # the provider accepted the request; state only
+  - WithdrawalRequestDeclineByPp: 31 # the provider refused the request -> WithdrawalReturned
+  - WithdrawalCurrencyToPpCurrencyConversionFail: 32 # conversion to the provider's currency failed -> WithdrawalReturned
+  - DepositRequestByPlayer: 33 # the player started a deposit; state only
+  - DepositLinkGenerationByPp: 34 # the provider made a payment link; state only
+  - DepositLinkGenerationByPpFail: 35 # the payment link failed; state only
+  - DepositPreparation: 36 # unused; state only
+  - DepositPreparationFail: 37 # unused; state only
+  - DepositQueueByPp: 38 # the provider queued the deposit; state only
+  - DepositDeclineByPp: 39 # the provider declined the deposit; state only
+  - DepositCurrencyConversionFail: 40 # deposit conversion failed; state only
+  - WithdrawalRequestByPlayer: 41 # the player asked to withdraw -> WithdrawalRequested
+  - WithdrawalRequestedByPlayerFail: 42 # the request failed; state only
+  - WithdrawalApproveByPrmFail: 43 # PRM approval failed; money back -> WithdrawalReturned
+  - WithdrawalApproveByPp: 44 # the provider paid out -> WithdrawalPaid
+  - WithdrawalCurrencyFromPpCurrencyConversionFail: 45 # conversion back from the provider's currency failed -> WithdrawalReturned
+  - DepositRequestByPlayerFail: 46 # the deposit request failed; state only
+  - WithdrawalWebhookQueueByPp: 47 # the provider queued the payout; state only
+  - TransferMoneyP2P: 48 # one player sends money to another -> P2pTransferred
+  - SignInBonus: 49 # a sign-in bonus on promo days -> PromoCredited
+  - SignUpBonus: 50 # a bonus for new players -> PromoCredited
+  - DailyBonus: 51 # the daily play-money bonus -> PromoCredited
+  - ReceiveMoneyP2P: 52 # the receiving side of a transfer -> P2pTransferred (the same entry as 48)
+  - ReceiveSignUpBonusDeprecated: 53 # deprecated; never posted
+  - ExpireDepositLink: 54 # the payment link expired; state only
+  - WithdrawalCancelByPrm: 55 # PRM cancelled a withdrawal -> WithdrawalReturned
+  - CastaCentTicket: 56 # a CastaCent ticket prize -> PromoCredited
+  - ContestPrize: 57 # a contest prize -> PromoCredited
+  - CastaCentAdditionalPrize: 58 # an extra CastaCent prize -> PromoCredited
+  - CastaDollarAdditionalPrize: 59 # an extra CastaDollar prize -> PromoCredited
+  - VolunteerSalary: 60 # pay for volunteer work -> PayrollPaid (the platform spells it VolounteerSalary)
+  - MoralDamageRefund: 61 # compensation for a problem the house caused -> CompensationPaid
+  - BugBountyPrize: 62 # a bug bounty -> PromoCredited
+  - DobPrize: 63 # the birthday prize -> PromoCredited
+  - ManualBalanceEditDeprecated: 64 # deprecated; never posted
+  - InstantFixedDepositBonus: 65 # a fixed bonus paid on deposit -> PromoCredited
+  - FireKeeperBonus: 66 # the FireKeeper bonus -> PromoCredited
+  - KickStarterBonus: 67 # the KickStarter bonus, credited to the table -> PromoCredited
+  - ShowdownBonuses: 68 # a label for the Showdown bonuses, whose money goes as 67; never posted
+  - CastaClanBonus: 69 # the clan bonus -> PromoCredited
+  - VolunteerStartSession: 70 # volunteer pay at session start -> PayrollPaid
+  - VolunteerEndSession: 71 # volunteer pay at session end -> PayrollPaid
+  - EmployeeStartPrize: 72 # employee prize at session start -> PayrollPaid
+  - EmployeeEndPrize: 73 # employee prize at session end -> PayrollPaid
+  - CasinoBet: 74 # a casino stake -> CasinoBetPlaced
+  - CasinoWin: 75 # a casino win -> CasinoWinPaid
+  - CasinoRefund: 76 # the aggregator refunds a stake -> CasinoWinPaid, CasinoRolledBack
+  - CasinoRollback: 77 # the aggregator undoes a round -> CasinoRolledBack
+  - ManagedPlayerTopUp: 78 # money for a house-managed player -> ManagedToppedUp
+  - ManagedPlayerFlushBalance: 79 # a house-managed player's money taken back -> ManagedFlushed
+  - DepositRefundedByPrmPersonMismatch: 80 # PRM refused a held deposit: the payer is someone else -> DepositRefunded
+  - DepositRefundedByPrmNonVerifiedCard: 81 # PRM refused a held deposit: card not verified -> DepositRefunded
+  - DepositRefundedByPrmNonVerifiedAccount: 82 # PRM refused a held deposit: account not verified -> DepositRefunded
+  - PresavedBalance: 83 # a balance saved before the account existed -> BalanceOpened
+  - DepositWebhookAuthPending: 84 # card authorisation pending; state only
+  - DepositWebhookAuthorized: 85 # card authorised; state only
+  - DepositWebhookRefundPending: 86 # refund pending at the provider; state only
+  - DepositWebhookRefunded: 87 # refunded by the provider; state only
+  - DepositWebhookRefundedPartially: 88 # partly refunded; state only
+  - DepositWebhookRefundFailed: 89 # the refund failed; state only
+  - WithdrawalApproveByRiskManager: 90 # risk approved a withdrawal; state only
+  - WithdrawalRejectByRiskManager: 91 # risk rejected a withdrawal -> WithdrawalWithheld
+  - WithdrawalCancelByRiskManager: 92 # risk cancelled a withdrawal -> WithdrawalReturned
+  - CasinoBonusCompleted: 93 # a casino bonus met its wagering -> CasinoBonusSettled
+  - CasinoWageringBet: 94 # a stake that counts toward wagering -> CasinoBetPlaced
+  - PromoCodeBonus: 95 # a promo-code bonus -> PromoCredited
+  - CasinoBonusForfeiture: 96 # a casino bonus cancelled or forfeited -> CasinoBonusSettled, WithdrawalRequested
+  # New, proposed by the ledger (HANDOVER.md, D-R1): money the ledger books where account_service
+  # moves none or writes no audit row. The platform takes the same numbers and names.
+  - CasinoDepositReserved: 97 # a deposit set aside for a casino bonus -> CasinoDepositReserved
+  - CasinoDepositReleased: 98 # that reservation released -> CasinoDepositReleased
+  - CasinoBonusActivated: 99 # a casino bonus activated -> CasinoBonusActivated
+  - TournamentClosed: 100 # a closed tournament's rest to the house -> TournamentClosed
+  - CurrencyConverted: 101 # a currency conversion -> CurrencyConverted
+  - DepositHeld: 102 # a deposit received but held for PRM review -> DepositHeld
+  - DepositReleased: 103 # PRM cleared a held deposit -> DepositReleased
+  - FundsConfiscated: 104 # money taken from a player for good -> FundsConfiscated
+  - DepositChargedBack: 105 # the payer reversed a deposit -> DepositChargedBack
+  - DebtWrittenOff: 106 # the house forgave a player's debt -> DebtWrittenOff

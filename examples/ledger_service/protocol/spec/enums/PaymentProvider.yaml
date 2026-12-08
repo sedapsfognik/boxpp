@@ -1,0 +1,25 @@
+name: PaymentProvider
+type: integer_enum
+description: >
+  The payment providers (account_service's engine::api::PaymentProvider), same names and numbers. The provider's name is the ref of its clearing account in the ledger.
+values:
+  - Skrill: 1
+  - MuchBetter: 2
+  - Neteller: 3
+  - Paysoft: 4
+  - InterKassa: 5
+  - Test: 6
+  - Internal: 7
+  - GumBallPay: 8
+  - P2Pay: 9
+  - Kvitum: 10
+  - MonoFop: 11
+  - InternalCrypto: 12
+  - FourBillPix: 13
+  - UnityFinance: 14
+  - InsideEx: 15
+  - Payplay: 16
+  - FourBillMercadoPago: 17
+  - PayplaceIban: 18
+  - PayplaceCard: 19
+  - PayplaceAppleGooglePay: 20

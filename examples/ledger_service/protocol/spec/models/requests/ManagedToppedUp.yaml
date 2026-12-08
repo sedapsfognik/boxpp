@@ -1,0 +1,6 @@
+name: ManagedToppedUp
+type: PlayerOperation
+description: >
+  Money the house gives a player it manages (ManagedPlayerTopUp).
+properties:
+  funds: Funds

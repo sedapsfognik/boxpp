@@ -1,0 +1,50 @@
+name: BuyInConfig
+type: object
+description: A buy-in configuration entry from the buy_in_config table
+
+properties:
+  id:
+    type: u32
+    description: Buy-in config ID (auto-generated)
+    minimum: 1
+
+  ancestor_id:
+    type: u32
+    description: Ancestor config ID (self-referencing)
+    minimum: 1
+
+  money_type_id:
+    type: MoneyType
+    description: Money type identifier
+
+  currency_id:
+    type: Currency
+    description: Currency identifier
+
+  buy_in:
+    type: i32
+    description: Buy-in amount
+    minimum: 0
+
+  rake:
+    type: optional<f64>
+    description: Rake value
+    minimum: 0
+
+  re_entry:
+    type: optional<i8>
+    description: Re-entry flag (0 or 1)
+    minimum: 0
+
+  chips_amount:
+    type: optional<i32>
+    description: Chips amount
+    minimum: 0
+
+  created_at:
+    type: timestamp
+    description: Creation timestamp
+
+  archived_at:
+    type: optional<timestamp>
+    description: Archive timestamp (null if active)

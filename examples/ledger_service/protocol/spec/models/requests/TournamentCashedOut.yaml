@@ -1,0 +1,6 @@
+name: TournamentCashedOut
+type: TournamentSeat
+description: >
+  Every chip the player holds at the session goes back to the issuer and the account closes (TournamentCashout).
+properties:
+  money_config: MoneyConfig

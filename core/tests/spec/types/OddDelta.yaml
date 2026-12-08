@@ -1,0 +1,4 @@
+name: OddDelta
+type: Delta
+description: A Delta that also is never 2 or -2 (except accumulates)
+except: [-2, 2]

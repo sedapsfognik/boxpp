@@ -1,0 +1,8 @@
+name: PayrollPaid
+type: PlayerOperationWithReason
+description: >
+  Volunteer and employee pay, credited to the game balance; a negative amount takes it back (the signed session-end edits).
+properties:
+  funds: FundsChange
+  # reason: VolounteerSalary, VolunteerStartSession, VolunteerEndSession, EmployeeStartPrize or
+  # EmployeeEndPrize

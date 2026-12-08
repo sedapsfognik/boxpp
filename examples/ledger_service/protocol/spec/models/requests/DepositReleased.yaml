@@ -1,0 +1,5 @@
+name: DepositReleased
+type: PaymentHold
+description: >
+  PRM cleared a held deposit: the whole hold repays the player's debt first, the rest becomes
+  available.

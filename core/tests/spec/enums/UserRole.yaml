@@ -1,0 +1,8 @@
+name: UserRole
+type: string_enum
+description: User role as string enum
+values:
+  - Admin
+  - Moderator
+  - User
+  - Guest

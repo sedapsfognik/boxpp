@@ -1,0 +1,7 @@
+name: PokerWaitlistReserved
+type: PlayerOperation
+description: >
+  A buy-in reserved while the player waits for a seat (buy-in plus rake).
+properties:
+  entry: RefId # The waitlist entry
+  funds: Funds

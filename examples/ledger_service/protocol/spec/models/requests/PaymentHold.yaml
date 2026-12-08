@@ -1,0 +1,11 @@
+name: PaymentHold
+type: object
+description: >
+  A held deposit, named by its transaction. The whole hold moves, so only its money type and
+  currency are given.
+properties:
+  player: PlayerId
+  money_config: MoneyConfig
+  provider: PaymentProvider
+  transaction: uuid # The held deposit's transaction uuid
+  provider_tx: optional<RefId> # The provider's own transaction id, when known

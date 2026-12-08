@@ -1,0 +1,5 @@
+name: NotExternal
+type: object
+fields:
+  - name: id
+    type: i64

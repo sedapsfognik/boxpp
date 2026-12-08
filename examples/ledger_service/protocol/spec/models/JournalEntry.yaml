@@ -1,0 +1,18 @@
+name: JournalEntry
+type: object
+description: >
+  One business event, as the ledger stored it: what template posted it, why,
+  and every transfer and posting. Entries never change; a mistake is corrected
+  by a reversal (a new entry), never by editing this one.
+properties:
+  id: EntryId
+  journal_template: JournalTemplate # The posting rule that produced the entry
+  template_version: u32
+  reason: UpdateBalanceReason
+  service: string # The service that posted it
+  idempotency_key: optional<IdempotencyKey>
+  reverses: optional<EntryId> # The entry this one reverses
+  actor: optional<Actor>
+  comment: optional<Comment>
+  transfers: array<TransferLine>
+  postings: array<PostingLine>

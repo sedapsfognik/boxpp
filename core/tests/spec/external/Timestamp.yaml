@@ -1,0 +1,12 @@
+name: timestamp
+type: external
+description: >
+  Point in time. Transported as a 64-bit signed integer (milliseconds since Unix epoch)
+  over the wire (JSON, Protobuf, etc.) but represented as
+  std::chrono::system_clock::time_point in C++ code.
+transport_type: i64
+cpp:
+  gen_type: std::chrono::system_clock::time_point
+  wrap: "std::chrono::system_clock::time_point(std::chrono::milliseconds({value}))"
+  unwrap: "std::chrono::duration_cast<std::chrono::milliseconds>({value}.time_since_epoch()).count()"
+  include: "<chrono>"

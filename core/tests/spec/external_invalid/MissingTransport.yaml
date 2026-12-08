@@ -1,0 +1,7 @@
+name: missing_transport
+type: external
+cpp:
+  gen_type: SomeType
+  wrap: "SomeType({value})"
+  unwrap: "{value}.get()"
+  include: "<some_header>"

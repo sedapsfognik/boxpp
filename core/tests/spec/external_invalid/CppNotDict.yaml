@@ -1,0 +1,4 @@
+name: cpp_not_dict
+type: external
+transport_type: i64
+cpp: "not_a_mapping"

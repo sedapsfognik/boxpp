@@ -1,0 +1,61 @@
+{
+  "base": {
+    "service_name": "ledger_service",
+    "crash_dumps_folder": "./build/crashes",
+    "logs_folder": "./build/logs"
+  },
+  "http": [
+    {
+      "name": "public",
+      "service_port": 9180,
+      "threads_count": 4,
+      "jwt_hs512key": "your-secret-key-here-change-in-production",
+      "jwt_ttl": 3600,
+      "log_request": true,
+      "log_200": true,
+      "log_400": true,
+      "log_401": true,
+      "log_404": true,
+      "log_500": true,
+      "api_key": "public-api-key-change-in-production"
+    },
+    {
+      "name": "admin",
+      "service_port": 9181,
+      "threads_count": 4,
+      "jwt_hs512key": "your-secret-key-here-change-in-production",
+      "jwt_ttl": 3600,
+      "log_request": true,
+      "log_200": true,
+      "log_400": true,
+      "log_401": true,
+      "log_404": true,
+      "log_500": true,
+      "api_key": "secret-api-key-change-in-production"
+    }
+  ],
+  "postgres": [
+    {
+      "name": "ledger",
+      "host": "127.0.0.1",
+      "user": "ledger",
+      "password": "12345",
+      "database": "ledger_db",
+      "port": 5432,
+      "debug_on": false,
+      "pool_size": 16
+    }
+  ],
+  "rabbitmq": [
+    {
+      "name": "payments",
+      "host": "127.0.0.1",
+      "port": 5672,
+      "vhost": "/",
+      "username": "guest",
+      "password": "guest",
+      "tls": false,
+      "heartbeat": 60
+    }
+  ]
+}

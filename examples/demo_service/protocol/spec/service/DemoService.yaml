@@ -1,0 +1,285 @@
+boxpp: "1.0"
+name: DemoService
+type: service
+info:
+  version: 1.0.0
+  title: Base Service Demo API
+  description: >
+    Reference service shipped with boxpp. Demonstrates one endpoint per
+    transport — HTTP (public + authorized), WebSocket, RabbitMQ, chron
+    (scheduled jobs) and the Telegram bot (commands + typed messages) — and
+    SQL storage: notes in PostgreSQL, an audit trail in MySQL.
+    Copy any endpoint declaration + its handler .cpp as a starting point for
+    your own service.
+
+# Every resource the service uses, by name. Each needs an entry with that name
+# in the settings file (a list per kind); the service refuses to start on a
+# missing or undeclared one. The generated DemoService has a typed accessor per
+# name: publicHttp(), notesPostgres(), auditMysql(), cacheRedis(), busRmq(),
+# publicWs(), adminWs(), mainTgBot().
+resources:
+  http: [public, admin]   # public: health; admin: everything behind the API key
+  postgres: [notes]       # the notes
+  mysql: [audit]          # one audit row per stored note
+  redis: [cache]          # the heartbeat counter
+  rabbitmq: [bus]
+  websocket: [public, admin]  # public: echo, notes by id; admin: store notes, latest notes
+  tgbot: [main, support]   # main: /start, /say, /note + plain text; support: /start, /notes
+
+http/public/get/health:
+  summary: "Health check"
+  description: "Returns the service running status. No authorization."
+  operationId: handleHttpDemoHealth
+  responses:
+    "200":
+      application/json: HealthResponse
+
+http/admin/post/echo:
+  summary: "Echo a text back (API-key protected)"
+  description: >
+    Demonstrates an authorized HTTP endpoint with a JSON body and a required
+    header. Validates the EchoRequest body against the model spec and returns
+    the same text in an EchoResponse. Requires the X-API-Key header.
+  operationId: handleHttpDemoEcho
+  parameters:
+    - application/json: EchoRequest
+    - header: X-Request-Id
+  responses:
+    "200":
+      application/json: EchoResponse
+    "400":
+      description: "Bad request — missing or invalid 'text' field"
+  authorization:
+    type: api_key
+
+http/admin/post/notes:
+  summary: "Store a note (API-key protected)"
+  description: >
+    Demonstrates SQL storage on two databases. Validates the CreateNoteRequest
+    body, INSERTs it into the notes table of the `notes` PostgreSQL database,
+    records the creation in the `audit` MySQL database and returns the stored
+    Note (with its generated id) read back from PostgreSQL.
+  operationId: handleHttpDemoCreateNote
+  parameters:
+    - application/json: CreateNoteRequest
+  responses:
+    "200":
+      application/json: Note
+    "400":
+      description: "Bad request — invalid note"
+    "500":
+      description: "Database error"
+  authorization:
+    type: api_key
+
+http/admin/get/notes:
+  summary: "List stored notes (API-key protected)"
+  description: >
+    Demonstrates reading a whole SQL result set into a list model: SELECTs
+    every row of the notes table, oldest first, as a NoteList.
+  operationId: handleHttpDemoListNotes
+  responses:
+    "200":
+      application/json: NoteList
+    "500":
+      description: "Database error"
+  authorization:
+    type: api_key
+
+http/admin/get/notes/{public_id}:
+  summary: "Get one note by its public id (API-key protected)"
+  description: >
+    Demonstrates derived types in a path and a header: public_id (a uuid) is
+    validated from the URL path, X-Request-Id (a uuid) from the headers, and
+    the handler receives them as boxpp::Uuid values. 404 when no note has that
+    public id.
+  operationId: handleHttpDemoGetNote
+  parameters:
+    - header: X-Request-Id
+    - query: NoteRef
+  responses:
+    "200":
+      application/json: Note
+    "400":
+      description: "public_id or X-Request-Id is not a UUID"
+    "404":
+      description: "No note with that public id"
+  authorization:
+    type: api_key
+
+# WebSocket: ws/<server>/<Model>. <server> is a resources.websocket name, and
+# clients connect to ws://host:port/<server>; every message is an envelope
+# {"type_id": <n>, "id": <optional integer, echoed back>, "data": {…}}. <Model> is a
+# message of the family the server takes (models/requests: PublicMessage for
+# `public`, AdminMessage for `admin`); its type_id is the `const:` it gives the
+# family's `type_id` field. The reply carries the same type_id and id, with
+# "data" (the response model) or "error" ({code, message}).
+
+ws/public/Echo:
+  summary: "Echo a text back"
+  description: Replies with the same text as an EchoResponse.
+  operationId: handleWsPublicEcho
+  parameters:
+    - application/json: Echo
+  response:
+    application/json: EchoResponse
+
+ws/public/GetNote:
+  summary: "Get a note by its public id"
+  description: >
+    Reads the note from the `notes` database; an unknown public id is
+    answered with error 404.
+  operationId: handleWsPublicGetNote
+  parameters:
+    - application/json: GetNote
+  response:
+    application/json: Note
+
+ws/admin/NotesPage:
+  summary: "The latest notes"
+  description: Replies with the newest `limit` notes, newest first.
+  operationId: handleWsAdminNotesPage
+  parameters:
+    - application/json: NotesPage
+  response:
+    application/json: NoteList
+
+ws/admin/CreateNote:
+  summary: "Store a note"
+  description: >
+    The WebSocket twin of POST /notes (admin HTTP server): stores the note (PostgreSQL
+    `notes`, audit row in MySQL `audit`) and replies with the stored Note.
+  operationId: handleWsAdminCreateNote
+  parameters:
+    - application/json: CreateNote
+  response:
+    application/json: Note
+
+# RabbitMQ: rmq/<connection>/<queue> declares a queue on a resources.rabbitmq
+# connection and binds it (`bindings:`, wildcards allowed);
+# rmq/<connection>/<queue>/<Model> is a message it takes. The body is the
+# model's JSON. A queue with several messages takes one family (models/rmq):
+# the consumer reads the family's field from the body — demo_commands'
+# type_id, demo_events' event — to pick the handler. Where a message travels
+# is said here, never in the model. The two queues chain: the commands'
+# responses are the events.
+
+rmq/bus/demo_commands:
+  summary: "Commands to the demo"
+  bindings:
+    - exchange: demo.events
+      routingKey: demo.commands.#
+
+rmq/bus/demo_commands/EchoCommand:
+  summary: "Echo a text back over RabbitMQ"
+  description: >
+    {"type_id": 1, "text": "…"} → publishes an Echoed event to demo.events /
+    demo.events.echoed.
+  operationId: handleRmqEcho
+  parameters:
+    - application/json: EchoCommand
+  response:
+    exchange: demo.events
+    routingKey: demo.events.echoed
+    application/json: Echoed
+
+rmq/bus/demo_commands/StoreNote:
+  summary: "Store a note over RabbitMQ"
+  description: >
+    {"type_id": 2, "note": {…}} → stores the note (PostgreSQL `notes`, audit
+    row in MySQL `audit`) and publishes a NoteStored event to demo.events /
+    demo.events.note_stored.
+  operationId: handleRmqStoreNote
+  parameters:
+    - application/json: StoreNote
+  response:
+    exchange: demo.events
+    routingKey: demo.events.note_stored
+    application/json: NoteStored
+
+rmq/bus/demo_events:
+  summary: "The demo's own events, consumed back"
+  bindings:
+    - exchange: demo.events
+      routingKey: demo.events.#
+
+rmq/bus/demo_events/Echoed:
+  summary: "Log an echo"
+  operationId: handleRmqEchoed
+  parameters:
+    - application/json: Echoed
+
+rmq/bus/demo_events/NoteStored:
+  summary: "Count a stored note"
+  description: Increments `demo:notes_stored` in the `cache` Redis.
+  operationId: handleRmqNoteStored
+  parameters:
+    - application/json: NoteStored
+
+chron/demo_heartbeat:
+  summary: "Periodic heartbeat job"
+  description: >
+    Demonstrates a scheduled job. Runs every minute (and once at startup) on
+    the scheduler thread; a single job never overlaps itself. Start, end, and
+    execution time are logged automatically by the scheduler wrapper.
+  operationId: handleDemoHeartbeat
+  schedule:
+    # Interval form: <N>ms | <N>s | <N>m | <N>h | <N>d
+    every: 1m
+    # Cron form (mutually exclusive with `every`), 5 fields, UTC:
+    #   cron: "*/5 * * * *"
+    runOnStart: true
+
+# Telegram: tgbot/<bot>/<Model>. <bot> is a resources.tgbot name; <Model> is a
+# command of the family the bot takes (models/telegram: MainCommand for `main`,
+# SupportCommand for `support`), the `const:` of its `command` field being what
+# follows the /. "/say hello there" runs the Say handler with the arguments
+# parsed (space-separated; the last string field takes the rest of the line)
+# and validated. On start each bot publishes its commands, with the models'
+# descriptions, as its menu. tgbot/<bot>/text takes plain text (not a command).
+
+tgbot/main/Start:
+  summary: "/start — greet"
+  description: Greets the user and lists the bot's commands.
+  operationId: handleTgMainStart
+  parameters:
+    - application/sss: Start
+
+tgbot/main/Say:
+  summary: "/say <text…> — say it back"
+  description: Replies with the text, spaces and all.
+  operationId: handleTgMainSay
+  parameters:
+    - application/sss: Say
+
+tgbot/main/ShowNote:
+  summary: "/note <public_id> — show a note"
+  description: >
+    Reads the note from the `notes` database; an unknown public id is answered
+    as such, one that is not a UUID with the usage.
+  operationId: handleTgMainShowNote
+  parameters:
+    - application/sss: ShowNote
+
+tgbot/main/text:
+  summary: "Plain text — echo it"
+  description: >
+    Any text that is not a command, parsed and validated as an EchoText (its one
+    field takes the whole text) and echoed back.
+  operationId: handleTgMainText
+  parameters:
+    - application/sss: EchoText
+
+tgbot/support/Welcome:
+  summary: "/start — greet"
+  description: Greets the user and lists the support bot's commands.
+  operationId: handleTgSupportWelcome
+  parameters:
+    - application/sss: Welcome
+
+tgbot/support/LatestNotes:
+  summary: "/notes <limit> — the latest notes"
+  description: Lists the newest `limit` notes; the bot has no plain-text handler.
+  operationId: handleTgSupportLatestNotes
+  parameters:
+    - application/sss: LatestNotes
