@@ -72,6 +72,9 @@ target_link_libraries(demo_service_endpoints PUBLIC
     boxpp::service
 )
 
+# The runtime's headers, parsed once instead of once per handler
+boxpp_precompile_service_headers(demo_service_endpoints)
+
 # sqlpp11 tables of the service's own databases, generated from the schema
 # snapshots of its migrations (db/<resource>/schema.sql): #include "db/notes.h"
 boxpp_generate_sql_tables(

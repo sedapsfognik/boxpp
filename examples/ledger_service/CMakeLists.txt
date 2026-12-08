@@ -48,6 +48,8 @@ target_link_libraries(ledger_service_endpoints PUBLIC
     boxpp::service
     ledger_postgres
 )
+# The runtime's headers, parsed once instead of once per handler
+boxpp_precompile_service_headers(ledger_service_endpoints)
 
 add_executable(ledger_service main.cpp)
 target_link_libraries(ledger_service PRIVATE

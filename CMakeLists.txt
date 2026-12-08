@@ -7,6 +7,8 @@
 #   tools/                     code generators (Python)
 #   cmake/BoxppCodegen.cmake   boxpp_generate_protocol(): codegen wiring for a
 #                              project's protocol (YAML specs)
+#   cmake/BoxppService.cmake   boxpp_precompile_service_headers(): the runtime
+#                              headers precompiled for a service's endpoints
 #   examples/demo_service/     reference service, one endpoint per transport
 #
 # Use from a service:
@@ -38,6 +40,7 @@ option(BOXPP_BUILD_EXAMPLES "Build examples/demo_service" ${_boxpp_top_level})
 set(BOXPP_TOOLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools")
 set(BOXPP_CMAKE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(${BOXPP_CMAKE_DIR}/BoxppCodegen.cmake)
+include(${BOXPP_CMAKE_DIR}/BoxppService.cmake)
 
 add_subdirectory(core)
 

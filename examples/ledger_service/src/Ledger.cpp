@@ -1,6 +1,7 @@
 #include "src/Ledger.hpp"
 
 #include "ledger/reconcile/reconciler.h"
+#include "ledger/storage/postgres_storage.h"
 #include "ledger/templates/chart.h"
 
 #include <algorithm>

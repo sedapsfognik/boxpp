@@ -28,7 +28,6 @@
 #include "generated/cpp/types/IdempotencyKey.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "ledger/engine/ledger.h"
-#include "ledger/storage/postgres_storage.h"
 #include "ledger/templates/casino.h"
 #include "ledger/templates/common.h"
 
