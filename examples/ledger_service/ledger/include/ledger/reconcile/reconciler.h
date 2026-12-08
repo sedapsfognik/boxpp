@@ -24,11 +24,11 @@ struct Violation
 
 struct ReconcileReport
 {
-  std::vector<Violation> violations;
-  std::uint64_t accountsChecked = 0;
-  std::uint64_t postingsChecked = 0;
-  std::uint64_t entriesChecked  = 0;
-  std::optional<std::string> error; // the storage failed: the run stopped there
+  std::vector<Violation> violations = {};
+  std::uint64_t accountsChecked     = 0;
+  std::uint64_t postingsChecked     = 0;
+  std::uint64_t entriesChecked      = 0;
+  std::optional<std::string> error  = std::nullopt; // the storage failed: the run stopped there
   // No violations, and the run went through.
   bool clean() const;
 };

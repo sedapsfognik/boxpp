@@ -164,10 +164,10 @@ Result each(const std::vector<std::shared_ptr<Model>>& items, Post&& post)
 // link). `missing` is the first id no entry has; `unavailable` says why the ledger couldn't be read.
 struct CasinoLegs
 {
-  std::vector<ledger::templates::casino::RolledBack> legs;
-  std::vector<ledger::JournalEntryId> entries; // the callbacks' entries: a rollback acts on each once
-  std::string missing;
-  std::optional<std::string> unavailable;
+  std::vector<ledger::templates::casino::RolledBack> legs = {};
+  std::vector<ledger::JournalEntryId> entries             = {}; // the callbacks' entries: a rollback acts on each once
+  std::string missing                                     = {};
+  std::optional<std::string> unavailable                  = std::nullopt;
 };
 
 CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds);

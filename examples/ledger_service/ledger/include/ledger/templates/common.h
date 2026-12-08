@@ -14,9 +14,9 @@ struct Meta
 {
   std::string service;
   UpdateBalanceReason reason{}; // the platform's reason
-  std::optional<std::string> actor;
-  std::optional<std::string> comment;
-  std::optional<std::string> metadataJson;
+  std::optional<std::string> actor        = std::nullopt;
+  std::optional<std::string> comment      = std::nullopt;
+  std::optional<std::string> metadataJson = std::nullopt;
 };
 
 // A template's entry in one expression: `body` (key, links, transfers, reads, planner, ...) with the

@@ -35,6 +35,17 @@ if(NOT DEFINED CMAKE_CXX_STANDARD)
 endif()
 
 option(BOXPP_BUILD_SERVICE "Build the boxpp service runtime (boxpp::service)" ON)
+option(BOXPP_WARNINGS_AS_ERRORS "Build boxpp's code with -Wall -Wextra -Werror" ON)
+
+# Every warning is an error in boxpp's own code, generated code included. Third-party headers come
+# in as system includes and stay quiet. -Wno-psabi: GCC's note that an ABI detail of passing a
+# struct with a double changed in GCC 10 on some targets (aarch64) is about the compiler, not the code.
+if(BOXPP_WARNINGS_AS_ERRORS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    add_compile_options(-Wall -Wextra -Werror)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_options(-Wno-psabi)
+    endif()
+endif()
 option(BOXPP_BUILD_EXAMPLES "Build examples/demo_service" ${_boxpp_top_level})
 
 set(BOXPP_TOOLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools")

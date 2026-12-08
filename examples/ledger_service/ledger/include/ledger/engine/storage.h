@@ -21,12 +21,12 @@ struct NewJournalEntry
   TemplateRef templ;
   UpdateBalanceReason reason{};
   std::string service;
-  std::optional<std::string> idempotencyKey;
+  std::optional<std::string> idempotencyKey = std::nullopt;
   std::string requestHash;
-  std::optional<std::string> metadataJson;
-  std::optional<JournalEntryId> reverses;
-  std::optional<std::string> actor;
-  std::optional<std::string> comment;
+  std::optional<std::string> metadataJson = std::nullopt;
+  std::optional<JournalEntryId> reverses  = std::nullopt;
+  std::optional<std::string> actor        = std::nullopt;
+  std::optional<std::string> comment      = std::nullopt;
 };
 
 struct ExistingEntry

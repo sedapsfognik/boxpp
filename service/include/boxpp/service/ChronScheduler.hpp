@@ -44,8 +44,8 @@ struct ChronSchedule
 
   Kind kind                          = Kind::Interval;
   std::chrono::milliseconds interval = std::chrono::milliseconds{0}; // Kind::Interval
-  std::string cron;                                                  // Kind::Cron (5 fields, UTC)
-  bool runOnStart = false;                                           // fire once right after start()
+  std::string cron                   = {};                           // Kind::Cron (5 fields, UTC)
+  bool runOnStart                    = false;                        // fire once right after start()
 };
 
 /**

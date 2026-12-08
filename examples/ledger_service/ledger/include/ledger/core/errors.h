@@ -26,7 +26,7 @@ template<class T>
 struct StorageResult
 {
   T value{};
-  std::optional<StorageFailure> failure;
+  std::optional<StorageFailure> failure = std::nullopt;
 
   bool ok() const noexcept
   {
@@ -77,7 +77,7 @@ using ReadResult = StorageResult<T>;
 template<class T>
 struct Result
 {
-  std::optional<T> value;
+  std::optional<T> value = std::nullopt;
   std::string error;
 
   bool ok() const noexcept

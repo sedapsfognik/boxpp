@@ -42,7 +42,7 @@ std::optional<std::string> PistacheHeaderReader::hasField(const std::string_view
   return "Header not found";
 }
 
-std::optional<std::string> PistacheHeaderReader::isNullField(const std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheHeaderReader::isNullField(const std::string_view /*fieldName*/) const noexcept
 {
   return "Pistache headers cannot be null";
 }
@@ -335,27 +335,27 @@ std::optional<std::string> PistacheHeaderReader::getF64Field(const std::string_v
   return std::nullopt;
 }
 
-std::optional<std::string> PistacheHeaderReader::isArrayField(const std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheHeaderReader::isArrayField(const std::string_view /*fieldName*/) const noexcept
 {
   return "Headers do not support arrays";
 }
 
-std::optional<std::string> PistacheHeaderReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
+std::optional<std::string> PistacheHeaderReader::getArrayFieldSize(const std::string_view /*fieldName*/, std::uint64_t& /*size*/) const noexcept
 {
   return "Headers do not support arrays";
 }
 
-std::unique_ptr<IDataReader> PistacheHeaderReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
+std::unique_ptr<IDataReader> PistacheHeaderReader::getArrayFieldElement(const std::string_view /*fieldName*/, const std::uint64_t /*index*/) const noexcept
 {
   return nullptr;
 }
 
-std::optional<std::string> PistacheHeaderReader::isNestedObjectField(const std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheHeaderReader::isNestedObjectField(const std::string_view /*fieldName*/) const noexcept
 {
   return "Headers do not support nested objects";
 }
 
-std::unique_ptr<IDataReader> PistacheHeaderReader::getNestedObjectField(const std::string_view fieldName) const noexcept
+std::unique_ptr<IDataReader> PistacheHeaderReader::getNestedObjectField(const std::string_view /*fieldName*/) const noexcept
 {
   return nullptr;
 }

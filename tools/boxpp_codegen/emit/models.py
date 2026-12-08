@@ -1036,7 +1036,7 @@ def _generate_header(defn: ModelDef) -> str:
     out.append(f"    OutputT output{{}};\n")
     out.append(f"    const auto writer = boxpp::AdapterRegistry::instance().createWriter(mimeType, output);\n")
     out.append(f"    if (!writer)\n")
-    out.append(f"        return {{ \"No writer registered for MIME type: \" + std::string(mimeType) }};\n")
+    out.append(f"        return {{ boxpp::noCodecRegistered(\"writer\", mimeType) }};\n")
     out.append(f"    const auto base = write(model, *writer);\n")
     out.append(f"    if (base.error)\n")
     out.append(f"        return {{ base.error }};\n")
@@ -1550,37 +1550,16 @@ def _generate_private_ctor(defn: ModelDef) -> str:
     lines = []
     lines.append(f"inline {class_name}::{class_name}({params}) noexcept\n")
     
-    # Build member initializer list - primitives first
+    # Member initializers in the members' declaration order (the spec's field order), which is
+    # the order C++ initializes them in; the parameters keep their grouped order.
     initializers = []
     seen_init = set()
     for f in defn.fields:
         if f.field_name in seen_init:
             continue
         seen_init.add(f.field_name)
-        if f.is_array or f.is_custom_type:
-            continue
-        member_name = f"{f.field_name}_"
-        initializers.append(f"{member_name}(std::move({f.field_name}))")
-    # Then nested objects
-    seen_nested_init = set()
-    for f in defn.fields:
-        if f.field_name in seen_nested_init:
-            continue
-        seen_nested_init.add(f.field_name)
-        if f.is_custom_type and not f.is_array:
-            member_name = f"{f.field_name}_"
-            initializers.append(f"{member_name}(std::move({f.field_name}))")
-    # Then arrays
-    seen_arr_init = set()
-    for f in defn.fields:
-        if f.field_name in seen_arr_init:
-            continue
-        seen_arr_init.add(f.field_name)
-        if not f.is_array:
-            continue
-        member_name = f"{f.field_name}_"
-        initializers.append(f"{member_name}(std::move({f.field_name}))")
-    
+        initializers.append(f"{f.field_name}_(std::move({f.field_name}))")
+
     if initializers:
         lines.append("    : " + ", ".join(initializers) + " {\n")
     else:

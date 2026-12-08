@@ -19,10 +19,10 @@ struct Args
   Funds funds;          // credited to the player
   std::string provider; // counterparty ref of provider_clearing
   std::string transactionUuid;
-  std::optional<std::string> stateRowId;
-  std::optional<std::string> providerTxId; // linked as ProviderTx when the caller knows it
-  std::string state = "deposit_approved";
-  std::optional<Funds> houseAbsorbedFee; // fee the house pays the provider (house_psp_fee_expense), in the funds' unit
+  std::optional<std::string> stateRowId   = std::nullopt;
+  std::optional<std::string> providerTxId = std::nullopt; // linked as ProviderTx when the caller knows it
+  std::string state                       = "deposit_approved";
+  std::optional<Funds> houseAbsorbedFee   = std::nullopt; // fee the house pays the provider (house_psp_fee_expense), in the funds' unit
 };
 
 // provider → player_debt (repays debt first) and the rest → player_available.
@@ -41,7 +41,7 @@ struct ChargebackArgs
   Funds funds;
   std::string provider;
   std::string transactionUuid;
-  std::optional<std::string> providerTxId;
+  std::optional<std::string> providerTxId = std::nullopt;
   std::string providerStatus; // part of the idempotency key
 };
 
@@ -60,15 +60,15 @@ struct Args
   Funds funds; // total that leaves player_pending_withdrawal
   std::string provider;
   std::string transactionUuid;
-  std::optional<std::string> stateRowId;
-  std::optional<std::string> providerTxId; // linked as ProviderTx when the caller knows it
-  std::string state;
-  std::optional<Funds> feeToHouse; // paid: part kept by the house
-  std::optional<Funds> tax;        // paid: part withheld for a tax authority
-  std::string taxCountry;          // required with a tax
+  std::optional<std::string> stateRowId   = std::nullopt;
+  std::optional<std::string> providerTxId = std::nullopt; // linked as ProviderTx when the caller knows it
+  std::string state                       = {};           // empty: withdrawal_requested
+  std::optional<Funds> feeToHouse         = std::nullopt; // paid: part kept by the house
+  std::optional<Funds> tax                = std::nullopt; // paid: part withheld for a tax authority
+  std::string taxCountry                  = {};           // required with a tax
   // requested: winnings of an old casino bonus the player gives up to withdraw (the quote they
   // confirmed), forfeited in the same entry (house_bonus_forfeit).
-  std::optional<Funds> bonusForfeiture;
+  std::optional<Funds> bonusForfeiture = std::nullopt;
 };
 
 Result<JournalEntrySpec> requested(const Meta& meta, const Args& a);

@@ -588,7 +588,7 @@ inline std::optional<std::vector<std::shared_ptr<Model>>> boxpp_parse_body_items
 
 #define BOXPP_VALIDATE_items(Model, req, res)                                                                                                                  \
   static_assert(BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _REQUEST_ARRAY)),                                                           \
-                "`items` is a list body: the spec's body must be `application/json: array<Model>`");                                                           \
+                "`items` is a list body: the spec's body must be `json::array<Model>`");                                                                       \
   const auto itemsParsed_ = boxpp_parse_body_items<Model, Model##Validator>(req, res);                                                                         \
   if (!itemsParsed_)                                                                                                                                           \
   {                                                                                                                                                            \
@@ -705,13 +705,6 @@ inline std::optional<std::vector<std::shared_ptr<Model>>> boxpp_parse_body_items
   using HandlerFn = ServiceType##_HandlerFn;                                                                                                                   \
   using RouteDef  = ServiceType##_RouteDef;                                                                                                                    \
   }
-
-// Define the registry function - to be defined in the main service .cpp file
-// #define BOXPP_DEFINE_ROUTE_REGISTRY(ServiceType, RegistryName) \
-//   std::vector<RouteDef>& RegistryName() { \
-//     static std::vector<RouteDef> routes; \
-//     return routes; \
-//   }
 
 // Old composable POST route macros (kept for backward compatibility if needed)
 // These are not used with the new BOXPP_ROUTES_FOR pattern
@@ -865,7 +858,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
 // the spec). The server, method and path come from the included endpoint
 // header; the macro lists only the validated parameters, each a model and its
 // kind (body | items | headers | query | multipart | pathParams); `items` is a list
-// body (`application/json: array<Model>`), passed as a vector of models:
+// body (`json::array<Model>`), passed as a vector of models:
 //
 //   #include "generated/cpp/service/MyService/endpoints/HttpAdminGetNotesPublicId.hpp"
 //   BOXPP_HTTP(MyService, NoteHeaders, headers, NoteRef, query)

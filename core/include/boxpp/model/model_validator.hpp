@@ -9,6 +9,8 @@
 #include <boxpp/adapters/data_writer.hpp>
 #include <boxpp/adapters/reader_factory.hpp>
 
+#include <string_view>
+
 namespace boxpp
 {
 
@@ -18,14 +20,23 @@ namespace boxpp
 template<typename ModelT>
 struct CreateResult
 {
-  std::shared_ptr<ModelT> model;
-  std::optional<std::string> error;
+  std::shared_ptr<ModelT> model    = nullptr;
+  std::optional<std::string> error = std::nullopt;
 
   bool ok() const noexcept
   {
     return !error.has_value();
   }
 };
+
+/// "No <what> registered for MIME type: <mime>". Built with append, not `"…" + std::string(…)`:
+/// GCC 13 reports a false -Warray-bounds on that operator+ once it is inlined at -O2.
+inline std::string noCodecRegistered(std::string_view what, std::string_view mimeType)
+{
+  std::string message = "No ";
+  message.append(what).append(" registered for MIME type: ").append(mimeType);
+  return message;
+}
 
 /// Result of a write() operation.
 /// - error: validation or write error message
@@ -34,9 +45,9 @@ struct CreateResult
 template<typename DataT = void>
 struct WriteResult
 {
-  std::optional<std::string> error;
-  std::optional<int64_t> id;
-  std::optional<DataT> data;
+  std::optional<std::string> error = std::nullopt;
+  std::optional<int64_t> id        = std::nullopt;
+  std::optional<DataT> data        = std::nullopt;
 
   bool ok() const noexcept
   {
@@ -47,8 +58,8 @@ struct WriteResult
 template<>
 struct WriteResult<void>
 {
-  std::optional<std::string> error;
-  std::optional<int64_t> id;
+  std::optional<std::string> error = std::nullopt;
+  std::optional<int64_t> id        = std::nullopt;
 
   bool ok() const noexcept
   {
@@ -110,7 +121,7 @@ public:
     const auto reader = DataReaderFactory::createReader(mimeType, data);
     if (!reader)
     {
-      return {nullptr, "No reader registered for MIME type: " + std::string(mimeType)};
+      return {nullptr, noCodecRegistered("reader", mimeType)};
     }
     return create(*reader);
   }

@@ -108,8 +108,8 @@ struct TransferSpec
 {
   AccountKey from;
   AccountKey to;
-  Amount amount = 0;                   // > 0; postings are derived: from −amount, to +amount
-  std::optional<std::string> groupRef; // template-defined sub-group (poker: pot index)
+  Amount amount                       = 0;            // > 0; postings are derived: from −amount, to +amount
+  std::optional<std::string> groupRef = std::nullopt; // template-defined sub-group (poker: pot index)
 };
 
 // A reference from a journal entry to something outside the ledger.
@@ -150,9 +150,9 @@ public:
 // What a planner adds to the journal entry, decided on locked balances.
 struct Plan
 {
-  std::vector<TransferSpec> transfers; // zero-amount transfers are dropped
-  std::vector<AccountKey> closeAfter;  // closed after posting; must end at balance 0
-  std::optional<std::string> reject;   // set → PreconditionFailed with this message
+  std::vector<TransferSpec> transfers = {};           // zero-amount transfers are dropped
+  std::vector<AccountKey> closeAfter  = {};           // closed after posting; must end at balance 0
+  std::optional<std::string> reject   = std::nullopt; // set → PreconditionFailed with this message
 
   static Plan rejected(std::string why);
 };
@@ -161,24 +161,25 @@ using Planner = std::function<Plan(const BalanceView&)>;
 
 struct JournalEntrySpec
 {
-  TemplateRef templ;
+  // templ, reason and service: a template's spec() fills them; validateSpec refuses an entry without them.
+  TemplateRef templ{};
   UpdateBalanceReason reason{};
-  std::string service; // posting service, checked against the template's allow-list
-  std::optional<std::string> idempotencyKey;
-  std::vector<Link> links;
-  std::optional<std::string> metadataJson;
-  std::optional<std::string> actor;
-  std::optional<std::string> comment;
+  std::string service                       = {}; // posting service, checked against the template's allow-list
+  std::optional<std::string> idempotencyKey = std::nullopt;
+  std::vector<Link> links                   = {};
+  std::optional<std::string> metadataJson   = std::nullopt;
+  std::optional<std::string> actor          = std::nullopt;
+  std::optional<std::string> comment        = std::nullopt;
 
-  std::vector<TransferSpec> transfers; // fixed transfers
-  std::vector<AccountKey> reads;       // extra accounts the planner reads (locked, not moved)
-  Planner planner;                     // optional: more transfers decided under the lock
-  std::string plannerInput;            // the planner's parameters, part of the request hash
-  std::vector<AccountKey> closeAfter;  // accounts to close after posting (must end at 0)
+  std::vector<TransferSpec> transfers = {};      // fixed transfers
+  std::vector<AccountKey> reads       = {};      // extra accounts the planner reads (locked, not moved)
+  Planner planner                     = nullptr; // optional: more transfers decided under the lock
+  std::string plannerInput            = {};      // the planner's parameters, part of the request hash
+  std::vector<AccountKey> closeAfter  = {};      // accounts to close after posting (must end at 0)
   // Entries this one acts on (a rollback's targets). Checked under the locks: refused when one of
   // them was reversed, or another entry of the same template already acted on it; and an entry
   // acted on can no longer be reversed. Each becomes a JournalEntry link.
-  std::vector<JournalEntryId> actsOn;
+  std::vector<JournalEntryId> actsOn = {};
 };
 
 struct PostedTransfer
@@ -186,10 +187,10 @@ struct PostedTransfer
   TransferId id = 0;
   AccountKey from;
   AccountKey to;
-  AccountId fromId = 0;
-  AccountId toId   = 0;
-  Amount amount    = 0;
-  std::optional<std::string> groupRef;
+  AccountId fromId                    = 0;
+  AccountId toId                      = 0;
+  Amount amount                       = 0;
+  std::optional<std::string> groupRef = std::nullopt;
 };
 
 struct PostOutcome
@@ -197,9 +198,9 @@ struct PostOutcome
   PostingResult result   = PostingResult::Invalid;
   JournalEntryId entryId = 0; // set for Posted and AlreadyPosted
   std::string message;
-  std::vector<PostedTransfer> transfers; // Posted only
-  std::map<AccountKey, Amount> balances; // balances after the entry, Posted only
-  std::vector<AccountKey> closed;        // NothingToPost only: empty accounts the call closed
+  std::vector<PostedTransfer> transfers = {}; // Posted only
+  std::map<AccountKey, Amount> balances = {}; // balances after the entry, Posted only
+  std::vector<AccountKey> closed        = {}; // NothingToPost only: empty accounts the call closed
 
   bool ok() const;
 };
@@ -227,11 +228,11 @@ struct PostingRecord
 
 struct TransferRecord
 {
-  TransferId id    = 0;
-  AccountId fromId = 0;
-  AccountId toId   = 0;
-  Amount amount    = 0;
-  std::optional<std::string> groupRef;
+  TransferId id                       = 0;
+  AccountId fromId                    = 0;
+  AccountId toId                      = 0;
+  Amount amount                       = 0;
+  std::optional<std::string> groupRef = std::nullopt;
 };
 
 struct JournalEntryRecord
@@ -240,15 +241,15 @@ struct JournalEntryRecord
   TemplateRef templ;
   UpdateBalanceReason reason{};
   std::string service;
-  std::optional<std::string> idempotencyKey;
+  std::optional<std::string> idempotencyKey = std::nullopt;
   std::string requestHash;
-  std::optional<std::string> metadataJson;
-  std::optional<JournalEntryId> reverses;
-  std::optional<std::string> actor;
-  std::optional<std::string> comment;
-  std::vector<Link> links;
-  std::vector<TransferRecord> transfers;
-  std::vector<PostingRecord> postings;
+  std::optional<std::string> metadataJson = std::nullopt;
+  std::optional<JournalEntryId> reverses  = std::nullopt;
+  std::optional<std::string> actor        = std::nullopt;
+  std::optional<std::string> comment      = std::nullopt;
+  std::vector<Link> links                 = {};
+  std::vector<TransferRecord> transfers   = {};
+  std::vector<PostingRecord> postings     = {};
 };
 
 } // namespace ledger
