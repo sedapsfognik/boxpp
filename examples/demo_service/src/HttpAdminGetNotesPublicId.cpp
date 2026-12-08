@@ -2,8 +2,6 @@
 
 #include "src/storage/NotesStorage.hpp"
 
-using boxpp::HttpResult;
-
 // GET /notes/{public_id} on the `admin` HTTP server: derived types in a path
 // and a header. Declared in the spec as `http/admin/get/notes/{public_id}`: the
 // generated route validates X-Request-Id (models/http_headers/X-Request-Id.yaml,
@@ -17,7 +15,7 @@ BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders, headers, NoteRef, query)
   auto found = demo::storage::findNote(*this, query->public_id());
   if (!found)
   {
-    return HttpResult<Note>(Pistache::Http::Code::Not_Found, "no note with public id " + query->public_id().value());
+    return Result::notFound("no note with public id " + query->public_id().value());
   }
-  return HttpResult<Note>(std::move(*found));
+  return Result::ok(*found);
 }

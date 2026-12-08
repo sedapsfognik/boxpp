@@ -6,6 +6,7 @@
 #include <sstream>
 #include <string>
 
+#include <boxpp/service/HttpResponse.hpp>
 #include <openssl/bio.h>
 #include <openssl/buffer.h>
 #include <openssl/evp.h>
@@ -116,19 +117,19 @@ inline std::optional<std::int64_t> extract_jwt_exp(const std::string& payload_js
     const auto authHeader = req.headers().tryGet<Pistache::Http::Header::Authorization>();                                                                     \
     if (!authHeader)                                                                                                                                           \
     {                                                                                                                                                          \
-      res.send(Pistache::Http::Code::Unauthorized, "Authorization header required");                                                                           \
+      boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Authorization header required");                                                          \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     const std::string authValue = authHeader->value();                                                                                                         \
     if (authValue.substr(0, 7) != "Bearer ")                                                                                                                   \
     {                                                                                                                                                          \
-      res.send(Pistache::Http::Code::Unauthorized, "Invalid authorization header format. Expected: Bearer <token>");                                           \
+      boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid authorization header format. Expected: Bearer <token>");                          \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     const std::string token = authValue.substr(7);                                                                                                             \
     if (token.empty())                                                                                                                                         \
     {                                                                                                                                                          \
-      res.send(Pistache::Http::Code::Unauthorized, "Empty JWT token");                                                                                         \
+      boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Empty JWT token");                                                                        \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     /* Parse JWT structure: header.payload.signature */                                                                                                        \
@@ -136,7 +137,7 @@ inline std::optional<std::int64_t> extract_jwt_exp(const std::string& payload_js
     const std::uint64_t second_dot = token.find('.', first_dot + 1);                                                                                           \
     if (first_dot == std::string::npos || second_dot == std::string::npos)                                                                                     \
     {                                                                                                                                                          \
-      res.send(Pistache::Http::Code::Unauthorized, "Invalid JWT format");                                                                                      \
+      boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid JWT format");                                                                     \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     const std::string header_payload = token.substr(0, second_dot);                                                                                            \
@@ -145,7 +146,7 @@ inline std::optional<std::int64_t> extract_jwt_exp(const std::string& payload_js
     /* Verify signature using HMAC-SHA512 */                                                                                                                   \
     if (!verify_jwt_signature(header_payload, signature_b64, authSettings->jwt_hs512key()))                                                                    \
     {                                                                                                                                                          \
-      res.send(Pistache::Http::Code::Unauthorized, "Invalid JWT signature");                                                                                   \
+      boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid JWT signature");                                                                  \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     /* Decode payload and check expiration */                                                                                                                  \
@@ -156,7 +157,7 @@ inline std::optional<std::int64_t> extract_jwt_exp(const std::string& payload_js
       const std::int64_t now = static_cast<std::int64_t>(std::time(nullptr));                                                                                  \
       if (now >= *exp)                                                                                                                                         \
       {                                                                                                                                                        \
-        res.send(Pistache::Http::Code::Unauthorized, "JWT token expired");                                                                                     \
+        boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "JWT token expired");                                                                    \
         return;                                                                                                                                                \
       }                                                                                                                                                        \
     }                                                                                                                                                          \

@@ -68,7 +68,7 @@ threads in its destructor, so a half-done `start()` needs no cleanup.
 
 | Transport | Handler macro (in `src/<Endpoint>.cpp`) | Returns |
 | --- | --- | --- |
-| HTTP | `BOXPP_HTTP(Service[, Model, kind]…)`, kinds `body`, `items` (a `json::array<Model>` body), `headers`, `query` (query string + path parameters), `multipart` | `boxpp::HttpResult<T>` |
+| HTTP | `BOXPP_HTTP(Service[, Model, kind]…)`, kinds `body`, `items` (a `json::array<Model>` body), `headers`, `query` (query string + path parameters), `multipart` | the endpoint's generated `Result` (`Result::ok(…)`, `Result::notFound("…")`, one constructor per declared status) |
 | WebSocket | `BOXPP_WS(Service, Model, body)` | `boxpp::WsResult<T>` (`makeError(msg, code)`) |
 | RabbitMQ | `BOXPP_RMQ(Service, Model, body)` | `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:`. `makeError` nacks without requeue; `makeRetry` (a transient failure, idempotent handlers only) nacks and requeues |
 | Telegram | `BOXPP_TG_MESSAGE(Service, Model, msg)`, or `BOXPP_TG_MESSAGE(Service)` | nothing; reply with `bot().sendMessage(msg.chatId, …)` |
@@ -87,17 +87,21 @@ header. Never repeat them in the `.cpp`. Everything else in the `*Routes.hpp`
 headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
 `BOXPP_BIND_REGISTERED_*`…) is internal; endpoint files never call it.
 
-## HTTP invariants (`HttpRoutes.hpp`, `HttpResult.hpp`)
+## HTTP invariants (`HttpRoutes.hpp`, `HttpResponse.hpp`)
 
 - Each request runs **auth → validate → time → handle → send**. Keep that order:
   reordering it can bypass auth or drop the timing.
-- Validation failures answer 400 and auth failures 401, each with a descriptive
-  body. A handler's error result keeps its own code.
+- Validation failures answer 400, auth failures 401, a throw 500 and no route 404:
+  boxpp's own statuses, each a JSON `Error` (`boxpp::httpErrorJson`, `{"error", "code"}`).
+  Nothing in the runtime answers plain text.
 - Every JSON response gets `debug_data` (`handler_fn_ms`, `thread_id`). Consumers
   may rely on it.
-- `HttpResult` has no default constructor and can't be copied or moved. A handler
-  builds one and returns it. The route helpers are reached by `reinterpret_cast`
-  from the service, so they must stay empty: never add data members.
+- A handler returns its endpoint's generated `Result` (a `boxpp::HttpResponse`),
+  made only through one static constructor per status the spec declares; its
+  constructor is private, so a handler can't answer an undeclared status or body.
+  Never add a public way to build an `HttpResponse` from a code. The route helpers
+  are reached by `reinterpret_cast` from the service, so they must stay empty:
+  never add data members.
 - Requests are capped at 1 MiB (`maxRequestSize`). Changing that is a runtime
   decision, not a per-service tweak.
 - JWT (`JwtAuthorization.hpp`) checks only the HMAC-SHA512 signature and `exp`.

@@ -370,13 +370,17 @@ def _gen_ts_method(op: Dict, service_name: str) -> str:
     else:
         lines.append(f"    const resp = await this.transport.{method}(url, headers);")
 
-    # Response handling
+    # Response handling: the spec's success status; any other status it knows (declared, or boxpp's
+    # own 400/401/500) is an error with its Error message, one it doesn't know is reported as such.
+    success = op.get("successStatus", 200)
+    known = sorted({r["code"] for r in op.get("responses") or []} | set(op.get("derivedStatuses") or []))
+    declared = "[" + ", ".join(str(c) for c in known if c != success) + "]"
     if response_model:
         list_suffix = "[]" if op.get("responseArray") else ""
-        lines.append(f"    return {service_name}Client.parseJsonResponse<{response_model}{list_suffix}>(resp);")
+        lines.append(f"    return {service_name}Client.parseJsonResponse<{response_model}{list_suffix}>(resp, {success}, {declared});")
     else:
-        lines.append("    if (resp.statusCode !== 200) {")
-        lines.append('      return { error: `HTTP ${resp.statusCode}`, statusCode: resp.statusCode, ok: false };')
+        lines.append(f"    if (resp.statusCode !== {success}) {{")
+        lines.append(f"      return {{ error: {service_name}Client.errorOf(resp, {declared}), statusCode: resp.statusCode, ok: false }};")
         lines.append("    }")
         lines.append("    return { error: null, statusCode: resp.statusCode, ok: true };")
 
@@ -617,9 +621,23 @@ export class {service_name}Client {{
     return entries.length ? "?" + entries.join("&") : "";
   }}
 
-  private static parseJsonResponse<T>(resp: HttpClientResponse): ClientResult<T> {{
-    if (resp.statusCode !== 200) {{
-      return {{ data: null, error: `HTTP ${{resp.statusCode}}`, statusCode: resp.statusCode, ok: false }};
+  // "HTTP <status>: <the Error body's message>"; a status the spec doesn't declare says so.
+  private static errorOf(resp: HttpClientResponse, declared: number[]): string {{
+    const message = `HTTP ${{resp.statusCode}}`;
+    if (!declared.includes(resp.statusCode)) {{
+      return `${{message}}, which the spec doesn't declare`;
+    }}
+    try {{
+      const body = JSON.parse(resp.body);
+      return typeof body?.error === "string" ? `${{message}}: ${{body.error}}` : message;
+    }} catch {{
+      return message;
+    }}
+  }}
+
+  private static parseJsonResponse<T>(resp: HttpClientResponse, success: number, declared: number[]): ClientResult<T> {{
+    if (resp.statusCode !== success) {{
+      return {{ data: null, error: {service_name}Client.errorOf(resp, declared), statusCode: resp.statusCode, ok: false }};
     }}
     try {{
       const data = JSON.parse(resp.body) as T;

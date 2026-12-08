@@ -23,5 +23,5 @@ Receipt post(const WithdrawalReturned& body)
 
 BOXPP_HTTP(LedgerService, WithdrawalReturned, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }

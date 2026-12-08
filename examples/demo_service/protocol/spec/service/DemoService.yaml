@@ -31,8 +31,7 @@ http/public/get/health:
   description: "Returns the service running status. No authorization."
   operationId: handleHttpDemoHealth
   responses:
-    "200":
-      application/json: HealthResponse
+    200: json::HealthResponse
 
 http/admin/post/echo:
   summary: "Echo a text back (API-key protected)"
@@ -44,10 +43,7 @@ http/admin/post/echo:
   headers: [X-Request-Id]
   body: json::EchoRequest
   responses:
-    "200":
-      application/json: EchoResponse
-    "400":
-      description: "Bad request — missing or invalid 'text' field"
+    200: json::EchoResponse
   authorization: api_key
 
 http/admin/post/notes:
@@ -60,12 +56,7 @@ http/admin/post/notes:
   operationId: handleHttpDemoCreateNote
   body: json::CreateNoteRequest
   responses:
-    "200":
-      application/json: Note
-    "400":
-      description: "Bad request — invalid note"
-    "500":
-      description: "Database error"
+    200: json::Note
   authorization: api_key
 
 http/admin/get/notes:
@@ -75,10 +66,7 @@ http/admin/get/notes:
     every row of the notes table, oldest first, as a NoteList.
   operationId: handleHttpDemoListNotes
   responses:
-    "200":
-      application/json: NoteList
-    "500":
-      description: "Database error"
+    200: json::NoteList
   authorization: api_key
 
 http/admin/get/notes/{public_id}:
@@ -92,12 +80,8 @@ http/admin/get/notes/{public_id}:
   headers: [X-Request-Id]
   query: NoteRef
   responses:
-    "200":
-      application/json: Note
-    "400":
-      description: "public_id or X-Request-Id is not a UUID"
-    "404":
-      description: "No note with that public id"
+    200: json::Note
+    404: json::Error # No note with that public id
   authorization: api_key
 
 # WebSocket: ws/<server>/<Model>. <server> is a resources.websocket name, and

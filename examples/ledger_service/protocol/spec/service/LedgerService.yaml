@@ -26,8 +26,7 @@ http/public/get/health:
   summary: "Health check"
   operationId: handleHealth
   responses:
-    "200":
-      application/json: HealthResponse
+    200: json::HealthResponse
 
 http/public/get/players/{player}/balances:
   summary: "A player's accounts and balances"
@@ -37,8 +36,8 @@ http/public/get/players/{player}/balances:
   operationId: handlePlayerBalances
   query: PlayerRef
   responses:
-    "200":
-      application/json: PlayerBalances
+    200: json::PlayerBalances
+    503: json::Error # the database is down or busy
   authorization: api_key
 
 http/public/get/players/{player}/withdrawal_revision:
@@ -49,8 +48,8 @@ http/public/get/players/{player}/withdrawal_revision:
   operationId: handlePlayerWithdrawalRevision
   query: PlayerRef
   responses:
-    "200":
-      application/json: WithdrawalRevision
+    200: json::WithdrawalRevision
+    503: json::Error # the database is down or busy
   authorization: api_key
 
 http/public/get/entries/{entry}:
@@ -58,10 +57,9 @@ http/public/get/entries/{entry}:
   operationId: handleGetEntry
   query: EntryRef
   responses:
-    "200":
-      application/json: JournalEntry
-    "404":
-      description: "No such entry"
+    200: json::JournalEntry
+    404: json::Error # No such entry
+    503: json::Error # the database is down or busy
   authorization: api_key
 
 # --- postings (admin) --------------------------------------------------------------
@@ -85,88 +83,77 @@ http/admin/post/deposit/approve:
   summary: "A deposit approved by the provider: the player's debt first, the rest to available"
   body: json::array<DepositApproved>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/deposit/hold:
   summary: "A deposit held for PRM review"
   body: json::array<DepositHeld>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/deposit/release:
   summary: "PRM cleared a held deposit: the whole hold to debt, then available"
   body: json::array<DepositReleased>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/deposit/refund:
   summary: "PRM refunded a held deposit to the payer"
   body: json::array<DepositRefunded>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/deposit/charge_back:
   summary: "The payer reversed a deposit: what the player has goes back, the rest becomes debt"
   body: json::array<DepositChargedBack>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/withdrawal/request:
   summary: "A withdrawal requested: available to pending"
   body: json::array<WithdrawalRequested>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/withdrawal/pay:
   summary: "A withdrawal paid by the provider: pending to the provider (and the house's fee, tax)"
   body: json::array<WithdrawalPaid>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/withdrawal/return:
   summary: "A withdrawal cancelled or declined: pending to available"
   body: json::array<WithdrawalReturned>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/withdrawal/withhold:
   summary: "PRM declined a withdrawal: pending to withheld"
   body: json::array<WithdrawalWithheld>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/funds/confiscate:
   summary: "Money taken from a player for good"
   body: json::array<FundsConfiscated>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/debt/write_off:
   summary: "The house forgives a player's whole debt"
   body: json::array<DebtWrittenOff>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 # Poker
@@ -175,56 +162,49 @@ http/admin/post/poker/waitlist/reserve:
   summary: "The player joins a waitlist: available to the entry"
   body: json::array<PokerWaitlistReserved>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/poker/waitlist/return:
   summary: "The player leaves a waitlist: the whole entry to available"
   body: json::array<PokerWaitlistReturned>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/poker/buy_in:
   summary: "Chips onto a table: from available (buy-in, rebuy), or from a waitlist entry (seating)"
   body: json::array<PokerBoughtIn>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/poker/cash_out:
   summary: "Chips off a table: the table to available"
   body: json::array<PokerCashedOut>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/poker/hand_nets/settle:
   summary: "A hand from each player's net result: losers' chips to the winners and the rake to the house"
   body: json::array<PokerHandNetsSettled>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/poker/restore:
   summary: "Money a crashed game left behind, back to available"
   body: json::array<PokerRestored>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/poker/rakeback/pay:
   summary: "Rakeback: the house's rakeback expense to the player"
   body: json::array<PokerRakebackPaid>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 # Tournaments
@@ -233,40 +213,35 @@ http/admin/post/tournament/buy_in:
   summary: "Register, rebuy or add-on: buy-in to the pool, fee to the house, chips issued"
   body: json::array<TournamentBoughtIn>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/tournament/cash_out:
   summary: "The player leaves the tournament table: their chips are burned"
   body: json::array<TournamentCashedOut>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/tournament/refund:
   summary: "Buy-in and fee back, chips burned"
   body: json::array<TournamentRefunded>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/tournament/prize/award:
   summary: "A prize from the pool (the house covers an overlay)"
   body: json::array<TournamentPrizeAwarded>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/tournament/close:
   summary: "The tournament is over: what is left in the pool to the house"
   body: json::array<TournamentClosed>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 # Casino
@@ -275,64 +250,56 @@ http/admin/post/casino/bet/place:
   summary: "A casino stake: the player to the aggregator"
   body: json::array<CasinoBetPlaced>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/casino/win/pay:
   summary: "A casino win or refund: the aggregator to the player"
   body: json::array<CasinoWinPaid>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/casino/roll_back:
   summary: "Roll back earlier callbacks of a round"
   body: json::array<CasinoRolledBack>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/casino/deposit/reserve:
   summary: "Reserve a qualifying deposit for a casino bonus"
   body: json::array<CasinoDepositReserved>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/casino/deposit/release:
   summary: "Release a deposit reservation no bonus took"
   body: json::array<CasinoDepositReleased>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/casino/bonus/activate:
   summary: "Activate a casino bonus"
   body: json::array<CasinoBonusActivated>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/casino/bonus/win/hold:
   summary: "Hold a poker or tournament win while a bonus is live"
   body: json::array<CasinoBonusWinHeld>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/casino/bonus/settle:
   summary: "Settle a casino bonus: completed or cancelled"
   body: json::array<CasinoBonusSettled>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 # Promotions, transfers and operations
@@ -341,80 +308,70 @@ http/admin/post/promo/credit:
   summary: "A promotional credit: the campaign's expense to the player"
   body: json::array<PromoCredited>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/compensation/pay:
   summary: "Compensation: the house makes good a problem it caused"
   body: json::array<CompensationPaid>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/payroll/pay:
   summary: "Pay (or take back) money for work"
   body: json::array<PayrollPaid>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/managed/top_up:
   summary: "Top up a house-managed player"
   body: json::array<ManagedToppedUp>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/managed/flush:
   summary: "Take all of a house-managed player's money back"
   body: json::array<ManagedFlushed>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/p2p/transfer:
   summary: "Player to player"
   body: json::array<P2pTransferred>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/balance/adjust:
   summary: "A manual correction by staff"
   body: json::array<BalanceAdjusted>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/balance/open:
   summary: "A balance that comes from outside the ledger's history"
   body: json::array<BalanceOpened>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/currency/convert:
   summary: "Convert a player's money between currencies"
   body: json::array<CurrencyConverted>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 http/admin/post/entry/reverse:
   summary: "Reverse an entry: its moves backwards, under its operation"
   body: json::array<EntryReversed>
   responses:
-    "200":
-      application/json: array<Receipt>
+    200: json::array<Receipt>
   authorization: api_key
 
 # --- payment events (RabbitMQ) -----------------------------------------------------

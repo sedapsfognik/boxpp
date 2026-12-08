@@ -271,23 +271,26 @@ _SERVICE = """
       headers: [X-Request-Id]
       query: ItemRef
       responses:
-        "200":
-          application/json: Item
+        200: json::Item
+        404: json::Error
 
     http/main/put/items:
       operationId: handlePutItem
       body: json::Item
       responses:
-        "200":
-          application/json: Item
+        200: json::Item
 
     http/main/patch/items:
       operationId: handlePatchItem
       body: json::Item
+      responses:
+        204: none
 
     http/main/delete/items/{id}:
       operationId: handleDeleteItem
       query: ItemRef
+      responses:
+        204: none
     """
 
 

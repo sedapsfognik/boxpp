@@ -2,8 +2,6 @@
 
 #include "src/storage/NotesStorage.hpp"
 
-using boxpp::HttpResult;
-
 // POST /notes on the `admin` HTTP server — SQL storage, write side. Declared in
 // the spec as `http/admin/post/notes` with `authorization: api_key`; the body
 // has already been validated as a CreateNoteRequest. The handler holds business
@@ -12,5 +10,5 @@ using boxpp::HttpResult;
 
 BOXPP_HTTP(DemoService, CreateNoteRequest, body)
 {
-  return HttpResult<Note>(demo::storage::createNote(*this, *body));
+  return Result::ok(demo::storage::createNote(*this, *body));
 }

@@ -1460,8 +1460,7 @@ http/public/get/balance/{userId}:
   headers: [X-Request-Id]
   query: GetBalanceByIdParams
   responses:
-    "200":
-      application/json: Balance
+    200: json::Balance
   authorization: jwt
 
 http/public/post/balance:
@@ -1470,8 +1469,7 @@ http/public/post/balance:
   headers: [X-Request-Id]
   body: protobuf::GetBalanceRequest
   responses:
-    "200":
-      application/x-protobuf: Balance
+    200: protobuf::Balance
   authorization: jwt
 
 http/internal/post/balance:
@@ -1481,14 +1479,20 @@ http/internal/post/balance:
   body: multipart::Balance
   query: GetBalanceRequest
   responses:
-    "200":
-      application/x-protobuf: Balance
+    200: protobuf::Balance
   authorization: api_key
 ```
 
 **Endpoint features:**
 - **Server, method + path** — keyed as `http/<server>/<method>/<path>`: `http/public/get/balance/{userId}`, `http/public/post/balance`, `http/internal/post/balance`. The server is a `resources.http` name with its own port, so the same path can live on two servers; `{name}` path parameters are fields of the `query:` model
-- **Response format** — `responses.200.<mime>: Model` (e.g., `application/json: Balance`)
+- **Responses, each declared with its body** — `200: json::Balance`, `404: json::Error`,
+  `204: none`; exactly one 2xx. `json::Error` is boxpp's error body
+  (`{"error": "…", "code": "…"}`). boxpp answers 400 (an input fails validation), 401
+  (authorization fails) and 500 (the handler throws) by itself, as a JSON Error, so a spec
+  doesn't declare them; a root `responses:` block adds error statuses to every endpoint.
+- **The handler can answer only what the spec declares** — it returns its endpoint's generated
+  `Result`, one constructor per declared status (`Result::ok(balance)`,
+  `Result::notFound("no balance for 7")`); any other status or body doesn't compile.
 - **Inputs, each a key of its own and at most once:**
   - `headers: [X-Request-Id, optional<X-Trace-Id>]` — HTTP headers (validated against their models)
   - `query:` — URL path parameters + query string (validated together as one model)
@@ -1515,16 +1519,14 @@ Copy any block below as the starting point for your own service.
 http/public/get/health:            # GET /health on the public server — no authorization block
   operationId: handleHttpDemoHealth
   responses:
-    "200":
-      application/json: HealthResponse
+    200: json::HealthResponse
 
 http/admin/post/echo:              # POST /echo on the admin server — API-key protected
   operationId: handleHttpDemoEcho
   headers: [X-Request-Id]
   body: json::EchoRequest
   responses:
-    "200":
-      application/json: EchoResponse
+    200: json::EchoResponse
   authorization: api_key          # or `jwt`
 ```
 

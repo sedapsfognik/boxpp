@@ -8,7 +8,7 @@ namespace boxpp
 {
 
 /**
- * @brief Result type for RMQ endpoint handlers, analogous to HttpResult<T>.
+ * @brief Result type for RMQ endpoint handlers, (an HTTP handler answers its endpoint's generated Result).
  *
  * Strategy::ReplyTo  — publish the response to the exchange/routing-key defined
  *                      in the endpoint header macros (default).

@@ -2,8 +2,6 @@
 
 #include "src/storage/NotesStorage.hpp"
 
-using boxpp::HttpResult;
-
 // GET /notes on the `admin` HTTP server — SQL storage, read side. Declared in
 // the spec as `http/admin/get/notes` with `authorization: api_key`. Returns
 // every stored note as a NoteList — the storage reads the whole result set
@@ -11,5 +9,5 @@ using boxpp::HttpResult;
 
 BOXPP_HTTP(DemoService)
 {
-  return HttpResult<NoteList>(demo::storage::listNotes(*this));
+  return Result::ok(demo::storage::listNotes(*this));
 }

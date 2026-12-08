@@ -27,5 +27,5 @@ Receipt post(const CurrencyConverted& body)
 
 BOXPP_HTTP(LedgerService, CurrencyConverted, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }

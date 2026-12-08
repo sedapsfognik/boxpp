@@ -43,7 +43,11 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   `protobuf::`, `multipart::`; `json::array<Model>` for a list), each at most
   once; there is no `parameters:` list. A message key (`ws/`, `rmq/`, a
   `tgbot/` command) names its model in the key and has no `body:`; plain text
-  is `body: sss::<Model>`. Responses keep their media-type keys for now.
+  is `body: sss::<Model>`. An HTTP response is `<status>: <encoding>::<Model>`;
+  WebSocket and RabbitMQ replies keep their media-type keys for now.
+- **Every HTTP status is declared or boxpp's** (decided 2026-12-08): the
+  handler answers only the statuses its spec declares (a generated `Result`),
+  boxpp only 400, 401, 500 and 404 for no route, every error as a JSON `Error`.
 - **A GET or DELETE has no body.** HTTP gives a GET body no meaning: browsers
   can't send one and proxies drop it. Their input is the path and a `query:`
   model; a read that needs a structured body is a POST.
@@ -170,22 +174,33 @@ resources:            # every kind is a list of names; each name needs a setting
     query: PlayerRef
     body: json::array<DepositApproved>
     responses:
-      "200":
-        application/json: array<Receipt>
+      200: json::array<Receipt>
+      404: json::Error           # no player with that id
     authorization: api_key
   ```
 
   GET and DELETE take no `body:`.
-- `responses:` has `"200": {application/json: <Model>}` (or
-  `application/x-protobuf:`), or `array<Model>` for a JSON list (the handler
-  returns `HttpResult<std::vector<Model>>`). Other codes may have only a
-  `description:`.
+- `responses:` declares every status the handler answers, each with its body:
+  `<status>: <encoding>::<Model>` (`json::`, `protobuf::` for the 2xx;
+  `json::array<Model>` for a list) or `<status>: none`. Exactly one 2xx.
+  `json::Error` is boxpp's error body (`{"error", "code"}`), for a 4xx or 5xx.
+  boxpp answers 400 (an input fails validation), 401 (authorization fails) and
+  500 (the handler throws) by itself, as a JSON Error; a spec doesn't declare
+  401 or 500 (400 only when the handler refuses on its own too). A root
+  `responses:` block adds error statuses to every HTTP endpoint; an endpoint
+  can't change one.
+- The handler returns its endpoint's generated `Result`, one static
+  constructor per declared status (`Result::ok(note)`,
+  `Result::notFound("no note 7")`, `Result::noContent()`): a status or body the
+  spec doesn't declare doesn't compile.
 - `authorization: api_key` or `authorization: jwt`. Leave it out for a public endpoint.
 - **Rejected with an error:**
   - `schema:` / `$ref:` / `type:` in a response
   - `parameters:` (any endpoint kind): the inputs are `headers:` / `query:` / `body:`
   - a `body:` without its encoding (`body: Order`), or with one the place doesn't take
   - `authorization: {type: …}`
+  - a response as a mapping (`"200": {application/json: …}`, `description:`), a
+    declared 401 or 500, or no 2xx / two 2xx
   - `consumes:` / `produces:`
   - `paths:` and `operations:` blocks
   - the old `http/<method>/<path>` key

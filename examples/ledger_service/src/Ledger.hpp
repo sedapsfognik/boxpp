@@ -33,12 +33,12 @@
 
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <boxpp/service/ChronResult.hpp>
-#include <boxpp/service/HttpResult.hpp>
 #include <boxpp/service/RmqResult.hpp>
 
 #include <initializer_list>
@@ -147,17 +147,17 @@ Receipt answer(const ledger::Result<ledger::JournalEntrySpec>& spec);
 Receipt refused(ledger::PostingResult result, const std::string& why);
 
 // A batch: every item posted on its own, in order, one Receipt each. The HTTP answer is 200 with
-// the list; what happened to an item is in its Receipt.
-template<typename Model, typename Post>
-boxpp::HttpResult<std::vector<Receipt>> each(const std::vector<std::shared_ptr<Model>>& items, Post&& post)
+// the list (`Result::ok`, the endpoint's declared 200); what happened to an item is in its Receipt.
+template<typename Result, typename Model, typename Post>
+Result each(const std::vector<std::shared_ptr<Model>>& items, Post&& post)
 {
-  auto receipts = std::make_shared<std::vector<Receipt>>();
-  receipts->reserve(items.size());
+  std::vector<Receipt> receipts;
+  receipts.reserve(items.size());
   for (const auto& item : items)
   {
-    receipts->push_back(post(*item));
+    receipts.push_back(post(*item));
   }
-  return boxpp::HttpResult<std::vector<Receipt>>(Pistache::Http::Code::Ok, std::move(receipts));
+  return Result::ok(receipts);
 }
 
 // The legs of the casino callbacks a rollback names (their entries are found by the callback id
@@ -172,11 +172,39 @@ struct CasinoLegs
 
 CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds);
 
-// The read endpoints: 200 with the model, 404 for an entry that doesn't exist, 503 when the
-// database can't be read.
-boxpp::HttpResult<PlayerBalances> playerBalances(const ledger_api::PlayerId& player);
-boxpp::HttpResult<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player);
-boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id);
+// A read: the model, or why the ledger couldn't give it. A handler answers the first with its
+// 200, `unavailable` (the database is down or busy) with its 503 and `missing` with its 404.
+// A stored value the API can't show is a bug: it throws, and boxpp answers 500.
+template<typename T>
+struct Read
+{
+  std::shared_ptr<T> model;
+  std::optional<std::string> unavailable;
+  std::optional<std::string> missing;
+
+  static Read of(const boxpp::CreateResult<T>& made)
+  {
+    if (!made.model)
+    {
+      throw std::logic_error("a stored value its API model refuses: " + made.error.value_or("no model"));
+    }
+    return Read{.model = made.model, .unavailable = std::nullopt, .missing = std::nullopt};
+  }
+
+  static Read unavailableBecause(std::string why)
+  {
+    return Read{.model = nullptr, .unavailable = std::move(why), .missing = std::nullopt};
+  }
+
+  static Read missingBecause(std::string why)
+  {
+    return Read{.model = nullptr, .unavailable = std::nullopt, .missing = std::move(why)};
+  }
+};
+
+Read<PlayerBalances> playerBalances(const ledger_api::PlayerId& player);
+Read<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player);
+Read<JournalEntry> journalEntry(ledger::JournalEntryId id);
 
 // chron/reconcile: one reconciliation run, its violations logged.
 boxpp::ChronResult reconcile();

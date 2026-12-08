@@ -24,5 +24,5 @@ Receipt post(const DepositHeld& body)
 
 BOXPP_HTTP(LedgerService, DepositHeld, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }

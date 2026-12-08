@@ -17,5 +17,5 @@ Receipt post(const EntryReversed& body)
 
 BOXPP_HTTP(LedgerService, EntryReversed, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }

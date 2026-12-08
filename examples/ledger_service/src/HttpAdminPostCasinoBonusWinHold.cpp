@@ -22,5 +22,5 @@ Receipt post(const CasinoBonusWinHeld& body)
 
 BOXPP_HTTP(LedgerService, CasinoBonusWinHeld, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }

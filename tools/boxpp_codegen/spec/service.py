@@ -225,7 +225,69 @@ def reject_parameters(key: str, op: Dict, instead: str) -> None:
         raise ServiceSpecError(f"{key}: `parameters:` is gone — {instead}")
 
 
-_RESPONSE_NOTATION = "a response is `\"200\": {application/json: <Model>}` (or `application/x-protobuf: <Model>`)"
+_RESPONSE_NOTATION = ("a response is `<status>: <encoding>::<Model>` (`200: json::Note`, `404: json::Error`), "
+                      "or `<status>: none` for no body")
+
+# The statuses an endpoint may declare, with the name of the generated result's constructor
+# (`Result::notFound(…)`). 401 and 500 come from boxpp itself (authorization, a throw), never
+# from a handler, so a spec doesn't declare them; 400 is boxpp's for invalid input and may also
+# be declared for a handler's own refusals.
+HTTP_STATUSES = {
+    200: "ok", 201: "created", 202: "accepted", 204: "noContent",
+    400: "badRequest", 403: "forbidden", 404: "notFound", 405: "methodNotAllowed",
+    409: "conflict", 410: "gone", 412: "preconditionFailed", 413: "payloadTooLarge",
+    415: "unsupportedMediaType", 422: "unprocessableEntity", 423: "locked", 429: "tooManyRequests",
+    501: "notImplemented", 502: "badGateway", 503: "serviceUnavailable", 504: "gatewayTimeout",
+}
+DERIVED_STATUSES = {400: "an input fails validation", 401: "authorization fails", 500: "the handler throws"}
+
+# boxpp's own error body, `json::Error`: {"error": "<message>", "code": "<optional machine code>"}.
+ERROR_MODEL = "Error"
+
+
+def _status(key: str, raw) -> int:
+    try:
+        status = int(str(raw).strip())
+    except ValueError:
+        raise ServiceSpecError(f"{key}: response `{raw}` is not a status code — {_RESPONSE_NOTATION}") from None
+    if status in (401, 500):
+        raise ServiceSpecError(f"{key}: {status} is boxpp's ({DERIVED_STATUSES[status]}) — a spec doesn't declare it")
+    if status not in HTTP_STATUSES:
+        raise ServiceSpecError(f"{key}: status {status} isn't one boxpp answers with — one of "
+                               f"{', '.join(map(str, sorted(HTTP_STATUSES)))}")
+    return status
+
+
+def http_responses(key: str, block, where: str = "`responses:`") -> Dict[int, Dict]:
+    """`<status>: <encoding>::<Model>` / `<status>: none` → {status: {code, name, mime, model, array, none}}."""
+    if block is None:
+        return {}
+    if not isinstance(block, dict):
+        raise ServiceSpecError(f"{key}: {where} is a mapping of statuses — {_RESPONSE_NOTATION}")
+    out: Dict[int, Dict] = {}
+    for raw, value in block.items():
+        status = _status(key, raw)
+        if isinstance(value, dict):
+            raise ServiceSpecError(f"{key}: response {status} is `{status}: <encoding>::<Model>` or `{status}: none`, "
+                                   f"not a mapping — {_RESPONSE_NOTATION}")
+        entry = {"code": status, "name": HTTP_STATUSES[status], "mime": None, "model": None, "array": False,
+                 "none": False}
+        if isinstance(value, str) and value.strip() == "none":
+            entry["none"] = True
+        else:
+            allowed = ("json", "protobuf") if 200 <= status < 300 else ("json",)
+            mime, model, is_array = payload(key, value, f"response {status}", allowed)
+            entry.update(mime=mime, model=model, array=is_array)
+            if model == ERROR_MODEL and (is_array or status < 300):
+                raise ServiceSpecError(f"{key}: response {status}: `Error` is an error body — `{status}: json::Error` "
+                                       f"for a 4xx or 5xx")
+        out[status] = entry
+    return out
+
+
+def _check_error_model_not_shadowed(spec: Dict) -> None:
+    if model_info(spec, ERROR_MODEL) is not None:
+        raise ServiceSpecError(f"{ERROR_MODEL} is boxpp's error body (`json::Error`) — rename the protocol's {ERROR_MODEL} model")
 
 
 def _http_headers(key: str, value) -> List[Dict]:
@@ -285,6 +347,13 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
         if name in HTTP_METHODS:
             raise ServiceSpecError(f"resources.http: a server can't be named '{name}' — `http/{name}/…` would read as a method")
     operations: List[Dict[str, str]] = []
+    service_wide = http_responses("responses", spec.get("responses"), "the service's `responses:`")
+    for status in service_wide:
+        if 200 <= status < 300:
+            raise ServiceSpecError(f"responses: the service-wide `responses:` holds errors only (each endpoint "
+                                   f"declares its own {status})")
+    if any(isinstance(k, str) and k.startswith("http/") for k in spec):
+        _check_error_model_not_shadowed(spec)
     for key, op in spec.items():
         if not isinstance(key, str) or not key.startswith("http/"):
             continue
@@ -388,22 +457,31 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
                                        f"(leave it out for a public endpoint)")
             operation["authType"] = auth_spec
 
-        responses = op.get("responses") or {}
-        if not isinstance(responses, dict):
-            raise ServiceSpecError(f"{key}: `responses:` is a mapping of status codes — {_RESPONSE_NOTATION}")
-        for status, response in responses.items():
-            if not isinstance(response, dict):
-                raise ServiceSpecError(f"{key}: response \"{status}\" is a mapping — {_RESPONSE_NOTATION}")
-            for legacy in ("schema", "type", "$ref"):
-                if legacy in response:
-                    raise ServiceSpecError(f"{key}: response \"{status}\" `{legacy}:` is not read — {_RESPONSE_NOTATION}")
-        for mime, value in (responses.get("200") or responses.get(200) or {}).items():
-            if isinstance(mime, str) and mime.startswith("application/") and isinstance(value, str):
-                model, is_array = _body_model(key, value, mime, "the 200 response")
-                operation["responseModel"], operation["produces"] = model, mime
-                if is_array:
-                    operation["responseArray"] = True
-                break
+        responses = http_responses(key, op.get("responses"))
+        for status, entry in service_wide.items():
+            mine = responses.get(status)
+            if mine is not None and mine != entry:
+                raise ServiceSpecError(f"{key}: response {status} differs from the service-wide one — an endpoint adds "
+                                       f"statuses to the service's `responses:`, it doesn't change them")
+            responses[status] = entry
+        success = [s for s in responses if 200 <= s < 300]
+        if len(success) != 1:
+            raise ServiceSpecError(f"{key}: an endpoint declares exactly one 2xx response (e.g. `200: json::<Model>`), "
+                                   f"not {len(success)}")
+        derived = []
+        if found["headers"] or found["query"] or found["body"] or found["multipart"] or path_params:
+            derived.append(400)
+        if operation.get("authType"):
+            derived.append(401)
+        derived.append(500)
+        operation["responses"] = [responses[s] for s in sorted(responses)]
+        operation["derivedStatuses"] = derived
+        ok = responses[success[0]]
+        operation["successStatus"] = ok["code"]
+        if ok["model"]:
+            operation["responseModel"], operation["produces"] = ok["model"], ok["mime"]
+            if ok["array"]:
+                operation["responseArray"] = True
         if found["consumes"]:
             operation["consumes"] = found["consumes"]
         operations.append(operation)

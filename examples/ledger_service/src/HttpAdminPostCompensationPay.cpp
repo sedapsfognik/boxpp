@@ -17,5 +17,5 @@ Receipt post(const CompensationPaid& body)
 
 BOXPP_HTTP(LedgerService, CompensationPaid, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }
