@@ -253,6 +253,35 @@ class TestGeneratedService(unittest.TestCase):
                          {"bodyModel": "Order", "consumes": "application/x-protobuf",
                           "responseModel": "Receipt", "produces": "application/json"})
 
+    def test_http_list_bodies_and_responses(self):
+        main = {"http": ["main"]}
+        ops = svc.http_operations(_spec(main, **{
+            "http/main/post/orders": {"parameters": [{"application/json": "array<Order>"}],
+                                      "responses": {"200": {"application/json": "array<Receipt>"}}},
+            "http/main/post/order": {"parameters": [{"application/json": "Order"}],
+                                     "responses": {"200": {"application/json": "Receipt"}}}}))
+        by_key = {op["key"]: op for op in ops}
+        listed, single = by_key["http/main/post/orders"], by_key["http/main/post/order"]
+        self.assertEqual((listed["bodyModel"], listed.get("bodyArray"), listed["responseModel"], listed.get("responseArray")),
+                         ("Order", True, "Receipt", True))
+        self.assertFalse(single.get("bodyArray") or single.get("responseArray"))
+
+        header = gen.generate_endpoint_header(_spec(main), listed)
+        self.assertIn("_REQUEST_ARRAY true", header)
+        self.assertIn("_RESPONSE_TYPE std::vector<Receipt>", header)
+        self.assertIn("_REQUEST_ARRAY false", gen.generate_endpoint_header(_spec(main), single))
+
+        for params, error in (([{"application/x-protobuf": "array<Order>"}], "a list is JSON only"),
+                              ([{"application/json": "array<array<Order>>"}], "only a model or `array<Model>`"),
+                              ([{"application/json": "optional<Order>"}], "only a model or `array<Model>`"),
+                              ([{"header": "X-Request-Id"}, {"application/json": "array<Order>"}], "can't be combined with headers")):
+            with self.subTest(params=params):
+                with self.assertRaisesRegex(ValueError, error):
+                    svc.http_operations(_spec(main, **{"http/main/post/orders": {"parameters": params}}))
+        with self.assertRaisesRegex(ValueError, "a list is JSON only"):
+            svc.http_operations(_spec(main, **{"http/main/post/orders": {
+                "responses": {"200": {"application/x-protobuf": "array<Receipt>"}}}}))
+
     def test_http_path_parameters_are_the_query_models_fields(self):
         spec = self.models.attach(_spec({"http": ["admin"]}, **{
             "http/admin/get/orders/{order_id}": {"parameters": [{"query": "OrderCreated"}]}}))

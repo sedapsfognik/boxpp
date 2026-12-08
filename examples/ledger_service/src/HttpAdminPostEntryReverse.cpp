@@ -6,8 +6,16 @@
 // edited or deleted; a reversal is the correction. At most once per entry (a repeat answers
 // AlreadyPosted), and a reversal itself can't be reversed (422).
 
-BOXPP_HTTP(LedgerService, EntryReversed, body)
+namespace
+{
+Receipt post(const EntryReversed& body)
 {
   return ledger_service::answer(
-    ledger_service::engine().reverse(body->entry().value(), body->reason(), ledger_service::kServiceName, body->actor().value(), body->comment().value()));
+    ledger_service::engine().reverse(body.entry().value(), body.reason(), ledger_service::kServiceName, body.actor().value(), body.comment().value()));
+}
+} // namespace
+
+BOXPP_HTTP(LedgerService, EntryReversed, items)
+{
+  return ledger_service::each(items, post);
 }

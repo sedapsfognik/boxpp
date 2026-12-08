@@ -199,7 +199,7 @@ def _make_params(op: Dict, with_defaults: bool = True) -> List[str]:
     header_names: List[str] = op.get("headerNames", [])
 
     if body_model:
-        params.append(f"const {body_model}& req")
+        params.append(f"const std::vector<{body_model}>& req" if op.get("bodyArray") else f"const {body_model}& req")
     if query_model:
         params.append(f"const {query_model}& queryParams")
     if path_model:
@@ -213,9 +213,16 @@ def _make_params(op: Dict, with_defaults: bool = True) -> List[str]:
     return params
 
 
-def _make_return_type(op: Dict) -> str:
+def _response_type(op: Dict) -> Optional[str]:
     rm = op.get("responseModel")
-    return f"boxpp::ClientResult<{rm}>" if rm else "boxpp::ClientVoidResult"
+    if not rm:
+        return None
+    return f"std::vector<{rm}>" if op.get("responseArray") else rm
+
+
+def _make_return_type(op: Dict) -> str:
+    rt = _response_type(op)
+    return f"boxpp::ClientResult<{rt}>" if rt else "boxpp::ClientVoidResult"
 
 
 def _make_error_return(op: Dict, message: str, status: str = "resp.statusCode") -> str:
@@ -286,7 +293,19 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             mime = "application/x-protobuf"
         else:
             mime = "application/json"
-        if mime == "application/json":
+        if mime == "application/json" and op.get("bodyArray"):
+            lines.append("    boxpp::ensureNlohmannJsonWriterRegistered();")
+            lines.append("    auto list = nlohmann::json::array();")
+            lines.append("    for (const auto& item : req) {")
+            lines.append(f'        const auto writeResult = {body_model}Validator::write<nlohmann::json>(item, "{mime}");')
+            lines.append("        if (!writeResult.ok() || !writeResult.data.has_value()) {")
+            error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
+            lines.append(f"            return {error_ret};")
+            lines.append("        }")
+            lines.append("        list.push_back(*writeResult.data);")
+            lines.append("    }")
+            lines.append("    const std::string serializedBody = list.dump();")
+        elif mime == "application/json":
             lines.append("    boxpp::ensureNlohmannJsonWriterRegistered();")
             lines.append(f'    const auto writeResult = {body_model}Validator::write<nlohmann::json>(req, "{mime}");')
             lines.append("    if (!writeResult.ok() || !writeResult.data.has_value()) {")
@@ -328,7 +347,9 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     lines.append("    }")
 
     # ── Deserialise response ─────────────────────────────────────────────────
-    if response_model:
+    if response_model and op.get("responseArray"):
+        lines.append(f"    return parseJsonListResponse<{response_model}, {response_model}Validator>(resp);")
+    elif response_model:
         if produces == "application/x-protobuf":
             lines.append(f"    // NOTE: protobuf response — deserialise via ProtobufReader when available.")
             lines.append(f"    // For now falling back to JSON (works if server also speaks JSON).")
@@ -413,6 +434,7 @@ def _prelude(spec: Dict, service_name: str, model_includes: str, namespace: str)
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // HTTP transport interface and client result types (IHttpTransport,
 // HttpClientResponse, ClientResult<T>, ClientVoidResult)
@@ -489,6 +511,8 @@ private:
     // ── Response parser ───────────────────────────────────────────────────────
     template<typename Model, typename Validator>
     static boxpp::ClientResult<Model> parseJsonResponse(const boxpp::HttpClientResponse& resp);
+    template<typename Model, typename Validator>
+    static boxpp::ClientResult<std::vector<Model>> parseJsonListResponse(const boxpp::HttpClientResponse& resp);
 
     std::shared_ptr<boxpp::IHttpTransport> transport_;
     JwtProvider                     jwtProvider_;
@@ -582,6 +606,30 @@ inline boxpp::ClientResult<Model> {service_name}Client::parseJsonResponse(
         return {{ nullptr, result.error.value_or("response parse error"), resp.statusCode }};
     }}
     return {{ result.model, std::nullopt, resp.statusCode }};
+}}
+
+template<typename Model, typename Validator>
+inline boxpp::ClientResult<std::vector<Model>> {service_name}Client::parseJsonListResponse(
+    const boxpp::HttpClientResponse& resp) {{
+    nlohmann::json list;
+    try {{
+        list = nlohmann::json::parse(resp.body);
+    }} catch (const nlohmann::json::exception& e) {{
+        return {{ nullptr, std::string("response parse error: ") + e.what(), resp.statusCode }};
+    }}
+    if (!list.is_array()) {{
+        return {{ nullptr, "response parse error: not a JSON list", resp.statusCode }};
+    }}
+    auto models = std::make_shared<std::vector<Model>>();
+    models->reserve(list.size());
+    for (std::size_t i = 0; i < list.size(); ++i) {{
+        const auto result = Validator::template create<boxpp::NlohmannJsonReader>(list[i].dump());
+        if (!result.ok()) {{
+            return {{ nullptr, "[" + std::to_string(i) + "] " + result.error.value_or("response parse error"), resp.statusCode }};
+        }}
+        models->push_back(*result.model);
+    }}
+    return {{ models, std::nullopt, resp.statusCode }};
 }}
 
 // =============================================================================

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 #include <spdlog/spdlog.h>
@@ -163,35 +164,47 @@ ledger::templates::Meta meta(ledger_api::UpdateBalanceReason reason, std::option
   };
 }
 
-boxpp::HttpResult<Receipt> answer(const ledger::PostOutcome& out)
+namespace
 {
-  const std::string why = ledger_api::toStringStd(out.result) + (out.message.empty() ? "" : ": " + out.message);
+Receipt receipt(ledger::PostingResult result, ledger::JournalEntryId entry, std::vector<AccountBalance> balances, std::optional<std::string> error)
+{
+  auto made = ReceiptValidator::create(result, entry, error, balances);
+  if (!made.model)
+  {
+    // A Receipt the model refuses (it has no constraints that a posting could break) would be a bug.
+    throw std::logic_error("Receipt: " + made.error.value_or("not created"));
+  }
+  return *made.model;
+}
+} // namespace
+
+Receipt answer(const ledger::PostOutcome& out)
+{
   switch (out.result)
   {
     case ledger::PostingResult::Posted:
-      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger::PostingResult::Posted, out.entryId, balancesOf(out.balances)));
+      return receipt(out.result, out.entryId, balancesOf(out.balances), std::nullopt);
     case ledger::PostingResult::AlreadyPosted:
-      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger::PostingResult::AlreadyPosted, out.entryId, {}));
+      return receipt(out.result, out.entryId, {}, std::nullopt);
     case ledger::PostingResult::NothingToPost:
-      return boxpp::HttpResult<Receipt>(ReceiptValidator::create(ledger::PostingResult::NothingToPost, 0, {}));
-    case ledger::PostingResult::IdempotencyConflict:
-      return boxpp::HttpResult<Receipt>(Code::Conflict, why);
-    case ledger::PostingResult::InsufficientFunds:
-    case ledger::PostingResult::AccountClosed:
-    case ledger::PostingResult::PreconditionFailed:
-      return boxpp::HttpResult<Receipt>(Code::Unprocessable_Entity, why);
-    case ledger::PostingResult::Unavailable:
+      return receipt(out.result, 0, {}, std::nullopt);
     case ledger::PostingResult::RetryTransaction:
-      return boxpp::HttpResult<Receipt>(Code::Service_Unavailable, why);
-    case ledger::PostingResult::Invalid:
-      break;
+      // Only postInTransaction answers it; for this service it means the database stayed busy.
+      return refused(ledger::PostingResult::Unavailable, out.message);
+    default:
+      return refused(out.result, out.message);
   }
-  return boxpp::HttpResult<Receipt>(Code::Bad_Request, why);
 }
 
-boxpp::HttpResult<Receipt> answer(const ledger::Result<ledger::JournalEntrySpec>& spec)
+Receipt answer(const ledger::Result<ledger::JournalEntrySpec>& spec)
 {
-  return spec.ok() ? answer(engine().post(*spec.value)) : boxpp::HttpResult<Receipt>(Code::Bad_Request, spec.error);
+  return spec.ok() ? answer(engine().post(*spec.value)) : refused(ledger::PostingResult::Invalid, spec.error);
+}
+
+Receipt refused(ledger::PostingResult result, const std::string& why)
+{
+  const std::string error = ledger_api::toStringStd(result) + (why.empty() ? "" : ": " + why);
+  return receipt(result, 0, {}, error);
 }
 
 CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds)

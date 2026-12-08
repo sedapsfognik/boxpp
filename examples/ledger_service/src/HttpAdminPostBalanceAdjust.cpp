@@ -7,10 +7,18 @@
 // house_manual_adjustment account. The model guarantees a signed, non-zero amount; the actor, the
 // comment and the reason are stored on the entry for the audit.
 
-BOXPP_HTTP(LedgerService, BalanceAdjusted, body)
+namespace
 {
-  return ledger_service::answer(ledger::templates::balance::adjusted(ledger_service::meta(body->reason(), body->actor().value(), body->comment().value()),
-                                                                     body->player().value(),
-                                                                     ledger_service::fundsOf(*body->funds()),
-                                                                     body->idempotency_key().value()));
+Receipt post(const BalanceAdjusted& body)
+{
+  return ledger_service::answer(ledger::templates::balance::adjusted(ledger_service::meta(body.reason(), body.actor().value(), body.comment().value()),
+                                                                     body.player().value(),
+                                                                     ledger_service::fundsOf(*body.funds()),
+                                                                     body.idempotency_key().value()));
+}
+} // namespace
+
+BOXPP_HTTP(LedgerService, BalanceAdjusted, items)
+{
+  return ledger_service::each(items, post);
 }

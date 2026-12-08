@@ -1,10 +1,11 @@
 name: Receipt
 type: object
 description: >
-  The answer to a posting: the entry, and the balance of every account it
-  touched afterwards. A repeated request (same idempotency key, same request)
-  gets the first entry back with AlreadyPosted and no balances.
+  What happened to one operation of a batch: Posted (a new entry, with the balance of every account
+  it touched afterwards), AlreadyPosted (a repeat of the same request: the first entry, no
+  balances), NothingToPost (accepted, nothing moved, no entry), or a refusal with its error.
 properties:
   result: PostingResult
-  entry: u64
+  entry: u64 # 0 when there is no entry (NothingToPost, a refusal)
   balances: array<AccountBalance>
+  error: optional<string> # why the operation was refused; absent when it was accepted

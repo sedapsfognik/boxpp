@@ -262,7 +262,7 @@ def _make_ts_params(op: Dict) -> List[str]:
     header_names: List[str] = op.get("headerNames", [])
 
     if body_model:
-        params.append(f"req: {body_model}")
+        params.append(f"req: {body_model}[]" if op.get("bodyArray") else f"req: {body_model}")
     if query_model:
         params.append(f"queryParams: {query_model}")
     if path_model:
@@ -277,6 +277,8 @@ def _make_ts_params(op: Dict) -> List[str]:
 
 def _make_ts_return_type(op: Dict) -> str:
     rm = op.get("responseModel")
+    if rm and op.get("responseArray"):
+        rm += "[]"
     return f"Promise<ClientResult<{rm}>>" if rm else "Promise<ClientVoidResult>"
 
 
@@ -370,7 +372,8 @@ def _gen_ts_method(op: Dict, service_name: str) -> str:
 
     # Response handling
     if response_model:
-        lines.append(f"    return {service_name}Client.parseJsonResponse<{response_model}>(resp);")
+        list_suffix = "[]" if op.get("responseArray") else ""
+        lines.append(f"    return {service_name}Client.parseJsonResponse<{response_model}{list_suffix}>(resp);")
     else:
         lines.append("    if (resp.statusCode !== 200) {")
         lines.append('      return { error: `HTTP ${resp.statusCode}`, statusCode: resp.statusCode, ok: false };')

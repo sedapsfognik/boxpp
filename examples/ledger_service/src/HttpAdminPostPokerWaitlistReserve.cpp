@@ -6,12 +6,20 @@
 // POST /poker/waitlist/reserve on the `admin` server - join a waitlist: available → the entry.
 // WaitlistReserve: available → player_in_waitlist(entry).
 
-BOXPP_HTTP(LedgerService, PokerWaitlistReserved, body)
+namespace
+{
+Receipt post(const PokerWaitlistReserved& body)
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::poker::waitlistReserved(ledger_service::meta(ledger_api::UpdateBalanceReason::WaitlistReserve),
-                                                                             body->player().value(),
-                                                                             body->entry().value(),
-                                                                             ledger_service::fundsOf(*body->funds()),
-                                                                             body->idempotency_key().value())));
+                                                                             body.player().value(),
+                                                                             body.entry().value(),
+                                                                             ledger_service::fundsOf(*body.funds()),
+                                                                             body.idempotency_key().value())));
+}
+} // namespace
+
+BOXPP_HTTP(LedgerService, PokerWaitlistReserved, items)
+{
+  return ledger_service::each(items, post);
 }

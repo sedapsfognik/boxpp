@@ -6,8 +6,16 @@
 // POST /payroll/pay on the `admin` server - pay (or take back) money for work.
 // Payroll: house_payroll_expense ↔ available.
 
-BOXPP_HTTP(LedgerService, PayrollPaid, body)
+namespace
+{
+Receipt post(const PayrollPaid& body)
 {
   return ledger_service::answer(ledger::templates::payroll::paid(
-    ledger_service::meta(body->reason()), body->player().value(), ledger_service::fundsOf(*body->funds()), body->idempotency_key().value()));
+    ledger_service::meta(body.reason()), body.player().value(), ledger_service::fundsOf(*body.funds()), body.idempotency_key().value()));
+}
+} // namespace
+
+BOXPP_HTTP(LedgerService, PayrollPaid, items)
+{
+  return ledger_service::each(items, post);
 }

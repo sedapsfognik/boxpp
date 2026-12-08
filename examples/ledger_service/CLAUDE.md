@@ -88,5 +88,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   commit `schema.sql` with it. The storage's table classes come from that snapshot.
 - **The seed migration is generated** from the chart (`ledger_seed_sql`); `core_test` fails when
   they differ.
-- Handlers answer through `ledger_service::answer()` / `published()`, so every outcome maps to the
-  same status codes.
+- Every posting endpoint takes a list (`array<Model>`) and answers a list of Receipts: the handler
+  is `ledger_service::each(items, post)` over a per-item `post` that answers through
+  `ledger_service::answer()` / `refused()`, so every outcome becomes the same Receipt. RabbitMQ
+  handlers answer through `published()`.

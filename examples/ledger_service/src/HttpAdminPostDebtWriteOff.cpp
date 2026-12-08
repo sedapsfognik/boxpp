@@ -6,11 +6,19 @@
 // POST /debt/write_off on the `admin` server: DebtWrittenOff. The house forgives the player's whole
 // debt in the money type and currency. Actor and comment are required.
 
-BOXPP_HTTP(LedgerService, DebtWrittenOff, body)
+namespace
+{
+Receipt post(const DebtWrittenOff& body)
 {
   return ledger_service::answer(ledger_service::engine().post(
-    ledger::templates::debt::writtenOff(ledger_service::meta(ledger_api::UpdateBalanceReason::DebtWrittenOff, body->actor().value(), body->comment().value()),
-                                        body->player().value(),
-                                        ledger_service::unitOf(*body->money_config()),
-                                        body->idempotency_key().value())));
+    ledger::templates::debt::writtenOff(ledger_service::meta(ledger_api::UpdateBalanceReason::DebtWrittenOff, body.actor().value(), body.comment().value()),
+                                        body.player().value(),
+                                        ledger_service::unitOf(*body.money_config()),
+                                        body.idempotency_key().value())));
+}
+} // namespace
+
+BOXPP_HTTP(LedgerService, DebtWrittenOff, items)
+{
+  return ledger_service::each(items, post);
 }

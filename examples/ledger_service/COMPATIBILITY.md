@@ -23,7 +23,8 @@ allowed flows.
 
 ## Reasons → endpoints
 
-All endpoints are on the `admin` server and answer with a `Receipt`. The table uses these
+All endpoints are on the `admin` server. Each takes a list of its operation (a batch) and
+answers with one `Receipt` per item; items are posted independently. The table uses these
 abbreviations:
 
 - **A**: `player_available`.

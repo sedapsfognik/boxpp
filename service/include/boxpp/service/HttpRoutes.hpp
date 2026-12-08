@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <random>
 #include <sstream>
 #include <string>
@@ -23,6 +24,7 @@
 #include <spdlog/spdlog.h>
 
 #include <string_view>
+#include <type_traits>
 
 // Helper function to convert Pistache request headers to map
 inline std::map<std::string, std::string> boxpp_extract_headers(const Pistache::Rest::Request& req)
@@ -60,27 +62,63 @@ inline std::map<std::string, std::string> boxpp_extract_form_data(const Pistache
   return formDataMap;
 }
 
-// Serializes a model with the writer its MIME type names.
-template<typename Model, typename Validator>
-inline std::string boxpp_serialize_model(const Model& model, std::string_view mimeType)
+template<typename T>
+struct boxpp_is_list : std::false_type
 {
-  if (mimeType == "application/json")
+};
+
+template<typename T>
+struct boxpp_is_list<std::vector<T>> : std::true_type
+{
+};
+
+// A list response (array<Model> in the spec): each element written by the element's validator.
+template<typename Model, typename Validator>
+inline std::string boxpp_serialize_list(const std::vector<Model>& models, std::string_view mimeType)
+{
+  boxpp::ensureNlohmannJsonWriterRegistered();
+  auto list = nlohmann::json::array();
+  for (const auto& model : models)
   {
-    boxpp::ensureNlohmannJsonWriterRegistered();
     const auto writeResult = Validator::template write<nlohmann::json>(model, mimeType);
     if (writeResult.error)
     {
       throw std::runtime_error("Serialization error: " + *writeResult.error);
     }
-    return writeResult.data->dump();
+    list.push_back(*writeResult.data);
   }
-  // Fallback for protobuf or other MIME types
-  const auto writeResult = Validator::template write<std::string>(model, mimeType);
-  if (writeResult.error)
+  return list.dump();
+}
+
+// Serializes a model with the writer its MIME type names; a list response (std::vector<Model>)
+// element by element.
+template<typename Model, typename Validator>
+inline std::string boxpp_serialize_model(const Model& model, std::string_view mimeType)
+{
+  if constexpr (boxpp_is_list<Model>::value)
   {
-    throw std::runtime_error("Serialization error: " + *writeResult.error);
+    return boxpp_serialize_list<typename Model::value_type, Validator>(model, mimeType);
   }
-  return *writeResult.data;
+  else
+  {
+    if (mimeType == "application/json")
+    {
+      boxpp::ensureNlohmannJsonWriterRegistered();
+      const auto writeResult = Validator::template write<nlohmann::json>(model, mimeType);
+      if (writeResult.error)
+      {
+        throw std::runtime_error("Serialization error: " + *writeResult.error);
+      }
+      return writeResult.data->dump();
+    }
+    // Fallback for protobuf or other MIME types
+    const auto writeResult = Validator::template write<std::string>(model, mimeType);
+    if (writeResult.error)
+    {
+      throw std::runtime_error("Serialization error: " + *writeResult.error);
+    }
+    return *writeResult.data;
+  }
 }
 
 // Overload for compatibility with existing code (validator instance not used)
@@ -180,7 +218,11 @@ inline std::string boxpp_inject_debug_data(const std::string& jsonStr, double ha
 {
   try
   {
-    auto json          = nlohmann::json::parse(jsonStr);
+    auto json = nlohmann::json::parse(jsonStr);
+    if (!json.is_object())
+    {
+      return jsonStr; // a list response carries no debug_data
+    }
     json["debug_data"] = {{"handler_fn_ms", static_cast<int64_t>(handler_fn_ms)}, {"thread_id", boxpp_thread_id_str()}};
     const auto& uuid   = boxpp_thread_request_uuid();
     if (!uuid.empty())
@@ -504,7 +546,57 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
   }
 }
 
+// A list body (array<Model> in the spec): a JSON array, each element validated as a Model. Any
+// invalid element fails the request (400, naming the element's index); an empty list is valid.
+template<typename Model, typename Validator>
+inline std::optional<std::vector<std::shared_ptr<Model>>> boxpp_parse_body_items(const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter& res)
+{
+  nlohmann::json list;
+  try
+  {
+    list = nlohmann::json::parse(req.body());
+  }
+  catch (const nlohmann::json::exception& e)
+  {
+    spdlog::warn("[http] 400 body is not JSON: {}", e.what());
+    res.send(Pistache::Http::Code::Bad_Request, std::string("Body validation error: not JSON: ") + e.what());
+    return std::nullopt;
+  }
+  if (!list.is_array())
+  {
+    spdlog::warn("[http] 400 body is not a JSON list");
+    res.send(Pistache::Http::Code::Bad_Request, "Body validation error: the body is a JSON list");
+    return std::nullopt;
+  }
+  std::vector<std::shared_ptr<Model>> items;
+  items.reserve(list.size());
+  for (std::size_t i = 0; i < list.size(); ++i)
+  {
+    const auto [model, error] = Validator::template create<boxpp::NlohmannJsonReader>(list[i].dump());
+    if (error)
+    {
+      spdlog::warn("[http] 400 body validation failed: [{}] {}", i, *error);
+      res.send(Pistache::Http::Code::Bad_Request, "Body validation error: [" + std::to_string(i) + "] " + *error);
+      return std::nullopt;
+    }
+    items.push_back(model);
+  }
+  return items;
+}
+
+#define BOXPP_VALIDATE_items(Model, req, res)                                                                                                                  \
+  static_assert(BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _REQUEST_ARRAY)),                                                           \
+                "`items` is a list body: the spec's body must be `application/json: array<Model>`");                                                           \
+  const auto itemsParsed_ = boxpp_parse_body_items<Model, Model##Validator>(req, res);                                                                         \
+  if (!itemsParsed_)                                                                                                                                           \
+  {                                                                                                                                                            \
+    return;                                                                                                                                                    \
+  }                                                                                                                                                            \
+  const std::vector<std::shared_ptr<Model>>& items = *itemsParsed_;
+
 #define BOXPP_VALIDATE_body(Model, req, res)                                                                                                                   \
+  static_assert(!BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _REQUEST_ARRAY)),                                                          \
+                "the spec's body is a list (`array<Model>`): take it as `items`, BOXPP_HTTP(Service, Model, items)");                                          \
   const std::shared_ptr<Model> body =                                                                                                                          \
     boxpp_parse_body<(std::string_view(BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_ENDPOINT, _REQUEST_MIME))) ==                                  \
                       std::string_view("application/x-protobuf")),                                                                                             \
@@ -570,6 +662,7 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
 // Handler argument passers
 #define BOXPP_PASS_headers headers
 #define BOXPP_PASS_body body
+#define BOXPP_PASS_items items
 #define BOXPP_PASS_multipart multipart
 #define BOXPP_PASS_query query
 #define BOXPP_PASS_pathParams pathParams
@@ -736,6 +829,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
 // Helper macros for parameter types in handler signatures
 #define BOXPP_PARAM_TYPE_headers(Model) const Model&
 #define BOXPP_PARAM_TYPE_body(Model) std::shared_ptr<Model>
+#define BOXPP_PARAM_TYPE_items(Model) const std::vector<std::shared_ptr<Model>>&
 #define BOXPP_PARAM_TYPE_multipart(Model) std::shared_ptr<Model>
 #define BOXPP_PARAM_TYPE_query(Model) std::shared_ptr<Model>
 #define BOXPP_PARAM_TYPE_pathParams(Model) std::shared_ptr<Model>
@@ -764,7 +858,8 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
 // BOXPP_HTTP — the handler of one endpoint (`http/<server>/<method>/<path>` in
 // the spec). The server, method and path come from the included endpoint
 // header; the macro lists only the validated parameters, each a model and its
-// kind (body | headers | query | multipart | pathParams):
+// kind (body | items | headers | query | multipart | pathParams); `items` is a list
+// body (`application/json: array<Model>`), passed as a vector of models:
 //
 //   #include "generated/cpp/service/MyService/endpoints/HttpAdminGetNotesPublicId.hpp"
 //   BOXPP_HTTP(MyService, NoteHeaders, headers, NoteRef, query)
@@ -786,6 +881,7 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
 // Validation of one parameter kind (declares the parameter's variable).
 #define BOXPP_HTTP_VALIDATE_headers(Model) BOXPP_VALIDATE_headers(Model, req, res);
 #define BOXPP_HTTP_VALIDATE_body(Model) BOXPP_VALIDATE_body(Model, req, res);
+#define BOXPP_HTTP_VALIDATE_items(Model) BOXPP_VALIDATE_items(Model, req, res);
 #define BOXPP_HTTP_VALIDATE_multipart(Model) BOXPP_VALIDATE_multipart(Model, req, res);
 #define BOXPP_HTTP_VALIDATE_query(Model) BOXPP_VALIDATE_query_with_path(Model, req, res, std::string(BOXPP_HTTP_CURRENT_PATTERN));
 #define BOXPP_HTTP_VALIDATE_pathParams(Model) BOXPP_VALIDATE_pathParams(Model, req, res, std::string(BOXPP_HTTP_CURRENT_PATTERN));

@@ -172,7 +172,23 @@ BODYLESS_METHODS = ("get", "delete")
 PATH_PARAM = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
-_BODY_NOTATION = "a request body is `- application/json: <Model>` (or `application/x-protobuf: <Model>`)"
+_BODY_NOTATION = ("a request body is `- application/json: <Model>` (or `application/x-protobuf: <Model>`); "
+                  "a JSON body may be a list, `- application/json: array<Model>`")
+
+_ARRAY = re.compile(r"^array<\s*([A-Za-z_][A-Za-z0-9_]*)\s*>$")
+
+
+def _body_model(key: str, value: str, mime: str, what: str):
+    """(model, is_array) of a body or response value: `Model` or, for JSON, `array<Model>`."""
+    value = value.strip()
+    m = _ARRAY.match(value)
+    if not m:
+        if value.startswith("array<") or "<" in value:
+            raise ServiceSpecError(f"{key}: {what} `{value}` — only a model or `array<Model>` (a list of one model)")
+        return value, False
+    if mime != "application/json":
+        raise ServiceSpecError(f"{key}: {what} `{value}` — a list is JSON only (`application/json: array<Model>`)")
+    return m.group(1), True
 
 
 _RESPONSE_NOTATION = "a response is `\"200\": {application/json: <Model>}` (or `application/x-protobuf: <Model>`)"
@@ -193,9 +209,11 @@ def _http_parameters(key: str, params) -> Dict:
         elif isinstance(p.get("path"), str):
             found["path"] = p["path"].strip()
         elif isinstance(p.get("application/x-protobuf"), str):
-            found["body"], found["consumes"] = p["application/x-protobuf"].strip(), "application/x-protobuf"
+            found["body"], found["bodyArray"] = _body_model(key, p["application/x-protobuf"], "application/x-protobuf", "the body")
+            found["consumes"] = "application/x-protobuf"
         elif isinstance(p.get("application/json"), str):
-            found["body"], found["consumes"] = p["application/json"].strip(), "application/json"
+            found["body"], found["bodyArray"] = _body_model(key, p["application/json"], "application/json", "the body")
+            found["consumes"] = "application/json"
         elif "multipart/form-data" in p:
             mp = p["multipart/form-data"]
             found["multipart"] = mp.strip() if isinstance(mp, str) else (mp.get("type") if isinstance(mp, dict) else None)
@@ -300,6 +318,11 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
         }
         if body_model:
             operation["bodyModel"] = body_model
+            if found.get("bodyArray"):
+                if has_headers or multipart_model:
+                    raise ServiceSpecError(f"{key}: a list body (`array<{body_model}>`) can't be combined with "
+                                           f"headers or multipart parameters")
+                operation["bodyArray"] = True
         if has_headers:
             operation["headersModel"] = headers_model_name(op_id)
         operation["headerNames"] = found["headers"] or []
@@ -324,7 +347,10 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
                     raise ServiceSpecError(f"{key}: response \"{status}\" `{legacy}:` is not read — {_RESPONSE_NOTATION}")
         for mime, value in (responses.get("200") or responses.get(200) or {}).items():
             if isinstance(mime, str) and mime.startswith("application/") and isinstance(value, str):
-                operation["responseModel"], operation["produces"] = value.strip(), mime
+                model, is_array = _body_model(key, value, mime, "the 200 response")
+                operation["responseModel"], operation["produces"] = model, mime
+                if is_array:
+                    operation["responseArray"] = True
                 break
         if found["consumes"]:
             operation["consumes"] = found["consumes"]

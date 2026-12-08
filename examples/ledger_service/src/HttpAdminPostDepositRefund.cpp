@@ -6,19 +6,27 @@
 // POST /deposit/refund on the `admin` server: DepositRefunded. PRM refunded a held deposit to the
 // payer: the whole hold goes back to the provider; the hold closes. The body says why (80-82).
 
-BOXPP_HTTP(LedgerService, DepositRefunded, body)
+namespace
+{
+Receipt post(const DepositRefunded& body)
 {
   const ledger::templates::deposit::Args deposit{
-    .player = body->player().value(),
+    .player = body.player().value(),
     .funds =
       {
-        .unit   = ledger_service::unitOf(*body->money_config()),
+        .unit   = ledger_service::unitOf(*body.money_config()),
         .amount = 0,
       },
-    .provider        = ledger_service::providerRef(body->provider()),
-    .transactionUuid = body->transaction().value(),
-    .providerTxId    = ledger_service::textOf(body->provider_tx()),
+    .provider        = ledger_service::providerRef(body.provider()),
+    .transactionUuid = body.transaction().value(),
+    .providerTxId    = ledger_service::textOf(body.provider_tx()),
     .state           = "deposit_refunded",
   };
-  return ledger_service::answer(ledger_service::engine().post(ledger::templates::deposit::refunded(ledger_service::meta(body->reason()), deposit)));
+  return ledger_service::answer(ledger_service::engine().post(ledger::templates::deposit::refunded(ledger_service::meta(body.reason()), deposit)));
+}
+} // namespace
+
+BOXPP_HTTP(LedgerService, DepositRefunded, items)
+{
+  return ledger_service::each(items, post);
 }

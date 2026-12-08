@@ -1,18 +1,18 @@
 name: PostingResult
 type: integer_enum
 description: >
-  What a posting did. A Receipt carries one of the first three: Posted (a new journal entry),
-  AlreadyPosted (the same request was posted before; its entry is returned) or NothingToPost
-  (accepted, but on the balances nothing moves - a lost casino round, a late settle with no
-  allowance left; no entry). The rest are the engine's refusals, answered as HTTP errors.
+  What a posting did: Posted (a new journal entry), AlreadyPosted (the same request was posted
+  before; its entry is returned) or NothingToPost (accepted, but on the balances nothing moves - a
+  lost casino round, a late settle with no allowance left; no entry). The rest are refusals; a
+  Receipt carries them with the error, per item of a batch.
 values:
   - Posted: 1
   - AlreadyPosted: 2
   - NothingToPost: 3
-  - InsufficientFunds: 4 # a non-negative account would go below zero (422)
-  - AccountClosed: 5 # an account the entry moves is closed (422)
-  - PreconditionFailed: 6 # the template refused on the locked balances (422)
-  - IdempotencyConflict: 7 # the key was used for a different request (409)
-  - Invalid: 8 # the request breaks the catalog or the template (400)
-  - Unavailable: 9 # the database failed or stayed busy: nothing was posted, retrying is safe (503)
+  - InsufficientFunds: 4 # a non-negative account would go below zero
+  - AccountClosed: 5 # an account the entry moves is closed
+  - PreconditionFailed: 6 # the template refused on the locked balances
+  - IdempotencyConflict: 7 # the key was used for a different request
+  - Invalid: 8 # the request breaks the catalog or the template
+  - Unavailable: 9 # the database failed or stayed busy: nothing was posted, retrying the item is safe
   - RetryTransaction: 10 # postInTransaction only: the caller's transaction is dead, retry it whole

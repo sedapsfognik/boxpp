@@ -150,6 +150,10 @@ resources:            # every kind is a list of names; each name needs a setting
   `{name}`. A server can't be named like a method.
 - `parameters:` list, each entry one of:
   - `- application/json: <Model>` or `- application/x-protobuf: <Model>`: the body
+  - `- application/json: array<Model>`: a list body (JSON only, no headers or
+    multipart beside it); the handler takes it as `items`,
+    `BOXPP_HTTP(Service, Model, items)`, a `std::vector<std::shared_ptr<Model>>`.
+    An element that isn't a valid Model fails the request (400, with its index)
   - `- query: <Model>`: the query string **and** the `{name}` path parameters,
     which must be fields of this model
   - `- header: <Header-Name>`: required (`required: false` relaxes it)
@@ -157,7 +161,9 @@ resources:            # every kind is a list of names; each name needs a setting
 
   GET and DELETE take no body (no `application/…` or `multipart/form-data` parameter).
 - `responses:` has `"200": {application/json: <Model>}` (or
-  `application/x-protobuf:`). Other codes may have only a `description:`.
+  `application/x-protobuf:`), or `array<Model>` for a JSON list (the handler
+  returns `HttpResult<std::vector<Model>>`). Other codes may have only a
+  `description:`.
 - `authorization: {type: jwt | api_key}`. Leave it out for a public endpoint.
 - **Rejected with an error:**
   - `schema:` / `$ref:` / `type:` in a response

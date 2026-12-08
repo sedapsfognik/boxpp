@@ -583,6 +583,8 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
             seen.add(inc)
             unique_includes.append(inc)
     
+    if operation.get("responseArray") or operation.get("bodyArray"):
+        unique_includes.append("#include <vector>")
     header_content = f"{_banner(spec)}\n#pragma once\n\n" + "\n".join(unique_includes) + "\n"
     
     # Add endpoint identifier for authorization
@@ -618,8 +620,16 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     # Add response type and content type macros
     if response_model:
         header_content += f"\n// Response type for this endpoint\n"
-        header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESPONSE_TYPE {response_model}\n"
+        if operation.get("responseArray"):
+            header_content += f"// A JSON list of {response_model} (array<{response_model}> in the spec)\n"
+            header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESPONSE_TYPE std::vector<{response_model}>\n"
+        else:
+            header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESPONSE_TYPE {response_model}\n"
         header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESPONSE_VALIDATOR {response_model}Validator\n"
+
+    # Whether the body is a JSON list of the body model: the handler takes it as `items`
+    header_content += f"\n// The body is a JSON list (array<Model>): BOXPP_HTTP(Service, Model, items)\n"
+    header_content += f"#define BOXPP_ENDPOINT_{op_name}_REQUEST_ARRAY {'true' if operation.get('bodyArray') else 'false'}\n"
     
     produces = operation.get("produces", "application/json")
     header_content += f"\n// Response content type from produces specification\n"

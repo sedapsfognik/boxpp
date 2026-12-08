@@ -138,14 +138,28 @@ std::shared_ptr<Account> accountOf(const ledger::AccountKey& key);
 ledger::templates::Meta
 meta(ledger_api::UpdateBalanceReason reason, std::optional<std::string> actor = std::nullopt, std::optional<std::string> comment = std::nullopt);
 
-// A posting's outcome as an HTTP answer: 200 with a Receipt (Posted / AlreadyPosted), 409 for an
-// idempotency conflict, 422 when the ledger refuses (insufficient funds, closed account, failed
-// precondition), 400 for an invalid request, 503 when the database is down or busy (Unavailable).
-// NothingToPost is a 200 too (a Receipt with no entry): the request was fine, nothing moved.
-boxpp::HttpResult<Receipt> answer(const ledger::PostOutcome& out);
-// A template that checks what the model can't (a hand's results must sum to zero): 400 with its
-// error, else the posting's answer.
-boxpp::HttpResult<Receipt> answer(const ledger::Result<ledger::JournalEntrySpec>& spec);
+// A posting's outcome as one item's Receipt: Posted (the entry and the balances it left),
+// AlreadyPosted (the first entry), NothingToPost (no entry), or the refusal with its error.
+Receipt answer(const ledger::PostOutcome& out);
+// A template that checks what the model can't (a hand's results must sum to zero): Invalid with
+// its error, else the posting's answer.
+Receipt answer(const ledger::Result<ledger::JournalEntrySpec>& spec);
+// An item the handler refuses before posting (Invalid, PreconditionFailed, Unavailable).
+Receipt refused(ledger::PostingResult result, const std::string& why);
+
+// A batch: every item posted on its own, in order, one Receipt each. The HTTP answer is 200 with
+// the list; what happened to an item is in its Receipt.
+template<typename Model, typename Post>
+boxpp::HttpResult<std::vector<Receipt>> each(const std::vector<std::shared_ptr<Model>>& items, Post&& post)
+{
+  auto receipts = std::make_shared<std::vector<Receipt>>();
+  receipts->reserve(items.size());
+  for (const auto& item : items)
+  {
+    receipts->push_back(post(*item));
+  }
+  return boxpp::HttpResult<std::vector<Receipt>>(Pistache::Http::Code::Ok, std::move(receipts));
+}
 
 // The legs of the casino callbacks a rollback names (their entries are found by the callback id
 // link). `missing` is the first id no entry has; `unavailable` says why the ledger couldn't be read.

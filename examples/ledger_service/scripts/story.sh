@@ -54,11 +54,25 @@ pretty() { python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), i
 field() { python3 -c "import json,sys; print(json.load(sys.stdin)['$1'])"; }
 
 step() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
-# post <path> <json> → prints "<status> <body>"
-post() {
+# batch <path> <json list> → prints "<http status> <list of receipts>"
+batch() {
   curl -s -o /tmp/ledger-story.body -w '%{http_code}' -X POST "$ADMIN$1" \
     -H "X-API-Key: $ADMIN_KEY" -H 'Content-Type: application/json' -d "$2"
   printf ' '; cat /tmp/ledger-story.body; echo
+}
+# post <path> <json> → one operation as a batch of one; prints "<status> <receipt>", the status
+# being the item's result as HTTP would say it (posted 200, conflict 409, refused 422, invalid 400,
+# unavailable 503). A body the endpoint rejects as a whole keeps its own status.
+post() {
+  local out status
+  out=$(batch "$1" "[$2]")
+  status=${out%% *}
+  if [[ $status != 200 ]]; then echo "$out"; return; fi
+  echo "${out#* }" | python3 -c '
+import json, sys
+r = json.load(sys.stdin)[0]
+code = {1: 200, 2: 200, 3: 200, 4: 422, 5: 422, 6: 422, 7: 409, 8: 400, 9: 503, 10: 503}[r["result"]]
+print(code, json.dumps(r))'
 }
 get() { curl -s -H "X-API-Key: $PUBLIC_KEY" "$PUBLIC$1"; }
 expect() { # expect <status> <"status body"> <what>
@@ -139,11 +153,14 @@ expect 422 "$(adjust -100000 adjust-overdraft)" "taking more than Bob has is ref
 available=$(get "/players/$bob/balances" | python3 -c 'import json,sys; print(sum(a["balance"] for a in json.load(sys.stdin)["accounts"] if a["account"]["type"] == 1))')
 [[ $available == 300 ]] && printf '\033[32mok\033[0m Bob has 3.00 available\n' || { printf '\033[31mFAILED\033[0m Bob has %s available, expected 300\n' "$available"; exit 1; }
 
-step "Carol ($carol) and Dave ($dave) deposit 100.00 each"
-for p in $carol $dave; do
-  out=$(post /deposit/approve "{\"player\":$p,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$(uuid)\"}")
-  expect 200 "$out" "deposit for $p"
-done
+step "Carol ($carol) and Dave ($dave) deposit 100.00 each, in one batch with a bad third item"
+deposit=$(uuid)
+out=$(batch /deposit/approve "[{\"player\":$carol,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$deposit\"},{\"player\":$dave,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction\":\"$(uuid)\"},{\"player\":$dave,\"funds\":$(funds 500),\"provider\":$SKRILL,\"transaction\":\"$deposit\"}]")
+expect 200 "$out" "the batch is answered item by item"
+results=$(echo "${out#* }" | python3 -c 'import json,sys; print(" ".join(str(r["result"]) for r in json.load(sys.stdin)))')
+[[ $results == "1 1 7" ]] && printf '\033[32mok\033[0m two deposits posted, the third (a reused transaction) refused on its own\n' \
+  || { printf '\033[31mFAILED\033[0m results %s, expected 1 1 7\n' "$results"; exit 1; }
+expect 400 "$(batch /deposit/approve "{\"player\":$carol}")" "a body that isn't a list is refused whole"
 
 step "Poker: both wait for a seat, sit down with 40.00, and play one hand"
 table="story-$run-table"

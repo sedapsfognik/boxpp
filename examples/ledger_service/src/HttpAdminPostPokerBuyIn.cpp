@@ -6,20 +6,28 @@
 // POST /poker/buy_in on the `admin` server - PokerBoughtIn: chips onto a table, from available or (with an entry) from a waitlist entry.
 // BuyIn, Rebuy, AutoRebuy: available or the entry → player_in_play(table); seating closes the entry.
 
-BOXPP_HTTP(LedgerService, PokerBoughtIn, body)
+namespace
 {
-  const auto meta = ledger_service::meta(body->reason());
-  if (const auto& entry = body->entry())
+Receipt post(const PokerBoughtIn& body)
+{
+  const auto meta = ledger_service::meta(body.reason());
+  if (const auto& entry = body.entry())
   {
     const ledger::templates::poker::SeatArgs seat{
-      .player         = body->player().value(),
-      .funds          = ledger_service::fundsOf(*body->funds()),
+      .player         = body.player().value(),
+      .funds          = ledger_service::fundsOf(*body.funds()),
       .entryId        = entry->value(),
-      .tableId        = body->table().value(),
-      .idempotencyKey = body->idempotency_key().value(),
+      .tableId        = body.table().value(),
+      .idempotencyKey = body.idempotency_key().value(),
     };
     return ledger_service::answer(ledger_service::engine().post(ledger::templates::poker::boughtIn(meta, seat)));
   }
   return ledger_service::answer(ledger_service::engine().post(ledger::templates::poker::boughtIn(
-    meta, body->player().value(), body->table().value(), ledger_service::fundsOf(*body->funds()), body->idempotency_key().value())));
+    meta, body.player().value(), body.table().value(), ledger_service::fundsOf(*body.funds()), body.idempotency_key().value())));
+}
+} // namespace
+
+BOXPP_HTTP(LedgerService, PokerBoughtIn, items)
+{
+  return ledger_service::each(items, post);
 }

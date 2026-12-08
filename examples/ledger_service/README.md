@@ -67,7 +67,7 @@ are in `infra/local/main.tf`), except `GET /health`.
 | `Funds`, `MoneyConfig` (models) | Every amount: money type + currency + `amount` in cents; a kind of money without an amount: money type + currency. Never one without the other |
 | `PaymentProvider`, `UpdateBalanceReason`, `MoneyType` | The platform's own numbers |
 | `AccountType`, `JournalTemplate`, `OwnerType`, `RefType`, `LinkType` | The ledger's chart: defined here, used by the ledger library through the generated enums |
-| `PostingResult` | Posted 1, AlreadyPosted 2, NothingToPost 3 (a Receipt); the rest are the engine's refusals, answered as HTTP errors |
+| `PostingResult` | Posted 1, AlreadyPosted 2, NothingToPost 3; the rest are refusals. Each item's Receipt carries one |
 | `MoneyType` non-cash units | Allowance 1001, BonusSlot 1002, RakePoints* 1003–1007 (participation rake, 10⁶ points per minor unit) |
 
 ```sh
@@ -116,10 +116,13 @@ account_service can hand them to the ledger — [COMPATIBILITY.md](COMPATIBILITY
 | `/casino/deposit/{reserve,release}`, `/casino/bonus/{activate,win/hold,settle}` | the casino bonus wallet: principal, held winnings, cash-out allowance |
 | `/promo/credit`, `/compensation/pay`, `/payroll/pay`, `/managed/{top_up,flush}`, `/balance/open`, `/currency/convert` | bonuses and prizes (to available or a table), compensation, pay, managed players, starting grants, FX |
 
-Answers: 200 `Receipt` (`Posted`, `AlreadyPosted` for a repeat, or `NothingToPost` when the
-balances leave nothing to move — a lost casino round), 400 invalid request, 409
-idempotency conflict, 422 refused by the ledger, 503 database busy or down (`Unavailable`: nothing
-was posted; retrying is safe). Handlers hold no try/catch and no validation: the body is already a
+Every posting endpoint takes a JSON list of its operation (a batch; one operation is a list of
+one) and answers 200 with a list of `Receipt`s in the same order. Items are independent: each is
+posted on its own, and its `Receipt` says what happened — `Posted`, `AlreadyPosted` for a repeat,
+`NothingToPost` when the balances leave nothing to move (a lost casino round), or a refusal
+(`InsufficientFunds`, `AccountClosed`, `PreconditionFailed`, `IdempotencyConflict`, `Invalid`,
+`Unavailable`: nothing posted for that item; retrying it is safe) with its `error`. A body that
+isn't a list of valid operations is a 400 for the whole request, and nothing is posted. Handlers hold no try/catch and no validation: the body is already a
 valid model, and boxpp's macros turn anything thrown into an error answer.
 
 ## Changing it

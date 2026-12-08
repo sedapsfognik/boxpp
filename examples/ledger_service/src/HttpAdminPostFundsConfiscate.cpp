@@ -8,21 +8,23 @@
 // from available, pending withdrawal or a withheld withdrawal (named by its transaction). Actor and
 // comment are required.
 
-BOXPP_HTTP(LedgerService, FundsConfiscated, body)
+namespace
 {
-  const auto unit   = ledger_service::unitOf(*body->funds());
-  const auto player = body->player().value();
+Receipt post(const FundsConfiscated& body)
+{
+  const auto unit   = ledger_service::unitOf(*body.funds());
+  const auto player = body.player().value();
   const auto from   = [&]() -> std::optional<ledger::AccountKey>
   {
-    switch (body->from())
+    switch (body.from())
     {
       case ledger_api::ConfiscatedFrom::Available:
         return ledger::chart::playerKey(ledger::AccountType::PlayerAvailable, player, unit);
       case ledger_api::ConfiscatedFrom::PendingWithdrawal:
         return ledger::chart::playerKey(ledger::AccountType::PlayerPendingWithdrawal, player, unit);
       case ledger_api::ConfiscatedFrom::Withheld:
-        return body->transaction()
-                 ? std::optional<ledger::AccountKey>(ledger::chart::playerKey(ledger::AccountType::PlayerWithheld, player, unit, body->transaction()->value()))
+        return body.transaction()
+                 ? std::optional<ledger::AccountKey>(ledger::chart::playerKey(ledger::AccountType::PlayerWithheld, player, unit, body.transaction()->value()))
                  : std::nullopt;
       default:
         return std::nullopt;
@@ -30,11 +32,17 @@ BOXPP_HTTP(LedgerService, FundsConfiscated, body)
   }();
   if (!from)
   {
-    return boxpp::HttpResult<Receipt>(Pistache::Http::Code::Bad_Request, "a withheld confiscation names the withdrawal's transaction");
+    return ledger_service::refused(ledger::PostingResult::Invalid, "a withheld confiscation names the withdrawal's transaction");
   }
-  return ledger_service::answer(ledger::templates::funds::confiscated(
-    ledger_service::meta(ledger_api::UpdateBalanceReason::FundsConfiscated, body->actor().value(), body->comment().value()),
-    *from,
-    ledger_service::fundsOf(*body->funds()),
-    body->idempotency_key().value()));
+  return ledger_service::answer(
+    ledger::templates::funds::confiscated(ledger_service::meta(ledger_api::UpdateBalanceReason::FundsConfiscated, body.actor().value(), body.comment().value()),
+                                          *from,
+                                          ledger_service::fundsOf(*body.funds()),
+                                          body.idempotency_key().value()));
+}
+} // namespace
+
+BOXPP_HTTP(LedgerService, FundsConfiscated, items)
+{
+  return ledger_service::each(items, post);
 }
