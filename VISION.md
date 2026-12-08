@@ -154,10 +154,10 @@ name: OrdersService
 
 http/post/orders:
   summary: Create an order
-  body: CreateOrderRequest
+  body: json::CreateOrderRequest
   responses:
     200: Order
-  auth: jwt
+  authorization: jwt
 ```
 
 ### 4. Generate
@@ -369,26 +369,25 @@ http/get/health:
 
 http/get/orders/{orderId}:
   summary: Get one order
-  params: GetOrderParams         # path + query parameters, validated as one model
+  query: GetOrderParams          # path + query parameters, validated as one model
   headers: [X-Request-Id]
   responses:
     200: Order
     404: ErrorResponse
-  auth: jwt                      # or: api_key
+  authorization: jwt             # or: api_key
 
 http/post/orders:
   summary: Create an order
-  body: CreateOrderRequest       # JSON by default
+  body: json::CreateOrderRequest # the encoding is part of the body
   responses:
     200: Order
-  auth: jwt
+  authorization: jwt
 
 http/post/orders/import:
-  body: ImportOrdersRequest
-  format: protobuf               # body and response as application/x-protobuf
+  body: protobuf::ImportOrdersRequest
   responses:
     200: ImportOrdersResponse
-  auth: api_key
+  authorization: api_key
 
 # --- WebSocket ----------------------------------------------------------------
 ws/orders.track:
@@ -501,7 +500,7 @@ spec, holding already-validated models:
 | `req.body` | `body:` (HTTP) |
 | `req.params` | `params:` (path + query) |
 | `req.headers` | `headers:` |
-| `req.auth` | `auth: jwt` (claims: `subject()`, `expiresAt()`, custom claims) |
+| `req.auth` | `authorization: jwt` (claims: `subject()`, `expiresAt()`, custom claims) |
 | `req.message` | `message:` (WebSocket, RabbitMQ) |
 | `req.connection` | WebSocket: push more messages later, close |
 | `req.args`, `req.chat` | Telegram |

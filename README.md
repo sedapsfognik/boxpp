@@ -1451,54 +1451,45 @@ resources:
 http/public/get/balance/{userId}:
   summary: "Get user balance by ID with optional currency filter"
   operationId: handleHttpGetBalanceById
-  parameters:
-    - query: GetBalanceByIdParams
-    - header: X-Request-Id
+  headers: [X-Request-Id]
+  query: GetBalanceByIdParams
   responses:
     "200":
       application/json: Balance
-  authorization:
-    type: jwt
+  authorization: jwt
 
 http/public/post/balance:
   summary: "Get user balance"
   operationId: handleHttpGetBalance
-  parameters:
-    - application/x-protobuf: GetBalanceRequest
-    - header: X-Request-Id
+  headers: [X-Request-Id]
+  body: protobuf::GetBalanceRequest
   responses:
     "200":
       application/x-protobuf: Balance
-  authorization:
-    type: jwt
+  authorization: jwt
 
 http/internal/post/balance:
   summary: "Internal endpoint with API key"
   operationId: handleHttpPrivateBalance
-  parameters:
-    - header: X-Request-Id
-    - multipart/form-data: Balance
-    - query: GetBalanceRequest
+  headers: [X-Request-Id]
+  body: multipart::Balance
+  query: GetBalanceRequest
   responses:
     "200":
       application/x-protobuf: Balance
-  authorization:
-    type: api_key
+  authorization: api_key
 ```
 
 **Endpoint features:**
 - **Server, method + path** — keyed as `http/<server>/<method>/<path>`: `http/public/get/balance/{userId}`, `http/public/post/balance`, `http/internal/post/balance`. The server is a `resources.http` name with its own port, so the same path can live on two servers; `{name}` path parameters are fields of the `query:` model
 - **Response format** — `responses.200.<mime>: Model` (e.g., `application/json: Balance`)
-- **Parameters from multiple sources:**
-  - `application/x-protobuf:` — Protobuf request body
-  - `application/json:` — JSON request body
-  - `multipart/form-data:` — file uploads and form fields
-  - `header:` — HTTP headers (validated against model)
+- **Inputs, each a key of its own and at most once:**
+  - `headers: [X-Request-Id, optional<X-Trace-Id>]` — HTTP headers (validated against their models)
   - `query:` — URL path parameters + query string (validated together as one model)
-- **Authorization types:**
-  - `jwt` — JWT token validation
-  - `api_key` — API key authentication
-  - (omit for public endpoints)
+  - `body: <encoding>::<Model>` — the body and its wire format: `json::`, `protobuf::`, or
+    `multipart::` (file uploads and form fields); `json::array<Model>` is a list of models
+- **Authorization:** `authorization: jwt` (JWT token validation) or `authorization: api_key`
+  (API key authentication); omit it for public endpoints
 
 ### One Spec, Every Transport
 
@@ -1523,14 +1514,12 @@ http/public/get/health:            # GET /health on the public server — no aut
 
 http/admin/post/echo:              # POST /echo on the admin server — API-key protected
   operationId: handleHttpDemoEcho
-  parameters:
-    - application/json: EchoRequest
-    - header: X-Request-Id
+  headers: [X-Request-Id]
+  body: json::EchoRequest
   responses:
     "200":
       application/json: EchoResponse
-  authorization:
-    type: api_key                  # or `jwt`
+  authorization: api_key          # or `jwt`
 ```
 
 Each `resources.http` name is a server with its own port; an endpoint is
@@ -1565,15 +1554,11 @@ resources:
 
 ws/public/Echo:                    # server `public` takes the message Echo
   operationId: handleWsPublicEcho
-  parameters:
-    - application/json: Echo
   response:
     application/json: EchoResponse
 
 ws/public/GetNote:
   operationId: handleWsPublicGetNote
-  parameters:
-    - application/json: GetNote
   response:
     application/json: Note
 ```
@@ -1642,8 +1627,6 @@ rmq/bus/demo_commands:                   # rmq/<connection>/<queue>
 
 rmq/bus/demo_commands/StoreNote:         # rmq/<connection>/<queue>/<Model>
   operationId: handleRmqStoreNote
-  parameters:
-    - application/json: StoreNote
   response:                              # optional: publish the handler's result
     exchange: demo.events
     routingKey: demo.events.note_stored
@@ -1737,13 +1720,10 @@ resources:
 
 tgbot/support/LatestNotes:          # "/notes 5" on the support bot
   operationId: handleTgSupportLatestNotes
-  parameters:
-    - application/sss: LatestNotes
 
 tgbot/main/text:                    # any text that is not a command, on the main bot
   operationId: handleTgMainText
-  parameters:
-    - application/sss: EchoText     # optional: without it the handler reads msg.text
+  body: sss::EchoText             # optional: without it the handler reads msg.text
 ```
 
 - The command selects the handler; its arguments are parsed into the model (one
@@ -1906,7 +1886,7 @@ properties:
     pattern: ^[A-Z]{3}$
 ```
 
-Reference with `- query: GetBalanceByIdParams` in the endpoint specification. The `UrlParamsReader` handles both path parameters and query parameters together:
+Reference with `query: GetBalanceByIdParams` in the endpoint specification. The `UrlParamsReader` handles both path parameters and query parameters together:
 
 ```cpp
 // Parse /balance/123?currency=USD against pattern /balance/{userId}

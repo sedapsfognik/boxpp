@@ -41,16 +41,14 @@ http/admin/post/echo:
     header. Validates the EchoRequest body against the model spec and returns
     the same text in an EchoResponse. Requires the X-API-Key header.
   operationId: handleHttpDemoEcho
-  parameters:
-    - application/json: EchoRequest
-    - header: X-Request-Id
+  headers: [X-Request-Id]
+  body: json::EchoRequest
   responses:
     "200":
       application/json: EchoResponse
     "400":
       description: "Bad request — missing or invalid 'text' field"
-  authorization:
-    type: api_key
+  authorization: api_key
 
 http/admin/post/notes:
   summary: "Store a note (API-key protected)"
@@ -60,8 +58,7 @@ http/admin/post/notes:
     records the creation in the `audit` MySQL database and returns the stored
     Note (with its generated id) read back from PostgreSQL.
   operationId: handleHttpDemoCreateNote
-  parameters:
-    - application/json: CreateNoteRequest
+  body: json::CreateNoteRequest
   responses:
     "200":
       application/json: Note
@@ -69,8 +66,7 @@ http/admin/post/notes:
       description: "Bad request — invalid note"
     "500":
       description: "Database error"
-  authorization:
-    type: api_key
+  authorization: api_key
 
 http/admin/get/notes:
   summary: "List stored notes (API-key protected)"
@@ -83,8 +79,7 @@ http/admin/get/notes:
       application/json: NoteList
     "500":
       description: "Database error"
-  authorization:
-    type: api_key
+  authorization: api_key
 
 http/admin/get/notes/{public_id}:
   summary: "Get one note by its public id (API-key protected)"
@@ -94,9 +89,8 @@ http/admin/get/notes/{public_id}:
     the handler receives them as boxpp::Uuid values. 404 when no note has that
     public id.
   operationId: handleHttpDemoGetNote
-  parameters:
-    - header: X-Request-Id
-    - query: NoteRef
+  headers: [X-Request-Id]
+  query: NoteRef
   responses:
     "200":
       application/json: Note
@@ -104,8 +98,7 @@ http/admin/get/notes/{public_id}:
       description: "public_id or X-Request-Id is not a UUID"
     "404":
       description: "No note with that public id"
-  authorization:
-    type: api_key
+  authorization: api_key
 
 # WebSocket: ws/<server>/<Model>. <server> is a resources.websocket name, and
 # clients connect to ws://host:port/<server>; every message is an envelope
@@ -119,8 +112,6 @@ ws/public/Echo:
   summary: "Echo a text back"
   description: Replies with the same text as an EchoResponse.
   operationId: handleWsPublicEcho
-  parameters:
-    - application/json: Echo
   response:
     application/json: EchoResponse
 
@@ -130,8 +121,6 @@ ws/public/GetNote:
     Reads the note from the `notes` database; an unknown public id is
     answered with error 404.
   operationId: handleWsPublicGetNote
-  parameters:
-    - application/json: GetNote
   response:
     application/json: Note
 
@@ -139,8 +128,6 @@ ws/admin/NotesPage:
   summary: "The latest notes"
   description: Replies with the newest `limit` notes, newest first.
   operationId: handleWsAdminNotesPage
-  parameters:
-    - application/json: NotesPage
   response:
     application/json: NoteList
 
@@ -150,8 +137,6 @@ ws/admin/CreateNote:
     The WebSocket twin of POST /notes (admin HTTP server): stores the note (PostgreSQL
     `notes`, audit row in MySQL `audit`) and replies with the stored Note.
   operationId: handleWsAdminCreateNote
-  parameters:
-    - application/json: CreateNote
   response:
     application/json: Note
 
@@ -176,8 +161,6 @@ rmq/bus/demo_commands/EchoCommand:
     {"type_id": 1, "text": "…"} → publishes an Echoed event to demo.events /
     demo.events.echoed.
   operationId: handleRmqEcho
-  parameters:
-    - application/json: EchoCommand
   response:
     exchange: demo.events
     routingKey: demo.events.echoed
@@ -190,8 +173,6 @@ rmq/bus/demo_commands/StoreNote:
     row in MySQL `audit`) and publishes a NoteStored event to demo.events /
     demo.events.note_stored.
   operationId: handleRmqStoreNote
-  parameters:
-    - application/json: StoreNote
   response:
     exchange: demo.events
     routingKey: demo.events.note_stored
@@ -206,15 +187,11 @@ rmq/bus/demo_events:
 rmq/bus/demo_events/Echoed:
   summary: "Log an echo"
   operationId: handleRmqEchoed
-  parameters:
-    - application/json: Echoed
 
 rmq/bus/demo_events/NoteStored:
   summary: "Count a stored note"
   description: Increments `demo:notes_stored` in the `cache` Redis.
   operationId: handleRmqNoteStored
-  parameters:
-    - application/json: NoteStored
 
 chron/demo_heartbeat:
   summary: "Periodic heartbeat job"
@@ -242,15 +219,11 @@ tgbot/main/Start:
   summary: "/start — greet"
   description: Greets the user and lists the bot's commands.
   operationId: handleTgMainStart
-  parameters:
-    - application/sss: Start
 
 tgbot/main/Say:
   summary: "/say <text…> — say it back"
   description: Replies with the text, spaces and all.
   operationId: handleTgMainSay
-  parameters:
-    - application/sss: Say
 
 tgbot/main/ShowNote:
   summary: "/note <public_id> — show a note"
@@ -258,8 +231,6 @@ tgbot/main/ShowNote:
     Reads the note from the `notes` database; an unknown public id is answered
     as such, one that is not a UUID with the usage.
   operationId: handleTgMainShowNote
-  parameters:
-    - application/sss: ShowNote
 
 tgbot/main/text:
   summary: "Plain text — echo it"
@@ -267,19 +238,14 @@ tgbot/main/text:
     Any text that is not a command, parsed and validated as an EchoText (its one
     field takes the whole text) and echoed back.
   operationId: handleTgMainText
-  parameters:
-    - application/sss: EchoText
+  body: sss::EchoText
 
 tgbot/support/Welcome:
   summary: "/start — greet"
   description: Greets the user and lists the support bot's commands.
   operationId: handleTgSupportWelcome
-  parameters:
-    - application/sss: Welcome
 
 tgbot/support/LatestNotes:
   summary: "/notes <limit> — the latest notes"
   description: Lists the newest `limit` notes; the bot has no plain-text handler.
   operationId: handleTgSupportLatestNotes
-  parameters:
-    - application/sss: LatestNotes

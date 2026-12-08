@@ -171,11 +171,23 @@ BODYLESS_METHODS = ("get", "delete")
 
 PATH_PARAM = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
+AUTH_TYPES = ("api_key", "jwt")
 
-_BODY_NOTATION = ("a request body is `- application/json: <Model>` (or `application/x-protobuf: <Model>`); "
-                  "a JSON body may be a list, `- application/json: array<Model>`")
+
+# A payload is `<encoding>::<type>`: the wire format, then a model or `array<Model>`.
+ENCODINGS = {
+    "json": "application/json",
+    "protobuf": "application/x-protobuf",
+    "multipart": "multipart/form-data",
+    "sss": "application/sss",
+}
+
+_BODY_NOTATION = ("a body is `body: <encoding>::<Model>` — `json::`, `protobuf::` or `multipart::` "
+                  "(`json::array<Model>` for a list)")
 
 _ARRAY = re.compile(r"^array<\s*([A-Za-z_][A-Za-z0-9_]*)\s*>$")
+_PAYLOAD = re.compile(r"^([a-z]+)::(.+)$")
+_HEADER = re.compile(r"^(optional<\s*)?([A-Za-z][A-Za-z0-9-]*)(\s*>)?$")
 
 
 def _body_model(key: str, value: str, mime: str, what: str):
@@ -187,38 +199,73 @@ def _body_model(key: str, value: str, mime: str, what: str):
             raise ServiceSpecError(f"{key}: {what} `{value}` — only a model or `array<Model>` (a list of one model)")
         return value, False
     if mime != "application/json":
-        raise ServiceSpecError(f"{key}: {what} `{value}` — a list is JSON only (`application/json: array<Model>`)")
+        raise ServiceSpecError(f"{key}: {what} `{value}` — a list is JSON only (`json::array<Model>`)")
     return m.group(1), True
+
+
+def payload(key: str, value, what: str, allowed: Tuple[str, ...]):
+    """(mime, model, is_array) of `<encoding>::<Model>` or `<encoding>::array<Model>`."""
+    if not isinstance(value, str) or not _PAYLOAD.match(value.strip()):
+        raise ServiceSpecError(f"{key}: {what} is `<encoding>::<Model>` ({', '.join(e + '::' for e in allowed)}), "
+                               f"not {value!r}")
+    encoding, rest = _PAYLOAD.match(value.strip()).groups()
+    if encoding not in ENCODINGS:
+        raise ServiceSpecError(f"{key}: {what}: unknown encoding `{encoding}::` — one of "
+                               f"{', '.join(e + '::' for e in ENCODINGS)}")
+    if encoding not in allowed:
+        raise ServiceSpecError(f"{key}: {what} can't be `{encoding}::` here — {', '.join(e + '::' for e in allowed)}")
+    mime = ENCODINGS[encoding]
+    model, is_array = _body_model(key, rest, mime, what)
+    return mime, model, is_array
+
+
+def reject_parameters(key: str, op: Dict, instead: str) -> None:
+    """`parameters:` is gone from every endpoint kind; say what replaces it."""
+    if "parameters" in op:
+        raise ServiceSpecError(f"{key}: `parameters:` is gone — {instead}")
 
 
 _RESPONSE_NOTATION = "a response is `\"200\": {application/json: <Model>}` (or `application/x-protobuf: <Model>`)"
 
 
-def _http_parameters(key: str, params) -> Dict:
-    """The models of an HTTP endpoint's `parameters:` list (and its header names)."""
-    found: Dict = {"headers": None, "body": None, "consumes": None, "multipart": None,
-                                       "query": None, "path": None}
-    for p in params if isinstance(params, list) else []:
-        if not isinstance(p, dict):
-            continue
-        for legacy in ("body", "in", "schema"):
-            if legacy in p:
-                raise ServiceSpecError(f"{key}: parameter `{legacy}:` is not read — {_BODY_NOTATION}")
-        if "header" in p:
-            found["headers"] = (found["headers"] or []) + [str(p["header"])]
-        elif isinstance(p.get("path"), str):
-            found["path"] = p["path"].strip()
-        elif isinstance(p.get("application/x-protobuf"), str):
-            found["body"], found["bodyArray"] = _body_model(key, p["application/x-protobuf"], "application/x-protobuf", "the body")
-            found["consumes"] = "application/x-protobuf"
-        elif isinstance(p.get("application/json"), str):
-            found["body"], found["bodyArray"] = _body_model(key, p["application/json"], "application/json", "the body")
-            found["consumes"] = "application/json"
-        elif "multipart/form-data" in p:
-            mp = p["multipart/form-data"]
-            found["multipart"] = mp.strip() if isinstance(mp, str) else (mp.get("type") if isinstance(mp, dict) else None)
-        elif isinstance(p.get("query"), str):
-            found["query"] = p["query"].strip()
+def _http_headers(key: str, value) -> List[Dict]:
+    """`headers: [X-Request-Id, optional<X-Trace-Id>]`: each header's name and whether it is required."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or not value:
+        raise ServiceSpecError(f"{key}: `headers:` is a list of header names, e.g. `[X-Request-Id, optional<X-Trace-Id>]`")
+    headers = []
+    for item in value:
+        m = _HEADER.match(str(item).strip()) if isinstance(item, str) else None
+        if not m or bool(m.group(1)) != bool(m.group(3)):
+            raise ServiceSpecError(f"{key}: header `{item}` — a header name (`X-Request-Id`) or `optional<X-Request-Id>`")
+        headers.append({"name": m.group(2), "required": not m.group(1)})
+    names = [h["name"] for h in headers]
+    if len(set(n.lower() for n in names)) != len(names):
+        raise ServiceSpecError(f"{key}: a header is listed twice in `headers:`")
+    return headers
+
+
+def _http_inputs(key: str, op: Dict) -> Dict:
+    """An HTTP endpoint's inputs: `headers:`, `query:` and `body:`, each at most once."""
+    reject_parameters(key, op, "an HTTP endpoint takes `headers: [<Header-Name>, …]`, `query: <Model>` and "
+                               "`body: <encoding>::<Model>` as keys of its own")
+    found: Dict = {"headers": _http_headers(key, op.get("headers")), "body": None, "bodyArray": False,
+                   "consumes": None, "multipart": None, "query": None}
+    query = op.get("query")
+    if query is not None:
+        if not isinstance(query, str) or "::" in query or "<" in query:
+            raise ServiceSpecError(f"{key}: `query:` is one model (the query string and the {{path}} parameters), "
+                                   f"not {query!r}")
+        found["query"] = query.strip()
+    if op.get("body") is not None:
+        mime, model, is_array = payload(key, op["body"], "the body", ("json", "protobuf", "multipart"))
+        if mime == "multipart/form-data":
+            if is_array:
+                raise ServiceSpecError(f"{key}: a multipart body is one model, not a list")
+            found["multipart"] = model
+        else:
+            found["body"], found["bodyArray"], found["consumes"] = model, is_array, mime
     return found
 
 
@@ -227,7 +274,7 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
 
     <server> is a resources.http name (each server has its own port); the path
     is what clients call on it, path parameters written `{name}` and read into
-    the `query:` (or `path:`) model's field of that name.
+    the `query:` model's field of that name.
     """
     resources = load_resources(spec)
     for legacy in ("operations", "paths"):
@@ -260,16 +307,17 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
         op_id = op.get("operationId") or f"handleHttp{pascal(server)}{method.capitalize()}{pascal(path)}"
         for legacy in ("consumes", "produces"):
             if legacy in op:
-                raise ServiceSpecError(f"{key}: `{legacy}:` is not read — the media type is the key of the body "
-                                 f"parameter and of the response (`application/x-protobuf: <Model>`)")
-        found = _http_parameters(key, op.get("parameters") or [])
-        has_headers = found["headers"] is not None
+                raise ServiceSpecError(f"{key}: `{legacy}:` is not read — the body names its encoding "
+                                 f"(`body: protobuf::<Model>`), the response its media type "
+                                 f"(`application/x-protobuf: <Model>`)")
+        found = _http_inputs(key, op)
+        has_headers = bool(found["headers"])
         body_model, multipart_model = found["body"], found["multipart"]
         if method in BODYLESS_METHODS and (body_model or multipart_model):
             raise ServiceSpecError(f"{key}: a {method.upper()} has no body — HTTP gives a {method.upper()} body no "
                              f"meaning (browsers can't send one, proxies drop it); take the input as a "
                              f"`query:` model, or make the endpoint a POST")
-        query_model, path_model = found["query"], found["path"]
+        query_model, path_model = found["query"], None
 
         path_params = PATH_PARAM.findall(path)
         if path_params:
@@ -318,14 +366,12 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
         }
         if body_model:
             operation["bodyModel"] = body_model
-            if found.get("bodyArray"):
-                if has_headers or multipart_model:
-                    raise ServiceSpecError(f"{key}: a list body (`array<{body_model}>`) can't be combined with "
-                                           f"headers or multipart parameters")
+            if found["bodyArray"]:
                 operation["bodyArray"] = True
         if has_headers:
             operation["headersModel"] = headers_model_name(op_id)
-        operation["headerNames"] = found["headers"] or []
+        operation["headerNames"] = [h["name"] for h in found["headers"]]
+        operation["headers"] = found["headers"]
         if multipart_model:
             operation["multipartModel"] = multipart_model
         if query_model:
@@ -333,8 +379,14 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
         if path_model:
             operation["pathModel"] = path_model
         auth_spec = op.get("authorization")
-        if isinstance(auth_spec, dict) and auth_spec.get("type"):
-            operation["authType"] = auth_spec["type"]
+        if isinstance(auth_spec, dict):
+            raise ServiceSpecError(f"{key}: `authorization:` is the scheme itself — `authorization: "
+                                   f"{auth_spec.get('type', 'api_key')}`, not a mapping")
+        if auth_spec is not None:
+            if auth_spec not in AUTH_TYPES:
+                raise ServiceSpecError(f"{key}: `authorization: {auth_spec}` — one of {', '.join(AUTH_TYPES)} "
+                                       f"(leave it out for a public endpoint)")
+            operation["authType"] = auth_spec
 
         responses = op.get("responses") or {}
         if not isinstance(responses, dict):
@@ -367,7 +419,7 @@ _WS_MODEL = re.compile(r"[A-Z][A-Za-z0-9]*")
 
 
 def _first_json_model(block) -> Optional[str]:
-    """The model of the first `application/…: Model` entry of a parameters list or response mapping."""
+    """The model of the first `application/…: Model` entry of a response mapping."""
     items = block if isinstance(block, list) else [block]
     for item in items:
         if isinstance(item, dict):
@@ -409,9 +461,9 @@ def ws_operations(spec: Dict, messages: Optional[Dict[str, MessageType]] = None)
             if misplaced in op:
                 raise ServiceSpecError(f"{key}: `{misplaced}:` belongs in {where}, not in the handler")
 
-        body_model = _first_json_model(op.get("parameters") or [])
-        if body_model is not None and body_model != model:
-            raise ServiceSpecError(f"{key}: parameters name {body_model}, but the key names {model}: they must be the same model")
+        reject_parameters(key, op, f"the message is the key's model ({model}), JSON in the envelope's data")
+        if "body" in op:
+            raise ServiceSpecError(f"{key}: a WebSocket message takes no `body:` — its model is in the key ({model})")
         response_model = _first_json_model(op.get("response") or op.get("responses") or {})
         if response_model is None:
             raise ServiceSpecError(f"{key}: `response:` must name the reply model (`application/json: <Model>`)")
@@ -544,9 +596,9 @@ def rmq_operations(spec: Dict, messages: Optional[Dict[str, MessageType]] = None
         if "connection" in op:
             raise ServiceSpecError(f"{key}: `connection:` belongs in the key (`rmq/<connection>/<queue>/<Model>`), "
                              f"not in the handler")
-        body_model = _first_json_model(op.get("parameters") or [])
-        if body_model is not None and body_model != model:
-            raise ServiceSpecError(f"{key}: parameters name {body_model}, but the key names {model}: they must be the same model")
+        reject_parameters(key, op, f"the message is the key's model ({model}), the body's JSON")
+        if "body" in op:
+            raise ServiceSpecError(f"{key}: a RabbitMQ message takes no `body:` — its model is in the key ({model})")
         info = model_info(spec, model)
         if info is None and SPEC_PATH_KEY in spec:
             raise ServiceSpecError(f"{key}: {model} is not a model of the protocol")
@@ -764,9 +816,14 @@ def tgbot_operations(spec: Dict, messages: Optional[Dict[str, MessageType]] = No
             raise ServiceSpecError(f"{key}: a Telegram message type is a mapping")
         if "bot" in op:
             raise ServiceSpecError(f"{key}: `bot:` belongs in the key (`tgbot/<bot>/<Model>`), not in the handler")
-        sss = [p["application/sss"] for p in (op.get("parameters") or [])
-               if isinstance(p, dict) and "application/sss" in p]
-        param_model = sss[0] if sss else None
+        if model == "text":
+            reject_parameters(key, op, "plain text names its model as `body: sss::<Model>`")
+            param_model = payload(key, op["body"], "the body", ("sss",))[1] if op.get("body") is not None else None
+        else:
+            reject_parameters(key, op, f"a command is the key's model ({model}), its arguments space-separated")
+            if "body" in op:
+                raise ServiceSpecError(f"{key}: a command takes no `body:` — its model is in the key ({model})")
+            param_model = None
 
         if model == "text":
             info = model_info(spec, param_model) if param_model else None
@@ -787,8 +844,6 @@ def tgbot_operations(spec: Dict, messages: Optional[Dict[str, MessageType]] = No
 
         if not _WS_MODEL.fullmatch(model):
             raise ServiceSpecError(f"{key}: '{model}' must be the message's model name (PascalCase), or `text`")
-        if param_model is not None and param_model != model:
-            raise ServiceSpecError(f"{key}: parameters name {param_model}, but the key names {model}: they must be the same model")
         message = messages.get(model)
         if message is None:
             raise ServiceSpecError(f"{key}: {model} is not a message — derive it from the bot's family base (a model with "

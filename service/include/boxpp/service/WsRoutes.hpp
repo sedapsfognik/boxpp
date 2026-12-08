@@ -9,8 +9,6 @@
 //
 //   ws/public/JoinTable:           # ws/<server>/<Model>
 //     operationId: handleJoinTable
-//     parameters:
-//       - application/json: JoinTable
 //     response:
 //       application/json: JoinTableResult
 //

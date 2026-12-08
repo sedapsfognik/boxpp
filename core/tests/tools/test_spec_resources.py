@@ -106,17 +106,16 @@ class TestGeneratedService(unittest.TestCase):
          "rabbitmq": ["bus", "partners"], "websocket": ["live"], "tgbot": ["support"]},
         **{
             "http/public/get/health": _HEALTH,
-            "http/admin/get/orders/{id}": {"operationId": "handleOrders", "parameters": [{"query": "OrderCreated"}],
+            "http/admin/get/orders/{id}": {"operationId": "handleOrders", "query": "OrderCreated",
                                         "responses": {"200": {"description": "ok"}}},
             "ws/live/OrderUpdate": {"operationId": "handleLive",
-                                    "parameters": [{"application/json": "OrderUpdate"}],
                                     "response": {"application/json": "OrderAck"}},
             "rmq/bus/orders_queue": {"bindings": [{"exchange": "orders", "routingKey": "orders.created"}]},
             "rmq/bus/orders_queue/OrderCreated": {
                 "operationId": "handleCreated",
                 "response": {"connection": "partners", "exchange": "p", "routingKey": "k",
                              "application/json": "OrderAck"}},
-            "tgbot/support/Hello": {"operationId": "handleStart", "parameters": [{"application/sss": "Hello"}]},
+            "tgbot/support/Hello": {"operationId": "handleStart"},
         })
 
     @classmethod
@@ -170,7 +169,7 @@ class TestGeneratedService(unittest.TestCase):
 
     def test_auth_uses_the_endpoints_server(self):
         spec = _spec({"http": ["admin"]}, **{"http/admin/get/x": {
-            "operationId": "handleX", "authorization": {"type": "api_key"},
+            "operationId": "handleX", "authorization": "api_key",
             "responses": {"200": {"description": "ok"}}}})
         op = svc.http_operations(spec)[0]
         self.assertIn("service->getHttpSettings(BOXPP_ENDPOINT_handleX_SERVER)", gen.generate_endpoint_header(spec, op))
@@ -214,9 +213,9 @@ class TestGeneratedService(unittest.TestCase):
             ({"http/main": _HEALTH}, "`http/<server>/<method>/<path>`"),
             ({"http/main/get/health": dict(_HEALTH, server="main")}, "`server:` belongs in the key"),
             ({"http/main/get/orders/{id}": _HEALTH}, "need a `query:` model"),
-            ({"http/main/get/echo": dict(_HEALTH, parameters=[{"application/json": "Echo"}])},
+            ({"http/main/get/echo": dict(_HEALTH, body="json::Echo")},
              "a GET has no body"),
-            ({"http/main/delete/orders": dict(_HEALTH, parameters=[{"multipart/form-data": "Files"}])},
+            ({"http/main/delete/orders": dict(_HEALTH, body="multipart::Files")},
              "a DELETE has no body"),
             ({"http/nope/get/health": _HEALTH}, "not a declared http resource"),
         ]:
@@ -238,15 +237,15 @@ class TestGeneratedService(unittest.TestCase):
         for responses in legacy_response:
             with self.assertRaisesRegex(ValueError, r"is not read — a response is `\"200\": \{application/json"):
                 svc.http_operations(_spec(main, **{"http/main/get/health": {"responses": responses}}))
-        for param in ({"body": "Order"}, {"in": "body", "name": "body", "schema": {"$ref": "Order"}}):
-            with self.assertRaisesRegex(ValueError, "is not read — a request body is `- application/json"):
+        for param in ({"application/json": "Order"}, {"query": "OrderRef"}, {"header": "X-Request-Id"}):
+            with self.assertRaisesRegex(ValueError, "`parameters:` is gone — an HTTP endpoint takes `headers:"):
                 svc.http_operations(_spec(main, **{"http/main/post/orders": {"parameters": [param]}}))
         for legacy in ("consumes", "produces"):
             with self.assertRaisesRegex(ValueError, f"`{legacy}:` is not read"):
                 svc.http_operations(_spec(main, **{"http/main/get/health": dict(_HEALTH, **{legacy: ["text/plain"]})}))
 
         ops = svc.http_operations(_spec(main, **{
-            "http/main/post/orders": {"parameters": [{"application/x-protobuf": "Order"}],
+            "http/main/post/orders": {"body": "protobuf::Order",
                                       "responses": {"200": {"description": "made", "application/json": "Receipt"},
                                                     "400": {"description": "bad order"}}}}))
         self.assertEqual({k: ops[0].get(k) for k in ("bodyModel", "consumes", "responseModel", "produces")},
@@ -256,9 +255,9 @@ class TestGeneratedService(unittest.TestCase):
     def test_http_list_bodies_and_responses(self):
         main = {"http": ["main"]}
         ops = svc.http_operations(_spec(main, **{
-            "http/main/post/orders": {"parameters": [{"application/json": "array<Order>"}],
+            "http/main/post/orders": {"body": "json::array<Order>",
                                       "responses": {"200": {"application/json": "array<Receipt>"}}},
-            "http/main/post/order": {"parameters": [{"application/json": "Order"}],
+            "http/main/post/order": {"body": "json::Order",
                                      "responses": {"200": {"application/json": "Receipt"}}}}))
         by_key = {op["key"]: op for op in ops}
         listed, single = by_key["http/main/post/orders"], by_key["http/main/post/order"]
@@ -271,20 +270,46 @@ class TestGeneratedService(unittest.TestCase):
         self.assertIn("_RESPONSE_TYPE std::vector<Receipt>", header)
         self.assertIn("_REQUEST_ARRAY false", gen.generate_endpoint_header(_spec(main), single))
 
-        for params, error in (([{"application/x-protobuf": "array<Order>"}], "a list is JSON only"),
-                              ([{"application/json": "array<array<Order>>"}], "only a model or `array<Model>`"),
-                              ([{"application/json": "optional<Order>"}], "only a model or `array<Model>`"),
-                              ([{"header": "X-Request-Id"}, {"application/json": "array<Order>"}], "can't be combined with headers")):
-            with self.subTest(params=params):
+        for body, error in (("protobuf::array<Order>", "a list is JSON only"),
+                            ("json::array<array<Order>>", "only a model or `array<Model>`"),
+                            ("json::optional<Order>", "only a model or `array<Model>`"),
+                            ("multipart::array<Files>", "a list is JSON only"),
+                            ("Order", "the body is `<encoding>::<Model>`"),
+                            ("xml::Order", "unknown encoding `xml::`"),
+                            ("sss::Order", "can't be `sss::` here")):
+            with self.subTest(body=body):
                 with self.assertRaisesRegex(ValueError, error):
-                    svc.http_operations(_spec(main, **{"http/main/post/orders": {"parameters": params}}))
+                    svc.http_operations(_spec(main, **{"http/main/post/orders": {"body": body}}))
         with self.assertRaisesRegex(ValueError, "a list is JSON only"):
             svc.http_operations(_spec(main, **{"http/main/post/orders": {
                 "responses": {"200": {"application/x-protobuf": "array<Receipt>"}}}}))
 
+    def test_http_inputs_are_keys(self):
+        main = {"http": ["main"]}
+        op = svc.http_operations(_spec(main, **{"http/main/post/deposits": {
+            "headers": ["X-Request-Id", "optional<X-Trace-Id>"], "query": "PlayerRef",
+            "body": "json::array<Deposit>", "authorization": "api_key"}}))[0]
+        self.assertEqual((op["queryModel"], op["bodyModel"], op.get("bodyArray"), op["authType"]),
+                         ("PlayerRef", "Deposit", True, "api_key"))
+        self.assertEqual(op["headers"], [{"name": "X-Request-Id", "required": True},
+                                         {"name": "X-Trace-Id", "required": False}])
+        self.assertEqual(op["headerNames"], ["X-Request-Id", "X-Trace-Id"])
+        multipart = svc.http_operations(_spec(main, **{"http/main/post/files": {"body": "multipart::Files"}}))[0]
+        self.assertEqual((multipart.get("multipartModel"), multipart.get("bodyModel")), ("Files", None))
+
+        for extra, error in (({"headers": "X-Request-Id"}, "`headers:` is a list"),
+                             ({"headers": ["optional<X-Request-Id"]}, "header `optional<X-Request-Id`"),
+                             ({"headers": ["X-Request-Id", "x-request-id"]}, "listed twice"),
+                             ({"query": "json::PlayerRef"}, "`query:` is one model"),
+                             ({"authorization": {"type": "api_key"}}, "`authorization: api_key`, not a mapping"),
+                             ({"authorization": "basic"}, "one of api_key, jwt")):
+            with self.subTest(extra=extra):
+                with self.assertRaisesRegex(ValueError, error):
+                    svc.http_operations(_spec(main, **{"http/main/post/deposits": extra}))
+
     def test_http_path_parameters_are_the_query_models_fields(self):
         spec = self.models.attach(_spec({"http": ["admin"]}, **{
-            "http/admin/get/orders/{order_id}": {"parameters": [{"query": "OrderCreated"}]}}))
+            "http/admin/get/orders/{order_id}": {"query": "OrderCreated"}}))
         with self.assertRaisesRegex(ValueError, "OrderCreated has no field order_id"):
             svc.http_operations(spec)
 
@@ -415,7 +440,7 @@ _MESSAGES = {
 
 
 def _handler(model, **extra):
-    op = {"operationId": f"handle{model}", "parameters": [{"application/json": model}],
+    op = {"operationId": f"handle{model}",
           "response": {"application/json": "Reply"}}
     op.update(extra)
     return {k: v for k, v in op.items() if v is not None}
@@ -450,7 +475,9 @@ class TestWsMessages(unittest.TestCase):
         self.assertRejected({"ws/public/PublicMessage": _handler("PublicMessage")}, "leaves type_id open")
         self.assertRejected({"ws/public/Echo": _handler("Echo", typeId=1)}, "`typeId:` belongs in the Echo spec")
         self.assertRejected({"ws/public/Echo": _handler("Echo", server="admin")}, "`server:` belongs in the key")
-        self.assertRejected({"ws/public/Echo": _handler("GetNote")}, "must be the same model")
+        self.assertRejected({"ws/public/Echo": dict(_handler("Echo"), parameters=[{"application/json": "Echo"}])},
+                            "`parameters:` is gone")
+        self.assertRejected({"ws/public/Echo": dict(_handler("Echo"), body="json::Echo")}, "takes no `body:`")
         self.assertRejected({"ws/public/Echo": _handler("Echo", response=None)}, "`response:`")
         self.assertRejected({"ws/public/echo": _handler("echo")}, "PascalCase")
         self.assertRejected({"ws/public": _handler("Echo")}, "`ws/<server>/<Model>`")
@@ -491,9 +518,9 @@ class TestTgMessages(unittest.TestCase):
 
     def test_two_bots_with_their_families(self):
         ops = self.collect(**{
-            "tgbot/main/Start": {"parameters": [{"application/sss": "Start"}]},
+            "tgbot/main/Start": {},
             "tgbot/main/Refund": {"operationId": "handleRefund"},
-            "tgbot/main/text": {"parameters": [{"application/sss": "Words"}]},
+            "tgbot/main/text": {"body": "sss::Words"},
             "tgbot/support/Welcome": {},
         })
         self.assertEqual([(o["bot"], o["kind"], o["command"], o["model"], o["usage"], o["restOfLine"]) for o in ops], [
@@ -528,9 +555,11 @@ class TestTgMessages(unittest.TestCase):
         self.assertRejected({"tgbot/main/Open": {}}, "leaves command open")
         self.assertRejected({"tgbot/main/Quiet": {}}, "needs a `description:`")
         self.assertRejected({"tgbot/main/Start": {"bot": "main"}}, "`bot:` belongs in the key")
-        self.assertRejected({"tgbot/main/Start": {"parameters": [{"application/sss": "Refund"}]}}, "same model")
-        self.assertRejected({"tgbot/main/text": {"parameters": [{"application/sss": "Start"}]}}, "plain text takes a model of no family")
-        self.assertRejected({"tgbot/main/text": {"parameters": [{"application/sss": "Nope"}]}}, "not a model")
+        self.assertRejected({"tgbot/main/Start": {"parameters": [{"application/sss": "Start"}]}}, "`parameters:` is gone")
+        self.assertRejected({"tgbot/main/Start": {"body": "sss::Start"}}, "a command takes no `body:`")
+        self.assertRejected({"tgbot/main/text": {"body": "sss::Start"}}, "plain text takes a model of no family")
+        self.assertRejected({"tgbot/main/text": {"body": "json::Words"}}, "can't be `json::` here")
+        self.assertRejected({"tgbot/main/text": {"body": "sss::Nope"}}, "not a model")
         self.assertRejected({"tgbot/main/start": {}}, "PascalCase")
         self.assertRejected({"tgbot/command/start": {}}, "are gone")
         self.assertRejected({"tgbot/message/Words": {}}, "are gone")
@@ -622,7 +651,8 @@ class TestRmqQueues(unittest.TestCase):
         self.assertRejected(q, "takes no messages")
         self.assertRejected({"rmq/bus/q/Plain": {}}, "there is no queue `rmq/bus/q`")
         self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"connection": "bus"}}), "`connection:` belongs in the key")
-        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"parameters": [{"application/json": "Other"}]}}), "same model")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"parameters": [{"application/json": "Plain"}]}}), "`parameters:` is gone")
+        self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"body": "json::Plain"}}), "takes no `body:`")
         self.assertRejected(dict(q, **{"rmq/bus/q/Nope": {}}), "not a model of the protocol")
         self.assertRejected(dict(q, **{"rmq/bus/q/Plain": {"response": {"exchange": "e", "routingKey": "a.*",
                                                                         "application/json": "Other"}}}), "exact key")

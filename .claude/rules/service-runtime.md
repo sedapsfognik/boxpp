@@ -68,7 +68,7 @@ threads in its destructor, so a half-done `start()` needs no cleanup.
 
 | Transport | Handler macro (in `src/<Endpoint>.cpp`) | Returns |
 | --- | --- | --- |
-| HTTP | `BOXPP_HTTP(Service[, Model, kind]…)`, kinds `body`, `headers`, `query` (query string + path parameters), `multipart`, `pathParams` | `boxpp::HttpResult<T>` |
+| HTTP | `BOXPP_HTTP(Service[, Model, kind]…)`, kinds `body`, `items` (a `json::array<Model>` body), `headers`, `query` (query string + path parameters), `multipart` | `boxpp::HttpResult<T>` |
 | WebSocket | `BOXPP_WS(Service, Model, body)` | `boxpp::WsResult<T>` (`makeError(msg, code)`) |
 | RabbitMQ | `BOXPP_RMQ(Service, Model, body)` | `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:`. `makeError` nacks without requeue; `makeRetry` (a transient failure, idempotent handlers only) nacks and requeues |
 | Telegram | `BOXPP_TG_MESSAGE(Service, Model, msg)`, or `BOXPP_TG_MESSAGE(Service)` | nothing; reply with `bot().sendMessage(msg.chatId, …)` |

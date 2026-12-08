@@ -12,8 +12,6 @@
 //
 //   rmq/bus/demo_commands/StoreNote:            # rmq/<connection>/<queue>/<Model>
 //     operationId: handleRmqStoreNote
-//     parameters:
-//       - application/json: StoreNote
 //     response:                                 # optional
 //       exchange: demo.events
 //       routingKey: demo.events.note_stored

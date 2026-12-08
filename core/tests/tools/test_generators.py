@@ -268,30 +268,26 @@ _SERVICE = """
       http: [main]
 
     http/main/get/items/{id}:
-      parameters:
-        - header: X-Request-Id
-        - query: ItemRef
+      headers: [X-Request-Id]
+      query: ItemRef
       responses:
         "200":
           application/json: Item
 
     http/main/put/items:
       operationId: handlePutItem
-      parameters:
-        - application/json: Item
+      body: json::Item
       responses:
         "200":
           application/json: Item
 
     http/main/patch/items:
       operationId: handlePatchItem
-      parameters:
-        - application/json: Item
+      body: json::Item
 
     http/main/delete/items/{id}:
       operationId: handleDeleteItem
-      parameters:
-        - query: ItemRef
+      query: ItemRef
     """
 
 
