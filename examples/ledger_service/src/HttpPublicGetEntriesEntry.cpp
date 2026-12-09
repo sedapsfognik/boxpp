@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpPublicGetEntriesEntry.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpPublicGetEntriesEntry.hpp"
 
 #include "src/Ledger.hpp"
 

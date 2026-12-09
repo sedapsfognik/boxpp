@@ -5,15 +5,15 @@
 // enum generated from the service's spec (protocol/spec/enums/*.yaml): the YAML is the definition,
 // the code uses the generated enum, and raw numbers become enums only at the storage boundary.
 
-#include "generated/cpp/enums/AccountType.hpp"
-#include "generated/cpp/enums/Currency.hpp"
-#include "generated/cpp/enums/JournalTemplate.hpp"
-#include "generated/cpp/enums/LinkType.hpp"
-#include "generated/cpp/enums/MoneyType.hpp"
-#include "generated/cpp/enums/OwnerType.hpp"
-#include "generated/cpp/enums/PostingResult.hpp"
-#include "generated/cpp/enums/RefType.hpp"
-#include "generated/cpp/enums/UpdateBalanceReason.hpp"
+#include "ledger/enums/AccountType.hpp"
+#include "ledger/enums/Currency.hpp"
+#include "ledger/enums/JournalTemplate.hpp"
+#include "ledger/enums/LinkType.hpp"
+#include "ledger/enums/MoneyType.hpp"
+#include "ledger/enums/OwnerType.hpp"
+#include "ledger/enums/PostingResult.hpp"
+#include "ledger/enums/RefType.hpp"
+#include "ledger/enums/UpdateBalanceReason.hpp"
 
 #include <compare>
 #include <cstdint>

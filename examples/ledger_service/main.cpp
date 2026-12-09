@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/LedgerService.hpp"
+#include "ledger/service/LedgerService/LedgerService.hpp"
 #include "generated/cpp/settings/Settings.hpp"
 #include "generated/cpp/settings/SettingsValidator.hpp"
 #include "settings/BaseSettings.hpp"

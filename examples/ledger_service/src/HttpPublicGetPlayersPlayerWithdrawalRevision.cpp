@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpPublicGetPlayersPlayerWithdrawalRevision.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpPublicGetPlayersPlayerWithdrawalRevision.hpp"
 
 #include "src/Ledger.hpp"
 

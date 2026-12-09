@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostFundsConfiscate.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpAdminPostFundsConfiscate.hpp"
 
 #include "ledger/templates/chart.h"
 #include "ledger/templates/payments.h"

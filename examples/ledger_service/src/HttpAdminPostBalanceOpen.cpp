@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostBalanceOpen.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpAdminPostBalanceOpen.hpp"
 
 #include "ledger/templates/chart.h"
 #include "ledger/templates/other.h"

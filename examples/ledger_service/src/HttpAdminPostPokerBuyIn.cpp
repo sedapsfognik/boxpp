@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerBuyIn.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpAdminPostPokerBuyIn.hpp"
 
 #include "ledger/templates/poker.h"
 #include "src/Ledger.hpp"

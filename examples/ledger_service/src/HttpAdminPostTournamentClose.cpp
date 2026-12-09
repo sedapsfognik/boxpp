@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentClose.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpAdminPostTournamentClose.hpp"
 
 #include "ledger/templates/other.h"
 #include "src/Ledger.hpp"

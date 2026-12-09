@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerRestore.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpAdminPostPokerRestore.hpp"
 
 #include "ledger/templates/chart.h"
 #include "ledger/templates/poker.h"

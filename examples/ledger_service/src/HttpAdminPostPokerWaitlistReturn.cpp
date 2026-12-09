@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerWaitlistReturn.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpAdminPostPokerWaitlistReturn.hpp"
 
 #include "ledger/templates/poker.h"
 #include "src/Ledger.hpp"

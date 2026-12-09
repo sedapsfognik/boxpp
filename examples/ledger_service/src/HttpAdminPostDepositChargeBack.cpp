@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDepositChargeBack.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpAdminPostDepositChargeBack.hpp"
 
 #include "ledger/templates/payments.h"
 #include "src/Ledger.hpp"

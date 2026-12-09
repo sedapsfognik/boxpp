@@ -1,6 +1,6 @@
 #include "ledger/templates/casino.h"
 
-#include "generated/cpp/enums/CasinoBonusState.hpp"
+#include "ledger/enums/CasinoBonusState.hpp"
 #include "ledger/templates/chart.h"
 
 #include <algorithm>

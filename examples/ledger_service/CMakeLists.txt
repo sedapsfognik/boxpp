@@ -1,8 +1,8 @@
 # =============================================================================
 # Ledger Service — a double-entry ledger as a boxpp service
 # =============================================================================
-# Standalone (boxpp's targets are per protocol, so it is not built in the same
-# tree as examples/demo_service):
+# Standalone, with its own image; its protocol is PROTOCOL ledger (targets ledger_*,
+# includes "ledger/…", models in ledger_api), so it can share a tree with another one:
 #   cmake -S examples/ledger_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
 #
 #   ledger/            the ledger library: engine, templates, reconciliation, PostgreSQL storage

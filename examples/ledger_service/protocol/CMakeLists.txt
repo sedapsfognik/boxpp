@@ -8,6 +8,7 @@
 # =============================================================================
 boxpp_generate_protocol(
     NAMESPACE     ledger_api
+    PROTOCOL      ledger
     SPEC_DIR      ${CMAKE_CURRENT_SOURCE_DIR}/spec
     GENERATED_DIR ${CMAKE_CURRENT_SOURCE_DIR}/generated
 )

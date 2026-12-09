@@ -29,9 +29,9 @@ add_library(ledger_core STATIC
 )
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_features(ledger_core PUBLIC cxx_std_20)
-# The enums are the spec's (protocol/spec/enums/*.yaml): #include "generated/cpp/enums/AccountType.hpp"
-target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../protocol)
-add_dependencies(ledger_core service_protocol_enums_codegen)
+# The enums are the spec's (protocol/spec/enums/*.yaml): #include "ledger/enums/AccountType.hpp"
+target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../protocol/generated/cpp)
+add_dependencies(ledger_core ledger_enums_codegen)
 
 # --- ledger_postgres: the PostgreSQL storage -----------------------------------------------------
 find_package(Sqlpp11 REQUIRED CONFIG)

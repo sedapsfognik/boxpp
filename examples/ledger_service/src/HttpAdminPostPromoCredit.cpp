@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPromoCredit.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpAdminPostPromoCredit.hpp"
 
 #include "ledger/templates/other.h"
 #include "src/Ledger.hpp"

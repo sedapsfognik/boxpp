@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoBonusActivate.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpAdminPostCasinoBonusActivate.hpp"
 
 #include "ledger/templates/casino.h"
 #include "src/Ledger.hpp"

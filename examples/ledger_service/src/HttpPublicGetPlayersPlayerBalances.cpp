@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpPublicGetPlayersPlayerBalances.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpPublicGetPlayersPlayerBalances.hpp"
 
 #include "src/Ledger.hpp"
 

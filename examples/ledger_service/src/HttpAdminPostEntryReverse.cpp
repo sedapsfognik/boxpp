@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostEntryReverse.hpp"
+#include "ledger/service/LedgerService/endpoints/HttpAdminPostEntryReverse.hpp"
 
 #include "src/Ledger.hpp"
 

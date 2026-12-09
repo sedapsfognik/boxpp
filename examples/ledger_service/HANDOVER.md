@@ -153,12 +153,14 @@ fixed in boxpp and covered by this service's build and live run:
    logs a closed channel. (The redelivered message was harmless only because postings are
    idempotent.)
 
-## Known boxpp limitation hit here
+## A protocol beside others (`PROTOCOL ledger`)
 
-Two protocols can't be built in one CMake tree: `boxpp_generate_protocol()` creates fixed target
-names (`service_protocol_validators`, …). So this service builds standalone, with its own Docker
-image, instead of inside boxpp's main build. Prefixing the targets per protocol would lift it; that
-changes boxpp's documented targets, so it's a decision of its own.
+The protocol is generated with `PROTOCOL ledger` (boxpp README, "Several protocols in one build"):
+its code is included as `"ledger/models/…"`, its models are `ledger_api::…`, its targets are
+`ledger_*`, and a program that only calls the ledger links `ledger_client`. So the ledger's client
+can be built into another service next to that service's own protocol (account_service next to
+service_protocol), and the ledger itself into a tree with another protocol. It still builds
+standalone, with its own Docker image.
 
 ## Where to change what
 

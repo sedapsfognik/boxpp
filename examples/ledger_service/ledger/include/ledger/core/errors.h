@@ -4,7 +4,7 @@
 // The storage reports a failure as a StorageFailure; a third-party library that throws (sqlpp11) is
 // caught in the storage, the one place that calls it.
 
-#include "generated/cpp/enums/StorageFault.hpp"
+#include "ledger/enums/StorageFault.hpp"
 
 #include <optional>
 #include <string>

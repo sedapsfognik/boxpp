@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/LedgerService.hpp"
+#include "ledger/service/LedgerService/LedgerService.hpp"
 #include "src/Ledger.hpp"
 
 // LedgerService lifecycle hooks. boxpp creates and wires every resource the spec declares — the two

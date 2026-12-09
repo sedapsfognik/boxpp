@@ -46,7 +46,7 @@ After changing the chart, regenerate the seed (a test fails until you do):
 
 The ids themselves are the service's spec enums (`../protocol/spec/enums`: `AccountType`,
 `JournalTemplate`, `OwnerType`, `RefType`, `LinkType`, `MoneyType`, …). The library includes the
-generated headers (`generated/cpp/enums/*.hpp`, namespace `ledger_api`) and never defines its own: a
+generated headers (`ledger/enums/*.hpp` under `protocol/generated/cpp`, namespace `ledger_api`) and never defines its own: a
 new account type is a YAML value first, then its description in the chart.
 
 Once a migration has run anywhere that matters, it is never edited: a chart change is a new
