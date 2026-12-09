@@ -9,10 +9,7 @@
 //
 //   ws/public/JoinTable:           # ws/<server>/<Model>
 //     operationId: handleJoinTable
-//     parameters:
-//       - application/json: JoinTable
-//     response:
-//       application/json: JoinTableResult
+//     response: json::JoinTableResult
 //
 // and the message's model spec its type id — the `const:` it gives its family's
 // `unique: override` field (one server takes the messages of one family):

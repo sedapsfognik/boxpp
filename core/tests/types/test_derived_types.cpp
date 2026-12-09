@@ -176,14 +176,14 @@ TEST(BoxppUuidTest, GenerateMakesVersion4Uuids)
 
 TEST(BoxppBase64Test, EncodeDecodeRoundTrip)
 {
-  for (const std::string bytes : {std::string(""),
-                                  std::string("f"),
-                                  std::string("fo"),
-                                  std::string("foo"),
-                                  std::string("foob"),
-                                  std::string("fooba"),
-                                  std::string("foobar"),
-                                  std::string("\x00\xff\x10", 3)})
+  for (const std::string& bytes : {std::string(""),
+                                   std::string("f"),
+                                   std::string("fo"),
+                                   std::string("foo"),
+                                   std::string("foob"),
+                                   std::string("fooba"),
+                                   std::string("foobar"),
+                                   std::string("\x00\xff\x10", 3)})
   {
     const auto b64 = boxpp::encodeBase64(bytes);
     EXPECT_TRUE(boxpp::Base64::create(b64.value()).ok()) << b64.value();

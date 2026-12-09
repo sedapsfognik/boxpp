@@ -8,5 +8,14 @@
 
 BOXPP_HTTP(LedgerService, EntryRef, query)
 {
-  return ledger_service::journalEntry(query->entry().value());
+  const auto read = ledger_service::journalEntry(query->entry().value());
+  if (read.unavailable)
+  {
+    return Result::serviceUnavailable(*read.unavailable);
+  }
+  if (read.missing)
+  {
+    return Result::notFound(*read.missing);
+  }
+  return Result::ok(read.model);
 }

@@ -20,5 +20,5 @@ Receipt post(const ManagedToppedUp& body)
 
 BOXPP_HTTP(LedgerService, ManagedToppedUp, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }

@@ -93,7 +93,7 @@ hand. BOXPP generates all of the latter from a single YAML specification.
 | `core/` | `boxpp::core` — models, validators, readers/writers, adapter registry, HTTP client transport (headers under `core/include/boxpp/`, umbrella `<boxpp/boxpp.hpp>`) |
 | `service/` | `boxpp::service` — the service runtime: lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, Redis, MySQL, PostgreSQL, Telegram bot, chron scheduler, routing macros and auth (headers included as `<boxpp/service/…>`; runtime settings specs in `service/settings/`) |
 | `tools/` | `tools/boxpp`: the generators (YAML → code) and the database tool, one command (`tools/boxpp --help`) |
-| `cmake/` | `BoxppCodegen.cmake`: `boxpp_generate_protocol()`, `boxpp_generate_sql_tables()` |
+| `cmake/` | `BoxppCodegen.cmake`: `boxpp_generate_protocol()`, `boxpp_generate_sql_tables()`; `BoxppService.cmake`: `boxpp_precompile_service_headers()` |
 | `examples/demo_service/` | Reference service with one endpoint per transport |
 | `examples/ledger_service/` | A double-entry ledger as a boxpp service: a real domain on boxpp (HTTP, RabbitMQ, chron, PostgreSQL) — see its README and HANDOVER |
 | `CLAUDE.md`, `.claude/` | Agent instructions: project rules, path-scoped rules per area (`.claude/rules/`), procedures (`.claude/skills/`) |
@@ -660,7 +660,13 @@ Add the framework first, then the protocol, in your service's CMakeLists.txt:
 add_subdirectory(boxpp)
 add_subdirectory(protocol)
 target_link_libraries(my_service PRIVATE MyService_generated_code boxpp::service)
+boxpp_precompile_service_headers(my_service)   # the runtime's headers, parsed once
 ```
+
+`boxpp_precompile_service_headers(<target>)` precompiles the runtime's headers (Pistache,
+nlohmann, Boost.Regex, protobuf, sqlpp11 and the route macros) for the target that holds the
+handlers. Each handler then parses only its own code: the ledger example's 41 handlers build
+about 2.6 times faster. `-DBOXPP_PRECOMPILE_HEADERS=OFF` turns it off.
 
 `MyService_generated_code` is created per service spec (`spec/service/MyService.yaml`).
 Generated enums and C++ clients are placed in the namespace given by `NAMESPACE`;
@@ -1451,54 +1457,49 @@ resources:
 http/public/get/balance/{userId}:
   summary: "Get user balance by ID with optional currency filter"
   operationId: handleHttpGetBalanceById
-  parameters:
-    - query: GetBalanceByIdParams
-    - header: X-Request-Id
+  headers: [X-Request-Id]
+  query: GetBalanceByIdParams
   responses:
-    "200":
-      application/json: Balance
-  authorization:
-    type: jwt
+    200: json::Balance
+  authorization: jwt
 
 http/public/post/balance:
   summary: "Get user balance"
   operationId: handleHttpGetBalance
-  parameters:
-    - application/x-protobuf: GetBalanceRequest
-    - header: X-Request-Id
+  headers: [X-Request-Id]
+  body: protobuf::GetBalanceRequest
   responses:
-    "200":
-      application/x-protobuf: Balance
-  authorization:
-    type: jwt
+    200: protobuf::Balance
+  authorization: jwt
 
 http/internal/post/balance:
   summary: "Internal endpoint with API key"
   operationId: handleHttpPrivateBalance
-  parameters:
-    - header: X-Request-Id
-    - multipart/form-data: Balance
-    - query: GetBalanceRequest
+  headers: [X-Request-Id]
+  body: multipart::Balance
+  query: GetBalanceRequest
   responses:
-    "200":
-      application/x-protobuf: Balance
-  authorization:
-    type: api_key
+    200: protobuf::Balance
+  authorization: api_key
 ```
 
 **Endpoint features:**
 - **Server, method + path** — keyed as `http/<server>/<method>/<path>`: `http/public/get/balance/{userId}`, `http/public/post/balance`, `http/internal/post/balance`. The server is a `resources.http` name with its own port, so the same path can live on two servers; `{name}` path parameters are fields of the `query:` model
-- **Response format** — `responses.200.<mime>: Model` (e.g., `application/json: Balance`)
-- **Parameters from multiple sources:**
-  - `application/x-protobuf:` — Protobuf request body
-  - `application/json:` — JSON request body
-  - `multipart/form-data:` — file uploads and form fields
-  - `header:` — HTTP headers (validated against model)
+- **Responses, each declared with its body** — `200: json::Balance`, `404: json::Error`,
+  `204: none`; exactly one 2xx. `json::Error` is boxpp's error body
+  (`{"error": "…", "code": "…"}`). boxpp answers 400 (an input fails validation), 401
+  (authorization fails) and 500 (the handler throws) by itself, as a JSON Error, so a spec
+  doesn't declare them; a root `responses:` block adds error statuses to every endpoint.
+- **The handler can answer only what the spec declares** — it returns its endpoint's generated
+  `Result`, one constructor per declared status (`Result::ok(balance)`,
+  `Result::notFound("no balance for 7")`); any other status or body doesn't compile.
+- **Inputs, each a key of its own and at most once:**
+  - `headers: [X-Request-Id, optional<X-Trace-Id>]` — HTTP headers (validated against their models)
   - `query:` — URL path parameters + query string (validated together as one model)
-- **Authorization types:**
-  - `jwt` — JWT token validation
-  - `api_key` — API key authentication
-  - (omit for public endpoints)
+  - `body: <encoding>::<Model>` — the body and its wire format: `json::`, `protobuf::`, or
+    `multipart::` (file uploads and form fields); `json::array<Model>` is a list of models
+- **Authorization:** `authorization: jwt` (JWT token validation) or `authorization: api_key`
+  (API key authentication); omit it for public endpoints
 
 ### One Spec, Every Transport
 
@@ -1518,19 +1519,15 @@ Copy any block below as the starting point for your own service.
 http/public/get/health:            # GET /health on the public server — no authorization block
   operationId: handleHttpDemoHealth
   responses:
-    "200":
-      application/json: HealthResponse
+    200: json::HealthResponse
 
 http/admin/post/echo:              # POST /echo on the admin server — API-key protected
   operationId: handleHttpDemoEcho
-  parameters:
-    - application/json: EchoRequest
-    - header: X-Request-Id
+  headers: [X-Request-Id]
+  body: json::EchoRequest
   responses:
-    "200":
-      application/json: EchoResponse
-  authorization:
-    type: api_key                  # or `jwt`
+    200: json::EchoResponse
+  authorization: api_key          # or `jwt`
 ```
 
 Each `resources.http` name is a server with its own port; an endpoint is
@@ -1565,17 +1562,11 @@ resources:
 
 ws/public/Echo:                    # server `public` takes the message Echo
   operationId: handleWsPublicEcho
-  parameters:
-    - application/json: Echo
-  response:
-    application/json: EchoResponse
+  response: json::EchoResponse
 
 ws/public/GetNote:
   operationId: handleWsPublicGetNote
-  parameters:
-    - application/json: GetNote
-  response:
-    application/json: Note
+  response: json::Note
 ```
 
 The `type_id` comes from the model. A **family** of messages is a base model with
@@ -1642,12 +1633,10 @@ rmq/bus/demo_commands:                   # rmq/<connection>/<queue>
 
 rmq/bus/demo_commands/StoreNote:         # rmq/<connection>/<queue>/<Model>
   operationId: handleRmqStoreNote
-  parameters:
-    - application/json: StoreNote
   response:                              # optional: publish the handler's result
     exchange: demo.events
     routingKey: demo.events.note_stored
-    application/json: NoteStored
+    body: json::NoteStored
     # connection: partners               # defaults to the consuming connection
 ```
 
@@ -1737,13 +1726,10 @@ resources:
 
 tgbot/support/LatestNotes:          # "/notes 5" on the support bot
   operationId: handleTgSupportLatestNotes
-  parameters:
-    - application/sss: LatestNotes
 
 tgbot/main/text:                    # any text that is not a command, on the main bot
   operationId: handleTgMainText
-  parameters:
-    - application/sss: EchoText     # optional: without it the handler reads msg.text
+  body: sss::EchoText             # optional: without it the handler reads msg.text
 ```
 
 - The command selects the handler; its arguments are parsed into the model (one
@@ -1906,7 +1892,7 @@ properties:
     pattern: ^[A-Z]{3}$
 ```
 
-Reference with `- query: GetBalanceByIdParams` in the endpoint specification. The `UrlParamsReader` handles both path parameters and query parameters together:
+Reference with `query: GetBalanceByIdParams` in the endpoint specification. The `UrlParamsReader` handles both path parameters and query parameters together:
 
 ```cpp
 // Parse /balance/123?currency=USD against pattern /balance/{userId}

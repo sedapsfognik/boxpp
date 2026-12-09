@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/HttpResponse.hpp>
 #include <pistache/http.h>
 #include <spdlog/spdlog.h>
 
@@ -20,14 +21,14 @@
     {                                                                                                                                                          \
       if (boxpp_http_log_401_enabled(self))                                                                                                                    \
         spdlog::warn("[http] 401 missing auth key: {} {}", boxpp_http_method_name(req.method()), req.resource());                                              \
-      res.send(Pistache::Http::Code::Unauthorized, "X-API-Key or X-Auth-Token header required");                                                               \
+      boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "X-API-Key or X-Auth-Token header required");                                              \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     if (apiKeyHeader->value() != authSettings->api_key())                                                                                                      \
     {                                                                                                                                                          \
       if (boxpp_http_log_401_enabled(self))                                                                                                                    \
         spdlog::warn("[http] 401 invalid API key: {} {}", boxpp_http_method_name(req.method()), req.resource());                                               \
-      res.send(Pistache::Http::Code::Unauthorized, "Invalid API key");                                                                                         \
+      boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid API key");                                                                        \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
   } while (0)

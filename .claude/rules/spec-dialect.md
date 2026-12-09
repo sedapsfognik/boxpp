@@ -38,7 +38,17 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 - **WebSocket:** no channel key, and the envelope's `id` is a non-negative integer.
 - **HTTP:** no message families (method and path already tell endpoints apart),
   and no `/public` or `/private` path prefixes (each server has its own port).
-  Models are written only as media-type keys (see HTTP below).
+- **Inputs are keys, payloads name their encoding** (decided 2026-12-08): an HTTP
+  endpoint has `headers:`, `query:` and `body: <encoding>::<Model>` (`json::`,
+  `protobuf::`, `multipart::`; `json::array<Model>` for a list), each at most
+  once; there is no `parameters:` list. A message key (`ws/`, `rmq/`, a
+  `tgbot/` command) names its model in the key and has no `body:`; plain text
+  is `body: sss::<Model>`. An HTTP response is `<status>: <encoding>::<Model>`, a
+  WebSocket reply `response: json::<Model>`, a RabbitMQ publish
+  `response: {exchange, routingKey, body: json::<Model>}`: no media-type keys anywhere.
+- **Every HTTP status is declared or boxpp's** (decided 2026-12-08): the
+  handler answers only the statuses its spec declares (a generated `Result`),
+  boxpp only 400, 401, 500 and 404 for no route, every error as a JSON `Error`.
 - **A GET or DELETE has no body.** HTTP gives a GET body no meaning: browsers
   can't send one and proxies drop it. Their input is the path and a `query:`
   model; a read that needs a structured body is a POST.
@@ -148,26 +158,50 @@ resources:            # every kind is a list of names; each name needs a setting
 
 - `<method>` is one of get, post, put, delete, patch. Path parameters are written
   `{name}`. A server can't be named like a method.
-- `parameters:` list, each entry one of:
-  - `- application/json: <Model>` or `- application/x-protobuf: <Model>`: the body
-  - `- application/json: array<Model>`: a list body (JSON only, no headers or
-    multipart beside it); the handler takes it as `items`,
-    `BOXPP_HTTP(Service, Model, items)`, a `std::vector<std::shared_ptr<Model>>`.
-    An element that isn't a valid Model fails the request (400, with its index)
-  - `- query: <Model>`: the query string **and** the `{name}` path parameters,
+- The inputs are keys of the endpoint, each at most once, in any combination:
+  - `headers: [X-Request-Id, optional<X-Trace-Id>]`: header names, each typed by
+    `models/http_headers/<Header-Name>.yaml` (a string without one); `optional<…>`
+    makes a header optional
+  - `query: <Model>`: the query string **and** the `{name}` path parameters,
     which must be fields of this model
-  - `- header: <Header-Name>`: required (`required: false` relaxes it)
-  - `- multipart/form-data: <Model>`
+  - `body: <encoding>::<Model>`, the encoding one of `json::`, `protobuf::`,
+    `multipart::` (multipart/form-data). `json::array<Model>` is a list body:
+    the handler takes it as `items`, `BOXPP_HTTP(Service, Model, items)`, a
+    `std::vector<std::shared_ptr<Model>>`, and an element that isn't a valid
+    Model fails the request (400, with its index)
 
-  GET and DELETE take no body (no `application/…` or `multipart/form-data` parameter).
-- `responses:` has `"200": {application/json: <Model>}` (or
-  `application/x-protobuf:`), or `array<Model>` for a JSON list (the handler
-  returns `HttpResult<std::vector<Model>>`). Other codes may have only a
-  `description:`.
-- `authorization: {type: jwt | api_key}`. Leave it out for a public endpoint.
+  ```yaml
+  http/admin/post/deposit/approve:
+    query: PlayerRef
+    body: json::array<DepositApproved>
+    responses:
+      200: json::array<Receipt>
+      404: json::Error           # no player with that id
+    authorization: api_key
+  ```
+
+  GET and DELETE take no `body:`.
+- `responses:` declares every status the handler answers, each with its body:
+  `<status>: <encoding>::<Model>` (`json::`, `protobuf::` for the 2xx;
+  `json::array<Model>` for a list) or `<status>: none`. Exactly one 2xx.
+  `json::Error` is boxpp's error body (`{"error", "code"}`), for a 4xx or 5xx.
+  boxpp answers 400 (an input fails validation), 401 (authorization fails) and
+  500 (the handler throws) by itself, as a JSON Error; a spec doesn't declare
+  401 or 500 (400 only when the handler refuses on its own too). A root
+  `responses:` block adds error statuses to every HTTP endpoint; an endpoint
+  can't change one.
+- The handler returns its endpoint's generated `Result`, one static
+  constructor per declared status (`Result::ok(note)`,
+  `Result::notFound("no note 7")`, `Result::noContent()`): a status or body the
+  spec doesn't declare doesn't compile.
+- `authorization: api_key` or `authorization: jwt`. Leave it out for a public endpoint.
 - **Rejected with an error:**
   - `schema:` / `$ref:` / `type:` in a response
-  - `body:` / `in:` / `schema:` parameters
+  - `parameters:` (any endpoint kind): the inputs are `headers:` / `query:` / `body:`
+  - a `body:` without its encoding (`body: Order`), or with one the place doesn't take
+  - `authorization: {type: …}`
+  - a response as a mapping (`"200": {application/json: …}`, `description:`), a
+    declared 401 or 500, or no 2xx / two 2xx
   - `consumes:` / `produces:`
   - `paths:` and `operations:` blocks
   - the old `http/<method>/<path>` key
@@ -178,7 +212,7 @@ resources:            # every kind is a list of names; each name needs a setting
 - Clients connect to `ws://host:port/<server>`.
 - One server takes one family whose field is an integer `type_id` (u32, 1 or
   more). `<Model>` is a member.
-- `parameters: [application/json: <Model>]`, and `response: {application/json: <Reply>}`.
+- The message is the key's `<Model>` (no `body:`); the reply is `response: json::<Reply>`.
 - The envelope is `{"type_id": n, "id": <optional integer, echoed>, "data": {…}}`.
   The reply carries the same `type_id` and `id`, with `data` or `error: {code, message}`.
 
@@ -188,19 +222,20 @@ resources:            # every kind is a list of names; each name needs a setting
   `^[a-z0-9_]{1,32}$`. Each member's `const:` is the text after the `/`.
 - The member model's `description:` (at most 256 characters) is the bot's menu
   text, published on start.
-- `parameters: [application/sss: <Model>]`: arguments are space-separated, and the
-  last free-text string field takes the rest of the line.
-- `tgbot/<bot>/text` handles plain text, parsed into its model the same way.
+- A command is the key's `<Model>` (no `body:`): arguments are space-separated, and
+  the last free-text string field takes the rest of the line.
+- `tgbot/<bot>/text` handles plain text, parsed the same way into `body: sss::<Model>`
+  (without a `body:` the handler reads the raw text).
 
 ### RabbitMQ: `rmq/<connection>/<queue>` and `rmq/<connection>/<queue>/<Model>`
 
 - The queue key declares and binds the queue: `bindings: [{exchange, routingKey}]`,
   with wildcards allowed. Each `…/<Model>` key is a message the queue takes, with
-  the body being the model's JSON.
+  the body being the model's JSON (no `body:`: the model is in the key).
 - A queue taking several messages takes one family. The discriminator is any
   integer or string field, read from the body. A queue with one message may take
   any model.
-- `response: {exchange, routingKey, application/json: <Model>}` publishes the
+- `response: {exchange, routingKey, body: json::<Model>}` publishes the
   handler's result. Add `connection: <name>` to publish on another connection.
   Without a `response:`, the handler returns `boxpp::RmqAck`.
 

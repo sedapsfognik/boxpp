@@ -104,28 +104,17 @@ def _collect_header_models(spec: Dict, spec_path: Path) -> Dict[str, List[Dict]]
             continue
 
         headers: List[Dict] = []
-        for p in spec[operation["key"]].get("parameters") or []:
-            if not isinstance(p, dict) or "header" not in p:
-                continue
-            # - header: X-Request-Id (a type in spec/models/http_headers/X-Request-Id.yaml)
-            # - header: {name: X-Request-Id, type: uuid, required: true}
-            header_spec = p["header"]
-            if isinstance(header_spec, str):
-                resolved = _load_header_type_from_models(spec_path, header_spec)
-                if resolved is None:
-                    # A header without a model is a plain string.
-                    resolved = {"name": header_spec, "type": "string", "required": True}
-                header_name = resolved.get("name")
-                header_type = resolved.get("type", "string")
-                required = resolved.get("required", True)
-            elif isinstance(header_spec, dict):
-                header_name = header_spec.get("name")
-                header_type = header_spec.get("type", "string")
-                required = header_spec.get("required", True)
-            else:
-                continue
-            if header_name:
-                headers.append({"name": header_name, "type": header_type, "required": required})
+        # `headers: [X-Request-Id, optional<X-Trace-Id>]`: each header's type is its spec in
+        # spec/models/http_headers/<Header-Name>.yaml (a plain string without one); `optional<…>`
+        # makes it optional whatever that spec says.
+        for header in operation.get("headers") or []:
+            resolved = _load_header_type_from_models(spec_path, header["name"]) or {
+                "name": header["name"], "type": "string", "required": True}
+            headers.append({
+                "name": resolved.get("name") or header["name"],
+                "type": resolved.get("type", "string"),
+                "required": header["required"] and resolved.get("required", True),
+            })
 
         if headers:
             header_models[model_name] = headers

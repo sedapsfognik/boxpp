@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <boxpp/adapters/adapter_registry.hpp>
 #include <boxpp/adapters/data_writer.hpp>

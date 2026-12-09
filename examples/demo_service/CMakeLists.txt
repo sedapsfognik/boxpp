@@ -28,8 +28,12 @@ project(demo_service VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Every warning is an error, as in boxpp itself (see its CMakeLists.txt).
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-    add_compile_options(-w)
+    add_compile_options(-Wall -Wextra -Werror)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_options(-Wno-psabi)
+    endif()
 endif()
 
 enable_testing()
@@ -71,6 +75,9 @@ target_link_libraries(demo_service_endpoints PUBLIC
     DemoService_generated_code
     boxpp::service
 )
+
+# The runtime's headers, parsed once instead of once per handler
+boxpp_precompile_service_headers(demo_service_endpoints)
 
 # sqlpp11 tables of the service's own databases, generated from the schema
 # snapshots of its migrations (db/<resource>/schema.sql): #include "db/notes.h"

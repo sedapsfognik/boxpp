@@ -1,6 +1,7 @@
 #include "src/Ledger.hpp"
 
 #include "ledger/reconcile/reconciler.h"
+#include "ledger/storage/postgres_storage.h"
 #include "ledger/templates/chart.h"
 
 #include <algorithm>
@@ -16,8 +17,6 @@ namespace ledger_service
 
 namespace
 {
-
-using Code = Pistache::Http::Code;
 
 // The engine and what it runs on, for the service's lifetime (onInit → onShutdown).
 struct Runtime
@@ -255,12 +254,12 @@ CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds)
   return out;
 }
 
-boxpp::HttpResult<PlayerBalances> playerBalances(const ledger_api::PlayerId& player)
+Read<PlayerBalances> playerBalances(const ledger_api::PlayerId& player)
 {
   const auto balances = engine().balancesOf(ledger::OwnerType::Player, player.value());
   if (!balances.ok())
   {
-    return boxpp::HttpResult<PlayerBalances>(Code::Service_Unavailable, why(*balances.failure));
+    return Read<PlayerBalances>::unavailableBecause(why(*balances.failure));
   }
   std::vector<AccountBalance> accounts;
   for (const auto& a : balances.value)
@@ -276,27 +275,27 @@ boxpp::HttpResult<PlayerBalances> playerBalances(const ledger_api::PlayerId& pla
       accounts.push_back(*made.model);
     }
   }
-  return boxpp::HttpResult<PlayerBalances>(PlayerBalancesValidator::create(player, accounts));
+  return Read<PlayerBalances>::of(PlayerBalancesValidator::create(player, accounts));
 }
 
-boxpp::HttpResult<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player)
+Read<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player)
 {
   const auto revision = engine().latestEntryOf(player.value(), ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequested);
-  return revision.ok() ? boxpp::HttpResult<WithdrawalRevision>(WithdrawalRevisionValidator::create(player, revision.value.value_or(0)))
-                       : boxpp::HttpResult<WithdrawalRevision>(Code::Service_Unavailable, why(*revision.failure));
+  return revision.ok() ? Read<WithdrawalRevision>::of(WithdrawalRevisionValidator::create(player, revision.value.value_or(0)))
+                       : Read<WithdrawalRevision>::unavailableBecause(why(*revision.failure));
 }
 
-boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id)
+Read<JournalEntry> journalEntry(ledger::JournalEntryId id)
 {
-  using R           = boxpp::HttpResult<JournalEntry>;
+  using R           = Read<JournalEntry>;
   const auto stored = engine().entry(id);
   if (!stored.ok())
   {
-    return R(Code::Service_Unavailable, why(*stored.failure));
+    return R::unavailableBecause(why(*stored.failure));
   }
   if (!stored.value)
   {
-    return R(Code::Not_Found, "no journal entry " + std::to_string(id));
+    return R::missingBecause("no journal entry " + std::to_string(id));
   }
   const ledger::JournalEntryRecord& entry = *stored.value;
 
@@ -313,12 +312,12 @@ boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id)
       const auto key = keyOf(aid);
       if (!key.ok())
       {
-        return R(Code::Service_Unavailable, why(*key.failure));
+        return R::unavailableBecause(why(*key.failure));
       }
       const auto view = key.value ? accountOf(*key.value) : nullptr;
       if (!view)
       {
-        return R(Code::Internal_Server_Error, "account " + std::to_string(aid) + " of entry " + std::to_string(id) + " has no protocol view");
+        throw std::logic_error("account " + std::to_string(aid) + " of entry " + std::to_string(id) + " has no protocol view");
       }
       accounts.emplace(aid, view);
     }
@@ -339,7 +338,7 @@ boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id)
     const auto it = accounts.find(p.accountId);
     if (it == accounts.end())
     {
-      return R(Code::Internal_Server_Error, "posting on account " + std::to_string(p.accountId) + " outside entry " + std::to_string(id) + "'s transfers");
+      throw std::logic_error("posting on account " + std::to_string(p.accountId) + " outside entry " + std::to_string(id) + "'s transfers");
     }
     const auto amount = cents(p.amount);
     const auto after  = cents(p.balanceAfter);
@@ -355,9 +354,9 @@ boxpp::HttpResult<JournalEntry> journalEntry(ledger::JournalEntryId id)
   const auto comment  = optionalAs<ledger_api::Comment>(entry.comment);
   if (!entryId || !key || !reverses || !actor || !comment)
   {
-    return R(Code::Internal_Server_Error, "journal entry " + std::to_string(id) + " holds a value its API type refuses");
+    throw std::logic_error("journal entry " + std::to_string(id) + " holds a value its API type refuses");
   }
-  return R(JournalEntryValidator::create(
+  return R::of(JournalEntryValidator::create(
     *entryId, entry.templ.id, entry.templ.version, entry.reason, entry.service, *key, *reverses, *actor, *comment, transfers, postings));
 }
 

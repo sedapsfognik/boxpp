@@ -22,5 +22,5 @@ Receipt post(const P2pTransferred& body)
 
 BOXPP_HTTP(LedgerService, P2pTransferred, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }

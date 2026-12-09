@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Tuple
 from boxpp_codegen.common.naming import pascal
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.spec.resources import KINDS, accessor_name, load_resources
-from boxpp_codegen.spec.service import (SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info,
+from boxpp_codegen.spec.service import (ERROR_MODEL, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info,
                                          rmq_operations, rmq_queues, tgbot_operations, ws_operations)
 
 
@@ -536,6 +536,79 @@ def _model_include(spec: Dict, model: str, fallback_dir: str = "") -> str:
     return f"{fallback_dir}/{model}" if fallback_dir else model
 
 
+def result_class_name(operation: Dict) -> str:
+    """handleHttpAdminGetNotes -> HttpAdminGetNotesResult."""
+    name = operation["name"]
+    return (name[len("handle"):] if name.startswith("handle") else name[0].upper() + name[1:]) + "Result"
+
+
+def generate_result_class(operation: Dict) -> str:
+    """The endpoint's `Result`: a boxpp::HttpResponse made only through one static constructor per
+    status its spec declares, so a handler can't answer anything else."""
+    cls = result_class_name(operation)
+    derived = ", ".join(str(s) for s in operation.get("derivedStatuses") or [])
+    lines = [
+        f"// What {operation['method'].upper()} {operation['path']} answers: the statuses its spec declares, "
+        f"one constructor each.",
+        f"// boxpp adds {derived} by itself (as a JSON Error).",
+        f"class {cls} : public boxpp::HttpResponse",
+        "{",
+        f"  {cls}(int status, std::string body, std::string mime)",
+        "    : boxpp::HttpResponse(static_cast<Pistache::Http::Code>(status), std::move(body), std::move(mime))",
+        "  {",
+        "  }",
+        "",
+        "public:",
+    ]
+    for r in operation.get("responses") or []:
+        status, fn = r["code"], r["name"]
+        if r["none"]:
+            lines += [f"  // {status}: none",
+                      f"  static {cls} {fn}()",
+                      "  {",
+                      f'    return {cls}({status}, "", "");',
+                      "  }"]
+        elif r["model"] == ERROR_MODEL:
+            lines += [f"  // {status}: json::Error",
+                      f"  static {cls} {fn}(const std::string& error, const std::optional<std::string>& code = std::nullopt)",
+                      "  {",
+                      f'    return {cls}({status}, boxpp::httpErrorJson(error, code), "application/json");',
+                      "  }"]
+        elif r["array"]:
+            m = r["model"]
+            lines += [f"  // {status}: json::array<{m}>",
+                      f"  static {cls} {fn}(const std::vector<{m}>& body)",
+                      "  {",
+                      f'    return {cls}({status}, boxpp_serialize_model<std::vector<{m}>, {m}Validator>(body, "{r["mime"]}"), "{r["mime"]}");',
+                      "  }"]
+        else:
+            m, enc = r["model"], ("json" if r["mime"] == "application/json" else "protobuf")
+            lines += [f"  // {status}: {enc}::{m}",
+                      f"  static {cls} {fn}(const {m}& body)",
+                      "  {",
+                      f'    return {cls}({status}, boxpp_serialize_model<{m}, {m}Validator>(body, "{r["mime"]}"), "{r["mime"]}");',
+                      "  }",
+                      f"  static {cls} {fn}(const std::shared_ptr<{m}>& body)",
+                      "  {",
+                      "    if (!body)",
+                      "    {",
+                      f'      throw std::logic_error("{cls}::{fn}: no {m}");',
+                      "    }",
+                      f"    return {fn}(*body);",
+                      "  }",
+                      f"  // A model made by {m}Validator::create: one it refused is a 500.",
+                      f"  static {cls} {fn}(const {m}Validator::CreateResult& made)",
+                      "  {",
+                      "    if (!made.model)",
+                      "    {",
+                      f'      throw std::logic_error("{cls}::{fn}: " + made.error.value_or("no {m}"));',
+                      "    }",
+                      f"    return {fn}(*made.model);",
+                      "  }"]
+    lines += ["};", ""]
+    return "\n".join(lines) + "\n"
+
+
 def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     """An HTTP endpoint header: the server, method and path, auth, the models."""
     service_name = spec.get("name")
@@ -546,7 +619,7 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     includes = [
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
         '#include <boxpp/service/HttpRoutes.hpp>',
-        '#include <boxpp/service/HttpResult.hpp>',
+        '#include <boxpp/service/HttpResponse.hpp>',
         '#include <boxpp/adapters/pistache/pistache_header_reader.hpp>',
         '#include <boxpp/adapters/pistache/url_params_reader.hpp>',
         '#include <boxpp/adapters/pistache/pistache_form_data_reader.hpp>',
@@ -566,14 +639,15 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
             includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
             if field == "bodyModel" and operation.get("consumes") == "application/x-protobuf":
                 includes.append(f'#include "generated/cpp/models/{rel}.pb.h"')
-    if kind != "simple":
+    if kind != "simple" or any(r["mime"] == "application/x-protobuf" for r in operation.get("responses") or []):
         includes.append('#include "generated/cpp/service/ProtobufBindings.hpp"')
     includes.append('#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>')
-    response_model = operation.get("responseModel")
-    if response_model:
-        rel = _model_include(spec, response_model)
-        includes.append(f'#include "generated/cpp/models/{rel}.hpp"')
-        includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
+    for response in operation.get("responses") or []:
+        if response["model"] and response["model"] != ERROR_MODEL:
+            rel = _model_include(spec, response["model"])
+            includes.append(f'#include "generated/cpp/models/{rel}.hpp"')
+            includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
+    includes += ["#include <memory>", "#include <optional>", "#include <stdexcept>", "#include <string>", "#include <vector>"]
 
     # Remove duplicates while preserving order
     seen = set()
@@ -583,8 +657,6 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
             seen.add(inc)
             unique_includes.append(inc)
     
-    if operation.get("responseArray") or operation.get("bodyArray"):
-        unique_includes.append("#include <vector>")
     header_content = f"{_banner(spec)}\n#pragma once\n\n" + "\n".join(unique_includes) + "\n"
     
     # Add endpoint identifier for authorization
@@ -617,23 +689,13 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
         header_content += f"\n// No authorization required for this endpoint\n"
         header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) /* no auth */\n"
     
-    # Add response type and content type macros
-    if response_model:
-        header_content += f"\n// Response type for this endpoint\n"
-        if operation.get("responseArray"):
-            header_content += f"// A JSON list of {response_model} (array<{response_model}> in the spec)\n"
-            header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESPONSE_TYPE std::vector<{response_model}>\n"
-        else:
-            header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESPONSE_TYPE {response_model}\n"
-        header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESPONSE_VALIDATOR {response_model}Validator\n"
+    # The endpoint's answers: one constructor per declared status
+    header_content += "\n" + generate_result_class(operation)
+    header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESULT {result_class_name(operation)}\n"
 
     # Whether the body is a JSON list of the body model: the handler takes it as `items`
     header_content += f"\n// The body is a JSON list (array<Model>): BOXPP_HTTP(Service, Model, items)\n"
     header_content += f"#define BOXPP_ENDPOINT_{op_name}_REQUEST_ARRAY {'true' if operation.get('bodyArray') else 'false'}\n"
-    
-    produces = operation.get("produces", "application/json")
-    header_content += f"\n// Response content type from produces specification\n"
-    header_content += f'#define BOXPP_ENDPOINT_{op_name}_RESPONSE_MIME "{produces}"\n'
     
     # Add request content type from consumes specification
     consumes = operation.get("consumes", "application/json")

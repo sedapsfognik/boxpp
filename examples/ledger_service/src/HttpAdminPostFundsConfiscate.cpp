@@ -44,5 +44,5 @@ Receipt post(const FundsConfiscated& body)
 
 BOXPP_HTTP(LedgerService, FundsConfiscated, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }

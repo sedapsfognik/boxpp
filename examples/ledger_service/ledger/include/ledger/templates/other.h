@@ -20,12 +20,12 @@ struct BuyInArgs
 {
   OwnerId player = 0;
   std::string tournamentId;
-  std::optional<std::string> entryId; // pays from this waitlist entry (closed; the rest back to available)
-  Funds buyIn;                        // → tournament_pool(t); may be 0 (a freeroll)
-  Funds fee;                          // → house_fee_income (the platform calls it rake), in the buy-in's unit
+  std::optional<std::string> entryId = std::nullopt; // pays from this waitlist entry (closed; the rest back to available)
+  Funds buyIn;                                       // → tournament_pool(t); may be 0 (a freeroll)
+  Funds fee;                                         // → house_fee_income (the platform calls it rake), in the buy-in's unit
   std::string session;
-  Funds chips; // the chips issued, in the chip unit; 0: none issued now
-  std::string idempotencyKey;
+  Funds chips;                     // the chips issued, in the chip unit; 0: none issued now
+  std::string idempotencyKey = {}; // empty: the template's own key
 };
 
 // Register, rebuy or add-on.
@@ -44,7 +44,7 @@ struct RefundArgs
   Funds fee; // in the buy-in's unit
   Unit chipUnit;
   std::string session;
-  std::string idempotencyKey;
+  std::string idempotencyKey = {}; // empty: the template's own key
 };
 
 Result<JournalEntrySpec> refunded(const Meta& meta, const RefundArgs& a);
@@ -122,7 +122,7 @@ struct ConvertArgs
   OwnerId player = 0;
   Funds from;
   Funds to;
-  std::string idempotencyKey;
+  std::string idempotencyKey = {}; // empty: the template's own key
 };
 
 Result<JournalEntrySpec> converted(const Meta& meta, const ConvertArgs& a);

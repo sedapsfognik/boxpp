@@ -154,7 +154,7 @@ TEST(HandAllocation, RandomHandsConserveChips)
       int w = rng() % 3 + 1;
       for (int i = 0; i < w; ++i)
       {
-        pot.winners.push_back({static_cast<OwnerId>(rng() % 9 + 1), rng() % 3 + 1});
+        pot.winners.push_back({static_cast<OwnerId>(rng() % 9 + 1), static_cast<uint32_t>(rng() % 3 + 1)});
       }
       std::sort(pot.winners.begin(),
                 pot.winners.end(),

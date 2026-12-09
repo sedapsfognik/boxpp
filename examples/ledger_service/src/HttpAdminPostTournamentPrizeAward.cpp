@@ -23,5 +23,5 @@ Receipt post(const TournamentPrizeAwarded& body)
 
 BOXPP_HTTP(LedgerService, TournamentPrizeAwarded, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }

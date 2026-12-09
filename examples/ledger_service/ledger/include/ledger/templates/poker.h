@@ -58,9 +58,9 @@ struct PotWinner
 
 struct Pot
 {
-  Amount rake = 0;
-  std::vector<PotContribution> contributions; // clockwise from the button: decides odd chips
-  std::vector<PotWinner> winners;             // clockwise from the button: decides odd chips
+  Amount rake                                = 0;
+  std::vector<PotContribution> contributions = {}; // clockwise from the button: decides odd chips
+  std::vector<PotWinner> winners             = {}; // clockwise from the button: decides odd chips
 };
 
 struct HandSettlementArgs
@@ -68,25 +68,25 @@ struct HandSettlementArgs
   std::string tableId;
   std::string handId;
   Unit unit;
-  std::vector<Pot> pots;                 // main pot first
-  std::map<OwnerId, Amount> reportedNet; // the game server's per-player result; must match
-  Amount reportedRake      = 0;
-  std::uint32_t rakeShards = 16;
+  std::vector<Pot> pots                 = {}; // main pot first
+  std::map<OwnerId, Amount> reportedNet = {}; // the game server's per-player result; must match
+  Amount reportedRake                   = 0;
+  std::uint32_t rakeShards              = 16;
 };
 
 struct HandAllocation
 {
   struct Edge
   {
-    OwnerId fromPlayer = 0;
-    std::optional<OwnerId> toPlayer; // nullopt = house rake
-    Amount amount   = 0;
-    std::size_t pot = 0;
+    OwnerId fromPlayer              = 0;
+    std::optional<OwnerId> toPlayer = std::nullopt; // nullopt = house rake
+    Amount amount                   = 0;
+    std::size_t pot                 = 0;
   };
 
-  std::vector<Edge> edges;
-  std::map<OwnerId, Amount> net;
-  Amount rake = 0;
+  std::vector<Edge> edges       = {};
+  std::map<OwnerId, Amount> net = {};
+  Amount rake                   = 0;
 };
 
 // Allocation rule v1 (Appendix F §F.2), pot by pot:
@@ -115,7 +115,7 @@ Result<JournalEntrySpec> handSettled(const Meta& meta, const HandSettlementArgs&
 struct NetResult
 {
   OwnerId player = 0;
-  Funds net; // the player's result for the hand, after rake (negative: lost), in the rake's unit
+  Funds net      = {}; // the player's result for the hand, after rake (negative: lost), in the rake's unit
   // The player's participation rake as a weight, in points: llround(rakeDouble x
   // kRakePointsPerMinor). Only the proportions matter: the hand's points always sum to rake x
   // kRakePointsPerMinor.
@@ -128,8 +128,8 @@ struct NetSettlementArgs
   std::string tableId;
   std::string handId;
   Funds rake; // the hand's rake, whole minor units, in the table's unit: the nets sum to -rake
-  std::vector<NetResult> players;
-  std::uint32_t rakeShards = 16;
+  std::vector<NetResult> players = {};
+  std::uint32_t rakeShards       = 16;
 };
 
 // The points each player gets for a hand: rake x kRakePointsPerMinor split by `participation`,

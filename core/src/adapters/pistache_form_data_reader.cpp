@@ -23,7 +23,7 @@ std::optional<std::string> PistacheFormDataReader::hasField(const std::string_vi
   return "Field not found";
 }
 
-std::optional<std::string> PistacheFormDataReader::isNullField(const std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheFormDataReader::isNullField(const std::string_view /*fieldName*/) const noexcept
 {
   return "Form data fields cannot be null";
 }
@@ -292,27 +292,27 @@ std::optional<std::string> PistacheFormDataReader::getF64Field(const std::string
   }
 }
 
-std::optional<std::string> PistacheFormDataReader::isArrayField(const std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheFormDataReader::isArrayField(const std::string_view /*fieldName*/) const noexcept
 {
   return "Form data does not support arrays";
 }
 
-std::optional<std::string> PistacheFormDataReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
+std::optional<std::string> PistacheFormDataReader::getArrayFieldSize(const std::string_view /*fieldName*/, std::uint64_t& /*size*/) const noexcept
 {
   return "Form data does not support arrays";
 }
 
-std::unique_ptr<IDataReader> PistacheFormDataReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
+std::unique_ptr<IDataReader> PistacheFormDataReader::getArrayFieldElement(const std::string_view /*fieldName*/, const std::uint64_t /*index*/) const noexcept
 {
   return nullptr;
 }
 
-std::optional<std::string> PistacheFormDataReader::isNestedObjectField(const std::string_view fieldName) const noexcept
+std::optional<std::string> PistacheFormDataReader::isNestedObjectField(const std::string_view /*fieldName*/) const noexcept
 {
   return "Form data does not support nested objects";
 }
 
-std::unique_ptr<IDataReader> PistacheFormDataReader::getNestedObjectField(const std::string_view fieldName) const noexcept
+std::unique_ptr<IDataReader> PistacheFormDataReader::getNestedObjectField(const std::string_view /*fieldName*/) const noexcept
 {
   return nullptr;
 }

@@ -341,8 +341,12 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
         lines.append(f"    const auto resp = transport_->{call}(url, headers, timeoutMs_);")
 
     # ── Check HTTP status ─────────────────────────────────────────────────────
-    lines.append("    if (resp.statusCode != 200) {")
-    error_ret = _make_error_return(op, '"HTTP " + std::to_string(resp.statusCode)')
+    # Any other status the spec knows (declared, or boxpp's own 400/401/500) is an error with its
+    # Error message; one the spec doesn't know is reported as such: the server broke its contract.
+    success = op.get("successStatus", 200)
+    known = sorted({r["code"] for r in op.get("responses") or []} | set(op.get("derivedStatuses") or []))
+    lines.append(f"    if (resp.statusCode != {success}) {{")
+    error_ret = _make_error_return(op, "errorOf(resp, {" + ", ".join(str(c) for c in known if c != success) + "})")
     lines.append(f"        return {error_ret};")
     lines.append("    }")
 
@@ -435,6 +439,8 @@ def _prelude(spec: Dict, service_name: str, model_includes: str, namespace: str)
 #include <string>
 #include <string_view>
 #include <vector>
+#include <algorithm>
+#include <initializer_list>
 
 // HTTP transport interface and client result types (IHttpTransport,
 // HttpClientResponse, ClientResult<T>, ClientVoidResult)
@@ -513,6 +519,8 @@ private:
     static boxpp::ClientResult<Model> parseJsonResponse(const boxpp::HttpClientResponse& resp);
     template<typename Model, typename Validator>
     static boxpp::ClientResult<std::vector<Model>> parseJsonListResponse(const boxpp::HttpClientResponse& resp);
+    // "HTTP <status>: <the Error body's message>"; a status the spec doesn't declare says so.
+    static std::string errorOf(const boxpp::HttpClientResponse& resp, std::initializer_list<int> declared);
 
     std::shared_ptr<boxpp::IHttpTransport> transport_;
     JwtProvider                     jwtProvider_;
@@ -606,6 +614,21 @@ inline boxpp::ClientResult<Model> {service_name}Client::parseJsonResponse(
         return {{ nullptr, result.error.value_or("response parse error"), resp.statusCode }};
     }}
     return {{ result.model, std::nullopt, resp.statusCode }};
+}}
+
+inline std::string {service_name}Client::errorOf(const boxpp::HttpClientResponse& resp, std::initializer_list<int> declared) {{
+    std::string message = "HTTP " + std::to_string(resp.statusCode);
+    if (std::find(declared.begin(), declared.end(), resp.statusCode) == declared.end()) {{
+        return message + ", which the spec doesn't declare";
+    }}
+    try {{
+        const auto body = nlohmann::json::parse(resp.body);
+        if (body.is_object() && body.contains("error") && body["error"].is_string()) {{
+            message += ": " + body["error"].get<std::string>();
+        }}
+    }} catch (const nlohmann::json::exception&) {{
+    }}
+    return message;
 }}
 
 template<typename Model, typename Validator>

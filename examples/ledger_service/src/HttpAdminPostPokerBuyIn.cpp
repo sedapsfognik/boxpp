@@ -29,5 +29,5 @@ Receipt post(const PokerBoughtIn& body)
 
 BOXPP_HTTP(LedgerService, PokerBoughtIn, items)
 {
-  return ledger_service::each(items, post);
+  return ledger_service::each<Result>(items, post);
 }

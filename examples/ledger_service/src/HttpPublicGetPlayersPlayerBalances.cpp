@@ -7,5 +7,10 @@
 
 BOXPP_HTTP(LedgerService, PlayerRef, query)
 {
-  return ledger_service::playerBalances(query->player());
+  const auto read = ledger_service::playerBalances(query->player());
+  if (read.unavailable)
+  {
+    return Result::serviceUnavailable(*read.unavailable);
+  }
+  return Result::ok(read.model);
 }

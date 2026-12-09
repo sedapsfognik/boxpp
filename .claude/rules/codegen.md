@@ -35,7 +35,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | `emit/enums.py`, `emit/js_enums.py` | Enum headers (`generate_enum_header`), and `BoxppEnums.js` |
 | `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message, imported from the same folder or, for `requests/`, from the models root (shared models such as a `Funds`; `protoc` gets the root as a second `--proto_path`); an `integer_enum` `int32`, a `string_enum` `string` |
 | `emit/service.py` | The service class, one endpoint header per key, the route tables |
-| `emit/service_headers.py` | HTTP `header:` parameters → header validators; `list_models` names them for CMake |
+| `emit/service_headers.py` | HTTP `headers:` → header validators; `list_models` names them for CMake |
 | `emit/cpp_client.py`, `emit/js_client.py` | Clients: one class per HTTP server, C++ and TypeScript |
 | `emit/qml_models.py` | QML models (`<Model>.qml`, `qmldir`, `BoxppModels.js`). There is no QML client |
 | `emit/sql_tables.py` | `schema.sql` → sqlpp11 table headers (`db::<resource>::<Table>`), through sqlpp11's ddl2cpp |

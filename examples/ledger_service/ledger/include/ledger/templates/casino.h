@@ -41,8 +41,8 @@ struct BetArgs
   std::string roundId;
   std::string aggregatorTxId; // the callback id: idempotency key
   Funds stake;
-  std::optional<std::string> bonusId; // the live bonus that owns the round, if any
-  bool partial = false;               // CasinoWageringBet: take what the real wallet holds, the casino covers the rest
+  std::optional<std::string> bonusId = std::nullopt; // the live bonus that owns the round, if any
+  bool partial                       = false;        // CasinoWageringBet: take what the real wallet holds, the casino covers the rest
 };
 
 // Without a bonus: available → the aggregator. With one: its deposit first, then available, then
@@ -56,7 +56,7 @@ struct WinArgs
   std::string roundId;
   std::string aggregatorTxId;
   Funds funds;
-  std::optional<std::string> bonusId;
+  std::optional<std::string> bonusId = std::nullopt;
 };
 
 // Without a bonus: the aggregator → available; a win of 0 (a lost round) posts nothing
@@ -84,11 +84,11 @@ struct RollbackArgs
   Unit unit;
   std::string aggregator;
   std::string roundId;
-  std::string aggregatorTxId;                // the rollback's own callback id: idempotency key
-  std::optional<std::string> bonusId;        // the bonus that owned the targets
-  std::vector<std::string> targetTxIds;      // linked to the entry
-  std::vector<JournalEntryId> targetEntries; // the targets' entries: each is rolled back at most once
-  std::vector<RolledBack> legs;              // of every target
+  std::string aggregatorTxId;                               // the rollback's own callback id: idempotency key
+  std::optional<std::string> bonusId        = std::nullopt; // the bonus that owned the targets
+  std::vector<std::string> targetTxIds      = {};           // linked to the entry
+  std::vector<JournalEntryId> targetEntries = {};           // the targets' entries: each is rolled back at most once
+  std::vector<RolledBack> legs              = {};           // of every target
 };
 
 // Stakes come back to where they came from; wins go back to the aggregator. Taking back more than
@@ -112,8 +112,8 @@ JournalEntrySpec depositReleased(const Meta& meta, OwnerId player, Unit unit, co
 struct ActivateArgs
 {
   Owner owner;
-  std::optional<std::string> depositUuid; // its reservation becomes the bonus's principal
-  std::optional<Funds> cashoutCap;        // fixed mode: the cap (e.g. 5×D); freespin mode: none, frozen at settlement
+  std::optional<std::string> depositUuid = std::nullopt; // its reservation becomes the bonus's principal
+  std::optional<Funds> cashoutCap        = std::nullopt; // fixed mode: the cap (e.g. 5×D); freespin mode: none, frozen at settlement
 };
 
 // Refused while another bonus of the player is live, or when the reservation was released.
@@ -128,8 +128,8 @@ struct SettleArgs
   std::string campaign;   // house_bonus_expense(campaign) pays the bonus money that becomes real
   std::string externalId; // idempotency: "wallet:{bonus}:settle:{externalId}"
   Funds bonusBalance;     // the casino's bonus balance being settled
-  bool completed = true;
-  std::optional<Funds> cashoutCap; // freespin mode: the cap, frozen now
+  bool completed                  = true;
+  std::optional<Funds> cashoutCap = std::nullopt; // freespin mode: the cap, frozen now
 };
 
 // Live bonus, completed: released = min(winnings + bonus, allowance); held winnings first, then

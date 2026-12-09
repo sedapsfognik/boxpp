@@ -44,9 +44,9 @@ struct AccountTypeDef
   AccountType id{};
   std::string code;
   OwnerType ownerType{};
-  std::optional<RefType> refType; // nullopt: the type takes no ref
-  bool allowNegative = false;
-  std::string notes;
+  std::optional<RefType> refType = std::nullopt; // nullopt: the type takes no ref
+  bool allowNegative             = false;
+  std::string notes              = {};
 };
 
 // Invariant I11: two account types whose balances move in a fixed ratio across units. For every
@@ -68,11 +68,11 @@ struct TemplateDef
 {
   TemplateRef ref;
   std::string code;
-  std::set<std::pair<AccountType, AccountType>> flows; // allowed (from type, to type)
-  std::set<UpdateBalanceReason> reasons;               // empty: any reason
-  std::set<std::string> services;                      // empty: any posting service
-  bool requiresActor = false;                          // actor and comment mandatory (manual operations)
-  bool enabled       = true;                           // kill switch (Appendix B, B3)
+  std::set<std::pair<AccountType, AccountType>> flows = {};    // allowed (from type, to type)
+  std::set<UpdateBalanceReason> reasons               = {};    // empty: any reason
+  std::set<std::string> services                      = {};    // empty: any posting service
+  bool requiresActor                                  = false; // actor and comment mandatory (manual operations)
+  bool enabled                                        = true;  // kill switch (Appendix B, B3)
 };
 
 class Catalog

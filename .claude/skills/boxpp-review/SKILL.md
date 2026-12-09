@@ -26,7 +26,8 @@ description: Review a boxpp change (diff, branch or PR) against the project's co
    - A removed form is rejected, not silently accepted.
 4. **Runtime invariants.**
    - Auth → validate → time → handle → send.
-   - `HttpResult` can't be copied or moved, and route helpers have no members.
+   - A handler answers only through its generated `Result` (declared statuses), every
+     boxpp error is a JSON `Error`, and route helpers have no members.
    - Only public handler macros in endpoint files.
    - Connection guards aren't leaked, and there is one `ServiceLifecycle`.
 5. **Resources.** Declared in `resources:`, written in the key, required, used

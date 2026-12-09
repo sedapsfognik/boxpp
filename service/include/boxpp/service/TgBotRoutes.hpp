@@ -17,8 +17,6 @@
 //
 //   tgbot/main/Echo:                       ->  endpoints/TgMainEcho.hpp   ("/echo hello there")
 //     operationId: handleTgMainEcho
-//     parameters:
-//       - application/sss: Echo
 //   tgbot/main/text:                       ->  endpoints/TgMainText.hpp   (any text that is not a command)
 //     operationId: handleTgMainText
 //

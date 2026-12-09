@@ -27,10 +27,10 @@ business logic.
 namespace shop
 {
 
-boxpp::HttpResult<Order> OrdersService::httpPostOrders(const HttpPostOrdersRequest& req)
+HttpPostOrdersResult OrdersService::httpPostOrders(const HttpPostOrdersRequest& req)
 {
   if (req.body.items().empty())
-    return boxpp::http::badRequest("an order needs at least one item");
+    return HttpPostOrdersResult::badRequest("an order needs at least one item");
 
   auto id = mysql().insert(OrderRow::from(req.body, req.auth.subject()));
   return Order::make(id, req.body.items(), OrderStatus::Pending);
@@ -154,10 +154,10 @@ name: OrdersService
 
 http/post/orders:
   summary: Create an order
-  body: CreateOrderRequest
+  body: json::CreateOrderRequest
   responses:
     200: Order
-  auth: jwt
+  authorization: jwt
 ```
 
 ### 4. Generate
@@ -369,26 +369,25 @@ http/get/health:
 
 http/get/orders/{orderId}:
   summary: Get one order
-  params: GetOrderParams         # path + query parameters, validated as one model
+  query: GetOrderParams          # path + query parameters, validated as one model
   headers: [X-Request-Id]
   responses:
     200: Order
     404: ErrorResponse
-  auth: jwt                      # or: api_key
+  authorization: jwt             # or: api_key
 
 http/post/orders:
   summary: Create an order
-  body: CreateOrderRequest       # JSON by default
+  body: json::CreateOrderRequest # the encoding is part of the body
   responses:
     200: Order
-  auth: jwt
+  authorization: jwt
 
 http/post/orders/import:
-  body: ImportOrdersRequest
-  format: protobuf               # body and response as application/x-protobuf
+  body: protobuf::ImportOrdersRequest
   responses:
     200: ImportOrdersResponse
-  auth: api_key
+  authorization: api_key
 
 # --- WebSocket ----------------------------------------------------------------
 ws/orders.track:
@@ -478,11 +477,11 @@ signature, and you replace its body:
 namespace shop
 {
 
-boxpp::HttpResult<Order> OrdersService::httpGetOrdersByOrderId(const HttpGetOrdersByOrderIdRequest& req)
+HttpGetOrdersByOrderIdResult OrdersService::httpGetOrdersByOrderId(const HttpGetOrdersByOrderIdRequest& req)
 {
   auto row = mysql().findOrder(req.params.orderId());
   if (!row || row->ownerId() != req.auth.subject())
-    return boxpp::http::notFound(ErrorResponse::make("order not found"));
+    return HttpGetOrdersByOrderIdResult::notFound("order not found");
 
   return Order::fromRow(*row);
 }
@@ -501,7 +500,7 @@ spec, holding already-validated models:
 | `req.body` | `body:` (HTTP) |
 | `req.params` | `params:` (path + query) |
 | `req.headers` | `headers:` |
-| `req.auth` | `auth: jwt` (claims: `subject()`, `expiresAt()`, custom claims) |
+| `req.auth` | `authorization: jwt` (claims: `subject()`, `expiresAt()`, custom claims) |
 | `req.message` | `message:` (WebSocket, RabbitMQ) |
 | `req.connection` | WebSocket: push more messages later, close |
 | `req.args`, `req.chat` | Telegram |
@@ -510,7 +509,7 @@ spec, holding already-validated models:
 
 | Transport | Return type | Shortcuts |
 | --- | --- | --- |
-| HTTP | `boxpp::HttpResult<Model>` | return the model for 200; `boxpp::http::badRequest(...)`, `notFound(...)`, `conflict(...)`, `forbidden(...)`, `status(code, Model)` for the codes declared in the spec |
+| HTTP | the endpoint's generated `Result` | one constructor per status the spec declares (`ok(model)`, `notFound("why")`, `conflict(model)`, …); nothing else compiles. boxpp answers 400, 401 and 500 itself |
 | WebSocket | `boxpp::WsResult<Model>` | return the reply model, or `boxpp::ws::noReply()` |
 | RabbitMQ | `boxpp::RmqResult<Model>` | return the publish model, `boxpp::rmq::ack()`, or `boxpp::rmq::retry()` to requeue |
 | Job | `boxpp::JobResult` | `boxpp::job::ok()`, `boxpp::job::failed("why")` |

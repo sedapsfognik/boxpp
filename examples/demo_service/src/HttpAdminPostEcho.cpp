@@ -3,8 +3,6 @@
 #include "generated/cpp/models/EchoResponse.hpp"
 #include "generated/cpp/models/EchoResponseValidator.hpp"
 
-using boxpp::HttpResult;
-
 // POST /echo on the `admin` HTTP server (port 9081), with a JSON body.
 // Declared in the spec as `http/admin/post/echo` with `authorization: api_key`:
 // the generated endpoint header injects the X-API-Key check (the admin
@@ -15,5 +13,5 @@ using boxpp::HttpResult;
 
 BOXPP_HTTP(DemoService, EchoRequest, body)
 {
-  return HttpResult<EchoResponse>(Pistache::Http::Code::Ok, EchoResponseValidator::create(body->text()).model);
+  return Result::ok(EchoResponseValidator::create(body->text()));
 }
