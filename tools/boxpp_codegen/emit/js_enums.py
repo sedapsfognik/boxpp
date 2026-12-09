@@ -1,4 +1,4 @@
-"""`BoxppEnums.js`: every enum of a protocol as a frozen JS object, for QML.
+"""`BoxppEnums.js` (`<Name>Enums.js` with --protocol): every enum of a protocol as a frozen JS object, for QML.
 
     boxpp js-enums <enums dir> -o <file>
 
@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import List, Tuple
 
 from boxpp_codegen.common.errors import SpecError
+from boxpp_codegen.common import layout
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.spec.enums import parse_enum_yaml
 
@@ -35,10 +36,11 @@ def generate(enums_dir: Path, output_file: Path) -> None:
     lines: List[str] = []
     lines.append(banner("js-enums", f"{enums_dir.name}/*.yaml"))
     lines.append("//")
-    lines.append("// Import in QML:    import \"qrc:/src/js/generated/BoxppEnums.js\" as BoxppEnums")
-    lines.append("// Import in JS:     .import \"generated/BoxppEnums.js\" as BoxppEnums")
-    lines.append("// Usage (enum):     BoxppEnums.MoneyType.RealMoney  /  BoxppEnums.Currency.UAH")
-    lines.append("// Usage (helpers):  BoxppEnums.moneyTypeToString(1)  →  \"RealMoney\"  /  BoxppEnums.currencyStringToNumber(\"USD\")  →  3")
+    js = layout.qml_name("Enums")
+    lines.append(f"// Import in QML:    import \"qrc:/src/js/generated/{js}.js\" as {js}")
+    lines.append(f"// Import in JS:     .import \"generated/{js}.js\" as {js}")
+    lines.append(f"// Usage (enum):     {js}.MoneyType.RealMoney  /  {js}.Currency.UAH")
+    lines.append(f"// Usage (helpers):  {js}.moneyTypeToString(1)  →  \"RealMoney\"  /  {js}.currencyStringToNumber(\"USD\")  →  3")
     lines.append(".pragma library")
     lines.append("")
 

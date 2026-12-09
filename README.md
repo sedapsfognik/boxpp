@@ -675,6 +675,37 @@ validators can configure boxpp with `-DBOXPP_BUILD_SERVICE=OFF`, link `boxpp::co
 and run the generators from its own CMake (see below; `boxpp_generate_protocol()`
 requires the service runtime). See `examples/demo_service/` for a complete project.
 
+#### Several protocols in one build (`PROTOCOL`)
+
+Without `PROTOCOL`, a protocol assumes it is the only one in its build: its models are in the
+global namespace, its files include each other as `"generated/cpp/models/<Model>.hpp"` through
+flat include folders, its `.proto` files are registered as `<Model>.proto`, its targets are
+`service_protocol_*` and its QML files `BoxppEnums.js` / `BoxppModels.js`. Two such protocols
+clash in one program (two `::Funds`, two `HealthResponse.proto` in protobuf's descriptor pool).
+
+Give each protocol that has to live beside another a name:
+
+```cmake
+boxpp_generate_protocol(NAMESPACE ledger_api PROTOCOL ledger)
+```
+
+Then everything it generates carries that name:
+
+| | Without `PROTOCOL` | `PROTOCOL ledger` |
+| --- | --- | --- |
+| C++ files | `generated/cpp/models/Funds.hpp` | `generated/cpp/ledger/models/Funds.hpp` |
+| Include as | `"generated/cpp/models/Funds.hpp"` (+ flat folders) | `"ledger/models/Funds.hpp"` (include root `generated/cpp` only) |
+| Models, validators, header models | global namespace (`::Funds`) | `NAMESPACE` (`ledger_api::Funds`) |
+| `.proto` registered as | `Funds.proto` | `ledger/models/Funds.proto` |
+| Targets | `service_protocol_codegen`, `_validators`, `_client` | `ledger_codegen`, `ledger_validators`, `ledger_client` |
+| QML | `BoxppEnums.js`, `BoxppModels.js` | `LedgerEnums.js`, `LedgerModels.js` (`module LedgerModels`) |
+
+A service built from a named protocol uses its models as the spec names them: the service's own
+header brings `NAMESPACE` in for its handlers. A program that only calls a protocol's services
+links `<prefix>_client`: the C++ clients with their models and validators, on `boxpp::core`.
+A protocol without `PROTOCOL` generates exactly what it did before, so a named one can sit
+beside it (one unnamed protocol per build at most: its targets are always `service_protocol_*`).
+
 ### The generator command (`tools/boxpp`)
 
 Every generator is a command of one tool, `tools/boxpp` (Python 3 and PyYAML, nothing

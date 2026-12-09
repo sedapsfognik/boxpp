@@ -13,11 +13,12 @@ import sys
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from boxpp_codegen.common import layout
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.common.naming import camel as camel_case
 from boxpp_codegen.spec.external import ExternalTypeInfo
 from boxpp_codegen.spec.types import TypeRegistry, TypeSpecError, load_registry_or_exit, resolve_field_constraints
-from boxpp_codegen.spec.models import ModelSpecError, flatten_model, is_derived_model, load_spec
+from boxpp_codegen.spec.models import ModelSpecError, find_spec_root, flatten_model, is_derived_model, load_spec
 from boxpp_codegen.spec.enums import find_enum_spec, parse_enum_yaml
 from boxpp_codegen.emit.enums import generate_enum_header
 
@@ -36,6 +37,36 @@ _derivation_parent_def: Optional["ModelDef"] = None
 
 # The spec file being generated, named in every file's banner.
 _source: str = ""
+# Its path: with --protocol, includes of other models and enums are found from it.
+_schema_path: str = ""
+
+
+def _model_include(name: str, suffix: str = "") -> str:
+    """The #include of model `name`'s header (suffix "Validator": its validator's).
+    Shared layout: by name, found through the protocol's include folders; per protocol:
+    by its path under the protocol's include root."""
+    if not layout.per_protocol():
+        return f'"{name}{suffix}.hpp"'
+    where = layout.model_location(find_spec_root(_schema_path), name) or f"models/{name}"
+    return f'"{layout.cpp(where + suffix + ".hpp")}"'
+
+
+def _enum_include(name: str) -> str:
+    if not layout.per_protocol():
+        return f'"enums/{name}.hpp"'
+    return f'"{layout.cpp(layout.enum_location(find_spec_root(_schema_path), name) + ".hpp")}"'
+
+
+def _type_include(include: str) -> str:
+    """A strong type's #include: "types/<Name>.hpp" is the protocol's own."""
+    if layout.per_protocol() and include.startswith('"types/'):
+        return f'"{layout.cpp(include[1:-1])}"'
+    return include
+
+
+def _in_protocol_namespace(text: str) -> str:
+    """Per protocol, a model and its validator live in the protocol's namespace."""
+    return layout.in_namespace(text, _GENERATED_NS) if layout.per_protocol() else text
 
 
 # ----------------------------- Data model -----------------------------
@@ -924,7 +955,7 @@ def _generate_header(defn: ModelDef) -> str:
     # Add nested validator includes for dependencies (non-array custom types)
     if nested_deps:
         for nested_type in nested_deps:
-            out.append(f"#include \"{nested_type}Validator.hpp\"\n")
+            out.append(f"#include {_model_include(nested_type, 'Validator')}\n")
 
     # Add validator includes for array element custom types
     if has_custom_array:
@@ -932,19 +963,19 @@ def _generate_header(defn: ModelDef) -> str:
             if f.is_array and f.is_custom_type:
                 elem_type = f.element_type or f.type
                 if elem_type and f"{elem_type}Validator" not in (f"{t}Validator" for t in nested_deps):
-                    out.append(f"#include \"{elem_type}Validator.hpp\"\n")
+                    out.append(f"#include {_model_include(elem_type, 'Validator')}\n")
     
     # Add generated enum includes
     for enum_type in enum_deps:
-        out.append(f"#include \"enums/{enum_type}.hpp\"\n")
+        out.append(f"#include {_enum_include(enum_type)}\n")
     
     # Add external type includes (e.g. <chrono>)
     for ext_inc in _collect_external_type_includes(defn):
-        out.append(f"#include {ext_inc}\n")
+        out.append(f"#include {_type_include(ext_inc)}\n")
 
     # Derived model: the parent's validator (for the upcast)
     if _derivation_parent:
-        out.append(f"#include \"{_derivation_parent}Validator.hpp\"\n")
+        out.append(f"#include {_model_include(_derivation_parent, 'Validator')}\n")
         out.append("#include <vector>\n")
     
     out.append("#include <cstdint>\n")
@@ -1063,7 +1094,7 @@ def _generate_header(defn: ModelDef) -> str:
     out.append(f"    return createFromReader(reader);\n")
     out.append(f"}}\n\n")
 
-    out.append(f"#include \"{model_name}.hpp\"\n\n")
+    out.append(f"#include {_model_include(model_name)}\n\n")
     out.append(create_from_params_impl)
     out.append(create_from_reader_impl)
     out.append(write_impl)
@@ -1414,16 +1445,16 @@ def _generate_object_header(defn: ModelDef) -> str:
     for dep in deps:
         if dep == class_name:
             continue
-        out.append(f"#include \"{dep}.hpp\"\n")
+        out.append(f"#include {_model_include(dep)}\n")
     for enum_dep in enum_deps:
-        out.append(f"#include \"enums/{enum_dep}.hpp\"\n")
+        out.append(f"#include {_enum_include(enum_dep)}\n")
     
     # Add external type includes (e.g. <chrono>)
     for ext_inc in _collect_external_type_includes(defn):
-        out.append(f"#include {ext_inc}\n")
+        out.append(f"#include {_type_include(ext_inc)}\n")
     
-    # Add using declarations for enum types
-    if enum_deps:
+    # Add using declarations for enum types (per protocol, the model is in the enums' namespace)
+    if enum_deps and not layout.per_protocol():
         out.append("\n")
         for enum_dep in enum_deps:
             out.append(f"using {_GENERATED_NS}::{enum_dep};\n")
@@ -2152,8 +2183,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
 
 
 def _generate_from_file(schema_path: str, out_dir: str) -> None:
-    global _derivation_parent, _derivation_parent_def, _source
+    global _derivation_parent, _derivation_parent_def, _source, _schema_path
     _source = os.path.basename(schema_path)
+    _schema_path = str(schema_path)
     _derivation_parent, _derivation_parent_def = None, None
     print(f"Parsing schema definition from: {schema_path}")
 
@@ -2198,7 +2230,7 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
         _resolve_field_refs(f, schema_path)
     _split_consts(obj)
     name = obj.object_name
-    header_content = _generate_header(obj)
+    header_content = _in_protocol_namespace(_generate_header(obj))
     header_path = os.path.join(out_dir, f"{name}Validator.hpp")
     write_file(header_path, header_content)
     print(f"  ✓ Generated header: {header_path}")
@@ -2208,7 +2240,7 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
     write_file(impl_path, banner("models", _source) + "\n// Intentionally left empty; all validator logic is header-only.\n")
     print(f"  ✓ Generated implementation: {impl_path}")
 
-    object_header_content = _generate_object_header(obj)
+    object_header_content = _in_protocol_namespace(_generate_object_header(obj))
     object_header_path = os.path.join(out_dir, f"{name}.hpp")
     write_file(object_header_path, object_header_content)
     print(f"  ✓ Generated validated object: {object_header_path}")

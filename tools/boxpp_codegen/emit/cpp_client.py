@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+from boxpp_codegen.common import layout
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.common.naming import pascal
 from boxpp_codegen.spec.service import SPEC_PATH_KEY, http_operations, load_service_spec
@@ -76,16 +77,23 @@ def _is_request_model(name: str, models_dir: Optional[Path] = None) -> bool:
     return "Request" in name or name.endswith("Path") or name.endswith("Group")
 
 
+def _model_where(name: str, models_dir: Optional[Path] = None) -> str:
+    """Where model `name` is generated, under the cpp folder: found from its spec (any folder
+    under models/, e.g. models/rmq/, or next to its service spec) when the models folder is
+    known, else guessed (models/requests/ for a request, models/ otherwise)."""
+    if models_dir is not None:
+        found = layout.model_location(Path(models_dir).parent, name)
+        if found:
+            return found
+    return f"models/requests/{name}" if _is_request_model(name, models_dir) else f"models/{name}"
+
+
 def _model_include(name: str, models_dir: Optional[Path] = None) -> str:
-    if _is_request_model(name, models_dir):
-        return f'#include "generated/cpp/models/requests/{name}.hpp"'
-    return f'#include "generated/cpp/models/{name}.hpp"'
+    return f'#include "{layout.cpp(_model_where(name, models_dir) + ".hpp")}"'
 
 
 def _validator_include(name: str, models_dir: Optional[Path] = None) -> str:
-    if _is_request_model(name, models_dir):
-        return f'#include "generated/cpp/models/requests/{name}Validator.hpp"'
-    return f'#include "generated/cpp/models/{name}Validator.hpp"'
+    return f'#include "{layout.cpp(_model_where(name, models_dir) + "Validator.hpp")}"'
 
 
 # ---------------------------------------------------------------------------
@@ -676,5 +684,5 @@ def run(spec_path: Path, out_dir: Path, models_dir: Optional[Path] = None, names
     _type_registry = load_registry_or_exit(str(spec_path))
     _namespace = namespace
     out_file = Path(out_dir) / f"{spec['name']}Client.hpp"
-    write_file(out_file, generate(spec, spec["name"], Path(models_dir) if models_dir else None, namespace))
+    write_file(out_file, layout.includes(generate(spec, spec["name"], Path(models_dir) if models_dir else None, namespace)))
     print(f"Generated: {out_file}")

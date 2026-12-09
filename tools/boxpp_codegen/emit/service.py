@@ -13,7 +13,14 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from boxpp_codegen.common.naming import pascal
-from boxpp_codegen.common.output import banner, write_file
+from boxpp_codegen.common import layout
+from boxpp_codegen.common.output import banner
+from boxpp_codegen.common.output import write_file as _write_file
+
+
+def write_file(path, content: str) -> bool:
+    """Every service file, with the protocol's include paths (common/layout.py)."""
+    return _write_file(path, layout.includes(content))
 from boxpp_codegen.spec.resources import KINDS, accessor_name, load_resources
 from boxpp_codegen.spec.service import (ERROR_MODEL, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info,
                                          rmq_operations, rmq_queues, tgbot_operations, ws_operations)
@@ -312,6 +319,12 @@ def generate_header(spec: Dict) -> str:
     all_models = sorted(set(body_models + header_models + multipart_models + query_models + path_models))
     
     forward_decls = "".join(f"class {m};\n" for m in all_models)
+    if layout.per_protocol():
+        # The models are the protocol's (its namespace); the handlers name them as they are
+        # named in the spec, so the service's own header brings the namespace in.
+        forward_decls = (f"namespace {_GENERATED_NS} {{\n{forward_decls}}} // namespace {_GENERATED_NS}\n\n"
+                         f"// The protocol's models by their spec names, for the handlers (BOXPP_HTTP(Service, Model, …)).\n"
+                         f"using namespace {_GENERATED_NS};\n")
     if forward_decls:
         forward_decls += "\n"
     
@@ -766,9 +779,10 @@ def generate_protobuf_bindings(spec: Dict, operations: List[Dict[str, str]]) -> 
 
     for model_name in protobuf_response_models:
         proto_type = f"::{_GENERATED_NS}::service::{model_name}"
-        # Validated model types are generated in the global namespace.
-        model_type = f"::{model_name}"
-        validator_type = f"::{model_name}Validator"
+        # Validated model types: the global namespace, or the protocol's (--protocol).
+        scope = f"::{_GENERATED_NS}::" if layout.per_protocol() else "::"
+        model_type = f"{scope}{model_name}"
+        validator_type = f"{scope}{model_name}Validator"
         lines.append("")
         lines.append(f"template <>\nstruct ModelWriterBinding<{model_type}, ProtobufMessageWriter> {{")
         lines.append(f"  static std::string write(const {model_type}& model) {{")

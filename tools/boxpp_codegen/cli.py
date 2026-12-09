@@ -64,7 +64,7 @@ def _service_headers(a):
     if a.list:
         print(";".join(service_headers.list_models(a.spec)))
     elif a.out:
-        service_headers.run(a.spec, a.out)
+        service_headers.run(a.spec, a.out, a.namespace)
     else:
         raise SpecError("give -o <protocol dir>, or --list")
 
@@ -105,6 +105,9 @@ def _db(a):
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="boxpp", description="boxpp's generators and database tool.")
+    p.add_argument("--protocol", metavar="<name>",
+                   help="generate for a build with several protocols: every include path, C++ namespace "
+                        "and QML name carries the protocol's snake_case name (see common/layout.py)")
     sub = p.add_subparsers(dest="command", required=True, metavar="<command>")
 
     def command(name, run, help, *, out=None):
@@ -139,13 +142,13 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--boxpp", action="store_true", help="boxpp's own types (uuid, base64) instead")
     c.add_argument("--list", action="store_true", help="with --boxpp: print the files, write nothing")
 
-    c = command("js-enums", _js_enums, "BoxppEnums.js from a spec/enums folder", out="the .js file")
+    c = command("js-enums", _js_enums, "BoxppEnums.js (<Name>Enums.js with --protocol) from a spec/enums folder", out="the .js file")
     c.add_argument("enums_dir", type=Path)
 
     c = command("qml-models", _qml_models, "QML models from a spec/models folder", out="output folder")
     c.add_argument("models_dir", type=Path)
     c.add_argument("--enums", type=Path, help="the spec/enums folder")
-    c.add_argument("--js", type=Path, help="also write BoxppModels.js here")
+    c.add_argument("--js", type=Path, help="also write BoxppModels.js (<Name>Models.js with --protocol) here")
 
     c = command("service", _service, "the service class, endpoint headers and route tables",
                 out="output folder (<Spec>.hpp, <Spec>.cpp, ProtobufBindings.hpp, endpoints/)")
@@ -156,6 +159,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("spec", type=Path)
     c.add_argument("-o", "--out", type=Path, help="the protocol folder (writes generated/cpp/service/http_headers/)")
     c.add_argument("--list", action="store_true", help="print the header model names, `;`-separated")
+    namespace(c, help="the project's C++ namespace, for the header models with --protocol (default: boxpp)")
 
     c = command("cpp-client", _cpp_client, "the C++ HTTP client of a service", out="output folder")
     c.add_argument("spec", type=Path)
@@ -194,6 +198,8 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None) -> int:
     a = _parser().parse_args(argv)
     try:
+        from boxpp_codegen.common import layout
+        layout.set_protocol(a.protocol)
         return a.run(a) or 0
     except (SpecError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

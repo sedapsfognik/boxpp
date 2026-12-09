@@ -32,7 +32,8 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | `common/` | `naming.py` (`pascal`, `camel`), `output.py` (`write_file`: atomic, only when changed; `banner`), `errors.py` (`SpecError`, the base of every spec error) |
 | `emit/models.py` | Model YAML → `<Model>.hpp`, `<Model>Validator.hpp`, an empty `.cpp`. An enum spec goes to `emit/enums.py` |
 | `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` (`run`); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
-| `emit/enums.py`, `emit/js_enums.py` | Enum headers (`generate_enum_header`), and `BoxppEnums.js` |
+| `emit/enums.py`, `emit/js_enums.py` | Enum headers (`generate_enum_header`), and `BoxppEnums.js` (`<Name>Enums.js` with `--protocol`) |
+| `common/layout.py` | The two layouts: shared (default) and per protocol (`boxpp --protocol <name> …`, CMake `PROTOCOL`): include paths, model locations, the protocol namespace around models, QML names |
 | `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message, imported from the same folder or, for `requests/`, from the models root (shared models such as a `Funds`; `protoc` gets the root as a second `--proto_path`); an `integer_enum` `int32`, a `string_enum` `string` |
 | `emit/service.py` | The service class, one endpoint header per key, the route tables |
 | `emit/service_headers.py` | HTTP `headers:` → header validators; `list_models` names them for CMake |
@@ -46,13 +47,18 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 ## Wiring (`cmake/BoxppCodegen.cmake`)
 
 - A consumer's `protocol/CMakeLists.txt` calls
-  `boxpp_generate_protocol(NAMESPACE <ns> [SPEC_DIR] [GENERATED_DIR])`. It defines:
-  - `service_protocol_{models,types,enums,settings,proto,client}_codegen`
+  `boxpp_generate_protocol(NAMESPACE <ns> [SPEC_DIR] [GENERATED_DIR] [PROTOCOL <name>])`.
+  With `<prefix>` = `PROTOCOL`, else `service_protocol`, it defines:
+  - `<prefix>_{models,types,enums,settings,proto,client}_codegen`, `<prefix>_codegen`
   - per service: `<Name>_service_codegen` and `<Name>_headers_codegen`
   - `<Name>_generated_code` (OBJECT, links `boxpp::service`)
-  - `service_protocol_validators`
-- `GENERATED_DIR` must be a folder named `generated`: generated code includes its
-  siblings as `"generated/cpp/…"`.
+  - `<prefix>_validators`
+  - `<prefix>_client` (INTERFACE: the C++ clients and their models, on `boxpp::core`)
+- `GENERATED_DIR` must be a folder named `generated`. Without `PROTOCOL` generated code
+  includes its siblings as `"generated/cpp/…"`; with it, as `"<name>/…"` from
+  `GENERATED_DIR/cpp`, its models in `NAMESPACE` (README: "Several protocols in one build").
+  Without `PROTOCOL` the output must stay byte for byte what it was: a change that alters it
+  breaks every protocol already generated and committed.
 - `boxpp_generate_sql_tables()` generates sqlpp11 tables from a committed
   `db/<resource>/schema.sql`.
 - Every command is `COMMAND ${BOXPP_CLI} <command> …` and depends on

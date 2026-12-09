@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple, Set
 from pathlib import Path
 
+from boxpp_codegen.common import layout
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.spec.types import TypeRegistry, TypeSpecError, load_registry_or_exit
 from boxpp_codegen.spec.models import ModelSpecError, find_spec_root, flatten_model, index_models, is_derived_model, load_spec
@@ -194,7 +195,7 @@ def generate_proto_file_content(
     
     # Add import statements for external references
     for ref in sorted(external_refs):
-        lines.append(f'import "{ref}.proto";')
+        lines.append(f'import "{_import_path(ref)}.proto";')
     if external_refs:
         lines.append('')
 
@@ -218,6 +219,17 @@ def generate_proto_file_content(
         lines.append('')
 
     return '\n'.join(lines)
+
+
+def _import_path(model: str) -> str:
+    """How a .proto imports another model's: by its name, found through protoc's --proto_path
+    folders; with --protocol, by its path under the protocol's include root
+    (<protocol>/models/<Model>), the name protoc registers it under, so two protocols'
+    Funds.proto never clash in protobuf's global descriptor pool."""
+    if not layout.per_protocol():
+        return model
+    where = layout.model_location(find_spec_root(Path(_schema_path)), model) or f"models/{model}"
+    return f"{layout.protocol()}/{where}"
 
 
 def run(spec: str, out_dir: str, package: Optional[str] = None, namespace: Optional[str] = None,
