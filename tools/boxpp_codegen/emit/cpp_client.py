@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+from boxpp_codegen.common import layout
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.common.naming import pascal
 from boxpp_codegen.spec.service import SPEC_PATH_KEY, http_operations, load_service_spec, model_info
@@ -71,11 +72,11 @@ def _model_path(spec: Dict, name: str) -> str:
 
 
 def _model_include(spec: Dict, name: str) -> str:
-    return f'#include "generated/cpp/models/{_model_path(spec, name)}.hpp"'
+    return f'#include "{layout.cpp(f"models/{_model_path(spec, name)}.hpp")}"'
 
 
 def _validator_include(spec: Dict, name: str) -> str:
-    return f'#include "generated/cpp/models/{_model_path(spec, name)}Validator.hpp"'
+    return f'#include "{layout.cpp(f"models/{_model_path(spec, name)}Validator.hpp")}"'
 
 
 # ---------------------------------------------------------------------------
@@ -696,5 +697,5 @@ def run(spec_path: Path, out_dir: Path, models_dir: Optional[Path] = None, names
     _type_registry = load_registry_or_exit(str(spec_path))
     _namespace = namespace
     for name, content in generate(spec, spec["name"], Path(models_dir) if models_dir else None, namespace).items():
-        write_file(Path(out_dir) / name, content)
+        write_file(Path(out_dir) / name, layout.includes(content))
         print(f"Generated: {Path(out_dir) / name}")

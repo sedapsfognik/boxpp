@@ -16,7 +16,14 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 from boxpp_codegen.common.naming import pascal
-from boxpp_codegen.common.output import banner, write_file
+from boxpp_codegen.common import layout
+from boxpp_codegen.common.output import banner
+from boxpp_codegen.common.output import write_file as _write_file
+
+
+def write_file(path, content: str) -> bool:
+    """Every service file, with the protocol's include paths (common/layout.py)."""
+    return _write_file(path, layout.includes(content))
 from boxpp_codegen.spec.resources import KINDS, accessor_name, load_resources
 from boxpp_codegen.spec.service import (ERROR_MODEL, uses_protobuf_operation, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info,
                                          rmq_operations, rmq_queues, tgbot_operations, ws_operations)
@@ -313,6 +320,12 @@ def generate_header(spec: Dict) -> str:
     all_models = sorted(set(body_models + header_models + multipart_models + query_models + path_models))
     
     forward_decls = "".join(f"class {m};\n" for m in all_models)
+    if layout.per_protocol():
+        # The models are the protocol's (its namespace); the handlers name them as they are
+        # named in the spec, so the service's own header brings the namespace in.
+        forward_decls = (f"namespace {_GENERATED_NS} {{\n{forward_decls}}} // namespace {_GENERATED_NS}\n\n"
+                         f"// The protocol's models by their spec names, for the handlers (BOXPP_HTTP(Service, Model, …)).\n"
+                         f"using namespace {_GENERATED_NS};\n")
     if forward_decls:
         forward_decls += "\n"
     
@@ -598,6 +611,10 @@ def generate_result_header(spec: Dict, operation: Dict) -> str:
         includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
     includes += ["", "#include <cstdint>", "#include <memory>", "#include <optional>", "#include <string>",
                  "#include <vector>"]
+    if layout.per_protocol():
+        # The models are the protocol's (its namespace); the Result names them as the spec does,
+        # like the service's own header.
+        includes += ["", f"using namespace {_GENERATED_NS};"]
     lines = [
         _banner(spec),
         "#pragma once",

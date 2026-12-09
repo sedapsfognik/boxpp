@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from boxpp_codegen.common import layout
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.spec.types import TypeRegistry, load_registry_or_exit
 from boxpp_codegen.spec.models import load_spec
@@ -166,7 +167,8 @@ def _validator_member(h: Dict) -> str:
     return f"    boxpp::StringFieldValidator {field_name}Validator_{{\"{header_name}\"{_validator_args(h, 'std::string')}}};\n"
 
 
-def generate_header_model(model_name: str, headers: List[Dict], service_dir: Path, source: str):
+def generate_header_model(model_name: str, headers: List[Dict], service_dir: Path, source: str,
+                          namespace: str = "boxpp"):
     """<Model>.hpp (the headers' validator, declared) and <Model>.cpp (its members)."""
     headers = [_resolve_header_type(h) for h in headers]
 
@@ -232,9 +234,16 @@ std::optional<std::string> {model_name}::validate(const boxpp::DataReader& adapt
         cpp.append(f"\nconst std::optional<{_cpp_type(h['type'])}>& {model_name}::{field_name}() const noexcept\n"
                    f"{{\n    return {field_name}_;\n}}\n")
 
-    headers_dir = service_dir / "generated" / "cpp" / "service" / "http_headers"
-    for path, content in ((headers_dir / f"{model_name}.hpp", "".join(hpp)),
-                          (headers_dir / f"{model_name}.cpp", "".join(cpp))):
+    hpp_content, cpp_content = "".join(hpp), "".join(cpp)
+    cpp_dir = service_dir / "generated" / "cpp"
+    if layout.per_protocol():
+        # the protocol's folder, and its namespace
+        cpp_dir = cpp_dir / layout.protocol()
+        hpp_content = layout.in_namespace(hpp_content, namespace)
+        cpp_content = layout.in_namespace(cpp_content, namespace)
+    headers_dir = cpp_dir / "service" / "http_headers"
+    for path, content in ((headers_dir / f"{model_name}.hpp", hpp_content),
+                          (headers_dir / f"{model_name}.cpp", cpp_content)):
         write_file(path, content)
         print(f"Generated {path}")
 
@@ -245,7 +254,7 @@ def list_models(spec_path: Path) -> List[str]:
     return list(_collect_header_models(load_service_spec(spec_path), spec_path))
 
 
-def run(spec_path: Path, protocol_dir: Path) -> None:
+def run(spec_path: Path, protocol_dir: Path, namespace: str = "boxpp") -> None:
     global _type_registry
     spec_path = Path(spec_path)
     _type_registry = load_registry_or_exit(str(spec_path))
@@ -253,4 +262,4 @@ def run(spec_path: Path, protocol_dir: Path) -> None:
     if not header_models:
         print("No header models to generate")
     for model_name, headers in header_models.items():
-        generate_header_model(model_name, headers, Path(protocol_dir), spec_path.name)
+        generate_header_model(model_name, headers, Path(protocol_dir), spec_path.name, namespace)

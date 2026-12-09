@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from boxpp_codegen.common.errors import SpecError
+from boxpp_codegen.common import layout
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.spec.types import TypeRegistry, load_registry_or_exit
 from boxpp_codegen.spec.models import flatten_model, is_derived_model, load_spec
@@ -170,7 +171,7 @@ def generate_qml_model(spec: Dict, enum_names: Set[str], source: str) -> str:
 def generate_qmldir(model_names: List[str]) -> str:
     lines = [
         banner("qml-models", "models/*.yaml", comment="#"),
-        "module BoxppModels",
+        f"module {layout.qml_name('Models')}",
         "",
     ]
     for n in sorted(model_names):
@@ -248,7 +249,7 @@ def generate_models_js(model_names: List[str], model_specs: Dict) -> str:
 // Required fields are positional; optional fields go in the trailing opts object.
 //
 // Import in QML/JS:
-//   .import "qrc:/src/js/generated/BoxppModels.js" as M
+//   .import "qrc:/src/js/generated/{layout.qml_name("Models")}.js" as M
 //
 // Example:
 //   var body = M.DepositPaymentParams(amount, moneyType, currency, providerId,
