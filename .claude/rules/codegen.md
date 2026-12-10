@@ -54,8 +54,8 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   - `service_protocol_validators` (STATIC: every model, header model and protobuf
     source, compiled once)
 - `PROTOBUF AUTO` (the default) generates and compiles the models' protobuf
-  messages only when an HTTP endpoint of one of the services reads or writes
-  `application/x-protobuf` (`boxpp uses-protobuf`, `spec/service.py` `uses_protobuf`);
+  messages only when an HTTP endpoint of one of the services has a `protobuf::`
+  body or response (`boxpp uses-protobuf`, `spec/service.py` `uses_protobuf`);
   `ON` always does, `OFF` never. The protobuf targets exist either way. An endpoint
   header includes `ProtobufBindings.hpp` and the protobuf reader only when that
   endpoint uses protobuf.
