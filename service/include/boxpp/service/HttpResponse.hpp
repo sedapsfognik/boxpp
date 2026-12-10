@@ -4,7 +4,6 @@
 #include <string>
 #include <utility>
 
-#include <nlohmann/json.hpp>
 #include <pistache/http.h>
 
 namespace boxpp
@@ -13,17 +12,8 @@ namespace boxpp
 // boxpp's error body, `json::Error` in a spec: {"error": "<message>", "code": "<machine code>"}, the
 // code only when there is one. Every error boxpp answers by itself (400 invalid input, 401, 404 no
 // route, 500) has this body, and so has every declared `<status>: json::Error`.
-inline std::string httpErrorJson(const std::string& error, const std::optional<std::string>& code = std::nullopt)
-{
-  nlohmann::json json = {
-    {"error", error},
-  };
-  if (code)
-  {
-    json["code"] = *code;
-  }
-  return json.dump();
-}
+// (src/HttpResponse.cpp, so a file that answers HTTP compiles no JSON library.)
+std::string httpErrorJson(const std::string& error, const std::optional<std::string>& code = std::nullopt);
 
 // What an HTTP handler answers: a status its spec declares and the body, already written.
 //
@@ -62,9 +52,6 @@ private:
 };
 
 // Sends one of boxpp's own errors as a JSON Error.
-inline void sendHttpError(Pistache::Http::ResponseWriter& res, Pistache::Http::Code code, const std::string& message)
-{
-  res.send(code, httpErrorJson(message), Pistache::Http::Mime::MediaType::fromString("application/json"));
-}
+void sendHttpError(Pistache::Http::ResponseWriter& res, Pistache::Http::Code code, const std::string& message);
 
 } // namespace boxpp

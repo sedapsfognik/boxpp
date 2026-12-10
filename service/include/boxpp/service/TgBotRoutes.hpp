@@ -48,7 +48,7 @@
 
 #include <boxpp/adapters/string/space_separated_string_reader.hpp>
 #include <boxpp/service/HandlerGuard.hpp>
-#include <boxpp/service/HttpRoutes.hpp> // BOXPP_CONCAT, boxpp::ScopedHandlerLog
+#include <boxpp/service/RouteCommon.hpp>
 #include <boxpp/service/TgBotClient.hpp>
 #include <boxpp/service/TgText.hpp>
 

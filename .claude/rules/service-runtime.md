@@ -33,6 +33,10 @@ Trust `service/src/BaseService.cpp` over any prose.
 - In handlers use the generated accessors: `notesPostgres()`, `cacheRedis()`,
   `adminHttp()`, `busRmq()`, `publicWs()`, `mainTgBot()`. Inside a Telegram
   handler, `bot()` is the receiving bot.
+- `BaseService.hpp` and the generated service header only declare the resource
+  types (the resources live behind pointers): a file that uses a resource includes
+  its client header. Keep it that way; every endpoint includes the service header,
+  and the clients bring Pistache, sqlpp11, redis++, AMQP-CPP and Beast with them.
 - `getPostgres("notes")` and the other string lookups exist for the runtime itself.
   An unknown name throws `std::logic_error`.
 - Each endpoint uses its own resource's settings: an HTTP server's API key, JWT key
@@ -81,6 +85,11 @@ reply, a nacked message, a Telegram "something went wrong" reply, a failed job. 
 text is logged, never sent. Validation is never written in a handler either: the
 body is already a valid model, so a rule belongs in the spec (a type, a constraint,
 an enum).
+
+The route headers share `RouteCommon.hpp` (token pasting, the handler log, request
+UUID and `debug_data`, JSON writing); their non-template helpers live in
+`src/RouteCommon.cpp` and `src/HttpRoutes.cpp`, so an endpoint file compiles no JSON
+library. Only `HttpRoutes.hpp` includes Pistache's router.
 
 Method, path, type ids, commands and queues all come from the generated endpoint
 header. Never repeat them in the `.cpp`. Everything else in the `*Routes.hpp`

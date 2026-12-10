@@ -1809,6 +1809,9 @@ http/admin/get/orders:        # every transport names its resource in the key
   `cacheRedis()`, `partnersRmq()`, `adminHttp()`. Each endpoint is bound to the resource
   it names — always written out, even when the service declares only one resource of
   that kind, so a reviewer sees on every endpoint which resource it runs on.
+  The service header only declares the resource types: a file that calls a resource
+  includes its client, `<boxpp/service/PostgresClient.hpp>`, `MysqlClient.hpp`,
+  `RedisClient.hpp`, `RmqClient.hpp` (a WebSocket or Telegram endpoint already has its own).
 - **Every declared resource is required.** The service refuses to start on a resource
   missing from the settings, or on a settings entry the spec does not declare. It
   never runs without its cache.

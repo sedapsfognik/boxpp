@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include <boxpp/service/PostgresClient.hpp>
 #include <spdlog/spdlog.h>
 
 namespace ledger_service

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include <boxpp/service/RedisClient.hpp>
 #include <spdlog/spdlog.h>
 
 // Queue demo_events, message NoteStored — a DemoEvent with

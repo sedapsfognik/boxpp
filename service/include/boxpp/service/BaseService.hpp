@@ -5,16 +5,9 @@
 #include <vector>
 
 #include <boxpp/service/ChronScheduler.hpp>
-#include <boxpp/service/HttpService.hpp>
 #include <boxpp/service/Logger.hpp>
-#include <boxpp/service/MysqlClient.hpp>
-#include <boxpp/service/PostgresClient.hpp>
-#include <boxpp/service/RedisClient.hpp>
 #include <boxpp/service/Resources.hpp>
-#include <boxpp/service/RmqClient.hpp>
 #include <boxpp/service/ServiceLifecycle.hpp>
-#include <boxpp/service/TgBotClient.hpp>
-#include <boxpp/service/WsServer.hpp>
 #include <settings/BaseSettings.hpp>
 #include <settings/DbSettings.hpp>
 #include <settings/HttpSettings.hpp>
@@ -26,8 +19,20 @@
 
 #include <string_view>
 
+// The resources are only named here: BaseService owns them through pointers
+// (Resources.hpp), so a file that includes this header does not compile Pistache,
+// sqlpp11, redis++, AMQP-CPP or Beast. Code that uses a resource includes its
+// header: <boxpp/service/PostgresClient.hpp>, <boxpp/service/RmqClient.hpp>, …
+class HttpServiceBase;
+
 namespace boxpp
 {
+class MysqlClient;
+class PostgresClient;
+class RedisClient;
+class RmqClient;
+class WsServer;
+class TgBotClient;
 
 /**
  * @brief Abstract base class for all services
@@ -48,14 +53,7 @@ namespace boxpp
 class BaseService
 {
 public:
-  BaseService(Settings::CPtr settings, DeclaredResources declared)
-    : settings_(std::move(settings))
-    , declared_(std::move(declared))
-    , logger_(settings_->base()->logs_folder(), settings_->base()->service_name())
-    , lifecycle_(settings_->base()->crash_dumps_folder())
-    , serviceName_(settings_->base()->service_name())
-  {
-  }
+  BaseService(Settings::CPtr settings, DeclaredResources declared);
 
   virtual ~BaseService();
 
@@ -249,13 +247,14 @@ private:
   std::string serviceName_;
   bool shutdownCalled_ = false;
 
-  NamedResources<HttpServiceBase, HttpSettings> http_{"http"};
-  NamedResources<MysqlClient, DbSettings> mysql_{"mysql"};
-  NamedResources<PostgresClient, DbSettings> postgres_{"postgres"};
-  NamedResources<RedisClient, RedisSettings> redis_{"redis"};
-  NamedResources<RmqClient, RmqSettings> rabbitmq_{"rabbitmq"};
-  NamedResources<WsServer, WsSettings> websocket_{"websocket"};
-  NamedResources<TgBotClient, TgBotSettings> tgbot_{"tgbot"};
+  // Initialised in BaseService.cpp, where the resource types are complete.
+  NamedResources<HttpServiceBase, HttpSettings> http_;
+  NamedResources<MysqlClient, DbSettings> mysql_;
+  NamedResources<PostgresClient, DbSettings> postgres_;
+  NamedResources<RedisClient, RedisSettings> redis_;
+  NamedResources<RmqClient, RmqSettings> rabbitmq_;
+  NamedResources<WsServer, WsSettings> websocket_;
+  NamedResources<TgBotClient, TgBotSettings> tgbot_;
   ChronScheduler chronScheduler_;
 };
 

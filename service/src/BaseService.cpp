@@ -3,6 +3,13 @@
 #include <thread>
 
 #include <boxpp/service/BaseService.hpp>
+#include <boxpp/service/HttpService.hpp>
+#include <boxpp/service/MysqlClient.hpp>
+#include <boxpp/service/PostgresClient.hpp>
+#include <boxpp/service/RedisClient.hpp>
+#include <boxpp/service/RmqClient.hpp>
+#include <boxpp/service/TgBotClient.hpp>
+#include <boxpp/service/WsServer.hpp>
 #include <spdlog/spdlog.h>
 
 namespace boxpp
@@ -44,6 +51,22 @@ void addEntries(Registry& registry, const Settings::CPtr& owner, const std::opti
 
 // Every resource stops its own threads when destroyed, also when start()
 // failed half-way and stop() never ran.
+BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared)
+  : settings_(std::move(settings))
+  , declared_(std::move(declared))
+  , logger_(settings_->base()->logs_folder(), settings_->base()->service_name())
+  , lifecycle_(settings_->base()->crash_dumps_folder())
+  , serviceName_(settings_->base()->service_name())
+  , http_("http")
+  , mysql_("mysql")
+  , postgres_("postgres")
+  , redis_("redis")
+  , rabbitmq_("rabbitmq")
+  , websocket_("websocket")
+  , tgbot_("tgbot")
+{
+}
+
 BaseService::~BaseService() = default;
 
 bool BaseService::collectResources()

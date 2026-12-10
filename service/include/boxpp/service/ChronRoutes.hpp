@@ -21,7 +21,7 @@
 #include <boxpp/service/ChronResult.hpp>
 #include <boxpp/service/ChronScheduler.hpp>
 #include <boxpp/service/HandlerGuard.hpp>
-#include <boxpp/service/HttpRoutes.hpp> // BOXPP_CONCAT
+#include <boxpp/service/RouteCommon.hpp>
 
 // ---------------------------------------------------------------------------
 // Per-service chron route type definitions and global registry

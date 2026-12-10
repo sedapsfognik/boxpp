@@ -296,7 +296,7 @@ def generate_header(spec: Dict) -> str:
         raise ValueError("Service specification must include 'name'")
     
     base_include = spec.get("baseInclude")
-    base_include_line = f'#include "{base_include}"' if base_include else "#include <boxpp/service/HttpService.hpp>"
+    base_include_line = f'#include "{base_include}"' if base_include else "#include <boxpp/service/PistacheFwd.hpp>"
     base_class = spec.get("baseClass", "HttpServiceBase")
     
     operations = http_operations(spec)
@@ -513,6 +513,7 @@ void {service_name}::setupChronRoutes() {{
 #include "settings/HttpSettings.hpp"
 
 #include <boxpp/service/HttpRoutes.hpp>
+#include <boxpp/service/HttpService.hpp>
 {extra_includes}
 {service_name}::{service_name}(Settings::CPtr settings)
     : BaseService(std::move(settings), declaredResources()) {{}}

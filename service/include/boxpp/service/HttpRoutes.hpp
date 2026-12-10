@@ -1,256 +1,44 @@
 #pragma once
 
-#include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
-#include <random>
-#include <sstream>
 #include <string>
-#include <thread>
+#include <string_view>
+#include <type_traits>
 #include <vector>
 
-#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
-#include <boxpp/boxpp.hpp>
+#include <boxpp/adapters/data_reader.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/pistache/pistache_form_data_reader.hpp>
+#include <boxpp/adapters/pistache/pistache_header_reader.hpp>
+#include <boxpp/adapters/pistache/url_params_reader.hpp>
 #include <boxpp/service/ApiKeyAuthorization.hpp>
 #include <boxpp/service/HttpResponse.hpp>
 #include <boxpp/service/JwtAuthorization.hpp>
-#include <boxpp/service/LogPreview.hpp>
-#include <nlohmann/json.hpp>
+#include <boxpp/service/RouteCommon.hpp>
 #include <pistache/router.h>
 #include <settings/HttpSettings.hpp>
 #include <spdlog/spdlog.h>
 
-#include <string_view>
-#include <type_traits>
+// The non-template helpers below are defined once, in the service runtime
+// (src/HttpRoutes.cpp, src/RouteCommon.cpp).
+
 
 // Helper function to convert Pistache request headers to map
-inline std::map<std::string, std::string> boxpp_extract_headers(const Pistache::Rest::Request& req)
-{
-  std::map<std::string, std::string> headerMap;
-  const auto& headers = req.headers();
-  // Iterate through all raw headers
-  const auto& rawHeaders = headers.rawList();
-  for (const auto& rawHeader : rawHeaders)
-  {
-    headerMap[rawHeader.first] = rawHeader.second.value();
-  }
-  return headerMap;
-}
+std::map<std::string, std::string> boxpp_extract_headers(const Pistache::Rest::Request& req);
 
 // Helper function to convert Pistache form data to map
-inline std::map<std::string, std::string> boxpp_extract_form_data(const Pistache::Rest::Request& req)
-{
-  std::map<std::string, std::string> formDataMap;
-  // Parse the request body as form data
-  const auto& body = req.body();
-  // Simple form parsing - split by & and =
-  std::istringstream stream(body);
-  std::string pair;
-  while (std::getline(stream, pair, '&'))
-  {
-    const auto eqPos = pair.find('=');
-    if (eqPos != std::string::npos)
-    {
-      const std::string key   = pair.substr(0, eqPos);
-      const std::string value = pair.substr(eqPos + 1);
-      formDataMap[key]        = value;
-    }
-  }
-  return formDataMap;
-}
-
-template<typename T>
-struct boxpp_is_list : std::false_type
-{
-};
-
-template<typename T>
-struct boxpp_is_list<std::vector<T>> : std::true_type
-{
-};
-
-// A list response (array<Model> in the spec): each element written by the element's validator.
-template<typename Model, typename Validator>
-inline std::string boxpp_serialize_list(const std::vector<Model>& models, std::string_view mimeType)
-{
-  boxpp::ensureNlohmannJsonWriterRegistered();
-  auto list = nlohmann::json::array();
-  for (const auto& model : models)
-  {
-    const auto writeResult = Validator::template write<nlohmann::json>(model, mimeType);
-    if (writeResult.error)
-    {
-      throw std::runtime_error("Serialization error: " + *writeResult.error);
-    }
-    list.push_back(*writeResult.data);
-  }
-  return list.dump();
-}
-
-// Serializes a model with the writer its MIME type names; a list response (std::vector<Model>)
-// element by element.
-template<typename Model, typename Validator>
-inline std::string boxpp_serialize_model(const Model& model, std::string_view mimeType)
-{
-  if constexpr (boxpp_is_list<Model>::value)
-  {
-    return boxpp_serialize_list<typename Model::value_type, Validator>(model, mimeType);
-  }
-  else
-  {
-    if (mimeType == "application/json")
-    {
-      boxpp::ensureNlohmannJsonWriterRegistered();
-      const auto writeResult = Validator::template write<nlohmann::json>(model, mimeType);
-      if (writeResult.error)
-      {
-        throw std::runtime_error("Serialization error: " + *writeResult.error);
-      }
-      return writeResult.data->dump();
-    }
-    // Fallback for protobuf or other MIME types
-    const auto writeResult = Validator::template write<std::string>(model, mimeType);
-    if (writeResult.error)
-    {
-      throw std::runtime_error("Serialization error: " + *writeResult.error);
-    }
-    return *writeResult.data;
-  }
-}
-
-// Overload for compatibility with existing code (validator instance not used)
-template<typename Model, typename Validator>
-inline std::string boxpp_serialize_model(const Model& model, Validator&, std::string_view mimeType)
-{
-  return boxpp_serialize_model<Model, Validator>(model, mimeType);
-}
-
-// Returns the current thread id as a decimal string.
-inline std::string boxpp_thread_id_str()
-{
-  std::ostringstream oss;
-  oss << std::this_thread::get_id();
-  return oss.str();
-}
-
-// Generates a random UUID v4 string (xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx).
-inline std::string boxpp_generate_request_uuid()
-{
-  static thread_local std::mt19937 rng(
-    []
-    {
-      return static_cast<std::mt19937::result_type>(std::chrono::steady_clock::now().time_since_epoch().count() ^
-                                                    std::hash<std::thread::id>{}(std::this_thread::get_id()));
-    }());
-  std::uniform_int_distribution<uint32_t> dist;
-  const auto a  = dist(rng);
-  const auto b  = dist(rng);
-  const auto c  = (dist(rng) & 0x0FFFu) | 0x4000u; // version 4
-  const auto d  = (dist(rng) & 0x3FFFu) | 0x8000u; // variant 10xx
-  const auto e1 = dist(rng);
-  const auto e2 = dist(rng) & 0xFFFFu;
-  char buf[37];
-  std::snprintf(buf, sizeof(buf), "%08x-%04x-%04x-%04x-%04x%08x", a, b & 0xFFFFu, c, d, e2, e1);
-  return buf;
-}
-
-// Thread-local storage for the current request UUID.
-// Set at the start of every HTTP / WebSocket request; read by
-// boxpp_inject_debug_data so it appears in every response automatically.
-inline std::string& boxpp_thread_request_uuid()
-{
-  thread_local std::string s;
-  return s;
-}
+std::map<std::string, std::string> boxpp_extract_form_data(const Pistache::Rest::Request& req);
 
 // Extracts X-Request-Id from HTTP request headers (case-insensitive), or generates a fresh UUID.
-inline std::string boxpp_extract_request_uuid(const Pistache::Rest::Request& req)
-{
-  const auto hdrs = boxpp_extract_headers(req);
-  for (const auto& [key, val] : hdrs)
-  {
-    std::string lower = key;
-    std::transform(lower.begin(),
-                   lower.end(),
-                   lower.begin(),
-                   [](unsigned char c)
-                   {
-                     return std::tolower(c);
-                   });
-    if (lower == "x-request-id" && !val.empty())
-    {
-      return val;
-    }
-  }
-  return boxpp_generate_request_uuid();
-}
+std::string boxpp_extract_request_uuid(const Pistache::Rest::Request& req);
 
 // Returns the client IP of an HTTP request (from X-Forwarded-For if present, else direct peer).
-inline std::string boxpp_http_client_ip(const Pistache::Rest::Request& req)
-{
-  const auto hdrs = boxpp_extract_headers(req);
-  for (const auto& [key, val] : hdrs)
-  {
-    std::string lower = key;
-    std::transform(lower.begin(),
-                   lower.end(),
-                   lower.begin(),
-                   [](unsigned char c)
-                   {
-                     return std::tolower(c);
-                   });
-    if (lower == "x-forwarded-for" && !val.empty())
-    {
-      // X-Forwarded-For may be a comma-separated list; take the first entry
-      const auto comma = val.find(',');
-      return comma != std::string::npos ? val.substr(0, comma) : val;
-    }
-  }
-  return req.address().host();
-}
-
-// Inject debug_data into a JSON response string.
-// Automatically includes request_uuid from boxpp_thread_request_uuid() when set.
-inline std::string boxpp_inject_debug_data(const std::string& jsonStr, double handler_fn_ms)
-{
-  try
-  {
-    auto json = nlohmann::json::parse(jsonStr);
-    if (!json.is_object())
-    {
-      return jsonStr; // a list response carries no debug_data
-    }
-    json["debug_data"] = {{"handler_fn_ms", static_cast<int64_t>(handler_fn_ms)}, {"thread_id", boxpp_thread_id_str()}};
-    const auto& uuid   = boxpp_thread_request_uuid();
-    if (!uuid.empty())
-    {
-      json["debug_data"]["request_uuid"] = uuid;
-    }
-    return json.dump();
-  }
-  catch (...)
-  {
-    return jsonStr;
-  }
-}
-
-// Create a JSON error response with debug_data.
-// Automatically includes request_uuid from boxpp_thread_request_uuid() when set.
-inline std::string boxpp_make_error_response(const std::string& error, double handler_fn_ms)
-{
-  nlohmann::json json = nlohmann::json::parse(boxpp::httpErrorJson(error));
-  json["debug_data"]  = {{"handler_fn_ms", static_cast<int64_t>(handler_fn_ms)}, {"thread_id", boxpp_thread_id_str()}};
-  const auto& uuid    = boxpp_thread_request_uuid();
-  if (!uuid.empty())
-  {
-    json["debug_data"]["request_uuid"] = uuid;
-  }
-  return json.dump();
-}
+std::string boxpp_http_client_ip(const Pistache::Rest::Request& req);
 
 // ---------------------------------------------------------------------------
 // Per-category HTTP logging, gated by HttpSettings flags:
@@ -265,73 +53,15 @@ inline std::string boxpp_make_error_response(const std::string& error, double ha
 // capped at 8 KB.
 // Headers are deliberately never logged to avoid leaking auth tokens.
 // ---------------------------------------------------------------------------
-inline void boxpp_log_http_request(bool enabled, std::string_view method, std::string_view path, const std::string& body, const std::string& clientIp = {})
-{
-  if (!enabled)
-  {
-    return;
-  }
-  const auto& uuid = boxpp_thread_request_uuid();
-  if (body.empty())
-  {
-    spdlog::info("[http] request  {} {} ip={} request_uuid={}", method, path, clientIp, uuid);
-  }
-  else
-  {
-    spdlog::info("[http] request  {} {} ip={} request_uuid={} body={}", method, path, clientIp, uuid, boxpp_body_preview(body));
-  }
-}
+void boxpp_log_http_request(bool enabled, std::string_view method, std::string_view path, const std::string& body, const std::string& clientIp = {});
 
-inline void boxpp_log_http_response(bool enabled, std::int32_t httpCode, const std::string& body)
-{
-  if (!enabled)
-  {
-    return;
-  }
-  if (httpCode >= 500)
-  {
-    if (body.empty())
-    {
-      spdlog::error("[http] response {}", httpCode);
-    }
-    else
-    {
-      spdlog::error("[http] response {} body={}", httpCode, boxpp_body_preview(body));
-    }
-  }
-  else if (httpCode >= 400)
-  {
-    if (body.empty())
-    {
-      spdlog::warn("[http] response {}", httpCode);
-    }
-    else
-    {
-      spdlog::warn("[http] response {} body={}", httpCode, boxpp_body_preview(body));
-    }
-  }
-  else
-  {
-    if (body.empty())
-    {
-      spdlog::info("[http] response {} (empty body)", httpCode);
-    }
-    else
-    {
-      spdlog::info("[http] response {} body={}", httpCode, boxpp_body_preview(body));
-    }
-  }
-}
+void boxpp_log_http_response(bool enabled, std::int32_t httpCode, const std::string& body);
 
 // The settings of the HTTP server handling the current request. A service may
 // run several HTTP servers (resources.http), each with its own logging flags
 // and keys; the route lambda bound to a server sets this before running the
 // handler, which runs synchronously on that server's worker thread.
-inline HttpSettings::CPtr& boxpp_thread_http_settings()
-{
-  thread_local HttpSettings::CPtr settings;
-  return settings;
-}
+HttpSettings::CPtr& boxpp_thread_http_settings();
 
 // Per-category HTTP logging flag helpers, for the server handling the current
 // request. The service parameter is kept for the call sites' sake.
@@ -414,52 +144,9 @@ struct NullProtoMessage
 };
 } // namespace boxpp
 
-// ---------------------------------------------------------------------------
-// Uniform handler-invocation logging.
-//
-// ScopedHandlerLog brackets a single handler invocation: it logs
-// "[category] label started" on construction and "[category] label finished in
-// <N> ms" on destruction. The route-binding macros for every subsystem
-// (HTTP / WebSocket / RabbitMQ / Telegram) wrap each handler in one of these so
-// that start / end / execution-time logging is automatic and uniform — the same
-// behaviour the chron scheduler already provides for jobs. Handler bodies hold
-// business logic only.
-// ---------------------------------------------------------------------------
-namespace boxpp
-{
-class ScopedHandlerLog
-{
-public:
-  ScopedHandlerLog(std::string_view /*category*/, std::string /*label*/)
-  {
-  }
-
-  ~ScopedHandlerLog() = default;
-
-  ScopedHandlerLog(const ScopedHandlerLog&)            = delete;
-  ScopedHandlerLog& operator=(const ScopedHandlerLog&) = delete;
-};
-} // namespace boxpp
 
 // HTTP method name for handler logging.
-inline const char* boxpp_http_method_name(Pistache::Http::Method method)
-{
-  switch (method)
-  {
-    case Pistache::Http::Method::Get:
-      return "GET";
-    case Pistache::Http::Method::Post:
-      return "POST";
-    case Pistache::Http::Method::Put:
-      return "PUT";
-    case Pistache::Http::Method::Delete:
-      return "DELETE";
-    case Pistache::Http::Method::Patch:
-      return "PATCH";
-    default:
-      return "HTTP";
-  }
-}
+const char* boxpp_http_method_name(Pistache::Http::Method method);
 
 // Not-found (no matching route) handler shared by every HTTP service.
 //
@@ -486,12 +173,6 @@ inline Pistache::Rest::Route::Result boxpp_handle_not_found(const Service* self,
   return Pistache::Rest::Route::Result::Ok;
 }
 
-// Helper macros for generating unique identifiers inside other macros.
-// Used to avoid ODR violations when the same handler function is bound to
-// multiple routes (e.g. overloaded handlers with different body models).
-#define BOXPP_CONCAT_INNER(a, b) a##b
-#define BOXPP_CONCAT(a, b) BOXPP_CONCAT_INNER(a, b)
-
 // The HTTP server an endpoint is served on — a resources.http name from the
 // service spec, set by the generated endpoint header (`server:`). A route
 // macro used without an endpoint header gets "": the service's only server.
@@ -514,7 +195,16 @@ inline Pistache::Rest::Route::Result boxpp_handle_not_found(const Service* self,
 // Template helper that dispatches body parsing at compile time.
 // When IsProto=false the proto branch is discarded by if constexpr and never
 // instantiated, so ProtoType does not need to be a google::protobuf::Message.
-template<bool IsProto, typename Model, typename Validator, typename ProtoType>
+//
+// ProtoReader is a template parameter so that this header only names
+// boxpp::ProtobufMessageReader: the endpoint header of a protobuf body includes
+// <boxpp/adapters/protobuf/protobuf_reader.hpp>.
+namespace boxpp
+{
+class ProtobufMessageReader;
+} // namespace boxpp
+
+template<bool IsProto, typename Model, typename Validator, typename ProtoType, typename ProtoReader = boxpp::ProtobufMessageReader>
 inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter& res)
 {
   if constexpr (IsProto)
@@ -525,7 +215,7 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
       boxpp::sendHttpError(res, Pistache::Http::Code::Bad_Request, "Failed to parse protobuf request body");
       return nullptr;
     }
-    boxpp::ProtobufMessageReader reader(protoMsg);
+    ProtoReader reader(protoMsg);
     const auto [model, error] = Validator::create(reader);
     if (error)
     {
@@ -550,31 +240,22 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
 
 // A list body (array<Model> in the spec): a JSON array, each element validated as a Model. Any
 // invalid element fails the request (400, naming the element's index); an empty list is valid.
+// One reader per element of a JSON list body; std::nullopt (400 sent) when the body is not a JSON list.
+std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp_read_json_list_body(const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter& res);
+
 template<typename Model, typename Validator>
 inline std::optional<std::vector<std::shared_ptr<Model>>> boxpp_parse_body_items(const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter& res)
 {
-  nlohmann::json list;
-  try
+  const auto readers = boxpp_read_json_list_body(req, res);
+  if (!readers)
   {
-    list = nlohmann::json::parse(req.body());
-  }
-  catch (const nlohmann::json::exception& e)
-  {
-    spdlog::warn("[http] 400 body is not JSON: {}", e.what());
-    boxpp::sendHttpError(res, Pistache::Http::Code::Bad_Request, std::string("Body validation error: not JSON: ") + e.what());
-    return std::nullopt;
-  }
-  if (!list.is_array())
-  {
-    spdlog::warn("[http] 400 body is not a JSON list");
-    boxpp::sendHttpError(res, Pistache::Http::Code::Bad_Request, "Body validation error: the body is a JSON list");
     return std::nullopt;
   }
   std::vector<std::shared_ptr<Model>> items;
-  items.reserve(list.size());
-  for (std::size_t i = 0; i < list.size(); ++i)
+  items.reserve(readers->size());
+  for (std::uint64_t i = 0; i < readers->size(); ++i)
   {
-    const auto [model, error] = Validator::template create<boxpp::NlohmannJsonReader>(list[i].dump());
+    const auto [model, error] = Validator::template create<boxpp::IDataReader>(*(*readers)[i]);
     if (error)
     {
       spdlog::warn("[http] 400 body validation failed: [{}] {}", i, *error);
@@ -660,14 +341,6 @@ inline std::optional<std::vector<std::shared_ptr<Model>>> boxpp_parse_body_items
     boxpp::sendHttpError(res, Pistache::Http::Code::Bad_Request, std::string("Query validation error: ") + *queryError_);                                      \
     return;                                                                                                                                                    \
   }
-
-// Handler argument passers
-#define BOXPP_PASS_headers headers
-#define BOXPP_PASS_body body
-#define BOXPP_PASS_items items
-#define BOXPP_PASS_multipart multipart
-#define BOXPP_PASS_query query
-#define BOXPP_PASS_pathParams pathParams
 
 // Authorization helpers - empty by default, can be overridden per endpoint
 #define BOXPP_NO_AUTH(req, res, authSettings) /* No authorization required */
