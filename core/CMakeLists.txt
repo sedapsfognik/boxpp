@@ -403,6 +403,15 @@ if(BOXPP_BUILD_TESTS)
         GTest::gmock
         nlohmann_json::nlohmann_json
     )
+    # The generated fixtures' validators are compiled 8 to a translation unit (see
+    # service_protocol_validators in cmake/BoxppCodegen.cmake); the tests and
+    # protoc's output one by one.
+    set_target_properties(boxpp_core_tests PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
+    set_source_files_properties(
+        ${BOXPP_TEST_SOURCES}
+        ${BOXPP_TESTS_GENERATED_PROTO_SOURCES}
+        ${BOXPP_TESTS_EXTRA_SOURCES}
+        PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
     boxpp_precompile_headers(boxpp_core_tests
         ${BOXPP_PCH_MODELS}
         <gmock/gmock.h>

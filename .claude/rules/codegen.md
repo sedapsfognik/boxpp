@@ -59,6 +59,10 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   `ON` always does, `OFF` never. The protobuf targets exist either way. An endpoint
   header includes `ProtobufBindings.hpp` and the protobuf reader only when that
   endpoint uses protobuf.
+- `service_protocol_validators` is a unity build (8 generated validators to a
+  translation unit) with boxpp's precompiled model headers
+  (`cmake/BoxppPrecompiledHeaders.cmake`). So a generated `.cpp` declares nothing
+  at file scope but its class's members: no anonymous namespace, `static` or macro.
 - The service specs are configure dependencies: they are read at configure time
   (the HTTP header models, protobuf).
 - `GENERATED_DIR` must be a folder named `generated`: generated code includes its
