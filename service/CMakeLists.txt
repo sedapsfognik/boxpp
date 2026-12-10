@@ -80,10 +80,11 @@ endforeach()
 set_source_files_properties(${BOXPP_SETTINGS_VALIDATOR_SOURCES} PROPERTIES GENERATED TRUE)
 add_custom_target(boxpp_service_settings_codegen DEPENDS ${BOXPP_SETTINGS_GENERATED_FILES})
 
-# Standalone OBJECT lib: all settings validators (individual types + aggregate).
-# Deliberately has NO dependency on boxpp_service so it can be linked INTO
-# boxpp_service without creating a circular dependency.
-add_library(boxpp_service_settings OBJECT ${BOXPP_SETTINGS_VALIDATOR_SOURCES})
+# Static lib: all settings validators (individual types + aggregate), compiled
+# once and linked by boxpp_service and by a protocol's service_protocol_validators
+# (a binary may link both; a static library is pulled in only once).
+# Deliberately has NO dependency on boxpp_service, so there is no cycle.
+add_library(boxpp_service_settings STATIC ${BOXPP_SETTINGS_VALIDATOR_SOURCES})
 target_include_directories(boxpp_service_settings PUBLIC
     ${BOXPP_SETTINGS_ROOT}
     ${BOXPP_SETTINGS_ROOT}/generated/cpp
@@ -99,7 +100,6 @@ file(GLOB BOXPP_SERVICE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
 add_library(boxpp_service OBJECT
     ${BOXPP_SERVICE_SOURCES}
-    $<TARGET_OBJECTS:boxpp_service_settings>
 )
 add_library(boxpp::service ALIAS boxpp_service)
 

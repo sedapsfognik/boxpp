@@ -30,7 +30,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | `spec/resources.py` | `resources:` of a service spec, and resolving names (`load_resources`, `resolve`, `accessor_name`). `sql_databases()` lists the SQL databases (`boxpp sql-databases`, for CMake) |
 | `spec/enums.py` | The one enum reader: `parse_enum_yaml`, `find_enum_spec` |
 | `common/` | `naming.py` (`pascal`, `camel`), `output.py` (`write_file`: atomic, only when changed; `banner`), `errors.py` (`SpecError`, the base of every spec error) |
-| `emit/models.py` | Model YAML → `<Model>.hpp`, `<Model>Validator.hpp`, an empty `.cpp`. An enum spec goes to `emit/enums.py` |
+| `emit/models.py` | Model YAML → `<Model>.hpp`, `<Model>Validator.hpp` (the class and its templates), `<Model>Validator.cpp` (every other member, compiled once). An enum spec goes to `emit/enums.py` |
 | `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` (`run`); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
 | `emit/enums.py`, `emit/js_enums.py` | Enum headers (`generate_enum_header`), and `BoxppEnums.js` |
 | `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message, imported from the same folder or, for `requests/`, from the models root (shared models such as a `Funds`; `protoc` gets the root as a second `--proto_path`); an `integer_enum` `int32`, a `string_enum` `string` |
@@ -49,8 +49,10 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   `boxpp_generate_protocol(NAMESPACE <ns> [SPEC_DIR] [GENERATED_DIR])`. It defines:
   - `service_protocol_{models,types,enums,settings,proto,client}_codegen`
   - per service: `<Name>_service_codegen` and `<Name>_headers_codegen`
-  - `<Name>_generated_code` (OBJECT, links `boxpp::service`)
-  - `service_protocol_validators`
+  - `<Name>_generated_code` (OBJECT: the router; links `service_protocol_validators`
+    and `boxpp::service`)
+  - `service_protocol_validators` (STATIC: every model, header model and protobuf
+    source, compiled once)
 - `GENERATED_DIR` must be a folder named `generated`: generated code includes its
   siblings as `"generated/cpp/…"`.
 - `boxpp_generate_sql_tables()` generates sqlpp11 tables from a committed

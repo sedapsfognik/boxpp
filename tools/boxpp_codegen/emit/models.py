@@ -1,5 +1,6 @@
 """C++ models: `<Model>.hpp` (the immutable model) and `<Model>Validator.hpp` (the only
-way to build one), plus an empty `<Model>Validator.cpp`, from a model spec. An enum
+way to build one), plus `<Model>Validator.cpp` (every non-template member of the
+validator, compiled once), from a model spec. An enum
 spec is handed to emit/enums.py.
 
     boxpp models <spec.yaml>... -o <dir> [--namespace <ns>]
@@ -9,6 +10,7 @@ from __future__ import annotations
 
 
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
@@ -875,7 +877,7 @@ def _generate_upcast(defn: ModelDef) -> Tuple[str, str]:
     return decl, definition
 
 
-def _generate_header(defn: ModelDef) -> str:
+def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     """Generate validator header that implements IModelValidator<Model>.
     
     The validator serves as factory (create methods) and serializer (write method).
@@ -916,10 +918,11 @@ def _generate_header(defn: ModelDef) -> str:
     has_custom_array = any(f.is_array and f.is_custom_type for f in defn.fields)
     has_prim_array = any(f.is_array and not f.is_custom_type for f in defn.fields)
     has_nested_obj = any(not f.is_array and f.is_custom_type for f in defn.fields)
+    impl_includes = []
     if has_custom_array or has_prim_array or has_nested_obj:
-        out.append("#include <nlohmann/json.hpp>\n")
+        impl_includes.append("#include <nlohmann/json.hpp>\n")
     if has_custom_array or has_nested_obj:
-        out.append("#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>\n")
+        impl_includes.append("#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>\n")
 
     # Add nested validator includes for dependencies (non-array custom types)
     if nested_deps:
@@ -1011,10 +1014,9 @@ def _generate_header(defn: ModelDef) -> str:
 
     out.append("};\n\n")
 
-    # Out-of-class definitions (don't need full model type)
-    out.append(_generate_static_create_def(defn))
-    out.append("\n")
-
+    # Templates stay in the header; every other member is defined once, in
+    # <Model>Validator.cpp (see _generate_impl), so a translation unit that only
+    # uses the validator compiles a declaration instead of the whole validator.
     out.append(f"template <typename Reader, typename Source>\n")
     out.append(f"inline {class_name}::CreateResult {class_name}::create(const Source& source)\n")
     out.append(f"{{\n")
@@ -1043,34 +1045,45 @@ def _generate_header(defn: ModelDef) -> str:
     out.append(f"    return {{ std::nullopt, base.id, std::move(output) }};\n")
     out.append(f"}}\n\n")
 
-    out.append(f"inline boxpp::WriteResult<> {class_name}::write(const {model_name}& model, boxpp::IDataWriter& writer)\n")
-    out.append(f"{{\n")
-    out.append(f"    const {class_name} validator;\n")
-    out.append(f"    auto result = validator.writeImpl(model, writer);\n")
-    out.append(f"    if (result.ok())\n")
-    out.append(f"        result.id = writer.commit();\n")
-    out.append(f"    return result;\n")
-    out.append(f"}}\n\n")
+    out.append(f"#include \"{model_name}.hpp\"\n")
 
-    out.append(f"inline {class_name}::{class_name}()\n")
-    out.append(f"{{\n")
+    impl = []
+    impl.append(f"{banner('models', _source)}\n")
+    impl.append(f"#include \"{class_name}.hpp\"\n")
+    impl.extend(impl_includes)
+    impl.append("\n")
+    impl.append(_generate_static_create_def(defn))
+    impl.append("\n")
+
+    impl.append(f"inline boxpp::WriteResult<> {class_name}::write(const {model_name}& model, boxpp::IDataWriter& writer)\n")
+    impl.append(f"{{\n")
+    impl.append(f"    const {class_name} validator;\n")
+    impl.append(f"    auto result = validator.writeImpl(model, writer);\n")
+    impl.append(f"    if (result.ok())\n")
+    impl.append(f"        result.id = writer.commit();\n")
+    impl.append(f"    return result;\n")
+    impl.append(f"}}\n\n")
+
+    impl.append(f"inline {class_name}::{class_name}()\n")
+    impl.append(f"{{\n")
     if ctor_body:
-        out.append(ctor_body)
-    out.append(f"}}\n\n")
+        impl.append(ctor_body)
+    impl.append(f"}}\n\n")
 
-    out.append(f"inline {class_name}::CreateResult {class_name}::create(boxpp::IDataReader& reader)\n")
-    out.append(f"{{\n")
-    out.append(f"    return createFromReader(reader);\n")
-    out.append(f"}}\n\n")
+    impl.append(f"inline {class_name}::CreateResult {class_name}::create(boxpp::IDataReader& reader)\n")
+    impl.append(f"{{\n")
+    impl.append(f"    return createFromReader(reader);\n")
+    impl.append(f"}}\n\n")
 
-    out.append(f"#include \"{model_name}.hpp\"\n\n")
-    out.append(create_from_params_impl)
-    out.append(create_from_reader_impl)
-    out.append(write_impl)
+    impl.append(create_from_params_impl)
+    impl.append(create_from_reader_impl)
+    impl.append(write_impl)
     if upcast_def:
-        out.append("\n" + upcast_def)
+        impl.append("\n" + upcast_def)
+    # Definitions in the .cpp are ordinary (non-inline) functions.
+    impl_text = re.sub(r"^inline ", "", "".join(impl), flags=re.M)
 
-    return "".join(out)
+    return "".join(out), impl_text
 
 
 def _generate_static_create_decls(defn: ModelDef) -> str:
@@ -2198,14 +2211,13 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
         _resolve_field_refs(f, schema_path)
     _split_consts(obj)
     name = obj.object_name
-    header_content = _generate_header(obj)
+    header_content, impl_content = _generate_header(obj)
     header_path = os.path.join(out_dir, f"{name}Validator.hpp")
     write_file(header_path, header_content)
     print(f"  ✓ Generated header: {header_path}")
 
-    # For compatibility, emit an empty .cpp implementation file.
     impl_path = os.path.join(out_dir, f"{name}Validator.cpp")
-    write_file(impl_path, banner("models", _source) + "\n// Intentionally left empty; all validator logic is header-only.\n")
+    write_file(impl_path, impl_content)
     print(f"  ✓ Generated implementation: {impl_path}")
 
     object_header_content = _generate_object_header(obj)
