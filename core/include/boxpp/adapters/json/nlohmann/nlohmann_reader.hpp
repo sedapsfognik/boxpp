@@ -3,7 +3,8 @@
 #include <string>
 
 #include <boxpp/adapters/data_reader.hpp>
-#include <nlohmann/json.hpp>
+#include <memory>
+#include <nlohmann/json_fwd.hpp>
 
 namespace boxpp
 {
@@ -15,7 +16,10 @@ namespace boxpp
 class NlohmannJsonReader : public IDataReader
 {
 private:
-  mutable nlohmann::json json_;
+  // The document lives on the heap so that this header only needs
+  // <nlohmann/json_fwd.hpp>; json_ refers to it (filled lazily from raw_).
+  std::unique_ptr<nlohmann::json> document_;
+  nlohmann::json& json_;
   mutable bool parsed_{false};
   mutable bool parseOk_{true};
   mutable std::string parseError_{};
@@ -24,6 +28,7 @@ private:
 public:
   explicit NlohmannJsonReader(const nlohmann::json& json);
   explicit NlohmannJsonReader(const std::string& jsonText);
+  ~NlohmannJsonReader() override;
 
   std::string_view getMimeType() const override;
 

@@ -115,6 +115,7 @@ set(BOXPP_SOURCES
     src/validators/object_validator_base.cpp
     src/adapters/protobuf_reader.cpp
     src/adapters/protobuf_writer.cpp
+    src/adapters/adapter_registry.cpp
 )
 
 # =============================================================================

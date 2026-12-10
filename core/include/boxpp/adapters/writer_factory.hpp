@@ -6,7 +6,6 @@
 #include <memory>
 #include <string>
 
-#include <google/protobuf/message.h>
 
 #include <string_view>
 

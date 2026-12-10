@@ -1,5 +1,6 @@
 #include <boxpp/adapters/adapter_registry.hpp>
 #include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
+#include <nlohmann/json.hpp>
 
 namespace boxpp
 {

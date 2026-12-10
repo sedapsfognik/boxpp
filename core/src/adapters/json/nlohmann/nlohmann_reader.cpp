@@ -2,6 +2,7 @@
 
 #include <boxpp/adapters/adapter_registry.hpp>
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <nlohmann/json.hpp>
 
 namespace boxpp
 {
@@ -55,13 +56,17 @@ std::string_view NlohmannJsonReader::getMimeType() const
   return "application/json";
 }
 
-NlohmannJsonReader::NlohmannJsonReader(const nlohmann::json& json) : json_(json), parsed_{true}, parseOk_{true}, parseError_{}, raw_{}
+NlohmannJsonReader::NlohmannJsonReader(const nlohmann::json& json)
+  : document_(std::make_unique<nlohmann::json>(json)), json_(*document_), parsed_{true}, parseOk_{true}, parseError_{}, raw_{}
 {
 }
 
-NlohmannJsonReader::NlohmannJsonReader(const std::string& jsonText) : json_(), parsed_{false}, parseOk_{true}, parseError_{}, raw_(jsonText)
+NlohmannJsonReader::NlohmannJsonReader(const std::string& jsonText)
+  : document_(std::make_unique<nlohmann::json>()), json_(*document_), parsed_{false}, parseOk_{true}, parseError_{}, raw_(jsonText)
 {
 }
+
+NlohmannJsonReader::~NlohmannJsonReader() = default;
 
 std::optional<std::string> NlohmannJsonReader::hasField(const std::string_view fieldName) const noexcept
 {

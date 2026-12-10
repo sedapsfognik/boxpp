@@ -2,7 +2,7 @@
 
 #include <boxpp/adapters/adapter_registry.hpp>
 #include <boxpp/adapters/data_writer.hpp>
-#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 namespace boxpp
 {
@@ -68,17 +68,5 @@ inline void ensureNlohmannJsonWriterRegistered()
   }();
   (void)done;
 }
-
-template<typename Model>
-struct ModelWriterBinding<Model, NlohmannJsonWriter>
-{
-  static std::string write(const Model& model)
-  {
-    nlohmann::json json;
-    NlohmannJsonWriter writer(json);
-    model.write(writer);
-    return json.dump();
-  }
-};
 
 } // namespace boxpp
