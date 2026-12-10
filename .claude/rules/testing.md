@@ -39,7 +39,7 @@ depends on. An image therefore only exists when the tests are green.
 | Runtime macro or lifecycle | Docker build: macros only expand inside a service's endpoint files. Then a live check of the affected transport |
 | Settings YAML | Docker build, plus the demo's settings and Terraform still start the service |
 | `cmake/BoxppCodegen.cmake` | Both Docker builds: the demo's (boxpp as the top-level project) and the ledger's (boxpp added with `add_subdirectory()` by the service) |
-| Dockerfile | Keep the colour flags (`-fdiagnostics-color=always`, `CMAKE_COLOR_DIAGNOSTICS=ON`, `CLICOLOR_FORCE=1`, `--gtest_color=yes`). Never skip or detach the tester stage |
+| Dockerfile | Keep the colour flags (`-fdiagnostics-color=always`, `CMAKE_COLOR_DIAGNOSTICS=ON`, `CLICOLOR_FORCE=1`, `--gtest_color=yes`). Never skip or detach the tester stage. The stages are `deps` (apt, Conan, Ninja, ccache), `test-servers` (Redis, MySQL, PostgreSQL on `deps`), `builder` (the sources; ccache in a BuildKit cache mount, so a rebuild compiles only what changed), `tester` (`test-servers` plus the builder's `/app`) and `runtime` (from `tester`). Keep anything a source change shouldn't redo out of `builder` |
 
 Report what ran, with counts (for example "181 Python, 566 C++ tests"), and say
 what didn't run and why.
