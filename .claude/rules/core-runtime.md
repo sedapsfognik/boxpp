@@ -61,6 +61,11 @@ not public.
 - `pattern` uses Boost.Regex, never `std::regex`: libstdc++'s regex recurses per
   character and crashed on a ~100 KB value.
 
+- Generated validators write a nested model or an array field as JSON text through
+  `boxpp::writeNestedJson` / `boxpp::JsonArrayText` (`model/nested_json.hpp`,
+  defined in `src/model/nested_json.cpp`): the JSON library is compiled in core,
+  never in a generated file. Its output is what `nlohmann::json` writes.
+
 ## Optional pieces
 
 - `CurlTransport` and `ServiceProcess` are built only when CURL is found

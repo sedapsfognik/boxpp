@@ -699,9 +699,8 @@ function(boxpp_generate_protocol)
         target_include_directories(service_protocol_validators BEFORE PRIVATE "${CONAN_PROTOBUF_INCLUDE_DIR}")
     endif()
     add_dependencies(service_protocol_validators service_protocol_codegen)
-    # Every model's validator .cpp includes the same headers (nested models and
-    # arrays are written through nlohmann::json).
-    boxpp_precompile_headers(service_protocol_validators ${BOXPP_PCH_MODELS} <nlohmann/json.hpp>)
+    # Every model's validator .cpp includes the same headers.
+    boxpp_precompile_headers(service_protocol_validators ${BOXPP_PCH_MODELS} <boxpp/model/nested_json.hpp>)
 
     # =========================================================================
     # Per-Service Generated Code Libraries

@@ -119,6 +119,7 @@ set(BOXPP_SOURCES
     src/adapters/protobuf_reader.cpp
     src/adapters/protobuf_writer.cpp
     src/adapters/adapter_registry.cpp
+    src/model/nested_json.cpp
 )
 
 # =============================================================================
@@ -171,6 +172,9 @@ target_link_libraries(boxpp_core
 if(BOXPP_USE_RAPIDJSON_ADAPTER)
     target_compile_definitions(boxpp_core PUBLIC BOXPP_USE_RAPIDJSON_ADAPTER)
     target_link_libraries(boxpp_core PUBLIC rapidjson)
+    # nested_json.cpp: the JSON text of nested models and arrays (generated validators)
+    find_package(nlohmann_json REQUIRED)
+    target_link_libraries(boxpp_core PRIVATE nlohmann_json::nlohmann_json)
 else()
     target_compile_definitions(boxpp_core PUBLIC BOXPP_USE_NLOHMANNJSON_ADAPTER)
     target_link_libraries(boxpp_core PUBLIC nlohmann_json::nlohmann_json)

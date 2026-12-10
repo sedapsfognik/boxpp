@@ -914,15 +914,15 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     out.append("#include <boxpp/adapters/reader_factory.hpp>\n")
     out.append("#include <boxpp/adapters/adapter_registry.hpp>\n")
 
-    # Check for array or nested-object fields (need nlohmann for serialization)
+    # Array or nested-object fields are written as JSON text
     has_custom_array = any(f.is_array and f.is_custom_type for f in defn.fields)
     has_prim_array = any(f.is_array and not f.is_custom_type for f in defn.fields)
     has_nested_obj = any(not f.is_array and f.is_custom_type for f in defn.fields)
     impl_includes = []
     if has_custom_array or has_prim_array or has_nested_obj:
-        impl_includes.append("#include <nlohmann/json.hpp>\n")
-    if has_custom_array or has_nested_obj:
-        impl_includes.append("#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>\n")
+        # Nested models and arrays are written as JSON text (boxpp::writeNestedJson,
+        # boxpp::JsonArrayText): the JSON library stays in boxpp's core.
+        impl_includes.append("#include <boxpp/model/nested_json.hpp>\n")
 
     # Add nested validator includes for dependencies (non-array custom types)
     if nested_deps:
@@ -2070,25 +2070,23 @@ def _generate_write_impl(defn: ModelDef) -> str:
         fld = f.field_name
         if f.is_required:
             lines.append(f"    {{\n")
-            lines.append(f"        nlohmann::json arr = nlohmann::json::array();\n")
+            lines.append(f"        boxpp::JsonArrayText arr;\n")
             lines.append(f"        for (const auto& elem : model.{fld}()) {{\n")
-            lines.append(f"            auto elemResult = {elem_validator}::write<nlohmann::json>(elem, \"application/json\");\n")
-            lines.append(f"            if (elemResult.error.has_value()) return {{ elemResult.error.value() }};\n")
-            lines.append(f"            arr.push_back(std::move(*elemResult.data));\n")
+            lines.append(f"            const auto elemError = arr.addModel([&elem](boxpp::IDataWriter& elemWriter) {{ return {elem_validator}::write(elem, elemWriter); }});\n")
+            lines.append(f"            if (elemError.has_value()) return {{ elemError.value() }};\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.str())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
         else:
             lines.append(f"    if (model.{fld}().has_value()) {{\n")
-            lines.append(f"        nlohmann::json arr = nlohmann::json::array();\n")
+            lines.append(f"        boxpp::JsonArrayText arr;\n")
             lines.append(f"        for (const auto& elem : model.{fld}().value()) {{\n")
-            lines.append(f"            auto elemResult = {elem_validator}::write<nlohmann::json>(elem, \"application/json\");\n")
-            lines.append(f"            if (elemResult.error.has_value()) return {{ elemResult.error.value() }};\n")
-            lines.append(f"            arr.push_back(std::move(*elemResult.data));\n")
+            lines.append(f"            const auto elemError = arr.addModel([&elem](boxpp::IDataWriter& elemWriter) {{ return {elem_validator}::write(elem, elemWriter); }});\n")
+            lines.append(f"            if (elemError.has_value()) return {{ elemError.value() }};\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.str())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2106,21 +2104,21 @@ def _generate_write_impl(defn: ModelDef) -> str:
                      if f.is_external_type and f.external_type_info else "elem")
         if f.is_required:
             lines.append(f"    {{\n")
-            lines.append(f"        nlohmann::json arr = nlohmann::json::array();\n")
+            lines.append(f"        boxpp::JsonArrayText arr;\n")
             lines.append(f"        for (const auto& elem : model.{fld}()) {{\n")
-            lines.append(f"            arr.push_back({elem_expr});\n")
+            lines.append(f"            arr.add({elem_expr});\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.str())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
         else:
             lines.append(f"    if (model.{fld}().has_value()) {{\n")
-            lines.append(f"        nlohmann::json arr = nlohmann::json::array();\n")
+            lines.append(f"        boxpp::JsonArrayText arr;\n")
             lines.append(f"        for (const auto& elem : model.{fld}().value()) {{\n")
-            lines.append(f"            arr.push_back({elem_expr});\n")
+            lines.append(f"            arr.add({elem_expr});\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.str())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2137,9 +2135,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
         fld = f.field_name
         if f.is_required:
             lines.append(f"    if (model.{fld}()) {{\n")
-            lines.append(f"        const auto nestedResult = {obj_validator}::write<nlohmann::json>(*model.{fld}(), \"application/json\");\n")
+            lines.append(f"        const auto nestedResult = boxpp::writeNestedJson([&model](boxpp::IDataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{fld}(), nestedWriter); }});\n")
             lines.append(f"        if (nestedResult.error.has_value()) return {{ nestedResult.error.value() }};\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", nestedResult.data->dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", *nestedResult.data)) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2147,9 +2145,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
             # Optional nested object: a null CPtr encodes "absent" (same accessor
             # API as the required case), so test the pointer directly.
             lines.append(f"    if (model.{fld}()) {{\n")
-            lines.append(f"        const auto nestedResult = {obj_validator}::write<nlohmann::json>(*model.{fld}(), \"application/json\");\n")
+            lines.append(f"        const auto nestedResult = boxpp::writeNestedJson([&model](boxpp::IDataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{fld}(), nestedWriter); }});\n")
             lines.append(f"        if (nestedResult.error.has_value()) return {{ nestedResult.error.value() }};\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", nestedResult.data->dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", *nestedResult.data)) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
