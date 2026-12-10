@@ -13,7 +13,7 @@
 # Spec: protocol/spec/service/LedgerService.yaml
 # Run:  ./ledger_service config/settings.example.json
 # =============================================================================
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.16)
 
 set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
 project(ledger_service VERSION 0.1.0 LANGUAGES CXX)

@@ -92,6 +92,7 @@ target_include_directories(boxpp_service_settings PUBLIC
 )
 target_link_libraries(boxpp_service_settings PUBLIC boxpp::core)
 add_dependencies(boxpp_service_settings boxpp_service_settings_codegen)
+boxpp_precompile_headers(boxpp_service_settings ${BOXPP_PCH_MODELS})
 
 # =============================================================================
 # Library Target
@@ -105,6 +106,11 @@ add_library(boxpp::service ALIAS boxpp_service)
 
 target_include_directories(boxpp_service PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+boxpp_precompile_headers(boxpp_service
+    ${BOXPP_PCH_STD}
+    <nlohmann/json.hpp>
+    <spdlog/spdlog.h>
 )
 
 target_link_libraries(boxpp_service PUBLIC

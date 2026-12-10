@@ -67,6 +67,7 @@ add_executable(ledger_tests
 )
 target_include_directories(ledger_tests PRIVATE tests)
 target_link_libraries(ledger_tests PRIVATE ledger_postgres GTest::gtest)
+boxpp_precompile_headers(ledger_tests ${BOXPP_PCH_STD} <gtest/gtest.h>)
 target_compile_definitions(ledger_tests PRIVATE
   LEDGER_WITH_POSTGRES=1
   LEDGER_MIGRATIONS_DIR="${LEDGER_DB_DIR}/ledger/migrations")

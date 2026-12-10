@@ -5,7 +5,7 @@
 # in ../tools (tools/boxpp).
 # =============================================================================
 
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.16)
 project(boxpp_core VERSION 0.1.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
@@ -19,6 +19,9 @@ endif()
 file(GLOB_RECURSE BOXPP_CODEGEN_PACKAGE CONFIGURE_DEPENDS "${BOXPP_TOOLS_DIR}/boxpp_codegen/*.py")
 set(BOXPP_CLI python3 "${BOXPP_TOOLS_DIR}/boxpp")
 set(BOXPP_CODEGEN_DEPENDS "${BOXPP_TOOLS_DIR}/boxpp" ${BOXPP_CODEGEN_PACKAGE})
+if(NOT COMMAND boxpp_precompile_headers)
+    include("${BOXPP_ROOT_DIR}/cmake/BoxppPrecompiledHeaders.cmake")
+endif()
 
 # =============================================================================
 # Options
@@ -151,6 +154,7 @@ add_dependencies(boxpp_core boxpp_core_types_codegen)
 target_include_directories(boxpp_core PUBLIC $<BUILD_INTERFACE:${BOXPP_CORE_TYPES_ROOT}>)
 
 target_compile_features(boxpp_core PUBLIC cxx_std_17)
+boxpp_precompile_headers(boxpp_core ${BOXPP_PCH_STD})
 
 target_include_directories(boxpp_core
     PUBLIC
@@ -394,6 +398,12 @@ if(BOXPP_BUILD_TESTS)
         GTest::gtest_main
         GTest::gmock
         nlohmann_json::nlohmann_json
+    )
+    boxpp_precompile_headers(boxpp_core_tests
+        ${BOXPP_PCH_MODELS}
+        <gmock/gmock.h>
+        <gtest/gtest.h>
+        <nlohmann/json.hpp>
     )
 
     if(BOXPP_TESTS_MYSQL_INTEGRATION)

@@ -19,7 +19,7 @@
 # Dependencies come from Conan (see conanfile.txt).
 # =============================================================================
 
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.16)
 project(boxpp VERSION 0.1.0 LANGUAGES CXX)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
@@ -51,6 +51,7 @@ option(BOXPP_BUILD_EXAMPLES "Build examples/demo_service" ${_boxpp_top_level})
 set(BOXPP_TOOLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools")
 set(BOXPP_CMAKE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(${BOXPP_CMAKE_DIR}/BoxppCodegen.cmake)
+include(${BOXPP_CMAKE_DIR}/BoxppPrecompiledHeaders.cmake)
 include(${BOXPP_CMAKE_DIR}/BoxppService.cmake)
 
 add_subdirectory(core)

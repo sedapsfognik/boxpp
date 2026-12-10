@@ -93,7 +93,7 @@ hand. BOXPP generates all of the latter from a single YAML specification.
 | `core/` | `boxpp::core` — models, validators, readers/writers, adapter registry, HTTP client transport (headers under `core/include/boxpp/`, umbrella `<boxpp/boxpp.hpp>`) |
 | `service/` | `boxpp::service` — the service runtime: lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, Redis, MySQL, PostgreSQL, Telegram bot, chron scheduler, routing macros and auth (headers included as `<boxpp/service/…>`; runtime settings specs in `service/settings/`) |
 | `tools/` | `tools/boxpp`: the generators (YAML → code) and the database tool, one command (`tools/boxpp --help`) |
-| `cmake/` | `BoxppCodegen.cmake`: `boxpp_generate_protocol()`, `boxpp_generate_sql_tables()`; `BoxppService.cmake`: `boxpp_precompile_service_headers()` |
+| `cmake/` | `BoxppCodegen.cmake`: `boxpp_generate_protocol()`, `boxpp_generate_sql_tables()`; `BoxppService.cmake`: `boxpp_precompile_service_headers()`; `BoxppPrecompiledHeaders.cmake`: what boxpp's targets precompile |
 | `examples/demo_service/` | Reference service with one endpoint per transport |
 | `examples/ledger_service/` | A double-entry ledger as a boxpp service: a real domain on boxpp (HTTP, RabbitMQ, chron, PostgreSQL) — see its README and HANDOVER |
 | `CLAUDE.md`, `.claude/` | Agent instructions: project rules, path-scoped rules per area (`.claude/rules/`), procedures (`.claude/skills/`) |
@@ -663,10 +663,11 @@ target_link_libraries(my_service PRIVATE MyService_generated_code boxpp::service
 boxpp_precompile_service_headers(my_service)   # the runtime's headers, parsed once
 ```
 
-`boxpp_precompile_service_headers(<target>)` precompiles the runtime's headers (Pistache,
-nlohmann, Boost.Regex, protobuf, sqlpp11 and the route macros) for the target that holds the
-handlers. Each handler then parses only its own code: the ledger example's 41 handlers build
-about 2.6 times faster. `-DBOXPP_PRECOMPILE_HEADERS=OFF` turns it off.
+`boxpp_precompile_service_headers(<target>)` precompiles the headers every handler includes
+(the route macros, Pistache's router, spdlog, the model and validator headers) for the target
+that holds the handlers, so each handler parses only its own code. boxpp's own targets
+precompile theirs too (`cmake/BoxppPrecompiledHeaders.cmake`). `-DBOXPP_PRECOMPILE_HEADERS=OFF`
+turns all of it off; the code is the same either way.
 
 `MyService_generated_code` is created per service spec (`spec/service/MyService.yaml`).
 The models' protobuf messages (`.proto`, `protoc`, the compiled `.pb.cc`) are built only
