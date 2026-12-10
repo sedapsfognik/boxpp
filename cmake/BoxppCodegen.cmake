@@ -23,7 +23,10 @@
 #       NAMESPACE      <c++ namespace>        # required: generated enums, clients,
 #                                             # protobuf package <ns>.service
 #       [SPEC_DIR      <dir>]                 # default: ${CMAKE_CURRENT_SOURCE_DIR}/spec
-#       [GENERATED_DIR <dir>])                # default: ${CMAKE_CURRENT_SOURCE_DIR}/generated
+#       [GENERATED_DIR <dir>]                 # default: ${CMAKE_CURRENT_SOURCE_DIR}/generated
+#       [PROTOBUF      AUTO|ON|OFF])          # the models' protobuf messages (.proto, protoc,
+#                                             # compiled): AUTO (default) when an HTTP endpoint
+#                                             # has a protobuf:: body or response
 #
 # Targets (the same names the protocol's own CMake used to define):
 #   service_protocol_codegen             all codegen
@@ -68,7 +71,13 @@ function(_boxpp_model_extra_depends SPEC ALL_MODEL_SPECS OUT_VAR)
 endfunction()
 
 function(boxpp_generate_protocol)
-    cmake_parse_arguments(ARG "" "NAMESPACE;SPEC_DIR;GENERATED_DIR" "" ${ARGN})
+    cmake_parse_arguments(ARG "" "NAMESPACE;SPEC_DIR;GENERATED_DIR;PROTOBUF" "" ${ARGN})
+    if(NOT ARG_PROTOBUF)
+        set(ARG_PROTOBUF AUTO)
+    endif()
+    if(NOT ARG_PROTOBUF MATCHES "^(AUTO|ON|OFF)$")
+        message(FATAL_ERROR "boxpp_generate_protocol: PROTOBUF is AUTO, ON or OFF (got '${ARG_PROTOBUF}')")
+    endif()
     if(NOT ARG_NAMESPACE)
         message(FATAL_ERROR "boxpp_generate_protocol: NAMESPACE is required")
     endif()
@@ -156,6 +165,9 @@ function(boxpp_generate_protocol)
     file(GLOB SERVICE_SPECS_NESTED "${SERVICE_SPEC_DIR}/*/*Service.yaml")
     set(SERVICE_SPECS ${SERVICE_SPECS_FLAT} ${SERVICE_SPECS_NESTED})
     list(SORT SERVICE_SPECS)  # deterministic processing order
+    # Read at configure time too (the HTTP header models, whether protobuf is used):
+    # a changed service spec configures again.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SERVICE_SPECS})
 
     # Per-service models in spec/service/<svc>/ (excluding *Service.yaml + *Settings.yaml).
     file(GLOB SERVICE_LOCAL_MODELS "${SERVICE_SPEC_DIR}/*/[A-Z]*.yaml")
@@ -492,9 +504,35 @@ function(boxpp_generate_protocol)
     # =========================================================================
     # Protobuf Generation
     # =========================================================================
-    # Generate protos for top-level model specs and request models
-    file(GLOB MODEL_PROTO_SPECS "${MODELS_SPEC_DIR}/*.yaml")
-    file(GLOB REQUEST_PROTO_SPECS "${MODELS_SPEC_DIR}/requests/*.yaml")
+    # Generate protos for top-level model specs and request models — when the
+    # protocol uses protobuf: PROTOBUF ON, or AUTO (the default) and an HTTP
+    # endpoint of one of its services has a protobuf:: body or response.
+    # Otherwise there is nothing to generate or compile, and the protobuf
+    # targets exist but are empty.
+    set(_BOXPP_PROTOBUF ${ARG_PROTOBUF})
+    if(_BOXPP_PROTOBUF STREQUAL "AUTO")
+        if(SERVICE_SPECS)
+            execute_process(
+                COMMAND ${BOXPP_CLI} uses-protobuf ${SERVICE_SPECS}
+                OUTPUT_VARIABLE _BOXPP_PROTOBUF ERROR_VARIABLE _BOXPP_PROTOBUF_ERR
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                RESULT_VARIABLE _BOXPP_PROTOBUF_RESULT
+            )
+            if(NOT _BOXPP_PROTOBUF_RESULT EQUAL 0)
+                message(FATAL_ERROR "[boxpp codegen] reading the services for protobuf failed: ${_BOXPP_PROTOBUF_ERR}")
+            endif()
+        else()
+            set(_BOXPP_PROTOBUF OFF)
+        endif()
+    endif()
+    message(STATUS "[boxpp codegen] protobuf: ${_BOXPP_PROTOBUF} (PROTOBUF ${ARG_PROTOBUF})")
+    if(_BOXPP_PROTOBUF)
+        file(GLOB MODEL_PROTO_SPECS "${MODELS_SPEC_DIR}/*.yaml")
+        file(GLOB REQUEST_PROTO_SPECS "${MODELS_SPEC_DIR}/requests/*.yaml")
+    else()
+        set(MODEL_PROTO_SPECS "")
+        set(REQUEST_PROTO_SPECS "")
+    endif()
 
     set(PROTO_FILES "")
 

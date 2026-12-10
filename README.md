@@ -669,6 +669,10 @@ handlers. Each handler then parses only its own code: the ledger example's 41 ha
 about 2.6 times faster. `-DBOXPP_PRECOMPILE_HEADERS=OFF` turns it off.
 
 `MyService_generated_code` is created per service spec (`spec/service/MyService.yaml`).
+The models' protobuf messages (`.proto`, `protoc`, the compiled `.pb.cc`) are built only
+when an HTTP endpoint of the protocol has a `protobuf::` body or response;
+`boxpp_generate_protocol(… PROTOBUF ON)` builds them anyway (for hand-written code that
+uses them), `PROTOBUF OFF` never.
 Generated enums and C++ clients are placed in the namespace given by `NAMESPACE`;
 the protobuf package is `<namespace>.service`. A project that only needs models and
 validators can configure boxpp with `-DBOXPP_BUILD_SERVICE=OFF`, link `boxpp::core`,
@@ -692,6 +696,7 @@ the database commands, or to generate outside that CMake function:
 | `cpp-client <spec> -o <dir> --models <dir>` | `<Service>Client.hpp` |
 | `js-client <spec> -o <dir> --models <dir> --enums <dir>` | `<Service>Client.ts` |
 | `js-enums <spec/enums> -o <file>`, `qml-models <spec/models> -o <dir>` | `BoxppEnums.js`, QML models |
+| `uses-protobuf <service spec>…` | `ON` when an HTTP endpoint has a `protobuf::` body or response, else `OFF` (read by CMake) |
 | `sql-tables <schema.sql> -o <file> …` | sqlpp11 tables (see [Databases](#databases-migrations-and-infrastructure)) |
 | `db new \| snapshot \| check <service dir>` | migrations and schema snapshots |
 

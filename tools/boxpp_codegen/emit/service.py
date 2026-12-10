@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Tuple
 from boxpp_codegen.common.naming import pascal
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.spec.resources import KINDS, accessor_name, load_resources
-from boxpp_codegen.spec.service import (ERROR_MODEL, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info,
+from boxpp_codegen.spec.service import (ERROR_MODEL, uses_protobuf_operation, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info,
                                          rmq_operations, rmq_queues, tgbot_operations, ws_operations)
 
 
@@ -640,7 +640,10 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
             includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
             if field == "bodyModel" and operation.get("consumes") == "application/x-protobuf":
                 includes.append(f'#include "generated/cpp/models/{rel}.pb.h"')
-    if kind != "simple" or any(r["mime"] == "application/x-protobuf" for r in operation.get("responses") or []):
+                includes.append('#include <boxpp/adapters/protobuf/protobuf_reader.hpp>')
+    if uses_protobuf_operation(operation):
+        # Protobuf only where the endpoint reads or writes it: the bindings bring
+        # <google/protobuf/message.h> and the messages' .pb.h.
         includes.append('#include "generated/cpp/service/ProtobufBindings.hpp"')
     includes.append('#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>')
     for response in operation.get("responses") or []:

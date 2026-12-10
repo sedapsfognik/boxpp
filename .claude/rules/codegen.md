@@ -13,7 +13,7 @@ paths:
 
 Everything runs through one command, `tools/boxpp <command>` (`--help` lists
 them): `models`, `enums`, `proto`, `types`, `js-enums`, `qml-models`, `service`,
-`service-headers`, `cpp-client`, `js-client`, `sql-databases`, `sql-tables`, and
+`service-headers`, `cpp-client`, `js-client`, `sql-databases`, `uses-protobuf`, `sql-tables`, and
 `db new|snapshot|check`. Outputs are `-o <dir or file>`; `models`, `enums` and
 `proto` take several specs. `boxpp_codegen/cli.py` parses the arguments and calls
 each module's `run(...)`; a `SpecError` or `ValueError` becomes `ERROR: …` and exit
@@ -46,13 +46,21 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 ## Wiring (`cmake/BoxppCodegen.cmake`)
 
 - A consumer's `protocol/CMakeLists.txt` calls
-  `boxpp_generate_protocol(NAMESPACE <ns> [SPEC_DIR] [GENERATED_DIR])`. It defines:
+  `boxpp_generate_protocol(NAMESPACE <ns> [SPEC_DIR] [GENERATED_DIR] [PROTOBUF AUTO|ON|OFF])`. It defines:
   - `service_protocol_{models,types,enums,settings,proto,client}_codegen`
   - per service: `<Name>_service_codegen` and `<Name>_headers_codegen`
   - `<Name>_generated_code` (OBJECT: the router; links `service_protocol_validators`
     and `boxpp::service`)
   - `service_protocol_validators` (STATIC: every model, header model and protobuf
     source, compiled once)
+- `PROTOBUF AUTO` (the default) generates and compiles the models' protobuf
+  messages only when an HTTP endpoint of one of the services reads or writes
+  `application/x-protobuf` (`boxpp uses-protobuf`, `spec/service.py` `uses_protobuf`);
+  `ON` always does, `OFF` never. The protobuf targets exist either way. An endpoint
+  header includes `ProtobufBindings.hpp` and the protobuf reader only when that
+  endpoint uses protobuf.
+- The service specs are configure dependencies: they are read at configure time
+  (the HTTP header models, protobuf).
 - `GENERATED_DIR` must be a folder named `generated`: generated code includes its
   siblings as `"generated/cpp/…"`.
 - `boxpp_generate_sql_tables()` generates sqlpp11 tables from a committed
