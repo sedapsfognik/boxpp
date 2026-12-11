@@ -95,7 +95,7 @@ std::string boxpp::injectDebugData(const std::string& jsonStr, double handlerFnM
   {
     return jsonStr; // not JSON, or a list response: no debug_data
   }
-  json["debug_data"] = {{"handlerFnMs", static_cast<int64_t>(handlerFnMs)}, {"thread_id", boxpp::threadIdString()}};
+  json["debug_data"] = {{"handler_fn_ms", static_cast<int64_t>(handlerFnMs)}, {"thread_id", boxpp::threadIdString()}};
   const auto& uuid   = boxpp::threadRequestUuid();
   if (!uuid.empty())
   {
