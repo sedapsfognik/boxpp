@@ -251,6 +251,28 @@ class TestGeneratedService(unittest.TestCase):
                          {"bodyModel": "Order", "consumes": "application/x-protobuf",
                           "responseModel": "Receipt", "produces": "application/json"})
 
+    def test_uses_protobuf(self):
+        main = {"http": ["main"]}
+        json_only = _spec(main, **{"http/main/post/orders": {"body": "json::Order", "responses": {200: "json::Receipt"}}})
+        self.assertFalse(svc.uses_protobuf(json_only))
+        self.assertFalse(svc.uses_protobuf(_spec(main, **{"http/main/get/health": _HEALTH})))
+        reads = _spec(main, **{"http/main/post/orders": {"body": "protobuf::Order", "responses": {204: "none"}}})
+        self.assertTrue(svc.uses_protobuf(reads))
+        writes = _spec(main, **{"http/main/get/orders": {"responses": {200: "protobuf::Receipt"}}})
+        self.assertTrue(svc.uses_protobuf(writes))
+
+    def test_protobuf_bindings_only_where_protobuf_is_used(self):
+        main = {"http": ["main"]}
+        ops = {op["key"]: op for op in svc.http_operations(_spec(main, **{
+            "http/main/post/orders": {"body": "protobuf::Order", "responses": {204: "none"}},
+            "http/main/post/order": {"body": "json::Order", "responses": {200: "json::Receipt"}}}))}
+        proto = gen.generate_endpoint_header(_spec(main), ops["http/main/post/orders"])
+        self.assertIn('#include "generated/cpp/service/ProtobufBindings.hpp"', proto)
+        self.assertIn("#include <boxpp/adapters/protobuf/protobuf_reader.hpp>", proto)
+        json = gen.generate_endpoint_header(_spec(main), ops["http/main/post/order"])
+        self.assertNotIn("ProtobufBindings.hpp", json)
+        self.assertNotIn("protobuf", json.split("#define")[0])
+
     def test_http_list_bodies_and_responses(self):
         main = {"http": ["main"]}
         ops = svc.http_operations(_spec(main, **{

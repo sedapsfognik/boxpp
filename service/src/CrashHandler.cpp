@@ -50,14 +50,14 @@ const char* CrashHandler::getSignalName(const std::int32_t signum)
 void CrashHandler::signalHandler(int signum)
 {
   // Capture stack trace
-  constexpr std::int32_t max_frames = 128;
-  void* trace_buffer[max_frames];
+  constexpr std::int32_t maxFrames = 128;
+  void* traceBuffer[maxFrames];
 
 #if defined(__APPLE__) || defined(__linux__)
-  const std::int32_t trace_size = backtrace(trace_buffer, max_frames);
-  char** const symbols          = backtrace_symbols(trace_buffer, trace_size);
+  const std::int32_t traceSize = backtrace(traceBuffer, maxFrames);
+  char** const symbols         = backtrace_symbols(traceBuffer, traceSize);
 
-  writeCrashReport(signum, reinterpret_cast<void**>(symbols), trace_size);
+  writeCrashReport(signum, reinterpret_cast<void**>(symbols), traceSize);
 
   free(symbols);
 #else
@@ -69,7 +69,7 @@ void CrashHandler::signalHandler(int signum)
   std::raise(signum);
 }
 
-void CrashHandler::writeCrashReport(const std::int32_t signum, void* backtrace_symbols[], const std::int32_t trace_size)
+void CrashHandler::writeCrashReport(const std::int32_t signum, void* frames[], const std::int32_t traceSize)
 {
   // Get current timestamp
   const std::time_t now = std::time(nullptr);
@@ -99,14 +99,14 @@ void CrashHandler::writeCrashReport(const std::int32_t signum, void* backtrace_s
     dumpFile << "Signal: " << signum << " - " << getSignalName(signum) << "\n";
     dumpFile << "PID: " << getpid() << "\n\n";
 
-    if (backtrace_symbols && trace_size > 0)
+    if (frames && traceSize > 0)
     {
       dumpFile << "Stack Trace:\n";
       dumpFile << "----------------------------------------\n";
-      for (std::int32_t i = 0; i < trace_size; ++i)
+      for (std::int32_t i = 0; i < traceSize; ++i)
       {
-        dumpFile << "#" << i << " " << static_cast<char*>(backtrace_symbols[i]) << "\n";
-        std::cerr << "#" << i << " " << static_cast<char*>(backtrace_symbols[i]) << std::endl;
+        dumpFile << "#" << i << " " << static_cast<char*>(frames[i]) << "\n";
+        std::cerr << "#" << i << " " << static_cast<char*>(frames[i]) << std::endl;
       }
       dumpFile << "----------------------------------------\n\n";
     }

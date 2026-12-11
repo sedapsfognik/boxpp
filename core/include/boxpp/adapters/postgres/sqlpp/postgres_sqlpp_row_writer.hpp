@@ -92,7 +92,7 @@ struct PostgresInsertPolicy
     {
       // RETURNING <table>.id AS boxpp_inserted_id: the fixed alias gives the
       // result row a member name that does not depend on the table definition.
-      using Id  = typename IdColumn<Table>::column;
+      using Id  = typename IdColumn<Table>::Column;
       auto rows = conn(stmt.returning(Id{}.as(boxppInsertedId)));
       if (rows.empty())
       {

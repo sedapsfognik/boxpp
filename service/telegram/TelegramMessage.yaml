@@ -1,0 +1,9 @@
+name: TelegramMessage
+type: object
+description: >
+  A message (Bot API `Message`). A message without text (a photo, a sticker) has
+  no `text`; a channel post has no `from`.
+properties:
+  chat: TelegramChat
+  from: optional<TelegramUser>
+  text: optional<string>

@@ -4,10 +4,18 @@
 #include <exception>
 #include <mutex>
 
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/model/nested_json.hpp>
+#include <boxpp/service/LogPreview.hpp>
 #include <boxpp/service/TgBotClient.hpp>
 #include <curl/curl.h>
-#include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
+#include <telegram/TelegramAnswerValidator.hpp>
+#include <telegram/TelegramBotCommandValidator.hpp>
+#include <telegram/TelegramMeValidator.hpp>
+#include <telegram/TelegramSendMessageValidator.hpp>
+#include <telegram/TelegramSetMyCommandsValidator.hpp>
+#include <telegram/TelegramUpdatesValidator.hpp>
 
 namespace boxpp
 {
@@ -82,6 +90,40 @@ bool TgBotClient::hasCommand(const std::string& command) const
   return commands_.find(normalizeCommand(command)) != commands_.end();
 }
 
+namespace
+{
+// Everything the client sends to and reads from the Bot API is a model of
+// service/telegram/*.yaml, built and read through its generated validator.
+
+// The JSON text of a request model.
+template<typename Validator, typename Model>
+boxpp::WriteResult<std::string> requestJson(const Model& model)
+{
+  return boxpp::writeNestedJson(
+    [&model](boxpp::IDataWriter& writer)
+    {
+      return Validator::write(model, writer);
+    });
+}
+
+// Why an answer is not a success: Telegram's own description, or why the answer
+// is not one (a preview of it, never the whole body).
+std::string whyNot(const std::optional<std::string>& description, const std::optional<std::string>& error, const std::string& answer)
+{
+  if (error)
+  {
+    return "unreadable answer (" + *error + "): " + boxpp::bodyPreview(answer, 512);
+  }
+  return description.value_or("no description");
+}
+
+template<typename Model>
+std::optional<std::string> descriptionOf(const std::shared_ptr<Model>& answer)
+{
+  return answer ? answer->description() : std::nullopt;
+}
+} // namespace
+
 TgMenu TgBotClient::menu() const
 {
   const std::lock_guard<std::mutex> lock(mutex_);
@@ -95,20 +137,33 @@ TgMenu TgBotClient::menu() const
 
 void TgBotClient::publishMenu()
 {
-  nlohmann::json commands = nlohmann::json::array();
+  std::vector<TelegramBotCommand> commands;
   for (const auto& [command, description] : menu())
   {
-    commands.push_back({{"command", command}, {"description", description}});
+    const auto [entry, error] = TelegramBotCommandValidator::create(command, description);
+    if (!entry)
+    {
+      spdlog::warn("[tgbot] @{} menu not published: /{}: {}", username_, command, error.value_or(""));
+      return;
+    }
+    commands.push_back(*entry);
   }
-  const std::string resp = apiPost("setMyCommands", nlohmann::json{{"commands", commands}}.dump(), 10000);
-  const auto j           = nlohmann::json::parse(resp, nullptr, /*allow_exceptions=*/false);
-  if (j.is_object() && j.value("ok", false))
+  const auto [request, requestError] = TelegramSetMyCommandsValidator::create(commands);
+  const auto body = request ? requestJson<TelegramSetMyCommandsValidator>(*request) : boxpp::WriteResult<std::string>{requestError, std::nullopt, std::nullopt};
+  if (!body.data)
+  {
+    spdlog::warn("[tgbot] @{} menu not published: {}", username_, body.error.value_or(""));
+    return;
+  }
+  const std::string resp     = apiPost("setMyCommands", *body.data, 10000);
+  const auto [answer, error] = TelegramAnswerValidator::create<boxpp::NlohmannJsonReader>(resp);
+  if (answer && answer->ok())
   {
     spdlog::info("[tgbot] @{} menu: {} command(s)", username_, commands.size());
   }
   else
   {
-    spdlog::warn("[tgbot] @{} setMyCommands failed: {}", username_, resp);
+    spdlog::warn("[tgbot] @{} setMyCommands failed: {}", username_, whyNot(descriptionOf(answer), error, resp));
   }
 }
 
@@ -129,25 +184,16 @@ bool TgBotClient::start()
     spdlog::error("[tgbot] getMe failed — check network access to api.telegram.org and the bot token");
     return false;
   }
-  try
-  {
-    const auto j = nlohmann::json::parse(me);
-    if (!j.value("ok", false) || !j.contains("result"))
-    {
-      running_ = false;
-      spdlog::error("[tgbot] getMe rejected by Telegram: {}", me);
-      return false;
-    }
-    const auto& result = j["result"];
-    username_          = result.value("username", std::string{});
-    spdlog::info("[tgbot] connected as @{} (id={})", username_, result.value("id", static_cast<std::int64_t>(0)));
-  }
-  catch (const std::exception& e)
+  const auto [answer, error] = TelegramMeValidator::create<boxpp::NlohmannJsonReader>(me);
+  if (!answer || !answer->ok() || !answer->result())
   {
     running_ = false;
-    spdlog::error("[tgbot] getMe parse error: {}", e.what());
+    spdlog::error("[tgbot] getMe failed: {}", whyNot(descriptionOf(answer), error, me));
     return false;
   }
+  const auto bot = answer->result();
+  username_      = bot->username().value_or(std::string{});
+  spdlog::info("[tgbot] connected as @{} (id={})", username_, bot->id());
 
   publishMenu();
   pollThread_ = std::thread(
@@ -190,51 +236,42 @@ void TgBotClient::pollLoop()
       continue;
     }
 
-    try
+    const auto [answer, error] = TelegramUpdatesValidator::create<boxpp::NlohmannJsonReader>(body);
+    if (!answer || !answer->ok() || !answer->result())
     {
-      const auto j = nlohmann::json::parse(body);
-      if (!j.value("ok", false) || !j.contains("result") || !j["result"].is_array())
-      {
-        spdlog::warn("[tgbot] getUpdates returned a non-ok payload: {}", body);
-        std::this_thread::sleep_for(std::chrono::seconds(1));
-        continue;
-      }
-
-      for (const auto& upd : j["result"])
-      {
-        const std::int64_t updateId = upd.value("update_id", static_cast<std::int64_t>(0));
-        offset_                     = updateId + 1; // acknowledge by advancing the cursor
-
-        if (!upd.contains("message"))
-        {
-          continue; // ignore edited messages, callbacks, etc. for now
-        }
-        const auto& m = upd["message"];
-
-        const std::string text = m.value("text", std::string{});
-        const TgText parsed    = parseTgText(text);
-        if (tgForAnotherBot(parsed, username_))
-        {
-          continue; // "/cmd@other_bot" in a group: not ours to answer
-        }
-        const bool hasFrom = m.contains("from");
-        const TgMessage msg{
-          .updateId = updateId,
-          .chatId   = m.contains("chat") ? m["chat"].value("id", static_cast<std::int64_t>(0)) : std::int64_t{0},
-          .fromId   = hasFrom ? m["from"].value("id", static_cast<std::int64_t>(0)) : std::int64_t{0},
-          .fromUser = hasFrom ? m["from"].value("username", m["from"].value("first_name", std::string{})) : std::string{},
-          .text     = text,
-          .command  = parsed.command,
-          .args     = parsed.args,
-        };
-
-        dispatch(msg);
-      }
-    }
-    catch (const std::exception& e)
-    {
-      spdlog::warn("[tgbot] getUpdates parse error: {}", e.what());
+      spdlog::warn("[tgbot] getUpdates failed: {}", whyNot(descriptionOf(answer), error, body));
       std::this_thread::sleep_for(std::chrono::seconds(1));
+      continue;
+    }
+
+    for (const auto& update : *answer->result())
+    {
+      offset_ = update.update_id() + 1; // acknowledge by advancing the cursor
+
+      const auto message = update.message();
+      if (!message)
+      {
+        continue; // ignore edited messages, callbacks, etc. for now
+      }
+
+      const std::string text = message->text().value_or(std::string{});
+      const TgText parsed    = parseTgText(text);
+      if (tgForAnotherBot(parsed, username_))
+      {
+        continue; // "/cmd@other_bot" in a group: not ours to answer
+      }
+      const auto from = message->from();
+      const TgMessage msg{
+        .updateId = update.update_id(),
+        .chatId   = message->chat()->id(),
+        .fromId   = from ? from->id() : std::int64_t{0},
+        .fromUser = from ? from->username().value_or(from->first_name().value_or(std::string{})) : std::string{},
+        .text     = text,
+        .command  = parsed.command,
+        .args     = parsed.args,
+      };
+
+      dispatch(msg);
     }
   }
 
@@ -300,32 +337,29 @@ void TgBotClient::dispatch(const TgMessage& msg)
 
 bool TgBotClient::sendMessage(const std::int64_t chatId, const std::string& text)
 {
-  const nlohmann::json body = {{"chat_id", chatId}, {"text", text}};
+  const auto [request, requestError] = TelegramSendMessageValidator::create(chatId, text);
+  const auto body = request ? requestJson<TelegramSendMessageValidator>(*request) : boxpp::WriteResult<std::string>{requestError, std::nullopt, std::nullopt};
+  if (!body.data)
+  {
+    spdlog::warn("[tgbot] sendMessage not sent, chat={}: {}", chatId, body.error.value_or(""));
+    return false;
+  }
 
   // Retry transient Telegram/network failures a few times.
   for (std::int32_t attempt = 1; attempt <= 3; ++attempt)
   {
-    const std::string resp = apiPost("sendMessage", body.dump(), 10000);
+    const std::string resp = apiPost("sendMessage", *body.data, 10000);
     if (resp.empty())
     {
       spdlog::warn("[tgbot] sendMessage failed (empty response), attempt {}/3, chat={}", attempt, chatId);
       continue;
     }
-
-    try
+    const auto [answer, error] = TelegramAnswerValidator::create<boxpp::NlohmannJsonReader>(resp);
+    if (answer && answer->ok())
     {
-      const auto j = nlohmann::json::parse(resp);
-      if (j.value("ok", false))
-      {
-        return true;
-      }
-
-      spdlog::warn("[tgbot] sendMessage rejected by Telegram, attempt {}/3, chat={}, response={}", attempt, chatId, resp);
+      return true;
     }
-    catch (const std::exception& e)
-    {
-      spdlog::warn("[tgbot] sendMessage parse error, attempt {}/3, chat={}, error={}, response={}", attempt, chatId, e.what(), resp);
-    }
+    spdlog::warn("[tgbot] sendMessage failed, attempt {}/3, chat={}: {}", attempt, chatId, whyNot(descriptionOf(answer), error, resp));
   }
 
   return false;

@@ -1,0 +1,5 @@
+name: TelegramSetMyCommands
+type: object
+description: The request of setMyCommands, the bot's menu.
+properties:
+  commands: array<TelegramBotCommand>

@@ -1,5 +1,6 @@
 """C++ models: `<Model>.hpp` (the immutable model) and `<Model>Validator.hpp` (the only
-way to build one), plus an empty `<Model>Validator.cpp`, from a model spec. An enum
+way to build one), plus `<Model>Validator.cpp` (every non-template member of the
+validator, compiled once), from a model spec. An enum
 spec is handed to emit/enums.py.
 
     boxpp models <spec.yaml>... -o <dir> [--namespace <ns>]
@@ -9,6 +10,7 @@ from __future__ import annotations
 
 
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
@@ -875,7 +877,7 @@ def _generate_upcast(defn: ModelDef) -> Tuple[str, str]:
     return decl, definition
 
 
-def _generate_header(defn: ModelDef) -> str:
+def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     """Generate validator header that implements IModelValidator<Model>.
     
     The validator serves as factory (create methods) and serializer (write method).
@@ -912,14 +914,15 @@ def _generate_header(defn: ModelDef) -> str:
     out.append("#include <boxpp/adapters/reader_factory.hpp>\n")
     out.append("#include <boxpp/adapters/adapter_registry.hpp>\n")
 
-    # Check for array or nested-object fields (need nlohmann for serialization)
+    # Array or nested-object fields are written as JSON text
     has_custom_array = any(f.is_array and f.is_custom_type for f in defn.fields)
     has_prim_array = any(f.is_array and not f.is_custom_type for f in defn.fields)
     has_nested_obj = any(not f.is_array and f.is_custom_type for f in defn.fields)
+    impl_includes = []
     if has_custom_array or has_prim_array or has_nested_obj:
-        out.append("#include <nlohmann/json.hpp>\n")
-    if has_custom_array or has_nested_obj:
-        out.append("#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>\n")
+        # Nested models and arrays are written as JSON text (boxpp::writeNestedJson,
+        # boxpp::JsonArrayText): the JSON library stays in boxpp's core.
+        impl_includes.append("#include <boxpp/model/nested_json.hpp>\n")
 
     # Add nested validator includes for dependencies (non-array custom types)
     if nested_deps:
@@ -954,8 +957,7 @@ def _generate_header(defn: ModelDef) -> str:
     out.append("#include <boxpp/validators/error_list.hpp>\n")
     out.append("#include <string>\n")
     out.append("#include <utility>\n")
-    if any(f.type == "integer_enum" for f in defn.fields):
-        out.append("#include <type_traits>\n")
+    out.append("#include <type_traits>\n")
     out.append("\n")
     
     # Forward declare the model class
@@ -978,8 +980,10 @@ def _generate_header(defn: ModelDef) -> str:
     out.append(f"    template <typename Reader, typename Source>\n")
     out.append(f"    static CreateResult create(const Source& source);\n\n")
 
-    # Static create from pre-constructed reader (template, public API) — declaration only
-    out.append(f"    template <typename Reader>\n")
+    # Static create from pre-constructed reader (template, public API) — declaration only.
+    # Only for readers: a model whose one field is an array would otherwise take its
+    # create(const std::vector<…>&) call with a non-const vector here.
+    out.append(f"    template <typename Reader, typename = std::enable_if_t<std::is_base_of_v<boxpp::IDataReader, Reader>>>\n")
     out.append(f"    static CreateResult create(Reader& reader);\n\n")
 
     # Static write<OutputT> — declaration only
@@ -1011,10 +1015,9 @@ def _generate_header(defn: ModelDef) -> str:
 
     out.append("};\n\n")
 
-    # Out-of-class definitions (don't need full model type)
-    out.append(_generate_static_create_def(defn))
-    out.append("\n")
-
+    # Templates stay in the header; every other member is defined once, in
+    # <Model>Validator.cpp (see _generate_impl), so a translation unit that only
+    # uses the validator compiles a declaration instead of the whole validator.
     out.append(f"template <typename Reader, typename Source>\n")
     out.append(f"inline {class_name}::CreateResult {class_name}::create(const Source& source)\n")
     out.append(f"{{\n")
@@ -1023,7 +1026,7 @@ def _generate_header(defn: ModelDef) -> str:
     out.append(f"    return validator.createFromReader(reader);\n")
     out.append(f"}}\n\n")
 
-    out.append(f"template <typename Reader>\n")
+    out.append(f"template <typename Reader, typename>\n")
     out.append(f"inline {class_name}::CreateResult {class_name}::create(Reader& reader)\n")
     out.append(f"{{\n")
     out.append(f"    {class_name} validator;\n")
@@ -1043,34 +1046,45 @@ def _generate_header(defn: ModelDef) -> str:
     out.append(f"    return {{ std::nullopt, base.id, std::move(output) }};\n")
     out.append(f"}}\n\n")
 
-    out.append(f"inline boxpp::WriteResult<> {class_name}::write(const {model_name}& model, boxpp::IDataWriter& writer)\n")
-    out.append(f"{{\n")
-    out.append(f"    const {class_name} validator;\n")
-    out.append(f"    auto result = validator.writeImpl(model, writer);\n")
-    out.append(f"    if (result.ok())\n")
-    out.append(f"        result.id = writer.commit();\n")
-    out.append(f"    return result;\n")
-    out.append(f"}}\n\n")
+    out.append(f"#include \"{model_name}.hpp\"\n")
 
-    out.append(f"inline {class_name}::{class_name}()\n")
-    out.append(f"{{\n")
+    impl = []
+    impl.append(f"{banner('models', _source)}\n")
+    impl.append(f"#include \"{class_name}.hpp\"\n")
+    impl.extend(impl_includes)
+    impl.append("\n")
+    impl.append(_generate_static_create_def(defn))
+    impl.append("\n")
+
+    impl.append(f"inline boxpp::WriteResult<> {class_name}::write(const {model_name}& model, boxpp::IDataWriter& writer)\n")
+    impl.append(f"{{\n")
+    impl.append(f"    const {class_name} validator;\n")
+    impl.append(f"    auto result = validator.writeImpl(model, writer);\n")
+    impl.append(f"    if (result.ok())\n")
+    impl.append(f"        result.id = writer.commit();\n")
+    impl.append(f"    return result;\n")
+    impl.append(f"}}\n\n")
+
+    impl.append(f"inline {class_name}::{class_name}()\n")
+    impl.append(f"{{\n")
     if ctor_body:
-        out.append(ctor_body)
-    out.append(f"}}\n\n")
+        impl.append(ctor_body)
+    impl.append(f"}}\n\n")
 
-    out.append(f"inline {class_name}::CreateResult {class_name}::create(boxpp::IDataReader& reader)\n")
-    out.append(f"{{\n")
-    out.append(f"    return createFromReader(reader);\n")
-    out.append(f"}}\n\n")
+    impl.append(f"inline {class_name}::CreateResult {class_name}::create(boxpp::IDataReader& reader)\n")
+    impl.append(f"{{\n")
+    impl.append(f"    return createFromReader(reader);\n")
+    impl.append(f"}}\n\n")
 
-    out.append(f"#include \"{model_name}.hpp\"\n\n")
-    out.append(create_from_params_impl)
-    out.append(create_from_reader_impl)
-    out.append(write_impl)
+    impl.append(create_from_params_impl)
+    impl.append(create_from_reader_impl)
+    impl.append(write_impl)
     if upcast_def:
-        out.append("\n" + upcast_def)
+        impl.append("\n" + upcast_def)
+    # Definitions in the .cpp are ordinary (non-inline) functions.
+    impl_text = re.sub(r"^inline ", "", "".join(impl), flags=re.M)
 
-    return "".join(out)
+    return "".join(out), impl_text
 
 
 def _generate_static_create_decls(defn: ModelDef) -> str:
@@ -2057,25 +2071,23 @@ def _generate_write_impl(defn: ModelDef) -> str:
         fld = f.field_name
         if f.is_required:
             lines.append(f"    {{\n")
-            lines.append(f"        nlohmann::json arr = nlohmann::json::array();\n")
+            lines.append(f"        boxpp::JsonArrayText arr;\n")
             lines.append(f"        for (const auto& elem : model.{fld}()) {{\n")
-            lines.append(f"            auto elemResult = {elem_validator}::write<nlohmann::json>(elem, \"application/json\");\n")
-            lines.append(f"            if (elemResult.error.has_value()) return {{ elemResult.error.value() }};\n")
-            lines.append(f"            arr.push_back(std::move(*elemResult.data));\n")
+            lines.append(f"            const auto elemError = arr.addModel([&elem](boxpp::IDataWriter& elemWriter) {{ return {elem_validator}::write(elem, elemWriter); }});\n")
+            lines.append(f"            if (elemError.has_value()) return {{ elemError.value() }};\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.str())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
         else:
             lines.append(f"    if (model.{fld}().has_value()) {{\n")
-            lines.append(f"        nlohmann::json arr = nlohmann::json::array();\n")
+            lines.append(f"        boxpp::JsonArrayText arr;\n")
             lines.append(f"        for (const auto& elem : model.{fld}().value()) {{\n")
-            lines.append(f"            auto elemResult = {elem_validator}::write<nlohmann::json>(elem, \"application/json\");\n")
-            lines.append(f"            if (elemResult.error.has_value()) return {{ elemResult.error.value() }};\n")
-            lines.append(f"            arr.push_back(std::move(*elemResult.data));\n")
+            lines.append(f"            const auto elemError = arr.addModel([&elem](boxpp::IDataWriter& elemWriter) {{ return {elem_validator}::write(elem, elemWriter); }});\n")
+            lines.append(f"            if (elemError.has_value()) return {{ elemError.value() }};\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.str())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2093,21 +2105,21 @@ def _generate_write_impl(defn: ModelDef) -> str:
                      if f.is_external_type and f.external_type_info else "elem")
         if f.is_required:
             lines.append(f"    {{\n")
-            lines.append(f"        nlohmann::json arr = nlohmann::json::array();\n")
+            lines.append(f"        boxpp::JsonArrayText arr;\n")
             lines.append(f"        for (const auto& elem : model.{fld}()) {{\n")
-            lines.append(f"            arr.push_back({elem_expr});\n")
+            lines.append(f"            arr.add({elem_expr});\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.str())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
         else:
             lines.append(f"    if (model.{fld}().has_value()) {{\n")
-            lines.append(f"        nlohmann::json arr = nlohmann::json::array();\n")
+            lines.append(f"        boxpp::JsonArrayText arr;\n")
             lines.append(f"        for (const auto& elem : model.{fld}().value()) {{\n")
-            lines.append(f"            arr.push_back({elem_expr});\n")
+            lines.append(f"            arr.add({elem_expr});\n")
             lines.append(f"        }}\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", arr.str())) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2124,9 +2136,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
         fld = f.field_name
         if f.is_required:
             lines.append(f"    if (model.{fld}()) {{\n")
-            lines.append(f"        const auto nestedResult = {obj_validator}::write<nlohmann::json>(*model.{fld}(), \"application/json\");\n")
+            lines.append(f"        const auto nestedResult = boxpp::writeNestedJson([&model](boxpp::IDataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{fld}(), nestedWriter); }});\n")
             lines.append(f"        if (nestedResult.error.has_value()) return {{ nestedResult.error.value() }};\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", nestedResult.data->dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", *nestedResult.data)) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2134,9 +2146,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
             # Optional nested object: a null CPtr encodes "absent" (same accessor
             # API as the required case), so test the pointer directly.
             lines.append(f"    if (model.{fld}()) {{\n")
-            lines.append(f"        const auto nestedResult = {obj_validator}::write<nlohmann::json>(*model.{fld}(), \"application/json\");\n")
+            lines.append(f"        const auto nestedResult = boxpp::writeNestedJson([&model](boxpp::IDataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{fld}(), nestedWriter); }});\n")
             lines.append(f"        if (nestedResult.error.has_value()) return {{ nestedResult.error.value() }};\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", nestedResult.data->dump())) {{\n")
+            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", *nestedResult.data)) {{\n")
             lines.append(f"            errors.add(err.value());\n")
             lines.append(f"        }}\n")
             lines.append(f"    }}\n")
@@ -2198,14 +2210,13 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
         _resolve_field_refs(f, schema_path)
     _split_consts(obj)
     name = obj.object_name
-    header_content = _generate_header(obj)
+    header_content, impl_content = _generate_header(obj)
     header_path = os.path.join(out_dir, f"{name}Validator.hpp")
     write_file(header_path, header_content)
     print(f"  ✓ Generated header: {header_path}")
 
-    # For compatibility, emit an empty .cpp implementation file.
     impl_path = os.path.join(out_dir, f"{name}Validator.cpp")
-    write_file(impl_path, banner("models", _source) + "\n// Intentionally left empty; all validator logic is header-only.\n")
+    write_file(impl_path, impl_content)
     print(f"  ✓ Generated implementation: {impl_path}")
 
     object_header_content = _generate_object_header(obj)

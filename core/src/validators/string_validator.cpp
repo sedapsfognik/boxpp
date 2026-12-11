@@ -2,6 +2,7 @@
 #include <exception>
 #include <sstream>
 
+#include <boost/regex.hpp>
 #include <boxpp/validators/field/string_validator.hpp>
 
 namespace boxpp
@@ -40,6 +41,15 @@ bool matches(const std::string& v, const boost::regex& re, bool& failed) noexcep
 
 } // namespace
 
+struct StringFieldValidator::CompiledPattern
+{
+  boost::regex regex;
+};
+
+StringFieldValidator::~StringFieldValidator()                                          = default;
+StringFieldValidator::StringFieldValidator(StringFieldValidator&&) noexcept            = default;
+StringFieldValidator& StringFieldValidator::operator=(StringFieldValidator&&) noexcept = default;
+
 StringFieldValidator::StringFieldValidator(const std::string& fieldName,
                                            std::optional<std::string> regexPattern,
                                            std::optional<std::uint64_t> minLength,
@@ -64,7 +74,7 @@ bool StringFieldValidator::setPattern(const std::string& regexPattern)
 {
   try
   {
-    regex_   = std::make_unique<boost::regex>(regexPattern, boost::regex::ECMAScript);
+    regex_   = std::make_unique<CompiledPattern>(CompiledPattern{boost::regex(regexPattern, boost::regex::ECMAScript)});
     pattern_ = regexPattern;
     return true;
   }
@@ -159,7 +169,7 @@ std::optional<std::string> StringFieldValidator::validate(const IDataReader& ada
     if (pattern_ && regex_)
     {
       bool boxppRegexFailed = false;
-      if (!matches(v, *regex_, boxppRegexFailed))
+      if (!matches(v, regex_->regex, boxppRegexFailed))
       {
         std::ostringstream oss;
         if (boxppRegexFailed)
@@ -219,7 +229,7 @@ std::optional<std::string> StringFieldValidator::validateValue(const std::string
     if (pattern_ && regex_)
     {
       bool boxppRegexFailed = false;
-      if (!matches(value, *regex_, boxppRegexFailed))
+      if (!matches(value, regex_->regex, boxppRegexFailed))
       {
         std::ostringstream oss;
         if (boxppRegexFailed)

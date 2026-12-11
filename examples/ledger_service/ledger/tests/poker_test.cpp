@@ -15,7 +15,7 @@ using ledger::test::MemoryLedger;
 namespace
 {
 
-const OwnerId A = 1, B = 2, C = 3;
+const OwnerId alice = 1, bob = 2, carol = 3;
 
 AccountKey inPlay(OwnerId p, const std::string& table = "t1")
 {
@@ -43,8 +43,8 @@ HandSettlementArgs docExample()
   h.tableId      = "t1";
   h.handId       = "h1";
   h.unit         = kEur;
-  h.pots         = {Pot{3, {{A, 50}, {B, 30}}, {{C, 1}}}};
-  h.reportedNet  = {{A, -50}, {B, -30}, {C, 77}};
+  h.pots         = {Pot{3, {{alice, 50}, {bob, 30}}, {{carol, 1}}}};
+  h.reportedNet  = {{alice, -50}, {bob, -30}, {carol, 77}};
   h.reportedRake = 3;
   return h;
 }
@@ -62,13 +62,13 @@ TEST(HandAllocation, DocExampleIsPairwiseAndExact)
   {
     edges[{e.fromPlayer, e.toPlayer}] += e.amount;
   }
-  EXPECT_EQ((edges[{A, std::nullopt}]), 2);
-  EXPECT_EQ((edges[{B, std::nullopt}]), 1);
-  EXPECT_EQ((edges[{A, C}]), 48);
-  EXPECT_EQ((edges[{B, C}]), 29);
-  EXPECT_EQ(a.net.at(A), -50);
-  EXPECT_EQ(a.net.at(B), -30);
-  EXPECT_EQ(a.net.at(C), 77);
+  EXPECT_EQ((edges[{alice, std::nullopt}]), 2);
+  EXPECT_EQ((edges[{bob, std::nullopt}]), 1);
+  EXPECT_EQ((edges[{alice, carol}]), 48);
+  EXPECT_EQ((edges[{bob, carol}]), 29);
+  EXPECT_EQ(a.net.at(alice), -50);
+  EXPECT_EQ(a.net.at(bob), -30);
+  EXPECT_EQ(a.net.at(carol), 77);
   EXPECT_EQ(a.rake, 3);
 }
 
@@ -79,17 +79,17 @@ TEST(HandAllocation, SidePotsAreAllocatedSeparately)
   h.tableId = "t1";
   h.handId  = "h2";
   h.unit    = kEur;
-  h.pots    = {Pot{3, {{A, 20}, {B, 20}, {C, 20}}, {{A, 1}}}, Pot{0, {{B, 30}, {C, 30}}, {{B, 1}}}};
+  h.pots    = {Pot{3, {{alice, 20}, {bob, 20}, {carol, 20}}, {{alice, 1}}}, Pot{0, {{bob, 30}, {carol, 30}}, {{bob, 1}}}};
   auto r    = allocateHand(h);
   ASSERT_TRUE(r.ok()) << r.error;
-  EXPECT_EQ(r.value->net.at(A), 37);
-  EXPECT_EQ(r.value->net.at(B), 10);
-  EXPECT_EQ(r.value->net.at(C), -50);
+  EXPECT_EQ(r.value->net.at(alice), 37);
+  EXPECT_EQ(r.value->net.at(bob), 10);
+  EXPECT_EQ(r.value->net.at(carol), -50);
   for (const auto& e : r.value->edges)
   {
-    if (e.toPlayer == B)
+    if (e.toPlayer == bob)
     {
-      EXPECT_EQ(e.pot, 1u) << "B only wins from the side pot";
+      EXPECT_EQ(e.pot, 1u) << "bob only wins from the side pot";
     }
     EXPECT_NE(e.toPlayer, std::optional<OwnerId>(e.fromPlayer)) << "no self transfers";
   }
@@ -101,7 +101,7 @@ TEST(HandAllocation, SplitPotIsDeterministic)
   h.handId  = "h3";
   h.tableId = "t1";
   h.unit    = kEur;
-  h.pots    = {Pot{1, {{A, 50}, {B, 50}}, {{A, 1}, {B, 1}}}};
+  h.pots    = {Pot{1, {{alice, 50}, {bob, 50}}, {{alice, 1}, {bob, 1}}}};
   auto r1 = allocateHand(h), r2 = allocateHand(h);
   ASSERT_TRUE(r1.ok());
   ASSERT_EQ(r1.value->edges.size(), r2.value->edges.size());
@@ -109,7 +109,7 @@ TEST(HandAllocation, SplitPotIsDeterministic)
   {
     EXPECT_EQ(r1.value->edges[i].amount, r2.value->edges[i].amount);
   }
-  EXPECT_EQ(r1.value->net.at(A) + r1.value->net.at(B), -1);
+  EXPECT_EQ(r1.value->net.at(alice) + r1.value->net.at(bob), -1);
 }
 
 TEST(HandAllocation, RejectsInconsistentInput)
@@ -121,7 +121,7 @@ TEST(HandAllocation, RejectsInconsistentInput)
   h.pots[0].winners.clear();
   EXPECT_FALSE(allocateHand(h).ok());
   h = docExample();
-  h.pots[0].contributions.push_back({A, 1});
+  h.pots[0].contributions.push_back({alice, 1});
   EXPECT_FALSE(allocateHand(h).ok()) << "player contributes twice";
   h                                 = docExample();
   h.pots[0].contributions[0].amount = 0;
@@ -197,18 +197,18 @@ TEST(HandAllocation, RandomHandsConserveChips)
 TEST(Poker, CashGameRoundTrip)
 {
   MemoryLedger m;
-  seat(m, A, 100);
-  seat(m, B, 100);
-  seat(m, C, 100);
-  EXPECT_EQ(m.available(A), 0);
+  seat(m, alice, 100);
+  seat(m, bob, 100);
+  seat(m, carol, 100);
+  EXPECT_EQ(m.available(alice), 0);
 
   auto spec = handSettled(test::meta(UpdateBalanceReason::WinLoss), docExample());
   ASSERT_TRUE(spec.ok()) << spec.error;
   auto out = m.ledger.post(*spec.value);
   ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
-  EXPECT_EQ(m.balance(inPlay(A)), 50);
-  EXPECT_EQ(m.balance(inPlay(B)), 70);
-  EXPECT_EQ(m.balance(inPlay(C)), 177);
+  EXPECT_EQ(m.balance(inPlay(alice)), 50);
+  EXPECT_EQ(m.balance(inPlay(bob)), 70);
+  EXPECT_EQ(m.balance(inPlay(carol)), 177);
   EXPECT_EQ(m.balance(houseKey(AccountType::HouseRake, kEur, templates::shardOf("h1", 16))), 3);
 
   // The entry records who paid whom, per pot, and links table and hand; then each raked
@@ -225,7 +225,7 @@ TEST(Poker, CashGameRoundTrip)
   }
   const Unit points = *rakePointsUnit(kEur);
   Amount issued     = 0;
-  for (OwnerId p : {A, B, C})
+  for (OwnerId p : {alice, bob, carol})
   {
     issued += m.balance(playerKey(AccountType::PlayerRakePoints, p, points));
   }
@@ -233,17 +233,17 @@ TEST(Poker, CashGameRoundTrip)
   EXPECT_EQ(m.entriesByLink(Link{LinkType::GameRound, "h1"}).size(), 1u);
   EXPECT_EQ(m.ledger.post(*spec.value).result, PostingResult::AlreadyPosted) << "a resent hand result posts nothing";
 
-  ASSERT_EQ(m.ledger.post(cashedOut(test::meta(), C, kEur, "t1", "co:C")).result, PostingResult::Posted);
-  EXPECT_EQ(m.available(C), 177);
-  EXPECT_FALSE(m.account(inPlay(C))->open);
+  ASSERT_EQ(m.ledger.post(cashedOut(test::meta(), carol, kEur, "t1", "co:C")).result, PostingResult::Posted);
+  EXPECT_EQ(m.available(carol), 177);
+  EXPECT_FALSE(m.account(inPlay(carol))->open);
   auto report = m.reconcile();
   EXPECT_TRUE(report.clean()) << test::describe(report);
 }
 
 TEST(Poker, SettlementRejectedWhenGameServerDisagrees)
 {
-  auto h           = docExample();
-  h.reportedNet[C] = 78;
+  auto h               = docExample();
+  h.reportedNet[carol] = 78;
   EXPECT_FALSE(handSettled(test::meta(), h).ok());
   h              = docExample();
   h.reportedRake = 2;
@@ -253,9 +253,9 @@ TEST(Poker, SettlementRejectedWhenGameServerDisagrees)
 TEST(Poker, HandCantMoveChipsThePlayerDoesntHave)
 {
   MemoryLedger m;
-  seat(m, A, 10); // only 10 on the table, but the hand says 50
-  seat(m, B, 100);
-  seat(m, C, 100);
+  seat(m, alice, 10); // only 10 on the table, but the hand says 50
+  seat(m, bob, 100);
+  seat(m, carol, 100);
   auto spec = handSettled(test::meta(), docExample());
   EXPECT_EQ(m.ledger.post(*spec.value).result, PostingResult::InsufficientFunds);
 }
@@ -263,10 +263,10 @@ TEST(Poker, HandCantMoveChipsThePlayerDoesntHave)
 TEST(Poker, WaitlistToSeatAndRestore)
 {
   MemoryLedger m;
-  m.fund(A, 100);
+  m.fund(alice, 100);
   ASSERT_EQ(m.ledger
               .post(waitlistReserved(test::meta(),
-                                     A,
+                                     alice,
                                      "w1",
                                      Funds{
                                        .unit   = kEur,
@@ -275,26 +275,27 @@ TEST(Poker, WaitlistToSeatAndRestore)
                                      "wr"))
               .result,
             PostingResult::Posted);
-  EXPECT_EQ(m.available(A), 40);
-  ASSERT_EQ(m.ledger.post(boughtIn(test::meta(), A, kEur, "w1", "t9", "seat")).result, PostingResult::Posted);
-  EXPECT_EQ(m.balance(inPlay(A, "t9")), 60);
-  EXPECT_FALSE(m.account(playerKey(AccountType::PlayerInWaitlist, A, kEur, "w1"))->open);
+  EXPECT_EQ(m.available(alice), 40);
+  ASSERT_EQ(m.ledger.post(boughtIn(test::meta(), alice, kEur, "w1", "t9", "seat")).result, PostingResult::Posted);
+  EXPECT_EQ(m.balance(inPlay(alice, "t9")), 60);
+  EXPECT_FALSE(m.account(playerKey(AccountType::PlayerInWaitlist, alice, kEur, "w1"))->open);
 
   // Game server crash: the API restart returns hanging chips, once per restore run.
-  ASSERT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(A, "t9"), "run-1")).result, PostingResult::Posted);
-  EXPECT_EQ(m.available(A), 100);
-  EXPECT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(A, "t9"), "run-1")).result, PostingResult::AlreadyPosted);
-  EXPECT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(A, "t9"), "run-2")).result, PostingResult::PreconditionFailed)
+  ASSERT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(alice, "t9"), "run-1")).result, PostingResult::Posted);
+  EXPECT_EQ(m.available(alice), 100);
+  EXPECT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(alice, "t9"), "run-1")).result, PostingResult::AlreadyPosted);
+  EXPECT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(alice, "t9"), "run-2")).result,
+            PostingResult::PreconditionFailed)
     << "already closed";
 }
 
 TEST(Poker, WaitlistReturn)
 {
   MemoryLedger m;
-  m.fund(A, 100);
+  m.fund(alice, 100);
   ASSERT_EQ(m.ledger
               .post(waitlistReserved(test::meta(),
-                                     A,
+                                     alice,
                                      "w2",
                                      Funds{
                                        .unit   = kEur,
@@ -303,6 +304,6 @@ TEST(Poker, WaitlistReturn)
                                      "wr"))
               .result,
             PostingResult::Posted);
-  ASSERT_EQ(m.ledger.post(waitlistReturned(test::meta(), A, kEur, "w2", "wret")).result, PostingResult::Posted);
-  EXPECT_EQ(m.available(A), 100);
+  ASSERT_EQ(m.ledger.post(waitlistReturned(test::meta(), alice, kEur, "w2", "wret")).result, PostingResult::Posted);
+  EXPECT_EQ(m.available(alice), 100);
 }

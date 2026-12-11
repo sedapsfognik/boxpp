@@ -33,6 +33,10 @@ Trust `service/src/BaseService.cpp` over any prose.
 - In handlers use the generated accessors: `notesPostgres()`, `cacheRedis()`,
   `adminHttp()`, `busRmq()`, `publicWs()`, `mainTgBot()`. Inside a Telegram
   handler, `bot()` is the receiving bot.
+- `BaseService.hpp` and the generated service header only declare the resource
+  types (the resources live behind pointers): a file that uses a resource includes
+  its client header. Keep it that way; every endpoint includes the service header,
+  and the clients bring Pistache, sqlpp11, redis++, AMQP-CPP and Beast with them.
 - `getPostgres("notes")` and the other string lookups exist for the runtime itself.
   An unknown name throws `std::logic_error`.
 - Each endpoint uses its own resource's settings: an HTTP server's API key, JWT key
@@ -82,6 +86,11 @@ text is logged, never sent. Validation is never written in a handler either: the
 body is already a valid model, so a rule belongs in the spec (a type, a constraint,
 an enum).
 
+The route headers share `RouteCommon.hpp` (token pasting, the handler log, request
+UUID and `debug_data`, JSON writing); their non-template helpers live in
+`src/RouteCommon.cpp` and `src/HttpRoutes.cpp`, so an endpoint file compiles no JSON
+library. Only `HttpRoutes.hpp` includes Pistache's router.
+
 Method, path, type ids, commands and queues all come from the generated endpoint
 header. Never repeat them in the `.cpp`. Everything else in the `*Routes.hpp`
 headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
@@ -89,12 +98,17 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
 
 ## HTTP invariants (`HttpRoutes.hpp`, `HttpResponse.hpp`)
 
+- The route lambda wraps Pistache's request in one `boxpp::HttpRequest`
+  (`HttpRequest.hpp`) and everything after it reads that: the header map, a header,
+  the request UUID, the client address, the query string, the form fields, the body.
+  Each is read or parsed once per request, on first use. Never read Pistache's request
+  again in a route macro, an auth check or a helper.
 - Each request runs **auth → validate → time → handle → send**. Keep that order:
   reordering it can bypass auth or drop the timing.
 - Validation failures answer 400, auth failures 401, a throw 500 and no route 404:
   boxpp's own statuses, each a JSON `Error` (`boxpp::httpErrorJson`, `{"error", "code"}`).
   Nothing in the runtime answers plain text.
-- Every JSON response gets `debug_data` (`handler_fn_ms`, `thread_id`). Consumers
+- Every JSON response gets `debug_data` (`handlerFnMs`, `thread_id`). Consumers
   may rely on it.
 - A handler returns its endpoint's generated `Result` (a `boxpp::HttpResponse`),
   made only through one static constructor per status the spec declares; its
@@ -127,9 +141,13 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
   `acquireConnection()` then blocks every other request. Let guards go out of scope.
 - `RmqClient`, `WsServer`, `TgBotClient` and `ChronScheduler` each run their own
   threads.
+- The Telegram client sends and reads the Bot API only as models
+  (`service/telegram/*.yaml`, `boxpp_service_telegram`), through their generated
+  validators: no hand-read JSON, no try/catch. A field boxpp needs is required; the
+  rest are `optional<…>`, so an answer Telegram is free to vary still validates.
 - Log through `spdlog::info/warn/error`: `Logger` registers as the default. No
   other logging framework, and no ad-hoc loggers.
 - **Never log secrets or full bodies.** Bodies in log lines go through
-  `boxpp_body_preview` (`LogPreview.hpp`).
+  `boxpp::bodyPreview` (`LogPreview.hpp`).
 - There are no metrics, tracing, retries, DLQ or circuit breakers in the runtime.
   Don't claim them.

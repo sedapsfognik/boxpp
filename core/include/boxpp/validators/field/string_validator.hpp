@@ -5,11 +5,6 @@
 #include <optional>
 #include <string>
 
-// Boost.Regex, not std::regex: libstdc++'s std::regex recurses per matched
-// character and overflows the stack on long input (a ~100 KB value crashed the
-// process). Boost.Regex matches without recursion, with the same ECMAScript
-// syntax (lookaheads included).
-#include <boost/regex.hpp>
 #include <boxpp/adapters/data_reader.hpp>
 #include <boxpp/validators/field/field_validator_base.hpp>
 
@@ -19,8 +14,15 @@ namespace boxpp
 class StringFieldValidator : public FieldValidatorBase
 {
 private:
+  // The compiled pattern (string_validator.cpp). Boost.Regex, not std::regex:
+  // libstdc++'s std::regex recurses per matched character and overflows the
+  // stack on long input (a ~100 KB value crashed the process). Boost.Regex
+  // matches without recursion, with the same ECMAScript syntax (lookaheads
+  // included).
+  struct CompiledPattern;
+
   std::optional<std::string> pattern_;
-  std::unique_ptr<boost::regex> regex_;
+  std::unique_ptr<CompiledPattern> regex_;
   std::optional<std::uint64_t> minLength_;
   std::optional<std::uint64_t> maxLength_;
   std::optional<std::string> example_;
@@ -33,6 +35,10 @@ public:
                                 std::optional<std::string> example      = std::nullopt,
                                 bool isOptional                         = false,
                                 bool isNullable                         = false);
+
+  ~StringFieldValidator();
+  StringFieldValidator(StringFieldValidator&&) noexcept;
+  StringFieldValidator& operator=(StringFieldValidator&&) noexcept;
 
   bool setPattern(const std::string& regexPattern);
   StringFieldValidator& setMinLength(std::uint64_t minLength);

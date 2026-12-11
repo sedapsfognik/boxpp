@@ -14,7 +14,7 @@ namespace beast     = boost::beast;
 namespace http      = beast::http;
 namespace websocket = beast::websocket;
 namespace asio      = boost::asio;
-using tcp           = asio::ip::tcp;
+using Tcp           = asio::ip::tcp;
 
 namespace boxpp
 {
@@ -23,15 +23,10 @@ namespace boxpp
 // WsSession — handles one WebSocket connection synchronously in its own thread
 // ---------------------------------------------------------------------------
 
-struct WsSession : public std::enable_shared_from_this<WsSession>
+class WsSession : public std::enable_shared_from_this<WsSession>
 {
-  websocket::stream<tcp::socket> ws_;
-  beast::flat_buffer buffer_;
-  WsServer* server_;
-  std::string path_;
-  std::string remoteIp_;
-
-  explicit WsSession(tcp::socket socket, WsServer* server) : ws_(std::move(socket)), server_(server)
+public:
+  explicit WsSession(Tcp::socket socket, WsServer* server) : ws_(std::move(socket)), server_(server)
   {
     beast::error_code ec;
     const auto ep = ws_.next_layer().remote_endpoint(ec);
@@ -100,6 +95,18 @@ struct WsSession : public std::enable_shared_from_this<WsSession>
       spdlog::error("WsSession::send error: {}", ec.message());
     }
   }
+
+  const std::string& remoteIp() const noexcept
+  {
+    return remoteIp_;
+  }
+
+private:
+  websocket::stream<Tcp::socket> ws_;
+  beast::flat_buffer buffer_;
+  WsServer* server_;
+  std::string path_;
+  std::string remoteIp_;
 };
 
 std::string boxpp::WsServer::getRemoteIp(const WsConnectionHdl& hdl)
@@ -108,7 +115,7 @@ std::string boxpp::WsServer::getRemoteIp(const WsConnectionHdl& hdl)
   {
     return "unknown";
   }
-  return hdl->remoteIp_;
+  return hdl->remoteIp();
 }
 
 // ---------------------------------------------------------------------------
@@ -117,29 +124,29 @@ std::string boxpp::WsServer::getRemoteIp(const WsConnectionHdl& hdl)
 
 struct WsServer::Impl
 {
-  asio::io_context ioc_;
-  std::optional<tcp::acceptor> acceptor_;
+  asio::io_context ioc;
+  std::optional<Tcp::acceptor> acceptor;
 
   void doAccept(WsServer* server)
   {
-    acceptor_->async_accept(ioc_,
-                            [this, server](beast::error_code ec, tcp::socket socket)
-                            {
-                              if (!ec)
-                              {
-                                const auto session = std::make_shared<WsSession>(std::move(socket), server);
-                                std::thread(
-                                  [session]()
-                                  {
-                                    session->run();
-                                  })
-                                  .detach();
-                              }
-                              if (server->running_)
-                              {
-                                doAccept(server);
-                              }
-                            });
+    acceptor->async_accept(ioc,
+                           [this, server](beast::error_code ec, Tcp::socket socket)
+                           {
+                             if (!ec)
+                             {
+                               const auto session = std::make_shared<WsSession>(std::move(socket), server);
+                               std::thread(
+                                 [session]()
+                                 {
+                                   session->run();
+                                 })
+                                 .detach();
+                             }
+                             if (server->running_)
+                             {
+                               doAccept(server);
+                             }
+                           });
   }
 };
 
@@ -207,11 +214,11 @@ bool WsServer::start()
 {
   try
   {
-    auto& ioc = impl_->ioc_;
-    const tcp::endpoint ep(tcp::v4(), settings_->port());
-    impl_->acceptor_.emplace(ioc, ep);
-    impl_->acceptor_->set_option(tcp::acceptor::reuse_address(true));
-    impl_->acceptor_->listen(asio::socket_base::max_listen_connections);
+    auto& ioc = impl_->ioc;
+    const Tcp::endpoint ep(Tcp::v4(), settings_->port());
+    impl_->acceptor.emplace(ioc, ep);
+    impl_->acceptor->set_option(Tcp::acceptor::reuse_address(true));
+    impl_->acceptor->listen(asio::socket_base::max_listen_connections);
 
     impl_->doAccept(this);
 
@@ -219,7 +226,7 @@ bool WsServer::start()
     serverThread_ = std::thread(
       [this]()
       {
-        impl_->ioc_.run();
+        impl_->ioc.run();
       });
 
     spdlog::info("[ws] server listening on port {}", settings_->port());
@@ -241,7 +248,7 @@ void WsServer::stop()
   running_ = false;
   try
   {
-    impl_->ioc_.stop();
+    impl_->ioc.stop();
   }
   catch (const std::exception& e)
   {

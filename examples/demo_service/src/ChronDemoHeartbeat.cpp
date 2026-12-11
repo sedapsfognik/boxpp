@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 
+#include <boxpp/service/RedisClient.hpp>
 #include <spdlog/spdlog.h>
 
 // Scheduled job. Declared in the spec as `chron/demo_heartbeat` with

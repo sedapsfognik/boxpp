@@ -151,15 +151,15 @@ TEST(Validation, ManualTemplatesNeedActorAndComment)
                                                       "k");
   ASSERT_TRUE(anonymous.ok());
   EXPECT_TRUE(validateSpec(*c, *anonymous.value));
-  const auto signed_ = templates::balance::adjusted(test::staff(),
-                                                    1,
-                                                    Funds{
-                                                      .unit   = kEur,
-                                                      .amount = 10,
-                                                    },
-                                                    "k");
-  ASSERT_TRUE(signed_.ok());
-  EXPECT_FALSE(validateSpec(*c, *signed_.value));
+  const auto adjustment = templates::balance::adjusted(test::staff(),
+                                                       1,
+                                                       Funds{
+                                                         .unit   = kEur,
+                                                         .amount = 10,
+                                                       },
+                                                       "k");
+  ASSERT_TRUE(adjustment.ok());
+  EXPECT_FALSE(validateSpec(*c, *adjustment.value));
 }
 
 TEST(Validation, ChecksLinks)

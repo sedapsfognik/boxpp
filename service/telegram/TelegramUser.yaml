@@ -1,0 +1,9 @@
+name: TelegramUser
+type: object
+description: >
+  A Telegram user (Bot API `User`): the bot itself in getMe, a message's sender.
+  Only what the runtime reads; Telegram's other fields are ignored.
+properties:
+  id: i64
+  username: optional<string>
+  first_name: optional<string>

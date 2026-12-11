@@ -32,26 +32,25 @@ struct ResultField
   {
   };
 
-  CppType val_{};
-  bool null_ = false;
+  CppType stored{};
+  bool null = false;
 
   CppType value() const
   {
-    return val_;
+    return stored;
   }
 
   bool is_null() const
   {
-    return null_;
+    return null;
   }
 };
 
 /// A result row that mimics sqlpp11's result_row_t._apply() mechanism.
 template<typename... Fields>
-struct ResultRow
+class ResultRow
 {
-  std::tuple<Fields...> fields_;
-
+public:
   explicit ResultRow(Fields... fs) : fields_(std::move(fs)...)
   {
   }
@@ -66,6 +65,9 @@ struct ResultRow
       },
       fields_);
   }
+
+private:
+  std::tuple<Fields...> fields_;
 };
 
 template<typename... Fields>

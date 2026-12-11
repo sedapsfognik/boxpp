@@ -27,15 +27,15 @@ Logger::Logger(const std::string& logDirectory, const std::string& logPrefix) : 
     const std::string logPath = logDirectory + "/" + logPrefix + "_" + timestamp.str() + ".log";
 
     // Create rotating file sink: 10MB max size, 3 rotating files
-    const auto file_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(logPath, 1024 * 1024 * 10, 3);
-    file_sink->set_level(spdlog::level::info);
+    const auto fileSink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(logPath, 1024 * 1024 * 10, 3);
+    fileSink->set_level(spdlog::level::info);
 
     // Create console sink
-    const auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
-    console_sink->set_level(spdlog::level::info);
+    const auto consoleSink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+    consoleSink->set_level(spdlog::level::info);
 
     // Combine both sinks
-    const std::vector<spdlog::sink_ptr> sinks{file_sink, console_sink};
+    const std::vector<spdlog::sink_ptr> sinks{fileSink, consoleSink};
     logger_ = std::make_shared<spdlog::logger>(logPrefix, sinks.begin(), sinks.end());
     logger_->set_level(spdlog::level::info);
     logger_->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] %v");

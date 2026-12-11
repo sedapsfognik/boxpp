@@ -20,27 +20,27 @@ namespace boxpp
 class PostgresConnectionGuard
 {
 public:
-  PostgresConnectionGuard(std::shared_ptr<sqlpp::postgresql::connection> conn, std::function<void(std::shared_ptr<sqlpp::postgresql::connection>)> release_func)
+  PostgresConnectionGuard(std::shared_ptr<sqlpp::postgresql::connection> conn, std::function<void(std::shared_ptr<sqlpp::postgresql::connection>)> releaseFunc)
     : connection_(std::move(conn))
-    , release_func_(std::move(release_func))
+    , releaseFunc_(std::move(releaseFunc))
   {
   }
 
   ~PostgresConnectionGuard()
   {
-    if (connection_ && release_func_)
+    if (connection_ && releaseFunc_)
     {
-      release_func_(connection_);
+      releaseFunc_(connection_);
     }
   }
 
   PostgresConnectionGuard(const PostgresConnectionGuard&)            = delete;
   PostgresConnectionGuard& operator=(const PostgresConnectionGuard&) = delete;
 
-  PostgresConnectionGuard(PostgresConnectionGuard&& other) noexcept : connection_(std::move(other.connection_)), release_func_(std::move(other.release_func_))
+  PostgresConnectionGuard(PostgresConnectionGuard&& other) noexcept : connection_(std::move(other.connection_)), releaseFunc_(std::move(other.releaseFunc_))
   {
-    other.connection_   = nullptr;
-    other.release_func_ = nullptr;
+    other.connection_  = nullptr;
+    other.releaseFunc_ = nullptr;
   }
 
   sqlpp::postgresql::connection& operator*()
@@ -55,7 +55,7 @@ public:
 
 private:
   std::shared_ptr<sqlpp::postgresql::connection> connection_;
-  std::function<void(std::shared_ptr<sqlpp::postgresql::connection>)> release_func_;
+  std::function<void(std::shared_ptr<sqlpp::postgresql::connection>)> releaseFunc_;
 };
 
 /**

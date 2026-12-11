@@ -48,19 +48,21 @@
 
 #include <boxpp/adapters/string/space_separated_string_reader.hpp>
 #include <boxpp/service/HandlerGuard.hpp>
-#include <boxpp/service/HttpRoutes.hpp> // BOXPP_CONCAT, boxpp::ScopedHandlerLog
+#include <boxpp/service/RouteCommon.hpp>
 #include <boxpp/service/TgBotClient.hpp>
 #include <boxpp/service/TgText.hpp>
 
 #include <string_view>
 
 // ---------------------------------------------------------------------------
-// boxpp_tg_parse_message_sss — parse a command's arguments (or plain text) into
+// boxpp::tgParseMessage — parse a command's arguments (or plain text) into
 // a model: space-separated values mapped onto the model's fields in order (the
 // last one takes the rest of the line when restOfLine), then validated.
 // ---------------------------------------------------------------------------
+namespace boxpp
+{
 template<typename Model, typename Validator>
-inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_tg_parse_message_sss(const std::string& text, bool restOfLine)
+inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> tgParseMessage(const std::string& text, bool restOfLine)
 {
   Validator validator;
   boxpp::SpaceSeparatedStringReader reader(text, validator.fieldNames(), restOfLine);
@@ -71,6 +73,7 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_tg_pa
   }
   return {model, std::nullopt};
 }
+} // namespace boxpp
 
 // ---------------------------------------------------------------------------
 // Per-service route registry: one entry per tgbot/<bot>/<Model> (a command) or
@@ -105,17 +108,20 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_tg_pa
   }
 
 // Logging flags of one bot (its TgBotSettings).
+namespace boxpp
+{
 template<typename SettingsPtr>
-inline bool boxpp_tg_log_commands_enabled(const SettingsPtr& c)
+inline bool tgLogCommandsEnabled(const SettingsPtr& c)
 {
   return c && c->log_commands().value_or(false);
 }
 
 template<typename SettingsPtr>
-inline bool boxpp_tg_log_messages_enabled(const SettingsPtr& c)
+inline bool tgLogMessagesEnabled(const SettingsPtr& c)
 {
   return c && c->log_messages().value_or(false);
 }
+} // namespace boxpp
 
 // What the generated endpoint header says about the current endpoint.
 #define BOXPP_TG_CURRENT(suffix) BOXPP_CONCAT(BOXPP_TG_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_TG_ENDPOINT, suffix))
@@ -140,9 +146,9 @@ inline bool boxpp_tg_log_messages_enabled(const SettingsPtr& c)
                        boxppTgIsCommand_ = !boxppTgRoute_.command.empty(),                                 \
                        boxppTgSettings_ = getTgBotSettings(boxppTgRoute_.bot)](const boxpp::TgMessage& msg) \
     {                                                                                                      \
-      if (boxppTgIsCommand_ ? boxpp_tg_log_commands_enabled(boxppTgSettings_)                              \
-                            : boxpp_tg_log_messages_enabled(boxppTgSettings_))                             \
-        spdlog::info("[tgbot] {} from={} text={}", boxppTgLabel_, msg.fromUser, boxpp_body_preview(msg.text)); \
+      if (boxppTgIsCommand_ ? boxpp::tgLogCommandsEnabled(boxppTgSettings_)                              \
+                            : boxpp::tgLogMessagesEnabled(boxppTgSettings_))                             \
+        spdlog::info("[tgbot] {} from={} text={}", boxppTgLabel_, msg.fromUser, boxpp::bodyPreview(msg.text)); \
       boxppTgHandler_(boxppTgSelf_, msg);                                                                  \
     };                                                                                                     \
     if (boxppTgRoute_.command.empty())                                                                     \
@@ -177,7 +183,7 @@ inline bool boxpp_tg_log_messages_enabled(const SettingsPtr& c)
           [](boxpp_tg_route_ctx::CurrentService* self, const boxpp::TgMessage& boxppTgMsg_)                        \
           {                                                                                                        \
             constexpr bool boxppIsCommand_ = std::string_view(BOXPP_TG_CURRENT_COMMAND).size() > 0;               \
-            const auto [boxppModel_, boxppErr_] = boxpp_tg_parse_message_sss<ModelType, ModelType##Validator>(     \
+            const auto [boxppModel_, boxppErr_] = boxpp::tgParseMessage<ModelType, ModelType##Validator>(     \
               boxppIsCommand_ ? boxppTgMsg_.args : boxppTgMsg_.text, BOXPP_TG_CURRENT_REST_OF_LINE);              \
             if (boxppErr_ || !boxppModel_)                                                                         \
             {                                                                                                      \

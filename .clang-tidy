@@ -1,0 +1,43 @@
+# Naming: what tools/boxpp-tidy checks (and the Docker builds' tidy stage), as errors.
+# camelCase for functions, variables and parameters, PascalCase for types, a trailing
+# underscore on data members (static ones too), UPPER_CASE macros. Generated code is
+# not checked: its names follow the spec's fields.
+Checks: '-*,readability-identifier-naming'
+WarningsAsErrors: 'readability-identifier-naming'
+# Hand-written headers only (core, service, the examples); never generated/ or a library's.
+HeaderFilterRegex: '.*/(core/include/boxpp|core/tests/(adapters|enum|model|service|types|utils|validators)|service/include/boxpp|examples/[a-z_]+/(src|ledger/include|ledger/src|ledger/tests|tests))/.*'
+CheckOptions:
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.UnionCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.EnumConstantCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  # A trait's member types keep the standard library's names (::type, ::value_type), and
+  # `using json = nlohmann::json` keeps the library's.
+  readability-identifier-naming.TypeAliasIgnoredRegexp: '^(type|value_type|element_type|json)$'
+  readability-identifier-naming.TypedefCase: CamelCase
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+  readability-identifier-naming.ConceptCase: CamelCase
+  readability-identifier-naming.FunctionCase: camelBack
+  readability-identifier-naming.MethodCase: camelBack
+  readability-identifier-naming.ParameterCase: camelBack
+  readability-identifier-naming.VariableCase: camelBack
+  readability-identifier-naming.PublicMemberCase: camelBack
+  readability-identifier-naming.PrivateMemberCase: camelBack
+  readability-identifier-naming.PrivateMemberSuffix: '_'
+  readability-identifier-naming.ProtectedMemberCase: camelBack
+  readability-identifier-naming.ProtectedMemberSuffix: '_'
+  readability-identifier-naming.ClassMemberCase: camelBack
+  readability-identifier-naming.ClassMemberSuffix: '_'
+  readability-identifier-naming.ConstexprVariableCase: camelBack
+  # sqlpp11's names, which its result rows, fields and aliases must have (the adapters call
+  # them, the tests' mocks mirror them).
+  readability-identifier-naming.MethodIgnoredRegexp: '^(_apply|is_null)$'
+  readability-identifier-naming.StructIgnoredRegexp: '^_alias_t$'
+  readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^_literal$'
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  # Macros that paste a parameter kind or an auth type (BOXPP_PASS_body, BOXPP_AUTH_api_key),
+  # and the internal ones ending in an underscore (BOXPP_HTTP_REGISTER_).
+  readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^BOXPP_[A-Z0-9_]+_([a-z][A-Za-z_]*)?$'

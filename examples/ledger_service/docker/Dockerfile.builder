@@ -11,7 +11,7 @@
 # only exists when they all pass.
 # =============================================================================
 
-FROM ubuntu:24.04 AS builder
+FROM ubuntu:24.04 AS deps
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -44,9 +44,45 @@ RUN for attempt in 1 2 3; do \
 # pyparsing: sqlpp11's ddl2cpp, which generates the ledger's table classes from db/ledger/schema.sql.
 RUN pip3 install pyparsing==3.1.2 pyyaml --break-system-packages
 
+# Ninja and ccache for the build below: their own layer, after the dependencies,
+# so the Conan layer's cache stays valid.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ninja-build \
+    ccache \
+    && rm -rf /var/lib/apt/lists/*
+
+# ccache keeps the compiled files in a BuildKit cache mount (below), which outlives
+# the image: the COPY of the sources invalidates the build layer on any change, and a
+# rebuild then compiles only the files that changed. The sloppiness lets it cache
+# the files built with CMake's precompiled headers.
+ENV CCACHE_DIR=/root/.cache/ccache \
+    CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime \
+    CCACHE_MAXSIZE=5G
+
+# -----------------------------------------------------------------------------
+# Test servers for the tester stage: their own stage on the dependencies, so a
+# change to the sources does not install them again.
+# -----------------------------------------------------------------------------
+FROM deps AS test-servers
+
+# Redis, MySQL and PostgreSQL for the tester stage.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    redis-server \
+    mysql-server \
+    postgresql \
+    && rm -rf /var/lib/apt/lists/*
+
+# -----------------------------------------------------------------------------
+# Builder: the sources, configured and built
+# -----------------------------------------------------------------------------
+FROM deps AS builder
+
 COPY . boxpp/
 
-RUN cmake \
+RUN --mount=type=cache,id=boxpp-ccache,target=/root/.cache/ccache \
+    cmake \
+        -G Ninja \
+        -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
         -S /app/boxpp/examples/ledger_service \
         -B /app/build \
         -DCMAKE_TOOLCHAIN_FILE=/app/build/conan_toolchain.cmake \
@@ -56,18 +92,40 @@ RUN cmake \
         -DCMAKE_COLOR_DIAGNOSTICS=ON \
         -DCMAKE_CXX_FLAGS="-fdiagnostics-color=always" \
         -DBOXPP_BUILD_TESTS=ON && \
-    CLICOLOR_FORCE=1 cmake --build /app/build --target ledger_service ledger_tests ledger_seed_sql boxpp_core_tests -j$(nproc)
+    CLICOLOR_FORCE=1 cmake --build /app/build --target ledger_service ledger_tests ledger_seed_sql boxpp_core_tests -j$(nproc) && \
+    ccache --show-stats
+
+# -----------------------------------------------------------------------------
+# Tidy (run it explicitly: docker build --target tidy ...): boxpp's naming rules
+# (.clang-tidy) over the hand-written C++, as errors. The code generators run, nothing
+# is compiled; the runtime image doesn't wait for it.
+# -----------------------------------------------------------------------------
+FROM deps AS tidy
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    clang-tidy-18 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY . boxpp/
+
+RUN cmake \
+        -G Ninja \
+        -S /app/boxpp/examples/ledger_service \
+        -B /app/tidy \
+        -DCMAKE_TOOLCHAIN_FILE=/app/build/conan_toolchain.cmake \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        -DBOXPP_PRECOMPILE_HEADERS=OFF \
+        -DBOXPP_BUILD_TESTS=ON && \
+    CLANG_TIDY=clang-tidy-18 python3 /app/boxpp/tools/boxpp-tidy /app/tidy
 
 # -----------------------------------------------------------------------------
 # Tests (fail the build if any test fails)
 # -----------------------------------------------------------------------------
-FROM builder AS tester
+FROM test-servers AS tester
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    redis-server \
-    mysql-server \
-    postgresql \
-    && rm -rf /var/lib/apt/lists/*
+# The sources and the build (/app/boxpp, /app/build) from the builder.
+COPY --from=builder /app /app
 
 # boxpp's generator tests (Python).
 RUN BOXPP_DDL2CPP="$(ls /root/.conan2/p/sqlpp*/p/bin/ddl2cpp | head -1)" \

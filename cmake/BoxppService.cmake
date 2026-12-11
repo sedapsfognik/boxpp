@@ -13,13 +13,10 @@
 # BOXPP_PRECOMPILE_HEADERS=OFF turns it off (the code is the same either way).
 # =============================================================================
 
-option(BOXPP_PRECOMPILE_HEADERS "Precompile the runtime headers of service endpoint targets" ON)
-
+# BOXPP_PRECOMPILE_HEADERS and boxpp_precompile_headers() are in cmake/BoxppPrecompiledHeaders.cmake.
 function(boxpp_precompile_service_headers target)
     if(NOT TARGET ${target})
         message(FATAL_ERROR "boxpp_precompile_service_headers: '${target}' is not a target")
     endif()
-    if(BOXPP_PRECOMPILE_HEADERS)
-        target_precompile_headers(${target} PRIVATE <boxpp/service/Precompiled.hpp>)
-    endif()
+    boxpp_precompile_headers(${target} <boxpp/service/Precompiled.hpp>)
 endfunction()

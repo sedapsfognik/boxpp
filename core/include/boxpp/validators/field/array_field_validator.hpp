@@ -39,30 +39,30 @@ static constexpr const char* kArrayElementFieldName = "value";
 //    and are applied directly to each element reader.
 
 template<typename, typename = void>
-struct has_trait_style_validate : std::false_type
+struct HasTraitStyleValidate : std::false_type
 {
 };
 
 template<typename T>
-struct has_trait_style_validate<
+struct HasTraitStyleValidate<
   T,
   std::void_t<decltype(T::validate(std::declval<const IDataReader&>(), std::declval<const std::string&>(), std::declval<std::uint64_t>()))>> : std::true_type
 {
 };
 
 template<typename, typename = void>
-struct has_object_style_validate : std::false_type
+struct HasObjectStyleValidate : std::false_type
 {
 };
 
 // Instance method: validator.validate(reader)
 template<typename T>
-struct has_object_style_validate<T, std::void_t<decltype(std::declval<const T&>().validate(std::declval<const IDataReader&>()))>> : std::true_type
+struct HasObjectStyleValidate<T, std::void_t<decltype(std::declval<const T&>().validate(std::declval<const IDataReader&>()))>> : std::true_type
 {
 };
 
 template<typename T>
-struct has_string_ctor : std::bool_constant<std::is_constructible_v<T, std::string>>
+struct HasStringCtor : std::bool_constant<std::is_constructible_v<T, std::string>>
 {
 };
 
@@ -71,13 +71,13 @@ struct ElementValidatorInvoker
 {
   static bool validate(const IDataReader& adapter, const std::string& fieldName, std::uint64_t index) noexcept
   {
-    if constexpr (has_trait_style_validate<T>::value)
+    if constexpr (HasTraitStyleValidate<T>::value)
     {
       // Trait-style element validator (e.g., AnyElementValidator or
       // ElementValidator<ScalarValidator>).
       return T::validate(adapter, fieldName, index);
     }
-    else if constexpr (has_object_style_validate<T>::value && has_string_ctor<T>::value)
+    else if constexpr (HasObjectStyleValidate<T>::value && HasStringCtor<T>::value)
     {
       // Scalar field validator used directly as element validator. We
       // validate each element via a synthetic field named
@@ -98,7 +98,7 @@ struct ElementValidatorInvoker
         return false;
       }
     }
-    else if constexpr (has_object_style_validate<T>::value)
+    else if constexpr (HasObjectStyleValidate<T>::value)
     {
       // Object validator (e.g., generated AddressValidator) applied to
       // each element reader directly.

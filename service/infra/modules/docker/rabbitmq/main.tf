@@ -68,11 +68,15 @@ resource "docker_container" "this" {
     container_path = "/var/lib/rabbitmq"
   }
   healthcheck {
-    # the AMQP listener accepts connections (ping passes earlier)
-    test     = ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
-    interval = "3s"
-    timeout  = "10s"
-    retries  = 60
+    # the AMQP listener accepts connections (ping passes earlier). Each check starts an
+    # Erlang VM (~0.7 CPU-seconds), so it runs every 3 s only while the broker starts (the
+    # apply waits on it) and every 30 s after: every 3 s kept a core ~25% busy.
+    test           = ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+    interval       = "30s"
+    start_period   = "120s"
+    start_interval = "3s"
+    timeout        = "10s"
+    retries        = 3
   }
   wait         = true
   wait_timeout = 240

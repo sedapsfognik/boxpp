@@ -5,7 +5,7 @@
 # in ../tools (tools/boxpp).
 # =============================================================================
 
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.16)
 project(boxpp_core VERSION 0.1.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
@@ -19,6 +19,9 @@ endif()
 file(GLOB_RECURSE BOXPP_CODEGEN_PACKAGE CONFIGURE_DEPENDS "${BOXPP_TOOLS_DIR}/boxpp_codegen/*.py")
 set(BOXPP_CLI python3 "${BOXPP_TOOLS_DIR}/boxpp")
 set(BOXPP_CODEGEN_DEPENDS "${BOXPP_TOOLS_DIR}/boxpp" ${BOXPP_CODEGEN_PACKAGE})
+if(NOT COMMAND boxpp_precompile_headers)
+    include("${BOXPP_ROOT_DIR}/cmake/BoxppPrecompiledHeaders.cmake")
+endif()
 
 # =============================================================================
 # Options
@@ -115,6 +118,8 @@ set(BOXPP_SOURCES
     src/validators/object_validator_base.cpp
     src/adapters/protobuf_reader.cpp
     src/adapters/protobuf_writer.cpp
+    src/adapters/adapter_registry.cpp
+    src/model/nested_json.cpp
 )
 
 # =============================================================================
@@ -150,6 +155,7 @@ add_dependencies(boxpp_core boxpp_core_types_codegen)
 target_include_directories(boxpp_core PUBLIC $<BUILD_INTERFACE:${BOXPP_CORE_TYPES_ROOT}>)
 
 target_compile_features(boxpp_core PUBLIC cxx_std_17)
+boxpp_precompile_headers(boxpp_core ${BOXPP_PCH_STD})
 
 target_include_directories(boxpp_core
     PUBLIC
@@ -321,6 +327,12 @@ if(BOXPP_BUILD_TESTS)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/postgres/.*_integration\\.cpp$")
     endif()
 
+    # The Telegram Bot API models are the service runtime's (service/telegram):
+    # their test is built with it.
+    if(NOT BOXPP_BUILD_SERVICE)
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/test_telegram_models\\.cpp$")
+    endif()
+
     # Exclude JSON adapter-specific tests based on configuration
     if(BOXPP_USE_RAPIDJSON_ADAPTER)
         # Using RapidJSON - exclude nlohmann adapter tests and nlohmann model tests
@@ -394,7 +406,25 @@ if(BOXPP_BUILD_TESTS)
         GTest::gmock
         nlohmann_json::nlohmann_json
     )
+    # The generated fixtures' validators are compiled 8 to a translation unit (see
+    # service_protocol_validators in cmake/BoxppCodegen.cmake); the tests and
+    # protoc's output one by one.
+    set_target_properties(boxpp_core_tests PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
+    set_source_files_properties(
+        ${BOXPP_TEST_SOURCES}
+        ${BOXPP_TESTS_GENERATED_PROTO_SOURCES}
+        ${BOXPP_TESTS_EXTRA_SOURCES}
+        PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+    boxpp_precompile_headers(boxpp_core_tests
+        ${BOXPP_PCH_MODELS}
+        <gmock/gmock.h>
+        <gtest/gtest.h>
+        <nlohmann/json.hpp>
+    )
 
+    if(BOXPP_BUILD_SERVICE)
+        target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_telegram)
+    endif()
     if(BOXPP_TESTS_MYSQL_INTEGRATION)
         target_link_libraries(boxpp_core_tests PRIVATE sqlpp11::sqlpp11 libmysqlclient::libmysqlclient)
     endif()

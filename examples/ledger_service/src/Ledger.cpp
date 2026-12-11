@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include <boxpp/service/PostgresClient.hpp>
 #include <spdlog/spdlog.h>
 
 namespace ledger_service
@@ -26,7 +27,7 @@ struct Runtime
   std::unique_ptr<ledger::Ledger> ledger;
 };
 
-std::unique_ptr<Runtime> runtime_;
+std::unique_ptr<Runtime> runtime;
 
 // Before start(): a ledger with nothing to run on refuses everything, as values.
 ledger::Ledger& inert()
@@ -44,11 +45,11 @@ std::string why(const ledger::StorageFailure& f)
 ledger::ReadResult<std::optional<ledger::AccountKey>> keyOf(ledger::AccountId id)
 {
   using R = ledger::ReadResult<std::optional<ledger::AccountKey>>;
-  if (!runtime_)
+  if (!runtime)
   {
     return R::fail(ledger::StorageFault::Failed, "the ledger is not started");
   }
-  const auto stored = runtime_->storage->account(id);
+  const auto stored = runtime->storage->account(id);
   if (!stored.ok())
   {
     return R::fail(*stored.failure);
@@ -119,7 +120,7 @@ bool start(LedgerService& service)
     return false;
   }
 
-  runtime_ = std::make_unique<Runtime>(Runtime{
+  runtime = std::make_unique<Runtime>(Runtime{
     .catalog = catalog,
     .storage = storage,
     .ledger  = std::make_unique<ledger::Ledger>(catalog, storage, ledger::LedgerOptions{.maxRetries = 10}),
@@ -130,12 +131,12 @@ bool start(LedgerService& service)
 
 void stop()
 {
-  runtime_.reset();
+  runtime.reset();
 }
 
 ledger::Ledger& engine()
 {
-  return runtime_ ? *runtime_->ledger : inert();
+  return runtime ? *runtime->ledger : inert();
 }
 
 std::string providerRef(ledger_api::PaymentProvider provider)
@@ -362,11 +363,11 @@ Read<JournalEntry> journalEntry(ledger::JournalEntryId id)
 
 boxpp::ChronResult reconcile()
 {
-  if (!runtime_)
+  if (!runtime)
   {
     return boxpp::ChronResult::error("the ledger is not started");
   }
-  ledger::Reconciler reconciler(*runtime_->catalog, *runtime_->storage);
+  ledger::Reconciler reconciler(*runtime->catalog, *runtime->storage);
   const auto report = reconciler.run();
   if (report.clean())
   {

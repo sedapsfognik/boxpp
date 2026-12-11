@@ -488,6 +488,20 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
     return operations
 
 
+def uses_protobuf(spec: Dict) -> bool:
+    """Whether an HTTP endpoint of the service has a `protobuf::` body or response.
+
+    A protocol compiles its models' protobuf messages only when one of its services
+    does (`boxpp uses-protobuf`, read by `boxpp_generate_protocol(PROTOBUF AUTO)`)."""
+    return any(uses_protobuf_operation(op) for op in http_operations(spec))
+
+
+def uses_protobuf_operation(op: Dict) -> bool:
+    """Whether one HTTP operation's body or one of its responses is `protobuf::`."""
+    return (op.get("consumes") == "application/x-protobuf"
+            or any(r.get("mime") == "application/x-protobuf" for r in op.get("responses") or []))
+
+
 def headers_model_name(op_id: str) -> str:
     """The HTTP header model of an endpoint: handleHttpDemoEcho -> HttpDemoEchoHeaders."""
     return (op_id[len("handle"):] if op_id.startswith("handle") else op_id) + "Headers"

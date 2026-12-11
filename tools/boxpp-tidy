@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Checks boxpp's naming rules (.clang-tidy at the repository root) over the
+hand-written C++ of a configured build, and fails on any finding.
+
+    tools/boxpp-tidy <build dir>...
+
+Each build dir is configured with Ninja, -DCMAKE_EXPORT_COMPILE_COMMANDS=ON and
+-DBOXPP_PRECOMPILE_HEADERS=OFF (clang-tidy can't read GCC's precompiled headers).
+The code generators are run first (the *_codegen, *_proto_gen and *_sql_tables
+targets: no compile), then clang-tidy on every translation unit that isn't
+generated (generated/, *.pb.cc, unity files). Generated code follows the spec's
+field names and is not checked. CLANG_TIDY picks the binary (default clang-tidy).
+"""
+
+import concurrent.futures
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+CLANG_TIDY = os.environ.get("CLANG_TIDY", "clang-tidy")
+CODEGEN = re.compile(r"^[A-Za-z0-9_]+(_codegen|_proto_gen|_sql_tables)$")
+
+
+def generate(build: Path) -> None:
+    targets = subprocess.run(["ninja", "-C", str(build), "-t", "targets", "all"], check=True, capture_output=True, text=True).stdout
+    names = sorted({line.split(":")[0] for line in targets.splitlines() if CODEGEN.match(line.split(":")[0])})
+    if names:
+        subprocess.run(["ninja", "-C", str(build), *names], check=True, stdout=subprocess.DEVNULL)
+
+
+def sources(build: Path) -> list:
+    entries = json.loads((build / "compile_commands.json").read_text())
+    return [e["file"] for e in entries
+            if "/generated/" not in e["file"] and "/Unity/" not in e["file"] and not e["file"].endswith(".pb.cc")]
+
+
+def tidy(build: Path, source: str):
+    # -w: the compiler's own warnings are GCC's job (the build runs -Wall -Wextra -Werror); Clang
+    # differs from it (false positives on generic lambdas, for one).
+    result = subprocess.run([CLANG_TIDY, "-p", str(build), "--quiet", "--extra-arg=-w", source], capture_output=True, text=True)
+    findings = [line for line in result.stdout.splitlines() if "[readability-identifier-naming" in line or ": error: " in line]
+    return result.returncode, findings
+
+
+def main(argv) -> int:
+    if not argv:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    jobs, seen = [], set()
+    for arg in argv:
+        build = Path(arg).resolve()
+        generate(build)
+        for source in sources(build):
+            if source not in seen:
+                seen.add(source)
+                jobs.append((build, source))
+    failed, findings = 0, set()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+        for code, lines in pool.map(lambda job: tidy(*job), jobs):
+            failed += code != 0
+            findings.update(lines)
+    for line in sorted(findings):
+        print(line)
+    print(f"boxpp-tidy: {len(jobs)} files, {len(findings)} findings", file=sys.stderr)
+    return 1 if failed or findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

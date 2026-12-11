@@ -12,14 +12,14 @@ using namespace boxpp;
 class IntegerEnumFieldValidatorTest : public ::testing::Test
 {
 protected:
-  IntegerEnumFieldValidator<UserStatus> validator{"user_status"};
+  IntegerEnumFieldValidator<UserStatus> validator_{"user_status"};
 };
 
 TEST_F(IntegerEnumFieldValidatorTest, ValidEnumValue)
 {
   const nlohmann::json jsonData = {{"user_status", 1}};
   const NlohmannJsonReader reader(jsonData);
-  const auto result = validator.validate(reader);
+  const auto result = validator_.validate(reader);
   EXPECT_FALSE(result.has_value()); // No error means valid
 }
 
@@ -27,15 +27,25 @@ TEST_F(IntegerEnumFieldValidatorTest, InvalidEnumValue)
 {
   const nlohmann::json jsonData = {{"user_status", 99}};
   const NlohmannJsonReader reader(jsonData);
-  const auto result = validator.validate(reader);
+  const auto result = validator_.validate(reader);
   EXPECT_TRUE(result.has_value()); // Has error means invalid
+}
+
+TEST_F(IntegerEnumFieldValidatorTest, InvalidValueIsNamedAsANumber)
+{
+  // UserStatus is a std::uint8_t enum: its value must not be written as a character.
+  const nlohmann::json jsonData = {{"user_status", 0}};
+  const NlohmannJsonReader reader(jsonData);
+  EXPECT_EQ(validator_.validate(reader).value_or(""), "Field 'user_status' has invalid enum value: 0");
+  EXPECT_EQ(validator_.validateValue(static_cast<UserStatus>(0)).value_or(""), "Field 'user_status' has invalid enum value: 0");
+  EXPECT_EQ(validator_.validateValue(static_cast<UserStatus>(65)).value_or(""), "Field 'user_status' has invalid enum value: 65");
 }
 
 TEST_F(IntegerEnumFieldValidatorTest, NonIntegerField)
 {
   const nlohmann::json jsonData = {{"user_status", "invalid"}};
   const NlohmannJsonReader reader(jsonData);
-  const auto result = validator.validate(reader);
+  const auto result = validator_.validate(reader);
   EXPECT_TRUE(result.has_value()); // Has error means invalid
 }
 
@@ -46,7 +56,7 @@ TEST_F(IntegerEnumFieldValidatorTest, AllValidEnumValues)
   {
     const nlohmann::json jsonData = {{"user_status", i}};
     const NlohmannJsonReader reader(jsonData);
-    const auto result = validator.validate(reader);
+    const auto result = validator_.validate(reader);
     EXPECT_FALSE(result.has_value()) << "Failed for value: " << i;
   }
 }

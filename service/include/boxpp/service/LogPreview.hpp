@@ -1,6 +1,6 @@
 #pragma once
 
-// boxpp_body_preview — a message body as it goes into a log line.
+// boxpp::bodyPreview — a message body as it goes into a log line.
 //
 // Text stays readable in any language: printable ASCII, tabs, newlines and
 // well-formed UTF-8 (Cyrillic, CJK, emoji, …) are kept as they are. Everything
@@ -60,7 +60,9 @@ inline std::uint64_t utf8SequenceLength(const std::string& s, std::uint64_t i, s
 
 } // namespace boxpp::detail
 
-inline std::string boxpp_body_preview(const std::string& body, std::uint64_t maxLen = 8192)
+namespace boxpp
+{
+inline std::string bodyPreview(const std::string& body, std::uint64_t maxLen = 8192)
 {
   static const char hex[] = "0123456789abcdef";
   std::string out;
@@ -95,3 +97,4 @@ inline std::string boxpp_body_preview(const std::string& body, std::uint64_t max
   }
   return out;
 }
+} // namespace boxpp

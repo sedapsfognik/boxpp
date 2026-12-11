@@ -14,7 +14,7 @@
 #   docker run -p 9080:9080 -p 9081:9081 -v ./examples/demo_service/config:/app/config demo-service
 # =============================================================================
 
-FROM ubuntu:24.04 AS builder
+FROM ubuntu:24.04 AS deps
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -59,15 +59,50 @@ RUN for attempt in 1 2 3; do \
 # db/<resource>/schema.sql. Its own layer, after the dependencies, so their cache stays valid.
 RUN pip3 install pyparsing==3.1.2 --break-system-packages
 
+# Ninja and ccache for the build below: their own layer, after the dependencies,
+# so the Conan layer's cache stays valid.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ninja-build \
+    ccache \
+    && rm -rf /var/lib/apt/lists/*
+
+# ccache keeps the compiled files in a BuildKit cache mount (below), which outlives
+# the image: the COPY of the sources invalidates the build layer on any change, and a
+# rebuild then compiles only the files that changed. The sloppiness lets it cache
+# the files built with CMake's precompiled headers.
+ENV CCACHE_DIR=/root/.cache/ccache \
+    CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime \
+    CCACHE_MAXSIZE=5G
+
 # -----------------------------------------------------------------------------
-# Copy source: the whole boxpp repository (the demo is built from its root)
+# Test servers for the tester stage: their own stage on the dependencies, so a
+# change to the sources does not install them again.
 # -----------------------------------------------------------------------------
+FROM deps AS test-servers
+
+# Redis, MySQL and PostgreSQL servers for the adapter tests. The SQL adapter
+# integration tests (core/tests/adapters/{mysql,postgres}/sqlpp/*_integration.cpp)
+# run against them through the BOXPP_TEST_MYSQL_* / BOXPP_TEST_POSTGRES_* variables.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    redis-server \
+    mysql-server \
+    postgresql \
+    && rm -rf /var/lib/apt/lists/*
+
+# -----------------------------------------------------------------------------
+# Builder: the whole boxpp repository (the demo is built from its root)
+# -----------------------------------------------------------------------------
+FROM deps AS builder
+
 COPY . boxpp/
 
 # -----------------------------------------------------------------------------
 # Configure and build
 # -----------------------------------------------------------------------------
-RUN cmake \
+RUN --mount=type=cache,id=boxpp-ccache,target=/root/.cache/ccache \
+    cmake \
+        -G Ninja \
+        -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
         -S /app/boxpp \
         -B /app/build \
         -DCMAKE_TOOLCHAIN_FILE=/app/build/conan_toolchain.cmake \
@@ -78,21 +113,41 @@ RUN cmake \
         -DCMAKE_CXX_FLAGS="-fdiagnostics-color=always" \
         -DBOXPP_BUILD_TESTS=ON \
         -DBOXPP_BUILD_EXAMPLES=ON && \
-    CLICOLOR_FORCE=1 cmake --build /app/build --target demo_service boxpp_core_tests demo_service_client_test -j$(nproc)
+    CLICOLOR_FORCE=1 cmake --build /app/build --target demo_service boxpp_core_tests demo_service_client_test -j$(nproc) && \
+    ccache --show-stats
+
+# -----------------------------------------------------------------------------
+# Tidy (run it explicitly: docker build --target tidy ...): boxpp's naming rules
+# (.clang-tidy) over the hand-written C++, as errors. The code generators run, nothing
+# is compiled; the runtime image doesn't wait for it.
+# -----------------------------------------------------------------------------
+FROM deps AS tidy
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    clang-tidy-18 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY . boxpp/
+
+RUN cmake \
+        -G Ninja \
+        -S /app/boxpp \
+        -B /app/tidy \
+        -DCMAKE_TOOLCHAIN_FILE=/app/build/conan_toolchain.cmake \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        -DBOXPP_PRECOMPILE_HEADERS=OFF \
+        -DBOXPP_BUILD_TESTS=ON \
+        -DBOXPP_BUILD_EXAMPLES=ON && \
+    CLANG_TIDY=clang-tidy-18 python3 /app/boxpp/tools/boxpp-tidy /app/tidy
 
 # -----------------------------------------------------------------------------
 # Stage 1.5: Run all tests (fails the build if any test fails)
 # -----------------------------------------------------------------------------
-FROM builder AS tester
+FROM test-servers AS tester
 
-# Redis, MySQL and PostgreSQL servers for the adapter tests. The SQL adapter
-# integration tests (core/tests/adapters/{mysql,postgres}/sqlpp/*_integration.cpp)
-# run against them through the BOXPP_TEST_MYSQL_* / BOXPP_TEST_POSTGRES_* variables.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    redis-server \
-    mysql-server \
-    postgresql \
-    && rm -rf /var/lib/apt/lists/*
+# The sources and the build (/app/boxpp, /app/build) from the builder.
+COPY --from=builder /app /app
 
 # Generator tests (Python): the type registry, models, resources, external
 # types, and the sqlpp11 tables generated with the sqlpp11 package's ddl2cpp.

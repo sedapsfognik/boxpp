@@ -1,5 +1,6 @@
 #include <boxpp/adapters/adapter_registry.hpp>
 #include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
+#include <nlohmann/json.hpp>
 
 namespace boxpp
 {
@@ -112,15 +113,13 @@ std::optional<std::string> NlohmannJsonWriter::setF64Field(const std::string_vie
 
 std::optional<std::string> NlohmannJsonWriter::setRawJsonField(const std::string_view fieldName, const std::string& jsonStr)
 {
-  try
+  auto parsed = nlohmann::json::parse(jsonStr, nullptr, /*allow_exceptions=*/false);
+  if (parsed.is_discarded())
   {
-    json_[fieldName] = nlohmann::json::parse(jsonStr);
-    return std::nullopt;
+    return std::string{"setRawJsonField: '"} + std::string{fieldName} + "' is not JSON";
   }
-  catch (const nlohmann::json::parse_error& e)
-  {
-    return std::string{"setRawJsonField parse error for '"} + std::string{fieldName} + "': " + e.what();
-  }
+  json_[fieldName] = std::move(parsed);
+  return std::nullopt;
 }
 
 } // namespace boxpp

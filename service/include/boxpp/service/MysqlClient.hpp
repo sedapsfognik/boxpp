@@ -18,27 +18,27 @@ namespace boxpp
 class MysqlConnectionGuard
 {
 public:
-  MysqlConnectionGuard(std::shared_ptr<sqlpp::mysql::connection> conn, std::function<void(std::shared_ptr<sqlpp::mysql::connection>)> release_func)
+  MysqlConnectionGuard(std::shared_ptr<sqlpp::mysql::connection> conn, std::function<void(std::shared_ptr<sqlpp::mysql::connection>)> releaseFunc)
     : connection_(conn)
-    , release_func_(release_func)
+    , releaseFunc_(releaseFunc)
   {
   }
 
   ~MysqlConnectionGuard()
   {
-    if (connection_ && release_func_)
+    if (connection_ && releaseFunc_)
     {
-      release_func_(connection_);
+      releaseFunc_(connection_);
     }
   }
 
   MysqlConnectionGuard(const MysqlConnectionGuard&)            = delete;
   MysqlConnectionGuard& operator=(const MysqlConnectionGuard&) = delete;
 
-  MysqlConnectionGuard(MysqlConnectionGuard&& other) noexcept : connection_(std::move(other.connection_)), release_func_(std::move(other.release_func_))
+  MysqlConnectionGuard(MysqlConnectionGuard&& other) noexcept : connection_(std::move(other.connection_)), releaseFunc_(std::move(other.releaseFunc_))
   {
-    other.connection_   = nullptr;
-    other.release_func_ = nullptr;
+    other.connection_  = nullptr;
+    other.releaseFunc_ = nullptr;
   }
 
   sqlpp::mysql::connection& operator*()
@@ -53,7 +53,7 @@ public:
 
 private:
   std::shared_ptr<sqlpp::mysql::connection> connection_;
-  std::function<void(std::shared_ptr<sqlpp::mysql::connection>)> release_func_;
+  std::function<void(std::shared_ptr<sqlpp::mysql::connection>)> releaseFunc_;
 };
 
 /**

@@ -79,6 +79,11 @@ def _js_client(a):
     js_client.run(a.spec, a.out, a.models, a.enums)
 
 
+def _uses_protobuf(a):
+    from boxpp_codegen.spec.service import load_service_spec, uses_protobuf
+    print("ON" if any(uses_protobuf(load_service_spec(spec)) for spec in a.specs) else "OFF")
+
+
 def _sql_databases(a):
     from boxpp_codegen.spec.resources import sql_databases
     for kind, name in sql_databases(a.spec):
@@ -166,6 +171,10 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("spec", type=Path)
     c.add_argument("--models", type=Path, help="the spec/models folder")
     c.add_argument("--enums", type=Path, help="the spec/enums folder")
+
+    c = command("uses-protobuf", _uses_protobuf,
+                "print ON when an HTTP endpoint of the services has a protobuf:: body or response, else OFF")
+    c.add_argument("specs", nargs="+", type=Path, metavar="spec")
 
     c = command("sql-databases", _sql_databases, "print `<kind> <name>` for each SQL database a service declares")
     c.add_argument("spec", type=Path)

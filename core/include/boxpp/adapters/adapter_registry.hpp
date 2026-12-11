@@ -6,18 +6,22 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include <stdexcept>
 #include <string>
-
-#include <google/protobuf/message.h>
 
 #include <string_view>
 #include <type_traits>
 
+// Only named here: a reader or writer for a protobuf message is created where the
+// message's own (generated) header is included.
+namespace google::protobuf
+{
+class Message;
+} // namespace google::protobuf
+
 namespace boxpp
 {
 
-// Registry for auto-registering data adapters
+// Registry for auto-registering data adapters (defined in adapter_registry.cpp).
 class AdapterRegistry
 {
 public:
@@ -29,59 +33,29 @@ public:
   template<typename T>
   using WriterFactory = std::function<std::unique_ptr<IDataWriter>(T&)>;
 
-  static AdapterRegistry& instance()
-  {
-    static AdapterRegistry registry;
-    return registry;
-  }
+  static AdapterRegistry& instance();
 
-  // Register factories (used by adapters during static initialization)
-  void registerStringReader(std::string_view mimeType, StringReaderFactory factory)
-  {
-    const std::string key(mimeType);
-    if (stringReaders_.count(key))
-    {
-      throw std::runtime_error("Duplicate string reader registration for MIME type: " + key);
-    }
-    stringReaders_[key] = std::move(factory);
-  }
+  // Register factories (used by adapters during static initialization). A MIME
+  // type registered twice throws std::runtime_error: a programming error at
+  // static initialisation.
+  void registerStringReader(std::string_view mimeType, StringReaderFactory factory);
 
-  void registerProtobufReader(std::string_view mimeType, ProtobufReaderFactory factory)
-  {
-    const std::string key(mimeType);
-    if (protobufReaders_.count(key))
-    {
-      throw std::runtime_error("Duplicate protobuf reader registration for MIME type: " + key);
-    }
-    protobufReaders_[key] = std::move(factory);
-  }
+  void registerProtobufReader(std::string_view mimeType, ProtobufReaderFactory factory);
 
   // Register JSON writer (writes to nlohmann::json or rapidjson::Document)
   template<typename JsonType>
   void registerJsonWriter(std::string_view mimeType, WriterFactory<JsonType> factory)
   {
-    const std::string key(mimeType);
-    if (jsonWriters_.count(key))
-    {
-      throw std::runtime_error("Duplicate JSON writer registration for MIME type: " + key);
-    }
     // Type-erase the factory to store in a single map
-    jsonWriters_[key] = [factory = std::move(factory)](void* output) -> std::unique_ptr<IDataWriter>
-    {
-      return factory(*static_cast<JsonType*>(output));
-    };
+    registerErasedJsonWriter(mimeType,
+                             [factory = std::move(factory)](void* output) -> std::unique_ptr<IDataWriter>
+                             {
+                               return factory(*static_cast<JsonType*>(output));
+                             });
   }
 
   // Register protobuf writer (writes to google::protobuf::Message)
-  void registerProtobufWriter(std::string_view mimeType, WriterFactory<google::protobuf::Message> factory)
-  {
-    const std::string key(mimeType);
-    if (protobufWriters_.count(key))
-    {
-      throw std::runtime_error("Duplicate protobuf writer registration for MIME type: " + key);
-    }
-    protobufWriters_[key] = std::move(factory);
-  }
+  void registerProtobufWriter(std::string_view mimeType, WriterFactory<google::protobuf::Message> factory);
 
   // Generic template interface for creating readers
   template<typename T>
@@ -89,21 +63,11 @@ public:
   {
     if constexpr (std::is_same_v<T, std::string>)
     {
-      const auto it = stringReaders_.find(std::string(mimeType));
-      if (it != stringReaders_.end())
-      {
-        return it->second(data);
-      }
-      return nullptr;
+      return createStringReader(mimeType, data);
     }
     else if constexpr (std::is_base_of_v<google::protobuf::Message, T>)
     {
-      const auto it = protobufReaders_.find(std::string(mimeType));
-      if (it != protobufReaders_.end())
-      {
-        return it->second(data);
-      }
-      return nullptr;
+      return createProtobufReader(mimeType, data);
     }
     else
     {
@@ -121,36 +85,36 @@ public:
   {
     if constexpr (std::is_base_of_v<google::protobuf::Message, T>)
     {
-      const auto it = protobufWriters_.find(std::string(mimeType));
-      if (it != protobufWriters_.end())
-      {
-        return it->second(output);
-      }
-      return nullptr;
+      return createProtobufWriter(mimeType, output);
     }
     else
     {
       // JSON types (nlohmann::json, rapidjson::Document, etc.)
-      const auto it = jsonWriters_.find(std::string(mimeType));
-      if (it != jsonWriters_.end())
-      {
-        return it->second(&output);
-      }
-      return nullptr;
+      return createErasedJsonWriter(mimeType, &output);
     }
   }
 
 private:
+  using ErasedWriterFactory = std::function<std::unique_ptr<IDataWriter>(void*)>;
+
   AdapterRegistry()                                  = default;
   AdapterRegistry(const AdapterRegistry&)            = delete;
   AdapterRegistry& operator=(const AdapterRegistry&) = delete;
+
+  void registerErasedJsonWriter(std::string_view mimeType, ErasedWriterFactory factory);
+
+  // nullptr when nothing is registered for the MIME type
+  std::unique_ptr<IDataReader> createStringReader(std::string_view mimeType, const std::string& data) const;
+  std::unique_ptr<IDataReader> createProtobufReader(std::string_view mimeType, const google::protobuf::Message& data) const;
+  std::unique_ptr<IDataWriter> createErasedJsonWriter(std::string_view mimeType, void* output) const;
+  std::unique_ptr<IDataWriter> createProtobufWriter(std::string_view mimeType, google::protobuf::Message& output) const;
 
   std::map<std::string, StringReaderFactory> stringReaders_;
   std::map<std::string, ProtobufReaderFactory> protobufReaders_;
 
   // Type-erased JSON writer factories (nlohmann::json, rapidjson::Document,
   // etc.)
-  std::map<std::string, std::function<std::unique_ptr<IDataWriter>(void*)>> jsonWriters_;
+  std::map<std::string, ErasedWriterFactory> jsonWriters_;
 
   // Protobuf writer factories
   std::map<std::string, WriterFactory<google::protobuf::Message>> protobufWriters_;

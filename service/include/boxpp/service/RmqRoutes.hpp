@@ -46,9 +46,10 @@
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/service/HandlerGuard.hpp>
-#include <boxpp/service/HttpRoutes.hpp>
+#include <boxpp/service/RmqClient.hpp>
 #include <boxpp/service/RmqDispatch.hpp>
 #include <boxpp/service/RmqResult.hpp>
+#include <boxpp/service/RouteCommon.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -69,8 +70,10 @@
 // ---------------------------------------------------------------------------
 // Body validation: the message JSON → the typed model.
 // ---------------------------------------------------------------------------
+namespace boxpp
+{
 template<typename Model, typename Validator>
-inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_rmq_parse_body(const std::string& message)
+inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> rmqParseBody(const std::string& message)
 {
   const auto [model, error] = Validator::template create<boxpp::NlohmannJsonReader>(message);
   if (error)
@@ -79,22 +82,25 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_rmq_p
   }
   return {model, std::nullopt};
 }
+} // namespace boxpp
 
 // ---------------------------------------------------------------------------
 // After the handler: nack an error; otherwise publish the response (if any),
 // then ack. A template, so a handler without a response (Resp = void) never
 // instantiates the publishing part.
 // ---------------------------------------------------------------------------
+namespace boxpp
+{
 template<typename Resp, typename RespValidator, typename Service>
-inline void boxpp_rmq_finish(Service* self,
-                             const boxpp::RmqResult<Resp>& result,
-                             uint64_t deliveryTag,
-                             double handlerMs,
-                             const char* label,
-                             const char* connection,
-                             [[maybe_unused]] const char* responseConnection,
-                             [[maybe_unused]] const char* exchange,
-                             [[maybe_unused]] const char* routingKey)
+inline void rmqFinish(Service* self,
+                      const boxpp::RmqResult<Resp>& result,
+                      uint64_t deliveryTag,
+                      double handlerMs,
+                      const char* label,
+                      const char* connection,
+                      [[maybe_unused]] const char* responseConnection,
+                      [[maybe_unused]] const char* exchange,
+                      [[maybe_unused]] const char* routingKey)
 {
   auto& rmq = self->getRmq(connection);
   if (result.isError())
@@ -108,11 +114,12 @@ inline void boxpp_rmq_finish(Service* self,
     const bool publishTo   = result.getStrategy() == boxpp::RmqResult<Resp>::Strategy::Publish;
     const std::string exch = publishTo ? result.getExchange() : std::string(exchange);
     const std::string key  = publishTo ? result.getRoutingKey() : std::string(routingKey);
-    const std::string body = boxpp_inject_debug_data(boxpp_serialize_model<Resp, RespValidator>(*result.getModel(), "application/json"), handlerMs);
+    const std::string body = boxpp::injectDebugData(boxpp::serializeModel<Resp, RespValidator>(*result.getModel(), "application/json"), handlerMs);
     self->getRmq(responseConnection).publish(exch, key, body);
   }
   rmq.ack(deliveryTag);
 }
+} // namespace boxpp
 
 // ---------------------------------------------------------------------------
 // Per-service route registry: one entry per rmq/<connection>/<queue>/<Model>.
@@ -232,7 +239,7 @@ inline void boxpp_rmq_finish(Service* self,
           BOXPP_RMQ_CURRENT_RESPONSE_CONNECTION, BOXPP_RMQ_CURRENT_RESPONSE_EXCHANGE,                                      \
           [](boxpp_rmq_route_ctx::CurrentService* self, const std::string& message, uint64_t deliveryTag)                 \
           {                                                                                                               \
-            const auto [BOXPP_PASS_##type1, boxppBodyErr_] = boxpp_rmq_parse_body<model1, model1##Validator>(message);    \
+            const auto [BOXPP_PASS_##type1, boxppBodyErr_] = boxpp::rmqParseBody<model1, model1##Validator>(message);    \
             if (boxppBodyErr_)                                                                                            \
             {                                                                                                             \
               spdlog::warn("[rmq] {}: {} — nacked", BOXPP_RMQ_CURRENT_LABEL, *boxppBodyErr_);                             \
@@ -247,7 +254,7 @@ inline void boxpp_rmq_finish(Service* self,
               { return boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE>::makeError("uncaught exception: " + what); });   \
             const double boxppRmqMs_ =                                                                                    \
               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxppRmqT0_).count();          \
-            boxpp_rmq_finish<BOXPP_RMQ_CURRENT_RESPONSE_TYPE, BOXPP_RMQ_CURRENT_RESPONSE_VALIDATOR>(                      \
+            boxpp::rmqFinish<BOXPP_RMQ_CURRENT_RESPONSE_TYPE, BOXPP_RMQ_CURRENT_RESPONSE_VALIDATOR>(                      \
               self, result, deliveryTag, boxppRmqMs_, BOXPP_RMQ_CURRENT_LABEL, BOXPP_RMQ_CURRENT_CONNECTION,              \
               BOXPP_RMQ_CURRENT_RESPONSE_CONNECTION, BOXPP_RMQ_CURRENT_RESPONSE_EXCHANGE,                                 \
               BOXPP_RMQ_CURRENT_RESPONSE_ROUTING_KEY);                                                                    \

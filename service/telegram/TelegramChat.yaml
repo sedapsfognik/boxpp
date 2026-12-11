@@ -1,0 +1,5 @@
+name: TelegramChat
+type: object
+description: A Telegram chat (Bot API `Chat`); a group's id is negative.
+properties:
+  id: i64

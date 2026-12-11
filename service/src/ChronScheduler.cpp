@@ -306,11 +306,11 @@ ChronScheduler::SteadyTime ChronScheduler::computeNextRun(const Job& job, const 
 
 void ChronScheduler::executeJob(const std::string& name, const JobFn& fn)
 {
-  using clock          = std::chrono::steady_clock;
-  const auto startTime = clock::now();
+  using Clock          = std::chrono::steady_clock;
+  const auto startTime = Clock::now();
   const auto elapsedMs = [&startTime]()
   {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - startTime).count();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - startTime).count();
   };
 
   spdlog::info("[chron] job '{}' started", name);

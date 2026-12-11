@@ -45,24 +45,27 @@
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/service/HandlerGuard.hpp>
-#include <boxpp/service/HttpRoutes.hpp>
+#include <boxpp/service/RouteCommon.hpp>
 #include <boxpp/service/WsResult.hpp>
 #include <boxpp/service/WsServer.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
 // Logging flags of one WebSocket server (its WsSettings).
+namespace boxpp
+{
 template<typename SettingsPtr>
-inline bool boxpp_ws_log_request_enabled(const SettingsPtr& c)
+inline bool wsLogRequestEnabled(const SettingsPtr& c)
 {
   return c && c->log_request().value_or(false);
 }
 
 template<typename SettingsPtr>
-inline bool boxpp_ws_log_response_enabled(const SettingsPtr& c)
+inline bool wsLogResponseEnabled(const SettingsPtr& c)
 {
   return c && c->log_response().value_or(false);
 }
+} // namespace boxpp
 
 // What the generated endpoint header defines for the current message type.
 #define BOXPP_WS_CURRENT(suffix) BOXPP_CONCAT(BOXPP_WS_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, suffix))
@@ -75,8 +78,10 @@ inline bool boxpp_ws_log_response_enabled(const SettingsPtr& c)
 // The message's data → the model
 // ---------------------------------------------------------------------------
 
+namespace boxpp
+{
 template<typename Model, typename Validator>
-inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_ws_parse_body(const std::string& data)
+inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> wsParseBody(const std::string& data)
 {
   const auto [model, error] = Validator::template create<boxpp::NlohmannJsonReader>(data);
   if (error)
@@ -85,6 +90,7 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_ws_pa
   }
   return {model, std::nullopt};
 }
+} // namespace boxpp
 
 // ---------------------------------------------------------------------------
 // The handler's result → the reply (data or error) to the message
@@ -95,7 +101,7 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_ws_pa
   do                                                                                                                         \
   {                                                                                                                          \
     auto& boxppWsServer_ = (service)->getWsServer(BOXPP_WS_CURRENT_SERVER);                                                 \
-    const bool boxppWsLogResponse_ = boxpp_ws_log_response_enabled((service)->getWsSettings(BOXPP_WS_CURRENT_SERVER));     \
+    const bool boxppWsLogResponse_ = boxpp::wsLogResponseEnabled((service)->getWsSettings(BOXPP_WS_CURRENT_SERVER));     \
     if ((result).isError())                                                                                                  \
     {                                                                                                                        \
       if (boxppWsLogResponse_)                                                                                               \
@@ -107,10 +113,10 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_ws_pa
       using BoxppWsRespType_ = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE));      \
       using BoxppWsRespVal_  = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_VALIDATOR)); \
       const std::string boxppWsMime_ = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_MIME)); \
-      const std::string boxppWsBody_ = boxpp_inject_debug_data(                                                                \
-        boxpp_serialize_model<BoxppWsRespType_, BoxppWsRespVal_>(*(result).getModel(), boxppWsMime_), (boxppWsHandlerMs_));  \
+      const std::string boxppWsBody_ = boxpp::injectDebugData(                                                                \
+        boxpp::serializeModel<BoxppWsRespType_, BoxppWsRespVal_>(*(result).getModel(), boxppWsMime_), (boxppWsHandlerMs_));  \
       if (boxppWsLogResponse_)                                                                                               \
-        spdlog::info("[ws] {} reply data={}", BOXPP_WS_CURRENT_LABEL, boxpp_body_preview(boxppWsBody_));                    \
+        spdlog::info("[ws] {} reply data={}", BOXPP_WS_CURRENT_LABEL, boxpp::bodyPreview(boxppWsBody_));                    \
       boxppWsServer_.reply((hdl), (message), boxppWsBody_);                                                                  \
     }                                                                                                                        \
   } while (0)
@@ -170,11 +176,11 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_ws_pa
        boxppWsSettings_ = getWsSettings(boxppWsRoute_.server)](                                                              \
         boxpp::WsServer::WsConnectionHdl hdl, const boxpp::WsMessage& message)                                              \
       {                                                                                                                      \
-        boxpp_thread_request_uuid() = boxpp_generate_request_uuid();                                                         \
+        boxpp::threadRequestUuid() = boxpp::generateRequestUuid();                                                         \
         boxpp::ScopedHandlerLog boxppHandlerLog_("ws", boxppWsLabel_);                                                       \
-        if (boxpp_ws_log_request_enabled(boxppWsSettings_))                                                                  \
+        if (boxpp::wsLogRequestEnabled(boxppWsSettings_))                                                                  \
           spdlog::info("[ws] request  ip={} {} type_id={} request_uuid={} data={}", boxpp::WsServer::getRemoteIp(hdl),      \
-                       boxppWsLabel_, message.typeId, boxpp_thread_request_uuid(), boxpp_body_preview(message.data));        \
+                       boxppWsLabel_, message.typeId, boxpp::threadRequestUuid(), boxpp::bodyPreview(message.data));        \
         boxppWsHandler_(boxppWsSelf_, hdl, message);                                                                         \
       });                                                                                                                    \
   }
@@ -204,7 +210,7 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_ws_pa
           static_cast<uint32_t>(BOXPP_WS_CURRENT_TYPE_ID),                                                                                     \
           [](boxpp_ws_route_ctx::CurrentService* self, boxpp::WsServer::WsConnectionHdl hdl, const boxpp::WsMessage& message)                  \
           {                                                                                                                                    \
-            const auto [BOXPP_PASS_##paramName, boxppBodyErr_] = boxpp_ws_parse_body<ModelType, ModelType##Validator>(message.data);           \
+            const auto [BOXPP_PASS_##paramName, boxppBodyErr_] = boxpp::wsParseBody<ModelType, ModelType##Validator>(message.data);           \
             if (boxppBodyErr_)                                                                                                                 \
             {                                                                                                                                  \
               std::string boxppBodyErrMsg_ = *boxppBodyErr_;                                                                                   \
@@ -214,7 +220,7 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_ws_pa
               self->getWsServer(BOXPP_WS_CURRENT_SERVER).replyError(hdl, message, 400, boxppBodyErrMsg_);                                     \
               return;                                                                                                                          \
             }                                                                                                                                  \
-            const auto boxpp_ws_t0_         = std::chrono::steady_clock::now();                                                                \
+            const auto boxppWsT0_         = std::chrono::steady_clock::now();                                                                \
             const auto result = boxpp::guardHandler(                                                                                           \
               "ws", BOXPP_WS_CURRENT_LABEL,                                                                                                    \
               [&] { return reinterpret_cast<BOXPP_CONCAT(WsRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##paramName); },                \
@@ -223,8 +229,8 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> boxpp_ws_pa
                 using Result = boxpp::WsResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE))>;        \
                 return Result::makeError("internal error", 500); /* the exception text is logged, never sent */                              \
               });                                                                                                                              \
-            const auto boxpp_ws_handler_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxpp_ws_t0_).count(); \
-            BOXPP_SEND_WS_RESPONSE(result, self, hdl, message, boxpp_ws_handler_ms_);                                                         \
+            const auto boxppWsHandlerMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxppWsT0_).count(); \
+            BOXPP_SEND_WS_RESPONSE(result, self, hdl, message, boxppWsHandlerMs_);                                                         \
           },                                                                                                                                   \
           BOXPP_WS_CURRENT_SERVER,                                                                                                             \
           BOXPP_WS_CURRENT_LABEL });                                                                                                           \

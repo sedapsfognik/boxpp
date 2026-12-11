@@ -164,22 +164,22 @@ struct NumericExtractor
 };
 
 template<typename T>
-struct is_time_point : std::false_type
+struct IsTimePoint : std::false_type
 {
 };
 
 template<typename Clock, typename Duration>
-struct is_time_point<std::chrono::time_point<Clock, Duration>> : std::true_type
+struct IsTimePoint<std::chrono::time_point<Clock, Duration>> : std::true_type
 {
 };
 
 template<typename T>
-struct is_duration : std::false_type
+struct IsDuration : std::false_type
 {
 };
 
 template<typename Rep, typename Period>
-struct is_duration<std::chrono::duration<Rep, Period>> : std::true_type
+struct IsDuration<std::chrono::duration<Rep, Period>> : std::true_type
 {
 };
 
@@ -223,7 +223,7 @@ void SqlppRowReaderBase::storeValue(const std::string& name, T&& value)
   {
     scalars_.insert_or_assign(name, ScalarValue{std::string(std::forward<T>(value))});
   }
-  else if constexpr (is_time_point<D>::value)
+  else if constexpr (IsTimePoint<D>::value)
   {
     // boxpp's `timestamp`: milliseconds since the Unix epoch, whatever the
     // column's precision (sqlpp11 gives microseconds for DATETIME/TIMESTAMP,
@@ -231,7 +231,7 @@ void SqlppRowReaderBase::storeValue(const std::string& name, T&& value)
     const auto ms = std::chrono::floor<std::chrono::milliseconds>(value.time_since_epoch());
     scalars_.insert_or_assign(name, ScalarValue{static_cast<int64_t>(ms.count())});
   }
-  else if constexpr (is_duration<D>::value)
+  else if constexpr (IsDuration<D>::value)
   {
     // boxpp's `ms`: a duration in milliseconds.
     const auto ms = std::chrono::floor<std::chrono::milliseconds>(value);

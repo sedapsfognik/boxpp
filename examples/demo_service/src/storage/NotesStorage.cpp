@@ -15,6 +15,8 @@
 #include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_result_reader.hpp>
 #include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_reader.hpp>
 #include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_writer.hpp>
+#include <boxpp/service/MysqlClient.hpp>
+#include <boxpp/service/PostgresClient.hpp>
 #include <spdlog/spdlog.h>
 #include <sqlpp11/sqlpp11.h>
 

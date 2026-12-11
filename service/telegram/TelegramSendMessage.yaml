@@ -1,0 +1,6 @@
+name: TelegramSendMessage
+type: object
+description: The request of sendMessage.
+properties:
+  chat_id: i64
+  text: string

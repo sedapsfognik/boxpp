@@ -13,7 +13,7 @@ paths:
 
 Everything runs through one command, `tools/boxpp <command>` (`--help` lists
 them): `models`, `enums`, `proto`, `types`, `js-enums`, `qml-models`, `service`,
-`service-headers`, `cpp-client`, `js-client`, `sql-databases`, `sql-tables`, and
+`service-headers`, `cpp-client`, `js-client`, `sql-databases`, `uses-protobuf`, `sql-tables`, and
 `db new|snapshot|check`. Outputs are `-o <dir or file>`; `models`, `enums` and
 `proto` take several specs. `boxpp_codegen/cli.py` parses the arguments and calls
 each module's `run(...)`; a `SpecError` or `ValueError` becomes `ERROR: …` and exit
@@ -30,7 +30,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | `spec/resources.py` | `resources:` of a service spec, and resolving names (`load_resources`, `resolve`, `accessor_name`). `sql_databases()` lists the SQL databases (`boxpp sql-databases`, for CMake) |
 | `spec/enums.py` | The one enum reader: `parse_enum_yaml`, `find_enum_spec` |
 | `common/` | `naming.py` (`pascal`, `camel`), `output.py` (`write_file`: atomic, only when changed; `banner`), `errors.py` (`SpecError`, the base of every spec error) |
-| `emit/models.py` | Model YAML → `<Model>.hpp`, `<Model>Validator.hpp`, an empty `.cpp`. An enum spec goes to `emit/enums.py` |
+| `emit/models.py` | Model YAML → `<Model>.hpp`, `<Model>Validator.hpp` (the class and its templates), `<Model>Validator.cpp` (every other member, compiled once). An enum spec goes to `emit/enums.py` |
 | `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` (`run`); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
 | `emit/enums.py`, `emit/js_enums.py` | Enum headers (`generate_enum_header`), and `BoxppEnums.js` |
 | `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message, imported from the same folder or, for `requests/`, from the models root (shared models such as a `Funds`; `protoc` gets the root as a second `--proto_path`); an `integer_enum` `int32`, a `string_enum` `string` |
@@ -46,11 +46,25 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 ## Wiring (`cmake/BoxppCodegen.cmake`)
 
 - A consumer's `protocol/CMakeLists.txt` calls
-  `boxpp_generate_protocol(NAMESPACE <ns> [SPEC_DIR] [GENERATED_DIR])`. It defines:
+  `boxpp_generate_protocol(NAMESPACE <ns> [SPEC_DIR] [GENERATED_DIR] [PROTOBUF AUTO|ON|OFF])`. It defines:
   - `service_protocol_{models,types,enums,settings,proto,client}_codegen`
   - per service: `<Name>_service_codegen` and `<Name>_headers_codegen`
-  - `<Name>_generated_code` (OBJECT, links `boxpp::service`)
-  - `service_protocol_validators`
+  - `<Name>_generated_code` (OBJECT: the router; links `service_protocol_validators`
+    and `boxpp::service`)
+  - `service_protocol_validators` (STATIC: every model, header model and protobuf
+    source, compiled once)
+- `PROTOBUF AUTO` (the default) generates and compiles the models' protobuf
+  messages only when an HTTP endpoint of one of the services has a `protobuf::`
+  body or response (`boxpp uses-protobuf`, `spec/service.py` `uses_protobuf`);
+  `ON` always does, `OFF` never. The protobuf targets exist either way. An endpoint
+  header includes `ProtobufBindings.hpp` and the protobuf reader only when that
+  endpoint uses protobuf.
+- `service_protocol_validators` is a unity build (8 generated validators to a
+  translation unit) with boxpp's precompiled model headers
+  (`cmake/BoxppPrecompiledHeaders.cmake`). So a generated `.cpp` declares nothing
+  at file scope but its class's members: no anonymous namespace, `static` or macro.
+- The service specs are configure dependencies: they are read at configure time
+  (the HTTP header models, protobuf).
 - `GENERATED_DIR` must be a folder named `generated`: generated code includes its
   siblings as `"generated/cpp/…"`.
 - `boxpp_generate_sql_tables()` generates sqlpp11 tables from a committed
@@ -70,7 +84,8 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   `spec/service.py`.
 - `core/CMakeLists.txt` generates the test fixtures (`core/tests/spec/`) into
   `core/tests/generated/`. `service/CMakeLists.txt` generates the settings from
-  `service/settings/*.yaml`.
+  `service/settings/*.yaml` and the Telegram Bot API models from `service/telegram/*.yaml`
+  (`boxpp_service_telegram`).
 
 ## Rules
 

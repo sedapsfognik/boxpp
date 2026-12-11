@@ -654,12 +654,12 @@ TYPED_TEST(SqlppRowReaderBaseTest, MaxMinValues)
   const auto row = mock_sqlpp::makeRow(MaxField{std::numeric_limits<int64_t>::max(), false}, UMaxField{std::numeric_limits<uint64_t>::max(), false});
   const TypeParam reader(row);
 
-  std::optional<int64_t> max_i;
-  std::optional<uint64_t> max_u;
-  EXPECT_FALSE(reader.getInt64Field("id", max_i));
-  EXPECT_FALSE(reader.getUInt64Field("count", max_u));
-  EXPECT_EQ(*max_i, std::numeric_limits<int64_t>::max());
-  EXPECT_EQ(*max_u, std::numeric_limits<uint64_t>::max());
+  std::optional<int64_t> maxI;
+  std::optional<uint64_t> maxU;
+  EXPECT_FALSE(reader.getInt64Field("id", maxI));
+  EXPECT_FALSE(reader.getUInt64Field("count", maxU));
+  EXPECT_EQ(*maxI, std::numeric_limits<int64_t>::max());
+  EXPECT_EQ(*maxU, std::numeric_limits<uint64_t>::max());
 }
 
 TYPED_TEST(SqlppRowReaderBaseTest, UInt64ToUInt32InRange)
