@@ -1,9 +1,9 @@
 #pragma once
 
+#include <memory>
 #include <string>
 
 #include <boxpp/adapters/data_reader.hpp>
-#include <memory>
 #include <nlohmann/json_fwd.hpp>
 
 namespace boxpp

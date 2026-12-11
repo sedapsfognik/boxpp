@@ -171,7 +171,8 @@ const char* boxpp_http_method_name(Pistache::Http::Method method)
   }
 }
 
-std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp_read_json_list_body(const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter& res)
+std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp_read_json_list_body(const Pistache::Rest::Request& req,
+                                                                                          Pistache::Http::ResponseWriter& res)
 {
   nlohmann::json list;
   try

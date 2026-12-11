@@ -29,7 +29,8 @@ enum class Signed : std::int16_t
 
 std::shared_ptr<Address> address()
 {
-  const auto [model, error] = AddressValidator::create<boxpp::NlohmannJsonReader>(std::string(R"({"street": "1 Main St", "city": "Springfield", "zipcode": "12345"})"));
+  const auto [model, error] =
+    AddressValidator::create<boxpp::NlohmannJsonReader>(std::string(R"({"street": "1 Main St", "city": "Springfield", "zipcode": "12345"})"));
   EXPECT_FALSE(error.has_value());
   return model;
 }

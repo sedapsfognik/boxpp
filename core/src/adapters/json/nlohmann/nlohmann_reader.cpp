@@ -57,12 +57,22 @@ std::string_view NlohmannJsonReader::getMimeType() const
 }
 
 NlohmannJsonReader::NlohmannJsonReader(const nlohmann::json& json)
-  : document_(std::make_unique<nlohmann::json>(json)), json_(*document_), parsed_{true}, parseOk_{true}, parseError_{}, raw_{}
+  : document_(std::make_unique<nlohmann::json>(json))
+  , json_(*document_)
+  , parsed_{true}
+  , parseOk_{true}
+  , parseError_{}
+  , raw_{}
 {
 }
 
 NlohmannJsonReader::NlohmannJsonReader(const std::string& jsonText)
-  : document_(std::make_unique<nlohmann::json>()), json_(*document_), parsed_{false}, parseOk_{true}, parseError_{}, raw_(jsonText)
+  : document_(std::make_unique<nlohmann::json>())
+  , json_(*document_)
+  , parsed_{false}
+  , parseOk_{true}
+  , parseError_{}
+  , raw_(jsonText)
 {
 }
 

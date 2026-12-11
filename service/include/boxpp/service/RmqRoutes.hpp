@@ -46,10 +46,10 @@
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/service/HandlerGuard.hpp>
-#include <boxpp/service/RouteCommon.hpp>
 #include <boxpp/service/RmqClient.hpp>
 #include <boxpp/service/RmqDispatch.hpp>
 #include <boxpp/service/RmqResult.hpp>
+#include <boxpp/service/RouteCommon.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 

@@ -2,9 +2,8 @@
 #include <exception>
 #include <sstream>
 
-#include <boxpp/validators/field/string_validator.hpp>
-
 #include <boost/regex.hpp>
+#include <boxpp/validators/field/string_validator.hpp>
 
 namespace boxpp
 {
@@ -47,7 +46,7 @@ struct StringFieldValidator::CompiledPattern
   boost::regex regex;
 };
 
-StringFieldValidator::~StringFieldValidator()                                         = default;
+StringFieldValidator::~StringFieldValidator()                                          = default;
 StringFieldValidator::StringFieldValidator(StringFieldValidator&&) noexcept            = default;
 StringFieldValidator& StringFieldValidator::operator=(StringFieldValidator&&) noexcept = default;
 

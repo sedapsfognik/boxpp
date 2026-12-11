@@ -12,13 +12,14 @@
 #include <functional>
 #include <stdexcept>
 #include <string>
-#include <string_view>
-#include <type_traits>
 #include <vector>
 
 #include <boxpp/adapters/data_writer.hpp>
 #include <boxpp/model/model_validator.hpp>
 #include <boxpp/service/LogPreview.hpp>
+
+#include <string_view>
+#include <type_traits>
 
 // Helper macros for generating unique identifiers inside other macros.
 // Used to avoid ODR violations when the same handler function is bound to

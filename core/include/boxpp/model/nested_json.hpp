@@ -5,10 +5,11 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <type_traits>
 
 #include <boxpp/adapters/data_writer.hpp>
 #include <boxpp/model/model_validator.hpp>
+
+#include <type_traits>
 
 namespace boxpp
 {

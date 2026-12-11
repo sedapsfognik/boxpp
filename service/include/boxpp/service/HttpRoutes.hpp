@@ -7,8 +7,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
-#include <type_traits>
 #include <vector>
 
 #include <boxpp/adapters/data_reader.hpp>
@@ -24,9 +22,11 @@
 #include <settings/HttpSettings.hpp>
 #include <spdlog/spdlog.h>
 
+#include <string_view>
+#include <type_traits>
+
 // The non-template helpers below are defined once, in the service runtime
 // (src/HttpRoutes.cpp, src/RouteCommon.cpp).
-
 
 // Helper function to convert Pistache request headers to map
 std::map<std::string, std::string> boxpp_extract_headers(const Pistache::Rest::Request& req);
@@ -144,7 +144,6 @@ struct NullProtoMessage
 };
 } // namespace boxpp
 
-
 // HTTP method name for handler logging.
 const char* boxpp_http_method_name(Pistache::Http::Method method);
 
@@ -241,7 +240,8 @@ inline std::shared_ptr<Model> boxpp_parse_body(const Pistache::Rest::Request& re
 // A list body (array<Model> in the spec): a JSON array, each element validated as a Model. Any
 // invalid element fails the request (400, naming the element's index); an empty list is valid.
 // One reader per element of a JSON list body; std::nullopt (400 sent) when the body is not a JSON list.
-std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp_read_json_list_body(const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter& res);
+std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp_read_json_list_body(const Pistache::Rest::Request& req,
+                                                                                          Pistache::Http::ResponseWriter& res);
 
 template<typename Model, typename Validator>
 inline std::optional<std::vector<std::shared_ptr<Model>>> boxpp_parse_body_items(const Pistache::Rest::Request& req, Pistache::Http::ResponseWriter& res)

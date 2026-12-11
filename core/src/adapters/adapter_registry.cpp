@@ -1,6 +1,6 @@
-#include <boxpp/adapters/adapter_registry.hpp>
-
 #include <stdexcept>
+
+#include <boxpp/adapters/adapter_registry.hpp>
 
 namespace boxpp
 {
