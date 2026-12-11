@@ -137,9 +137,19 @@ std::optional<std::string> RapidJsonWriter::setF64Field(const std::string_view f
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setRawJsonField(std::string_view /*fieldName*/, const std::string& /*jsonStr*/)
+std::optional<std::string> RapidJsonWriter::setRawJsonField(const std::string_view fieldName, const std::string& jsonStr)
 {
-  return std::string{"setRawJsonField not supported by this writer"};
+  rapidjson::Document parsed;
+  parsed.Parse(jsonStr.c_str(), jsonStr.size());
+  if (parsed.HasParseError())
+  {
+    return std::string{"setRawJsonField: '"} + std::string{fieldName} + "' is not JSON";
+  }
+  rapidjson::Value key(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size()), doc_.GetAllocator());
+  rapidjson::Value value;
+  value.CopyFrom(parsed, doc_.GetAllocator());
+  doc_.AddMember(key, value, doc_.GetAllocator());
+  return std::nullopt;
 }
 
 } // namespace boxpp

@@ -62,8 +62,9 @@ not public.
   character and crashed on a ~100 KB value.
 - Generated validators write a nested model or an array field as JSON text through
   `boxpp::writeNestedJson` / `boxpp::JsonArrayText` (`model/nested_json.hpp`,
-  defined in `src/model/nested_json.cpp`): the JSON library is compiled in core,
-  never in a generated file. Its output is what `nlohmann::json` writes.
+  defined in `src/model/nested_json.cpp`), with the JSON adapter the build compiles:
+  the JSON library is compiled in core, never in a generated file. In the RapidJSON
+  configuration core doesn't use nlohmann at all.
 
 ## Optional pieces
 

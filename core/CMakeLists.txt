@@ -78,9 +78,6 @@ if(BOXPP_USE_RAPIDJSON_ADAPTER)
     set(JSON_ADAPTER_SOURCES
         src/adapters/json/rapidjson/rapidjson_reader.cpp
         src/adapters/json/rapidjson/rapidjson_writer.cpp
-        # Not registered in this configuration: nested_json.cpp writes nested
-        # models and arrays through it in both.
-        src/adapters/json/nlohmann/nlohmann_writer.cpp
     )
 else()
     set(JSON_ADAPTER_SOURCES
@@ -175,9 +172,6 @@ target_link_libraries(boxpp_core
 if(BOXPP_USE_RAPIDJSON_ADAPTER)
     target_compile_definitions(boxpp_core PUBLIC BOXPP_USE_RAPIDJSON_ADAPTER)
     target_link_libraries(boxpp_core PUBLIC rapidjson)
-    # nested_json.cpp: the JSON text of nested models and arrays (generated validators)
-    find_package(nlohmann_json REQUIRED)
-    target_link_libraries(boxpp_core PRIVATE nlohmann_json::nlohmann_json)
 else()
     target_compile_definitions(boxpp_core PUBLIC BOXPP_USE_NLOHMANNJSON_ADAPTER)
     target_link_libraries(boxpp_core PUBLIC nlohmann_json::nlohmann_json)
@@ -357,6 +351,7 @@ if(BOXPP_BUILD_TESTS)
     if(BOXPP_USE_RAPIDJSON_ADAPTER)
         set(BOXPP_TESTS_EXTRA_SOURCES
             ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters/json/nlohmann/nlohmann_reader.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters/json/nlohmann/nlohmann_writer.cpp
         )
     else()
         set(BOXPP_TESTS_EXTRA_SOURCES "")
