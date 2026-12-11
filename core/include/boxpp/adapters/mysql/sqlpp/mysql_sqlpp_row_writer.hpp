@@ -30,23 +30,23 @@ public:
   MysqlSqlppRowWriter() = default;
 
   /// Update mode without a connection (see setExecutor()).
-  explicit MysqlSqlppRowWriter(uint64_t id) : SqlppRowWriterBase(id)
+  explicit MysqlSqlppRowWriter(uint64_t id) noexcept : SqlppRowWriterBase(id)
   {
   }
 
   /// Insert into `table` on `conn` (a sqlpp::mysql::connection).
   template<typename Connection, typename Table>
-  MysqlSqlppRowWriter(Connection& conn, const Table& table);
+  MysqlSqlppRowWriter(Connection& conn, const Table& table) noexcept;
 
   /// Update the row `updateId` of `table` on `conn`.
   template<typename Connection, typename Table>
-  MysqlSqlppRowWriter(Connection& conn, const Table& table, uint64_t updateId);
+  MysqlSqlppRowWriter(Connection& conn, const Table& table, uint64_t updateId) noexcept;
 
   MysqlSqlppRowWriter(MysqlSqlppRowWriter&&)            = default;
   MysqlSqlppRowWriter& operator=(MysqlSqlppRowWriter&&) = default;
   ~MysqlSqlppRowWriter() noexcept override              = default;
 
-  std::string_view getMimeType() const override
+  std::string_view getMimeType() const noexcept override
   {
     return "application/x-mysql-row";
   }
@@ -80,20 +80,20 @@ struct MysqlInsertPolicy
 } // namespace detail
 
 template<typename Connection, typename Table>
-MysqlSqlppRowWriter::MysqlSqlppRowWriter(Connection& conn, const Table& /*table*/)
+MysqlSqlppRowWriter::MysqlSqlppRowWriter(Connection& conn, const Table& /*table*/) noexcept
 {
   setExecutor(
-    [&conn](const SqlppRowWriterBase& w) -> int64_t
+    [&conn](const SqlppRowWriterBase& w) noexcept -> CommitResult
     {
       return detail::executeSqlppWrite<Connection, Table, detail::MysqlInsertPolicy>(w, conn);
     });
 }
 
 template<typename Connection, typename Table>
-MysqlSqlppRowWriter::MysqlSqlppRowWriter(Connection& conn, const Table& /*table*/, uint64_t updateId) : SqlppRowWriterBase(updateId)
+MysqlSqlppRowWriter::MysqlSqlppRowWriter(Connection& conn, const Table& /*table*/, uint64_t updateId) noexcept : SqlppRowWriterBase(updateId)
 {
   setExecutor(
-    [&conn](const SqlppRowWriterBase& w) -> int64_t
+    [&conn](const SqlppRowWriterBase& w) noexcept -> CommitResult
     {
       return detail::executeSqlppWrite<Connection, Table, detail::MysqlInsertPolicy>(w, conn);
     });

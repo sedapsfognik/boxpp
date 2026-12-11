@@ -20,33 +20,33 @@ class WsResult
 {
 public:
   // Success — reply with the model
-  explicit WsResult(std::shared_ptr<T> model) : model_(std::move(model))
+  explicit WsResult(std::shared_ptr<T> model) noexcept : model_(std::move(model))
   {
   }
 
   // Error — reply with {code, message}; codes follow HTTP (400 bad request,
   // 404 not found, 500 internal error)
-  static WsResult<T> makeError(std::string error, std::int32_t code = 400)
+  static WsResult<T> makeError(std::string error, std::int32_t code = 400) noexcept
   {
     return WsResult<T>(std::move(error), code);
   }
 
-  bool isError() const
+  bool isError() const noexcept
   {
     return error_.has_value();
   }
 
-  const std::optional<std::string>& getError() const
+  const std::optional<std::string>& getError() const noexcept
   {
     return error_;
   }
 
-  std::int32_t getCode() const
+  std::int32_t getCode() const noexcept
   {
     return code_;
   }
 
-  std::shared_ptr<T> getModel() const
+  std::shared_ptr<T> getModel() const noexcept
   {
     return model_;
   }
@@ -54,7 +54,7 @@ public:
 private:
   WsResult() = default;
 
-  WsResult(std::string error, std::int32_t code) : error_(std::move(error)), code_(code)
+  WsResult(std::string error, std::int32_t code) noexcept : error_(std::move(error)), code_(code)
   {
   }
 

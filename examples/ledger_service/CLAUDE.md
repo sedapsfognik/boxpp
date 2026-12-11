@@ -48,9 +48,11 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   value first, then the chart's description of it (`ledger/src/templates/chart.cpp`).
 - **Nothing in the ledger throws.** Templates that can refuse return `Result<JournalEntrySpec>`,
   postings a `PostOutcome`, reads a `ReadResult`, the storage a `StorageResult`; sqlpp11's
-  exceptions are caught in `postgres_storage.cpp` and nowhere else. The repository's C++ rules
-  (`../../.claude/rules/cpp-code.md`: fixed-width integers, `const` one-statement initialisation)
-  apply here too.
+  exceptions are caught in `postgres_storage.cpp` (`guarded()`, `try // nothrow: sqlpp11`) and,
+  in the tests, where they connect. Every ledger function is `noexcept`, and nothing is undefined
+  behaviour: checked access (`<boxpp/safe.hpp>`), overflow-checked sums. The repository's C++
+  rules (`../../.claude/rules/cpp-code.md`: fixed-width integers, `const` one-statement
+  initialisation, "No throw", "No crash") apply here too.
 - **Money is integer minor units.** Never a float, never a negative transfer amount (the direction
   is from → to).
 - **A money type never goes without its currency, nor an amount without both.** In the spec every

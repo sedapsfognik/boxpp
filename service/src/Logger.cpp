@@ -11,9 +11,9 @@
 namespace boxpp
 {
 
-Logger::Logger(const std::string& logDirectory, const std::string& logPrefix) : initialized_(false)
+Logger::Logger(const std::string& logDirectory, const std::string& logPrefix) noexcept : initialized_(false)
 {
-  try
+  try // nothrow: spdlog (a log file it can't open throws spdlog_ex)
   {
     // Generate timestamp for log filename
     const auto now  = std::chrono::system_clock::now();
@@ -21,7 +21,9 @@ Logger::Logger(const std::string& logDirectory, const std::string& logPrefix) : 
     const auto ms   = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
 
     std::ostringstream timestamp;
-    timestamp << std::put_time(std::localtime(&time), "%Y%m%d_%H%M%S");
+    std::tm local{};
+    localtime_r(&time, &local);
+    timestamp << std::put_time(&local, "%Y%m%d_%H%M%S");
     timestamp << "_" << std::setfill('0') << std::setw(3) << ms.count();
 
     const std::string logPath = logDirectory + "/" + logPrefix + "_" + timestamp.str() + ".log";
@@ -54,7 +56,7 @@ Logger::Logger(const std::string& logDirectory, const std::string& logPrefix) : 
   }
 }
 
-Logger::~Logger()
+Logger::~Logger() noexcept
 {
   if (logger_ && initialized_)
   {
@@ -63,12 +65,12 @@ Logger::~Logger()
   }
 }
 
-bool Logger::isInitialized() const
+bool Logger::isInitialized() const noexcept
 {
   return initialized_ && logger_ != nullptr;
 }
 
-std::shared_ptr<spdlog::logger> Logger::get() const
+std::shared_ptr<spdlog::logger> Logger::get() const noexcept
 {
   return logger_;
 }

@@ -15,37 +15,37 @@ namespace
 
 using R = Result<JournalEntrySpec>;
 
-AccountKey available(OwnerId p, Unit u)
+AccountKey available(OwnerId p, Unit u) noexcept
 {
   return playerKey(AccountType::PlayerAvailable, p, u);
 }
 
-AccountKey pool(Unit u, const std::string& t)
+AccountKey pool(Unit u, const std::string& t) noexcept
 {
   return houseKey(AccountType::TournamentPool, u, t);
 }
 
-AccountKey feeIncome(Unit u)
+AccountKey feeIncome(Unit u) noexcept
 {
   return houseKey(AccountType::HouseFeeIncome, u, "0");
 }
 
-AccountKey issuer(Unit chips, const std::string& t)
+AccountKey issuer(Unit chips, const std::string& t) noexcept
 {
   return houseKey(AccountType::TournamentChipIssuer, chips, t);
 }
 
-AccountKey chipsInPlay(OwnerId p, Unit chips, const std::string& session)
+AccountKey chipsInPlay(OwnerId p, Unit chips, const std::string& session) noexcept
 {
   return playerKey(AccountType::PlayerInPlay, p, chips, session);
 }
 
-std::string orDefault(const std::string& key, std::string fallback)
+std::string orDefault(const std::string& key, std::string fallback) noexcept
 {
   return key.empty() ? std::move(fallback) : key;
 }
 
-TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount)
+TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount) noexcept
 {
   return TransferSpec{
     .from     = from,
@@ -55,7 +55,7 @@ TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount)
   };
 }
 
-Link competition(const std::string& t)
+Link competition(const std::string& t) noexcept
 {
   return Link{
     .type = LinkType::Competition,
@@ -64,7 +64,7 @@ Link competition(const std::string& t)
 }
 
 // The transfers that move something (amount > 0): optional parts of a fixed entry.
-std::vector<TransferSpec> positive(std::initializer_list<TransferSpec> transfers)
+std::vector<TransferSpec> positive(std::initializer_list<TransferSpec> transfers) noexcept
 {
   std::vector<TransferSpec> out;
   std::copy_if(transfers.begin(),
@@ -78,7 +78,7 @@ std::vector<TransferSpec> positive(std::initializer_list<TransferSpec> transfers
 }
 
 // `body` that burns every chip of `held` (planner), closing it; nothing when it holds none.
-JournalEntrySpec burnAll(JournalEntrySpec body, const AccountKey& held, const AccountKey& iss)
+JournalEntrySpec burnAll(JournalEntrySpec body, const AccountKey& held, const AccountKey& iss) noexcept
 {
   body.reads.push_back(held);
   body.reads.push_back(iss);
@@ -93,7 +93,7 @@ JournalEntrySpec burnAll(JournalEntrySpec body, const AccountKey& held, const Ac
 
 // A signed amount between a house account and the player's available money; nullopt for 0 and
 // for INT64_MIN, which has no positive counterpart to move.
-std::optional<TransferSpec> signedTransfer(const AccountKey& house, const AccountKey& player, Amount signedAmount)
+std::optional<TransferSpec> signedTransfer(const AccountKey& house, const AccountKey& player, Amount signedAmount) noexcept
 {
   const auto taken = checked::neg(signedAmount);
   if (signedAmount == 0 || !taken)
@@ -103,7 +103,7 @@ std::optional<TransferSpec> signedTransfer(const AccountKey& house, const Accoun
   return signedAmount > 0 ? move(house, player, signedAmount) : move(player, house, *taken);
 }
 
-R signedEntry(JournalTemplate id, const Meta& meta, AccountType houseType, OwnerId player, const Funds& signedFunds, std::string key)
+R signedEntry(JournalTemplate id, const Meta& meta, AccountType houseType, OwnerId player, const Funds& signedFunds, std::string key) noexcept
 {
   const auto transfer = signedTransfer(houseKey(houseType, signedFunds.unit), available(player, signedFunds.unit), signedFunds.amount);
   if (!transfer)
@@ -118,7 +118,7 @@ R signedEntry(JournalTemplate id, const Meta& meta, AccountType houseType, Owner
                     }));
 }
 
-std::string notOneUnit()
+std::string notOneUnit() noexcept
 {
   return "the amounts must be in one money type and currency";
 }
@@ -128,7 +128,7 @@ std::string notOneUnit()
 namespace tournament
 {
 
-R boughtIn(const Meta& meta, const BuyInArgs& a)
+R boughtIn(const Meta& meta, const BuyInArgs& a) noexcept
 {
   if (a.fee.unit != a.buyIn.unit)
   {
@@ -187,7 +187,7 @@ R boughtIn(const Meta& meta, const BuyInArgs& a)
                     }));
 }
 
-JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, Unit chipUnit, const std::string& t, const std::string& session, std::string key)
+JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, Unit chipUnit, const std::string& t, const std::string& session, std::string key) noexcept
 {
   return spec(JournalTemplate::TournamentCashedOut,
               meta,
@@ -200,7 +200,7 @@ JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, Unit chipUnit, cons
                 issuer(chipUnit, t)));
 }
 
-R refunded(const Meta& meta, const RefundArgs& a)
+R refunded(const Meta& meta, const RefundArgs& a) noexcept
 {
   if (a.fee.unit != a.buyIn.unit)
   {
@@ -220,7 +220,7 @@ R refunded(const Meta& meta, const RefundArgs& a)
                       issuer(a.chipUnit, a.tournamentId))));
 }
 
-JournalEntrySpec prizeAwarded(const Meta& meta, const PrizeArgs& a)
+JournalEntrySpec prizeAwarded(const Meta& meta, const PrizeArgs& a) noexcept
 {
   const AccountKey p       = pool(a.funds.unit, a.tournamentId);
   const AccountKey overlay = houseKey(AccountType::HouseOverlayExpense, a.funds.unit);
@@ -241,7 +241,7 @@ JournalEntrySpec prizeAwarded(const Meta& meta, const PrizeArgs& a)
               });
 }
 
-JournalEntrySpec closed(const Meta& meta, Unit unit, Unit chipUnit, const std::string& t)
+JournalEntrySpec closed(const Meta& meta, Unit unit, Unit chipUnit, const std::string& t) noexcept
 {
   const AccountKey p   = pool(unit, t);
   const AccountKey fee = feeIncome(unit);
@@ -269,7 +269,7 @@ namespace promo
 {
 
 JournalEntrySpec
-credited(const Meta& meta, OwnerId player, const std::string& campaign, const Funds& funds, std::string key, const std::optional<std::string>& tableId)
+credited(const Meta& meta, OwnerId player, const std::string& campaign, const Funds& funds, std::string key, const std::optional<std::string>& tableId) noexcept
 {
   const Unit unit = funds.unit;
   const Link campaignLink{
@@ -297,7 +297,7 @@ credited(const Meta& meta, OwnerId player, const std::string& campaign, const Fu
 namespace compensation
 {
 
-JournalEntrySpec paid(const Meta& meta, OwnerId player, const Funds& funds, std::string key)
+JournalEntrySpec paid(const Meta& meta, OwnerId player, const Funds& funds, std::string key) noexcept
 {
   return spec(JournalTemplate::CompensationPaid,
               meta,
@@ -312,7 +312,7 @@ JournalEntrySpec paid(const Meta& meta, OwnerId player, const Funds& funds, std:
 namespace payroll
 {
 
-R paid(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string key)
+R paid(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string key) noexcept
 {
   return signedEntry(JournalTemplate::PayrollPaid, meta, AccountType::HousePayrollExpense, player, signedFunds, std::move(key));
 }
@@ -322,7 +322,7 @@ R paid(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string k
 namespace p2p
 {
 
-JournalEntrySpec transferred(const Meta& meta, OwnerId sender, OwnerId receiver, const Funds& funds, std::string key)
+JournalEntrySpec transferred(const Meta& meta, OwnerId sender, OwnerId receiver, const Funds& funds, std::string key) noexcept
 {
   return spec(JournalTemplate::P2pTransferred,
               meta,
@@ -337,7 +337,7 @@ JournalEntrySpec transferred(const Meta& meta, OwnerId sender, OwnerId receiver,
 namespace managed
 {
 
-JournalEntrySpec toppedUp(const Meta& meta, OwnerId player, const Funds& funds, std::string key)
+JournalEntrySpec toppedUp(const Meta& meta, OwnerId player, const Funds& funds, std::string key) noexcept
 {
   return spec(JournalTemplate::ManagedToppedUp,
               meta,
@@ -347,7 +347,7 @@ JournalEntrySpec toppedUp(const Meta& meta, OwnerId player, const Funds& funds, 
               });
 }
 
-JournalEntrySpec flushed(const Meta& meta, OwnerId player, Unit unit, std::string key)
+JournalEntrySpec flushed(const Meta& meta, OwnerId player, Unit unit, std::string key) noexcept
 {
   const AccountKey avail = available(player, unit);
   const AccountKey flt   = houseKey(AccountType::HouseManagedFloat, unit);
@@ -370,17 +370,17 @@ JournalEntrySpec flushed(const Meta& meta, OwnerId player, Unit unit, std::strin
 namespace balance
 {
 
-R adjusted(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string key)
+R adjusted(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string key) noexcept
 {
   return signedEntry(JournalTemplate::BalanceAdjusted, meta, AccountType::HouseManualAdjustment, player, signedFunds, std::move(key));
 }
 
-R opened(const Meta& meta, const AccountKey& account, const Funds& funds)
+R opened(const Meta& meta, const AccountKey& account, const Funds& funds) noexcept
 {
   return opened(meta, account, funds, "opening:" + account.toString());
 }
 
-R opened(const Meta& meta, const AccountKey& account, const Funds& funds, std::string key)
+R opened(const Meta& meta, const AccountKey& account, const Funds& funds, std::string key) noexcept
 {
   if (funds.unit != account.unit)
   {
@@ -399,7 +399,7 @@ R opened(const Meta& meta, const AccountKey& account, const Funds& funds, std::s
 namespace currency
 {
 
-R converted(const Meta& meta, const ConvertArgs& a)
+R converted(const Meta& meta, const ConvertArgs& a) noexcept
 {
   if (a.from.unit == a.to.unit)
   {

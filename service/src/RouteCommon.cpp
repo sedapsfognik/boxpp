@@ -1,3 +1,4 @@
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <random>
@@ -15,54 +16,67 @@ namespace boxpp::detail
 
 namespace
 {
-// The element's JSON: what `write` writes through the JSON writer for mimeType.
-nlohmann::json writeJsonValue(std::string_view mimeType, const std::function<WriteResult<>(IDataWriter&)>& write)
+// The element's JSON: what `write` writes through the JSON writer for mimeType, or the error.
+std::optional<std::string> writeJsonValue(std::string_view mimeType, const std::function<WriteResult<>(IDataWriter&)>& write, nlohmann::json& json) noexcept
 {
   ensureNlohmannJsonWriterRegistered();
-  nlohmann::json json;
   const auto writer = AdapterRegistry::instance().createWriter(mimeType, json);
   if (!writer)
   {
-    throw std::runtime_error("Serialization error: No writer registered for MIME type: " + std::string(mimeType));
+    return "No writer registered for MIME type: " + std::string(mimeType);
   }
-  const auto result = write(*writer);
-  if (result.error)
-  {
-    throw std::runtime_error("Serialization error: " + *result.error);
-  }
-  return json;
+  return write(*writer).error;
+}
+
+WriteResult<std::string> failed(const std::string& error) noexcept
+{
+  return WriteResult<std::string>{"Serialization error: " + error, std::nullopt, std::nullopt};
 }
 } // namespace
 
-std::string writeJson(std::string_view mimeType, const std::function<WriteResult<>(IDataWriter&)>& write)
+WriteResult<std::string> writeJson(std::string_view mimeType, const std::function<WriteResult<>(IDataWriter&)>& write) noexcept
 {
-  return writeJsonValue(mimeType, write).dump();
+  nlohmann::json json;
+  if (const auto error = writeJsonValue(mimeType, write, json))
+  {
+    return failed(*error);
+  }
+  return WriteResult<std::string>{std::nullopt, std::nullopt, json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)};
 }
 
-std::string writeJsonList(std::string_view mimeType, const std::uint64_t count, const std::function<WriteResult<>(std::uint64_t, IDataWriter&)>& write)
+WriteResult<std::string>
+writeJsonList(std::string_view mimeType, const std::uint64_t count, const std::function<WriteResult<>(std::uint64_t, IDataWriter&)>& write) noexcept
 {
   auto list = nlohmann::json::array();
   for (std::uint64_t i = 0; i < count; ++i)
   {
-    list.push_back(writeJsonValue(mimeType,
-                                  [&write, i](IDataWriter& writer)
-                                  {
-                                    return write(i, writer);
-                                  }));
+    nlohmann::json element;
+    const auto error = writeJsonValue(
+      mimeType,
+      [&write, i](IDataWriter& writer)
+      {
+        return write(i, writer);
+      },
+      element);
+    if (error)
+    {
+      return failed("[" + std::to_string(i) + "] " + *error);
+    }
+    list.push_back(std::move(element));
   }
-  return list.dump();
+  return WriteResult<std::string>{std::nullopt, std::nullopt, list.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)};
 }
 
 } // namespace boxpp::detail
 
-std::string boxpp::threadIdString()
+std::string boxpp::threadIdString() noexcept
 {
   std::ostringstream oss;
   oss << std::this_thread::get_id();
   return oss.str();
 }
 
-std::string boxpp::generateRequestUuid()
+std::string boxpp::generateRequestUuid() noexcept
 {
   static thread_local std::mt19937 rng(
     []
@@ -77,35 +91,37 @@ std::string boxpp::generateRequestUuid()
   const auto d  = (dist(rng) & 0x3FFFu) | 0x8000u; // variant 10xx
   const auto e1 = dist(rng);
   const auto e2 = dist(rng) & 0xFFFFu;
-  char buf[37];
-  std::snprintf(buf, sizeof(buf), "%08x-%04x-%04x-%04x-%04x%08x", a, b & 0xFFFFu, c, d, e2, e1);
-  return buf;
+  std::array<char, 37> buf{};
+  std::snprintf(buf.data(), buf.size(), "%08x-%04x-%04x-%04x-%04x%08x", a, b & 0xFFFFu, c, d, e2, e1);
+  return std::string(buf.data());
 }
 
-std::string& boxpp::threadRequestUuid()
+std::string& boxpp::threadRequestUuid() noexcept
 {
   thread_local std::string s;
   return s;
 }
 
-std::string boxpp::injectDebugData(const std::string& jsonStr, double handlerFnMs)
+std::string boxpp::injectDebugData(const std::string& jsonStr, double handlerFnMs) noexcept
 {
   auto json = nlohmann::json::parse(jsonStr, nullptr, /*allow_exceptions=*/false);
   if (!json.is_object())
   {
     return jsonStr; // not JSON, or a list response: no debug_data
   }
-  json["debug_data"] = {{"handler_fn_ms", static_cast<int64_t>(handlerFnMs)}, {"thread_id", boxpp::threadIdString()}};
-  const auto& uuid   = boxpp::threadRequestUuid();
+  nlohmann::json debugData = {{"handler_fn_ms", static_cast<int64_t>(handlerFnMs)}, {"thread_id", boxpp::threadIdString()}};
+  const auto& uuid         = boxpp::threadRequestUuid();
   if (!uuid.empty())
   {
-    json["debug_data"]["request_uuid"] = uuid;
+    debugData.emplace("request_uuid", uuid);
   }
+  json.erase("debug_data"); // replaced, as before
+  json.emplace("debug_data", std::move(debugData));
   // The request UUID is the client's X-Request-Id: invalid UTF-8 is replaced, never thrown.
   return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
-std::string boxpp::makeErrorResponse(const std::string& error, double handlerFnMs)
+std::string boxpp::makeErrorResponse(const std::string& error, double handlerFnMs) noexcept
 {
   return boxpp::injectDebugData(boxpp::httpErrorJson(error), handlerFnMs);
 }

@@ -21,10 +21,11 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <boxpp/fatal.hpp>
 
 #include <string_view>
 
@@ -45,7 +46,7 @@ struct DeclaredResources
 };
 
 /// "a, b, c" — for error messages.
-inline std::string joinResourceNames(const std::vector<std::string>& names)
+inline std::string joinResourceNames(const std::vector<std::string>& names) noexcept
 {
   if (names.empty())
   {
@@ -66,15 +67,15 @@ inline std::vector<std::string>
 checkResourceNames(const std::string& kind, const std::vector<std::string>& declared, const std::vector<std::string>& configured)
 {
   std::vector<std::string> errors;
-  for (std::uint64_t i = 0; i < configured.size(); ++i)
+  for (auto entry = configured.begin(); entry != configured.end(); ++entry)
   {
-    if (std::find(configured.begin(), configured.begin() + static_cast<std::int64_t>(i), configured[i]) != configured.begin() + static_cast<std::int64_t>(i))
+    if (std::find(configured.begin(), entry, *entry) != entry)
     {
-      errors.push_back("settings '" + kind + "' has two entries named '" + configured[i] + "'");
+      errors.push_back("settings '" + kind + "' has two entries named '" + *entry + "'");
     }
-    else if (std::find(declared.begin(), declared.end(), configured[i]) == declared.end())
+    else if (std::find(declared.begin(), declared.end(), *entry) == declared.end())
     {
-      errors.push_back("settings '" + kind + "' has an entry '" + configured[i] + "' that the service spec does not declare (resources." + kind + ": " +
+      errors.push_back("settings '" + kind + "' has an entry '" + *entry + "' that the service spec does not declare (resources." + kind + ": " +
                        joinResourceNames(declared) + ")");
     }
   }
@@ -102,7 +103,7 @@ public:
     std::unique_ptr<Resource> resource;
   };
 
-  explicit NamedResources(std::string kind) : kind_(std::move(kind))
+  explicit NamedResources(std::string kind) noexcept : kind_(std::move(kind))
   {
   }
 
@@ -112,10 +113,9 @@ public:
   }
 
   /// The new entry; the reference stays valid when more entries are added.
-  Entry& add(std::string name, std::shared_ptr<const SettingsT> settings)
+  Entry& add(std::string name, std::shared_ptr<const SettingsT> settings) noexcept
   {
-    entries_.push_back(Entry{std::move(name), std::move(settings), nullptr});
-    return entries_.back();
+    return entries_.emplace_back(Entry{std::move(name), std::move(settings), nullptr});
   }
 
   bool has(std::string_view name) const noexcept
@@ -124,33 +124,34 @@ public:
     return e != nullptr && e->resource != nullptr;
   }
 
-  /// The resource; throws std::logic_error naming the service, the kind and
-  /// what is configured when there is no such resource (or it is not started).
-  Resource& get(std::string_view name, const std::string& service) const
+  /// The resource. No such resource, or one used before start() created it, is a
+  /// programming error (the spec declares every name): boxpp::fatal names the
+  /// service, the kind and what is configured.
+  Resource& get(std::string_view name, const std::string& service) const noexcept
   {
     const Entry* const e = find(name);
     if (e == nullptr)
     {
-      throw std::logic_error(missing(name, service));
+      fatal(missing(name, service));
     }
     if (e->resource == nullptr)
     {
-      throw std::logic_error(kind_ + " '" + std::string(name) + "' of service '" + service + "' is used before BaseService::start() created it");
+      fatal(kind_ + " '" + std::string(name) + "' of service '" + service + "' is used before BaseService::start() created it");
     }
     return *e->resource;
   }
 
-  std::shared_ptr<const SettingsT> settings(std::string_view name, const std::string& service) const
+  std::shared_ptr<const SettingsT> settings(std::string_view name, const std::string& service) const noexcept
   {
     const Entry* const e = find(name);
     if (e == nullptr)
     {
-      throw std::logic_error(missing(name, service));
+      fatal(missing(name, service));
     }
     return e->settings;
   }
 
-  std::vector<std::string> names() const
+  std::vector<std::string> names() const noexcept
   {
     std::vector<std::string> out;
     for (const auto& e : entries_)
@@ -203,7 +204,7 @@ private:
     return nullptr;
   }
 
-  std::string missing(std::string_view name, const std::string& service) const
+  std::string missing(std::string_view name, const std::string& service) const noexcept
   {
     return "service '" + service + "' has no " + kind_ + " named '" + std::string(name) + "' (declared: " + joinResourceNames(names()) + ")";
   }

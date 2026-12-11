@@ -5,6 +5,7 @@
 
 #include <boxpp/adapters/adapter_registry.hpp>
 #include <boxpp/adapters/protobuf/protobuf_writer.hpp>
+#include <boxpp/safe.hpp>
 #include <google/protobuf/descriptor.h>
 #include <google/protobuf/message.h>
 #include <google/protobuf/reflection.h>
@@ -20,7 +21,7 @@ namespace
 // Auto-register protobuf writer
 struct ProtobufWriterRegistrar
 {
-  ProtobufWriterRegistrar()
+  ProtobufWriterRegistrar() noexcept
   {
     AdapterRegistry::instance().registerProtobufWriter("application/x-protobuf",
                                                        [](google::protobuf::Message& message)
@@ -37,7 +38,7 @@ static ProtobufWriterRegistrar protobufWriterRegistrar;
 namespace
 {
 
-bool fieldIsInteger(const google::protobuf::FieldDescriptor* field)
+bool fieldIsInteger(const google::protobuf::FieldDescriptor* field) noexcept
 {
   if (!field)
   {
@@ -56,7 +57,7 @@ bool fieldIsInteger(const google::protobuf::FieldDescriptor* field)
   }
 }
 
-bool fieldIsFloating(const google::protobuf::FieldDescriptor* field)
+bool fieldIsFloating(const google::protobuf::FieldDescriptor* field) noexcept
 {
   if (!field)
   {
@@ -81,14 +82,14 @@ ProtobufMessageWriter::ProtobufMessageWriter(google::protobuf::Message& message)
 {
 }
 
-std::string_view ProtobufMessageWriter::getMimeType() const
+std::string_view ProtobufMessageWriter::getMimeType() const noexcept
 {
   return "application/x-protobuf";
 }
 
-std::optional<int64_t> ProtobufMessageWriter::commit()
+CommitResult ProtobufMessageWriter::commit() noexcept
 {
-  return std::nullopt;
+  return {};
 }
 
 ProtobufMessageWriter::ResolvedField ProtobufMessageWriter::resolveField(const std::string_view fieldPath) const noexcept
@@ -104,7 +105,7 @@ ProtobufMessageWriter::ResolvedField ProtobufMessageWriter::resolveField(const s
   {
     const auto dotPos            = remaining.find('.');
     const bool isLast            = (dotPos == std::string_view::npos);
-    const std::string_view token = isLast ? remaining : remaining.substr(0, dotPos);
+    const std::string_view token = isLast ? remaining : slice(remaining, 0, dotPos);
     if (token.empty())
     {
       resolved.field = nullptr;
@@ -142,7 +143,7 @@ ProtobufMessageWriter::ResolvedField ProtobufMessageWriter::resolveField(const s
     resolved.descriptor = subMessage->GetDescriptor();
     resolved.reflection = subMessage->GetReflection();
 
-    remaining = remaining.substr(dotPos + 1);
+    remaining = slice(remaining, dotPos + 1);
     if (remaining.empty())
     {
       resolved.field = nullptr;
@@ -151,259 +152,224 @@ ProtobufMessageWriter::ResolvedField ProtobufMessageWriter::resolveField(const s
   }
 }
 
-std::optional<std::string> ProtobufMessageWriter::setInt8Field(const std::string_view fieldName, const int8_t value)
+std::optional<std::string> ProtobufMessageWriter::setInt8Field(const std::string_view fieldName, const int8_t value) noexcept
 {
   return setSignedIntegralField(fieldName, static_cast<int64_t>(value));
 }
 
-std::optional<std::string> ProtobufMessageWriter::setInt16Field(const std::string_view fieldName, const int16_t value)
+std::optional<std::string> ProtobufMessageWriter::setInt16Field(const std::string_view fieldName, const int16_t value) noexcept
 {
   return setSignedIntegralField(fieldName, static_cast<int64_t>(value));
 }
 
-std::optional<std::string> ProtobufMessageWriter::setInt32Field(const std::string_view fieldName, const int32_t value)
+std::optional<std::string> ProtobufMessageWriter::setInt32Field(const std::string_view fieldName, const int32_t value) noexcept
 {
   return setSignedIntegralField(fieldName, static_cast<int64_t>(value));
 }
 
-std::optional<std::string> ProtobufMessageWriter::setInt64Field(const std::string_view fieldName, const int64_t value)
+std::optional<std::string> ProtobufMessageWriter::setInt64Field(const std::string_view fieldName, const int64_t value) noexcept
 {
   return setSignedIntegralField(fieldName, value);
 }
 
-std::optional<std::string> ProtobufMessageWriter::setUInt8Field(const std::string_view fieldName, const uint8_t value)
+std::optional<std::string> ProtobufMessageWriter::setUInt8Field(const std::string_view fieldName, const uint8_t value) noexcept
 {
   return setUnsignedIntegralField(fieldName, static_cast<uint64_t>(value));
 }
 
-std::optional<std::string> ProtobufMessageWriter::setUInt16Field(const std::string_view fieldName, const uint16_t value)
+std::optional<std::string> ProtobufMessageWriter::setUInt16Field(const std::string_view fieldName, const uint16_t value) noexcept
 {
   return setUnsignedIntegralField(fieldName, static_cast<uint64_t>(value));
 }
 
-std::optional<std::string> ProtobufMessageWriter::setUInt32Field(const std::string_view fieldName, const uint32_t value)
+std::optional<std::string> ProtobufMessageWriter::setUInt32Field(const std::string_view fieldName, const uint32_t value) noexcept
 {
   return setUnsignedIntegralField(fieldName, static_cast<uint64_t>(value));
 }
 
-std::optional<std::string> ProtobufMessageWriter::setUInt64Field(const std::string_view fieldName, const uint64_t value)
+std::optional<std::string> ProtobufMessageWriter::setUInt64Field(const std::string_view fieldName, const uint64_t value) noexcept
 {
   return setUnsignedIntegralField(fieldName, value);
 }
 
-std::optional<std::string> ProtobufMessageWriter::setStringField(const std::string_view fieldName, const std::string& value)
+std::optional<std::string> ProtobufMessageWriter::setStringField(const std::string_view fieldName, const std::string& value) noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field || !resolved.reflection || !resolved.message || field->is_repeated() || field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_STRING)
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field || !resolved.reflection || !resolved.message || field->is_repeated() || field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_STRING)
-    {
-      return "Field '" + std::string(fieldName) + "' is not a valid string field";
-    }
-    resolved.reflection->SetString(resolved.message, field, value);
-    return std::nullopt;
+    return "Field '" + std::string(fieldName) + "' is not a valid string field";
   }
-  catch (...)
-  {
-    return "Exception setting string field '" + std::string(fieldName) + "'";
-  }
+  resolved.reflection->SetString(resolved.message, field, value);
+  return std::nullopt;
 }
 
-std::optional<std::string> ProtobufMessageWriter::setBoolField(const std::string_view fieldName, const bool value)
+std::optional<std::string> ProtobufMessageWriter::setBoolField(const std::string_view fieldName, const bool value) noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field || !resolved.reflection || !resolved.message || field->is_repeated() || field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_BOOL)
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field || !resolved.reflection || !resolved.message || field->is_repeated() || field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_BOOL)
-    {
-      return "Field '" + std::string(fieldName) + "' is not a valid bool field";
-    }
-    resolved.reflection->SetBool(resolved.message, field, value);
-    return std::nullopt;
+    return "Field '" + std::string(fieldName) + "' is not a valid bool field";
   }
-  catch (...)
-  {
-    return "Exception setting bool field '" + std::string(fieldName) + "'";
-  }
+  resolved.reflection->SetBool(resolved.message, field, value);
+  return std::nullopt;
 }
 
-std::optional<std::string> ProtobufMessageWriter::setF32Field(const std::string_view fieldName, const float value)
+std::optional<std::string> ProtobufMessageWriter::setF32Field(const std::string_view fieldName, const float value) noexcept
 {
   return setFloatingField(fieldName, static_cast<double>(value));
 }
 
-std::optional<std::string> ProtobufMessageWriter::setF64Field(const std::string_view fieldName, const double value)
+std::optional<std::string> ProtobufMessageWriter::setF64Field(const std::string_view fieldName, const double value) noexcept
 {
   return setFloatingField(fieldName, value);
 }
 
 std::optional<std::string> ProtobufMessageWriter::setSignedIntegralField(const std::string_view fieldName, const int64_t value) noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field || !resolved.reflection || !resolved.message || field->is_repeated() || !fieldIsInteger(field))
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field || !resolved.reflection || !resolved.message || field->is_repeated() || !fieldIsInteger(field))
-    {
-      return "Field ' + fieldName + \"' is not a valid integer field";
-    }
+    return "Field ' + fieldName + \"' is not a valid integer field";
+  }
 
-    switch (field->cpp_type())
-    {
-      case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
-        if (value < static_cast<int64_t>(std::numeric_limits<int32_t>::min()) || value > static_cast<int64_t>(std::numeric_limits<int32_t>::max()))
-        {
-          return "Value out of range for int32 field \'" + std::string(fieldName) + "\'";
-        }
-        resolved.reflection->SetInt32(resolved.message, field, static_cast<int32_t>(value));
-        break;
-      case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
-        resolved.reflection->SetInt64(resolved.message, field, value);
-        break;
-      case google::protobuf::FieldDescriptor::CPPTYPE_UINT32:
-        if (value < 0 || value > static_cast<int64_t>(std::numeric_limits<uint32_t>::max()))
-        {
-          return "Value out of range for uint32 field \'" + std::string(fieldName) + "\'";
-        }
-        resolved.reflection->SetUInt32(resolved.message, field, static_cast<uint32_t>(value));
-        break;
-      case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
-        if (value < 0)
-        {
-          return "Negative value for uint64 field \'" + std::string(fieldName) + "\'";
-        }
-        resolved.reflection->SetUInt64(resolved.message, field, static_cast<uint64_t>(value));
-        break;
-      case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
-      {
-        const auto* enumDesc = field->enum_type();
-        if (!enumDesc)
-        {
-          return "No enum descriptor for field \'" + std::string(fieldName) + "\'";
-        }
-        const auto* enumValue = enumDesc->FindValueByNumber(static_cast<std::int32_t>(value)); // protobuf: int
-        if (!enumValue)
-        {
-          return "Invalid enum value for field \'" + std::string(fieldName) + "\'";
-        }
-        resolved.reflection->SetEnum(resolved.message, field, enumValue);
-        break;
-      }
-      default:
-        break;
-    }
-    return std::nullopt;
-  }
-  catch (...)
+  switch (field->cpp_type())
   {
-    return "Exception setting signed integral field \'" + std::string(fieldName) + "\'";
+    case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
+      if (value < static_cast<int64_t>(std::numeric_limits<int32_t>::min()) || value > static_cast<int64_t>(std::numeric_limits<int32_t>::max()))
+      {
+        return "Value out of range for int32 field \'" + std::string(fieldName) + "\'";
+      }
+      resolved.reflection->SetInt32(resolved.message, field, static_cast<int32_t>(value));
+      break;
+    case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
+      resolved.reflection->SetInt64(resolved.message, field, value);
+      break;
+    case google::protobuf::FieldDescriptor::CPPTYPE_UINT32:
+      if (value < 0 || value > static_cast<int64_t>(std::numeric_limits<uint32_t>::max()))
+      {
+        return "Value out of range for uint32 field \'" + std::string(fieldName) + "\'";
+      }
+      resolved.reflection->SetUInt32(resolved.message, field, static_cast<uint32_t>(value));
+      break;
+    case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
+      if (value < 0)
+      {
+        return "Negative value for uint64 field \'" + std::string(fieldName) + "\'";
+      }
+      resolved.reflection->SetUInt64(resolved.message, field, static_cast<uint64_t>(value));
+      break;
+    case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
+    {
+      const auto* enumDesc = field->enum_type();
+      if (!enumDesc)
+      {
+        return "No enum descriptor for field \'" + std::string(fieldName) + "\'";
+      }
+      const auto* enumValue = enumDesc->FindValueByNumber(static_cast<std::int32_t>(value)); // protobuf: int
+      if (!enumValue)
+      {
+        return "Invalid enum value for field \'" + std::string(fieldName) + "\'";
+      }
+      resolved.reflection->SetEnum(resolved.message, field, enumValue);
+      break;
+    }
+    default:
+      break;
   }
+  return std::nullopt;
 }
 
 std::optional<std::string> ProtobufMessageWriter::setUnsignedIntegralField(const std::string_view fieldName, const uint64_t value) noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field || !resolved.reflection || !resolved.message || field->is_repeated() || !fieldIsInteger(field))
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field || !resolved.reflection || !resolved.message || field->is_repeated() || !fieldIsInteger(field))
-    {
-      return "Field ' + fieldName + \"' is not a valid integer field";
-    }
+    return "Field ' + fieldName + \"' is not a valid integer field";
+  }
 
-    switch (field->cpp_type())
-    {
-      case google::protobuf::FieldDescriptor::CPPTYPE_UINT32:
-        if (value > std::numeric_limits<uint32_t>::max())
-        {
-          return "Value out of range for uint32 field \'" + std::string(fieldName) + "\'";
-        }
-        resolved.reflection->SetUInt32(resolved.message, field, static_cast<uint32_t>(value));
-        break;
-      case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
-        resolved.reflection->SetUInt64(resolved.message, field, value);
-        break;
-      case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
-        if (value > static_cast<uint64_t>(std::numeric_limits<int32_t>::max()))
-        {
-          return "Value out of range for int32 field \'" + std::string(fieldName) + "\'";
-        }
-        resolved.reflection->SetInt32(resolved.message, field, static_cast<int32_t>(value));
-        break;
-      case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
-        if (value > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
-        {
-          return "Value out of range for int64 field \'" + std::string(fieldName) + "\'";
-        }
-        resolved.reflection->SetInt64(resolved.message, field, static_cast<int64_t>(value));
-        break;
-      case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
-      {
-        const auto* enumDesc = field->enum_type();
-        if (!enumDesc)
-        {
-          return "No enum descriptor for field \'" + std::string(fieldName) + "\'";
-        }
-        if (value > static_cast<uint64_t>(std::numeric_limits<std::int32_t>::max()))
-        {
-          return "Enum value out of range for field \'" + std::string(fieldName) + "\'";
-        }
-        const auto* enumValue = enumDesc->FindValueByNumber(static_cast<std::int32_t>(value)); // protobuf: int
-        if (!enumValue)
-        {
-          return "Invalid enum value for field \'" + std::string(fieldName) + "\'";
-        }
-        resolved.reflection->SetEnum(resolved.message, field, enumValue);
-        break;
-      }
-      default:
-        break;
-    }
-    return std::nullopt;
-  }
-  catch (...)
+  switch (field->cpp_type())
   {
-    return "Exception setting unsigned integral field \'" + std::string(fieldName) + "\'";
+    case google::protobuf::FieldDescriptor::CPPTYPE_UINT32:
+      if (value > std::numeric_limits<uint32_t>::max())
+      {
+        return "Value out of range for uint32 field \'" + std::string(fieldName) + "\'";
+      }
+      resolved.reflection->SetUInt32(resolved.message, field, static_cast<uint32_t>(value));
+      break;
+    case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
+      resolved.reflection->SetUInt64(resolved.message, field, value);
+      break;
+    case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
+      if (value > static_cast<uint64_t>(std::numeric_limits<int32_t>::max()))
+      {
+        return "Value out of range for int32 field \'" + std::string(fieldName) + "\'";
+      }
+      resolved.reflection->SetInt32(resolved.message, field, static_cast<int32_t>(value));
+      break;
+    case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
+      if (value > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
+      {
+        return "Value out of range for int64 field \'" + std::string(fieldName) + "\'";
+      }
+      resolved.reflection->SetInt64(resolved.message, field, static_cast<int64_t>(value));
+      break;
+    case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
+    {
+      const auto* enumDesc = field->enum_type();
+      if (!enumDesc)
+      {
+        return "No enum descriptor for field \'" + std::string(fieldName) + "\'";
+      }
+      if (value > static_cast<uint64_t>(std::numeric_limits<std::int32_t>::max()))
+      {
+        return "Enum value out of range for field \'" + std::string(fieldName) + "\'";
+      }
+      const auto* enumValue = enumDesc->FindValueByNumber(static_cast<std::int32_t>(value)); // protobuf: int
+      if (!enumValue)
+      {
+        return "Invalid enum value for field \'" + std::string(fieldName) + "\'";
+      }
+      resolved.reflection->SetEnum(resolved.message, field, enumValue);
+      break;
+    }
+    default:
+      break;
   }
+  return std::nullopt;
 }
 
 std::optional<std::string> ProtobufMessageWriter::setFloatingField(const std::string_view fieldName, const double value) noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field || !resolved.reflection || !resolved.message || field->is_repeated() || !fieldIsFloating(field))
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field || !resolved.reflection || !resolved.message || field->is_repeated() || !fieldIsFloating(field))
-    {
-      return "Field ' + fieldName + \"' is not a valid floating point field";
-    }
+    return "Field ' + fieldName + \"' is not a valid floating point field";
+  }
 
-    switch (field->cpp_type())
-    {
-      case google::protobuf::FieldDescriptor::CPPTYPE_FLOAT:
-        if (value < -static_cast<double>(std::numeric_limits<float>::max()) || value > static_cast<double>(std::numeric_limits<float>::max()))
-        {
-          return "Value out of range for float field \'" + std::string(fieldName) + "\'";
-        }
-        resolved.reflection->SetFloat(resolved.message, field, static_cast<float>(value));
-        break;
-      case google::protobuf::FieldDescriptor::CPPTYPE_DOUBLE:
-        resolved.reflection->SetDouble(resolved.message, field, value);
-        break;
-      default:
-        break;
-    }
-    return std::nullopt;
-  }
-  catch (...)
+  switch (field->cpp_type())
   {
-    return "Exception setting floating point field \'" + std::string(fieldName) + "\'";
+    case google::protobuf::FieldDescriptor::CPPTYPE_FLOAT:
+      if (value < -static_cast<double>(std::numeric_limits<float>::max()) || value > static_cast<double>(std::numeric_limits<float>::max()))
+      {
+        return "Value out of range for float field \'" + std::string(fieldName) + "\'";
+      }
+      resolved.reflection->SetFloat(resolved.message, field, static_cast<float>(value));
+      break;
+    case google::protobuf::FieldDescriptor::CPPTYPE_DOUBLE:
+      resolved.reflection->SetDouble(resolved.message, field, value);
+      break;
+    default:
+      break;
   }
+  return std::nullopt;
 }
 
-std::optional<std::string> ProtobufMessageWriter::setRawJsonField(std::string_view /*fieldName*/, const std::string& /*jsonStr*/)
+std::optional<std::string> ProtobufMessageWriter::setRawJsonField(std::string_view /*fieldName*/, const std::string& /*jsonStr*/) noexcept
 {
   return std::string{"setRawJsonField not supported by this writer"};
 }

@@ -1,16 +1,17 @@
 #include <cstdint>
 
+#include <boxpp/adapters/detail/number_text.hpp>
 #include <boxpp/adapters/pistache/pistache_form_data_reader.hpp>
 
 namespace boxpp
 {
 
-std::string_view PistacheFormDataReader::getMimeType() const
+std::string_view PistacheFormDataReader::getMimeType() const noexcept
 {
   return "multipart/form-data";
 }
 
-PistacheFormDataReader::PistacheFormDataReader(const std::map<std::string, std::string>& formData) : formData_(formData)
+PistacheFormDataReader::PistacheFormDataReader(const std::map<std::string, std::string>& formData) noexcept : formData_(formData)
 {
 }
 
@@ -37,15 +38,13 @@ std::optional<std::string> PistacheFormDataReader::getInt32Field(const std::stri
     value = std::nullopt;
     return std::nullopt;
   }
-  try
-  {
-    value = static_cast<std::int32_t>(std::stoi(it->second));
-    return std::nullopt;
-  }
-  catch (...)
+  const auto parsed = detail::numberFromText<std::int32_t>(it->second);
+  if (!parsed)
   {
     return "Failed to parse field as int32";
   }
+  value = *parsed;
+  return std::nullopt;
 }
 
 std::optional<std::string> PistacheFormDataReader::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
@@ -91,15 +90,13 @@ std::optional<std::string> PistacheFormDataReader::getInt64Field(const std::stri
     value = std::nullopt;
     return std::nullopt;
   }
-  try
-  {
-    value = static_cast<std::int64_t>(std::stoll(it->second));
-    return std::nullopt;
-  }
-  catch (...)
+  const auto parsed = detail::numberFromText<std::int64_t>(it->second);
+  if (!parsed)
   {
     return "Failed to parse field as int64";
   }
+  value = *parsed;
+  return std::nullopt;
 }
 
 std::optional<std::string> PistacheFormDataReader::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
@@ -145,15 +142,13 @@ std::optional<std::string> PistacheFormDataReader::getUInt32Field(const std::str
     value = std::nullopt;
     return std::nullopt;
   }
-  try
-  {
-    value = static_cast<std::uint32_t>(std::stoul(it->second));
-    return std::nullopt;
-  }
-  catch (...)
+  const auto parsed = detail::numberFromText<std::uint32_t>(it->second);
+  if (!parsed)
   {
     return "Failed to parse field as uint32";
   }
+  value = *parsed;
+  return std::nullopt;
 }
 
 std::optional<std::string> PistacheFormDataReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
@@ -165,15 +160,13 @@ std::optional<std::string> PistacheFormDataReader::getUInt64Field(const std::str
     value = std::nullopt;
     return std::nullopt;
   }
-  try
-  {
-    value = static_cast<std::uint64_t>(std::stoull(it->second));
-    return std::nullopt;
-  }
-  catch (...)
+  const auto parsed = detail::numberFromText<std::uint64_t>(it->second);
+  if (!parsed)
   {
     return "Failed to parse field as uint64";
   }
+  value = *parsed;
+  return std::nullopt;
 }
 
 std::optional<std::string> PistacheFormDataReader::isStringField(const std::string_view fieldName) const noexcept
@@ -261,15 +254,13 @@ std::optional<std::string> PistacheFormDataReader::getF32Field(const std::string
     value = std::nullopt;
     return std::nullopt;
   }
-  try
-  {
-    value = std::stof(it->second);
-    return std::nullopt;
-  }
-  catch (...)
+  const auto parsed = detail::numberFromText<float>(it->second);
+  if (!parsed)
   {
     return "Failed to parse field as float";
   }
+  value = *parsed;
+  return std::nullopt;
 }
 
 std::optional<std::string> PistacheFormDataReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
@@ -281,15 +272,13 @@ std::optional<std::string> PistacheFormDataReader::getF64Field(const std::string
     value = std::nullopt;
     return std::nullopt;
   }
-  try
-  {
-    value = std::stod(it->second);
-    return std::nullopt;
-  }
-  catch (...)
+  const auto parsed = detail::numberFromText<double>(it->second);
+  if (!parsed)
   {
     return "Failed to parse field as double";
   }
+  value = *parsed;
+  return std::nullopt;
 }
 
 std::optional<std::string> PistacheFormDataReader::isArrayField(const std::string_view /*fieldName*/) const noexcept

@@ -15,19 +15,19 @@ namespace boxpp
 class CrashHandler
 {
 public:
-  static bool initialize(const std::string& dumpPath = "./crashes");
+  static bool initialize(const std::string& dumpPath = "./crashes") noexcept;
 
-  static void shutdown();
+  static void shutdown() noexcept;
 
-  static std::string getDumpPath();
+  static std::string getDumpPath() noexcept;
 
 private:
   static std::string dumpPath_;
   static bool initialized_;
 
-  static void signalHandler(int signum);
-  static void writeCrashReport(std::int32_t signum, void* frames[], std::int32_t traceSize);
-  static const char* getSignalName(std::int32_t signum);
+  static void signalHandler(int signum) noexcept;
+  static void writeCrashReport(std::int32_t signum, void* frames[], std::int32_t traceSize); // safe: backtrace(3)'s C array
+  static const char* getSignalName(std::int32_t signum) noexcept;
 };
 
 } // namespace boxpp

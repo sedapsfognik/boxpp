@@ -15,7 +15,7 @@ class IDataReader
 public:
   virtual ~IDataReader() noexcept = default;
 
-  virtual std::string_view getMimeType() const = 0;
+  virtual std::string_view getMimeType() const noexcept = 0;
 
   virtual std::optional<std::string> hasField(std::string_view fieldName) const noexcept    = 0;
   virtual std::optional<std::string> isNullField(std::string_view fieldName) const noexcept = 0;

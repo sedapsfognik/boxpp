@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const PokerWaitlistReturned& body)
+Receipt post(const PokerWaitlistReturned& body) noexcept
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::poker::waitlistReturned(ledger_service::meta(ledger_api::UpdateBalanceReason::WaitlistReturn),

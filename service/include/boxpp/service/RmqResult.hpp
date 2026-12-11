@@ -31,12 +31,12 @@ public:
   };
 
   // Success — response routed via endpoint-header defaults
-  explicit RmqResult(std::shared_ptr<T> model) : model_(std::move(model)), strategy_(Strategy::ReplyTo)
+  explicit RmqResult(std::shared_ptr<T> model) noexcept : model_(std::move(model)), strategy_(Strategy::ReplyTo)
   {
   }
 
   // Success — response routed to explicit target (overrides endpoint header defaults)
-  RmqResult(std::shared_ptr<T> model, std::string exchange, std::string routingKey)
+  RmqResult(std::shared_ptr<T> model, std::string exchange, std::string routingKey) noexcept
     : model_(std::move(model))
     , strategy_(Strategy::Publish)
     , exchange_(std::move(exchange))
@@ -45,48 +45,48 @@ public:
   }
 
   // Error — message will be nacked
-  static RmqResult<T> makeError(std::string error)
+  static RmqResult<T> makeError(std::string error) noexcept
   {
     return RmqResult<T>(std::move(error), false);
   }
 
   // Transient error — message will be nacked and requeued
-  static RmqResult<T> makeRetry(std::string error)
+  static RmqResult<T> makeRetry(std::string error) noexcept
   {
     return RmqResult<T>(std::move(error), true);
   }
 
-  bool isError() const
+  bool isError() const noexcept
   {
     return error_.has_value();
   }
 
-  bool shouldRequeue() const
+  bool shouldRequeue() const noexcept
   {
     return requeue_;
   }
 
-  const std::optional<std::string>& getError() const
+  const std::optional<std::string>& getError() const noexcept
   {
     return error_;
   }
 
-  std::shared_ptr<T> getModel() const
+  std::shared_ptr<T> getModel() const noexcept
   {
     return model_;
   }
 
-  Strategy getStrategy() const
+  Strategy getStrategy() const noexcept
   {
     return strategy_;
   }
 
-  const std::string& getExchange() const
+  const std::string& getExchange() const noexcept
   {
     return exchange_;
   }
 
-  const std::string& getRoutingKey() const
+  const std::string& getRoutingKey() const noexcept
   {
     return routingKey_;
   }
@@ -95,7 +95,7 @@ private:
   RmqResult() = default;
 
   // Error — nacked, and requeued when requeue is set
-  RmqResult(std::string error, bool requeue) : error_(std::move(error)), requeue_(requeue)
+  RmqResult(std::string error, bool requeue) noexcept : error_(std::move(error)), requeue_(requeue)
   {
   }
 
@@ -115,32 +115,32 @@ template<>
 class RmqResult<void>
 {
 public:
-  static RmqResult<void> ok()
+  static RmqResult<void> ok() noexcept
   {
     return RmqResult<void>();
   }
 
-  static RmqResult<void> makeError(std::string error)
+  static RmqResult<void> makeError(std::string error) noexcept
   {
     return RmqResult<void>(std::move(error), false);
   }
 
-  static RmqResult<void> makeRetry(std::string error)
+  static RmqResult<void> makeRetry(std::string error) noexcept
   {
     return RmqResult<void>(std::move(error), true);
   }
 
-  bool isError() const
+  bool isError() const noexcept
   {
     return error_.has_value();
   }
 
-  bool shouldRequeue() const
+  bool shouldRequeue() const noexcept
   {
     return requeue_;
   }
 
-  const std::optional<std::string>& getError() const
+  const std::optional<std::string>& getError() const noexcept
   {
     return error_;
   }
@@ -148,7 +148,7 @@ public:
 private:
   RmqResult() = default;
 
-  RmqResult(std::string error, bool requeue) : error_(std::move(error)), requeue_(requeue)
+  RmqResult(std::string error, bool requeue) noexcept : error_(std::move(error)), requeue_(requeue)
   {
   }
 

@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const CurrencyConverted& body)
+Receipt post(const CurrencyConverted& body) noexcept
 {
   const ledger::templates::Meta meta{
     .service      = ledger_service::kServiceName,

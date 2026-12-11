@@ -36,23 +36,23 @@ public:
   PostgresSqlppRowWriter() = default;
 
   /// Update mode without a connection (see setExecutor()).
-  explicit PostgresSqlppRowWriter(uint64_t id) : SqlppRowWriterBase(id)
+  explicit PostgresSqlppRowWriter(uint64_t id) noexcept : SqlppRowWriterBase(id)
   {
   }
 
   /// Insert into `table` on `conn` (a sqlpp::postgresql::connection).
   template<typename Connection, typename Table>
-  PostgresSqlppRowWriter(Connection& conn, const Table& table);
+  PostgresSqlppRowWriter(Connection& conn, const Table& table) noexcept;
 
   /// Update the row `updateId` of `table` on `conn`.
   template<typename Connection, typename Table>
-  PostgresSqlppRowWriter(Connection& conn, const Table& table, uint64_t updateId);
+  PostgresSqlppRowWriter(Connection& conn, const Table& table, uint64_t updateId) noexcept;
 
   PostgresSqlppRowWriter(PostgresSqlppRowWriter&&)            = default;
   PostgresSqlppRowWriter& operator=(PostgresSqlppRowWriter&&) = default;
   ~PostgresSqlppRowWriter() noexcept override                 = default;
 
-  std::string_view getMimeType() const override
+  std::string_view getMimeType() const noexcept override
   {
     return "application/x-postgres-row";
   }
@@ -98,7 +98,7 @@ struct PostgresInsertPolicy
       {
         return 0;
       }
-      return static_cast<int64_t>(rows.front().boxppInsertedId.value());
+      return static_cast<int64_t>(rows.front().boxppInsertedId.value()); // safe: sqlpp11 result, empty() checked above
     }
     else
     {
@@ -111,20 +111,20 @@ struct PostgresInsertPolicy
 } // namespace detail
 
 template<typename Connection, typename Table>
-PostgresSqlppRowWriter::PostgresSqlppRowWriter(Connection& conn, const Table& /*table*/)
+PostgresSqlppRowWriter::PostgresSqlppRowWriter(Connection& conn, const Table& /*table*/) noexcept
 {
   setExecutor(
-    [&conn](const SqlppRowWriterBase& w) -> int64_t
+    [&conn](const SqlppRowWriterBase& w) noexcept -> CommitResult
     {
       return detail::executeSqlppWrite<Connection, Table, detail::PostgresInsertPolicy>(w, conn);
     });
 }
 
 template<typename Connection, typename Table>
-PostgresSqlppRowWriter::PostgresSqlppRowWriter(Connection& conn, const Table& /*table*/, uint64_t updateId) : SqlppRowWriterBase(updateId)
+PostgresSqlppRowWriter::PostgresSqlppRowWriter(Connection& conn, const Table& /*table*/, uint64_t updateId) noexcept : SqlppRowWriterBase(updateId)
 {
   setExecutor(
-    [&conn](const SqlppRowWriterBase& w) -> int64_t
+    [&conn](const SqlppRowWriterBase& w) noexcept -> CommitResult
     {
       return detail::executeSqlppWrite<Connection, Table, detail::PostgresInsertPolicy>(w, conn);
     });

@@ -5,6 +5,8 @@
 #include <gtest/gtest.h>
 
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
+#include "utils/rapidjson_access.hpp"
+
 #include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
 #include <boxpp/adapters/json/rapidjson/rapidjson_writer.hpp>
 #include <rapidjson/document.h>
@@ -13,6 +15,8 @@
 #define JSON_READER_CLASS RapidJsonReader
 #define JSON_WRITER_CLASS RapidJsonWriter
 #else
+#include "utils/nlohmann_access.hpp"
+
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
 #include <nlohmann/json.hpp>
@@ -288,7 +292,7 @@ TEST(JsonFactoryLegacyTest, CreatesWriterFromFactory)
   // Verify the value was written to the document
   ASSERT_TRUE(doc.IsObject());
   ASSERT_TRUE(doc.HasMember("key"));
-  EXPECT_STREQ(doc["key"].GetString(), "value");
+  EXPECT_STREQ(boxpp::test::stringOf(boxpp::test::memberOf(&doc, "key")), "value");
 #else
   nlohmann::json json;
   const auto writer = DataWriterFactory::createWriter("application/json", json);
@@ -301,6 +305,6 @@ TEST(JsonFactoryLegacyTest, CreatesWriterFromFactory)
   // Verify the value was written to the JSON object
   ASSERT_TRUE(json.is_object());
   ASSERT_TRUE(json.contains("key"));
-  EXPECT_EQ(json["key"], "value");
+  EXPECT_EQ(boxpp::test::memberOf(json, "key"), "value");
 #endif
 }

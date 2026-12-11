@@ -264,10 +264,13 @@ public:
     const std::optional<std::vector<Address>>& addresses() const;
     const std::optional<nlohmann::json>& metadata() const;
 
+    // Public, but it takes a key only UserProfileValidator can name (a passkey):
+    // the validator is still the only way to build one, with std::make_shared.
+    UserProfile(ConstructKey, /* ... */) noexcept;
+
 private:
-    // Constructor is private - only Validator can create instances
-    UserProfile(/* ... */);
     friend class UserProfileValidator;
+    struct ConstructKey { explicit ConstructKey() = default; };
 
     // All fields are const - truly immutable
     const int64_t userId_;
@@ -570,9 +573,11 @@ auto writer2 = DataWriterFactory::createWriter("application/x-protobuf", protoOu
 
 ### No-Throw Interface
 
-**BOXPP never throws.** The entire public surface — every reader, writer, validator,
-and factory — reports failure through return values, not exceptions. This is a
-deliberate design guarantee, not an accident of implementation:
+**BOXPP never throws, and nothing in it is undefined behaviour.** The entire public
+surface — every reader, writer, validator, factory, client and handler — is `noexcept`
+and reports failure through return values, not exceptions. This is a deliberate design
+guarantee, not an accident of implementation (`tools/boxpp-nothrow` checks it in the
+build):
 
 - **Reader/writer methods are `noexcept`** and return `std::optional<std::string>` —
   `std::nullopt` on success, or an error message describing exactly what went wrong.
@@ -580,6 +585,20 @@ deliberate design guarantee, not an accident of implementation:
   `WriteResult` / `ClientResult` each carry an `error` and an `.ok()` helper.
 - **Errors are values you can route** — log them, return them in a response, reply
   to a bot message — with no `try`/`catch` anywhere in your handlers.
+- **Libraries that throw are caught where they are called.** sqlpp11, redis++,
+  AMQP-CPP, Pistache and Boost.Regex throw; boxpp wraps the one call that uses each
+  (`try // nothrow: <library>`) and turns the exception into that function's error.
+  Everything else uses the library's non-throwing form (`std::from_chars`, nlohmann's
+  `parse(…, nullptr, false)`, Asio's `error_code` overloads).
+- **Checked access, never undefined behaviour.** No `v[i]`, `m[key]`, `front()` or
+  `substr` on data that might not be there: `<boxpp/safe.hpp>` gives
+  `boxpp::elementAt(v, i)` (a pointer, `nullptr` past the end), `valueAt(m, key)`,
+  `firstOf`/`lastOf`, `charAt(text, i)` and `slice(text, pos, len)`.
+- **A programming error is fatal.** What a correct program can't do — a MIME type
+  registered twice, a resource used before `start()` — is `boxpp::fatal(message)`:
+  logged, then the process aborts. Running out of memory terminates too. Inside a
+  handler, the handler guard (below) catches instead, so one request never stops the
+  service.
 
 ```cpp
 // Validation failure is a value, not a thrown exception
@@ -603,18 +622,21 @@ if (auto err = reader.getInt64Field("userId", value)) {
 - **Predictable control flow** — no hidden exit paths through your service handlers.
 - **Safe across boundaries** — error strings cross thread, transport, and process
   boundaries cleanly (HTTP bodies, RMQ nacks, bot replies).
-- **Cheap and `-fno-exceptions` friendly** — the hot path has no exception machinery.
+- **Cheap** — `noexcept` everywhere, so the hot path has no exception machinery.
 - **Detailed by default** — every error is a human-readable message pinpointing the
   offending field, not an opaque status code.
 
 > If a model object exists, it is valid — and it got there without a single
 > exception being thrown.
 
-**Handlers never need a try/catch.** The service macros (`BOXPP_HTTP`, `BOXPP_WS`,
-`BOXPP_RMQ`, `BOXPP_TG_MESSAGE`, `BOXPP_CHRON`) run the handler body inside a guard: if
-code it calls does throw (a database driver, say), the exception is logged and becomes
-the transport's error — a 500, a nacked message, a failed job. A body that doesn't
-throw pays nothing, and a body that does stays free of error plumbing.
+**Handlers never need a try/catch, and never take the service down.** A handler returns
+its error (`Result::notFound(…)`, `makeError`, `ChronResult::error`), and code it calls
+returns errors too — a database call goes through a storage function that catches its
+driver at the boundary. The service macros (`BOXPP_HTTP`, `BOXPP_WS`, `BOXPP_RMQ`,
+`BOXPP_TG_MESSAGE`, `BOXPP_CHRON`) still run the body inside a guard: if something
+escapes it anyway (a bug, an `.at()` that misses), the exception is logged and becomes
+the transport's error — a 500, a nacked message, a failed job. A body that doesn't throw
+pays nothing for it.
 
 ---
 
@@ -1158,8 +1180,7 @@ auto [params, err] = GetBalanceByIdParamsValidator::create(reader);
 
 Constructs a model from a **Redis hash** via a synchronous `HGETALL`. Flat (no
 nested objects/arrays); string values are coerced to declared types on demand. If
-the `HGETALL` fails, every read returns a clear error — the constructor never
-throws.
+the `HGETALL` fails, every read returns a clear error; nothing throws.
 
 ```cpp
 #include <boxpp/adapters/redis/redis_plus_plus/redis_hash_reader.hpp>
@@ -1278,8 +1299,8 @@ by flat hashes.
 sw::redis::Redis& redis = cacheRedis().getClient();
 
 boxpp::RedisHashWriter writer(redis, "user:123");
-UserProfileValidator::write(user, writer);
-writer.commit();
+const auto written = UserProfileValidator::write(user, writer); // commits: HSET
+if (written.error) { /* a Redis error is the error, never an exception */ }
 ```
 
 #### MySQL / PostgreSQL row writers (sqlpp11)
@@ -1317,8 +1338,9 @@ Both come back with the INSERT itself (no second query) and belong to that
 statement's row, so they are safe with many threads and services inserting at
 once.
 
-Database errors are reported by the sqlpp11 connector, which throws
-`sqlpp::exception` from `write()`.
+A database error is `result.error`: the writer catches the sqlpp11 connector's
+exception at the one call that runs the statement (`IDataWriter::commit()` returns a
+`boxpp::CommitResult`).
 
 ---
 
@@ -1494,7 +1516,7 @@ http/internal/post/balance:
 - **Responses, each declared with its body** — `200: json::Balance`, `404: json::Error`,
   `204: none`; exactly one 2xx. `json::Error` is boxpp's error body
   (`{"error": "…", "code": "…"}`). boxpp answers 400 (an input fails validation), 401
-  (authorization fails) and 500 (the handler throws) by itself, as a JSON Error, so a spec
+  (authorization fails) and 500 (a handler that throws, or a result it can't send) by itself, as a JSON Error, so a spec
   doesn't declare them; a root `responses:` block adds error statuses to every endpoint.
 - **The handler can answer only what the spec declares** — it returns its endpoint's generated
   `Result`, one constructor per declared status (`Result::ok(balance)`,

@@ -60,9 +60,15 @@ struct MysqlDb
 
   static std::unique_ptr<Connection> connect()
   {
+    const auto port = sqlpp_it::port("BOXPP_TEST_MYSQL_PORT", "3306");
+    if (!port.has_value())
+    {
+      ADD_FAILURE() << "BOXPP_TEST_MYSQL_PORT is not a port number";
+      return nullptr;
+    }
     const auto config      = std::make_shared<sqlpp::mysql::connection_config>();
     config->host           = sqlpp_it::env("BOXPP_TEST_MYSQL_HOST");
-    config->port           = static_cast<unsigned int>(std::stoul(sqlpp_it::env("BOXPP_TEST_MYSQL_PORT", "3306")));
+    config->port           = *port;
     config->user           = sqlpp_it::env("BOXPP_TEST_MYSQL_USER", "root");
     config->password       = sqlpp_it::env("BOXPP_TEST_MYSQL_PASSWORD");
     config->database       = sqlpp_it::env("BOXPP_TEST_MYSQL_DATABASE", "boxpp_test");

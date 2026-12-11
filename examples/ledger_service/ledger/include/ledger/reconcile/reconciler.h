@@ -30,7 +30,7 @@ struct ReconcileReport
   std::uint64_t entriesChecked      = 0;
   std::optional<std::string> error  = std::nullopt; // the storage failed: the run stopped there
   // No violations, and the run went through.
-  bool clean() const;
+  bool clean() const noexcept;
 };
 
 struct ReconcileOptions

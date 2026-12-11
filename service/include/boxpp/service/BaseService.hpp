@@ -53,9 +53,9 @@ class TgBotClient;
 class BaseService
 {
 public:
-  BaseService(Settings::CPtr settings, DeclaredResources declared);
+  BaseService(Settings::CPtr settings, DeclaredResources declared) noexcept;
 
-  virtual ~BaseService();
+  virtual ~BaseService() noexcept;
 
   /**
    * @brief Start the service
@@ -66,40 +66,40 @@ public:
    *
    * @return true after a clean shutdown, false if the service could not start
    */
-  bool start();
+  bool start() noexcept;
 
   /**
    * @brief Stop the service
    *
    * Calls onShutdown() if not already called, then stops every resource.
    */
-  void stop();
+  void stop() noexcept;
 
-  bool isShutdownRequested() const;
+  bool isShutdownRequested() const noexcept;
 
-  const std::string& getServiceName() const;
+  const std::string& getServiceName() const noexcept;
 
-  const Settings::CPtr& getSettings() const
+  const Settings::CPtr& getSettings() const noexcept
   {
     return settings_;
   }
 
-  BaseSettings::CPtr getBaseSettings() const
+  BaseSettings::CPtr getBaseSettings() const noexcept
   {
     return settings_->base();
   }
 
-  const DeclaredResources& getDeclaredResources() const
+  const DeclaredResources& getDeclaredResources() const noexcept
   {
     return declared_;
   }
 
-  Logger& getLogger()
+  Logger& getLogger() noexcept
   {
     return logger_;
   }
 
-  const Logger& getLogger() const
+  const Logger& getLogger() const noexcept
   {
     return logger_;
   }
@@ -107,86 +107,86 @@ public:
   // -------------------------------------------------------------------------
   // Named resources. `name` is one the service spec declares in `resources:`;
   // the generated service also has a typed accessor per name (e.g.
-  // notesPostgres() for getPostgres("notes")). An unknown name throws
-  // std::logic_error.
+  // notesPostgres() for getPostgres("notes")). An unknown name is a
+  // programming error: boxpp::fatal aborts.
   // -------------------------------------------------------------------------
 
-  HttpServiceBase& getHttpServer(std::string_view name) const
+  HttpServiceBase& getHttpServer(std::string_view name) const noexcept
   {
     return http_.get(name, serviceName_);
   }
 
-  HttpSettings::CPtr getHttpSettings(std::string_view name) const
+  HttpSettings::CPtr getHttpSettings(std::string_view name) const noexcept
   {
     return http_.settings(name, serviceName_);
   }
 
-  MysqlClient& getMysql(std::string_view name) const
+  MysqlClient& getMysql(std::string_view name) const noexcept
   {
     return mysql_.get(name, serviceName_);
   }
 
-  DbSettings::CPtr getMysqlSettings(std::string_view name) const
+  DbSettings::CPtr getMysqlSettings(std::string_view name) const noexcept
   {
     return mysql_.settings(name, serviceName_);
   }
 
-  PostgresClient& getPostgres(std::string_view name) const
+  PostgresClient& getPostgres(std::string_view name) const noexcept
   {
     return postgres_.get(name, serviceName_);
   }
 
-  DbSettings::CPtr getPostgresSettings(std::string_view name) const
+  DbSettings::CPtr getPostgresSettings(std::string_view name) const noexcept
   {
     return postgres_.settings(name, serviceName_);
   }
 
-  RedisClient& getRedis(std::string_view name) const
+  RedisClient& getRedis(std::string_view name) const noexcept
   {
     return redis_.get(name, serviceName_);
   }
 
-  RedisSettings::CPtr getRedisSettings(std::string_view name) const
+  RedisSettings::CPtr getRedisSettings(std::string_view name) const noexcept
   {
     return redis_.settings(name, serviceName_);
   }
 
-  RmqClient& getRmq(std::string_view name) const
+  RmqClient& getRmq(std::string_view name) const noexcept
   {
     return rabbitmq_.get(name, serviceName_);
   }
 
-  RmqSettings::CPtr getRmqSettings(std::string_view name) const
+  RmqSettings::CPtr getRmqSettings(std::string_view name) const noexcept
   {
     return rabbitmq_.settings(name, serviceName_);
   }
 
-  WsServer& getWsServer(std::string_view name) const
+  WsServer& getWsServer(std::string_view name) const noexcept
   {
     return websocket_.get(name, serviceName_);
   }
 
-  WsSettings::CPtr getWsSettings(std::string_view name) const
+  WsSettings::CPtr getWsSettings(std::string_view name) const noexcept
   {
     return websocket_.settings(name, serviceName_);
   }
 
-  TgBotClient& getTgBot(std::string_view name) const
+  TgBotClient& getTgBot(std::string_view name) const noexcept
   {
     return tgbot_.get(name, serviceName_);
   }
 
-  TgBotSettings::CPtr getTgBotSettings(std::string_view name) const
+  TgBotSettings::CPtr getTgBotSettings(std::string_view name) const noexcept
   {
     return tgbot_.settings(name, serviceName_);
   }
 
-  ChronScheduler& getChronScheduler()
+  ChronScheduler& getChronScheduler() noexcept
   {
     return chronScheduler_;
   }
 
-  const ChronScheduler& getChronScheduler() const
+  const ChronScheduler& getChronScheduler() const noexcept
   {
     return chronScheduler_;
   }
@@ -199,46 +199,46 @@ protected:
    *
    * @return true if initialization successful, false otherwise
    */
-  virtual bool onInit() = 0;
+  virtual bool onInit() noexcept = 0;
 
   /**
    * @brief Service-specific shutdown hook
    *
    * Called first in stop(), while every resource is still alive.
    */
-  virtual void onShutdown() = 0;
+  virtual void onShutdown() noexcept = 0;
 
   // Route-registration hooks, implemented by the generated service: each binds
   // every endpoint of its kind to the resource the endpoint names (`server:`,
   // `connection:`, `bot:` in the spec). start() calls each once, after the
   // kind's resources are created and before they start serving.
-  virtual void setupHttpRoutes()
+  virtual void setupHttpRoutes() noexcept
   {
   }
 
-  virtual void setupRmqRoutes()
+  virtual void setupRmqRoutes() noexcept
   {
   }
 
-  virtual void setupWsRoutes()
+  virtual void setupWsRoutes() noexcept
   {
   }
 
-  virtual void setupTgBotRoutes()
+  virtual void setupTgBotRoutes() noexcept
   {
   }
 
-  virtual void setupChronRoutes()
+  virtual void setupChronRoutes() noexcept
   {
   }
 
   // Log every configured resource at startup (passwords and tokens left out).
-  void logSettings() const;
+  void logSettings() const noexcept;
 
 private:
   // Checks the settings against declared_ and fills the registries with each
   // resource's name and settings; false (errors logged) on any mismatch.
-  bool collectResources();
+  bool collectResources() noexcept;
 
   Settings::CPtr settings_;
   DeclaredResources declared_;

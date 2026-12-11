@@ -1,13 +1,15 @@
 #include "ledger/core/validation.h"
 
-#include <cinttypes>
-#include <cstdio>
 #include <set>
+
+#include <boxpp/safe.hpp>
+
+#include <string_view>
 
 namespace ledger
 {
 
-std::optional<std::string> validateTransfer(const Catalog& catalog, const TemplateDef& templ, const TransferSpec& t, bool reversal)
+std::optional<std::string> validateTransfer(const Catalog& catalog, const TemplateDef& templ, const TransferSpec& t, bool reversal) noexcept
 {
   if (t.amount <= 0)
   {
@@ -40,14 +42,15 @@ std::optional<std::string> validateTransfer(const Catalog& catalog, const Templa
   auto flow = reversal ? std::make_pair(t.to.type, t.from.type) : std::make_pair(t.from.type, t.to.type);
   if (!templ.flows.count(flow))
   {
-    const auto* from = catalog.accountType(t.from.type);
-    const auto* to   = catalog.accountType(t.to.type);
-    return "template " + templ.code + " does not allow " + from->code + " -> " + to->code;
+    const auto* const from = catalog.accountType(t.from.type);
+    const auto* const to   = catalog.accountType(t.to.type);
+    return "template " + templ.code + " does not allow " + (from ? from->code : ledger_api::toStringStd(t.from.type)) + " -> " +
+           (to ? to->code : ledger_api::toStringStd(t.to.type));
   }
   return std::nullopt;
 }
 
-std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEntrySpec& spec, bool reversal)
+std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEntrySpec& spec, bool reversal) noexcept
 {
   const auto* templ = catalog.templ(spec.templ);
   if (!templ)
@@ -137,28 +140,32 @@ struct Fnv
 {
   std::uint64_t h = 1469598103934665603ULL;
 
-  void bytes(const void* data, std::uint64_t n)
+  void byte(std::uint8_t b) noexcept
   {
-    const auto* const p = static_cast<const std::uint8_t*>(data);
-    for (std::uint64_t i = 0; i < n; ++i)
+    h ^= b;
+    h *= 1099511628211ULL;
+  }
+
+  // Least significant byte first: the bytes of the value in memory on the little-endian machines
+  // the hashes were first computed on, so a stored request hash keeps matching.
+  void u64(std::uint64_t v) noexcept
+  {
+    for (std::uint32_t shift = 0; shift < 64; shift += 8)
     {
-      h ^= p[i];
-      h *= 1099511628211ULL;
+      byte(static_cast<std::uint8_t>((v >> shift) & 0xFF));
     }
   }
 
-  void u64(std::uint64_t v)
-  {
-    bytes(&v, sizeof v);
-  }
-
-  void str(const std::string& s)
+  void str(const std::string& s) noexcept
   {
     u64(s.size());
-    bytes(s.data(), s.size());
+    for (const char c : s)
+    {
+      byte(static_cast<std::uint8_t>(c));
+    }
   }
 
-  void optStr(const std::optional<std::string>& s)
+  void optStr(const std::optional<std::string>& s) noexcept
   {
     u64(s.has_value());
     if (s)
@@ -167,7 +174,7 @@ struct Fnv
     }
   }
 
-  void key(const AccountKey& k)
+  void key(const AccountKey& k) noexcept
   {
     u64(ledger_api::toInt(k.type));
     u64(k.owner);
@@ -178,7 +185,7 @@ struct Fnv
 };
 } // namespace
 
-std::string requestHash(const JournalEntrySpec& spec)
+std::string requestHash(const JournalEntrySpec& spec) noexcept
 {
   Fnv f;
   f.u64(ledger_api::toInt(spec.templ.id));
@@ -216,9 +223,15 @@ std::string requestHash(const JournalEntrySpec& spec)
   }
   f.u64(spec.planner ? 1 : 0);
   f.str(spec.plannerInput);
-  char buf[17];
-  std::snprintf(buf, sizeof buf, "%016" PRIx64, f.h);
-  return buf;
+  // 16 lowercase hex digits, most significant first.
+  constexpr std::string_view kDigits = "0123456789abcdef";
+  std::string out;
+  out.reserve(16);
+  for (std::int32_t shift = 60; shift >= 0; shift -= 4)
+  {
+    out.push_back(boxpp::charAt(kDigits, (f.h >> shift) & 0xF));
+  }
+  return out;
 }
 
 } // namespace ledger

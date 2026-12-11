@@ -21,11 +21,16 @@ not public.
   - model creation: `CreateResult<T>` (`model`, `error`, `ok()`)
   - writing: `WriteResult<T>` (`error`, `id` for an inserted SQL row, `data`)
   - client calls: `ClientResult<T>` (`data`, `error`, `statusCode`)
+  - committing a writer: `CommitResult` (`id`, `error`, `ok()`): a database or
+    Redis error comes back here, caught at the one call that runs it
 - An error message names the field and the constraint that failed.
-- **The one deliberate throw:** registering a MIME type twice in `AdapterRegistry`
-  throws `std::runtime_error`. That is a programming error at static
-  initialisation. Keep it.
+- Nothing throws (`cpp-code.md`, "No throw" and "No crash"). Registering a MIME type
+  twice in `AdapterRegistry` is a programming error at static initialisation:
+  `boxpp::fatal` aborts. `ensureNlohmannJsonWriterRegistered()` uses
+  `registerJsonWriterIfAbsent`, never a duplicate registration.
 - No `try/catch` as control flow around library calls; check `.ok()` / `error`.
+- Text to a number goes through `boxpp::detail::numberFromText` (`adapters/detail/number_text.hpp`,
+  `std::from_chars`, the whole text); indexed and keyed access through `<boxpp/safe.hpp>`.
 - Never log payloads from an adapter. Adapters run inside services that handle
   sensitive data.
 
@@ -79,7 +84,8 @@ not public.
 
 ## Invariants
 
-- Models stay immutable, with a private constructor and a friend validator. Never
+- Models stay immutable, with a constructor that takes the model's private
+  `ConstructKey` (so only the friend validator can build one) and a friend validator. Never
   add setters.
 - When a generator emits something new, the runtime support and a test land in
   the same change.

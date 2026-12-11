@@ -6,8 +6,10 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <span>
 
 #include <boxpp/boxpp.hpp>
+#include <boxpp/safe.hpp>
 #include <boxpp/service/BaseService.hpp>
 
 // Demo service entrypoint. Shows the canonical main() for any service built
@@ -17,15 +19,18 @@
 // MySQL, Telegram bot, chron scheduler), registers routes, calls onInit()
 // and serves until shutdown.
 
-int main(int argc, char* argv[])
+int main(int argc, char** argv)
 {
-  if (argc != 2)
+  const std::span<char* const> args(argv, argc > 0 ? static_cast<std::size_t>(argc) : 0);
+  const auto* const program = boxpp::firstOf(args);
+  const auto* const path    = boxpp::elementAt(args, 1);
+  if (args.size() != 2 || path == nullptr || *path == nullptr)
   {
-    std::cerr << "Usage: " << argv[0] << " <settings.json>" << std::endl;
+    std::cerr << "Usage: " << (program != nullptr && *program != nullptr ? *program : "service") << " <settings.json>" << std::endl;
     return 1;
   }
 
-  const std::string settingsPath = argv[1];
+  const std::string settingsPath = *path;
   std::ifstream settingsFile(settingsPath);
   if (!settingsFile.is_open())
   {

@@ -229,8 +229,9 @@ _RESPONSE_NOTATION = ("a response is `<status>: <encoding>::<Model>` (`200: json
                       "or `<status>: none` for no body")
 
 # The statuses an endpoint may declare, with the name of the generated result's constructor
-# (`Result::notFound(…)`). 401 and 500 come from boxpp itself (authorization, a throw), never
-# from a handler, so a spec doesn't declare them; 400 is boxpp's for invalid input and may also
+# (`Result::notFound(…)`). 401 and 500 come from boxpp itself (authorization fails; a handler
+# that throws, or a result boxpp can't send, such as a null or refused model), never from a handler's own
+# constructor, so a spec doesn't declare them; 400 is boxpp's for invalid input and may also
 # be declared for a handler's own refusals.
 HTTP_STATUSES = {
     200: "ok", 201: "created", 202: "accepted", 204: "noContent",
@@ -239,7 +240,7 @@ HTTP_STATUSES = {
     415: "unsupportedMediaType", 422: "unprocessableEntity", 423: "locked", 429: "tooManyRequests",
     501: "notImplemented", 502: "badGateway", 503: "serviceUnavailable", 504: "gatewayTimeout",
 }
-DERIVED_STATUSES = {400: "an input fails validation", 401: "authorization fails", 500: "the handler throws"}
+DERIVED_STATUSES = {400: "an input fails validation", 401: "authorization fails", 500: "the handler throws or its result can't be sent"}
 
 # boxpp's own error body, `json::Error`: {"error": "<message>", "code": "<optional machine code>"}.
 ERROR_MODEL = "Error"

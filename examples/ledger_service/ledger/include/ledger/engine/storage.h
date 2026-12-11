@@ -43,53 +43,53 @@ public:
   virtual ~StorageTx() = default;
 
   // The id of the account with this key, creating it (balance 0, seq 0, open) if needed.
-  virtual StorageResult<AccountId> resolveAccount(const AccountKey& key) = 0;
+  virtual StorageResult<AccountId> resolveAccount(const AccountKey& key) noexcept = 0;
   // Locks the accounts (ids in ascending order) and returns their current state, same order.
-  virtual StorageResult<std::vector<AccountState>> lockAccounts(const std::vector<AccountId>& sortedIds) = 0;
+  virtual StorageResult<std::vector<AccountState>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept = 0;
   // Current committed entry with this idempotency key (locking read), if any.
-  virtual StorageResult<std::optional<ExistingEntry>> findByIdempotencyKey(const std::string& key) = 0;
+  virtual StorageResult<std::optional<ExistingEntry>> findByIdempotencyKey(const std::string& key) noexcept = 0;
   // Current committed entry reversing `id` (locking read), if any.
-  virtual StorageResult<std::optional<JournalEntryId>> findReversalOf(JournalEntryId id) = 0;
+  virtual StorageResult<std::optional<JournalEntryId>> findReversalOf(JournalEntryId id) noexcept = 0;
   // Committed entries carrying this link (locking read).
-  virtual StorageResult<std::vector<JournalEntryId>> entriesWithLink(const Link& link) = 0;
+  virtual StorageResult<std::vector<JournalEntryId>> entriesWithLink(const Link& link) noexcept = 0;
   // A Duplicate failure when the idempotency key or `reverses` already exists; the transaction
   // stays usable for reads after it.
-  virtual StorageResult<JournalEntryId> insertEntry(const NewJournalEntry& entry)         = 0;
-  virtual StorageStatus insertLinks(JournalEntryId entry, const std::vector<Link>& links) = 0;
+  virtual StorageResult<JournalEntryId> insertEntry(const NewJournalEntry& entry) noexcept         = 0;
+  virtual StorageStatus insertLinks(JournalEntryId entry, const std::vector<Link>& links) noexcept = 0;
   virtual StorageResult<TransferId>
-  insertTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) = 0;
-  virtual StorageStatus insertPostings(const std::vector<PostingRecord>& postings)                                              = 0;
+  insertTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) noexcept = 0;
+  virtual StorageStatus insertPostings(const std::vector<PostingRecord>& postings) noexcept                                              = 0;
   // Sets balance and seq if the stored seq still equals `expectedSeq`; false otherwise.
-  virtual StorageResult<bool> updateAccount(AccountId id, Amount balance, Seq newSeq, Seq expectedSeq) = 0;
-  virtual StorageStatus closeAccount(AccountId id)                                                     = 0;
+  virtual StorageResult<bool> updateAccount(AccountId id, Amount balance, Seq newSeq, Seq expectedSeq) noexcept = 0;
+  virtual StorageStatus closeAccount(AccountId id) noexcept                                                     = 0;
   // Full entry with links, transfers and postings, read inside this transaction.
-  virtual StorageResult<std::optional<JournalEntryRecord>> loadEntry(JournalEntryId id) = 0;
-  virtual StorageResult<std::optional<AccountRecord>> loadAccount(AccountId id)         = 0;
+  virtual StorageResult<std::optional<JournalEntryRecord>> loadEntry(JournalEntryId id) noexcept = 0;
+  virtual StorageResult<std::optional<AccountRecord>> loadAccount(AccountId id) noexcept         = 0;
 
   // Only for transactions the ledger owns (Storage::begin). A joined transaction belongs to the
   // caller, who commits or rolls back: here both are a Failed failure.
-  virtual StorageStatus commit()   = 0;
-  virtual StorageStatus rollback() = 0;
+  virtual StorageStatus commit() noexcept   = 0;
+  virtual StorageStatus rollback() noexcept = 0;
 };
 
 // Read side, outside any posting transaction (committed data).
 class StorageReader
 {
 public:
-  virtual ~StorageReader()                                                                                                = default;
-  virtual StorageResult<std::optional<AccountRecord>> findAccount(const AccountKey& key)                                  = 0;
-  virtual StorageResult<std::optional<AccountRecord>> account(AccountId id)                                               = 0;
-  virtual StorageResult<std::vector<AccountRecord>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) = 0;
-  virtual StorageResult<std::optional<JournalEntryRecord>> entry(JournalEntryId id)                                       = 0;
-  virtual StorageResult<std::vector<JournalEntryId>> entriesByLink(const Link& link)                                      = 0;
-  virtual StorageResult<std::vector<TransferRecord>> transfersOf(AccountId account, std::uint64_t limit)                  = 0;
+  virtual ~StorageReader()                                                                                                         = default;
+  virtual StorageResult<std::optional<AccountRecord>> findAccount(const AccountKey& key) noexcept                                  = 0;
+  virtual StorageResult<std::optional<AccountRecord>> account(AccountId id) noexcept                                               = 0;
+  virtual StorageResult<std::vector<AccountRecord>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept = 0;
+  virtual StorageResult<std::optional<JournalEntryRecord>> entry(JournalEntryId id) noexcept                                       = 0;
+  virtual StorageResult<std::vector<JournalEntryId>> entriesByLink(const Link& link) noexcept                                      = 0;
+  virtual StorageResult<std::vector<TransferRecord>> transfersOf(AccountId account, std::uint64_t limit) noexcept                  = 0;
   // The newest entry of a template that posted to any of the accounts.
-  virtual StorageResult<std::optional<JournalEntryId>> latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) = 0;
+  virtual StorageResult<std::optional<JournalEntryId>> latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) noexcept = 0;
 
   // Reconciliation scans.
-  virtual StorageResult<std::vector<AccountRecord>> accountsAfter(AccountId afterId, std::uint64_t limit)          = 0;
-  virtual StorageResult<std::vector<PostingRecord>> postingsOf(AccountId account, Seq afterSeq)                    = 0;
-  virtual StorageResult<std::vector<JournalEntryRecord>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) = 0;
+  virtual StorageResult<std::vector<AccountRecord>> accountsAfter(AccountId afterId, std::uint64_t limit) noexcept          = 0;
+  virtual StorageResult<std::vector<PostingRecord>> postingsOf(AccountId account, Seq afterSeq) noexcept                    = 0;
+  virtual StorageResult<std::vector<JournalEntryRecord>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept = 0;
 
   struct UnitSum
   {
@@ -97,9 +97,9 @@ public:
     Amount sum = 0;
   };
 
-  virtual StorageResult<std::vector<UnitSum>> balanceSumsByUnit() = 0;
+  virtual StorageResult<std::vector<UnitSum>> balanceSumsByUnit() noexcept = 0;
   // Σ balance per unit of the accounts of one type (invariant I11).
-  virtual StorageResult<std::vector<UnitSum>> balanceSumsOfType(AccountType type) = 0;
+  virtual StorageResult<std::vector<UnitSum>> balanceSumsOfType(AccountType type) noexcept = 0;
 
   struct Checkpoint
   {
@@ -107,15 +107,15 @@ public:
     Amount balance = 0;
   };
 
-  virtual StorageResult<std::optional<Checkpoint>> checkpoint(AccountId account) = 0;
-  virtual StorageStatus saveCheckpoint(AccountId account, Checkpoint cp)         = 0;
+  virtual StorageResult<std::optional<Checkpoint>> checkpoint(AccountId account) noexcept = 0;
+  virtual StorageStatus saveCheckpoint(AccountId account, Checkpoint cp) noexcept         = 0;
 };
 
 class Storage : public StorageReader
 {
 public:
   // A new transaction owned by the ledger, or why none could be opened.
-  virtual StorageResult<std::unique_ptr<StorageTx>> begin() = 0;
+  virtual StorageResult<std::unique_ptr<StorageTx>> begin() noexcept = 0;
 };
 
 } // namespace ledger

@@ -25,7 +25,7 @@ public:
                                  std::optional<T> maxValue = std::nullopt,
                                  bool isOptional           = false,
                                  bool isNullable           = false,
-                                 std::vector<T> excluded   = {});
+                                 std::vector<T> excluded   = {}) noexcept;
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
   std::optional<std::string> validateValue(T value) const noexcept;

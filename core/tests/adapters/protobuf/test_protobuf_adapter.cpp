@@ -7,6 +7,7 @@
 #include <optional>
 
 #include <boxpp/adapters/protobuf/protobuf_reader.hpp>
+#include <boxpp/safe.hpp>
 #include <boxpp/validators/field/array_field_validator.hpp>
 #include <boxpp/validators/field/bool_field_validator.hpp>
 #include <boxpp/validators/field/integer_field_validator.hpp>
@@ -138,7 +139,9 @@ TEST(ProtobufAdapterTest, NestedModelsAreMessages)
   EXPECT_EQ(result.model->address()->city(), "Springfield");
   ASSERT_TRUE(result.model->previousAddresses().has_value());
   ASSERT_EQ(result.model->previousAddresses()->size(), 1u);
-  EXPECT_EQ((*result.model->previousAddresses())[0].city(), "Shelbyville");
+  const auto* const previous = boxpp::firstOf(*result.model->previousAddresses());
+  ASSERT_NE(previous, nullptr);
+  EXPECT_EQ(previous->city(), "Shelbyville");
   EXPECT_EQ(result.model->statusCode(), boxpp::UserStatus::Active);
   EXPECT_EQ(result.model->role(), boxpp::UserRole::Moderator);
 }

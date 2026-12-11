@@ -37,14 +37,14 @@ namespace detail
 struct StrongTypeAccess
 {
   template<typename T, typename V>
-  static T make(V&& value)
+  static T make(V&& value) noexcept
   {
     return T(typename T::value_type(std::forward<V>(value)));
   }
 
   /// A member placeholder for default-constructed models before they are filled.
   template<typename T>
-  static T placeholder()
+  static T placeholder() noexcept
   {
     return T(typename T::value_type{});
   }

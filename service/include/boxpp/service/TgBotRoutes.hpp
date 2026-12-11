@@ -62,7 +62,7 @@
 namespace boxpp
 {
 template<typename Model, typename Validator>
-inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> tgParseMessage(const std::string& text, bool restOfLine)
+inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> tgParseMessage(const std::string& text, bool restOfLine) noexcept
 {
   Validator validator;
   boxpp::SpaceSeparatedStringReader reader(text, validator.fieldNames(), restOfLine);
@@ -111,13 +111,13 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> tgParseMess
 namespace boxpp
 {
 template<typename SettingsPtr>
-inline bool tgLogCommandsEnabled(const SettingsPtr& c)
+inline bool tgLogCommandsEnabled(const SettingsPtr& c) noexcept
 {
   return c && c->log_commands().value_or(false);
 }
 
 template<typename SettingsPtr>
-inline bool tgLogMessagesEnabled(const SettingsPtr& c)
+inline bool tgLogMessagesEnabled(const SettingsPtr& c) noexcept
 {
   return c && c->log_messages().value_or(false);
 }
@@ -172,7 +172,7 @@ inline bool tgLogMessagesEnabled(const SettingsPtr& c)
   struct BOXPP_CONCAT(TgMessageHelper_, __LINE__) : boxpp_tg_route_ctx::CurrentService                             \
   {                                                                                                                \
     boxpp::TgBotClient& bot() { return this->getTgBot(BOXPP_TG_CURRENT_BOT); }                                     \
-    void handler([[maybe_unused]] const ModelType& model, [[maybe_unused]] const boxpp::TgMessage& msgVar);       \
+    void handler([[maybe_unused]] const ModelType& model, [[maybe_unused]] const boxpp::TgMessage& msgVar);\
   };                                                                                                               \
   struct BOXPP_CONCAT(TgMessageReg_, __LINE__)                                                                     \
   {                                                                                                                \
@@ -193,10 +193,10 @@ inline bool tgLogMessagesEnabled(const SettingsPtr& c)
               return;                                                                                              \
             }                                                                                                      \
             boxpp::ScopedHandlerLog boxppHandlerLog_("tgbot", BOXPP_TG_CURRENT_LABEL);                             \
-            boxpp::guardHandler(                                                                                   \
-              "tgbot", BOXPP_TG_CURRENT_LABEL,                                                                     \
-              [&] { reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(*boxppModel_, boxppTgMsg_); }, \
-              [&](std::string) { self->getTgBot(BOXPP_TG_CURRENT_BOT).sendMessage(boxppTgMsg_.chatId, boxpp::kTgInternalErrorReply); }); \
+            boxpp::guardHandler(                                                                                                                       \
+              "tgbot", BOXPP_TG_CURRENT_LABEL,                                                                                                         \
+              [&] { reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(*boxppModel_, boxppTgMsg_); }, /* safe: the empty route helper, see service-runtime.md */ \
+              [&](std::string) noexcept { self->getTgBot(BOXPP_TG_CURRENT_BOT).sendMessage(boxppTgMsg_.chatId, boxpp::kTgInternalErrorReply); });      \
           } });                                                                                                    \
     }                                                                                                              \
   };                                                                                                               \
@@ -219,7 +219,7 @@ inline bool tgLogMessagesEnabled(const SettingsPtr& c)
   struct BOXPP_CONCAT(TgMessageHelper_, __LINE__) : boxpp_tg_route_ctx::CurrentService         \
   {                                                                                            \
     boxpp::TgBotClient& bot() { return this->getTgBot(BOXPP_TG_CURRENT_BOT); }                 \
-    void handler(const boxpp::TgMessage& msg);                                                 \
+    void handler(const boxpp::TgMessage& msg);                                        \
   };                                                                                           \
   struct BOXPP_CONCAT(TgMessageReg_, __LINE__)                                                 \
   {                                                                                            \
@@ -232,10 +232,10 @@ inline bool tgLogMessagesEnabled(const SettingsPtr& c)
           [](boxpp_tg_route_ctx::CurrentService* self, const boxpp::TgMessage& msg)            \
           {                                                                                    \
             boxpp::ScopedHandlerLog boxppHandlerLog_("tgbot", BOXPP_TG_CURRENT_LABEL);         \
-            boxpp::guardHandler(                                                               \
-              "tgbot", BOXPP_TG_CURRENT_LABEL,                                                 \
-              [&] { reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(msg); }, \
-              [&](std::string) { self->getTgBot(BOXPP_TG_CURRENT_BOT).sendMessage(msg.chatId, boxpp::kTgInternalErrorReply); }); \
+            boxpp::guardHandler(                                                                                                                       \
+              "tgbot", BOXPP_TG_CURRENT_LABEL,                                                                                                         \
+              [&] { reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(msg); }, /* safe: the empty route helper, see service-runtime.md */ \
+              [&](std::string) noexcept { self->getTgBot(BOXPP_TG_CURRENT_BOT).sendMessage(msg.chatId, boxpp::kTgInternalErrorReply); });              \
           } });                                                                                \
     }                                                                                          \
   };                                                                                           \

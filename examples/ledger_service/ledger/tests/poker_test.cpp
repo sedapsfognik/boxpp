@@ -57,18 +57,19 @@ TEST(HandAllocation, DocExampleIsPairwiseAndExact)
   ASSERT_TRUE(r.ok()) << r.error;
   const auto& a = *r.value;
   // Rake 3 split 1.875 / 1.125 → largest remainder gives the odd chip to A.
-  std::map<std::pair<OwnerId, std::optional<OwnerId>>, Amount> edges;
+  using Edge = std::pair<OwnerId, std::optional<OwnerId>>;
+  std::map<Edge, Amount> edges;
   for (const auto& e : a.edges)
   {
-    edges[{e.fromPlayer, e.toPlayer}] += e.amount;
+    edges.try_emplace(Edge{e.fromPlayer, e.toPlayer}, 0).first->second += e.amount;
   }
-  EXPECT_EQ((edges[{alice, std::nullopt}]), 2);
-  EXPECT_EQ((edges[{bob, std::nullopt}]), 1);
-  EXPECT_EQ((edges[{alice, carol}]), 48);
-  EXPECT_EQ((edges[{bob, carol}]), 29);
-  EXPECT_EQ(a.net.at(alice), -50);
-  EXPECT_EQ(a.net.at(bob), -30);
-  EXPECT_EQ(a.net.at(carol), 77);
+  EXPECT_EQ(test::countOf(edges, Edge{alice, std::nullopt}), 2);
+  EXPECT_EQ(test::countOf(edges, Edge{bob, std::nullopt}), 1);
+  EXPECT_EQ(test::countOf(edges, Edge{alice, carol}), 48);
+  EXPECT_EQ(test::countOf(edges, Edge{bob, carol}), 29);
+  EXPECT_EQ(test::valueOf(a.net, alice), -50);
+  EXPECT_EQ(test::valueOf(a.net, bob), -30);
+  EXPECT_EQ(test::valueOf(a.net, carol), 77);
   EXPECT_EQ(a.rake, 3);
 }
 
@@ -82,9 +83,9 @@ TEST(HandAllocation, SidePotsAreAllocatedSeparately)
   h.pots    = {Pot{3, {{alice, 20}, {bob, 20}, {carol, 20}}, {{alice, 1}}}, Pot{0, {{bob, 30}, {carol, 30}}, {{bob, 1}}}};
   auto r    = allocateHand(h);
   ASSERT_TRUE(r.ok()) << r.error;
-  EXPECT_EQ(r.value->net.at(alice), 37);
-  EXPECT_EQ(r.value->net.at(bob), 10);
-  EXPECT_EQ(r.value->net.at(carol), -50);
+  EXPECT_EQ(test::valueOf(r.value->net, alice), 37);
+  EXPECT_EQ(test::valueOf(r.value->net, bob), 10);
+  EXPECT_EQ(test::valueOf(r.value->net, carol), -50);
   for (const auto& e : r.value->edges)
   {
     if (e.toPlayer == bob)
@@ -104,29 +105,56 @@ TEST(HandAllocation, SplitPotIsDeterministic)
   h.pots    = {Pot{1, {{alice, 50}, {bob, 50}}, {{alice, 1}, {bob, 1}}}};
   auto r1 = allocateHand(h), r2 = allocateHand(h);
   ASSERT_TRUE(r1.ok());
+  ASSERT_TRUE(r2.ok());
   ASSERT_EQ(r1.value->edges.size(), r2.value->edges.size());
-  for (std::size_t i = 0; i < r1.value->edges.size(); ++i)
+  for (std::uint64_t i = 0; i < r1.value->edges.size(); ++i)
   {
-    EXPECT_EQ(r1.value->edges[i].amount, r2.value->edges[i].amount);
+    EXPECT_EQ(test::itemAt(r1.value->edges, i).amount, test::itemAt(r2.value->edges, i).amount);
   }
-  EXPECT_EQ(r1.value->net.at(alice) + r1.value->net.at(bob), -1);
+  EXPECT_EQ(test::valueOf(r1.value->net, alice) + test::valueOf(r1.value->net, bob), -1);
 }
 
 TEST(HandAllocation, RejectsInconsistentInput)
 {
-  auto h         = docExample();
-  h.pots[0].rake = 81;
-  EXPECT_FALSE(allocateHand(h).ok());
-  h = docExample();
-  h.pots[0].winners.clear();
-  EXPECT_FALSE(allocateHand(h).ok());
-  h = docExample();
-  h.pots[0].contributions.push_back({alice, 1});
-  EXPECT_FALSE(allocateHand(h).ok()) << "player contributes twice";
-  h                                 = docExample();
-  h.pots[0].contributions[0].amount = 0;
-  EXPECT_FALSE(allocateHand(h).ok());
-  h = docExample();
+  // docExample() with its main pot changed by `change`.
+  const auto withMainPot = [](const auto& change)
+  {
+    auto h = docExample();
+    if (auto* const pot = boxpp::firstOf(h.pots))
+    {
+      change(*pot);
+    }
+    return h;
+  };
+  EXPECT_FALSE(allocateHand(withMainPot(
+                              [](Pot& pot)
+                              {
+                                pot.rake = 81;
+                              }))
+                 .ok());
+  EXPECT_FALSE(allocateHand(withMainPot(
+                              [](Pot& pot)
+                              {
+                                pot.winners.clear();
+                              }))
+                 .ok());
+  EXPECT_FALSE(allocateHand(withMainPot(
+                              [](Pot& pot)
+                              {
+                                pot.contributions.push_back({alice, 1});
+                              }))
+                 .ok())
+    << "player contributes twice";
+  EXPECT_FALSE(allocateHand(withMainPot(
+                              [](Pot& pot)
+                              {
+                                if (auto* const first = boxpp::firstOf(pot.contributions))
+                                {
+                                  first->amount = 0;
+                                }
+                              }))
+                 .ok());
+  auto h = docExample();
   h.pots.clear();
   EXPECT_FALSE(allocateHand(h).ok());
 }
@@ -214,14 +242,15 @@ TEST(Poker, CashGameRoundTrip)
   // The entry records who paid whom, per pot, and links table and hand; then each raked
   // player's rake points (exact here: rake x 10^6), which carry no pot.
   auto e = m.entry(out.entryId);
+  ASSERT_TRUE(e);
   ASSERT_EQ(e->transfers.size(), 6u);
-  for (std::size_t i = 0; i < 4; ++i)
+  for (std::uint64_t i = 0; i < 4; ++i)
   {
-    EXPECT_EQ(e->transfers[i].groupRef, "0");
+    EXPECT_EQ(test::itemAt(e->transfers, i).groupRef, "0");
   }
-  for (std::size_t i = 4; i < 6; ++i)
+  for (std::uint64_t i = 4; i < 6; ++i)
   {
-    EXPECT_EQ(e->transfers[i].groupRef, std::nullopt);
+    EXPECT_EQ(test::itemAt(e->transfers, i).groupRef, std::nullopt);
   }
   const Unit points = *rakePointsUnit(kEur);
   Amount issued     = 0;
@@ -242,8 +271,8 @@ TEST(Poker, CashGameRoundTrip)
 
 TEST(Poker, SettlementRejectedWhenGameServerDisagrees)
 {
-  auto h               = docExample();
-  h.reportedNet[carol] = 78;
+  auto h = docExample();
+  h.reportedNet.insert_or_assign(carol, 78);
   EXPECT_FALSE(handSettled(test::meta(), h).ok());
   h              = docExample();
   h.reportedRake = 2;

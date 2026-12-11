@@ -3,7 +3,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -47,7 +46,7 @@ TEST(ResourceNamesTest, DeclaredButNotConfigured)
 {
   const auto errors = boxpp::checkResourceNames("redis", {"cache", "sessions"}, {"cache"});
   ASSERT_EQ(errors.size(), 1u);
-  EXPECT_TRUE(contains(errors, "declares redis 'sessions'")) << errors[0];
+  EXPECT_TRUE(contains(errors, "declares redis 'sessions'")) << ::testing::PrintToString(errors);
 }
 
 TEST(ResourceNamesTest, ConfiguredButNotDeclared)
@@ -63,14 +62,14 @@ TEST(ResourceNamesTest, KindNotDeclaredAtAll)
 {
   const auto errors = boxpp::checkResourceNames("tgbot", {}, {"main"});
   ASSERT_EQ(errors.size(), 1u);
-  EXPECT_TRUE(contains(errors, "(resources.tgbot: none)")) << errors[0];
+  EXPECT_TRUE(contains(errors, "(resources.tgbot: none)")) << ::testing::PrintToString(errors);
 }
 
 TEST(ResourceNamesTest, DuplicateEntry)
 {
   const auto errors = boxpp::checkResourceNames("http", {"public"}, {"public", "public"});
   ASSERT_EQ(errors.size(), 1u);
-  EXPECT_TRUE(contains(errors, "two entries named 'public'")) << errors[0];
+  EXPECT_TRUE(contains(errors, "two entries named 'public'")) << ::testing::PrintToString(errors);
 }
 
 TEST(NamedResourcesTest, GetByName)
@@ -88,20 +87,12 @@ TEST(NamedResourcesTest, GetByName)
   EXPECT_EQ(http.names(), (std::vector<std::string>{"public", "admin"}));
 }
 
-TEST(NamedResourcesTest, UnknownNameThrowsWithWhatIsDeclared)
+TEST(NamedResourcesTest, UnknownNameIsFatalWithWhatIsDeclared)
 {
   boxpp::NamedResources<FakeClient, FakeSettings> redis("redis");
   redis.add("cache", std::make_shared<const FakeSettings>(FakeSettings{6379})).resource = std::make_unique<FakeClient>(FakeClient{6379});
-  try
-  {
-    redis.get("cahce", "orders_service");
-    FAIL() << "no exception";
-  }
-  catch (const std::logic_error& e)
-  {
-    EXPECT_STREQ(e.what(), "service 'orders_service' has no redis named 'cahce' (declared: cache)");
-  }
-  EXPECT_THROW(redis.settings("nope", "orders_service"), std::logic_error);
+  EXPECT_DEATH(redis.get("cahce", "orders_service"), "boxpp fatal: service 'orders_service' has no redis named 'cahce' \\(declared: cache\\)");
+  EXPECT_DEATH(redis.settings("nope", "orders_service"), "service 'orders_service' has no redis named 'nope'");
 }
 
 TEST(NamedResourcesTest, NotStartedYet)
@@ -110,5 +101,5 @@ TEST(NamedResourcesTest, NotStartedYet)
   mysql.add("audit", std::make_shared<const FakeSettings>(FakeSettings{3306}));
   EXPECT_FALSE(mysql.has("audit"));
   EXPECT_NE(mysql.settings("audit", "svc"), nullptr); // settings are known before start()
-  EXPECT_THROW(mysql.get("audit", "svc"), std::logic_error);
+  EXPECT_DEATH(mysql.get("audit", "svc"), "mysql 'audit' of service 'svc' is used before BaseService::start\\(\\) created it");
 }

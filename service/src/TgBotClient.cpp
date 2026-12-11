@@ -6,6 +6,7 @@
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/model/nested_json.hpp>
+#include <boxpp/safe.hpp>
 #include <boxpp/service/LogPreview.hpp>
 #include <boxpp/service/TgBotClient.hpp>
 #include <curl/curl.h>
@@ -24,7 +25,7 @@ namespace
 {
 
 // Accumulate the response body.
-std::size_t tgWriteCb(char* ptr, std::size_t size, std::size_t nmemb, void* userdata)
+std::size_t tgWriteCb(char* ptr, std::size_t size, std::size_t nmemb, void* userdata) noexcept
 {
   static_cast<std::string*>(userdata)->append(ptr, size * nmemb);
   return size * nmemb;
@@ -40,7 +41,7 @@ extern "C" int tgXferInfo(void* clientp, curl_off_t, curl_off_t, curl_off_t, cur
 }
 
 // Initialise libcurl exactly once for the whole process.
-void ensureCurlGlobalInit()
+void ensureCurlGlobalInit() noexcept
 {
   static std::once_flag flag;
   std::call_once(flag,
@@ -52,11 +53,11 @@ void ensureCurlGlobalInit()
 
 } // namespace
 
-TgBotClient::TgBotClient(TgBotSettings::CPtr settings) : settings_(std::move(settings)), apiBase_("https://api.telegram.org/bot" + settings_->token())
+TgBotClient::TgBotClient(TgBotSettings::CPtr settings) noexcept : settings_(std::move(settings)), apiBase_("https://api.telegram.org/bot" + settings_->token())
 {
 }
 
-TgBotClient::~TgBotClient()
+TgBotClient::~TgBotClient() noexcept
 {
   stop();
 }
@@ -65,26 +66,26 @@ namespace
 {
 
 // Commands are keyed without the leading '/', lower case. Accept either form from callers.
-std::string normalizeCommand(const std::string& command)
+std::string normalizeCommand(const std::string& command) noexcept
 {
-  return detail::tgLower(!command.empty() && command.front() == '/' ? command.substr(1) : command);
+  return detail::tgLower(std::string(charAt(command, 0) == '/' ? slice(command, 1) : std::string_view(command)));
 }
 
 } // namespace
 
-void TgBotClient::onCommand(const std::string& command, const std::string& description, CommandCallback cb)
+void TgBotClient::onCommand(const std::string& command, const std::string& description, CommandCallback cb) noexcept
 {
   const std::lock_guard<std::mutex> lock(mutex_);
-  commands_[normalizeCommand(command)] = Command{description, std::move(cb)};
+  commands_.insert_or_assign(normalizeCommand(command), Command{description, std::move(cb)});
 }
 
-void TgBotClient::onText(TextCallback cb)
+void TgBotClient::onText(TextCallback cb) noexcept
 {
   const std::lock_guard<std::mutex> lock(mutex_);
   textHandler_ = std::move(cb);
 }
 
-bool TgBotClient::hasCommand(const std::string& command) const
+bool TgBotClient::hasCommand(const std::string& command) const noexcept
 {
   const std::lock_guard<std::mutex> lock(mutex_);
   return commands_.find(normalizeCommand(command)) != commands_.end();
@@ -97,7 +98,7 @@ namespace
 
 // The JSON text of a request model.
 template<typename Validator, typename Model>
-boxpp::WriteResult<std::string> requestJson(const Model& model)
+boxpp::WriteResult<std::string> requestJson(const Model& model) noexcept
 {
   return boxpp::writeNestedJson(
     [&model](boxpp::IDataWriter& writer)
@@ -108,7 +109,7 @@ boxpp::WriteResult<std::string> requestJson(const Model& model)
 
 // Why an answer is not a success: Telegram's own description, or why the answer
 // is not one (a preview of it, never the whole body).
-std::string whyNot(const std::optional<std::string>& description, const std::optional<std::string>& error, const std::string& answer)
+std::string whyNot(const std::optional<std::string>& description, const std::optional<std::string>& error, const std::string& answer) noexcept
 {
   if (error)
   {
@@ -118,13 +119,13 @@ std::string whyNot(const std::optional<std::string>& description, const std::opt
 }
 
 template<typename Model>
-std::optional<std::string> descriptionOf(const std::shared_ptr<Model>& answer)
+std::optional<std::string> descriptionOf(const std::shared_ptr<Model>& answer) noexcept
 {
   return answer ? answer->description() : std::nullopt;
 }
 } // namespace
 
-TgMenu TgBotClient::menu() const
+TgMenu TgBotClient::menu() const noexcept
 {
   const std::lock_guard<std::mutex> lock(mutex_);
   TgMenu out;
@@ -135,7 +136,7 @@ TgMenu TgBotClient::menu() const
   return out;
 }
 
-void TgBotClient::publishMenu()
+void TgBotClient::publishMenu() noexcept
 {
   std::vector<TelegramBotCommand> commands;
   for (const auto& [command, description] : menu())
@@ -167,7 +168,7 @@ void TgBotClient::publishMenu()
   }
 }
 
-bool TgBotClient::start()
+bool TgBotClient::start() noexcept
 {
   ensureCurlGlobalInit();
 
@@ -204,7 +205,7 @@ bool TgBotClient::start()
   return true;
 }
 
-void TgBotClient::stop()
+void TgBotClient::stop() noexcept
 {
   running_ = false; // the xfer-progress callback aborts any in-flight getUpdates
   if (pollThread_.joinable())
@@ -213,7 +214,7 @@ void TgBotClient::stop()
   }
 }
 
-void TgBotClient::pollLoop()
+void TgBotClient::pollLoop() noexcept
 {
   const std::int64_t pollSeconds = static_cast<std::int64_t>(settings_->polling_timeout());
   // The curl transfer timeout must exceed the server-side long-poll timeout.
@@ -278,7 +279,7 @@ void TgBotClient::pollLoop()
   spdlog::info("[tgbot] long-polling stopped");
 }
 
-bool TgBotClient::isAuthorized(const std::int64_t userId) const
+bool TgBotClient::isAuthorized(const std::int64_t userId) const noexcept
 {
   const auto& allow = settings_->allowed_user_ids();
   // No allowlist configured (absent or empty) => the bot is open to everyone.
@@ -289,7 +290,7 @@ bool TgBotClient::isAuthorized(const std::int64_t userId) const
   return std::find(allow->begin(), allow->end(), userId) != allow->end();
 }
 
-void TgBotClient::dispatch(const TgMessage& msg)
+void TgBotClient::dispatch(const TgMessage& msg) noexcept
 {
   // Every inbound message is logged.
   spdlog::info("[tgbot] message from @{} (id={}, chat={}): '{}'", msg.fromUser, msg.fromId, msg.chatId, msg.text);
@@ -335,7 +336,7 @@ void TgBotClient::dispatch(const TgMessage& msg)
   }
 }
 
-bool TgBotClient::sendMessage(const std::int64_t chatId, const std::string& text)
+bool TgBotClient::sendMessage(const std::int64_t chatId, const std::string& text) noexcept
 {
   const auto [request, requestError] = TelegramSendMessageValidator::create(chatId, text);
   const auto body = request ? requestJson<TelegramSendMessageValidator>(*request) : boxpp::WriteResult<std::string>{requestError, std::nullopt, std::nullopt};
@@ -365,7 +366,7 @@ bool TgBotClient::sendMessage(const std::int64_t chatId, const std::string& text
   return false;
 }
 
-std::string TgBotClient::apiGet(const std::string& method, const std::string& query, const std::int64_t timeoutMs)
+std::string TgBotClient::apiGet(const std::string& method, const std::string& query, const std::int64_t timeoutMs) noexcept
 {
   CURL* const curl = curl_easy_init();
   if (!curl)
@@ -400,7 +401,7 @@ std::string TgBotClient::apiGet(const std::string& method, const std::string& qu
   return resp;
 }
 
-std::string TgBotClient::apiPost(const std::string& method, const std::string& jsonBody, const std::int64_t timeoutMs)
+std::string TgBotClient::apiPost(const std::string& method, const std::string& jsonBody, const std::int64_t timeoutMs) noexcept
 {
   CURL* const curl = curl_easy_init();
   if (!curl)

@@ -29,8 +29,8 @@ private:
   bool caseSensitive_;
   std::string example_;
 
-  bool isValueAllowed(const std::string& value) const;
-  std::string normalize(const std::string& str) const;
+  bool isValueAllowed(const std::string& value) const noexcept;
+  std::string normalize(const std::string& str) const noexcept;
 };
 
 } // namespace boxpp

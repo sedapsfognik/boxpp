@@ -22,10 +22,10 @@ private:
   std::string raw_;
 
 public:
-  explicit RapidJsonReader(const rapidjson::Value& value);
-  explicit RapidJsonReader(const std::string& jsonText);
+  explicit RapidJsonReader(const rapidjson::Value& value) noexcept;
+  explicit RapidJsonReader(const std::string& jsonText) noexcept;
 
-  std::string_view getMimeType() const override;
+  std::string_view getMimeType() const noexcept override;
 
   std::optional<std::string> hasField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;
@@ -51,7 +51,9 @@ public:
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 private:
-  const rapidjson::Value& getDoc() const;
+  const rapidjson::Value& getDoc() const noexcept;
+  // The field of the parsed object, or nullptr (not parsed, not an object, or no such field).
+  const rapidjson::Value* findField(std::string_view fieldName) const noexcept;
 };
 
 } // namespace boxpp

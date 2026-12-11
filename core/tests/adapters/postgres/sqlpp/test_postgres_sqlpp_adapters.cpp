@@ -15,15 +15,8 @@ using namespace boxpp;
 namespace
 {
 
-struct ColActive
-{
-  static constexpr const char _literal[] = "active";
-};
-
-struct ColCount
-{
-  static constexpr const char _literal[] = "count";
-};
+BOXPP_MOCK_COLUMN(ColActive, "active");
+BOXPP_MOCK_COLUMN(ColCount, "count");
 
 using ActiveBoolField = mock_sqlpp::ResultField<ColActive, bool>;
 using ActiveIntField  = mock_sqlpp::ResultField<ColActive, int64_t>;

@@ -13,16 +13,18 @@ namespace
 
 boxpp::WsMessage parsed(const std::string& text)
 {
-  const auto r = boxpp::parseWsEnvelope(text);
-  EXPECT_TRUE(std::holds_alternative<boxpp::WsMessage>(r)) << text;
-  return std::holds_alternative<boxpp::WsMessage>(r) ? std::get<boxpp::WsMessage>(r) : boxpp::WsMessage{};
+  const auto r            = boxpp::parseWsEnvelope(text);
+  const auto* const value = std::get_if<boxpp::WsMessage>(&r);
+  EXPECT_NE(value, nullptr) << text;
+  return value != nullptr ? *value : boxpp::WsMessage{};
 }
 
 boxpp::WsEnvelopeError rejected(const std::string& text)
 {
-  const auto r = boxpp::parseWsEnvelope(text);
-  EXPECT_TRUE(std::holds_alternative<boxpp::WsEnvelopeError>(r)) << text;
-  return std::holds_alternative<boxpp::WsEnvelopeError>(r) ? std::get<boxpp::WsEnvelopeError>(r) : boxpp::WsEnvelopeError{};
+  const auto r            = boxpp::parseWsEnvelope(text);
+  const auto* const value = std::get_if<boxpp::WsEnvelopeError>(&r);
+  EXPECT_NE(value, nullptr) << text;
+  return value != nullptr ? *value : boxpp::WsEnvelopeError{};
 }
 
 } // namespace

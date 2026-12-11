@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/safe.hpp>
 #include <gtest/gtest.h>
 
 namespace
@@ -25,7 +26,9 @@ TEST(CreateOverloadsTest, AnArrayFieldIsTakenFromANonConstVector)
   const auto [list, listError] = SqlItemListValidator::create(items);
   ASSERT_TRUE(list) << listError.value_or("");
   ASSERT_EQ(list->items().size(), 1u);
-  EXPECT_EQ(list->items()[0].title(), "pen");
+  const auto* const first = boxpp::firstOf(list->items());
+  ASSERT_NE(first, nullptr);
+  EXPECT_EQ(first->title(), "pen");
 }
 
 } // namespace

@@ -81,14 +81,14 @@ public:
 
 private:
   template<class Fn>
-  PostOutcome withRetries(Fn&& fn);
-  PostOutcome postCore(StorageTx& tx, const JournalEntrySpec& spec, bool reversal, std::optional<JournalEntryId> reverses);
+  PostOutcome withRetries(Fn&& fn) noexcept;
+  PostOutcome postCore(StorageTx& tx, const JournalEntrySpec& spec, bool reversal, std::optional<JournalEntryId> reverses) noexcept;
   PostOutcome buildAndPostReversal(StorageTx& tx,
                                    JournalEntryId id,
                                    UpdateBalanceReason reason,
                                    const std::string& service,
                                    std::optional<std::string> actor,
-                                   std::optional<std::string> comment);
+                                   std::optional<std::string> comment) noexcept;
 
   std::shared_ptr<const Catalog> catalog_;
   std::shared_ptr<Storage> storage_;

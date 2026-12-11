@@ -2,17 +2,18 @@
 #include <cctype>
 #include <cstdint>
 
+#include <boxpp/adapters/detail/number_text.hpp>
 #include <boxpp/adapters/pistache/pistache_header_reader.hpp>
 
 namespace boxpp
 {
 
-std::string_view PistacheHeaderReader::getMimeType() const
+std::string_view PistacheHeaderReader::getMimeType() const noexcept
 {
   return "text/plain";
 }
 
-PistacheHeaderReader::PistacheHeaderReader(const std::map<std::string, std::string>& headers) : headers_(headers)
+PistacheHeaderReader::PistacheHeaderReader(const std::map<std::string, std::string>& headers) noexcept : headers_(headers)
 {
 }
 
@@ -54,15 +55,13 @@ std::optional<std::string> PistacheHeaderReader::getInt32Field(const std::string
   {
     if (normalizeHeaderName(key) == normalized)
     {
-      try
-      {
-        value = static_cast<std::int32_t>(std::stoi(val));
-        return std::nullopt;
-      }
-      catch (...)
+      const auto parsed = detail::numberFromText<std::int32_t>(val);
+      if (!parsed)
       {
         return "Failed to parse header as int32";
       }
+      value = *parsed;
+      return std::nullopt;
     }
   }
   // Field missing: set nullopt, return no error
@@ -111,15 +110,13 @@ std::optional<std::string> PistacheHeaderReader::getInt64Field(const std::string
   {
     if (normalizeHeaderName(key) == normalized)
     {
-      try
-      {
-        value = static_cast<std::int64_t>(std::stoll(val));
-        return std::nullopt;
-      }
-      catch (...)
+      const auto parsed = detail::numberFromText<std::int64_t>(val);
+      if (!parsed)
       {
         return "Failed to parse header as int64";
       }
+      value = *parsed;
+      return std::nullopt;
     }
   }
   // Field missing: set nullopt, return no error
@@ -168,15 +165,13 @@ std::optional<std::string> PistacheHeaderReader::getUInt32Field(const std::strin
   {
     if (normalizeHeaderName(key) == normalized)
     {
-      try
-      {
-        value = static_cast<std::uint32_t>(std::stoul(val));
-        return std::nullopt;
-      }
-      catch (...)
+      const auto parsed = detail::numberFromText<std::uint32_t>(val);
+      if (!parsed)
       {
         return "Failed to parse header as uint32";
       }
+      value = *parsed;
+      return std::nullopt;
     }
   }
   // Field missing: set nullopt, return no error
@@ -191,15 +186,13 @@ std::optional<std::string> PistacheHeaderReader::getUInt64Field(const std::strin
   {
     if (normalizeHeaderName(key) == normalized)
     {
-      try
-      {
-        value = static_cast<std::uint64_t>(std::stoull(val));
-        return std::nullopt;
-      }
-      catch (...)
+      const auto parsed = detail::numberFromText<std::uint64_t>(val);
+      if (!parsed)
       {
         return "Failed to parse header as uint64";
       }
+      value = *parsed;
+      return std::nullopt;
     }
   }
   // Field missing: set nullopt, return no error
@@ -296,15 +289,13 @@ std::optional<std::string> PistacheHeaderReader::getF32Field(const std::string_v
   {
     if (normalizeHeaderName(key) == normalized)
     {
-      try
-      {
-        value = std::stof(val);
-        return std::nullopt;
-      }
-      catch (...)
+      const auto parsed = detail::numberFromText<float>(val);
+      if (!parsed)
       {
         return "Failed to parse header as float";
       }
+      value = *parsed;
+      return std::nullopt;
     }
   }
   // Field missing: set nullopt, return no error
@@ -319,15 +310,13 @@ std::optional<std::string> PistacheHeaderReader::getF64Field(const std::string_v
   {
     if (normalizeHeaderName(key) == normalized)
     {
-      try
-      {
-        value = std::stod(val);
-        return std::nullopt;
-      }
-      catch (...)
+      const auto parsed = detail::numberFromText<double>(val);
+      if (!parsed)
       {
         return "Failed to parse header as double";
       }
+      value = *parsed;
+      return std::nullopt;
     }
   }
   // Field missing: set nullopt, return no error

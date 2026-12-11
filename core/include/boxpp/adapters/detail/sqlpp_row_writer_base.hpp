@@ -9,6 +9,7 @@
 #include <variant>
 
 #include <boxpp/adapters/data_writer.hpp>
+#include <boxpp/adapters/detail/number_text.hpp>
 
 #include <initializer_list>
 #include <string_view>
@@ -29,17 +30,17 @@ class SqlppRowWriterBase : public IDataWriter
 {
 public:
   using FieldValue = std::variant<int64_t, uint64_t, double, std::string, bool>;
-  using Executor   = std::function<int64_t(const SqlppRowWriterBase&)>;
+  using Executor   = std::function<CommitResult(const SqlppRowWriterBase&)>;
 
   ~SqlppRowWriterBase() noexcept override = default;
 
   SqlppRowWriterBase(const SqlppRowWriterBase&)            = delete;
   SqlppRowWriterBase& operator=(const SqlppRowWriterBase&) = delete;
 
-  void setExecutor(Executor exec);
+  void setExecutor(Executor exec) noexcept;
   bool hasExecutor() const noexcept;
 
-  SqlppRowWriterBase& skip(std::initializer_list<std::string_view> fields);
+  SqlppRowWriterBase& skip(std::initializer_list<std::string_view> fields) noexcept;
   bool empty() const noexcept;
   std::uint64_t size() const noexcept;
   const std::map<std::string, FieldValue, std::less<>>& fields() const noexcept;
@@ -49,33 +50,32 @@ public:
   std::optional<uint64_t> updateId() const noexcept;
   const std::optional<uint64_t>& id() const noexcept;
 
-  std::optional<std::string> setInt8Field(std::string_view fieldName, int8_t value) override;
-  std::optional<std::string> setInt16Field(std::string_view fieldName, int16_t value) override;
-  std::optional<std::string> setInt32Field(std::string_view fieldName, int32_t value) override;
-  std::optional<std::string> setInt64Field(std::string_view fieldName, int64_t value) override;
+  std::optional<std::string> setInt8Field(std::string_view fieldName, int8_t value) noexcept override;
+  std::optional<std::string> setInt16Field(std::string_view fieldName, int16_t value) noexcept override;
+  std::optional<std::string> setInt32Field(std::string_view fieldName, int32_t value) noexcept override;
+  std::optional<std::string> setInt64Field(std::string_view fieldName, int64_t value) noexcept override;
 
-  std::optional<std::string> setUInt8Field(std::string_view fieldName, uint8_t value) override;
-  std::optional<std::string> setUInt16Field(std::string_view fieldName, uint16_t value) override;
-  std::optional<std::string> setUInt32Field(std::string_view fieldName, uint32_t value) override;
-  std::optional<std::string> setUInt64Field(std::string_view fieldName, uint64_t value) override;
+  std::optional<std::string> setUInt8Field(std::string_view fieldName, uint8_t value) noexcept override;
+  std::optional<std::string> setUInt16Field(std::string_view fieldName, uint16_t value) noexcept override;
+  std::optional<std::string> setUInt32Field(std::string_view fieldName, uint32_t value) noexcept override;
+  std::optional<std::string> setUInt64Field(std::string_view fieldName, uint64_t value) noexcept override;
 
-  std::optional<std::string> setStringField(std::string_view fieldName, const std::string& value) override;
+  std::optional<std::string> setStringField(std::string_view fieldName, const std::string& value) noexcept override;
 
-  std::optional<std::string> setBoolField(std::string_view fieldName, bool value) override;
+  std::optional<std::string> setBoolField(std::string_view fieldName, bool value) noexcept override;
 
-  std::optional<std::string> setF32Field(std::string_view fieldName, float value) override;
-  std::optional<std::string> setF64Field(std::string_view fieldName, double value) override;
+  std::optional<std::string> setF32Field(std::string_view fieldName, float value) noexcept override;
+  std::optional<std::string> setF64Field(std::string_view fieldName, double value) noexcept override;
 
-  std::optional<std::string> setRawJsonField(std::string_view fieldName, const std::string& jsonStr) override;
+  std::optional<std::string> setRawJsonField(std::string_view fieldName, const std::string& jsonStr) noexcept override;
 
-  /// Runs the INSERT/UPDATE. Returns the inserted (or updated) row id, or
-  /// nullopt when there is no executor or nothing to write. Database errors
-  /// are reported by the sqlpp11 connector (it throws sqlpp::exception).
-  std::optional<int64_t> commit() override;
+  /// Runs the INSERT/UPDATE: the inserted (or updated) row id, no id when there
+  /// is no executor or nothing to write, or the database's error.
+  CommitResult commit() noexcept override;
 
 protected:
   SqlppRowWriterBase() = default;
-  explicit SqlppRowWriterBase(uint64_t id);
+  explicit SqlppRowWriterBase(uint64_t id) noexcept;
 
   SqlppRowWriterBase(SqlppRowWriterBase&&)            = default;
   SqlppRowWriterBase& operator=(SqlppRowWriterBase&&) = default;
@@ -125,9 +125,11 @@ struct IsChronoTimePoint<std::chrono::time_point<Clock, Duration>> : std::true_t
 {
 };
 
+/// Adds `col = val` to the INSERT; false when a text value doesn't convert to the column's number.
 template<typename CppType, typename InsertStmt, typename Column>
-void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWriterBase::FieldValue& val)
+bool addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWriterBase::FieldValue& val)
 {
+  bool converted = true;
   if constexpr (std::is_same_v<CppType, int64_t>)
   {
     std::visit(
@@ -152,7 +154,14 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
         }
         else if constexpr (std::is_same_v<T, std::string>)
         {
-          stmt.insert_list.add(col = static_cast<int64_t>(std::stoll(v)));
+          if (const auto n = numberFromText<int64_t>(v))
+          {
+            stmt.insert_list.add(col = *n);
+          }
+          else
+          {
+            converted = false;
+          }
         }
       },
       val);
@@ -181,7 +190,14 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
         }
         else if constexpr (std::is_same_v<T, std::string>)
         {
-          stmt.insert_list.add(col = static_cast<uint64_t>(std::stoull(v)));
+          if (const auto n = numberFromText<uint64_t>(v))
+          {
+            stmt.insert_list.add(col = *n);
+          }
+          else
+          {
+            converted = false;
+          }
         }
       },
       val);
@@ -210,7 +226,14 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
         }
         else if constexpr (std::is_same_v<T, std::string>)
         {
-          stmt.insert_list.add(col = std::stod(v));
+          if (const auto n = numberFromText<double>(v))
+          {
+            stmt.insert_list.add(col = *n);
+          }
+          else
+          {
+            converted = false;
+          }
         }
       },
       val);
@@ -311,11 +334,14 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
       },
       val);
   }
+  return converted;
 }
 
+/// Adds `col = val` to the UPDATE; false when a text value doesn't convert to the column's number.
 template<typename CppType, typename UpdateStmt, typename Column>
-void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWriterBase::FieldValue& val)
+bool addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWriterBase::FieldValue& val)
 {
+  bool converted = true;
   if constexpr (std::is_same_v<CppType, int64_t>)
   {
     std::visit(
@@ -340,7 +366,14 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
         }
         else if constexpr (std::is_same_v<T, std::string>)
         {
-          stmt.assignments.add(col = static_cast<int64_t>(std::stoll(v)));
+          if (const auto n = numberFromText<int64_t>(v))
+          {
+            stmt.assignments.add(col = *n);
+          }
+          else
+          {
+            converted = false;
+          }
         }
       },
       val);
@@ -369,7 +402,14 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
         }
         else if constexpr (std::is_same_v<T, std::string>)
         {
-          stmt.assignments.add(col = static_cast<uint64_t>(std::stoull(v)));
+          if (const auto n = numberFromText<uint64_t>(v))
+          {
+            stmt.assignments.add(col = *n);
+          }
+          else
+          {
+            converted = false;
+          }
         }
       },
       val);
@@ -398,7 +438,14 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
         }
         else if constexpr (std::is_same_v<T, std::string>)
         {
-          stmt.assignments.add(col = std::stod(v));
+          if (const auto n = numberFromText<double>(v))
+          {
+            stmt.assignments.add(col = *n);
+          }
+          else
+          {
+            converted = false;
+          }
         }
       },
       val);
@@ -499,16 +546,17 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
       },
       val);
   }
+  return converted;
 }
 
 template<typename Col>
-constexpr bool isIdColumn()
+constexpr bool isIdColumn() noexcept
 {
   return std::string_view{Col::_alias_t::_literal} == std::string_view{"id"};
 }
 
 template<typename Col>
-constexpr bool isIntegralIdColumn()
+constexpr bool isIntegralIdColumn() noexcept
 {
   return isIdColumn<Col>() && (sqlpp::is_integral_t<Col>::value || sqlpp::is_unsigned_integral_t<Col>::value);
 }
@@ -543,15 +591,17 @@ struct IdColumnOf<std::tuple<Cols...>>
 template<typename Table>
 using IdColumn = IdColumnOf<typename Table::_column_tuple_t>;
 
-/// Builds and runs the INSERT/UPDATE for a SqlppRowWriterBase. The INSERT is
+/// Builds and runs the INSERT/UPDATE for a SqlppRowWriterBase through sqlpp11, which
+/// throws on a database error: only executeSqlppWrite() calls it. The INSERT is
 /// database-specific:
 ///   InsertPolicy::makeInsert(conn, table)          — an empty dynamic INSERT
 ///   InsertPolicy::insert<Table>(conn, stmt, writer) — runs it, returns the new row id
 template<typename Connection, typename Table, typename InsertPolicy>
-int64_t executeSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn)
+CommitResult runSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn)
 {
   const auto& fields = writer.fields();
   const Table table{};
+  std::optional<std::string> error; // a field whose text isn't the column's number
 
   if (!writer.isUpdate())
   {
@@ -572,7 +622,10 @@ int64_t executeSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn)
               if (it != fields.end())
               {
                 using CppType = typename sqlpp::value_type_of<ColSpec>::_cpp_value_type;
-                addInsertAssignment<CppType>(stmt, cols, it->second);
+                if (!addInsertAssignment<CppType>(stmt, cols, it->second))
+                {
+                  error = "Field '" + std::string(colName) + "' is not a number";
+                }
               }
             }
           }(),
@@ -580,7 +633,11 @@ int64_t executeSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn)
       },
       typename Table::_column_tuple_t{});
 
-    return InsertPolicy::template insert<Table>(conn, stmt, writer);
+    if (error)
+    {
+      return CommitResult{std::nullopt, error};
+    }
+    return CommitResult{InsertPolicy::template insert<Table>(conn, stmt, writer), std::nullopt};
   }
 
   auto stmt = sqlpp::dynamic_update(conn, table).dynamic_set().dynamic_where();
@@ -600,7 +657,10 @@ int64_t executeSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn)
             if (it != fields.end())
             {
               using CppType = typename sqlpp::value_type_of<ColSpec>::_cpp_value_type;
-              addUpdateAssignment<CppType>(stmt, cols, it->second);
+              if (!addUpdateAssignment<CppType>(stmt, cols, it->second))
+              {
+                error = "Field '" + std::string(colName) + "' is not a number";
+              }
             }
           }
         }(),
@@ -610,7 +670,7 @@ int64_t executeSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn)
 
   if constexpr (!IdColumn<Table>::exists)
   {
-    return 0; // table has no 'id' column — nothing to update
+    return CommitResult{0, error}; // table has no 'id' column — nothing to update
   }
   else
   {
@@ -630,8 +690,26 @@ int64_t executeSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn)
       },
       typename Table::_column_tuple_t{});
 
+    if (error)
+    {
+      return CommitResult{std::nullopt, error};
+    }
     conn(stmt);
-    return static_cast<int64_t>(writer.updateId().value_or(0));
+    return CommitResult{static_cast<int64_t>(writer.updateId().value_or(0)), std::nullopt};
+  }
+}
+
+/// The writer's commit: runSqlppWrite(), its exception turned into the error.
+template<typename Connection, typename Table, typename InsertPolicy>
+CommitResult executeSqlppWrite(const SqlppRowWriterBase& writer, Connection& conn) noexcept
+{
+  try // nothrow: sqlpp11
+  {
+    return runSqlppWrite<Connection, Table, InsertPolicy>(writer, conn);
+  }
+  catch (const std::exception& e)
+  {
+    return CommitResult{std::nullopt, std::string(writer.isUpdate() ? "UPDATE" : "INSERT") + " failed: " + e.what()};
   }
 }
 

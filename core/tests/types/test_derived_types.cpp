@@ -14,6 +14,7 @@
 #include "types/ShortSlug.hpp"
 #include "types/TurnTimeout.hpp"
 #include "types/UserId.hpp"
+#include "utils/nlohmann_access.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -21,6 +22,7 @@
 #include <string>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/safe.hpp>
 #include <boxpp/types/base64.hpp>
 #include <boxpp/types/uuid.hpp>
 #include <gtest/gtest.h>
@@ -163,8 +165,8 @@ TEST(BoxppUuidTest, GenerateMakesVersion4Uuids)
   {
     const auto u = boxpp::generateUuid();
     ASSERT_TRUE(boxpp::Uuid::create(u.value()).ok()) << u.value();
-    EXPECT_EQ(u.value()[14], '4') << u.value();                                         // version
-    EXPECT_NE(std::string("89ab").find(u.value()[19]), std::string::npos) << u.value(); // variant
+    EXPECT_EQ(boxpp::charAt(u.value(), 14), '4') << u.value();                                         // version
+    EXPECT_NE(std::string("89ab").find(boxpp::charAt(u.value(), 19)), std::string::npos) << u.value(); // variant
     seen.insert(u);
   }
   EXPECT_EQ(seen.size(), 1000u);
@@ -263,7 +265,9 @@ TEST(TypedRecordTest, ReadsStrongTypesFromJson)
   ASSERT_TRUE(rec->delay().has_value());
   EXPECT_EQ(*rec->delay(), 0ms);
   ASSERT_EQ(rec->friends().size(), 3u);
-  EXPECT_EQ(rec->friends()[2].value(), 3u);
+  const auto* const third = boxpp::elementAt(rec->friends(), 2);
+  ASSERT_NE(third, nullptr);
+  EXPECT_EQ(third->value(), 3u);
 }
 
 TEST(TypedRecordTest, WritesWireValues)
@@ -273,14 +277,15 @@ TEST(TypedRecordTest, WritesWireValues)
 
   const auto written = TypedRecordValidator::write<nlohmann::json>(*rec, "application/json");
   ASSERT_FALSE(written.error.has_value()) << *written.error;
+  ASSERT_TRUE(written.data.has_value());
   const auto& j = *written.data;
-  EXPECT_EQ(j["user_id"], 7);
-  EXPECT_EQ(j["request_id"], "123e4567-e89b-42d3-a456-426614174000");
-  EXPECT_EQ(j["avatar"], "Zm9vYmFy");
-  EXPECT_EQ(j["created_at"], 1600000000123);
-  EXPECT_EQ(j["deadline"], 1700000000000);
-  EXPECT_EQ(j["timeout"], 2000);
-  EXPECT_EQ(j["friends"], nlohmann::json({1, 2, 3}));
+  EXPECT_EQ(boxpp::test::memberOf(j, "user_id"), 7);
+  EXPECT_EQ(boxpp::test::memberOf(j, "request_id"), "123e4567-e89b-42d3-a456-426614174000");
+  EXPECT_EQ(boxpp::test::memberOf(j, "avatar"), "Zm9vYmFy");
+  EXPECT_EQ(boxpp::test::memberOf(j, "created_at"), 1600000000123);
+  EXPECT_EQ(boxpp::test::memberOf(j, "deadline"), 1700000000000);
+  EXPECT_EQ(boxpp::test::memberOf(j, "timeout"), 2000);
+  EXPECT_EQ(boxpp::test::memberOf(j, "friends"), nlohmann::json({1, 2, 3}));
 
   // and it reads back into an equal model
   const auto [again, againErr] = fromJson(j);
@@ -308,8 +313,8 @@ TEST(TypedRecordTest, RejectsValuesOutsideTheirTypes)
                         Case{"delay", -1},          // field minimum 0
                         Case{"friends", {1, 0}}})   // element: UserId minimum 1
   {
-    auto j                = validRecordJson();
-    j[c.field]            = c.value;
+    auto j = validRecordJson();
+    boxpp::test::setMember(j, c.field, c.value);
     const auto [rec, err] = fromJson(j);
     EXPECT_FALSE(rec) << c.field << " = " << c.value.dump() << " was accepted";
     ASSERT_TRUE(err.has_value()) << c.field;

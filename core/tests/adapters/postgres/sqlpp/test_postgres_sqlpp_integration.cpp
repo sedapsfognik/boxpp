@@ -60,9 +60,15 @@ struct PostgresDb
 
   static std::unique_ptr<Connection> connect()
   {
+    const auto port = sqlpp_it::port("BOXPP_TEST_POSTGRES_PORT", "5432");
+    if (!port.has_value())
+    {
+      ADD_FAILURE() << "BOXPP_TEST_POSTGRES_PORT is not a port number";
+      return nullptr;
+    }
     const auto config = std::make_shared<sqlpp::postgresql::connection_config>();
     config->host      = sqlpp_it::env("BOXPP_TEST_POSTGRES_HOST");
-    config->port      = static_cast<uint32_t>(std::stoul(sqlpp_it::env("BOXPP_TEST_POSTGRES_PORT", "5432")));
+    config->port      = *port;
     config->user      = sqlpp_it::env("BOXPP_TEST_POSTGRES_USER", "postgres");
     config->password  = sqlpp_it::env("BOXPP_TEST_POSTGRES_PASSWORD");
     config->dbname    = sqlpp_it::env("BOXPP_TEST_POSTGRES_DATABASE", "boxpp_test");

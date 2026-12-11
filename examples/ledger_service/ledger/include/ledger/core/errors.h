@@ -33,7 +33,7 @@ struct StorageResult
     return !failure.has_value();
   }
 
-  static StorageResult of(T v)
+  static StorageResult of(T v) noexcept
   {
     return StorageResult{
       .value   = std::move(v),
@@ -41,7 +41,7 @@ struct StorageResult
     };
   }
 
-  static StorageResult fail(StorageFailure f)
+  static StorageResult fail(StorageFailure f) noexcept
   {
     return StorageResult{
       .value   = T{},
@@ -49,7 +49,7 @@ struct StorageResult
     };
   }
 
-  static StorageResult fail(StorageFault fault, std::string message)
+  static StorageResult fail(StorageFault fault, std::string message) noexcept
   {
     return fail(StorageFailure{
       .fault   = fault,
@@ -61,7 +61,7 @@ struct StorageResult
 // A storage call with no value: nullopt is success.
 using StorageStatus = std::optional<StorageFailure>;
 
-inline StorageFailure storageFailure(StorageFault fault, std::string message)
+inline StorageFailure storageFailure(StorageFault fault, std::string message) noexcept
 {
   return StorageFailure{
     .fault   = fault,
@@ -85,7 +85,7 @@ struct Result
     return value.has_value();
   }
 
-  static Result of(T v)
+  static Result of(T v) noexcept
   {
     return Result{
       .value = std::move(v),
@@ -93,7 +93,7 @@ struct Result
     };
   }
 
-  static Result fail(std::string e)
+  static Result fail(std::string e) noexcept
   {
     return Result{
       .value = std::nullopt,

@@ -5,6 +5,7 @@
 #include "models/AddressValidator.hpp"
 #include "models/UserProfile.hpp"
 #include "models/UserProfileValidator.hpp"
+#include "utils/nlohmann_access.hpp"
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/adapters/pistache/url_params_reader.hpp>
@@ -124,10 +125,11 @@ TEST(ModelValidatorWriteTest, WriteToJsonSucceeds)
   const auto result = AddressValidator::write<nlohmann::json>(*address, "application/json");
 
   EXPECT_FALSE(result.error.has_value());
+  ASSERT_TRUE(result.data.has_value());
   const auto& json = *result.data;
-  EXPECT_EQ(json["city"], "Springfield");
-  EXPECT_EQ(json["street"], "123 Main St");
-  EXPECT_EQ(json["zipcode"], "12345");
+  EXPECT_EQ(boxpp::test::memberOf(json, "city"), "Springfield");
+  EXPECT_EQ(boxpp::test::memberOf(json, "street"), "123 Main St");
+  EXPECT_EQ(boxpp::test::memberOf(json, "zipcode"), "12345");
 }
 
 TEST(ModelValidatorWriteTest, RoundTripJsonSucceeds)
@@ -146,12 +148,13 @@ TEST(ModelValidatorWriteTest, RoundTripJsonSucceeds)
   // Write back to JSON
   const auto result = AddressValidator::write<nlohmann::json>(*address, "application/json");
   ASSERT_FALSE(result.error.has_value());
+  ASSERT_TRUE(result.data.has_value());
   const auto& json = *result.data;
 
   // Verify round-trip
-  EXPECT_EQ(json["city"], "Metropolis");
-  EXPECT_EQ(json["street"], "456 Elm St");
-  EXPECT_EQ(json["zipcode"], "67890");
+  EXPECT_EQ(boxpp::test::memberOf(json, "city"), "Metropolis");
+  EXPECT_EQ(boxpp::test::memberOf(json, "street"), "456 Elm St");
+  EXPECT_EQ(boxpp::test::memberOf(json, "zipcode"), "67890");
 }
 
 } // namespace

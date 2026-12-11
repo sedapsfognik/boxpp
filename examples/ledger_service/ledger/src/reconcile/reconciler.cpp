@@ -1,12 +1,16 @@
 #include "ledger/reconcile/reconciler.h"
 
+#include "ledger/core/checked.h"
+
 #include <map>
 #include <set>
+
+#include <boxpp/safe.hpp>
 
 namespace ledger
 {
 
-bool ReconcileReport::clean() const
+bool ReconcileReport::clean() const noexcept
 {
   return violations.empty() && !error;
 }
@@ -17,7 +21,7 @@ Reconciler::Reconciler(const Catalog& catalog, StorageReader& storage) noexcept 
 
 namespace
 {
-std::string toDecimal(__int128 v)
+std::string toDecimal(__int128 v) noexcept
 {
   if (v == 0)
   {
@@ -76,7 +80,8 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       {
         add("I10", a.id, *e);
       }
-      if (type && opt.ownerExists && catalog_.ownerType(type->ownerType)->hasOwnerId && !opt.ownerExists(type->ownerType, a.key.owner))
+      const auto* const ownerType = type ? catalog_.ownerType(type->ownerType) : nullptr;
+      if (ownerType && ownerType->hasOwnerId && opt.ownerExists && !opt.ownerExists(type->ownerType, a.key.owner))
       {
         add("I10", a.id, "owner " + std::to_string(a.key.owner) + " does not exist");
       }
@@ -101,12 +106,16 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
         {
           add("I3", a.id, "seq gap or duplicate: expected " + std::to_string(seq + 1) + ", found " + std::to_string(p.seq));
         }
-        seq = p.seq;
-        balance += p.amount;
-        if (p.balanceAfter != balance)
+        seq             = p.seq;
+        const auto next = checked::add(balance, p.amount);
+        if (!next || p.balanceAfter != *next)
         {
           add("I2", a.id, "balance_after chain broken at seq " + std::to_string(p.seq));
           balance = p.balanceAfter;
+        }
+        else
+        {
+          balance = *next;
         }
         if (type && !type->allowNegative && p.balanceAfter < 0)
         {
@@ -160,7 +169,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
     {
       after = e.id;
       ++r.entriesChecked;
-      std::map<Unit, Amount> sums;
+      std::map<Unit, __int128> sums;
       for (const auto& p : e.postings)
       {
         const auto it = keys.find(p.accountId);
@@ -169,13 +178,13 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
           add("I1", e.id, "posting on unknown account " + std::to_string(p.accountId));
           continue;
         }
-        sums[it->second.unit] += p.amount;
+        sums.try_emplace(it->second.unit, 0).first->second += p.amount;
       }
       for (const auto& [unit, sum] : sums)
       {
         if (sum != 0)
         {
-          add("I1", e.id, "entry doesn't balance: " + std::to_string(sum));
+          add("I1", e.id, "entry doesn't balance: " + toDecimal(sum));
         }
       }
       if (e.postings.size() != e.transfers.size() * 2)
@@ -185,16 +194,22 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       std::map<TransferId, std::vector<const PostingRecord*>> byTransfer;
       for (const auto& p : e.postings)
       {
-        byTransfer[p.transferId].push_back(&p);
+        byTransfer.try_emplace(p.transferId).first->second.push_back(&p);
       }
       for (const auto& t : e.transfers)
       {
-        const auto& ps = byTransfer[t.id];
-        const bool ok  = ps.size() == 2 && [&]
+        const auto* const ps = boxpp::valueAt(byTransfer, t.id);
+        const bool ok        = ps && ps->size() == 2 && [&]
         {
-          const auto* const from = ps[0]->amount < 0 ? ps[0] : ps[1];
-          const auto* const to   = ps[0]->amount < 0 ? ps[1] : ps[0];
-          return from->accountId == t.fromId && to->accountId == t.toId && from->amount == -t.amount && to->amount == t.amount;
+          const auto* const first  = boxpp::elementAt(*ps, 0);
+          const auto* const second = boxpp::elementAt(*ps, 1);
+          if (!first || !second || !*first || !*second)
+          {
+            return false;
+          }
+          const PostingRecord* const from = (*first)->amount < 0 ? *first : *second;
+          const PostingRecord* const to   = (*first)->amount < 0 ? *second : *first;
+          return from->accountId == t.fromId && to->accountId == t.toId && t.amount > 0 && from->amount == -t.amount && to->amount == t.amount;
         }();
         if (!ok)
         {
@@ -238,7 +253,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
     {
       if (const auto target = link.targetUnit(s.unit))
       {
-        expected[*target] += static_cast<__int128>(s.sum) * link.ratio;
+        expected.try_emplace(*target, 0).first->second += static_cast<__int128>(s.sum) * link.ratio;
       }
       else if (s.sum != 0)
       {
@@ -248,7 +263,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
     std::map<Unit, Amount> actual;
     for (const auto& s : targets.value)
     {
-      actual[s.unit] = s.sum;
+      actual.insert_or_assign(s.unit, s.sum);
     }
     std::set<Unit> units;
     for (const auto& [u, _] : expected)
@@ -261,8 +276,10 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
     }
     for (const auto& u : units)
     {
-      const __int128 e = expected.count(u) ? expected[u] : 0;
-      const __int128 t = actual.count(u) ? actual[u] : 0;
+      const auto* const expectedSum = boxpp::valueAt(expected, u);
+      const auto* const actualSum   = boxpp::valueAt(actual, u);
+      const __int128 e              = expectedSum ? *expectedSum : 0;
+      const __int128 t              = actualSum ? *actualSum : 0;
       if (e + t != 0)
       {
         add("I11", 0, link.name + ": unit " + u.toString() + " holds " + toDecimal(t) + ", expected " + toDecimal(-e));

@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const TournamentBoughtIn& body)
+Receipt post(const TournamentBoughtIn& body) noexcept
 {
   const ledger::templates::tournament::BuyInArgs buyIn{
     .player         = body.player().value(),

@@ -65,7 +65,7 @@ protected:
   using ScalarValue = std::variant<int8_t, int16_t, int32_t, int64_t, uint8_t, uint16_t, uint32_t, uint64_t, std::string, bool, float, double>;
 
   template<typename Row>
-  explicit SqlppRowReaderBase(const Row& row);
+  explicit SqlppRowReaderBase(const Row& row) noexcept;
 
   SqlppRowReaderBase(const SqlppRowReaderBase&)                = default;
   SqlppRowReaderBase& operator=(const SqlppRowReaderBase&)     = default;
@@ -87,7 +87,7 @@ private:
   std::optional<std::string> getNumericField(std::string_view fieldName, std::optional<Target>& value) const noexcept;
 
   template<typename T>
-  void storeValue(const std::string& name, T&& value);
+  void storeValue(const std::string& name, T&& value) noexcept;
 };
 
 template<typename Target>
@@ -97,7 +97,7 @@ struct NumericExtractor
   std::optional<std::string> error;
 
   template<typename Source>
-  void operator()(const Source& src)
+  void operator()(const Source& src) noexcept
   {
     if constexpr (std::is_same_v<Source, std::string> || std::is_same_v<Source, bool>)
     {
@@ -205,7 +205,7 @@ std::optional<std::string> SqlppRowReaderBase::getNumericField(std::string_view 
 }
 
 template<typename T>
-void SqlppRowReaderBase::storeValue(const std::string& name, T&& value)
+void SqlppRowReaderBase::storeValue(const std::string& name, T&& value) noexcept
 {
   using D = std::decay_t<T>;
 
@@ -255,7 +255,7 @@ void SqlppRowReaderBase::storeValue(const std::string& name, T&& value)
 }
 
 template<typename Row>
-SqlppRowReaderBase::SqlppRowReaderBase(const Row& row)
+SqlppRowReaderBase::SqlppRowReaderBase(const Row& row) noexcept
 {
   row._apply(
     [this](const auto& field)

@@ -21,9 +21,9 @@ private:
   std::string normalizeHeaderName(std::string_view name) const noexcept;
 
 public:
-  explicit PistacheHeaderReader(const std::map<std::string, std::string>& headers);
+  explicit PistacheHeaderReader(const std::map<std::string, std::string>& headers) noexcept;
 
-  std::string_view getMimeType() const override;
+  std::string_view getMimeType() const noexcept override;
 
   std::optional<std::string> hasField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;

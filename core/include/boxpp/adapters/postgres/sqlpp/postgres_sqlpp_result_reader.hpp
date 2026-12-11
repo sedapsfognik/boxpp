@@ -19,7 +19,7 @@ class PostgresSqlppResultReader final : public detail::SqlppResultReaderBase<Pos
 {
 public:
   template<typename ResultSet, typename = std::enable_if_t<!std::is_same_v<std::decay_t<ResultSet>, PostgresSqlppResultReader>>>
-  explicit PostgresSqlppResultReader(ResultSet&& resultSet) : SqlppResultReaderBase(resultSet)
+  explicit PostgresSqlppResultReader(ResultSet&& resultSet) noexcept : SqlppResultReaderBase(resultSet)
   {
   }
 
@@ -29,7 +29,7 @@ public:
   PostgresSqlppResultReader& operator=(PostgresSqlppResultReader&&) noexcept = default;
   ~PostgresSqlppResultReader() noexcept override                             = default;
 
-  std::string_view getMimeType() const override
+  std::string_view getMimeType() const noexcept override
   {
     return "application/x-postgres-result";
   }

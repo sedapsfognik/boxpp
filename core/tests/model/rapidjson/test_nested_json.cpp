@@ -4,6 +4,7 @@
 
 #include "models/Dog.hpp"
 #include "models/DogValidator.hpp"
+#include "utils/rapidjson_access.hpp"
 
 #include <cstdint>
 #include <string>
@@ -16,6 +17,14 @@
 
 namespace
 {
+
+using boxpp::test::boolOf;
+using boxpp::test::doubleOf;
+using boxpp::test::elementOf;
+using boxpp::test::int64Of;
+using boxpp::test::memberOf;
+using boxpp::test::stringOf;
+using boxpp::test::uint64Of;
 
 rapidjson::Document parse(const std::string& text)
 {
@@ -38,12 +47,14 @@ TEST(RapidJsonNestedTest, AModelWithANestedModelAndAnArrayIsWritten)
   const auto written = DogValidator::write(*dog, writer);
   ASSERT_TRUE(written.ok()) << written.error.value_or("");
 
-  ASSERT_TRUE(out.HasMember("home") && out["home"].IsObject());
-  EXPECT_STREQ(out["home"]["city"].GetString(), "Springfield");
-  ASSERT_TRUE(out.HasMember("friends") && out["friends"].IsArray());
-  ASSERT_EQ(out["friends"].Size(), 2u);
-  EXPECT_EQ(out["friends"][0].GetUint64(), 1u);
-  EXPECT_EQ(out["friends"][1].GetUint64(), 2u);
+  const auto* const home = memberOf(&out, "home");
+  ASSERT_TRUE(home != nullptr && home->IsObject());
+  EXPECT_STREQ(stringOf(memberOf(home, "city")), "Springfield");
+  const auto* const friends = memberOf(&out, "friends");
+  ASSERT_TRUE(friends != nullptr && friends->IsArray());
+  ASSERT_EQ(friends->Size(), 2u);
+  EXPECT_EQ(uint64Of(elementOf(friends, 0)), 1u);
+  EXPECT_EQ(uint64Of(elementOf(friends, 1)), 2u);
 }
 
 TEST(RapidJsonNestedTest, ArrayValues)
@@ -57,11 +68,13 @@ TEST(RapidJsonNestedTest, ArrayValues)
   const auto doc = parse(arr.str());
   ASSERT_TRUE(doc.IsArray());
   ASSERT_EQ(doc.Size(), 5u);
-  EXPECT_EQ(doc[0].GetInt64(), -32);
-  EXPECT_EQ(doc[1].GetUint64(), 18446744073709551615u);
-  EXPECT_TRUE(doc[2].GetBool());
-  EXPECT_DOUBLE_EQ(doc[3].GetDouble(), 0.5);
-  EXPECT_STREQ(doc[4].GetString(), "text \"quoted\"");
+  EXPECT_EQ(int64Of(elementOf(&doc, 0)), -32);
+  EXPECT_EQ(uint64Of(elementOf(&doc, 1)), 18446744073709551615u);
+  EXPECT_EQ(boolOf(elementOf(&doc, 2)), true);
+  const auto half = doubleOf(elementOf(&doc, 3));
+  ASSERT_TRUE(half.has_value());
+  EXPECT_DOUBLE_EQ(*half, 0.5);
+  EXPECT_STREQ(stringOf(elementOf(&doc, 4)), "text \"quoted\"");
 }
 
 TEST(RapidJsonNestedTest, AWriteErrorIsReturned)
@@ -82,9 +95,10 @@ TEST(RapidJsonNestedTest, RawJsonFieldIsParsedAndCopied)
   boxpp::RapidJsonWriter writer(out);
   EXPECT_FALSE(writer.setRawJsonField("tags", R"(["a", {"b": 1}])").has_value());
   EXPECT_TRUE(writer.setRawJsonField("bad", "{oops").has_value());
-  ASSERT_TRUE(out["tags"].IsArray());
-  EXPECT_STREQ(out["tags"][0].GetString(), "a");
-  EXPECT_EQ(out["tags"][1]["b"].GetInt(), 1);
+  const auto* const tags = memberOf(&out, "tags");
+  ASSERT_TRUE(tags != nullptr && tags->IsArray());
+  EXPECT_STREQ(stringOf(elementOf(tags, 0)), "a");
+  EXPECT_EQ(int64Of(memberOf(elementOf(tags, 1), "b")), 1);
   EXPECT_FALSE(out.HasMember("bad"));
 }
 

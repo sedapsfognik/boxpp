@@ -28,24 +28,24 @@ namespace boxpp
 class RedisClient
 {
 public:
-  explicit RedisClient(RedisSettings::CPtr settings);
-  ~RedisClient();
+  explicit RedisClient(RedisSettings::CPtr settings) noexcept;
+  ~RedisClient() noexcept;
 
   RedisClient(const RedisClient&)            = delete;
   RedisClient& operator=(const RedisClient&) = delete;
 
   /// Creates the pool and checks it with PING; false (error logged) when the
   /// server cannot be reached or rejects the password / database.
-  bool connect();
+  bool connect() noexcept;
 
   /// Closes every pooled connection.
-  void disconnect();
+  void disconnect() noexcept;
 
-  bool isConnected() const;
+  bool isConnected() const noexcept;
 
-  /// The pool. Throws std::logic_error before connect() succeeded.
-  sw::redis::Redis& getClient();
-  const sw::redis::Redis& getClient() const;
+  /// The pool. Before connect() succeeded it is a programming error: boxpp::fatal.
+  sw::redis::Redis& getClient() noexcept;
+  const sw::redis::Redis& getClient() const noexcept;
 
 private:
   RedisSettings::CPtr settings_;

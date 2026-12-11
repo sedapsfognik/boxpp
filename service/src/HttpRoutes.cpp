@@ -5,7 +5,7 @@
 #include <boxpp/service/HttpRoutes.hpp>
 #include <nlohmann/json.hpp>
 
-void boxpp::logHttpRequest(bool enabled, std::string_view method, std::string_view path, const boxpp::HttpRequest& req)
+void boxpp::logHttpRequest(bool enabled, std::string_view method, std::string_view path, const boxpp::HttpRequest& req) noexcept
 {
   if (!enabled)
   {
@@ -24,7 +24,7 @@ void boxpp::logHttpRequest(bool enabled, std::string_view method, std::string_vi
   }
 }
 
-void boxpp::logHttpResponse(bool enabled, std::int32_t httpCode, const std::string& body)
+void boxpp::logHttpResponse(bool enabled, std::int32_t httpCode, const std::string& body) noexcept
 {
   if (!enabled)
   {
@@ -65,14 +65,14 @@ void boxpp::logHttpResponse(bool enabled, std::int32_t httpCode, const std::stri
   }
 }
 
-HttpSettings::CPtr& boxpp::threadHttpSettings()
+HttpSettings::CPtr& boxpp::threadHttpSettings() noexcept
 {
   thread_local HttpSettings::CPtr settings;
   return settings;
 }
 
 // HTTP method name for handler logging.
-const char* boxpp::httpMethodName(Pistache::Http::Method method)
+const char* boxpp::httpMethodName(Pistache::Http::Method method) noexcept
 {
   switch (method)
   {
@@ -91,7 +91,8 @@ const char* boxpp::httpMethodName(Pistache::Http::Method method)
   }
 }
 
-std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp::readJsonListBody(const boxpp::HttpRequest& req, Pistache::Http::ResponseWriter& res)
+std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp::readJsonListBody(const boxpp::HttpRequest& req,
+                                                                                        Pistache::Http::ResponseWriter& res) noexcept
 {
   const auto list = nlohmann::json::parse(req.body(), nullptr, /*allow_exceptions=*/false);
   if (list.is_discarded())

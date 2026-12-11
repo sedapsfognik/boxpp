@@ -1,5 +1,7 @@
 #include "generated/enums/GameType.hpp"
 
+#include <array>
+
 #include <gtest/gtest.h>
 
 using namespace boxpp;
@@ -55,7 +57,7 @@ TEST(GameTypeTest, FromIntUnknownValueReturnsNullopt)
 
 TEST(GameTypeTest, FromStringRoundTrip)
 {
-  const GameType all[] = {
+  const std::array all{
     GameType::Invalid,
     GameType::NlhCash,
     GameType::PloCash,
@@ -101,7 +103,7 @@ TEST(GameTypeTest, IsTournamentGameType_NlhMttIsId5)
 
 TEST(GameTypeTest, IsTournamentGameType_AllTournamentTypes)
 {
-  const GameType tournaments[] = {
+  const std::array tournaments{
     GameType::NlhSng,
     GameType::PloSng,
     GameType::NlhMtt,
@@ -123,7 +125,7 @@ TEST(GameTypeTest, IsTournamentGameType_AllTournamentTypes)
 
 TEST(GameTypeTest, IsTournamentGameType_NonTournamentTypes)
 {
-  const GameType nonTournaments[] = {
+  const std::array nonTournaments{
     GameType::Invalid,
     GameType::NlhCash,
     GameType::PloCash,

@@ -25,14 +25,14 @@ private:
 
   void parseQueryString() const noexcept;
   void parsePathParams() const noexcept;
-  std::string urlDecode(const std::string& str) const noexcept;
+  std::string urlDecode(std::string_view str) const noexcept;
 
 public:
-  explicit UrlParamsReader(const std::string& queryString);
-  explicit UrlParamsReader(const std::map<std::string, std::string>& params);
-  UrlParamsReader(const std::string& pathPattern, const std::string& actualPath, const std::string& queryString = "");
+  explicit UrlParamsReader(const std::string& queryString) noexcept;
+  explicit UrlParamsReader(const std::map<std::string, std::string>& params) noexcept;
+  UrlParamsReader(const std::string& pathPattern, const std::string& actualPath, const std::string& queryString = "") noexcept;
 
-  std::string_view getMimeType() const override;
+  std::string_view getMimeType() const noexcept override;
 
   std::optional<std::string> hasField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;

@@ -33,9 +33,12 @@ Procedures are skills:
   design and wait for approval before writing code.
 - **Never commit generated code** (`**/generated/`, `*.pb.*`, `*.proto`) and never
   edit it: change the spec or the generator.
-- **No throwing in `core/`**: errors are values (`std::optional<std::string>`,
-  `CreateResult`, `WriteResult`). The one deliberate throw is duplicate adapter
-  registration.
+- **No throw, no crash, anywhere** (`.claude/rules/cpp-code.md`, "No throw" and "No crash";
+  `tools/boxpp-nothrow` checks them): errors are values (`std::optional<std::string>`,
+  `CreateResult`, `WriteResult`); a library that throws is caught at the one call that uses it
+  (`try // nothrow: <library>`); functions are `noexcept`; nothing is undefined behaviour:
+  `.at()` or checked access (`<boxpp/safe.hpp>`) instead of `[]`, `front()`, `substr`. A
+  programming error is `boxpp::fatal`, which aborts.
 - **Every declared resource is required**, and endpoints name theirs in the spec key.
   No optional resources, no runtime "is it configured?" fallbacks.
 - **Never commit or log secrets**: JWT/API keys, DB/Redis/RabbitMQ passwords, bot
@@ -49,8 +52,7 @@ Procedures are skills:
 - **C++ code** (`.claude/rules/cpp-code.md`): only fixed-width integers (`std::int32_t`, never
   `int`, `long` or `std::size_t`); every unchanged variable `const`, initialised in one statement
   (designated initialisers in C++20); enums only from the spec's YAML, never hand-written or
-  synchronised from C++; errors are values everywhere, third-party exceptions caught at the
-  boundary that calls the library.
+  synchronised from C++; no throw and no crash (see the first rule).
 - **Names:** camelCase functions and variables, PascalCase types, `_` after members,
   UPPER_CASE macros; never snake_case. `tools/boxpp-tidy` / `docker build --target tidy`
   checks it as errors (`.claude/rules/cpp-code.md`, "Names").

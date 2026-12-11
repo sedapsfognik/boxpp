@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const CasinoBetPlaced& body)
+Receipt post(const CasinoBetPlaced& body) noexcept
 {
   const ledger::templates::casino::BetArgs bet{
     .player         = body.player().value(),

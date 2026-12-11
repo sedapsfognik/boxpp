@@ -5,7 +5,7 @@
 namespace boxpp
 {
 
-UuidFieldValidator::UuidFieldValidator(const std::string& fieldName, const bool isOptional, const bool isNullable)
+UuidFieldValidator::UuidFieldValidator(const std::string& fieldName, const bool isOptional, const bool isNullable) noexcept
   : FieldValidatorBase(fieldName, isOptional, isNullable)
 {
 }
@@ -25,13 +25,15 @@ bool isUuidText(const std::string& s) noexcept
   {
     return false;
   }
-  for (std::uint64_t i = 0; i < s.size(); ++i)
+  std::uint64_t i = 0;
+  for (const char c : s)
   {
     const bool hyphen = (i == 8 || i == 13 || i == 18 || i == 23);
-    if (hyphen ? s[i] != '-' : !isHex(s[i]))
+    if (hyphen ? c != '-' : !isHex(c))
     {
       return false;
     }
+    ++i;
   }
   return true;
 }
@@ -66,7 +68,7 @@ std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapt
   std::optional<std::string> value;
   if (const auto err = adapter.getStringField(fieldName_, value))
   {
-    return "Field '" + fieldName_ + "' is not a string: " + err.value();
+    return "Field '" + fieldName_ + "' is not a string: " + *err;
   }
 
   // Value should be present since field exists and is not null
@@ -75,7 +77,7 @@ std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapt
     return "Field '" + fieldName_ + "' could not be read";
   }
 
-  const std::string& v = value.value();
+  const std::string& v = *value;
   if (v.empty())
   {
     if (isNullable_)

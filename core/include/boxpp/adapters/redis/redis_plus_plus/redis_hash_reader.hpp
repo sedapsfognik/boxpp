@@ -32,7 +32,7 @@ public:
   /// Never throws; on failure every field-read method returns an error string.
   RedisHashReader(sw::redis::Redis& redis, std::string key) noexcept;
 
-  std::string_view getMimeType() const override;
+  std::string_view getMimeType() const noexcept override;
 
   std::optional<std::string> hasField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;

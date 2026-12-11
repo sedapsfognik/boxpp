@@ -9,7 +9,7 @@
 
 namespace
 {
-Receipt post(const PokerRestored& body)
+Receipt post(const PokerRestored& body) noexcept
 {
   const auto type    = body.kind() == ledger_api::HangingMoney::Table ? ledger::AccountType::PlayerInPlay : ledger::AccountType::PlayerInWaitlist;
   const auto hanging = ledger::chart::playerKey(type, body.player().value(), ledger_service::unitOf(*body.money_config()), body.ref().value());

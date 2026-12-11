@@ -15,7 +15,6 @@ only after its design is agreed (see "Design first" in `CLAUDE.md`).
 - Endpoint versioning
 - Alert system
 - Rethink performance
-- Ensure the no-throw policy everywhere
 - Extract common utility functions to utils
 
 ## From dlval (still open)
@@ -34,8 +33,9 @@ only after its design is agreed (see "Design first" in `CLAUDE.md`).
 - WebSocket envelope through a generated model; keep the "reply with what could be
   read" contract
 - RapidJSON configuration: five tests write an `nlohmann::json` through the registry
-  themselves and crash (`DerivedModelsTest.WritesInheritedAndOwnFields`,
-  `TypedRecordTest.WritesWireValues`, three `MessageFamiliesTest`)
+  themselves and fail there (the registry now refuses a writer for another JSON type
+  instead of casting it, which used to crash): `DerivedModelsTest.WritesInheritedAndOwnFields`,
+  `TypedRecordTest.WritesWireValues`, three `MessageFamiliesTest`
 - Pistache never answers a request whose header holds invalid UTF-8
 - Header/form readers copy the request's cached maps; could refer to them
 - Run `boxpp-tidy` in CI

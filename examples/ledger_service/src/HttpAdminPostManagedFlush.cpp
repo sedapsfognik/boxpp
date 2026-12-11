@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const ManagedFlushed& body)
+Receipt post(const ManagedFlushed& body) noexcept
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::managed::flushed(ledger_service::meta(ledger_api::UpdateBalanceReason::ManagedPlayerFlushBalance),

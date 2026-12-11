@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const PokerRakebackPaid& body)
+Receipt post(const PokerRakebackPaid& body) noexcept
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::poker::rakebackPaid(ledger_service::meta(ledger_api::UpdateBalanceReason::Rakeback),

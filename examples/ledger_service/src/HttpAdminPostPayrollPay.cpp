@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const PayrollPaid& body)
+Receipt post(const PayrollPaid& body) noexcept
 {
   return ledger_service::answer(ledger::templates::payroll::paid(
     ledger_service::meta(body.reason()), body.player().value(), ledger_service::fundsOf(*body.funds()), body.idempotency_key().value()));

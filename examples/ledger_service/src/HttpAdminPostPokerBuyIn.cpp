@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const PokerBoughtIn& body)
+Receipt post(const PokerBoughtIn& body) noexcept
 {
   const auto meta = ledger_service::meta(body.reason());
   if (const auto& entry = body.entry())

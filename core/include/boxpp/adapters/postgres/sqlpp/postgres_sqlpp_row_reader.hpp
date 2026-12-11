@@ -26,7 +26,7 @@ class PostgresSqlppRowReader final : public detail::SqlppRowReaderBase
 {
 public:
   template<typename Row>
-  explicit PostgresSqlppRowReader(const Row& row) : SqlppRowReaderBase(row)
+  explicit PostgresSqlppRowReader(const Row& row) noexcept : SqlppRowReaderBase(row)
   {
   }
 
@@ -36,7 +36,7 @@ public:
   PostgresSqlppRowReader& operator=(PostgresSqlppRowReader&&) noexcept = default;
   ~PostgresSqlppRowReader() noexcept override                          = default;
 
-  std::string_view getMimeType() const override
+  std::string_view getMimeType() const noexcept override
   {
     return "application/x-postgres-row";
   }

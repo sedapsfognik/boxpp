@@ -20,31 +20,31 @@ class ServiceLifecycle
 public:
   using ShutdownCallback = std::function<void()>;
 
-  explicit ServiceLifecycle(const std::string& crashDumpsFolder);
+  explicit ServiceLifecycle(const std::string& crashDumpsFolder) noexcept;
 
-  ~ServiceLifecycle();
+  ~ServiceLifecycle() noexcept;
 
   // Set callback to be invoked when shutdown is requested
-  void setShutdownCallback(ShutdownCallback callback);
+  void setShutdownCallback(ShutdownCallback callback) noexcept;
 
   // Initialize crash handler and signal handlers
-  bool initialize();
+  bool initialize() noexcept;
 
   // Clean up resources
-  void cleanup();
+  void cleanup() noexcept;
 
   // Check if shutdown was requested
-  bool isShutdownRequested() const;
+  bool isShutdownRequested() const noexcept;
 
   // Request shutdown programmatically
-  void requestShutdown();
+  void requestShutdown() noexcept;
 
   // Get the singleton instance for signal handler access
-  static ServiceLifecycle* getInstance();
+  static ServiceLifecycle* getInstance() noexcept;
 
 private:
-  void installSignalHandlers();
-  static void signalHandler(int signum);
+  void installSignalHandlers() noexcept;
+  static void signalHandler(int signum) noexcept;
 
   std::string crashDumpsFolder_;
   bool crashHandlerInitialized_ = false;

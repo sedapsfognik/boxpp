@@ -16,7 +16,7 @@ depends on. An image therefore only exists when the tests are green.
 
 | Area | Tests |
 | --- | --- |
-| Generators and their modules | `core/tests/tools/test_*.py` (`unittest`): `test_spec_types`, `test_spec_models`, `test_spec_resources` (`spec/service.py`: service keys for every transport, families), `test_spec_external`, `test_common`, `test_boxpp_db` (`boxpp db`, `boxpp sql-tables`), `test_generators` (each `tools/boxpp` command run as CMake runs it on a temporary protocol; checks what it writes, and the CLI's errors) |
+| Generators and their modules | `core/tests/tools/test_*.py` (`unittest`): `test_spec_types`, `test_spec_models`, `test_spec_resources` (`spec/service.py`: service keys for every transport, families), `test_spec_external`, `test_common`, `test_boxpp_db` (`boxpp db`, `boxpp sql-tables`), `test_generators` (each `tools/boxpp` command run as CMake runs it on a temporary protocol; checks what it writes, and the CLI's errors), `test_nothrow_generated` (`tools/boxpp-nothrow` on the C++ every generator writes for the fixtures, boxpp's types, the settings, the demo and the ledger), `test_nothrow` (`tools/boxpp-nothrow` on the repository's hand-written C++, tests included: the no-throw and no-crash policies) |
 | Generated C++ | Fixtures in `core/tests/spec/{models,types,enums,external*}`, generated into `core/tests/generated/` at build time. Tests in `core/tests/types/` (derived types, derived models, message families) and `core/tests/model/` |
 | Adapters | `core/tests/adapters/<source>/…`. JSON-adapter-specific tests go under a `nlohmann/` or `rapidjson/` folder, so the build picks only the compiled adapter's |
 | SQL adapters | `adapters/detail/test_sqlpp_*_base.cpp`: typed tests run against both databases with mock rows. `adapters/{mysql,postgres}/sqlpp/*_integration.cpp`: a real server, configured by `BOXPP_TEST_{MYSQL,POSTGRES}_{HOST,PORT,USER,PASSWORD,DATABASE}` and skipped without them |
@@ -24,7 +24,7 @@ depends on. An image therefore only exists when the tests are green.
 | Validators | `core/tests/validators/{field,object,integration}` |
 | Generated clients | `examples/demo_service/tests/ClientTest.cpp`: the demo's generated C++ client against a recording transport (`demo_service_client_test`, run in the tester stage) |
 | The ledger | `examples/ledger_service/ledger/tests/` (`ledger_tests`): unit, template, property, a differential test (PostgreSQL vs the in-memory oracle) and concurrency tests, in the ledger image's tester stage (`examples/ledger_service/docker/Dockerfile.builder`), next to `boxpp_core_tests` |
-| Service runtime pieces | `core/tests/service/`: `test_ws_envelope`, `test_tg_text`, `test_rmq_dispatch`, `test_resources`, `test_log_preview`. Test pure logic here, not live servers |
+| Service runtime pieces | `core/tests/service/`: `test_ws_envelope`, `test_tg_text`, `test_rmq_dispatch`, `test_resources`, `test_log_preview`, `test_handler_guard` (a handler that throws becomes the transport's error). Test pure logic here, not live servers |
 
 `service/tests/E2E_TEST_PLAN.md` is a wish list. It describes no existing tests.
 

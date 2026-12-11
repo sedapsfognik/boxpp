@@ -12,12 +12,12 @@
 namespace boxpp
 {
 
-ServiceProcess::~ServiceProcess()
+ServiceProcess::~ServiceProcess() noexcept
 {
   stop();
 }
 
-bool ServiceProcess::start(const std::string& bin, const std::string& config)
+bool ServiceProcess::start(const std::string& bin, const std::string& config) noexcept
 {
   pid_ = fork();
   if (pid_ < 0)
@@ -41,7 +41,7 @@ bool ServiceProcess::start(const std::string& bin, const std::string& config)
   return true;
 }
 
-bool ServiceProcess::waitForReady(const std::string& healthUrl, const std::int32_t timeoutSec)
+bool ServiceProcess::waitForReady(const std::string& healthUrl, const std::int32_t timeoutSec) noexcept
 {
   CURL* curl = curl_easy_init();
   if (!curl)
@@ -77,7 +77,7 @@ bool ServiceProcess::waitForReady(const std::string& healthUrl, const std::int32
   return false;
 }
 
-void ServiceProcess::stop()
+void ServiceProcess::stop() noexcept
 {
   if (pid_ > 0)
   {

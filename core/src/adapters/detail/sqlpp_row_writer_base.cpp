@@ -3,11 +3,11 @@
 namespace boxpp::detail
 {
 
-SqlppRowWriterBase::SqlppRowWriterBase(const uint64_t id) : id_(id)
+SqlppRowWriterBase::SqlppRowWriterBase(const uint64_t id) noexcept : id_(id)
 {
 }
 
-void SqlppRowWriterBase::setExecutor(Executor exec)
+void SqlppRowWriterBase::setExecutor(Executor exec) noexcept
 {
   executor_ = std::move(exec);
 }
@@ -47,7 +47,7 @@ const std::optional<uint64_t>& SqlppRowWriterBase::id() const noexcept
   return id_;
 }
 
-SqlppRowWriterBase& SqlppRowWriterBase::skip(std::initializer_list<std::string_view> fields)
+SqlppRowWriterBase& SqlppRowWriterBase::skip(std::initializer_list<std::string_view> fields) noexcept
 {
   for (const auto f : fields)
   {
@@ -61,22 +61,17 @@ bool SqlppRowWriterBase::isSkipped(const std::string_view fieldName) const noexc
   return skipFields_.find(fieldName) != skipFields_.end();
 }
 
-std::optional<int64_t> SqlppRowWriterBase::commit()
+CommitResult SqlppRowWriterBase::commit() noexcept
 {
-  if (!executor_)
+  if (!executor_ || fields_.empty())
   {
-    return std::nullopt;
-  }
-
-  if (fields_.empty())
-  {
-    return std::nullopt;
+    return {};
   }
 
   return executor_(*this);
 }
 
-std::optional<std::string> SqlppRowWriterBase::setInt8Field(const std::string_view fieldName, const int8_t value)
+std::optional<std::string> SqlppRowWriterBase::setInt8Field(const std::string_view fieldName, const int8_t value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -85,7 +80,7 @@ std::optional<std::string> SqlppRowWriterBase::setInt8Field(const std::string_vi
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setInt16Field(const std::string_view fieldName, const int16_t value)
+std::optional<std::string> SqlppRowWriterBase::setInt16Field(const std::string_view fieldName, const int16_t value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -94,7 +89,7 @@ std::optional<std::string> SqlppRowWriterBase::setInt16Field(const std::string_v
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setInt32Field(const std::string_view fieldName, const int32_t value)
+std::optional<std::string> SqlppRowWriterBase::setInt32Field(const std::string_view fieldName, const int32_t value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -103,7 +98,7 @@ std::optional<std::string> SqlppRowWriterBase::setInt32Field(const std::string_v
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setInt64Field(const std::string_view fieldName, const int64_t value)
+std::optional<std::string> SqlppRowWriterBase::setInt64Field(const std::string_view fieldName, const int64_t value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -112,7 +107,7 @@ std::optional<std::string> SqlppRowWriterBase::setInt64Field(const std::string_v
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setUInt8Field(const std::string_view fieldName, const uint8_t value)
+std::optional<std::string> SqlppRowWriterBase::setUInt8Field(const std::string_view fieldName, const uint8_t value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -121,7 +116,7 @@ std::optional<std::string> SqlppRowWriterBase::setUInt8Field(const std::string_v
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setUInt16Field(const std::string_view fieldName, const uint16_t value)
+std::optional<std::string> SqlppRowWriterBase::setUInt16Field(const std::string_view fieldName, const uint16_t value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -130,7 +125,7 @@ std::optional<std::string> SqlppRowWriterBase::setUInt16Field(const std::string_
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setUInt32Field(const std::string_view fieldName, const uint32_t value)
+std::optional<std::string> SqlppRowWriterBase::setUInt32Field(const std::string_view fieldName, const uint32_t value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -139,7 +134,7 @@ std::optional<std::string> SqlppRowWriterBase::setUInt32Field(const std::string_
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setUInt64Field(const std::string_view fieldName, const uint64_t value)
+std::optional<std::string> SqlppRowWriterBase::setUInt64Field(const std::string_view fieldName, const uint64_t value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -148,7 +143,7 @@ std::optional<std::string> SqlppRowWriterBase::setUInt64Field(const std::string_
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setStringField(const std::string_view fieldName, const std::string& value)
+std::optional<std::string> SqlppRowWriterBase::setStringField(const std::string_view fieldName, const std::string& value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -157,7 +152,7 @@ std::optional<std::string> SqlppRowWriterBase::setStringField(const std::string_
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setBoolField(const std::string_view fieldName, const bool value)
+std::optional<std::string> SqlppRowWriterBase::setBoolField(const std::string_view fieldName, const bool value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -166,7 +161,7 @@ std::optional<std::string> SqlppRowWriterBase::setBoolField(const std::string_vi
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setF32Field(const std::string_view fieldName, const float value)
+std::optional<std::string> SqlppRowWriterBase::setF32Field(const std::string_view fieldName, const float value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -175,7 +170,7 @@ std::optional<std::string> SqlppRowWriterBase::setF32Field(const std::string_vie
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setF64Field(const std::string_view fieldName, const double value)
+std::optional<std::string> SqlppRowWriterBase::setF64Field(const std::string_view fieldName, const double value) noexcept
 {
   if (!isSkipped(fieldName))
   {
@@ -184,7 +179,7 @@ std::optional<std::string> SqlppRowWriterBase::setF64Field(const std::string_vie
   return std::nullopt;
 }
 
-std::optional<std::string> SqlppRowWriterBase::setRawJsonField(const std::string_view fieldName, const std::string& jsonStr)
+std::optional<std::string> SqlppRowWriterBase::setRawJsonField(const std::string_view fieldName, const std::string& jsonStr) noexcept
 {
   if (!isSkipped(fieldName))
   {

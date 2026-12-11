@@ -13,6 +13,6 @@ namespace boxpp
 {
 
 /// A new random UUID (version 4, RFC 9562), in lower case.
-Uuid generateUuid();
+Uuid generateUuid() noexcept;
 
 } // namespace boxpp

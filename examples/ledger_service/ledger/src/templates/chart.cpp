@@ -9,7 +9,7 @@ namespace ledger::chart
 namespace
 {
 
-void accountTypes(Catalog& c)
+void accountTypes(Catalog& c) noexcept
 {
   using enum AccountType;
   const auto add = [&](AccountType id, const char* code, OwnerType o, std::optional<RefType> r, bool neg, const char* notes)
@@ -185,7 +185,7 @@ void accountTypes(Catalog& c)
       "Counterpart of balances that come from outside the ledger's history: cut-over openings, presaved balances, starting grants.");
 }
 
-void templates(Catalog& c)
+void templates(Catalog& c) noexcept
 {
   using enum AccountType;
   using F        = std::set<std::pair<AccountType, AccountType>>;
@@ -307,7 +307,7 @@ void templates(Catalog& c)
   add(JournalTemplate::CurrencyConverted, "currency_converted", {{PlayerAvailable, HouseFxPosition}, {HouseFxPosition, PlayerAvailable}});
 }
 
-std::string sqlString(const std::string& s)
+std::string sqlString(const std::string& s) noexcept
 {
   std::string out = "'";
   for (const char ch : s)
@@ -326,7 +326,7 @@ std::string sqlString(const std::string& s)
 
 } // namespace
 
-std::shared_ptr<Catalog> standardCatalog()
+std::shared_ptr<Catalog> standardCatalog() noexcept
 {
   const auto c = std::make_shared<Catalog>();
   c->addOwnerType({OwnerType::Player, "player", true});
@@ -368,7 +368,7 @@ std::shared_ptr<Catalog> standardCatalog()
   return c;
 }
 
-std::string seedSql(const Catalog& c)
+std::string seedSql(const Catalog& c) noexcept
 {
   std::ostringstream o;
   o << "-- Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp). Do not edit by\n"
@@ -405,7 +405,7 @@ std::string seedSql(const Catalog& c)
   return o.str();
 }
 
-std::optional<Unit> rakePointsUnit(const Unit& rake)
+std::optional<Unit> rakePointsUnit(const Unit& rake) noexcept
 {
   const auto points = [&]() -> std::optional<MoneyType>
   {
@@ -432,7 +432,7 @@ std::optional<Unit> rakePointsUnit(const Unit& rake)
                 : std::nullopt;
 }
 
-TemplateRef v1(JournalTemplate id)
+TemplateRef v1(JournalTemplate id) noexcept
 {
   return TemplateRef{
     .id      = id,
@@ -440,7 +440,7 @@ TemplateRef v1(JournalTemplate id)
   };
 }
 
-AccountKey playerKey(AccountType type, OwnerId player, Unit unit, std::string ref)
+AccountKey playerKey(AccountType type, OwnerId player, Unit unit, std::string ref) noexcept
 {
   return AccountKey{
     .type  = type,
@@ -450,7 +450,7 @@ AccountKey playerKey(AccountType type, OwnerId player, Unit unit, std::string re
   };
 }
 
-AccountKey houseKey(AccountType type, Unit unit, std::string ref)
+AccountKey houseKey(AccountType type, Unit unit, std::string ref) noexcept
 {
   return AccountKey{
     .type  = type,

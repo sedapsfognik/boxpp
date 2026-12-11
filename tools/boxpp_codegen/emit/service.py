@@ -376,9 +376,9 @@ def generate_header(spec: Dict) -> str:
     for kind, hook in (("http", "setupHttpRoutes"), ("rabbitmq", "setupRmqRoutes"),
                        ("websocket", "setupWsRoutes"), ("tgbot", "setupTgBotRoutes")):
         if resources[kind]:
-            extra_setup += f"  void {hook}() override;\n"
+            extra_setup += f"  void {hook}() noexcept override;\n"
     if has_chron:
-        extra_setup += "  void setupChronRoutes() override;\n"
+        extra_setup += "  void setupChronRoutes() noexcept override;\n"
 
     accessors_block = _resource_accessors(resources, str(service_name))
 
@@ -393,19 +393,19 @@ def generate_header(spec: Dict) -> str:
 
 {forward_decls}class {service_name} : public boxpp::BaseService {{
  public:
-  explicit {service_name}(Settings::CPtr settings);
+  explicit {service_name}(Settings::CPtr settings) noexcept;
 
   /// The resources the spec declares (`resources:`); BaseService::start()
   /// requires a settings entry for each of them, and nothing else.
-  static const boxpp::DeclaredResources& declaredResources();
+  static const boxpp::DeclaredResources& declaredResources() noexcept;
 
 {accessors_block}
 {extra_setup}
 {methods_block}
 
  protected:
-  bool onInit() override;
-  void onShutdown() override;
+  bool onInit() noexcept override;
+  void onShutdown() noexcept override;
 }};
 """
 
@@ -425,7 +425,7 @@ def _resource_accessors(resources: Dict[str, List[str]], service_name: str) -> s
                 raise ValueError(f"{service_name}: resources {seen[acc]} and {kind} '{name}' both make the "
                                  f"accessor {acc}() — rename one")
             seen[acc] = f"{kind} '{name}'"
-            lines.append(f'  {cpp_type}& {acc}() const {{ return {getter}("{name}"); }}')
+            lines.append(f'  {cpp_type}& {acc}() const noexcept {{ return {getter}("{name}"); }}')
     return "\n".join(lines) + ("\n" if lines else "")
 
 
@@ -467,7 +467,7 @@ def generate_impl(spec: Dict) -> str:
     extra_setup = ""
     if resources["http"]:
         extra_setup += f"""
-void {service_name}::setupHttpRoutes() {{
+void {service_name}::setupHttpRoutes() noexcept {{
   // Each endpoint is bound to the HTTP server its key names (`http/<server>/…`).
   using namespace Pistache::Rest;
   for (const auto& boxppServerName_ : declaredResources().http) {{
@@ -477,7 +477,7 @@ void {service_name}::setupHttpRoutes() {{
 """
     if resources["rabbitmq"]:
         extra_setup += f"""
-void {service_name}::setupRmqRoutes() {{
+void {service_name}::setupRmqRoutes() noexcept {{
   // One consumer per queue (rmq/<connection>/<queue>): declared, bound as its
   // spec says, dispatching each message by the queue's family field.
   BOXPP_BIND_REGISTERED_RMQ_ROUTES({service_name}, (std::vector<boxpp::RmqQueueDef>{{
@@ -487,21 +487,21 @@ void {service_name}::setupRmqRoutes() {{
 """
     if resources["websocket"]:
         extra_setup += f"""
-void {service_name}::setupWsRoutes() {{
+void {service_name}::setupWsRoutes() noexcept {{
   // Each handler is served on the WebSocket server its key names (`ws/<server>/…`).
   BOXPP_BIND_REGISTERED_WS_ROUTES({service_name});
 }}
 """
     if resources["tgbot"]:
         extra_setup += f"""
-void {service_name}::setupTgBotRoutes() {{
+void {service_name}::setupTgBotRoutes() noexcept {{
   // Each handler belongs to the bot its key names (`tgbot/<bot>/<Model>`).
   BOXPP_BIND_REGISTERED_TG_ROUTES({service_name});
 }}
 """
     if has_chron:
         extra_setup += f"""
-void {service_name}::setupChronRoutes() {{
+void {service_name}::setupChronRoutes() noexcept {{
   BOXPP_BIND_REGISTERED_CHRON_ROUTES({service_name});
 }}
 """
@@ -515,10 +515,10 @@ void {service_name}::setupChronRoutes() {{
 #include <boxpp/service/HttpRoutes.hpp>
 #include <boxpp/service/HttpService.hpp>
 {extra_includes}
-{service_name}::{service_name}(Settings::CPtr settings)
+{service_name}::{service_name}(Settings::CPtr settings) noexcept
     : BaseService(std::move(settings), declaredResources()) {{}}
 
-const boxpp::DeclaredResources& {service_name}::declaredResources() {{
+const boxpp::DeclaredResources& {service_name}::declaredResources() noexcept {{
   static const boxpp::DeclaredResources declared{{
 {declared},
   }};
@@ -543,9 +543,23 @@ def result_class_name(operation: Dict) -> str:
     return (name[len("handle"):] if name.startswith("handle") else name[0].upper() + name[1:]) + "Result"
 
 
+def _serialized(cls: str, fn: str, body_type: str, model: str, status, mime: str) -> List[str]:
+    """A Result constructor's body: `body` written as `mime`, or boxpp's 500 when it can't be."""
+    return [f'    const auto written = boxpp::serializeModel<{body_type}, {model}Validator>(body, "{mime}");',
+            "    if (!written.ok() || !written.data)",
+            "    {",
+            f'      return unsendable("{fn}: " + written.error.value_or("{model} not written"));',
+            "    }",
+            f'    return {cls}({status}, *written.data, "{mime}");']
+
+
 def generate_result_class(operation: Dict) -> str:
     """The endpoint's `Result`: a boxpp::HttpResponse made only through one static constructor per
-    status its spec declares, so a handler can't answer anything else."""
+    status its spec declares, so a handler can't answer anything else.
+
+    Nothing here throws: a handler result boxpp can't send (a null model, one its validator
+    refused, or one that fails to serialize) becomes boxpp's own 500, with a generic JSON Error;
+    the detail is only logged."""
     cls = result_class_name(operation)
     derived = ", ".join(str(s) for s in operation.get("derivedStatuses") or [])
     lines = [
@@ -554,55 +568,68 @@ def generate_result_class(operation: Dict) -> str:
         f"// boxpp adds {derived} by itself (as a JSON Error).",
         f"class {cls} : public boxpp::HttpResponse",
         "{",
-        f"  {cls}(int status, std::string body, std::string mime)",
+        f"  {cls}(int status, std::string body, std::string mime) noexcept",
         "    : boxpp::HttpResponse(static_cast<Pistache::Http::Code>(status), std::move(body), std::move(mime))",
         "  {",
         "  }",
         "",
-        "public:",
     ]
-    for r in operation.get("responses") or []:
+    responses = operation.get("responses") or []
+    if any(r["model"] and r["model"] != ERROR_MODEL and not r["none"] for r in responses):
+        lines += [
+            "  // boxpp's 500 for a handler result it can't send. The client gets a generic Error: the detail",
+            "  // (a refusal may quote field values) is only logged.",
+            f"  static {cls} unsendable(const std::string& detail) noexcept",
+            "  {",
+            f'    spdlog::error("[http] 500 {cls}: {{}}", detail);',
+            f'    return {cls}(500, boxpp::httpErrorJson("Internal server error"), "application/json");',
+            "  }",
+            "",
+        ]
+    lines.append("public:")
+    for r in responses:
         status, fn = r["code"], r["name"]
         if r["none"]:
             lines += [f"  // {status}: none",
-                      f"  static {cls} {fn}()",
+                      f"  static {cls} {fn}() noexcept",
                       "  {",
                       f'    return {cls}({status}, "", "");',
                       "  }"]
         elif r["model"] == ERROR_MODEL:
             lines += [f"  // {status}: json::Error",
-                      f"  static {cls} {fn}(const std::string& error, const std::optional<std::string>& code = std::nullopt)",
+                      f"  static {cls} {fn}(const std::string& error, const std::optional<std::string>& code = std::nullopt) noexcept",
                       "  {",
                       f'    return {cls}({status}, boxpp::httpErrorJson(error, code), "application/json");',
                       "  }"]
         elif r["array"]:
             m = r["model"]
             lines += [f"  // {status}: json::array<{m}>",
-                      f"  static {cls} {fn}(const std::vector<{m}>& body)",
+                      f"  static {cls} {fn}(const std::vector<{m}>& body) noexcept",
                       "  {",
-                      f'    return {cls}({status}, boxpp::serializeModel<std::vector<{m}>, {m}Validator>(body, "{r["mime"]}"), "{r["mime"]}");',
+                      *_serialized(cls, fn, f"std::vector<{m}>", m, status, r["mime"]),
                       "  }"]
         else:
             m, enc = r["model"], ("json" if r["mime"] == "application/json" else "protobuf")
             lines += [f"  // {status}: {enc}::{m}",
-                      f"  static {cls} {fn}(const {m}& body)",
+                      f"  static {cls} {fn}(const {m}& body) noexcept",
                       "  {",
-                      f'    return {cls}({status}, boxpp::serializeModel<{m}, {m}Validator>(body, "{r["mime"]}"), "{r["mime"]}");',
+                      *_serialized(cls, fn, m, m, status, r["mime"]),
                       "  }",
-                      f"  static {cls} {fn}(const std::shared_ptr<{m}>& body)",
+                      f"  // A null {m} is a 500.",
+                      f"  static {cls} {fn}(const std::shared_ptr<{m}>& body) noexcept",
                       "  {",
                       "    if (!body)",
                       "    {",
-                      f'      throw std::logic_error("{cls}::{fn}: no {m}");',
+                      f'      return unsendable("{fn}: no {m}");',
                       "    }",
                       f"    return {fn}(*body);",
                       "  }",
                       f"  // A model made by {m}Validator::create: one it refused is a 500.",
-                      f"  static {cls} {fn}(const {m}Validator::CreateResult& made)",
+                      f"  static {cls} {fn}(const {m}Validator::CreateResult& made) noexcept",
                       "  {",
                       "    if (!made.model)",
                       "    {",
-                      f'      throw std::logic_error("{cls}::{fn}: " + made.error.value_or("no {m}"));',
+                      f'      return unsendable("{fn}: " + made.error.value_or("no {m}"));',
                       "    }",
                       f"    return {fn}(*made.model);",
                       "  }"]
@@ -651,7 +678,8 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
             rel = _model_include(spec, response["model"])
             includes.append(f'#include "generated/cpp/models/{rel}.hpp"')
             includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
-    includes += ["#include <memory>", "#include <optional>", "#include <stdexcept>", "#include <string>", "#include <vector>"]
+    includes += ["#include <memory>", "#include <optional>", "#include <string>", "#include <vector>",
+                 "#include <spdlog/spdlog.h>"]
 
     # Remove duplicates while preserving order
     seen = set()
@@ -754,6 +782,7 @@ def generate_protobuf_bindings(spec: Dict, operations: List[Dict[str, str]]) -> 
     lines.append("")
     lines.append("#include <string>")
     lines.append("#include <boxpp/adapters/protobuf/protobuf_writer.hpp>")
+    lines.append("#include <boxpp/fatal.hpp>")
 
     for model_name in protobuf_response_models:
         if _is_request_model(model_name):
@@ -775,9 +804,12 @@ def generate_protobuf_bindings(spec: Dict, operations: List[Dict[str, str]]) -> 
         validator_type = f"::{model_name}Validator"
         lines.append("")
         lines.append(f"template <>\nstruct ModelWriterBinding<{model_type}, ProtobufMessageWriter> {{")
-        lines.append(f"  static std::string write(const {model_type}& model) {{")
+        lines.append(f"  static std::string write(const {model_type}& model) noexcept {{")
         lines.append(f"    const auto writeResult = {validator_type}::write<std::string>(model, \"application/x-protobuf\");")
-        lines.append(f"    (void)writeResult;  // Model is guaranteed valid by construction")
+        lines.append(f"    if (!writeResult.data.has_value()) {{")
+        lines.append(f"      // A valid model always writes: no protobuf writer, or a message unlike the model, is a bug.")
+        lines.append(f"      boxpp::fatal(\"{model_name}: no protobuf writer for a valid model\");")
+        lines.append(f"    }}")
         lines.append(f"    return *writeResult.data;")
         lines.append(f"  }}")
         lines.append(f"}};")

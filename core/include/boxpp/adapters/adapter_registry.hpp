@@ -21,6 +21,11 @@ class Message;
 namespace boxpp
 {
 
+// One address per JSON type: what an erased JSON writer checks its output against (it works
+// with a type only forward-declared, unlike typeid).
+template<typename JsonType>
+inline constexpr char kJsonTypeTag = 0;
+
 // Registry for auto-registering data adapters (defined in adapter_registry.cpp).
 class AdapterRegistry
 {
@@ -33,33 +38,47 @@ public:
   template<typename T>
   using WriterFactory = std::function<std::unique_ptr<IDataWriter>(T&)>;
 
-  static AdapterRegistry& instance();
+  static AdapterRegistry& instance() noexcept;
 
   // Register factories (used by adapters during static initialization). A MIME
-  // type registered twice throws std::runtime_error: a programming error at
-  // static initialisation.
-  void registerStringReader(std::string_view mimeType, StringReaderFactory factory);
+  // type registered twice is a programming error at static initialisation:
+  // boxpp::fatal() aborts.
+  void registerStringReader(std::string_view mimeType, StringReaderFactory factory) noexcept;
 
-  void registerProtobufReader(std::string_view mimeType, ProtobufReaderFactory factory);
+  void registerProtobufReader(std::string_view mimeType, ProtobufReaderFactory factory) noexcept;
 
   // Register JSON writer (writes to nlohmann::json or rapidjson::Document)
   template<typename JsonType>
-  void registerJsonWriter(std::string_view mimeType, WriterFactory<JsonType> factory)
+  void registerJsonWriter(std::string_view mimeType, WriterFactory<JsonType> factory) noexcept
   {
     // Type-erase the factory to store in a single map
     registerErasedJsonWriter(mimeType,
-                             [factory = std::move(factory)](void* output) -> std::unique_ptr<IDataWriter>
+                             [factory = std::move(factory)](void* output, const void* type) -> std::unique_ptr<IDataWriter>
                              {
-                               return factory(*static_cast<JsonType*>(output));
+                               // The writer writes a JsonType: any other output type gets none (casting it would be undefined).
+                               return type == &kJsonTypeTag<JsonType> ? factory(*static_cast<JsonType*>(output)) : nullptr;
                              });
   }
 
+  // Registers the JSON writer unless one is registered for the MIME type already;
+  // false when it was (for code that can't know whether the static registrar ran).
+  template<typename JsonType>
+  bool registerJsonWriterIfAbsent(std::string_view mimeType, WriterFactory<JsonType> factory) noexcept
+  {
+    return registerErasedJsonWriterIfAbsent(mimeType,
+                                            [factory = std::move(factory)](void* output, const void* type) -> std::unique_ptr<IDataWriter>
+                                            {
+                                              // The writer writes a JsonType: any other output type gets none (casting it would be undefined).
+                                              return type == &kJsonTypeTag<JsonType> ? factory(*static_cast<JsonType*>(output)) : nullptr;
+                                            });
+  }
+
   // Register protobuf writer (writes to google::protobuf::Message)
-  void registerProtobufWriter(std::string_view mimeType, WriterFactory<google::protobuf::Message> factory);
+  void registerProtobufWriter(std::string_view mimeType, WriterFactory<google::protobuf::Message> factory) noexcept;
 
   // Generic template interface for creating readers
   template<typename T>
-  std::unique_ptr<IDataReader> createReader(std::string_view mimeType, const T& data) const
+  std::unique_ptr<IDataReader> createReader(std::string_view mimeType, const T& data) const noexcept
   {
     if constexpr (std::is_same_v<T, std::string>)
     {
@@ -81,7 +100,7 @@ public:
   // Generic template interface for creating writers
   // Supports nlohmann::json, rapidjson::Document, and google::protobuf::Message
   template<typename T>
-  std::unique_ptr<IDataWriter> createWriter(std::string_view mimeType, T& output) const
+  std::unique_ptr<IDataWriter> createWriter(std::string_view mimeType, T& output) const noexcept
   {
     if constexpr (std::is_base_of_v<google::protobuf::Message, T>)
     {
@@ -90,24 +109,26 @@ public:
     else
     {
       // JSON types (nlohmann::json, rapidjson::Document, etc.)
-      return createErasedJsonWriter(mimeType, &output);
+      return createErasedJsonWriter(mimeType, &output, &kJsonTypeTag<T>);
     }
   }
 
 private:
-  using ErasedWriterFactory = std::function<std::unique_ptr<IDataWriter>(void*)>;
+  // A JSON writer over a type-erased output; nullptr when the output isn't the type it writes.
+  using ErasedWriterFactory = std::function<std::unique_ptr<IDataWriter>(void*, const void*)>;
 
   AdapterRegistry()                                  = default;
   AdapterRegistry(const AdapterRegistry&)            = delete;
   AdapterRegistry& operator=(const AdapterRegistry&) = delete;
 
-  void registerErasedJsonWriter(std::string_view mimeType, ErasedWriterFactory factory);
+  void registerErasedJsonWriter(std::string_view mimeType, ErasedWriterFactory factory) noexcept;
+  bool registerErasedJsonWriterIfAbsent(std::string_view mimeType, ErasedWriterFactory factory) noexcept;
 
   // nullptr when nothing is registered for the MIME type
-  std::unique_ptr<IDataReader> createStringReader(std::string_view mimeType, const std::string& data) const;
-  std::unique_ptr<IDataReader> createProtobufReader(std::string_view mimeType, const google::protobuf::Message& data) const;
-  std::unique_ptr<IDataWriter> createErasedJsonWriter(std::string_view mimeType, void* output) const;
-  std::unique_ptr<IDataWriter> createProtobufWriter(std::string_view mimeType, google::protobuf::Message& output) const;
+  std::unique_ptr<IDataReader> createStringReader(std::string_view mimeType, const std::string& data) const noexcept;
+  std::unique_ptr<IDataReader> createProtobufReader(std::string_view mimeType, const google::protobuf::Message& data) const noexcept;
+  std::unique_ptr<IDataWriter> createErasedJsonWriter(std::string_view mimeType, void* output, const void* type) const noexcept;
+  std::unique_ptr<IDataWriter> createProtobufWriter(std::string_view mimeType, google::protobuf::Message& output) const noexcept;
 
   std::map<std::string, StringReaderFactory> stringReaders_;
   std::map<std::string, ProtobufReaderFactory> protobufReaders_;

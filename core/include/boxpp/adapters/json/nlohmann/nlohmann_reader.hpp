@@ -16,6 +16,9 @@ namespace boxpp
 class NlohmannJsonReader : public IDataReader
 {
 private:
+  // The field of the parsed object, or nullptr (not an object, or no such field).
+  const nlohmann::json* findField(std::string_view fieldName) const noexcept;
+
   // The document lives on the heap so that this header only needs
   // <nlohmann/json_fwd.hpp>; json_ refers to it (filled lazily from raw_).
   std::unique_ptr<nlohmann::json> document_;
@@ -26,11 +29,11 @@ private:
   std::string raw_;
 
 public:
-  explicit NlohmannJsonReader(const nlohmann::json& json);
-  explicit NlohmannJsonReader(const std::string& jsonText);
-  ~NlohmannJsonReader() override;
+  explicit NlohmannJsonReader(const nlohmann::json& json) noexcept;
+  explicit NlohmannJsonReader(const std::string& jsonText) noexcept;
+  ~NlohmannJsonReader() noexcept override;
 
-  std::string_view getMimeType() const override;
+  std::string_view getMimeType() const noexcept override;
 
   std::optional<std::string> hasField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;

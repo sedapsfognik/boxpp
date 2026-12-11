@@ -15,15 +15,8 @@ using namespace boxpp;
 namespace
 {
 
-struct ColActive
-{
-  static constexpr const char _literal[] = "active";
-};
-
-struct ColName
-{
-  static constexpr const char _literal[] = "name";
-};
+BOXPP_MOCK_COLUMN(ColActive, "active");
+BOXPP_MOCK_COLUMN(ColName, "name");
 
 // sqlpp11-ddl2cpp generates TINYINT(1) (MySQL's BOOL) as an integer column.
 using ActiveTinyIntField  = mock_sqlpp::ResultField<ColActive, int64_t>;

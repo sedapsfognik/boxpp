@@ -24,20 +24,9 @@ TYPED_TEST_SUITE(SqlppResultReaderBaseTest, sqlpp_test::ResultReaderTypes);
 // Column alias tags
 // =============================================================================
 
-struct ColId
-{
-  static constexpr const char _literal[] = "id";
-};
-
-struct ColName
-{
-  static constexpr const char _literal[] = "name";
-};
-
-struct ColScore
-{
-  static constexpr const char _literal[] = "score";
-};
+BOXPP_MOCK_COLUMN(ColId, "id");
+BOXPP_MOCK_COLUMN(ColName, "name");
+BOXPP_MOCK_COLUMN(ColScore, "score");
 
 using IdField    = mock_sqlpp::ResultField<ColId, uint64_t>;
 using NameField  = mock_sqlpp::ResultField<ColName, std::string>;

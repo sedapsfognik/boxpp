@@ -25,9 +25,9 @@ def library_from_int_hook(name: str, ns: str) -> str:
     return (
         "\n// boxpp::IntegerEnumFieldValidator<" + name + "> validates through boxpp::fromInt.\n"
         "namespace boxpp {\n"
-        "template<typename T> std::optional<T> fromInt(std::underlying_type_t<T> value);\n"
+        "template<typename T> std::optional<T> fromInt(std::underlying_type_t<T> value) noexcept;\n"
         "template<>\n"
-        f"inline std::optional<{ns}::{name}> fromInt<{ns}::{name}>(std::underlying_type_t<{ns}::{name}> value) {{\n"
+        f"inline std::optional<{ns}::{name}> fromInt<{ns}::{name}>(std::underlying_type_t<{ns}::{name}> value) noexcept {{\n"
         f"  return {ns}::fromInt<{ns}::{name}>(value);\n"
         "}\n"
         "} // namespace boxpp\n"
@@ -101,16 +101,16 @@ enum class {name} : {underlying} {{
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Conversion
-inline std::optional<std::string_view> toString({name} value);
-inline std::string                     toStringStd({name} value);
+inline std::optional<std::string_view> toString({name} value) noexcept;
+inline std::string                     toStringStd({name} value) noexcept;
 inline {ut} toInt({name} value) noexcept;
 """
 
     # Template declarations (must stay in declarations)
     out += f"""
 // Templates (must be declared before use)
-template<typename T> std::optional<T> fromString(std::string_view str);
-template<typename T> std::optional<T> fromInt(std::underlying_type_t<T> value);
+template<typename T> std::optional<T> fromString(std::string_view str) noexcept;
+template<typename T> std::optional<T> fromInt(std::underlying_type_t<T> value) noexcept;
 """
 
     # Group + set-group declarations
@@ -121,14 +121,14 @@ template<typename T> std::optional<T> fromInt(std::underlying_type_t<T> value);
             out += f"template<typename T, typename = std::enable_if_t<std::is_integral_v<T>>> inline bool {fn_name}(T value) noexcept;\n"
             if fn_name.startswith('is') and fn_name[2:3].isupper():
                 getter_name = 'get' + fn_name[2:]
-                out += f"inline const std::set<{ut}>& {getter_name}();\n"
+                out += f"inline const std::set<{ut}>& {getter_name}() noexcept;\n"
     if set_groups:
         out += "\n// Set helpers\n"
         for fn_name in set_groups:
             camel_fn = camel(fn_name)
-            out += f"inline const std::set<{ut}>& {camel_fn}();\n"
+            out += f"inline const std::set<{ut}>& {camel_fn}() noexcept;\n"
     if pot_type:
-        out += f"\ninline std::string getPotTypeStr({name} value);\n"
+        out += f"\ninline std::string getPotTypeStr({name} value) noexcept;\n"
 
     # ═══════════════════════════════════════════════════════════════════════════
     # DEFINITIONS
@@ -138,14 +138,14 @@ template<typename T> std::optional<T> fromInt(std::underlying_type_t<T> value);
 // Definitions
 // ─────────────────────────────────────────────────────────────────────────────
 
-inline std::optional<std::string_view> toString({name} value) {{
+inline std::optional<std::string_view> toString({name} value) noexcept {{
   switch (value) {{
 """
     for value_name, _ in values:
         out += f'    case {name}::{value_name}: return "{value_name}";\n'
     out += "    default: return std::nullopt;\n  }\n}\n"
 
-    out += f"\ninline std::string toStringStd({name} value) {{\n"
+    out += f"\ninline std::string toStringStd({name} value) noexcept {{\n"
     if alias_display:
         out += "  switch (value) {\n"
         for enum_name, alias_str in alias_display.items():
@@ -156,7 +156,7 @@ inline std::optional<std::string_view> toString({name} value) {{
 
     out += f"""
 template<>
-inline std::optional<{name}> fromString<{name}>(std::string_view str) {{
+inline std::optional<{name}> fromString<{name}>(std::string_view str) noexcept {{
 """
     for value_name, _ in values:
         out += f'  if (str == "{value_name}") return {name}::{value_name};\n'
@@ -166,7 +166,7 @@ inline std::optional<{name}> fromString<{name}>(std::string_view str) {{
 
     out += f"""
 template<>
-inline std::optional<{name}> fromInt<{name}>({ut} value) {{
+inline std::optional<{name}> fromInt<{name}>({ut} value) noexcept {{
   switch (value) {{
 """
     for value_name, value_int in values:
@@ -197,7 +197,7 @@ inline {ut} toInt({name} value) noexcept {{
                 getter_name = 'get' + fn_name[2:]
                 members_init = ", ".join(f"toInt({name}::{m})" for m in members)
                 out += (
-                    f"inline const std::set<{ut}>& {getter_name}() {{\n"
+                    f"inline const std::set<{ut}>& {getter_name}() noexcept {{\n"
                     f"  static const std::set<{ut}> s{{ {members_init} }};\n"
                     f"  return s;\n"
                     f"}}\n"
@@ -210,7 +210,7 @@ inline {ut} toInt({name} value) noexcept {{
             camel_fn = camel(fn_name)
             members_init = ", ".join(f"toInt({name}::{m})" for m in members)
             out += (
-                f"inline const std::set<{ut}>& {camel_fn}() {{\n"
+                f"inline const std::set<{ut}>& {camel_fn}() noexcept {{\n"
                 f"  static const std::set<{ut}> s{{ {members_init} }};\n"
                 f"  return s;\n"
                 f"}}\n"
@@ -218,7 +218,7 @@ inline {ut} toInt({name} value) noexcept {{
 
     # getPotTypeStr definition
     if pot_type:
-        out += f"\ninline std::string getPotTypeStr({name} value) {{\n"
+        out += f"\ninline std::string getPotTypeStr({name} value) noexcept {{\n"
         out += "  switch (value) {\n"
         for pot_name, members in pot_type.items():
             for m in members:

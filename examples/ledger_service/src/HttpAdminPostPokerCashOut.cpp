@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const PokerCashedOut& body)
+Receipt post(const PokerCashedOut& body) noexcept
 {
   const auto meta = ledger_service::meta(body.reason());
   const auto unit = ledger_service::unitOf(*body.money_config());

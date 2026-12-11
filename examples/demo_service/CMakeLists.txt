@@ -11,6 +11,8 @@
 #   RMQ     src/RmqDemoCommandsEchoCommand.cpp, src/RmqDemoCommandsStoreNote.cpp (queue `demo_commands`),
 #           src/RmqDemoEventsEchoed.cpp, src/RmqDemoEventsNoteStored.cpp (queue `demo_events`)
 #   CHRON   src/ChronDemoHeartbeat.cpp
+#   REDIS   src/ChronDemoHeartbeat.cpp, src/RmqDemoEventsNoteStored.cpp
+#           → src/storage/CounterStorage.cpp (Redis `cache`)
 #   TGBOT   src/TgMainStart.cpp, src/TgMainSay.cpp, src/TgMainShowNote.cpp, src/TgMainText.cpp (bot `main`),
 #           src/TgSupportWelcome.cpp, src/TgSupportLatestNotes.cpp (bot `support`)
 #   SQL     src/HttpAdminPostNotes.cpp, src/HttpAdminGetNotes.cpp, src/HttpAdminGetNotesPublicId.cpp

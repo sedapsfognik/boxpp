@@ -17,9 +17,9 @@ namespace boxpp
 class ProtobufMessageReader : public IDataReader
 {
 public:
-  explicit ProtobufMessageReader(const google::protobuf::Message& message);
+  explicit ProtobufMessageReader(const google::protobuf::Message& message) noexcept;
 
-  std::string_view getMimeType() const override;
+  std::string_view getMimeType() const noexcept override;
 
   std::optional<std::string> hasField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;
@@ -57,7 +57,7 @@ private:
     const google::protobuf::FieldDescriptor* field;
   };
 
-  ResolvedField resolveField(std::string_view fieldPath) const;
+  ResolvedField resolveField(std::string_view fieldPath) const noexcept;
 };
 
 } // namespace boxpp

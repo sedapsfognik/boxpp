@@ -49,8 +49,8 @@ public:
   using CommandCallback = std::function<void(const TgMessage&)>;
   using TextCallback    = std::function<void(const TgMessage&)>;
 
-  explicit TgBotClient(TgBotSettings::CPtr settings);
-  ~TgBotClient();
+  explicit TgBotClient(TgBotSettings::CPtr settings) noexcept;
+  ~TgBotClient() noexcept;
 
   TgBotClient(const TgBotClient&)            = delete;
   TgBotClient& operator=(const TgBotClient&) = delete;
@@ -60,54 +60,54 @@ public:
    * ("/start" and "start" are equivalent). The description is the command's
    * text in the bot's menu. Must be called before start().
    */
-  void onCommand(const std::string& command, const std::string& description, CommandCallback cb);
+  void onCommand(const std::string& command, const std::string& description, CommandCallback cb) noexcept;
 
   /**
    * @brief Register the handler of plain text (a message that is not a
    * command). A bot has at most one. Must be called before start().
    */
-  void onText(TextCallback cb);
+  void onText(TextCallback cb) noexcept;
 
   /// The bot's commands and their descriptions, in command order.
-  TgMenu menu() const;
+  TgMenu menu() const noexcept;
 
   /**
    * @brief Whether a handler is already registered for the given command.
    */
-  bool hasCommand(const std::string& command) const;
+  bool hasCommand(const std::string& command) const noexcept;
 
   /**
    * @brief Verify the token (getMe) and start the long-poll loop on a
    * background thread.
    * @return true if the token is valid and polling has started.
    */
-  bool start();
+  bool start() noexcept;
 
   /**
    * @brief Stop the poll loop and join the background thread (idempotent).
    */
-  void stop();
+  void stop() noexcept;
 
   /**
    * @brief Send a text message to a chat. Thread-safe.
    * @return true on HTTP success with Telegram "ok": true.
    */
-  bool sendMessage(std::int64_t chatId, const std::string& text);
+  bool sendMessage(std::int64_t chatId, const std::string& text) noexcept;
 
 private:
-  void pollLoop();
-  void dispatch(const TgMessage& msg);
+  void pollLoop() noexcept;
+  void dispatch(const TgMessage& msg) noexcept;
 
   /**
    * @brief Whether a user id may use the bot. True when no allowlist is
    * configured (allowed_user_ids absent or empty — open to all), otherwise true
    * only if the id is in the allowlist.
    */
-  bool isAuthorized(std::int64_t userId) const;
+  bool isAuthorized(std::int64_t userId) const noexcept;
 
   // Low-level Bot API calls; return the raw response body ("" on error).
-  std::string apiGet(const std::string& method, const std::string& query, std::int64_t timeoutMs);
-  std::string apiPost(const std::string& method, const std::string& jsonBody, std::int64_t timeoutMs);
+  std::string apiGet(const std::string& method, const std::string& query, std::int64_t timeoutMs) noexcept;
+  std::string apiPost(const std::string& method, const std::string& jsonBody, std::int64_t timeoutMs) noexcept;
 
   TgBotSettings::CPtr settings_;
   std::string apiBase_; ///< https://api.telegram.org/bot<token>
@@ -115,7 +115,7 @@ private:
   std::thread pollThread_;
   std::int64_t offset_ = 0; ///< next getUpdates offset (ack cursor)
 
-  void publishMenu();
+  void publishMenu() noexcept;
 
   struct Command
   {

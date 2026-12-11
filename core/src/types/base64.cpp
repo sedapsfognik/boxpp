@@ -1,6 +1,9 @@
 #include <cstdint>
 
+#include <boxpp/safe.hpp>
 #include <boxpp/types/base64.hpp>
+
+#include <string_view>
 
 namespace boxpp
 {
@@ -8,7 +11,7 @@ namespace boxpp
 namespace
 {
 
-constexpr char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+constexpr std::string_view kAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 std::int32_t decodeChar(const char c) noexcept
 {
@@ -35,50 +38,48 @@ std::int32_t decodeChar(const char c) noexcept
   return -1;
 }
 
-std::string encodeBytes(const uint8_t* data, const std::uint64_t size)
+// The base64 text of `bytes` (a std::vector<uint8_t> or a std::string_view).
+template<typename Bytes>
+std::string encodeBytes(const Bytes& bytes) noexcept
 {
+  const std::uint64_t size = bytes.size();
+  // Byte `i` (0 past the end), and the alphabet's character for six bits of `n`.
+  const auto byteAt = [&bytes](const std::uint64_t i) noexcept -> uint32_t
+  {
+    const auto* const b = elementAt(bytes, i);
+    return b == nullptr ? 0 : static_cast<uint8_t>(*b);
+  };
+  const auto sextet = [](const uint32_t n, const uint32_t shift) noexcept
+  {
+    return charAt(kAlphabet, (n >> shift) & 63);
+  };
   std::string out;
   out.reserve((size + 2) / 3 * 4);
-  std::uint64_t i = 0;
-  for (; i + 2 < size; i += 3)
+  for (std::uint64_t i = 0; i < size; i += 3)
   {
-    const uint32_t n = (uint32_t(data[i]) << 16) | (uint32_t(data[i + 1]) << 8) | data[i + 2];
-    out += kAlphabet[(n >> 18) & 63];
-    out += kAlphabet[(n >> 12) & 63];
-    out += kAlphabet[(n >> 6) & 63];
-    out += kAlphabet[n & 63];
-  }
-  if (i + 1 == size)
-  {
-    const uint32_t n = uint32_t(data[i]) << 16;
-    out += kAlphabet[(n >> 18) & 63];
-    out += kAlphabet[(n >> 12) & 63];
-    out += "==";
-  }
-  else if (i + 2 == size)
-  {
-    const uint32_t n = (uint32_t(data[i]) << 16) | (uint32_t(data[i + 1]) << 8);
-    out += kAlphabet[(n >> 18) & 63];
-    out += kAlphabet[(n >> 12) & 63];
-    out += kAlphabet[(n >> 6) & 63];
-    out += '=';
+    const std::uint64_t left = size - i; // 1, 2, or 3 and more
+    const uint32_t n         = (byteAt(i) << 16) | (byteAt(i + 1) << 8) | byteAt(i + 2);
+    out += sextet(n, 18);
+    out += sextet(n, 12);
+    out += left > 1 ? sextet(n, 6) : '=';
+    out += left > 2 ? sextet(n, 0) : '=';
   }
   return out;
 }
 
 } // namespace
 
-Base64 encodeBase64(const std::vector<uint8_t>& bytes)
+Base64 encodeBase64(const std::vector<uint8_t>& bytes) noexcept
 {
-  return detail::StrongTypeAccess::make<Base64>(encodeBytes(bytes.data(), bytes.size()));
+  return detail::StrongTypeAccess::make<Base64>(encodeBytes(bytes));
 }
 
-Base64 encodeBase64(const std::string_view bytes)
+Base64 encodeBase64(const std::string_view bytes) noexcept
 {
-  return detail::StrongTypeAccess::make<Base64>(encodeBytes(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()));
+  return detail::StrongTypeAccess::make<Base64>(encodeBytes(bytes));
 }
 
-std::vector<uint8_t> decodeBase64(const Base64& text)
+std::vector<uint8_t> decodeBase64(const Base64& text) noexcept
 {
   const std::string& value = text.value();
   std::vector<uint8_t> out;

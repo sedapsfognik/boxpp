@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/safe.hpp>
 #include <boxpp/service/HttpResponse.hpp>
 #include <pistache/http.h>
 
@@ -14,13 +15,13 @@ namespace boxpp
 {
 
 // Decodes base64url (JWT uses base64url encoding).
-std::string base64UrlDecode(const std::string& input);
+std::string base64UrlDecode(const std::string& input) noexcept;
 
 // Verifies the HMAC-SHA512 signature of header.payload.
-bool verifyJwtSignature(const std::string& headerPayload, const std::string& signatureB64, const std::string& secret);
+bool verifyJwtSignature(const std::string& headerPayload, const std::string& signatureB64, const std::string& secret) noexcept;
 
 // The `exp` claim of the payload, if any.
-std::optional<std::int64_t> extractJwtExp(const std::string& payloadJson);
+std::optional<std::int64_t> extractJwtExp(const std::string& payloadJson) noexcept;
 
 } // namespace boxpp
 
@@ -37,12 +38,12 @@ std::optional<std::int64_t> extractJwtExp(const std::string& payloadJson);
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     const std::string authValue(*authHeader);                                                                                                                  \
-    if (authValue.substr(0, 7) != "Bearer ")                                                                                                                   \
+    if (boxpp::slice(authValue, 0, 7) != "Bearer ")                                                                                                            \
     {                                                                                                                                                          \
       boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid authorization header format. Expected: Bearer <token>");                          \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
-    const std::string token = authValue.substr(7);                                                                                                             \
+    const std::string token(boxpp::slice(authValue, 7));                                                                                                       \
     if (token.empty())                                                                                                                                         \
     {                                                                                                                                                          \
       boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Empty JWT token");                                                                        \
@@ -56,9 +57,9 @@ std::optional<std::int64_t> extractJwtExp(const std::string& payloadJson);
       boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid JWT format");                                                                     \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
-    const std::string headerPayload = token.substr(0, secondDot);                                                                                              \
-    const std::string signatureB64  = token.substr(secondDot + 1);                                                                                             \
-    const std::string payloadB64    = token.substr(firstDot + 1, secondDot - firstDot - 1);                                                                    \
+    const std::string headerPayload(boxpp::slice(token, 0, secondDot));                                                                                        \
+    const std::string signatureB64(boxpp::slice(token, secondDot + 1));                                                                                        \
+    const std::string payloadB64(boxpp::slice(token, firstDot + 1, secondDot - firstDot - 1));                                                                 \
     /* Verify signature using HMAC-SHA512 */                                                                                                                   \
     if (!boxpp::verifyJwtSignature(headerPayload, signatureB64, authSettings->jwt_hs512key()))                                                                 \
     {                                                                                                                                                          \

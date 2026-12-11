@@ -103,6 +103,18 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 - Generators need only Python 3 and PyYAML. A new required tool breaks every
   consumer's build. The output is not run through `clang-format`: what the
   generator writes is what compiles, the same on every machine.
+- Emitted C++ follows `cpp-code.md` "No throw" and "No crash" like hand-written code:
+  no `throw`, no throwing library call (`*opt` after its check, never `.value()` on an
+  optional; nlohmann `find()` / `is_…()` before `get<…>()`, `dump()` with
+  `error_handler_t::replace`), no subscript (a range-for), no `new` (a model's constructor
+  takes its private `ConstructKey`, so only its validator builds one, with
+  `std::make_shared`), and `noexcept` on every emitted function except the raw Pistache
+  handlers the service class declares: like every handler they run inside the handler guard
+  and may throw (`onInit`/`onShutdown`, the `setup*Routes` overrides and the constructor are
+  `noexcept`). A handler result the HTTP `Result` can't send
+  (a null, refused or unwritable model) is boxpp's 500 with a generic Error, the detail
+  logged. `test_nothrow_generated.py` runs `tools/boxpp-nothrow` on the C++ of the
+  fixtures, boxpp's types, the settings, the demo and the ledger.
 - The emitted file names, class shapes and macro names are a contract
   (`BOXPP_ENDPOINT_<op>_*`, `BOXPP_WS_ENDPOINT_…`, `BOXPP_TG_ENDPOINT_…`,
   `BOXPP_CHRON_ENDPOINT_…`). Renaming

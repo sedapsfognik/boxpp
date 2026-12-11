@@ -119,7 +119,9 @@ set(BOXPP_SOURCES
     src/adapters/protobuf_reader.cpp
     src/adapters/protobuf_writer.cpp
     src/adapters/adapter_registry.cpp
+    src/fatal.cpp
     src/model/nested_json.cpp
+    src/model/model_validator.cpp
 )
 
 # =============================================================================
@@ -327,10 +329,11 @@ if(BOXPP_BUILD_TESTS)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/postgres/.*_integration\\.cpp$")
     endif()
 
-    # The Telegram Bot API models are the service runtime's (service/telegram):
-    # their test is built with it.
+    # The Telegram Bot API models are the service runtime's (service/telegram), and the
+    # handler guard logs through spdlog: their tests are built with the runtime.
     if(NOT BOXPP_BUILD_SERVICE)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/test_telegram_models\\.cpp$")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/test_handler_guard\\.cpp$")
     endif()
 
     # Exclude JSON adapter-specific tests based on configuration
@@ -423,7 +426,9 @@ if(BOXPP_BUILD_TESTS)
     )
 
     if(BOXPP_BUILD_SERVICE)
-        target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_telegram)
+        # HandlerGuard.hpp (the handler boundary) logs through spdlog.
+        find_package(spdlog REQUIRED)
+        target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_telegram spdlog::spdlog)
     endif()
     if(BOXPP_TESTS_MYSQL_INTEGRATION)
         target_link_libraries(boxpp_core_tests PRIVATE sqlpp11::sqlpp11 libmysqlclient::libmysqlclient)

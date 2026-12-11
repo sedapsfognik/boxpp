@@ -18,10 +18,10 @@ namespace boxpp
 {
 
 /// The bytes as base64 text.
-Base64 encodeBase64(const std::vector<uint8_t>& bytes);
-Base64 encodeBase64(std::string_view bytes);
+Base64 encodeBase64(const std::vector<uint8_t>& bytes) noexcept;
+Base64 encodeBase64(std::string_view bytes) noexcept;
 
 /// The bytes the text encodes (always succeeds: a Base64 holds valid text).
-std::vector<uint8_t> decodeBase64(const Base64& text);
+std::vector<uint8_t> decodeBase64(const Base64& text) noexcept;
 
 } // namespace boxpp

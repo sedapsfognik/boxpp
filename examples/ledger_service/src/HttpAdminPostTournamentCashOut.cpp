@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const TournamentCashedOut& body)
+Receipt post(const TournamentCashedOut& body) noexcept
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::tournament::cashedOut(ledger_service::meta(ledger_api::UpdateBalanceReason::TournamentCashout),

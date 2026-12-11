@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const DebtWrittenOff& body)
+Receipt post(const DebtWrittenOff& body) noexcept
 {
   return ledger_service::answer(ledger_service::engine().post(
     ledger::templates::debt::writtenOff(ledger_service::meta(ledger_api::UpdateBalanceReason::DebtWrittenOff, body.actor().value(), body.comment().value()),

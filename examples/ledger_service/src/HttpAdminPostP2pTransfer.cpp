@@ -9,7 +9,7 @@
 
 namespace
 {
-Receipt post(const P2pTransferred& body)
+Receipt post(const P2pTransferred& body) noexcept
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::p2p::transferred(ledger_service::meta(ledger_api::UpdateBalanceReason::TransferMoneyP2P),

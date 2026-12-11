@@ -352,7 +352,8 @@ TEST(HandFromNets, ReconciliationCatchesRakeWithoutPoints)
   expectPosted(m.ledger.post(s));
   const auto report = m.reconcile();
   ASSERT_EQ(report.violations.size(), 1u) << test::describe(report);
-  EXPECT_EQ(report.violations[0].invariant, "I11") << report.violations[0].message;
+  const auto violation = test::itemAt(report.violations, 0);
+  EXPECT_EQ(violation.invariant, "I11") << violation.message;
 }
 
 TEST(Seating, TheEntryPaysTheBuyInAndTheRestGoesBack)
@@ -524,7 +525,7 @@ std::vector<casino::RolledBack> legsOfTx(MemoryLedger& m, const std::string& tx)
 {
   const auto entries = m.entriesByLink(Link{.type = LinkType::AggregatorTx, .ref = tx});
   EXPECT_EQ(entries.size(), 1u);
-  return casino::legsOf(entries.at(0),
+  return casino::legsOf(test::itemAt(entries, 0),
                         [&](AccountId id) -> std::optional<AccountKey>
                         {
                           const auto a = m.storage->account(id);

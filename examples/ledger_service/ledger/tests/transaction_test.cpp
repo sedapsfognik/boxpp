@@ -35,79 +35,79 @@ public:
   {
   }
 
-  StorageResult<AccountId> resolveAccount(const AccountKey& key) override
+  StorageResult<AccountId> resolveAccount(const AccountKey& key) noexcept override
   {
     return failing() ? StorageResult<AccountId>::fail(failure()) : inner_->resolveAccount(key);
   }
 
-  StorageResult<std::vector<AccountState>> lockAccounts(const std::vector<AccountId>& ids) override
+  StorageResult<std::vector<AccountState>> lockAccounts(const std::vector<AccountId>& ids) noexcept override
   {
     return failing() ? StorageResult<std::vector<AccountState>>::fail(failure()) : inner_->lockAccounts(ids);
   }
 
-  StorageResult<std::optional<ExistingEntry>> findByIdempotencyKey(const std::string& key) override
+  StorageResult<std::optional<ExistingEntry>> findByIdempotencyKey(const std::string& key) noexcept override
   {
     return failing() ? StorageResult<std::optional<ExistingEntry>>::fail(failure()) : inner_->findByIdempotencyKey(key);
   }
 
-  StorageResult<std::optional<JournalEntryId>> findReversalOf(JournalEntryId id) override
+  StorageResult<std::optional<JournalEntryId>> findReversalOf(JournalEntryId id) noexcept override
   {
     return failing() ? StorageResult<std::optional<JournalEntryId>>::fail(failure()) : inner_->findReversalOf(id);
   }
 
-  StorageResult<std::vector<JournalEntryId>> entriesWithLink(const Link& link) override
+  StorageResult<std::vector<JournalEntryId>> entriesWithLink(const Link& link) noexcept override
   {
     return failing() ? StorageResult<std::vector<JournalEntryId>>::fail(failure()) : inner_->entriesWithLink(link);
   }
 
-  StorageResult<JournalEntryId> insertEntry(const NewJournalEntry& entry) override
+  StorageResult<JournalEntryId> insertEntry(const NewJournalEntry& entry) noexcept override
   {
     return failing() ? StorageResult<JournalEntryId>::fail(failure()) : inner_->insertEntry(entry);
   }
 
-  StorageStatus insertLinks(JournalEntryId entry, const std::vector<Link>& links) override
+  StorageStatus insertLinks(JournalEntryId entry, const std::vector<Link>& links) noexcept override
   {
     return failing() ? StorageStatus(failure()) : inner_->insertLinks(entry, links);
   }
 
   StorageResult<TransferId>
-  insertTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) override
+  insertTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) noexcept override
   {
     return failing() ? StorageResult<TransferId>::fail(failure()) : inner_->insertTransfer(entry, from, to, amount, groupRef);
   }
 
-  StorageStatus insertPostings(const std::vector<PostingRecord>& postings) override
+  StorageStatus insertPostings(const std::vector<PostingRecord>& postings) noexcept override
   {
     return failing() ? StorageStatus(failure()) : inner_->insertPostings(postings);
   }
 
-  StorageResult<bool> updateAccount(AccountId id, Amount balance, Seq newSeq, Seq expectedSeq) override
+  StorageResult<bool> updateAccount(AccountId id, Amount balance, Seq newSeq, Seq expectedSeq) noexcept override
   {
     return failing() ? StorageResult<bool>::fail(failure()) : inner_->updateAccount(id, balance, newSeq, expectedSeq);
   }
 
-  StorageStatus closeAccount(AccountId id) override
+  StorageStatus closeAccount(AccountId id) noexcept override
   {
     return failing() ? StorageStatus(failure()) : inner_->closeAccount(id);
   }
 
-  StorageResult<std::optional<JournalEntryRecord>> loadEntry(JournalEntryId id) override
+  StorageResult<std::optional<JournalEntryRecord>> loadEntry(JournalEntryId id) noexcept override
   {
     return failing() ? StorageResult<std::optional<JournalEntryRecord>>::fail(failure()) : inner_->loadEntry(id);
   }
 
-  StorageResult<std::optional<AccountRecord>> loadAccount(AccountId id) override
+  StorageResult<std::optional<AccountRecord>> loadAccount(AccountId id) noexcept override
   {
     return failing() ? StorageResult<std::optional<AccountRecord>>::fail(failure()) : inner_->loadAccount(id);
   }
 
   // A failed commit leaves nothing behind: the in-memory transaction rolls back when dropped.
-  StorageStatus commit() override
+  StorageStatus commit() noexcept override
   {
     return failing() ? StorageStatus(failure()) : inner_->commit();
   }
 
-  StorageStatus rollback() override
+  StorageStatus rollback() noexcept override
   {
     return inner_->rollback();
   }
@@ -150,7 +150,7 @@ public:
     return calls_;
   }
 
-  StorageResult<std::unique_ptr<StorageTx>> begin() override
+  StorageResult<std::unique_ptr<StorageTx>> begin() noexcept override
   {
     auto tx = inner_->begin();
     if (!tx.ok())
@@ -163,72 +163,72 @@ public:
     return StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<FaultyTx>(std::move(tx.value), calls_, failAt, fault_));
   }
 
-  StorageResult<std::optional<AccountRecord>> findAccount(const AccountKey& key) override
+  StorageResult<std::optional<AccountRecord>> findAccount(const AccountKey& key) noexcept override
   {
     return inner_->findAccount(key);
   }
 
-  StorageResult<std::optional<AccountRecord>> account(AccountId id) override
+  StorageResult<std::optional<AccountRecord>> account(AccountId id) noexcept override
   {
     return inner_->account(id);
   }
 
-  StorageResult<std::vector<AccountRecord>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) override
+  StorageResult<std::vector<AccountRecord>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept override
   {
     return inner_->accountsOfOwner(owner, types);
   }
 
-  StorageResult<std::optional<JournalEntryRecord>> entry(JournalEntryId id) override
+  StorageResult<std::optional<JournalEntryRecord>> entry(JournalEntryId id) noexcept override
   {
     return inner_->entry(id);
   }
 
-  StorageResult<std::vector<JournalEntryId>> entriesByLink(const Link& link) override
+  StorageResult<std::vector<JournalEntryId>> entriesByLink(const Link& link) noexcept override
   {
     return inner_->entriesByLink(link);
   }
 
-  StorageResult<std::vector<TransferRecord>> transfersOf(AccountId account, std::uint64_t limit) override
+  StorageResult<std::vector<TransferRecord>> transfersOf(AccountId account, std::uint64_t limit) noexcept override
   {
     return inner_->transfersOf(account, limit);
   }
 
-  StorageResult<std::optional<JournalEntryId>> latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) override
+  StorageResult<std::optional<JournalEntryId>> latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) noexcept override
   {
     return inner_->latestEntryOf(accounts, templ);
   }
 
-  StorageResult<std::vector<AccountRecord>> accountsAfter(AccountId afterId, std::uint64_t limit) override
+  StorageResult<std::vector<AccountRecord>> accountsAfter(AccountId afterId, std::uint64_t limit) noexcept override
   {
     return inner_->accountsAfter(afterId, limit);
   }
 
-  StorageResult<std::vector<PostingRecord>> postingsOf(AccountId account, Seq afterSeq) override
+  StorageResult<std::vector<PostingRecord>> postingsOf(AccountId account, Seq afterSeq) noexcept override
   {
     return inner_->postingsOf(account, afterSeq);
   }
 
-  StorageResult<std::vector<JournalEntryRecord>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) override
+  StorageResult<std::vector<JournalEntryRecord>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept override
   {
     return inner_->entriesAfter(afterId, limit);
   }
 
-  StorageResult<std::vector<UnitSum>> balanceSumsByUnit() override
+  StorageResult<std::vector<UnitSum>> balanceSumsByUnit() noexcept override
   {
     return inner_->balanceSumsByUnit();
   }
 
-  StorageResult<std::vector<UnitSum>> balanceSumsOfType(AccountType type) override
+  StorageResult<std::vector<UnitSum>> balanceSumsOfType(AccountType type) noexcept override
   {
     return inner_->balanceSumsOfType(type);
   }
 
-  StorageResult<std::optional<Checkpoint>> checkpoint(AccountId account) override
+  StorageResult<std::optional<Checkpoint>> checkpoint(AccountId account) noexcept override
   {
     return inner_->checkpoint(account);
   }
 
-  StorageStatus saveCheckpoint(AccountId account, Checkpoint cp) override
+  StorageStatus saveCheckpoint(AccountId account, Checkpoint cp) noexcept override
   {
     return inner_->saveCheckpoint(account, cp);
   }
@@ -250,7 +250,7 @@ Snapshot snapshot(StorageReader& s)
   EXPECT_TRUE(all.ok());
   for (const auto& a : all.value)
   {
-    accounts[a.key] = {a.balance, a.seq, a.open};
+    accounts.insert_or_assign(a.key, std::make_tuple(a.balance, a.seq, a.open));
   }
   const auto entries = s.entriesAfter(0, 100000);
   EXPECT_TRUE(entries.ok());
@@ -415,7 +415,7 @@ std::vector<Step> story()
                                       .roundId        = "r1",
                                       .aggregatorTxId = "rb1",
                                       .targetTxIds    = {"b1"},
-                                      .targetEntries  = {entries.at(0).id},
+                                      .targetEntries  = {test::itemAt(entries, 0).id},
                                       .legs           = {{
                                                   .account  = AccountType::PlayerAvailable,
                                                   .toPlayer = -300,
@@ -509,14 +509,18 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
         Ledger ledger(m.catalog, faulty);
         for (std::uint64_t before = 0; before < step; ++before)
         {
-          const auto out = ledger.post(steps[before].second(m));
-          ASSERT_TRUE(out.ok()) << steps[before].first << ": " << out.message;
+          const auto* const earlier = boxpp::elementAt(steps, before);
+          ASSERT_TRUE(earlier);
+          const auto out = ledger.post(earlier->second(m));
+          ASSERT_TRUE(out.ok()) << earlier->first << ": " << out.message;
         }
+        const auto* const current = boxpp::elementAt(steps, step);
+        ASSERT_TRUE(current);
         const Snapshot clean = snapshot(*m.storage);
         faulty->failNextAt(failAt, fault);
-        const auto out   = ledger.post(steps[step].second(m));
+        const auto out   = ledger.post(current->second(m));
         const bool fired = failAt <= faulty->calls();
-        SCOPED_TRACE(steps[step].first + ", " + ledger_api::toStringStd(fault) + " at storage call " + std::to_string(failAt));
+        SCOPED_TRACE(current->first + ", " + ledger_api::toStringStd(fault) + " at storage call " + std::to_string(failAt));
         if (!fired)
         {
           // The posting made fewer calls than failAt: it ran clean, and so did every failure before.
@@ -531,12 +535,12 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
         {
           EXPECT_FALSE(out.ok()) << "the failure is the answer";
           EXPECT_EQ(snapshot(*m.storage), clean) << "a failed posting left something behind";
-          const auto again = ledger.post(steps[step].second(m));
+          const auto again = ledger.post(current->second(m));
           ASSERT_TRUE(again.ok()) << again.message;
         }
         // Exactly once: the same request again is AlreadyPosted (or NothingToPost for a step
         // that moves nothing).
-        const auto repeat = ledger.post(steps[step].second(m));
+        const auto repeat = ledger.post(current->second(m));
         EXPECT_TRUE(repeat.result == PostingResult::AlreadyPosted || repeat.result == PostingResult::NothingToPost) << ledger_api::toStringStd(repeat.result);
         const auto report = m.reconcile();
         EXPECT_TRUE(report.clean()) << test::describe(report);
@@ -577,7 +581,7 @@ PostOutcome rollBack(MemoryLedger& m, const std::string& tx, const std::string& 
                                             .roundId        = "r-" + target,
                                             .aggregatorTxId = tx,
                                             .targetTxIds    = {target},
-                                            .targetEntries  = {entries.at(0).id},
+                                            .targetEntries  = {test::itemAt(entries, 0).id},
                                             .legs           = {{
                                                         .account  = AccountType::PlayerAvailable,
                                                         .toPlayer = -300,

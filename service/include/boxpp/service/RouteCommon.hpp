@@ -16,6 +16,7 @@
 
 #include <boxpp/adapters/data_writer.hpp>
 #include <boxpp/model/model_validator.hpp>
+#include <boxpp/safe.hpp>
 #include <boxpp/service/LogPreview.hpp>
 
 #include <string_view>
@@ -51,7 +52,7 @@ namespace boxpp
 class ScopedHandlerLog
 {
 public:
-  ScopedHandlerLog(std::string_view /*category*/, std::string /*label*/)
+  ScopedHandlerLog(std::string_view /*category*/, std::string /*label*/) noexcept
   {
   }
 
@@ -63,32 +64,33 @@ public:
 
 namespace detail
 {
-// The JSON text of what `write` writes through the JSON writer registered for
-// mimeType. A write error throws std::runtime_error("Serialization error: …").
-std::string writeJson(std::string_view mimeType, const std::function<WriteResult<>(IDataWriter&)>& write);
+// The JSON text (`data`) of what `write` writes through the JSON writer registered for
+// mimeType, or the error ("Serialization error: …").
+WriteResult<std::string> writeJson(std::string_view mimeType, const std::function<WriteResult<>(IDataWriter&)>& write) noexcept;
 
 // A JSON list of `count` elements, element i written by write(i, writer).
-std::string writeJsonList(std::string_view mimeType, std::uint64_t count, const std::function<WriteResult<>(std::uint64_t, IDataWriter&)>& write);
+WriteResult<std::string>
+writeJsonList(std::string_view mimeType, std::uint64_t count, const std::function<WriteResult<>(std::uint64_t, IDataWriter&)>& write) noexcept;
 } // namespace detail
 
 // Returns the current thread id as a decimal string.
-std::string threadIdString();
+std::string threadIdString() noexcept;
 
 // Generates a random UUID v4 string (xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx).
-std::string generateRequestUuid();
+std::string generateRequestUuid() noexcept;
 
 // Thread-local storage for the current request UUID.
 // Set at the start of every HTTP / WebSocket request; read by
 // boxpp::injectDebugData so it appears in every response automatically.
-std::string& threadRequestUuid();
+std::string& threadRequestUuid() noexcept;
 
 // Inject debug_data into a JSON response string.
 // Automatically includes request_uuid from boxpp::threadRequestUuid() when set.
-std::string injectDebugData(const std::string& jsonStr, double handlerFnMs);
+std::string injectDebugData(const std::string& jsonStr, double handlerFnMs) noexcept;
 
 // Create a JSON error response with debug_data.
 // Automatically includes request_uuid from boxpp::threadRequestUuid() when set.
-std::string makeErrorResponse(const std::string& error, double handlerFnMs);
+std::string makeErrorResponse(const std::string& error, double handlerFnMs) noexcept;
 
 template<typename T>
 struct IsList : std::false_type
@@ -102,20 +104,22 @@ struct IsList<std::vector<T>> : std::true_type
 
 // A list response (array<Model> in the spec): each element written by the element's validator.
 template<typename Model, typename Validator>
-inline std::string serializeList(const std::vector<Model>& models, std::string_view mimeType)
+inline WriteResult<std::string> serializeList(const std::vector<Model>& models, std::string_view mimeType) noexcept
 {
   return boxpp::detail::writeJsonList(mimeType,
                                       models.size(),
                                       [&models](const std::uint64_t i, boxpp::IDataWriter& writer)
                                       {
-                                        return Validator::write(models[i], writer);
+                                        const Model* const model = boxpp::elementAt(models, i);
+                                        return model == nullptr ? WriteResult<>{"no element " + std::to_string(i), std::nullopt}
+                                                                : Validator::write(*model, writer);
                                       });
 }
 
 // Serializes a model with the writer its MIME type names; a list response (std::vector<Model>)
 // element by element.
 template<typename Model, typename Validator>
-inline std::string serializeModel(const Model& model, std::string_view mimeType)
+inline WriteResult<std::string> serializeModel(const Model& model, std::string_view mimeType) noexcept
 {
   if constexpr (boxpp::IsList<Model>::value)
   {
@@ -131,19 +135,23 @@ inline std::string serializeModel(const Model& model, std::string_view mimeType)
                                         return Validator::write(model, writer);
                                       });
     }
-    // Fallback for protobuf or other MIME types
-    const auto writeResult = Validator::template write<std::string>(model, mimeType);
-    if (writeResult.error)
+    // Protobuf or another MIME type: the validator writes it
+    auto written = Validator::template write<std::string>(model, mimeType);
+    if (written.error)
     {
-      throw std::runtime_error("Serialization error: " + *writeResult.error);
+      written.error = "Serialization error: " + *written.error;
     }
-    return *writeResult.data;
+    else if (!written.data)
+    {
+      written.error = "Serialization error: nothing written for " + std::string(mimeType);
+    }
+    return written;
   }
 }
 
 // Overload for compatibility with existing code (validator instance not used)
 template<typename Model, typename Validator>
-inline std::string serializeModel(const Model& model, Validator&, std::string_view mimeType)
+inline WriteResult<std::string> serializeModel(const Model& model, Validator&, std::string_view mimeType) noexcept
 {
   return boxpp::serializeModel<Model, Validator>(model, mimeType);
 }

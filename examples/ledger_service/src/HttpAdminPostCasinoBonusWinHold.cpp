@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const CasinoBonusWinHeld& body)
+Receipt post(const CasinoBonusWinHeld& body) noexcept
 {
   const ledger::templates::casino::Owner owner{
     .player  = body.player().value(),

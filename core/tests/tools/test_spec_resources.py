@@ -142,16 +142,16 @@ class TestGeneratedService(unittest.TestCase):
 
     def test_typed_accessors(self):
         header = gen.generate_header(self.SPEC)
-        self.assertIn('boxpp::PostgresClient& ordersPostgres() const { return getPostgres("orders"); }', header)
-        self.assertIn('boxpp::RmqClient& partnersRmq() const { return getRmq("partners"); }', header)
-        self.assertIn('::HttpServiceBase& adminHttp() const { return getHttpServer("admin"); }', header)
-        self.assertIn('boxpp::TgBotClient& supportTgBot() const { return getTgBot("support"); }', header)
-        self.assertIn('boxpp::RedisClient& cacheRedis() const { return getRedis("cache"); }', header)
+        self.assertIn('boxpp::PostgresClient& ordersPostgres() const noexcept { return getPostgres("orders"); }', header)
+        self.assertIn('boxpp::RmqClient& partnersRmq() const noexcept { return getRmq("partners"); }', header)
+        self.assertIn('::HttpServiceBase& adminHttp() const noexcept { return getHttpServer("admin"); }', header)
+        self.assertIn('boxpp::TgBotClient& supportTgBot() const noexcept { return getTgBot("support"); }', header)
+        self.assertIn('boxpp::RedisClient& cacheRedis() const noexcept { return getRedis("cache"); }', header)
         self.assertNotIn("#ifdef", header)
 
     def test_route_setup_only_for_declared_kinds(self):
         header = gen.generate_header(_spec({"http": ["main"]}, **{"http/main/get/health": _HEALTH}))
-        self.assertIn("setupHttpRoutes() override", header)
+        self.assertIn("setupHttpRoutes() noexcept override", header)
         self.assertNotIn("setupRmqRoutes", header)
         self.assertNotIn("setupTgBotRoutes", header)
 
@@ -339,7 +339,7 @@ class TestGeneratedService(unittest.TestCase):
         self.assertEqual(op["derivedStatuses"], [400, 401, 500])
         self.assertEqual((op["successStatus"], op["responseModel"]), (200, "Note"))
         public = svc.http_operations(_spec(main, **{"http/main/get/health": _HEALTH}))[0]
-        self.assertEqual(public["derivedStatuses"], [500], "no input, no authorization: only a throw is boxpp's")
+        self.assertEqual(public["derivedStatuses"], [500], "no input, no authorization: only an unsendable result is boxpp's")
         gone = svc.http_operations(_spec(main, **{"http/main/delete/notes": {"responses": {204: "none"}}}))[0]
         self.assertTrue(gone["responses"][0]["none"])
 
@@ -364,6 +364,50 @@ class TestGeneratedService(unittest.TestCase):
             with self.subTest(responses=responses):
                 with self.assertRaisesRegex(ValueError, error):
                     svc.http_operations(_spec(main, **{"http/main/get/x": {"responses": responses}}))
+
+    def test_http_result_never_throws(self):
+        """A null, refused or unwritable model is boxpp's 500 with a generic Error; the detail is
+        only logged."""
+        main = {"http": ["main"]}
+        op = svc.http_operations(_spec(main, **{"http/main/get/notes/{id}": {
+            "query": "NoteRef", "responses": {200: "json::Note", 404: "json::Error"}}}))[0]
+        result = gen.generate_result_class(op)
+        self.assertNotIn("throw", result)
+        self.assertNotIn("logic_error", result)
+        for line in ("static HttpMainGetNotesIdResult ok(const Note& body) noexcept",
+                     "static HttpMainGetNotesIdResult ok(const std::shared_ptr<Note>& body) noexcept",
+                     "static HttpMainGetNotesIdResult ok(const NoteValidator::CreateResult& made) noexcept",
+                     "static HttpMainGetNotesIdResult notFound(const std::string& error, "
+                     "const std::optional<std::string>& code = std::nullopt) noexcept",
+                     "HttpMainGetNotesIdResult(int status, std::string body, std::string mime) noexcept",
+                     'return unsendable("ok: no Note");',
+                     'return unsendable("ok: " + made.error.value_or("no Note"));',
+                     'const auto written = boxpp::serializeModel<Note, NoteValidator>(body, "application/json");',
+                     'return unsendable("ok: " + written.error.value_or("Note not written"));',
+                     'return HttpMainGetNotesIdResult(200, *written.data, "application/json");',
+                     'spdlog::error("[http] 500 HttpMainGetNotesIdResult: {}", detail);',
+                     'return HttpMainGetNotesIdResult(500, boxpp::httpErrorJson("Internal server error"), '
+                     '"application/json");'):
+            self.assertIn(line, result)
+        # unsendable() is private: only the constructors use it.
+        self.assertLess(result.index("unsendable(const std::string& detail)"), result.index("public:"))
+        header = gen.generate_endpoint_header(_spec(main), op)
+        self.assertIn("#include <spdlog/spdlog.h>", header)
+        self.assertNotIn("<stdexcept>", header)
+
+        # A list is written element by element; one that fails is a 500 too.
+        listed = svc.http_operations(_spec(main, **{"http/main/get/notes": {
+            "responses": {200: "json::array<Note>"}}}))[0]
+        listed_result = gen.generate_result_class(listed)
+        for line in ("static HttpMainGetNotesResult ok(const std::vector<Note>& body) noexcept",
+                     "boxpp::serializeModel<std::vector<Note>, NoteValidator>(body, \"application/json\");",
+                     "if (!written.ok() || !written.data)",
+                     "static HttpMainGetNotesResult unsendable(const std::string& detail) noexcept"):
+            self.assertIn(line, listed_result)
+
+        # A Result without a model response has nothing it can't send.
+        gone = svc.http_operations(_spec(main, **{"http/main/delete/notes": {"responses": {204: "none"}}}))[0]
+        self.assertNotIn("unsendable", gen.generate_result_class(gone))
 
     def test_service_wide_responses(self):
         main = {"http": ["main"]}

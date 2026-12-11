@@ -11,16 +11,21 @@
 #include <cstdint>
 #include <string>
 
+#include <boxpp/safe.hpp>
+
+#include <string_view>
+
 namespace boxpp::detail
 {
 
 /// Length of the well-formed UTF-8 sequence starting at s[i] (2–4), or 0 when
 /// it is not one or does not end before `end`.
-inline std::uint64_t utf8SequenceLength(const std::string& s, std::uint64_t i, std::uint64_t end)
+inline std::uint64_t utf8SequenceLength(const std::string& s, const std::uint64_t i, const std::uint64_t end) noexcept
 {
-  const auto byte = [&](std::uint64_t k)
+  // Byte k, 0 past the end (0 is never a continuation byte, so the sequence fails).
+  const auto byte = [&s](const std::uint64_t k) noexcept
   {
-    return static_cast<std::uint8_t>(s[k]);
+    return static_cast<std::uint8_t>(charAt(s, k));
   };
   const std::uint8_t c    = byte(i);
   const std::uint64_t len = (c >= 0xC2 && c <= 0xDF) ? 2 : (c >= 0xE0 && c <= 0xEF) ? 3 : (c >= 0xF0 && c <= 0xF4) ? 4 : 0;
@@ -62,15 +67,15 @@ inline std::uint64_t utf8SequenceLength(const std::string& s, std::uint64_t i, s
 
 namespace boxpp
 {
-inline std::string bodyPreview(const std::string& body, std::uint64_t maxLen = 8192)
+inline std::string bodyPreview(const std::string& body, const std::uint64_t maxLen = 8192) noexcept
 {
-  static const char hex[] = "0123456789abcdef";
+  constexpr std::string_view kHex = "0123456789abcdef";
   std::string out;
   const std::uint64_t n = body.size() < maxLen ? body.size() : maxLen;
   out.reserve(n + 32);
   for (std::uint64_t i = 0; i < n;)
   {
-    const std::uint8_t c = static_cast<std::uint8_t>(body[i]);
+    const std::uint8_t c = static_cast<std::uint8_t>(charAt(body, i));
     if (c == '\n' || c == '\t' || (c >= 0x20 && c < 0x7f))
     {
       out.push_back(static_cast<char>(c));
@@ -85,8 +90,8 @@ inline std::string bodyPreview(const std::string& body, std::uint64_t maxLen = 8
     }
     out.push_back('\\');
     out.push_back('x');
-    out.push_back(hex[c >> 4]);
-    out.push_back(hex[c & 0x0f]);
+    out.push_back(charAt(kHex, c >> 4));
+    out.push_back(charAt(kHex, c & 0x0f));
     ++i;
   }
   if (body.size() > maxLen)

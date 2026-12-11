@@ -43,7 +43,7 @@ struct WsEnvelopeError
   std::string message;
 };
 
-inline std::variant<WsMessage, WsEnvelopeError> parseWsEnvelope(const std::string& text)
+inline std::variant<WsMessage, WsEnvelopeError> parseWsEnvelope(const std::string& text) noexcept
 {
   const auto json = nlohmann::json::parse(text, nullptr, /*allow_exceptions=*/false);
   if (json.is_discarded() || !json.is_object())
@@ -83,7 +83,7 @@ inline std::variant<WsMessage, WsEnvelopeError> parseWsEnvelope(const std::strin
 }
 
 /// The reply to a message: its type_id and id, and the data (JSON text of the reply model).
-inline std::string wsReply(const WsMessage& to, const std::string& dataJson)
+inline std::string wsReply(const WsMessage& to, const std::string& dataJson) noexcept
 {
   std::string out = "{\"type_id\":" + std::to_string(to.typeId);
   if (to.id)
@@ -95,19 +95,19 @@ inline std::string wsReply(const WsMessage& to, const std::string& dataJson)
 }
 
 /// An error reply; type_id and id are included when they are known.
-inline std::string wsError(std::optional<uint32_t> typeId, std::optional<uint64_t> id, std::int32_t code, const std::string& message)
+inline std::string wsError(std::optional<uint32_t> typeId, std::optional<uint64_t> id, std::int32_t code, const std::string& message) noexcept
 {
   nlohmann::json out = nlohmann::json::object();
   if (typeId)
   {
-    out["type_id"] = *typeId;
+    out.emplace("type_id", *typeId);
   }
   if (id)
   {
-    out["id"] = *id;
+    out.emplace("id", *id);
   }
-  out["error"] = {{"code", code}, {"message", message}};
-  return out.dump();
+  out.emplace("error", nlohmann::json{{"code", code}, {"message", message}});
+  return out.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
 } // namespace boxpp

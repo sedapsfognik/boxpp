@@ -34,15 +34,15 @@ public:
                                 std::optional<std::uint64_t> maxLength  = std::nullopt,
                                 std::optional<std::string> example      = std::nullopt,
                                 bool isOptional                         = false,
-                                bool isNullable                         = false);
+                                bool isNullable                         = false) noexcept;
 
-  ~StringFieldValidator();
+  ~StringFieldValidator() noexcept;
   StringFieldValidator(StringFieldValidator&&) noexcept;
   StringFieldValidator& operator=(StringFieldValidator&&) noexcept;
 
-  bool setPattern(const std::string& regexPattern);
-  StringFieldValidator& setMinLength(std::uint64_t minLength);
-  StringFieldValidator& setMaxLength(std::uint64_t maxLength);
+  bool setPattern(const std::string& regexPattern) noexcept;
+  StringFieldValidator& setMinLength(std::uint64_t minLength) noexcept;
+  StringFieldValidator& setMaxLength(std::uint64_t maxLength) noexcept;
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
   std::optional<std::string> validateValue(const std::string& value) const noexcept;

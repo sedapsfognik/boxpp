@@ -8,6 +8,8 @@
 #include <map>
 #include <set>
 
+#include <boxpp/safe.hpp>
+
 namespace ledger::templates::poker
 {
 
@@ -16,22 +18,22 @@ using namespace chart;
 namespace
 {
 
-AccountKey available(OwnerId p, Unit u)
+AccountKey available(OwnerId p, Unit u) noexcept
 {
   return playerKey(AccountType::PlayerAvailable, p, u);
 }
 
-AccountKey inPlay(OwnerId p, Unit u, const std::string& table)
+AccountKey inPlay(OwnerId p, Unit u, const std::string& table) noexcept
 {
   return playerKey(AccountType::PlayerInPlay, p, u, table);
 }
 
-AccountKey inWaitlist(OwnerId p, Unit u, const std::string& entry)
+AccountKey inWaitlist(OwnerId p, Unit u, const std::string& entry) noexcept
 {
   return playerKey(AccountType::PlayerInWaitlist, p, u, entry);
 }
 
-TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount, std::optional<std::string> groupRef = std::nullopt)
+TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount, std::optional<std::string> groupRef = std::nullopt) noexcept
 {
   return TransferSpec{
     .from     = from,
@@ -41,7 +43,7 @@ TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount, s
   };
 }
 
-Link session(const std::string& tableId)
+Link session(const std::string& tableId) noexcept
 {
   return Link{
     .type = LinkType::GameSession,
@@ -50,7 +52,7 @@ Link session(const std::string& tableId)
 }
 
 // `body` that moves the whole balance of `from` to `to` and closes `from`.
-JournalEntrySpec drainAndClose(JournalEntrySpec body, const AccountKey& from, const AccountKey& to, const char* what)
+JournalEntrySpec drainAndClose(JournalEntrySpec body, const AccountKey& from, const AccountKey& to, const char* what) noexcept
 {
   body.reads        = {from, to};
   body.closeAfter   = {from};
@@ -63,22 +65,33 @@ JournalEntrySpec drainAndClose(JournalEntrySpec body, const AccountKey& from, co
 }
 
 // Largest-remainder split of `total` by `weights`; ties go to the lower index.
-std::vector<Amount> split(Amount total, const std::vector<Amount>& weights)
+std::vector<Amount> split(Amount total, const std::vector<Amount>& weights) noexcept
 {
+  // The callers' weights are positive and `total` is at least 0; anything else gets nothing.
   __int128 w = 0;
   for (const auto x : weights)
   {
+    if (x <= 0)
+    {
+      return std::vector<Amount>(weights.size(), 0);
+    }
     w += x;
   }
-  std::vector<Amount> out(weights.size());
-  std::vector<std::pair<__int128, std::uint64_t>> rem;
-  Amount given = 0;
-  for (std::uint64_t i = 0; i < weights.size(); ++i)
+  if (w <= 0 || total < 0)
   {
-    const __int128 num = static_cast<__int128>(total) * weights[i];
-    out[i]             = static_cast<Amount>(num / w);
-    given += out[i];
-    rem.emplace_back(num % w, i);
+    return std::vector<Amount>(weights.size(), 0);
+  }
+  std::vector<Amount> out;
+  out.reserve(weights.size());
+  std::vector<std::pair<__int128, std::uint64_t>> rem;
+  __int128 given = 0;
+  for (const auto x : weights)
+  {
+    const __int128 num = static_cast<__int128>(total) * x;
+    const Amount share = static_cast<Amount>(num / w); // at most total: x <= w
+    rem.emplace_back(num % w, out.size());
+    out.push_back(share);
+    given += share;
   }
   std::stable_sort(rem.begin(),
                    rem.end(),
@@ -86,16 +99,26 @@ std::vector<Amount> split(Amount total, const std::vector<Amount>& weights)
                    {
                      return a.first > b.first;
                    });
-  for (Amount k = 0; k < total - given; ++k)
+  // Largest remainder: fewer odd units than weights are left over.
+  __int128 left = total - given;
+  for (const auto& [remainder, index] : rem)
   {
-    out[rem[static_cast<std::uint64_t>(k)].second] += 1;
+    if (left <= 0)
+    {
+      break;
+    }
+    if (auto* const share = boxpp::elementAt(out, index))
+    {
+      *share += 1;
+      --left;
+    }
   }
   return out;
 }
 
 } // namespace
 
-JournalEntrySpec waitlistReserved(const Meta& meta, OwnerId player, const std::string& entryId, const Funds& funds, std::string idempotencyKey)
+JournalEntrySpec waitlistReserved(const Meta& meta, OwnerId player, const std::string& entryId, const Funds& funds, std::string idempotencyKey) noexcept
 {
   return spec(JournalTemplate::PokerWaitlistReserved,
               meta,
@@ -105,14 +128,14 @@ JournalEntrySpec waitlistReserved(const Meta& meta, OwnerId player, const std::s
               });
 }
 
-JournalEntrySpec waitlistReturned(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, std::string idempotencyKey)
+JournalEntrySpec waitlistReturned(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, std::string idempotencyKey) noexcept
 {
   return spec(JournalTemplate::PokerWaitlistReturned,
               meta,
               drainAndClose({.idempotencyKey = std::move(idempotencyKey)}, inWaitlist(player, unit, entryId), available(player, unit), "waitlist entry"));
 }
 
-JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey)
+JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey) noexcept
 {
   return spec(JournalTemplate::PokerBoughtIn,
               meta,
@@ -123,7 +146,8 @@ JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, const std::string& t
               });
 }
 
-JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, const std::string& tableId, std::string idempotencyKey)
+JournalEntrySpec
+boughtIn(const Meta& meta, OwnerId player, Unit unit, const std::string& entryId, const std::string& tableId, std::string idempotencyKey) noexcept
 {
   return spec(JournalTemplate::PokerBoughtIn,
               meta,
@@ -137,7 +161,7 @@ JournalEntrySpec boughtIn(const Meta& meta, OwnerId player, Unit unit, const std
                 "waitlist entry"));
 }
 
-JournalEntrySpec boughtIn(const Meta& meta, const SeatArgs& a)
+JournalEntrySpec boughtIn(const Meta& meta, const SeatArgs& a) noexcept
 {
   const AccountKey entry = inWaitlist(a.player, a.funds.unit, a.entryId);
   const AccountKey table = inPlay(a.player, a.funds.unit, a.tableId);
@@ -164,7 +188,7 @@ JournalEntrySpec boughtIn(const Meta& meta, const SeatArgs& a)
               });
 }
 
-JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, std::string idempotencyKey)
+JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, Unit unit, const std::string& tableId, std::string idempotencyKey) noexcept
 {
   return spec(JournalTemplate::PokerCashedOut,
               meta,
@@ -178,7 +202,7 @@ JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, Unit unit, const st
                 "table"));
 }
 
-JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey)
+JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, const std::string& tableId, const Funds& funds, std::string idempotencyKey) noexcept
 {
   const AccountKey table = inPlay(player, funds.unit, tableId);
   const Amount amount    = funds.amount;
@@ -199,7 +223,7 @@ JournalEntrySpec cashedOut(const Meta& meta, OwnerId player, const std::string& 
               });
 }
 
-Result<JournalEntrySpec> restored(const Meta& meta, const AccountKey& hanging, const std::string& restoreRunId)
+Result<JournalEntrySpec> restored(const Meta& meta, const AccountKey& hanging, const std::string& restoreRunId) noexcept
 {
   if (hanging.type != AccountType::PlayerInPlay && hanging.type != AccountType::PlayerInWaitlist)
   {
@@ -220,7 +244,8 @@ Result<JournalEntrySpec> restored(const Meta& meta, const AccountKey& hanging, c
                                              "hanging money")));
 }
 
-JournalEntrySpec rakebackPaid(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey, const std::optional<std::string>& tableId)
+JournalEntrySpec
+rakebackPaid(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey, const std::optional<std::string>& tableId) noexcept
 {
   const Unit unit = funds.unit;
   return spec(
@@ -233,7 +258,7 @@ JournalEntrySpec rakebackPaid(const Meta& meta, OwnerId player, const Funds& fun
     });
 }
 
-Result<HandAllocation> allocateHand(const HandSettlementArgs& args)
+Result<HandAllocation> allocateHand(const HandSettlementArgs& args) noexcept
 {
   using R = Result<HandAllocation>;
   if (args.pots.empty())
@@ -241,9 +266,9 @@ Result<HandAllocation> allocateHand(const HandSettlementArgs& args)
     return R::fail("hand has no pots");
   }
   HandAllocation out;
-  for (std::uint64_t potIndex = 0; potIndex < args.pots.size(); ++potIndex)
+  std::uint64_t potIndex = 0;
+  for (const Pot& pot : args.pots)
   {
-    const Pot& pot          = args.pots[potIndex];
     const std::string where = "pot " + std::to_string(potIndex) + ": ";
     if (pot.contributions.empty())
     {
@@ -294,21 +319,28 @@ Result<HandAllocation> allocateHand(const HandSettlementArgs& args)
     }
 
     const std::vector<Amount> rakeShares = split(pot.rake, contrib);
-    for (std::uint64_t i = 0; i < pot.contributions.size(); ++i)
+    std::uint64_t i                      = 0;
+    for (const auto& c : pot.contributions)
     {
-      const auto& c = pot.contributions[i];
-      if (rakeShares[i] > 0)
+      const auto* const rakeShare = boxpp::elementAt(rakeShares, i++);
+      if (!rakeShare)
       {
-        out.edges.push_back({c.player, std::nullopt, rakeShares[i], potIndex});
+        return R::fail(where + "the rake split lost a contribution");
       }
-      const std::vector<Amount> prizes = split(c.amount - rakeShares[i], shares);
-      for (std::uint64_t j = 0; j < pot.winners.size(); ++j)
+      if (*rakeShare > 0)
       {
-        if (prizes[j] == 0 || pot.winners[j].player == c.player)
+        out.edges.push_back({c.player, std::nullopt, *rakeShare, potIndex});
+      }
+      const std::vector<Amount> prizes = split(c.amount - *rakeShare, shares);
+      std::uint64_t j                  = 0;
+      for (const auto& winner : pot.winners)
+      {
+        const auto* const prize = boxpp::elementAt(prizes, j++);
+        if (!prize || *prize == 0 || winner.player == c.player)
         {
           continue;
         }
-        out.edges.push_back({c.player, pot.winners[j].player, prizes[j], potIndex});
+        out.edges.push_back({c.player, winner.player, *prize, potIndex});
       }
     }
     const auto rake = checked::add(out.rake, pot.rake);
@@ -317,25 +349,32 @@ Result<HandAllocation> allocateHand(const HandSettlementArgs& args)
       return R::fail("the hand's rake overflows");
     }
     out.rake = *rake;
+    ++potIndex;
   }
   for (const auto& e : out.edges)
   {
-    const auto lost = checked::sub(out.net[e.fromPlayer], e.amount);
-    const auto won  = e.toPlayer ? checked::add(out.net[*e.toPlayer], e.amount) : std::optional<Amount>(0);
-    if (!lost || !won)
+    Amount& from    = out.net.try_emplace(e.fromPlayer, 0).first->second;
+    const auto lost = checked::sub(from, e.amount);
+    if (!lost)
     {
       return R::fail("a player's net overflows");
     }
-    out.net[e.fromPlayer] = *lost;
+    from = *lost;
     if (e.toPlayer)
     {
-      out.net[*e.toPlayer] = *won;
+      Amount& to     = out.net.try_emplace(*e.toPlayer, 0).first->second;
+      const auto won = checked::add(to, e.amount);
+      if (!won)
+      {
+        return R::fail("a player's net overflows");
+      }
+      to = *won;
     }
   }
   return R::of(std::move(out));
 }
 
-Result<JournalEntrySpec> handSettled(const Meta& meta, const HandSettlementArgs& args)
+Result<JournalEntrySpec> handSettled(const Meta& meta, const HandSettlementArgs& args) noexcept
 {
   using R          = Result<JournalEntrySpec>;
   const auto alloc = allocateHand(args);
@@ -360,8 +399,10 @@ Result<JournalEntrySpec> handSettled(const Meta& meta, const HandSettlementArgs&
   }
   for (const OwnerId p : players)
   {
-    const Amount mine     = a.net.count(p) ? a.net.at(p) : 0;
-    const Amount reported = args.reportedNet.count(p) ? args.reportedNet.at(p) : 0;
+    const auto allocated  = a.net.find(p);
+    const auto sent       = args.reportedNet.find(p);
+    const Amount mine     = allocated != a.net.end() ? allocated->second : 0;
+    const Amount reported = sent != args.reportedNet.end() ? sent->second : 0;
     if (mine != reported)
     {
       return R::fail("net mismatch for player " + std::to_string(p) + ": allocated " + std::to_string(mine) + ", reported " + std::to_string(reported));
@@ -388,12 +429,13 @@ Result<JournalEntrySpec> handSettled(const Meta& meta, const HandSettlementArgs&
       move(inPlay(e.fromPlayer, args.unit, args.tableId), e.toPlayer ? inPlay(*e.toPlayer, args.unit, args.tableId) : rake, e.amount, std::to_string(e.pot)));
     if (!e.toPlayer)
     {
-      const auto paid = checked::add(raked[e.fromPlayer], e.amount);
+      Amount& sum     = raked.try_emplace(e.fromPlayer, 0).first->second;
+      const auto paid = checked::add(sum, e.amount);
       if (!paid)
       {
         return R::fail("a player's rake overflows");
       }
-      raked[e.fromPlayer] = *paid;
+      sum = *paid;
     }
   }
   for (const auto& [player, amount] : raked)
@@ -418,27 +460,32 @@ Result<JournalEntrySpec> handSettled(const Meta& meta, const HandSettlementArgs&
                     }));
 }
 
-std::vector<Amount> rakePoints(Amount rake, const std::vector<NetResult>& players)
+std::vector<Amount> rakePoints(Amount rake, const std::vector<NetResult>& players) noexcept
 {
-  std::vector<Amount> points(players.size(), 0);
+  std::vector<Amount> points;
+  points.reserve(players.size());
   __int128 weights = 0;
+  bool negative    = false;
   for (const auto& p : players)
   {
     weights += p.participation;
+    negative = negative || p.participation < 0;
   }
-  if (rake <= 0 || weights <= 0)
+  // Points that fit an Amount: rake x 10^6 does, and so does every share of it.
+  if (rake <= 0 || weights <= 0 || negative || rake > std::numeric_limits<Amount>::max() / chart::kRakePointsPerMinor)
   {
-    return points;
+    return std::vector<Amount>(players.size(), 0);
   }
   const __int128 total = static_cast<__int128>(rake) * chart::kRakePointsPerMinor;
   __int128 given       = 0;
   std::vector<std::pair<__int128, std::uint64_t>> remainders; // (remainder, index)
-  for (std::uint64_t i = 0; i < players.size(); ++i)
+  for (const auto& p : players)
   {
-    const __int128 share = total * players[i].participation;
-    points[i]            = static_cast<Amount>(share / weights);
-    given += points[i];
-    remainders.emplace_back(share % weights, i);
+    const __int128 share = total * p.participation;              // < 2^63 x 2^63: fits
+    const Amount mine    = static_cast<Amount>(share / weights); // at most total
+    remainders.emplace_back(share % weights, points.size());
+    points.push_back(mine);
+    given += mine;
   }
   std::stable_sort(remainders.begin(),
                    remainders.end(),
@@ -446,14 +493,22 @@ std::vector<Amount> rakePoints(Amount rake, const std::vector<NetResult>& player
                    {
                      return l.first > r.first;
                    });
-  for (std::uint64_t k = 0; given < total; ++k, ++given)
+  for (const auto& [remainder, index] : remainders)
   {
-    ++points[remainders[k].second];
+    if (given >= total)
+    {
+      break;
+    }
+    if (auto* const mine = boxpp::elementAt(points, index))
+    {
+      ++*mine;
+      ++given;
+    }
   }
   return points;
 }
 
-Result<JournalEntrySpec> handNetsSettled(const Meta& meta, const NetSettlementArgs& args)
+Result<JournalEntrySpec> handNetsSettled(const Meta& meta, const NetSettlementArgs& args) noexcept
 {
   using R = Result<JournalEntrySpec>;
   if (args.players.empty())
@@ -538,7 +593,12 @@ Result<JournalEntrySpec> handNetsSettled(const Meta& meta, const NetSettlementAr
   {
     while (owes > 0)
     {
-      auto& [winner, due] = winners[w];
+      auto* const next = boxpp::elementAt(winners, w);
+      if (!next)
+      {
+        return R::fail("the losers owe more than the winners and the rake take");
+      }
+      auto& [winner, due] = *next;
       const Amount moved  = std::min(owes, due);
       transfers.push_back(move(inPlay(loser, unit, args.tableId), winner ? inPlay(*winner, unit, args.tableId) : rake, moved));
       owes -= moved;
@@ -551,14 +611,18 @@ Result<JournalEntrySpec> handNetsSettled(const Meta& meta, const NetSettlementAr
   }
 
   // Participation rake, exact, in points.
-  const auto points = rakePoints(rakeAmount, args.players);
-  for (std::uint64_t i = 0; i < args.players.size(); ++i)
+  if (pointsUnit)
   {
-    if (points[i] > 0)
+    const auto points = rakePoints(rakeAmount, args.players);
+    std::uint64_t i   = 0;
+    for (const auto& p : args.players)
     {
-      transfers.push_back(move(houseKey(AccountType::HouseRakePointsIssuer, *pointsUnit, shard),
-                               playerKey(AccountType::PlayerRakePoints, args.players[i].player, *pointsUnit),
-                               points[i]));
+      const auto* const mine = boxpp::elementAt(points, i++);
+      if (mine && *mine > 0)
+      {
+        transfers.push_back(
+          move(houseKey(AccountType::HouseRakePointsIssuer, *pointsUnit, shard), playerKey(AccountType::PlayerRakePoints, p.player, *pointsUnit), *mine));
+      }
     }
   }
   if (transfers.empty())
@@ -576,8 +640,9 @@ Result<JournalEntrySpec> handNetsSettled(const Meta& meta, const NetSettlementAr
     {
       continue;
     }
-    leaving.emplace_back(inPlay(p.player, unit, args.tableId), p.net.amount);
-    reads.push_back(leaving.back().first);
+    const AccountKey key = inPlay(p.player, unit, args.tableId);
+    leaving.emplace_back(key, p.net.amount);
+    reads.push_back(key);
     plannerInput += std::to_string(p.player) + ";";
   }
   const auto closeLeavers = [leaving](const BalanceView& v)
