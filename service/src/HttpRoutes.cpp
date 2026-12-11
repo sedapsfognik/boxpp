@@ -9,12 +9,17 @@
 std::map<std::string, std::string> boxpp_extract_headers(const Pistache::Rest::Request& req)
 {
   std::map<std::string, std::string> headerMap;
-  const auto& headers = req.headers();
-  // Iterate through all raw headers
-  const auto& rawHeaders = headers.rawList();
-  for (const auto& rawHeader : rawHeaders)
+  for (const auto& [name, header] : req.headers().rawList())
   {
-    headerMap[rawHeader.first] = rawHeader.second.value();
+    std::string lower = name;
+    std::transform(lower.begin(),
+                   lower.end(),
+                   lower.begin(),
+                   [](const unsigned char c)
+                   {
+                     return static_cast<char>(std::tolower(c));
+                   });
+    headerMap[lower] = header.value();
   }
   return headerMap;
 }
@@ -44,47 +49,22 @@ std::map<std::string, std::string> boxpp_extract_form_data(const Pistache::Rest:
 // Extracts X-Request-Id from HTTP request headers (case-insensitive), or generates a fresh UUID.
 std::string boxpp_extract_request_uuid(const Pistache::Rest::Request& req)
 {
-  const auto hdrs = boxpp_extract_headers(req);
-  for (const auto& [key, val] : hdrs)
-  {
-    std::string lower = key;
-    std::transform(lower.begin(),
-                   lower.end(),
-                   lower.begin(),
-                   [](unsigned char c)
-                   {
-                     return std::tolower(c);
-                   });
-    if (lower == "x-request-id" && !val.empty())
-    {
-      return val;
-    }
-  }
-  return boxpp_generate_request_uuid();
+  const auto headers = boxpp_extract_headers(req);
+  const auto it      = headers.find("x-request-id");
+  return it != headers.end() && !it->second.empty() ? it->second : boxpp_generate_request_uuid();
 }
 
 // Returns the client IP of an HTTP request (from X-Forwarded-For if present, else direct peer).
 std::string boxpp_http_client_ip(const Pistache::Rest::Request& req)
 {
-  const auto hdrs = boxpp_extract_headers(req);
-  for (const auto& [key, val] : hdrs)
+  const auto headers = boxpp_extract_headers(req);
+  const auto it      = headers.find("x-forwarded-for");
+  if (it == headers.end() || it->second.empty())
   {
-    std::string lower = key;
-    std::transform(lower.begin(),
-                   lower.end(),
-                   lower.begin(),
-                   [](unsigned char c)
-                   {
-                     return std::tolower(c);
-                   });
-    if (lower == "x-forwarded-for" && !val.empty())
-    {
-      // X-Forwarded-For may be a comma-separated list; take the first entry
-      const auto comma = val.find(',');
-      return comma != std::string::npos ? val.substr(0, comma) : val;
-    }
+    return req.address().host();
   }
-  return req.address().host();
+  // X-Forwarded-For may be a comma-separated list; take the first entry
+  return it->second.substr(0, it->second.find(','));
 }
 
 void boxpp_log_http_request(bool enabled, std::string_view method, std::string_view path, const std::string& body, const std::string& clientIp)

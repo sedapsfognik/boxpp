@@ -28,7 +28,7 @@
 // The non-template helpers below are defined once, in the service runtime
 // (src/HttpRoutes.cpp, src/RouteCommon.cpp).
 
-// Helper function to convert Pistache request headers to map
+// The request's headers by lower-cased name (header names are case-insensitive)
 std::map<std::string, std::string> boxpp_extract_headers(const Pistache::Rest::Request& req);
 
 // Helper function to convert Pistache form data to map
