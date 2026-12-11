@@ -14,6 +14,9 @@ only after its design is agreed (see "Design first" in `CLAUDE.md`).
 - Several names per field: the current one plus deprecated ones, all accepted on read
 - Endpoint versioning
 - Alert system
+- Rethink performance
+- Ensure the no-throw policy everywhere
+- Extract common utility functions to utils
 
 ## From dlval (still open)
 
@@ -30,8 +33,9 @@ only after its design is agreed (see "Design first" in `CLAUDE.md`).
 
 - WebSocket envelope through a generated model; keep the "reply with what could be
   read" contract
-- RapidJSON configuration: the test run crashes in
-  `DerivedModelsTest.WritesInheritedAndOwnFields`
+- RapidJSON configuration: five tests write an `nlohmann::json` through the registry
+  themselves and crash (`DerivedModelsTest.WritesInheritedAndOwnFields`,
+  `TypedRecordTest.WritesWireValues`, three `MessageFamiliesTest`)
 - Pistache never answers a request whose header holds invalid UTF-8
 - Header/form readers copy the request's cached maps; could refer to them
 - Run `boxpp-tidy` in CI
