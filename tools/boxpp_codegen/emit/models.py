@@ -957,8 +957,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     out.append("#include <boxpp/validators/error_list.hpp>\n")
     out.append("#include <string>\n")
     out.append("#include <utility>\n")
-    if any(f.type == "integer_enum" for f in defn.fields):
-        out.append("#include <type_traits>\n")
+    out.append("#include <type_traits>\n")
     out.append("\n")
     
     # Forward declare the model class
@@ -981,8 +980,10 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     out.append(f"    template <typename Reader, typename Source>\n")
     out.append(f"    static CreateResult create(const Source& source);\n\n")
 
-    # Static create from pre-constructed reader (template, public API) — declaration only
-    out.append(f"    template <typename Reader>\n")
+    # Static create from pre-constructed reader (template, public API) — declaration only.
+    # Only for readers: a model whose one field is an array would otherwise take its
+    # create(const std::vector<…>&) call with a non-const vector here.
+    out.append(f"    template <typename Reader, typename = std::enable_if_t<std::is_base_of_v<boxpp::IDataReader, Reader>>>\n")
     out.append(f"    static CreateResult create(Reader& reader);\n\n")
 
     # Static write<OutputT> — declaration only
@@ -1025,7 +1026,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     out.append(f"    return validator.createFromReader(reader);\n")
     out.append(f"}}\n\n")
 
-    out.append(f"template <typename Reader>\n")
+    out.append(f"template <typename Reader, typename>\n")
     out.append(f"inline {class_name}::CreateResult {class_name}::create(Reader& reader)\n")
     out.append(f"{{\n")
     out.append(f"    {class_name} validator;\n")
