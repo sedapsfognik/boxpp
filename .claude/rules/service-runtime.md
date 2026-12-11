@@ -98,6 +98,11 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
 
 ## HTTP invariants (`HttpRoutes.hpp`, `HttpResponse.hpp`)
 
+- The route lambda wraps Pistache's request in one `boxpp::HttpRequest`
+  (`HttpRequest.hpp`) and everything after it reads that: the header map, a header,
+  the request UUID, the client address, the query string, the form fields, the body.
+  Each is read or parsed once per request, on first use. Never read Pistache's request
+  again in a route macro, an auth check or a helper.
 - Each request runs **auth → validate → time → handle → send**. Keep that order:
   reordering it can bypass auth or drop the timing.
 - Validation failures answer 400, auth failures 401, a throw 500 and no route 404:

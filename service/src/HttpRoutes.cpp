@@ -5,75 +5,15 @@
 #include <boxpp/service/HttpRoutes.hpp>
 #include <nlohmann/json.hpp>
 
-// Helper function to convert Pistache request headers to map
-std::map<std::string, std::string> boxpp_extract_headers(const Pistache::Rest::Request& req)
-{
-  std::map<std::string, std::string> headerMap;
-  for (const auto& [name, header] : req.headers().rawList())
-  {
-    std::string lower = name;
-    std::transform(lower.begin(),
-                   lower.end(),
-                   lower.begin(),
-                   [](const unsigned char c)
-                   {
-                     return static_cast<char>(std::tolower(c));
-                   });
-    headerMap[lower] = header.value();
-  }
-  return headerMap;
-}
-
-// Helper function to convert Pistache form data to map
-std::map<std::string, std::string> boxpp_extract_form_data(const Pistache::Rest::Request& req)
-{
-  std::map<std::string, std::string> formDataMap;
-  // Parse the request body as form data
-  const auto& body = req.body();
-  // Simple form parsing - split by & and =
-  std::istringstream stream(body);
-  std::string pair;
-  while (std::getline(stream, pair, '&'))
-  {
-    const auto eqPos = pair.find('=');
-    if (eqPos != std::string::npos)
-    {
-      const std::string key   = pair.substr(0, eqPos);
-      const std::string value = pair.substr(eqPos + 1);
-      formDataMap[key]        = value;
-    }
-  }
-  return formDataMap;
-}
-
-// Extracts X-Request-Id from HTTP request headers (case-insensitive), or generates a fresh UUID.
-std::string boxpp_extract_request_uuid(const Pistache::Rest::Request& req)
-{
-  const auto headers = boxpp_extract_headers(req);
-  const auto it      = headers.find("x-request-id");
-  return it != headers.end() && !it->second.empty() ? it->second : boxpp_generate_request_uuid();
-}
-
-// Returns the client IP of an HTTP request (from X-Forwarded-For if present, else direct peer).
-std::string boxpp_http_client_ip(const Pistache::Rest::Request& req)
-{
-  const auto headers = boxpp_extract_headers(req);
-  const auto it      = headers.find("x-forwarded-for");
-  if (it == headers.end() || it->second.empty())
-  {
-    return req.address().host();
-  }
-  // X-Forwarded-For may be a comma-separated list; take the first entry
-  return it->second.substr(0, it->second.find(','));
-}
-
-void boxpp_log_http_request(bool enabled, std::string_view method, std::string_view path, const std::string& body, const std::string& clientIp)
+void boxpp_log_http_request(bool enabled, std::string_view method, std::string_view path, const boxpp::HttpRequest& req)
 {
   if (!enabled)
   {
     return;
   }
-  const auto& uuid = boxpp_thread_request_uuid();
+  const std::string& body     = req.body();
+  const std::string& clientIp = req.clientIp();
+  const auto& uuid            = boxpp_thread_request_uuid();
   if (body.empty())
   {
     spdlog::info("[http] request  {} {} ip={} request_uuid={}", method, path, clientIp, uuid);
@@ -151,8 +91,7 @@ const char* boxpp_http_method_name(Pistache::Http::Method method)
   }
 }
 
-std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp_read_json_list_body(const Pistache::Rest::Request& req,
-                                                                                          Pistache::Http::ResponseWriter& res)
+std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp_read_json_list_body(const boxpp::HttpRequest& req, Pistache::Http::ResponseWriter& res)
 {
   const auto list = nlohmann::json::parse(req.body(), nullptr, /*allow_exceptions=*/false);
   if (list.is_discarded())

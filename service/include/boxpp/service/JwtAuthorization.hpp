@@ -30,13 +30,13 @@ std::optional<std::int64_t> extractJwtExp(const std::string& payloadJson);
 // Returns 401 Unauthorized if validation fails
 #define BOXPP_AUTHORIZE_JWT(req, res, authSettings)                                                                                                            \
   {                                                                                                                                                            \
-    const auto authHeader = req.headers().tryGet<Pistache::Http::Header::Authorization>();                                                                     \
+    const auto authHeader = req.header("authorization"); /* the request's cached headers */                                                                    \
     if (!authHeader)                                                                                                                                           \
     {                                                                                                                                                          \
       boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Authorization header required");                                                          \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
-    const std::string authValue = authHeader->value();                                                                                                         \
+    const std::string authValue(*authHeader);                                                                                                                  \
     if (authValue.substr(0, 7) != "Bearer ")                                                                                                                   \
     {                                                                                                                                                          \
       boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid authorization header format. Expected: Bearer <token>");                          \
