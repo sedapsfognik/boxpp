@@ -114,12 +114,18 @@ checks it (run by the Python suite, so the Docker build fails on a violation).
   that function's error value. Never rethrow, never translate one exception into another, never
   let it reach a caller. The `try` line carries `// nothrow: <library>` so the check knows it is a
   boundary; any other `try` fails the check.
+- **The handler boundary is the one exception.** A handler body is code boxpp didn't write, and one
+  request's bug must never take the service down: every `BOXPP_*` macro runs the body through
+  `boxpp::guardHandler` (`HandlerGuard.hpp`), which catches anything that escapes, logs it and
+  turns it into that transport's error (HTTP 500, a WebSocket 500 reply, a nack, a Telegram
+  "something went wrong", a failed job). Handlers are therefore not `noexcept`. They still
+  return their errors as values; the guard is the safety net, free when nothing throws.
 - **No `catch (...)` around our own code "just in case".** Our code doesn't throw, and running out
   of resources (`std::bad_alloc`, a `std::thread` the system can't start) is not handled: it
   terminates the process.
 - **`noexcept` on every function that can't throw**: the public API of `core/` and `service/`, the
-  generated validators, models and `Result` constructors, the handlers (the `BOXPP_*` macros
-  declare them `noexcept`), and every function that catches its library at the boundary. A
+  generated validators, models and `Result` constructors, and every function that catches its
+  library at the boundary (not the handlers: see the handler boundary above). A
   `noexcept` function that lets an exception escape terminates the process, which is the point:
   a missed boundary shows up as a crash in tests, not as a slow error path in production.
 
@@ -143,7 +149,8 @@ rules it can see; the rest is review.
 - **`.at()` is allowed** (`vector`, `string`, `array`, `map`, nlohmann's `json`), as the bounds-checked
   form of `[]`, where a miss is a bug: the index or key is known to be there (a loop bound, a
   key the code inserted). A miss throws `std::out_of_range`, which inside a `noexcept` function
-  stops the process at once: defined, like `boxpp::fatal`, never undefined behaviour. Where a miss
+  stops the process at once: defined, like `boxpp::fatal`, never undefined behaviour (in a
+  handler body, the handler boundary turns it into the transport's error instead). Where a miss
   can come from input, a database or the network, use the checked access above, so the miss
   becomes an error value instead of a stop. Never catch what `.at()` throws.
 - **Every dereference is checked first**: `*p`, `p->`, `*opt`, `opt->` only after `if (p)` /

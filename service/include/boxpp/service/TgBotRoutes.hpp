@@ -47,6 +47,7 @@
 #include <vector>
 
 #include <boxpp/adapters/string/space_separated_string_reader.hpp>
+#include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/RouteCommon.hpp>
 #include <boxpp/service/TgBotClient.hpp>
 #include <boxpp/service/TgText.hpp>
@@ -171,7 +172,7 @@ inline bool tgLogMessagesEnabled(const SettingsPtr& c) noexcept
   struct BOXPP_CONCAT(TgMessageHelper_, __LINE__) : boxpp_tg_route_ctx::CurrentService                             \
   {                                                                                                                \
     boxpp::TgBotClient& bot() { return this->getTgBot(BOXPP_TG_CURRENT_BOT); }                                     \
-    void handler([[maybe_unused]] const ModelType& model, [[maybe_unused]] const boxpp::TgMessage& msgVar) noexcept;\
+    void handler([[maybe_unused]] const ModelType& model, [[maybe_unused]] const boxpp::TgMessage& msgVar);\
   };                                                                                                               \
   struct BOXPP_CONCAT(TgMessageReg_, __LINE__)                                                                     \
   {                                                                                                                \
@@ -192,14 +193,17 @@ inline bool tgLogMessagesEnabled(const SettingsPtr& c) noexcept
               return;                                                                                              \
             }                                                                                                      \
             boxpp::ScopedHandlerLog boxppHandlerLog_("tgbot", BOXPP_TG_CURRENT_LABEL);                             \
-            reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(*boxppModel_, boxppTgMsg_); /* safe: the empty route helper, see service-runtime.md */ \
+            boxpp::guardHandler(                                                                                                                       \
+              "tgbot", BOXPP_TG_CURRENT_LABEL,                                                                                                         \
+              [&] { reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(*boxppModel_, boxppTgMsg_); }, /* safe: the empty route helper, see service-runtime.md */ \
+              [&](std::string) noexcept { self->getTgBot(BOXPP_TG_CURRENT_BOT).sendMessage(boxppTgMsg_.chatId, boxpp::kTgInternalErrorReply); });      \
           } });                                                                                                    \
     }                                                                                                              \
   };                                                                                                               \
   static BOXPP_CONCAT(TgMessageReg_, __LINE__) BOXPP_CONCAT(tgMessageRegInstance_, __LINE__);                      \
   }                                                                                                                \
   void BOXPP_CONCAT(TgMessageHelper_, __LINE__)::handler([[maybe_unused]] const ModelType& model,                 \
-                                                         [[maybe_unused]] const boxpp::TgMessage& msgVar) noexcept
+                                                         [[maybe_unused]] const boxpp::TgMessage& msgVar)
 // clang-format on
 
 // ---------------------------------------------------------------------------
@@ -215,7 +219,7 @@ inline bool tgLogMessagesEnabled(const SettingsPtr& c) noexcept
   struct BOXPP_CONCAT(TgMessageHelper_, __LINE__) : boxpp_tg_route_ctx::CurrentService         \
   {                                                                                            \
     boxpp::TgBotClient& bot() { return this->getTgBot(BOXPP_TG_CURRENT_BOT); }                 \
-    void handler(const boxpp::TgMessage& msg) noexcept;                                        \
+    void handler(const boxpp::TgMessage& msg);                                        \
   };                                                                                           \
   struct BOXPP_CONCAT(TgMessageReg_, __LINE__)                                                 \
   {                                                                                            \
@@ -228,13 +232,16 @@ inline bool tgLogMessagesEnabled(const SettingsPtr& c) noexcept
           [](boxpp_tg_route_ctx::CurrentService* self, const boxpp::TgMessage& msg)            \
           {                                                                                    \
             boxpp::ScopedHandlerLog boxppHandlerLog_("tgbot", BOXPP_TG_CURRENT_LABEL);         \
-            reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(msg); /* safe: the empty route helper, see service-runtime.md */ \
+            boxpp::guardHandler(                                                                                                                       \
+              "tgbot", BOXPP_TG_CURRENT_LABEL,                                                                                                         \
+              [&] { reinterpret_cast<BOXPP_CONCAT(TgMessageHelper_, __LINE__)*>(self)->handler(msg); }, /* safe: the empty route helper, see service-runtime.md */ \
+              [&](std::string) noexcept { self->getTgBot(BOXPP_TG_CURRENT_BOT).sendMessage(msg.chatId, boxpp::kTgInternalErrorReply); });              \
           } });                                                                                \
     }                                                                                          \
   };                                                                                           \
   static BOXPP_CONCAT(TgMessageReg_, __LINE__) BOXPP_CONCAT(tgMessageRegInstance_, __LINE__);  \
   }                                                                                            \
-  void BOXPP_CONCAT(TgMessageHelper_, __LINE__)::handler(const boxpp::TgMessage& msg) noexcept
+  void BOXPP_CONCAT(TgMessageHelper_, __LINE__)::handler(const boxpp::TgMessage& msg)
 // clang-format on
 
 // BOXPP_TG_MESSAGE — dispatches by argument count:

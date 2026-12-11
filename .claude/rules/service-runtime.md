@@ -78,14 +78,16 @@ threads in its destructor, so a half-done `start()` needs no cleanup.
 | Telegram | `BOXPP_TG_MESSAGE(Service, Model, msg)`, or `BOXPP_TG_MESSAGE(Service)` | nothing; reply with `bot().sendMessage(msg.chatId, …)` |
 | Chron | `BOXPP_CHRON(Service)` | `boxpp::ChronResult::ok()` / `::error(reason)` |
 
-**Handlers are `noexcept`, and nothing guards them.** Every macro declares the handler
-`noexcept` and calls it directly (`HandlerGuard.hpp` is gone): a handler returns its
-transport's error (`Result::<status>(…)`, `WsResult::makeError`, `RmqResult::makeError` /
-`makeRetry`, `ChronResult::error`, a Telegram reply), and what it calls returns errors as
-values: storage functions catch their driver at the boundary (`cpp-code.md`, "No throw").
-An exception that escapes a handler terminates the process. A result boxpp can't send (a
-null or refused model, a serialization error) is boxpp's 500 / a WebSocket 500 reply / a
-nack, logged, never sent with its detail. Validation is never written in a handler either: the
+**Handler bodies return errors and never try/catch; a guard catches what escapes.** A handler
+returns its transport's error (`Result::<status>(…)`, `WsResult::makeError`,
+`RmqResult::makeError` / `makeRetry`, `ChronResult::error`, a Telegram reply), and what it calls
+returns errors as values (storage functions catch their driver at the boundary, `cpp-code.md`,
+"No throw"). Every macro still runs the body through `boxpp::guardHandler` (`HandlerGuard.hpp`;
+HTTP: around the typed handler and the raw route): an exception that escapes is logged and
+becomes the transport's error — HTTP 500, a WebSocket 500 reply, a nacked message, a Telegram
+"something went wrong" reply, a failed job — so one request's bug never stops the service. The
+text is logged, never sent. Handlers are not `noexcept` for that reason. A result boxpp can't
+send (a null or refused model, a serialization error) is the same 500 / reply / nack. Validation is never written in a handler either: the
 body is already a valid model, so a rule belongs in the spec (a type, a constraint,
 an enum).
 
@@ -108,7 +110,7 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
   again in a route macro, an auth check or a helper.
 - Each request runs **auth → validate → time → handle → send**. Keep that order:
   reordering it can bypass auth or drop the timing.
-- Validation failures answer 400, auth failures 401, a result boxpp can't send 500 and no route 404:
+- Validation failures answer 400, auth failures 401, a handler that throws or a result boxpp can't send 500 and no route 404:
   boxpp's own statuses, each a JSON `Error` (`boxpp::httpErrorJson`, `{"error", "code"}`).
   Nothing in the runtime answers plain text.
 - Every JSON response gets `debug_data` (`handlerFnMs`, `thread_id`). Consumers

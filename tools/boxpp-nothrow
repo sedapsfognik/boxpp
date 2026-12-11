@@ -47,7 +47,6 @@ RULES: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"\bstd::any_cast\b"), "std::any_cast: hold the type, or use the pointer form"),
     (re.compile(r"\bstd::regex\b"), "std::regex: use Boost.Regex (and catch it at the boundary)"),
     (re.compile(r"\bboost::lexical_cast\b"), "boost::lexical_cast: use std::from_chars / std::to_chars"),
-    (re.compile(r"\bguardHandler\b"), "guardHandler: handlers are noexcept, nothing to guard"),
     (re.compile(r"\bstd::rethrow_exception\b|\bstd::throw_with_nested\b"), "rethrow: never rethrow"),
 ]
 

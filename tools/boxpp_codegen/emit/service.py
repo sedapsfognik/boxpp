@@ -329,42 +329,42 @@ def generate_header(spec: Dict) -> str:
         if kind == "headers_with_path":
             method_decls.append(
                 f"  void {name}(const {headers_model}&, const {path_model}&, "
-                f"Pistache::Http::ResponseWriter response) noexcept;"
+                f"Pistache::Http::ResponseWriter response);"
             )
         elif kind == "path_only":
             method_decls.append(
                 f"  void {name}(const {path_model}&, "
-                f"Pistache::Http::ResponseWriter response) noexcept;"
+                f"Pistache::Http::ResponseWriter response);"
             )
         elif kind == "headers_with_multipart_and_query":
             method_decls.append(
                 f"  void {name}(const {headers_model}&, const {multipart_model}&, "
-                f"const {query_model}&, Pistache::Http::ResponseWriter response) noexcept;"
+                f"const {query_model}&, Pistache::Http::ResponseWriter response);"
             )
         elif kind == "model_with_headers_and_multipart":
             method_decls.append(
                 f"  void {name}(const {headers_model}&, const {body_model}&, "
-                f"const {multipart_model}&, Pistache::Http::ResponseWriter response) noexcept;"
+                f"const {multipart_model}&, Pistache::Http::ResponseWriter response);"
             )
         elif kind == "headers_with_multipart":
             method_decls.append(
                 f"  void {name}(const {headers_model}&, const {multipart_model}&, "
-                f"Pistache::Http::ResponseWriter response) noexcept;"
+                f"Pistache::Http::ResponseWriter response);"
             )
         elif kind == "model_with_headers":
             method_decls.append(
                 f"  void {name}(const {headers_model}&, const {body_model}&, "
-                f"Pistache::Http::ResponseWriter response) noexcept;"
+                f"Pistache::Http::ResponseWriter response);"
             )
         elif kind == "model":
             method_decls.append(
                 f"  void {name}(const Pistache::Rest::Request&, const {body_model}&, "
-                f"Pistache::Http::ResponseWriter response) noexcept;"
+                f"Pistache::Http::ResponseWriter response);"
             )
         else:
             method_decls.append(
                 f"  void {name}(const Pistache::Rest::Request&, "
-                f"Pistache::Http::ResponseWriter response) noexcept;"
+                f"Pistache::Http::ResponseWriter response);"
             )
     
     methods_block = "\n".join(method_decls)

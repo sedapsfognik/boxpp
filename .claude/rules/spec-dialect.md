@@ -187,7 +187,7 @@ resources:            # every kind is a list of names; each name needs a setting
   `json::array<Model>` for a list) or `<status>: none`. Exactly one 2xx.
   `json::Error` is boxpp's error body (`{"error", "code"}`), for a 4xx or 5xx.
   boxpp answers 400 (an input fails validation), 401 (authorization fails) and
-  500 (a handler result it can't send: a null, refused or unwritable model) by itself, as a JSON Error; a spec doesn't declare
+  500 (a handler that throws, or a result it can't send: a null, refused or unwritable model) by itself, as a JSON Error; a spec doesn't declare
   401 or 500 (400 only when the handler refuses on its own too). A root
   `responses:` block adds error statuses to every HTTP endpoint; an endpoint
   can't change one.

@@ -596,7 +596,9 @@ build):
   `firstOf`/`lastOf`, `charAt(text, i)` and `slice(text, pos, len)`.
 - **A programming error is fatal.** What a correct program can't do — a MIME type
   registered twice, a resource used before `start()` — is `boxpp::fatal(message)`:
-  logged, then the process aborts. Running out of memory terminates too.
+  logged, then the process aborts. Running out of memory terminates too. Inside a
+  handler, the handler guard (below) catches instead, so one request never stops the
+  service.
 
 ```cpp
 // Validation failure is a value, not a thrown exception
@@ -627,13 +629,14 @@ if (auto err = reader.getInt64Field("userId", value)) {
 > If a model object exists, it is valid — and it got there without a single
 > exception being thrown.
 
-**Handlers are `noexcept`.** The service macros (`BOXPP_HTTP`, `BOXPP_WS`, `BOXPP_RMQ`,
-`BOXPP_TG_MESSAGE`, `BOXPP_CHRON`) declare the handler body `noexcept` and call it
-directly: a handler returns its error (`Result::notFound(…)`, `makeError`,
-`ChronResult::error`), and code it calls returns errors too — a database call goes
-through a storage function that catches its driver at the boundary. An exception that
-escapes a handler anyway terminates the process: a missed boundary is a bug that shows
-up in tests, never a silent slow path.
+**Handlers never need a try/catch, and never take the service down.** A handler returns
+its error (`Result::notFound(…)`, `makeError`, `ChronResult::error`), and code it calls
+returns errors too — a database call goes through a storage function that catches its
+driver at the boundary. The service macros (`BOXPP_HTTP`, `BOXPP_WS`, `BOXPP_RMQ`,
+`BOXPP_TG_MESSAGE`, `BOXPP_CHRON`) still run the body inside a guard: if something
+escapes it anyway (a bug, an `.at()` that misses), the exception is logged and becomes
+the transport's error — a 500, a nacked message, a failed job. A body that doesn't throw
+pays nothing for it.
 
 ---
 
@@ -1513,7 +1516,7 @@ http/internal/post/balance:
 - **Responses, each declared with its body** — `200: json::Balance`, `404: json::Error`,
   `204: none`; exactly one 2xx. `json::Error` is boxpp's error body
   (`{"error": "…", "code": "…"}`). boxpp answers 400 (an input fails validation), 401
-  (authorization fails) and 500 (a handler result it can't send) by itself, as a JSON Error, so a spec
+  (authorization fails) and 500 (a handler that throws, or a result it can't send) by itself, as a JSON Error, so a spec
   doesn't declare them; a root `responses:` block adds error statuses to every endpoint.
 - **The handler can answer only what the spec declares** — it returns its endpoint's generated
   `Result`, one constructor per declared status (`Result::ok(balance)`,

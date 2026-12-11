@@ -45,6 +45,7 @@
 #include <vector>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/RmqClient.hpp>
 #include <boxpp/service/RmqDispatch.hpp>
 #include <boxpp/service/RmqResult.hpp>
@@ -240,7 +241,7 @@ inline void rmqFinish(Service* self,
   {                                                                                                                       \
   struct BOXPP_CONCAT(RmqRouteHelper_, __LINE__) : boxpp_rmq_route_ctx::CurrentService                                   \
   {                                                                                                                       \
-    boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> handler(std::shared_ptr<model1> BOXPP_PASS_##type1) noexcept;       \
+    boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> handler(std::shared_ptr<model1> BOXPP_PASS_##type1);       \
   };                                                                                                                      \
   struct BOXPP_CONCAT(RmqRouteReg_, __LINE__)                                                                             \
   {                                                                                                                       \
@@ -259,7 +260,11 @@ inline void rmqFinish(Service* self,
               return;                                                                                                     \
             }                                                                                                             \
             const auto boxppRmqT0_ = std::chrono::steady_clock::now();                                                    \
-            const auto result = reinterpret_cast<BOXPP_CONCAT(RmqRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1); /* safe: the empty route helper, see service-runtime.md */ \
+            const auto result = boxpp::guardHandler(                                                                                                   \
+              "rmq", BOXPP_RMQ_CURRENT_LABEL,                                                                                                          \
+              [&] { return reinterpret_cast<BOXPP_CONCAT(RmqRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1); }, /* safe: the empty route helper, see service-runtime.md */ \
+              [](std::string what) noexcept                                                                                                            \
+              { return boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE>::makeError("uncaught exception: " + what); });                                \
             const double boxppRmqMs_ =                                                                                    \
               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxppRmqT0_).count();          \
             boxpp::rmqFinish<BOXPP_RMQ_CURRENT_RESPONSE_TYPE, BOXPP_RMQ_CURRENT_RESPONSE_VALIDATOR>(                      \
@@ -272,7 +277,7 @@ inline void rmqFinish(Service* self,
   static BOXPP_CONCAT(RmqRouteReg_, __LINE__) BOXPP_CONCAT(rmqRouteRegInstance_, __LINE__);                               \
   }                                                                                                                       \
   boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> BOXPP_CONCAT(RmqRouteHelper_, __LINE__)::handler(                     \
-    std::shared_ptr<model1> BOXPP_PASS_##type1) noexcept
+    std::shared_ptr<model1> BOXPP_PASS_##type1)
 // clang-format on
 
 // BOXPP_RMQ(Service, Model, body) — the public macro.

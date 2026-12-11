@@ -15,6 +15,7 @@
 #include <boxpp/adapters/pistache/pistache_header_reader.hpp>
 #include <boxpp/adapters/pistache/url_params_reader.hpp>
 #include <boxpp/service/ApiKeyAuthorization.hpp>
+#include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/HttpRequest.hpp>
 #include <boxpp/service/HttpResponse.hpp>
 #include <boxpp/service/JwtAuthorization.hpp>
@@ -44,7 +45,7 @@ namespace boxpp
 //   log_400      — Bad Request (validation failures)        @ warn
 //   log_401      — Unauthorized (auth failures)             @ warn
 //   log_404      — Not Found (no matching route)            @ warn
-//   log_500      — Internal Server Error responses                         @ error
+//   log_500      — Internal Server Error responses (a handler that threw)  @ error
 // Bodies are previewed by boxpp::bodyPreview (LogPreview.hpp): text in any
 // language stays readable, control bytes and invalid UTF-8 are escaped as \xHH,
 // capped at 8 KB.
@@ -424,7 +425,16 @@ inline std::optional<std::vector<std::shared_ptr<Model>>> parseBodyItems(const b
                         boxpp::threadRequestUuid()  = req.requestUuid();                                                                                       \
                         boxpp::ScopedHandlerLog boxppHandlerLog_("http", std::string(boxpp::httpMethodName(route.method)) + " " + route.path);                 \
                         boxpp::logHttpRequest(boxpp::httpLogRequestEnabled(this), boxpp::httpMethodName(route.method), route.path, req);                       \
-                        route.handler(this, req, std::move(res));                                                                                              \
+                        boxpp::guardHandler(                                                                                                                   \
+                          "http",                                                                                                                              \
+                          req.path(),                                                                                                                          \
+                          [&]                                                                                                                                  \
+                          {                                                                                                                                    \
+                            route.handler(this, req, std::move(res));                                                                                          \
+                          },                                                                                                                                   \
+                          [](std::string) noexcept                                                                                                             \
+                          {                                                                                                                                    \
+                          }); /* a raw handler owns its response: none was sent */                                                                             \
                         return Pistache::Rest::Route::Result::Ok;                                                                                              \
                       });                                                                                                                                      \
     }                                                                                                                                                          \
@@ -447,14 +457,21 @@ inline std::optional<std::vector<std::shared_ptr<Model>>> parseBodyItems(const b
 #define BOXPP_PARAM_TYPE_pathParams(Model) std::shared_ptr<Model>
 
 // Helper macro: send the handler's response (its status, body and media type), debug_data added to a
-// JSON object body.
+// JSON object body; no response (the handler threw, see guardHandler) is a 500 Error.
 #define BOXPP_SEND_TYPED_RESPONSE(result, res, handlerFnMs)                                                                                                    \
+  if (!result)                                                                                                                                                 \
   {                                                                                                                                                            \
-    const auto boxppStatus_      = static_cast<std::int32_t>(result.code());                                                                                   \
-    const std::string boxppBody_ = result.mime() == "application/json" ? boxpp::injectDebugData(result.body(), handlerFnMs) : result.body();                   \
+    const std::string boxppErrBody_ = boxpp::makeErrorResponse("Internal server error", handlerFnMs);                                                          \
+    boxpp::logHttpResponse(boxpp::shouldLogResponse(self, 500), 500, boxppErrBody_);                                                                           \
+    boxpp::sendHttp(res, Pistache::Http::Code::Internal_Server_Error, boxppErrBody_, "application/json");                                                      \
+  }                                                                                                                                                            \
+  else                                                                                                                                                         \
+  {                                                                                                                                                            \
+    const auto boxppStatus_      = static_cast<std::int32_t>(result->code());                                                                                  \
+    const std::string boxppBody_ = result->mime() == "application/json" ? boxpp::injectDebugData(result->body(), handlerFnMs) : result->body();                \
     const bool boxppLog_         = boxppStatus_ < 300 ? boxpp::httpLog200Enabled(self) : boxpp::shouldLogResponse(self, boxppStatus_);                         \
     boxpp::logHttpResponse(boxppLog_, boxppStatus_, boxppBody_);                                                                                               \
-    boxpp::sendHttp(res, result.code(), boxppBody_, result.mime());                                                                                            \
+    boxpp::sendHttp(res, result->code(), boxppBody_, result->mime());                                                                                          \
   }
 
 // ---------------------------------------------------------------------------
@@ -505,7 +522,11 @@ inline std::optional<std::vector<std::shared_ptr<Model>>> parseBodyItems(const b
             BOXPP_ENDPOINT_AUTH_CHECK(BOXPP_CURRENT_ENDPOINT)(req, res, self);                                                      \
             VALIDATE                                                                                                                \
             const auto boxppT0_         = std::chrono::steady_clock::now();                                                        \
-            const auto result            = reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler ARGS; /* safe: the empty route helper, see service-runtime.md */ \
+            using BoxppResult_ = std::optional<BOXPP_CONCAT(RouteHelper_, __LINE__)::Result>; /* empty: the handler threw */                           \
+            const auto result = boxpp::guardHandler(                                                                                                   \
+              "http", req.path(),                                                                                                                      \
+              [&]() -> BoxppResult_ { return reinterpret_cast<BOXPP_CONCAT(RouteHelper_, __LINE__)*>(self)->handler ARGS; }, /* safe: the empty route helper, see service-runtime.md */ \
+              [](std::string) noexcept { return BoxppResult_(); });                                                                                    \
             const auto boxppHandlerMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxppT0_).count(); \
             BOXPP_SEND_TYPED_RESPONSE(result, res, boxppHandlerMs_)                                                               \
           } });                                                                                                                     \
@@ -523,11 +544,11 @@ inline std::optional<std::vector<std::shared_ptr<Model>>> parseBodyItems(const b
   struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                     \
   {                                                                                                                                 \
     using Result = BOXPP_HTTP_RESULT_;                                                                                              \
-    BOXPP_HTTP_RESULT_ handler() noexcept;                                                                                          \
+    BOXPP_HTTP_RESULT_ handler();                                                                                          \
   };                                                                                                                                \
   BOXPP_HTTP_REGISTER_(, ())                                                                                                        \
   }                                                                                                                                 \
-  BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler() noexcept
+  BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler()
 
 #define BOXPP_HTTP_1(ServiceType, m1, k1)                                                                                           \
   BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                 \
@@ -536,11 +557,11 @@ inline std::optional<std::vector<std::shared_ptr<Model>>> parseBodyItems(const b
   struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                     \
   {                                                                                                                                 \
     using Result = BOXPP_HTTP_RESULT_;                                                                                              \
-    BOXPP_HTTP_RESULT_ handler(BOXPP_HTTP_PARAM_(m1, k1)) noexcept;                                                                 \
+    BOXPP_HTTP_RESULT_ handler(BOXPP_HTTP_PARAM_(m1, k1));                                                                 \
   };                                                                                                                                \
   BOXPP_HTTP_REGISTER_(BOXPP_HTTP_VALIDATE_##k1(m1), (BOXPP_PASS_##k1))                                                             \
   }                                                                                                                                 \
-  BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(BOXPP_HTTP_PARAM_(m1, k1)) noexcept
+  BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(BOXPP_HTTP_PARAM_(m1, k1))
 
 #define BOXPP_HTTP_2(ServiceType, m1, k1, m2, k2)                                                                                   \
   BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                 \
@@ -549,11 +570,11 @@ inline std::optional<std::vector<std::shared_ptr<Model>>> parseBodyItems(const b
   struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                     \
   {                                                                                                                                 \
     using Result = BOXPP_HTTP_RESULT_;                                                                                              \
-    BOXPP_HTTP_RESULT_ handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2)) noexcept;                                      \
+    BOXPP_HTTP_RESULT_ handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2));                                      \
   };                                                                                                                                \
   BOXPP_HTTP_REGISTER_(BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2), (BOXPP_PASS_##k1, BOXPP_PASS_##k2))               \
   }                                                                                                                                 \
-  BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2)) noexcept
+  BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2))
 
 #define BOXPP_HTTP_3(ServiceType, m1, k1, m2, k2, m3, k3)                                                                           \
   BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                 \
@@ -562,13 +583,13 @@ inline std::optional<std::vector<std::shared_ptr<Model>>> parseBodyItems(const b
   struct BOXPP_CONCAT(RouteHelper_, __LINE__) : boxpp_route_ctx::CurrentService                                                     \
   {                                                                                                                                 \
     using Result = BOXPP_HTTP_RESULT_;                                                                                              \
-    BOXPP_HTTP_RESULT_ handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2), BOXPP_HTTP_PARAM_(m3, k3)) noexcept;           \
+    BOXPP_HTTP_RESULT_ handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2), BOXPP_HTTP_PARAM_(m3, k3));           \
   };                                                                                                                                \
   BOXPP_HTTP_REGISTER_(BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2) BOXPP_HTTP_VALIDATE_##k3(m3),                     \
                        (BOXPP_PASS_##k1, BOXPP_PASS_##k2, BOXPP_PASS_##k3))                                                         \
   }                                                                                                                                 \
   BOXPP_HTTP_RESULT_ BOXPP_CONCAT(RouteHelper_, __LINE__)::handler(BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2),            \
-                                                                   BOXPP_HTTP_PARAM_(m3, k3)) noexcept
+                                                                   BOXPP_HTTP_PARAM_(m3, k3))
 // clang-format on
 
 // BOXPP_HTTP(Service[, Model, kind]...) — up to three validated parameters.

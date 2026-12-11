@@ -44,6 +44,7 @@
 #include <vector>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/RouteCommon.hpp>
 #include <boxpp/service/WsResult.hpp>
 #include <boxpp/service/WsServer.hpp>
@@ -209,7 +210,7 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> wsParseBody
   struct BOXPP_CONCAT(WsRouteHelper_, __LINE__) : boxpp_ws_route_ctx::CurrentService                                                          \
   {                                                                                                                                            \
     boxpp::WsResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE))>                                   \
-      handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName) noexcept;                                                                    \
+      handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName);                                                                    \
   };                                                                                                                                           \
   struct BOXPP_CONCAT(WsRouteReg_, __LINE__)                                                                                                   \
   {                                                                                                                                            \
@@ -231,7 +232,14 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> wsParseBody
               return;                                                                                                                          \
             }                                                                                                                                  \
             const auto boxppWsT0_         = std::chrono::steady_clock::now();                                                                \
-            const auto result = reinterpret_cast<BOXPP_CONCAT(WsRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##paramName); /* safe: the empty route helper, see service-runtime.md */ \
+            const auto result = boxpp::guardHandler(                                                                                                   \
+              "ws", BOXPP_WS_CURRENT_LABEL,                                                                                                            \
+              [&] { return reinterpret_cast<BOXPP_CONCAT(WsRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##paramName); }, /* safe: the empty route helper, see service-runtime.md */ \
+              [](std::string) noexcept                                                                                                                 \
+              {                                                                                                                                        \
+                using Result = boxpp::WsResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE))>;                \
+                return Result::makeError("internal error", 500); /* the exception text is logged, never sent */                                        \
+              });                                                                                                                                      \
             const auto boxppWsHandlerMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxppWsT0_).count(); \
             BOXPP_SEND_WS_RESPONSE(result, self, hdl, message, boxppWsHandlerMs_);                                                         \
           },                                                                                                                                   \
@@ -242,7 +250,7 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> wsParseBody
   static BOXPP_CONCAT(WsRouteReg_, __LINE__) BOXPP_CONCAT(wsRouteRegInstance_, __LINE__);                                                     \
   }                                                                                                                                            \
   boxpp::WsResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE))>                                    \
-    BOXPP_CONCAT(WsRouteHelper_, __LINE__)::handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName) noexcept
+    BOXPP_CONCAT(WsRouteHelper_, __LINE__)::handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName)
 // clang-format on
 
 // BOXPP_WS(Service, ModelType, paramName) — the public macro.
