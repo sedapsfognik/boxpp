@@ -1,0 +1,7 @@
+name: TelegramUpdates
+type: object
+description: The answer to getUpdates; `result` when `ok`, `description` otherwise.
+properties:
+  ok: bool
+  result: optional<array<TelegramUpdate>>
+  description: optional<string>

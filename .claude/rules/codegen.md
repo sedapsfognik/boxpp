@@ -84,7 +84,8 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   `spec/service.py`.
 - `core/CMakeLists.txt` generates the test fixtures (`core/tests/spec/`) into
   `core/tests/generated/`. `service/CMakeLists.txt` generates the settings from
-  `service/settings/*.yaml`.
+  `service/settings/*.yaml` and the Telegram Bot API models from `service/telegram/*.yaml`
+  (`boxpp_service_telegram`).
 
 ## Rules
 

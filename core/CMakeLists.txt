@@ -333,6 +333,12 @@ if(BOXPP_BUILD_TESTS)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/postgres/.*_integration\\.cpp$")
     endif()
 
+    # The Telegram Bot API models are the service runtime's (service/telegram):
+    # their test is built with it.
+    if(NOT BOXPP_BUILD_SERVICE)
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/test_telegram_models\\.cpp$")
+    endif()
+
     # Exclude JSON adapter-specific tests based on configuration
     if(BOXPP_USE_RAPIDJSON_ADAPTER)
         # Using RapidJSON - exclude nlohmann adapter tests and nlohmann model tests
@@ -421,6 +427,9 @@ if(BOXPP_BUILD_TESTS)
         <nlohmann/json.hpp>
     )
 
+    if(BOXPP_BUILD_SERVICE)
+        target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_telegram)
+    endif()
     if(BOXPP_TESTS_MYSQL_INTEGRATION)
         target_link_libraries(boxpp_core_tests PRIVATE sqlpp11::sqlpp11 libmysqlclient::libmysqlclient)
     endif()

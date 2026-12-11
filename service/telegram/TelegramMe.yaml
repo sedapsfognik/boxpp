@@ -1,0 +1,7 @@
+name: TelegramMe
+type: object
+description: The answer to getMe; `result` (the bot) when `ok`, `description` otherwise.
+properties:
+  ok: bool
+  result: optional<TelegramUser>
+  description: optional<string>

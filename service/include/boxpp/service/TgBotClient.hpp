@@ -32,7 +32,7 @@ struct TgMessage
 /**
  * @brief Minimal Telegram Bot API client (long-polling via getUpdates).
  *
- * Uses libcurl + nlohmann_json (already project dependencies) — no extra
+ * Uses libcurl and the Bot API models of service/telegram (generated validators) — no extra
  * library is required. The poll loop runs on its own background thread, so
  * start() is non-blocking, mirroring WsServer / RmqClient.
  *

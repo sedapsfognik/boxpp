@@ -1,0 +1,8 @@
+name: TelegramAnswer
+type: object
+description: >
+  The answer to a call whose result the runtime doesn't read (sendMessage,
+  setMyCommands): whether it worked, and why not.
+properties:
+  ok: bool
+  description: optional<string>

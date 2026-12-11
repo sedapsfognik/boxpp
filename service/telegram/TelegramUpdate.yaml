@@ -1,0 +1,8 @@
+name: TelegramUpdate
+type: object
+description: >
+  One update of getUpdates (Bot API `Update`). Only a new message has `message`;
+  every update advances the offset.
+properties:
+  update_id: i64
+  message: optional<TelegramMessage>

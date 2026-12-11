@@ -136,6 +136,10 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
   `acquireConnection()` then blocks every other request. Let guards go out of scope.
 - `RmqClient`, `WsServer`, `TgBotClient` and `ChronScheduler` each run their own
   threads.
+- The Telegram client sends and reads the Bot API only as models
+  (`service/telegram/*.yaml`, `boxpp_service_telegram`), through their generated
+  validators: no hand-read JSON, no try/catch. A field boxpp needs is required; the
+  rest are `optional<…>`, so an answer Telegram is free to vary still validates.
 - Log through `spdlog::info/warn/error`: `Logger` registers as the default. No
   other logging framework, and no ad-hoc loggers.
 - **Never log secrets or full bodies.** Bodies in log lines go through

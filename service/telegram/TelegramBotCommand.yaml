@@ -1,0 +1,6 @@
+name: TelegramBotCommand
+type: object
+description: One entry of a bot's menu (Bot API `BotCommand`).
+properties:
+  command: string
+  description: string
