@@ -582,7 +582,8 @@ inline void boxpp_log_handler_exception(const Service* self, const Pistache::Res
   };                                                                                                                                \
   static BOXPP_CONCAT(RouteReg_, __LINE__) BOXPP_CONCAT(routeRegInstance_, __LINE__);
 
-#define BOXPP_HTTP_PARAM_(model, kind) BOXPP_PARAM_TYPE_##kind(model) BOXPP_PASS_##kind
+// [[maybe_unused]]: a handler may validate a parameter it doesn't read (headers that only must be there).
+#define BOXPP_HTTP_PARAM_(model, kind) [[maybe_unused]] BOXPP_PARAM_TYPE_##kind(model) BOXPP_PASS_##kind
 
 #define BOXPP_HTTP_0(ServiceType)                                                                                                   \
   BOXPP_ROUTES_CONTEXT(ServiceType)                                                                                                 \
