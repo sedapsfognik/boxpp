@@ -15,7 +15,7 @@ namespace boxpp
 class JsonFieldValidator : public FieldValidatorBase
 {
 public:
-  explicit JsonFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false);
+  explicit JsonFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false) noexcept;
 
   // Validate from a reader (used during createFromReader path)
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept;

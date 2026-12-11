@@ -9,16 +9,16 @@
 namespace boxpp
 {
 
-RmqClient::RmqClient(RmqSettings::CPtr settings) : settings_(std::move(settings)), eventBase_(nullptr), connected_(false), running_(false)
+RmqClient::RmqClient(RmqSettings::CPtr settings) noexcept : settings_(std::move(settings)), eventBase_(nullptr), connected_(false), running_(false)
 {
 }
 
-RmqClient::~RmqClient()
+RmqClient::~RmqClient() noexcept
 {
   disconnect();
 }
 
-bool RmqClient::connect()
+bool RmqClient::connect() noexcept
 {
   const std::lock_guard<std::mutex> lock(mutex_);
 
@@ -28,7 +28,7 @@ bool RmqClient::connect()
     return true;
   }
 
-  try
+  try // nothrow: AMQP-CPP
   {
     // Create event base for libevent
     eventBase_ = event_base_new();
@@ -83,7 +83,7 @@ bool RmqClient::connect()
   }
 }
 
-void RmqClient::disconnect()
+void RmqClient::disconnect() noexcept
 {
   // Stop and join the loop before taking the lock: a consumer still running
   // on the loop thread may call into the client.
@@ -96,7 +96,7 @@ void RmqClient::disconnect()
     return;
   }
 
-  try
+  try // nothrow: AMQP-CPP
   {
     if (channel_)
     {
@@ -127,12 +127,12 @@ void RmqClient::disconnect()
   }
 }
 
-bool RmqClient::isConnected() const
+bool RmqClient::isConnected() const noexcept
 {
   return connected_;
 }
 
-bool RmqClient::declareExchange(const std::string& name, const std::string& type, const bool durable, const bool autoDelete)
+bool RmqClient::declareExchange(const std::string& name, const std::string& type, const bool durable, const bool autoDelete) noexcept
 {
   if (!connected_ || !channel_)
   {
@@ -140,7 +140,7 @@ bool RmqClient::declareExchange(const std::string& name, const std::string& type
     return false;
   }
 
-  try
+  try // nothrow: AMQP-CPP
   {
     // Convert string type to ExchangeType enum
     const AMQP::ExchangeType exchangeType = type == "direct" ? AMQP::direct : type == "topic" ? AMQP::topic : type == "headers" ? AMQP::headers : AMQP::fanout;
@@ -169,7 +169,7 @@ bool RmqClient::declareExchange(const std::string& name, const std::string& type
   }
 }
 
-std::string RmqClient::declareQueue(const std::string& name, const bool durable, const bool exclusive, const bool autoDelete)
+std::string RmqClient::declareQueue(const std::string& name, const bool durable, const bool exclusive, const bool autoDelete) noexcept
 {
   if (!connected_ || !channel_)
   {
@@ -177,7 +177,7 @@ std::string RmqClient::declareQueue(const std::string& name, const bool durable,
     return "";
   }
 
-  try
+  try // nothrow: AMQP-CPP
   {
     // AMQP-CPP takes its flags as an int
     const std::int32_t flags = (durable ? AMQP::durable : 0) | (exclusive ? AMQP::exclusive : 0) | (autoDelete ? AMQP::autodelete : 0);
@@ -205,7 +205,7 @@ std::string RmqClient::declareQueue(const std::string& name, const bool durable,
   }
 }
 
-bool RmqClient::bindQueue(const std::string& queue, const std::string& exchange, const std::string& routingKey)
+bool RmqClient::bindQueue(const std::string& queue, const std::string& exchange, const std::string& routingKey) noexcept
 {
   if (!connected_ || !channel_)
   {
@@ -213,7 +213,7 @@ bool RmqClient::bindQueue(const std::string& queue, const std::string& exchange,
     return false;
   }
 
-  try
+  try // nothrow: AMQP-CPP
   {
     channel_->bindQueue(exchange, queue, routingKey)
       .onSuccess(
@@ -236,7 +236,7 @@ bool RmqClient::bindQueue(const std::string& queue, const std::string& exchange,
   }
 }
 
-bool RmqClient::publish(const std::string& exchange, const std::string& routingKey, const std::string& message, const bool persistent)
+bool RmqClient::publish(const std::string& exchange, const std::string& routingKey, const std::string& message, const bool persistent) noexcept
 {
   if (!connected_ || !channel_)
   {
@@ -244,7 +244,7 @@ bool RmqClient::publish(const std::string& exchange, const std::string& routingK
     return false;
   }
 
-  try
+  try // nothrow: AMQP-CPP
   {
     AMQP::Envelope env(message.data(), message.size());
 
@@ -265,7 +265,7 @@ bool RmqClient::publish(const std::string& exchange, const std::string& routingK
   }
 }
 
-std::string RmqClient::consume(const std::string& queue, const MessageCallback onMessage, const ErrorCallback onError, const bool autoAck)
+std::string RmqClient::consume(const std::string& queue, const MessageCallback onMessage, const ErrorCallback onError, const bool autoAck) noexcept
 {
   if (!connected_ || !channel_)
   {
@@ -273,7 +273,7 @@ std::string RmqClient::consume(const std::string& queue, const MessageCallback o
     return "";
   }
 
-  try
+  try // nothrow: AMQP-CPP
   {
     const std::int32_t flags = autoAck ? AMQP::noack : 0;
 
@@ -316,7 +316,7 @@ std::string RmqClient::consume(const std::string& queue, const MessageCallback o
   }
 }
 
-bool RmqClient::cancelConsume(const std::string& consumerTag)
+bool RmqClient::cancelConsume(const std::string& consumerTag) noexcept
 {
   if (!connected_ || !channel_)
   {
@@ -324,7 +324,7 @@ bool RmqClient::cancelConsume(const std::string& consumerTag)
     return false;
   }
 
-  try
+  try // nothrow: AMQP-CPP
   {
     channel_->cancel(consumerTag)
       .onSuccess(
@@ -347,7 +347,7 @@ bool RmqClient::cancelConsume(const std::string& consumerTag)
   }
 }
 
-bool RmqClient::ack(const uint64_t deliveryTag, const bool multiple)
+bool RmqClient::ack(const uint64_t deliveryTag, const bool multiple) noexcept
 {
   if (!connected_ || !channel_)
   {
@@ -355,7 +355,7 @@ bool RmqClient::ack(const uint64_t deliveryTag, const bool multiple)
     return false;
   }
 
-  try
+  try // nothrow: AMQP-CPP
   {
     const std::int32_t flags = multiple ? AMQP::multiple : 0;
     channel_->ack(deliveryTag, flags);
@@ -368,7 +368,7 @@ bool RmqClient::ack(const uint64_t deliveryTag, const bool multiple)
   }
 }
 
-bool RmqClient::nack(const uint64_t deliveryTag, const bool requeue)
+bool RmqClient::nack(const uint64_t deliveryTag, const bool requeue) noexcept
 {
   if (!connected_ || !channel_)
   {
@@ -376,7 +376,7 @@ bool RmqClient::nack(const uint64_t deliveryTag, const bool requeue)
     return false;
   }
 
-  try
+  try // nothrow: AMQP-CPP
   {
     const std::int32_t flags = requeue ? AMQP::requeue : 0;
     channel_->reject(deliveryTag, flags);
@@ -389,7 +389,7 @@ bool RmqClient::nack(const uint64_t deliveryTag, const bool requeue)
   }
 }
 
-bool RmqClient::start()
+bool RmqClient::start() noexcept
 {
   if (!connected_ || !eventBase_)
   {
@@ -409,7 +409,7 @@ bool RmqClient::start()
   return true;
 }
 
-void RmqClient::stop()
+void RmqClient::stop() noexcept
 {
   if (!loopThread_.joinable())
   {
@@ -423,12 +423,12 @@ void RmqClient::stop()
   loopThread_.join();
 }
 
-bool RmqClient::isRunning() const
+bool RmqClient::isRunning() const noexcept
 {
   return running_;
 }
 
-void RmqClient::eventLoop()
+void RmqClient::eventLoop() noexcept
 {
   spdlog::info("[rmq] '{}' event loop started", settings_->name());
   while (running_)

@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Checks boxpp's no-throw and no-crash policies (.claude/rules/cpp-code.md, "No throw" and "No crash").
+
+    tools/boxpp-nothrow              check the repository's hand-written C++
+    tools/boxpp-nothrow <path>...    check these files or folders (generated code included)
+
+Exit status 1 lists every violation as `file:line: rule`. Comments and string literals are
+ignored, except two markers: `// nothrow: <library>` on a library boundary's `try`, and
+`// safe: <why>` on a line whose no-crash rule doesn't apply (a library whose only API is
+`operator[]`, a checked cast at a C boundary). A marker is reviewed like code.
+"""
+
+import os
+import re
+import sys
+from pathlib import Path
+from typing import Iterable, List, Tuple
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# The hand-written C++ the policy covers. Tests are included: they may not throw either.
+DEFAULT_DIRS = ("core", "service", "examples")
+SKIPPED_PARTS = {"generated", "build", "third_party", ".git", "node_modules"}
+SUFFIXES = {".cpp", ".hpp", ".h", ".cc"}
+
+BOUNDARY = re.compile(r"\btry\b\s*//\s*nothrow:\s*\S")
+SAFE_MARK = re.compile(r"(?://|/\*)\s*safe:\s*\S")  # `/* safe: … */` inside a macro
+
+# No crash: nothing undefined, nothing unchecked (pattern, what to use instead). A line with
+# `// safe: <why>` is exempt.
+CRASH_RULES: List[Tuple[re.Pattern, str]] = [
+    (re.compile(r"(?:\w|\)|\])\[(?!\[)"), "subscript: .at(), boxpp::elementAt / charAt (<boxpp/safe.hpp>), find(), or a range-for"),
+    (re.compile(r"\.(?:front|back)\s*\(\s*\)"), "front()/back(): boxpp::firstOf / lastOf, checked"),
+    (re.compile(r"\.substr\s*\("), "substr: boxpp::slice (clamped; substr throws past the end)"),
+    (re.compile(r"\b(?:reinterpret_cast|const_cast)\b"), "reinterpret_cast/const_cast: undefined behaviour unless proven otherwise"),
+    (re.compile(r"(?<![\w:])(?:std::)?(?:abort|exit|quick_exit|_Exit|assert)\s*\("), "abort/exit/assert: boxpp::fatal for a programming error, else an error value"),
+    (re.compile(r"(?<![\w:.])(?:std::)?(?:atoi|atol|atoll|atof|strtol|strtoll|strtoul|strtoull|strtod|strcpy|strncpy|strcat|strncat|sprintf|vsprintf|gets|scanf|sscanf|memcpy|memmove|memset|strlen|strcmp)\s*\("),
+     "C string/memory function: std::from_chars, std::string, std::copy, std::string_view"),
+    (re.compile(r"(?<!operator )\bnew\s+[\w:(]|(?<!operator )\bdelete\s+(?:\[\s*\]\s*)?[\w(*]"), "new/delete: std::make_unique / std::make_shared"),
+]
+
+# (pattern on code with comments and strings blanked, what to use instead)
+RULES: List[Tuple[re.Pattern, str]] = [
+    (re.compile(r"\bthrow\b"), "throw: return an error value (boxpp::fatal for a programming error)"),
+    (re.compile(r"\bstd::sto(?:i|l|ll|ul|ull|f|d|ld)\s*\("), "std::sto*: use std::from_chars"),
+    (re.compile(r"\bstd::get\s*<\s*[A-Za-z_]"), "std::get<Type>: use std::get_if"),
+    (re.compile(r"\bstd::any_cast\b"), "std::any_cast: hold the type, or use the pointer form"),
+    (re.compile(r"\bstd::regex\b"), "std::regex: use Boost.Regex (and catch it at the boundary)"),
+    (re.compile(r"\bboost::lexical_cast\b"), "boost::lexical_cast: use std::from_chars / std::to_chars"),
+    (re.compile(r"\bguardHandler\b"), "guardHandler: handlers are noexcept, nothing to guard"),
+    (re.compile(r"\bstd::rethrow_exception\b|\bstd::throw_with_nested\b"), "rethrow: never rethrow"),
+]
+
+
+def blank_comments_and_strings(text: str) -> str:
+    """The text with comments and string/char literals replaced by spaces, newlines kept."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if c == "/" and nxt == "/":
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        elif c == "/" and nxt == "*":
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("".join(ch if ch == "\n" else " " for ch in text[i:j]))
+            i = j
+        elif c == "R" and nxt == '"':
+            m = re.match(r'R"([^(\s]*)\(', text[i:])
+            if not m:
+                out.append(c)
+                i += 1
+                continue
+            end = ")" + m.group(1) + '"'
+            j = text.find(end, i + m.end())
+            j = n if j < 0 else j + len(end)
+            out.append("".join(ch if ch == "\n" else " " for ch in text[i:j]))
+            i = j
+        elif c in "\"'":
+            # A digit separator (1'000) is not a literal.
+            if c == "'" and i > 0 and text[i - 1].isalnum():
+                out.append(c)
+                i += 1
+                continue
+            j = i + 1
+            while j < n and text[j] != c and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            j = min(j + 1, n)
+            out.append(" " * (j - i))
+            i = j
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def check_text(path: str, text: str) -> List[str]:
+    problems = []
+    raw_lines = text.split("\n")
+    code_lines = blank_comments_and_strings(text).split("\n")
+    for number, (raw, code) in enumerate(zip(raw_lines, code_lines), start=1):
+        if re.search(r"\btry\b", code) and not BOUNDARY.search(raw):
+            problems.append(f"{path}:{number}: try without `// nothrow: <library>`: catch only at a library boundary")
+        for pattern, message in RULES:
+            if pattern.search(code):
+                problems.append(f"{path}:{number}: {message}")
+        if not SAFE_MARK.search(raw):
+            for pattern, message in CRASH_RULES:
+                if pattern.search(code):
+                    problems.append(f"{path}:{number}: {message}")
+    return problems
+
+
+def cpp_files(paths: Iterable[Path], skip_generated: bool) -> Iterable[Path]:
+    for base in paths:
+        if base.is_file():
+            yield base
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = sorted(d for d in dirnames if not (d in SKIPPED_PARTS and (skip_generated or d != "generated")) and not d.startswith("build"))
+            for name in sorted(filenames):
+                p = Path(dirpath) / name
+                if p.suffix in SUFFIXES and not name.endswith((".pb.h", ".pb.cc")):
+                    yield p
+
+
+def check_paths(paths: Iterable[Path], skip_generated: bool = True) -> List[str]:
+    problems = []
+    for f in cpp_files(paths, skip_generated):
+        try:
+            text = f.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            text = f.read_text(encoding="latin-1")
+        shown = os.path.relpath(f, ROOT) if str(f).startswith(str(ROOT)) else str(f)
+        problems += check_text(shown, text)
+    return problems
+
+
+def main(argv: List[str]) -> int:
+    if argv:
+        problems = check_paths([Path(a) for a in argv], skip_generated=False)
+    else:
+        problems = check_paths([ROOT / d for d in DEFAULT_DIRS])
+    for p in problems:
+        print(p)
+    if problems:
+        print(f"boxpp-nothrow: {len(problems)} violation(s); see .claude/rules/cpp-code.md, \"No throw\" and \"No crash\"", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

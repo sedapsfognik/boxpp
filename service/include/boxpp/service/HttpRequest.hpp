@@ -30,34 +30,34 @@ public:
   HttpRequest(const HttpRequest&)            = delete;
   HttpRequest& operator=(const HttpRequest&) = delete;
 
-  Pistache::Http::Method method() const;
+  Pistache::Http::Method method() const noexcept;
 
   /// The method's name, for logs ("GET", "POST", …).
-  const char* methodName() const;
+  const char* methodName() const noexcept;
 
   /// The path, as Pistache received it.
-  const std::string& path() const;
+  const std::string& path() const noexcept;
 
   /// The query string, without the '?'.
-  const std::string& queryString() const;
+  const std::string& queryString() const noexcept;
 
   /// The body, as Pistache received it.
-  const std::string& body() const;
+  const std::string& body() const noexcept;
 
   /// The headers by lower-cased name (header names are case-insensitive).
-  const std::map<std::string, std::string>& headers() const;
+  const std::map<std::string, std::string>& headers() const noexcept;
 
   /// One header's value; `lowerCaseName` as headers() keys it.
-  std::optional<std::string_view> header(std::string_view lowerCaseName) const;
+  std::optional<std::string_view> header(std::string_view lowerCaseName) const noexcept;
 
   /// X-Request-Id, or a new UUID v4 when the request has none.
-  const std::string& requestUuid() const;
+  const std::string& requestUuid() const noexcept;
 
   /// The first address of X-Forwarded-For, or the peer's.
-  const std::string& clientIp() const;
+  const std::string& clientIp() const noexcept;
 
   /// The body's `key=value&…` fields.
-  const std::map<std::string, std::string>& formData() const;
+  const std::map<std::string, std::string>& formData() const noexcept;
 
 private:
   const Pistache::Rest::Request& request_;

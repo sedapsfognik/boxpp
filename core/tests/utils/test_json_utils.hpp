@@ -107,6 +107,8 @@ inline JsonDocument createJsonObject()
 
 #elif defined(BOXPP_USE_NLOHMANNJSON_ADAPTER)
 
+#include "utils/nlohmann_access.hpp"
+
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
 #include <nlohmann/json.hpp>
@@ -118,46 +120,47 @@ using JsonDocument = nlohmann::json;
 using JsonReader   = NlohmannJsonReader;
 using JsonWriter   = NlohmannJsonWriter;
 
-// Helper to create a nlohmann::json document from a JSON string
+// Helper to create a nlohmann::json document from a JSON string (a discarded value when it
+// isn't JSON)
 inline JsonDocument parseJson(const char* jsonStr)
 {
-  return nlohmann::json::parse(jsonStr);
+  return nlohmann::json::parse(jsonStr, nullptr, false);
 }
 
 // Helper to set a string field
 inline void setJsonField(JsonDocument& doc, const char* key, const char* value)
 {
-  doc[key] = value;
+  setMember(doc, key, value);
 }
 
 // Helper to set an int field
 inline void setJsonField(JsonDocument& doc, const char* key, std::int32_t value)
 {
-  doc[key] = value;
+  setMember(doc, key, value);
 }
 
 // Helper to set a int64 field
 inline void setJsonField(JsonDocument& doc, const char* key, std::int64_t value)
 {
-  doc[key] = value;
+  setMember(doc, key, value);
 }
 
 // Helper to set a double field
 inline void setJsonField(JsonDocument& doc, const char* key, double value)
 {
-  doc[key] = value;
+  setMember(doc, key, value);
 }
 
 // Helper to set a bool field
 inline void setJsonField(JsonDocument& doc, const char* key, bool value)
 {
-  doc[key] = value;
+  setMember(doc, key, value);
 }
 
 // Helper to set a null field
 inline void setJsonFieldNull(JsonDocument& doc, const char* key)
 {
-  doc[key] = nullptr;
+  setMember(doc, key, nullptr);
 }
 
 // Helper to create an empty JSON object

@@ -11,21 +11,21 @@ namespace boxpp
 // Static member definition
 ServiceLifecycle* ServiceLifecycle::instance_ = nullptr;
 
-ServiceLifecycle::ServiceLifecycle(const std::string& crashDumpsFolder) : crashDumpsFolder_(crashDumpsFolder)
+ServiceLifecycle::ServiceLifecycle(const std::string& crashDumpsFolder) noexcept : crashDumpsFolder_(crashDumpsFolder)
 {
 }
 
-ServiceLifecycle::~ServiceLifecycle()
+ServiceLifecycle::~ServiceLifecycle() noexcept
 {
   cleanup();
 }
 
-void ServiceLifecycle::setShutdownCallback(ShutdownCallback callback)
+void ServiceLifecycle::setShutdownCallback(ShutdownCallback callback) noexcept
 {
   shutdownCallback_ = std::move(callback);
 }
 
-bool ServiceLifecycle::initialize()
+bool ServiceLifecycle::initialize() noexcept
 {
   // Initialize crash handler
   if (!CrashHandler::initialize(crashDumpsFolder_))
@@ -46,7 +46,7 @@ bool ServiceLifecycle::initialize()
   return true;
 }
 
-void ServiceLifecycle::cleanup()
+void ServiceLifecycle::cleanup() noexcept
 {
   if (crashHandlerInitialized_)
   {
@@ -55,12 +55,12 @@ void ServiceLifecycle::cleanup()
   }
 }
 
-bool ServiceLifecycle::isShutdownRequested() const
+bool ServiceLifecycle::isShutdownRequested() const noexcept
 {
   return shutdownRequested_.load();
 }
 
-void ServiceLifecycle::requestShutdown()
+void ServiceLifecycle::requestShutdown() noexcept
 {
   shutdownRequested_.store(true);
   if (shutdownCallback_)
@@ -69,12 +69,12 @@ void ServiceLifecycle::requestShutdown()
   }
 }
 
-ServiceLifecycle* ServiceLifecycle::getInstance()
+ServiceLifecycle* ServiceLifecycle::getInstance() noexcept
 {
   return instance_;
 }
 
-void ServiceLifecycle::installSignalHandlers()
+void ServiceLifecycle::installSignalHandlers() noexcept
 {
   // Set this as the active instance for signal handler
   instance_ = this;
@@ -85,7 +85,7 @@ void ServiceLifecycle::installSignalHandlers()
   std::signal(SIGQUIT, &ServiceLifecycle::signalHandler);
 }
 
-void ServiceLifecycle::signalHandler(int signum)
+void ServiceLifecycle::signalHandler(int signum) noexcept
 {
   const char* const signame = [signum]() -> const char*
   {

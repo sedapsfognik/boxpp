@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const DepositChargedBack& body)
+Receipt post(const DepositChargedBack& body) noexcept
 {
   const ledger::templates::deposit::ChargebackArgs chargeback{
     .player          = body.player().value(),

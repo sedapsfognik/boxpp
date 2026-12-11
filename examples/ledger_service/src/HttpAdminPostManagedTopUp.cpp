@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const ManagedToppedUp& body)
+Receipt post(const ManagedToppedUp& body) noexcept
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::managed::toppedUp(ledger_service::meta(ledger_api::UpdateBalanceReason::ManagedPlayerTopUp),

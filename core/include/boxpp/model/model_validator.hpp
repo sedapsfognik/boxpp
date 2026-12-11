@@ -29,14 +29,9 @@ struct CreateResult
   }
 };
 
-/// "No <what> registered for MIME type: <mime>". Built with append, not `"…" + std::string(…)`:
-/// GCC 13 reports a false -Warray-bounds on that operator+ once it is inlined at -O2.
-inline std::string noCodecRegistered(std::string_view what, std::string_view mimeType)
-{
-  std::string message = "No ";
-  message.append(what).append(" registered for MIME type: ").append(mimeType);
-  return message;
-}
+/// "No <what> registered for MIME type: <mime>". Defined out of line (model_validator.cpp): GCC 13
+/// reports a false -Warray-bounds on the string it builds once that is inlined into a validator.
+std::string noCodecRegistered(std::string_view what, std::string_view mimeType) noexcept;
 
 /// Result of a write() operation.
 /// - error: validation or write error message
@@ -100,7 +95,7 @@ public:
    * @return A pair containing either the valid model pointer or an error
    * message
    */
-  virtual CreateResult create(IDataReader& reader) = 0;
+  virtual CreateResult create(IDataReader& reader) noexcept = 0;
 
   /**
    * @brief Create a model instance from raw data using a MIME type.
@@ -116,7 +111,7 @@ public:
    * message
    */
   template<typename T>
-  CreateResult create(std::string_view mimeType, const T& data)
+  CreateResult create(std::string_view mimeType, const T& data) noexcept
   {
     const auto reader = DataReaderFactory::createReader(mimeType, data);
     if (!reader)

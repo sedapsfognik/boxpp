@@ -19,7 +19,7 @@ namespace
 {
 
 template<typename SettingsT>
-std::vector<std::string> configuredNames(const std::optional<std::vector<SettingsT>>& entries)
+std::vector<std::string> configuredNames(const std::optional<std::vector<SettingsT>>& entries) noexcept
 {
   std::vector<std::string> names;
   if (entries)
@@ -36,7 +36,7 @@ std::vector<std::string> configuredNames(const std::optional<std::vector<Setting
 // Settings object (aliasing constructor): no copies, and it lives as long as
 // the service does.
 template<typename SettingsT, typename Registry>
-void addEntries(Registry& registry, const Settings::CPtr& owner, const std::optional<std::vector<SettingsT>>& entries)
+void addEntries(Registry& registry, const Settings::CPtr& owner, const std::optional<std::vector<SettingsT>>& entries) noexcept
 {
   if (entries)
   {
@@ -51,7 +51,7 @@ void addEntries(Registry& registry, const Settings::CPtr& owner, const std::opti
 
 // Every resource stops its own threads when destroyed, also when start()
 // failed half-way and stop() never ran.
-BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared)
+BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared) noexcept
   : settings_(std::move(settings))
   , declared_(std::move(declared))
   , logger_(settings_->base()->logs_folder(), settings_->base()->service_name())
@@ -69,7 +69,7 @@ BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared)
 
 BaseService::~BaseService() = default;
 
-bool BaseService::collectResources()
+bool BaseService::collectResources() noexcept
 {
   std::vector<std::string> errors;
   const auto check = [&errors](const std::string& kind, const std::vector<std::string>& declared, const std::vector<std::string>& configured)
@@ -106,7 +106,7 @@ bool BaseService::collectResources()
   return true;
 }
 
-void BaseService::logSettings() const
+void BaseService::logSettings() const noexcept
 {
   const auto base = settings_->base();
   spdlog::info("Settings loaded successfully:");
@@ -156,7 +156,7 @@ void BaseService::logSettings() const
   }
 }
 
-bool BaseService::start()
+bool BaseService::start() noexcept
 {
   // Logger is already initialised in the constructor.
   // Initialise lifecycle (crash handler, signals). A shutdown signal sets a
@@ -283,8 +283,12 @@ bool BaseService::start()
     setupHttpRoutes();
     for (auto& e : http_)
     {
-      e.resource->init(Pistache::Address(Pistache::Ipv4::any(), Pistache::Port(e.settings->service_port())), e.settings->threads_count());
-      e.resource->start();
+      if (!e.resource->init(Pistache::Address(Pistache::Ipv4::any(), Pistache::Port(e.settings->service_port())), e.settings->threads_count()) ||
+          !e.resource->start())
+      {
+        spdlog::error("[http] '{}' could not serve on port {}", e.name, e.settings->service_port());
+        return false;
+      }
       spdlog::info("[http] '{}' listening on port {}", e.name, e.settings->service_port());
     }
   }
@@ -313,7 +317,7 @@ bool BaseService::start()
   return true;
 }
 
-void BaseService::stop()
+void BaseService::stop() noexcept
 {
   if (shutdownCalled_)
   {
@@ -390,12 +394,12 @@ void BaseService::stop()
   spdlog::info("Service '{}' stopped", serviceName_);
 }
 
-bool BaseService::isShutdownRequested() const
+bool BaseService::isShutdownRequested() const noexcept
 {
   return lifecycle_.isShutdownRequested();
 }
 
-const std::string& BaseService::getServiceName() const
+const std::string& BaseService::getServiceName() const noexcept
 {
   return serviceName_;
 }

@@ -30,6 +30,8 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/adapters/detail/number_text.hpp>
+#include <boxpp/safe.hpp>
 #include <gtest/gtest.h>
 #include <sqlpp11/sqlpp11.h>
 
@@ -39,7 +41,7 @@
   {                                                                                                                                                            \
     struct _alias_t                                                                                                                                            \
     {                                                                                                                                                          \
-      static constexpr const char _literal[] = sqlName;                                                                                                        \
+      static constexpr const char _literal[] = sqlName; /* safe: sqlpp11's alias shape is a char array */                                                      \
       using _name_t                          = sqlpp::make_char_sequence<sizeof(_literal), _literal>;                                                          \
       template<typename T>                                                                                                                                     \
       struct _member_t                                                                                                                                         \
@@ -64,7 +66,7 @@
   {                                                                                                                                                            \
     struct _alias_t                                                                                                                                            \
     {                                                                                                                                                          \
-      static constexpr const char _literal[] = "boxpp_it_items";                                                                                               \
+      static constexpr const char _literal[] = "boxpp_it_items"; /* safe: sqlpp11's alias shape is a char array */                                             \
       using _name_t                          = sqlpp::make_char_sequence<sizeof(_literal), _literal>;                                                          \
       template<typename T>                                                                                                                                     \
       struct _member_t                                                                                                                                         \
@@ -90,6 +92,12 @@ inline std::string env(const char* name, const char* fallback = "")
 {
   const char* v = std::getenv(name);
   return v ? std::string(v) : std::string(fallback);
+}
+
+/// Environment variable `name` (or `fallback`) as a port number, or nullopt when it isn't one.
+inline std::optional<std::uint16_t> port(const char* name, const char* fallback)
+{
+  return boxpp::detail::numberFromText<std::uint16_t>(env(name, fallback));
 }
 
 } // namespace sqlpp_it
@@ -149,14 +157,15 @@ protected:
   {
     const Items t{};
     auto rows = conn()(sqlpp::select(sqlpp::all_of(t)).from(t).where(t.id == static_cast<uint64_t>(id)));
-    if (rows.empty())
+    // A sqlpp11 result is a single-pass range: the first row, if there is one.
+    for (const auto& row : rows)
     {
-      return nullptr;
+      RowReader reader(row);
+      const auto [item, err] = SqlItemValidator::create(reader);
+      EXPECT_FALSE(err.has_value()) << err.value_or("");
+      return item;
     }
-    RowReader reader(rows.front());
-    const auto [item, err] = SqlItemValidator::create(reader);
-    EXPECT_FALSE(err.has_value()) << err.value_or("");
-    return item;
+    return nullptr;
   }
 
   /// SELECTs every row (by id) and reads the result set through ResultReader.
@@ -263,15 +272,19 @@ TYPED_TEST_P(SqlppIntegrationTest, ResultReaderReadsAllRows)
   const auto list = this->readAll();
   ASSERT_NE(list, nullptr);
   ASSERT_EQ(list->items().size(), 2u);
-  EXPECT_EQ(static_cast<int64_t>(list->items()[0].id()), *a);
-  EXPECT_EQ(list->items()[0].title(), "a");
-  EXPECT_TRUE(list->items()[0].active());
-  EXPECT_FALSE(list->items()[0].notes().has_value());
-  EXPECT_EQ(static_cast<int64_t>(list->items()[1].id()), *b);
-  EXPECT_EQ(list->items()[1].title(), "b");
-  EXPECT_EQ(list->items()[1].quantity(), 2);
-  EXPECT_FALSE(list->items()[1].active());
-  EXPECT_EQ(list->items()[1].notes().value_or(""), "bee");
+  const auto* const first  = boxpp::elementAt(list->items(), 0);
+  const auto* const second = boxpp::elementAt(list->items(), 1);
+  ASSERT_NE(first, nullptr);
+  ASSERT_NE(second, nullptr);
+  EXPECT_EQ(static_cast<int64_t>(first->id()), *a);
+  EXPECT_EQ(first->title(), "a");
+  EXPECT_TRUE(first->active());
+  EXPECT_FALSE(first->notes().has_value());
+  EXPECT_EQ(static_cast<int64_t>(second->id()), *b);
+  EXPECT_EQ(second->title(), "b");
+  EXPECT_EQ(second->quantity(), 2);
+  EXPECT_FALSE(second->active());
+  EXPECT_EQ(second->notes().value_or(""), "bee");
 }
 
 TYPED_TEST_P(SqlppIntegrationTest, EmptyResultReadsAsEmptyList)

@@ -6,6 +6,7 @@
 #include "models/DogValidator.hpp"
 #include "models/PetValidator.hpp"
 #include "models/PuppyValidator.hpp"
+#include "utils/nlohmann_access.hpp"
 
 #include <chrono>
 #include <string>
@@ -80,8 +81,8 @@ TEST(DerivedModelsTest, DogEnforcesWhatItNarrows)
                         Case{"legs", 5},                    // Dog: maximum 4
                         Case{"id", 0}})                     // UserId: minimum 1
   {
-    auto j                = dogJson();
-    j[c.field]            = c.value;
+    auto j = dogJson();
+    boxpp::test::setMember(j, c.field, c.value);
     const auto [dog, err] = fromJson<DogValidator>(j);
     EXPECT_FALSE(dog) << c.field << " = " << c.value.dump() << " was accepted by Dog";
     ASSERT_TRUE(err.has_value());
@@ -118,10 +119,12 @@ TEST(DerivedModelsTest, ToAnimalIsTheExplicitUpcast)
 
 TEST(DerivedModelsTest, ToAnimalCarriesANestedModel)
 {
-  auto withHome    = dogJson();
-  withHome["home"] = nlohmann::json{
-    {"city", "Springfield"},
-  };
+  auto withHome = dogJson();
+  boxpp::test::setMember(withHome,
+                         "home",
+                         nlohmann::json{
+                           {"city", "Springfield"},
+                         });
   const auto [dog, err] = fromJson<DogValidator>(withHome);
   ASSERT_TRUE(dog) << err.value_or("");
   const auto animal = DogValidator::toAnimal(*dog);
@@ -137,8 +140,8 @@ TEST(DerivedModelsTest, ToAnimalCarriesANestedModel)
 
 TEST(DerivedModelsTest, PuppyIsTwoLevelsDeep)
 {
-  auto j                  = dogJson();
-  j["age_weeks"]          = 10;
+  auto j = dogJson();
+  boxpp::test::setMember(j, "age_weeks", 10);
   const auto [puppy, err] = fromJson<PuppyValidator>(j);
   ASSERT_TRUE(puppy) << err.value_or("");
   EXPECT_EQ(puppy->age_weeks(), 10);
@@ -151,7 +154,7 @@ TEST(DerivedModelsTest, PuppyIsTwoLevelsDeep)
   EXPECT_EQ(animal->id(), 7u);
 
   // Puppy narrows name again: at least 2 characters
-  j["name"] = "R";
+  boxpp::test::setMember(j, "name", "R");
   EXPECT_FALSE(fromJson<PuppyValidator>(j).model);
   EXPECT_TRUE(fromJson<DogValidator>(j).model);
 }
@@ -162,9 +165,10 @@ TEST(DerivedModelsTest, WritesInheritedAndOwnFields)
   ASSERT_TRUE(dog) << err.value_or("");
   const auto written = DogValidator::write<nlohmann::json>(*dog, "application/json");
   ASSERT_FALSE(written.error.has_value()) << *written.error;
-  EXPECT_EQ((*written.data)["id"], 7);
-  EXPECT_EQ((*written.data)["breed"], "border-collie");
-  EXPECT_EQ((*written.data)["born_at"], 1600000000123);
+  ASSERT_TRUE(written.data.has_value());
+  EXPECT_EQ(boxpp::test::memberOf(*written.data, "id"), 7);
+  EXPECT_EQ(boxpp::test::memberOf(*written.data, "breed"), "border-collie");
+  EXPECT_EQ(boxpp::test::memberOf(*written.data, "born_at"), 1600000000123);
 }
 
 TEST(DerivedModelsTest, ModelWithoutOwnFieldsIsStillItsOwnType)

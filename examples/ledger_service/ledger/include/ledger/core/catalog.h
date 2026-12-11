@@ -79,42 +79,42 @@ class Catalog
 {
 public:
   // Each returns the error it recorded, or nullopt.
-  std::optional<std::string> addOwnerType(OwnerTypeDef def);
-  std::optional<std::string> addRefType(RefTypeDef def);
-  std::optional<std::string> addLinkType(LinkTypeDef def);
-  std::optional<std::string> addAccountType(AccountTypeDef def);
-  std::optional<std::string> addTemplate(TemplateDef def);
-  std::optional<std::string> addBalanceLink(BalanceLinkDef def);
+  std::optional<std::string> addOwnerType(OwnerTypeDef def) noexcept;
+  std::optional<std::string> addRefType(RefTypeDef def) noexcept;
+  std::optional<std::string> addLinkType(LinkTypeDef def) noexcept;
+  std::optional<std::string> addAccountType(AccountTypeDef def) noexcept;
+  std::optional<std::string> addTemplate(TemplateDef def) noexcept;
+  std::optional<std::string> addBalanceLink(BalanceLinkDef def) noexcept;
 
   // Adjustments a consumer may make at startup.
-  std::optional<std::string> setTemplateEnabled(TemplateRef ref, bool enabled);
-  std::optional<std::string> restrictReasons(TemplateRef ref, std::set<UpdateBalanceReason> reasons);
-  std::optional<std::string> restrictServices(TemplateRef ref, std::set<std::string> services);
+  std::optional<std::string> setTemplateEnabled(TemplateRef ref, bool enabled) noexcept;
+  std::optional<std::string> restrictReasons(TemplateRef ref, std::set<UpdateBalanceReason> reasons) noexcept;
+  std::optional<std::string> restrictServices(TemplateRef ref, std::set<std::string> services) noexcept;
 
   // Every error registration hit; a catalog is usable only when there are none.
-  const std::vector<std::string>& errors() const;
-  bool ok() const;
+  const std::vector<std::string>& errors() const noexcept;
+  bool ok() const noexcept;
 
-  const OwnerTypeDef* ownerType(OwnerType id) const;
-  const RefTypeDef* refType(RefType id) const;
-  const LinkTypeDef* linkType(LinkType id) const;
-  const AccountTypeDef* accountType(AccountType id) const;
-  const AccountTypeDef* accountTypeByCode(const std::string& code) const;
-  const TemplateDef* templ(TemplateRef ref) const;
+  const OwnerTypeDef* ownerType(OwnerType id) const noexcept;
+  const RefTypeDef* refType(RefType id) const noexcept;
+  const LinkTypeDef* linkType(LinkType id) const noexcept;
+  const AccountTypeDef* accountType(AccountType id) const noexcept;
+  const AccountTypeDef* accountTypeByCode(const std::string& code) const noexcept;
+  const TemplateDef* templ(TemplateRef ref) const noexcept;
 
-  const std::map<OwnerType, OwnerTypeDef>& ownerTypes() const;
-  const std::map<RefType, RefTypeDef>& refTypes() const;
-  const std::map<LinkType, LinkTypeDef>& linkTypes() const;
-  const std::map<AccountType, AccountTypeDef>& accountTypes() const;
-  const std::map<TemplateRef, TemplateDef>& templates() const;
-  const std::vector<BalanceLinkDef>& balanceLinks() const;
+  const std::map<OwnerType, OwnerTypeDef>& ownerTypes() const noexcept;
+  const std::map<RefType, RefTypeDef>& refTypes() const noexcept;
+  const std::map<LinkType, LinkTypeDef>& linkTypes() const noexcept;
+  const std::map<AccountType, AccountTypeDef>& accountTypes() const noexcept;
+  const std::map<TemplateRef, TemplateDef>& templates() const noexcept;
+  const std::vector<BalanceLinkDef>& balanceLinks() const noexcept;
 
   // Shape check of a key against its type (invariant I10). Returns an error message or nullopt.
-  std::optional<std::string> checkKeyShape(const AccountKey& key) const;
+  std::optional<std::string> checkKeyShape(const AccountKey& key) const noexcept;
 
 private:
-  std::optional<std::string> fail(std::string error);
-  TemplateDef* mutableTemplate(TemplateRef ref);
+  std::optional<std::string> fail(std::string error) noexcept;
+  TemplateDef* mutableTemplate(TemplateRef ref) noexcept;
 
   std::map<OwnerType, OwnerTypeDef> ownerTypes_;
   std::map<RefType, RefTypeDef> refTypes_;

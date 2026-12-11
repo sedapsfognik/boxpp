@@ -48,7 +48,7 @@ TEST(Catalog, RejectsDuplicatesAndDanglingReferences)
 {
   // Registering returns the error and the catalog keeps it: a ledger refuses to post on it.
   const auto c = standardCatalog();
-  ASSERT_TRUE(c->ok()) << c->errors().front();
+  ASSERT_TRUE(c->ok()) << test::firstError(*c);
   EXPECT_TRUE(c->addAccountType({
     .id        = AccountType::PlayerAvailable,
     .code      = "dup",
@@ -103,13 +103,17 @@ TEST(Validation, RejectsBadTransfers)
   EXPECT_TRUE(validateSpec(*c, p2p(-5)));
   EXPECT_TRUE(validateSpec(*c, p2p(5, 1, 1))) << "same account";
 
-  auto crossing                 = p2p(5);
-  crossing.transfers[0].to.unit = kUsd;
+  auto crossing                = p2p(5);
+  auto* const crossingTransfer = boxpp::firstOf(crossing.transfers);
+  ASSERT_TRUE(crossingTransfer);
+  crossingTransfer->to.unit = kUsd;
   EXPECT_TRUE(validateSpec(*c, crossing)) << "transfer must stay in one unit";
 
-  auto wrongFlow            = p2p(5);
-  wrongFlow.transfers[0].to = houseKey(AccountType::HouseRake, kEur, "0");
-  auto err                  = validateSpec(*c, wrongFlow);
+  auto wrongFlow                = p2p(5);
+  auto* const wrongFlowTransfer = boxpp::firstOf(wrongFlow.transfers);
+  ASSERT_TRUE(wrongFlowTransfer);
+  wrongFlowTransfer->to = houseKey(AccountType::HouseRake, kEur, "0");
+  auto err              = validateSpec(*c, wrongFlow);
   ASSERT_TRUE(err);
   EXPECT_NE(err->find("does not allow"), std::string::npos) << *err;
 

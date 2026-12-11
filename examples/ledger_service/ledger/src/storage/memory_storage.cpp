@@ -1,8 +1,12 @@
 #include "ledger/storage/memory_storage.h"
 
+#include "ledger/core/checked.h"
+
 #include <algorithm>
 #include <functional>
 #include <set>
+
+#include <boxpp/safe.hpp>
 
 namespace ledger
 {
@@ -20,20 +24,20 @@ struct MemoryStorage::Data
   std::map<AccountId, Checkpoint> checkpoints;
   std::uint32_t injectedFailures = 0;
 
-  AccountRecord* acc(AccountId id)
+  AccountRecord* acc(AccountId id) noexcept
   {
-    return id == 0 || id > accounts.size() ? nullptr : &accounts[id - 1];
+    return id == 0 ? nullptr : boxpp::elementAt(accounts, id - 1);
   }
 
-  JournalEntryRecord* ent(JournalEntryId id)
+  JournalEntryRecord* ent(JournalEntryId id) noexcept
   {
-    return id == 0 || id > entries.size() ? nullptr : &entries[id - 1];
+    return id == 0 ? nullptr : boxpp::elementAt(entries, id - 1);
   }
 };
 
 namespace
 {
-StorageFailure missing(const std::string& what, std::uint64_t id)
+StorageFailure missing(const std::string& what, std::uint64_t id) noexcept
 {
   return storageFailure(StorageFault::Failed, "no " + what + " " + std::to_string(id));
 }
@@ -42,7 +46,7 @@ StorageFailure missing(const std::string& what, std::uint64_t id)
 class MemoryTx final : public StorageTx
 {
 public:
-  explicit MemoryTx(MemoryStorage& s) : lock_(s.mutex_), d_(*s.data_)
+  explicit MemoryTx(MemoryStorage& s) noexcept : lock_(s.mutex_), d_(*s.data_)
   {
   }
 
@@ -54,7 +58,7 @@ public:
     }
   }
 
-  StorageResult<AccountId> resolveAccount(const AccountKey& key) override
+  StorageResult<AccountId> resolveAccount(const AccountKey& key) noexcept override
   {
     const auto it = d_.accountByKey.find(key);
     if (it != d_.accountByKey.end())
@@ -71,12 +75,15 @@ public:
       [this, key]
       {
         d_.accountByKey.erase(key);
-        d_.accounts.pop_back();
+        if (!d_.accounts.empty())
+        {
+          d_.accounts.pop_back();
+        }
       });
     return StorageResult<AccountId>::of(id);
   }
 
-  StorageResult<std::vector<AccountState>> lockAccounts(const std::vector<AccountId>& sortedIds) override
+  StorageResult<std::vector<AccountState>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override
   {
     using R = StorageResult<std::vector<AccountState>>;
     if (d_.injectedFailures > 0)
@@ -103,7 +110,7 @@ public:
     return R::of(std::move(out));
   }
 
-  StorageResult<std::optional<ExistingEntry>> findByIdempotencyKey(const std::string& key) override
+  StorageResult<std::optional<ExistingEntry>> findByIdempotencyKey(const std::string& key) noexcept override
   {
     using R       = StorageResult<std::optional<ExistingEntry>>;
     const auto it = d_.entryByIdempotencyKey.find(key);
@@ -122,13 +129,13 @@ public:
     });
   }
 
-  StorageResult<std::optional<JournalEntryId>> findReversalOf(JournalEntryId id) override
+  StorageResult<std::optional<JournalEntryId>> findReversalOf(JournalEntryId id) noexcept override
   {
     const auto it = d_.reversalOf.find(id);
     return StorageResult<std::optional<JournalEntryId>>::of(it == d_.reversalOf.end() ? std::nullopt : std::optional<JournalEntryId>(it->second));
   }
 
-  StorageResult<std::vector<JournalEntryId>> entriesWithLink(const Link& link) override
+  StorageResult<std::vector<JournalEntryId>> entriesWithLink(const Link& link) noexcept override
   {
     std::vector<JournalEntryId> out;
     const auto [b, e] = d_.entriesByLink.equal_range(link);
@@ -140,7 +147,7 @@ public:
     return StorageResult<std::vector<JournalEntryId>>::of(std::move(out));
   }
 
-  StorageResult<JournalEntryId> insertEntry(const NewJournalEntry& e) override
+  StorageResult<JournalEntryId> insertEntry(const NewJournalEntry& e) noexcept override
   {
     using R = StorageResult<JournalEntryId>;
     if (e.idempotencyKey && d_.entryByIdempotencyKey.count(*e.idempotencyKey))
@@ -183,12 +190,15 @@ public:
         {
           d_.reversalOf.erase(*e.reverses);
         }
-        d_.entries.pop_back();
+        if (!d_.entries.empty())
+        {
+          d_.entries.pop_back();
+        }
       });
     return R::of(id);
   }
 
-  StorageStatus insertLinks(JournalEntryId entry, const std::vector<Link>& links) override
+  StorageStatus insertLinks(JournalEntryId entry, const std::vector<Link>& links) noexcept override
   {
     auto* const e = d_.ent(entry);
     if (!e)
@@ -209,7 +219,7 @@ public:
   }
 
   StorageResult<TransferId>
-  insertTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) override
+  insertTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) noexcept override
   {
     auto* const e = d_.ent(entry);
     if (!e)
@@ -228,17 +238,21 @@ public:
     undo_.push_back(
       [this]
       {
-        d_.transfers.pop_back();
+        if (!d_.transfers.empty())
+        {
+          d_.transfers.pop_back();
+        }
       });
     return StorageResult<TransferId>::of(t.id);
   }
 
-  StorageStatus insertPostings(const std::vector<PostingRecord>& postings) override
+  StorageStatus insertPostings(const std::vector<PostingRecord>& postings) noexcept override
   {
     for (const auto& p : postings)
     {
-      auto& list = d_.postingsByAccount[p.accountId];
-      if (!list.empty() && list.back().seq >= p.seq)
+      auto& list               = d_.postingsByAccount.try_emplace(p.accountId).first->second;
+      const auto* const latest = boxpp::lastOf(list);
+      if (latest && latest->seq >= p.seq)
       {
         return storageFailure(StorageFault::Failed, "duplicate (account_id, seq)");
       }
@@ -252,13 +266,16 @@ public:
       undo_.push_back(
         [this, id = p.accountId]
         {
-          d_.postingsByAccount[id].pop_back();
+          if (auto* const postings = boxpp::valueAt(d_.postingsByAccount, id); postings && !postings->empty())
+          {
+            postings->pop_back();
+          }
         });
     }
     return std::nullopt;
   }
 
-  StorageResult<bool> updateAccount(AccountId id, Amount balance, Seq newSeq, Seq expectedSeq) override
+  StorageResult<bool> updateAccount(AccountId id, Amount balance, Seq newSeq, Seq expectedSeq) noexcept override
   {
     auto* const a = d_.acc(id);
     if (!a)
@@ -272,15 +289,18 @@ public:
     undo_.push_back(
       [this, id, b = a->balance, s = a->seq]
       {
-        d_.acc(id)->balance = b;
-        d_.acc(id)->seq     = s;
+        if (auto* const account = d_.acc(id))
+        {
+          account->balance = b;
+          account->seq     = s;
+        }
       });
     a->balance = balance;
     a->seq     = newSeq;
     return StorageResult<bool>::of(true);
   }
 
-  StorageStatus closeAccount(AccountId id) override
+  StorageStatus closeAccount(AccountId id) noexcept override
   {
     auto* const a = d_.acc(id);
     if (!a)
@@ -295,31 +315,34 @@ public:
     undo_.push_back(
       [this, id]
       {
-        d_.acc(id)->open = true;
+        if (auto* const account = d_.acc(id))
+        {
+          account->open = true;
+        }
       });
     return std::nullopt;
   }
 
-  StorageResult<std::optional<JournalEntryRecord>> loadEntry(JournalEntryId id) override
+  StorageResult<std::optional<JournalEntryRecord>> loadEntry(JournalEntryId id) noexcept override
   {
     const auto* const e = d_.ent(id);
     return StorageResult<std::optional<JournalEntryRecord>>::of(e ? std::optional<JournalEntryRecord>(*e) : std::nullopt);
   }
 
-  StorageResult<std::optional<AccountRecord>> loadAccount(AccountId id) override
+  StorageResult<std::optional<AccountRecord>> loadAccount(AccountId id) noexcept override
   {
     const auto* const a = d_.acc(id);
     return StorageResult<std::optional<AccountRecord>>::of(a ? std::optional<AccountRecord>(*a) : std::nullopt);
   }
 
-  StorageStatus commit() override
+  StorageStatus commit() noexcept override
   {
     undo_.clear();
     done_ = true;
     return std::nullopt;
   }
 
-  StorageStatus rollback() override
+  StorageStatus rollback() noexcept override
   {
     undoAll();
     done_ = true;
@@ -327,7 +350,7 @@ public:
   }
 
 private:
-  void undoAll()
+  void undoAll() noexcept
   {
     // Entry rows hold copies of links/transfers/postings; popping the entry discards them, so the
     // undo log only needs to restore indexes and counters, in reverse order.
@@ -344,18 +367,18 @@ private:
   bool done_ = false;
 };
 
-MemoryStorage::MemoryStorage() : data_(std::make_unique<Data>())
+MemoryStorage::MemoryStorage() noexcept : data_(std::make_unique<Data>())
 {
 }
 
 MemoryStorage::~MemoryStorage() = default;
 
-StorageResult<std::unique_ptr<StorageTx>> MemoryStorage::begin()
+StorageResult<std::unique_ptr<StorageTx>> MemoryStorage::begin() noexcept
 {
   return StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<MemoryTx>(*this));
 }
 
-StorageResult<std::optional<AccountRecord>> MemoryStorage::findAccount(const AccountKey& key)
+StorageResult<std::optional<AccountRecord>> MemoryStorage::findAccount(const AccountKey& key) noexcept
 {
   const std::lock_guard g(mutex_);
   const auto it       = data_->accountByKey.find(key);
@@ -363,14 +386,14 @@ StorageResult<std::optional<AccountRecord>> MemoryStorage::findAccount(const Acc
   return StorageResult<std::optional<AccountRecord>>::of(a ? std::optional<AccountRecord>(*a) : std::nullopt);
 }
 
-StorageResult<std::optional<AccountRecord>> MemoryStorage::account(AccountId id)
+StorageResult<std::optional<AccountRecord>> MemoryStorage::account(AccountId id) noexcept
 {
   const std::lock_guard g(mutex_);
   const auto* const a = data_->acc(id);
   return StorageResult<std::optional<AccountRecord>>::of(a ? std::optional<AccountRecord>(*a) : std::nullopt);
 }
 
-StorageResult<std::vector<AccountRecord>> MemoryStorage::accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types)
+StorageResult<std::vector<AccountRecord>> MemoryStorage::accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept
 {
   const std::lock_guard g(mutex_);
   const std::set<AccountType> wanted(types.begin(), types.end());
@@ -385,14 +408,14 @@ StorageResult<std::vector<AccountRecord>> MemoryStorage::accountsOfOwner(OwnerId
   return StorageResult<std::vector<AccountRecord>>::of(std::move(out));
 }
 
-StorageResult<std::optional<JournalEntryRecord>> MemoryStorage::entry(JournalEntryId id)
+StorageResult<std::optional<JournalEntryRecord>> MemoryStorage::entry(JournalEntryId id) noexcept
 {
   const std::lock_guard g(mutex_);
   const auto* const e = data_->ent(id);
   return StorageResult<std::optional<JournalEntryRecord>>::of(e ? std::optional<JournalEntryRecord>(*e) : std::nullopt);
 }
 
-StorageResult<std::vector<JournalEntryId>> MemoryStorage::entriesByLink(const Link& link)
+StorageResult<std::vector<JournalEntryId>> MemoryStorage::entriesByLink(const Link& link) noexcept
 {
   const std::lock_guard g(mutex_);
   std::vector<JournalEntryId> out;
@@ -405,7 +428,7 @@ StorageResult<std::vector<JournalEntryId>> MemoryStorage::entriesByLink(const Li
   return StorageResult<std::vector<JournalEntryId>>::of(std::move(out));
 }
 
-StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ)
+StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) noexcept
 {
   const std::lock_guard g(mutex_);
   std::optional<JournalEntryId> latest;
@@ -428,7 +451,7 @@ StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestEntryOf(const 
   return StorageResult<std::optional<JournalEntryId>>::of(latest);
 }
 
-StorageResult<std::vector<TransferRecord>> MemoryStorage::transfersOf(AccountId account, std::uint64_t limit)
+StorageResult<std::vector<TransferRecord>> MemoryStorage::transfersOf(AccountId account, std::uint64_t limit) noexcept
 {
   const std::lock_guard g(mutex_);
   std::vector<TransferRecord> out;
@@ -446,18 +469,23 @@ StorageResult<std::vector<TransferRecord>> MemoryStorage::transfersOf(AccountId 
   return StorageResult<std::vector<TransferRecord>>::of(std::move(out));
 }
 
-StorageResult<std::vector<AccountRecord>> MemoryStorage::accountsAfter(AccountId afterId, std::uint64_t limit)
+StorageResult<std::vector<AccountRecord>> MemoryStorage::accountsAfter(AccountId afterId, std::uint64_t limit) noexcept
 {
   const std::lock_guard g(mutex_);
   std::vector<AccountRecord> out;
-  for (std::uint64_t i = afterId; i < data_->accounts.size() && out.size() < limit; ++i)
+  for (std::uint64_t i = afterId; out.size() < limit; ++i)
   {
-    out.push_back(data_->accounts[i]);
+    const auto* const a = boxpp::elementAt(data_->accounts, i);
+    if (!a)
+    {
+      break;
+    }
+    out.push_back(*a);
   }
   return StorageResult<std::vector<AccountRecord>>::of(std::move(out));
 }
 
-StorageResult<std::vector<PostingRecord>> MemoryStorage::postingsOf(AccountId account, Seq afterSeq)
+StorageResult<std::vector<PostingRecord>> MemoryStorage::postingsOf(AccountId account, Seq afterSeq) noexcept
 {
   const std::lock_guard g(mutex_);
   std::vector<PostingRecord> out;
@@ -475,13 +503,18 @@ StorageResult<std::vector<PostingRecord>> MemoryStorage::postingsOf(AccountId ac
   return StorageResult<std::vector<PostingRecord>>::of(std::move(out));
 }
 
-StorageResult<std::vector<JournalEntryRecord>> MemoryStorage::entriesAfter(JournalEntryId afterId, std::uint64_t limit)
+StorageResult<std::vector<JournalEntryRecord>> MemoryStorage::entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept
 {
   const std::lock_guard g(mutex_);
   std::vector<JournalEntryRecord> out;
-  for (std::uint64_t i = afterId; i < data_->entries.size() && out.size() < limit; ++i)
+  for (std::uint64_t i = afterId; out.size() < limit; ++i)
   {
-    out.push_back(data_->entries[i]);
+    const auto* const e = boxpp::elementAt(data_->entries, i);
+    if (!e)
+    {
+      break;
+    }
+    out.push_back(*e);
   }
   return StorageResult<std::vector<JournalEntryRecord>>::of(std::move(out));
 }
@@ -489,15 +522,22 @@ StorageResult<std::vector<JournalEntryRecord>> MemoryStorage::entriesAfter(Journ
 namespace
 {
 template<class Pred>
-StorageResult<std::vector<StorageReader::UnitSum>> sumsWhere(const std::vector<AccountRecord>& accounts, Pred pred)
+StorageResult<std::vector<StorageReader::UnitSum>> sumsWhere(const std::vector<AccountRecord>& accounts, Pred pred) noexcept
 {
   std::map<Unit, Amount> sums;
   for (const auto& a : accounts)
   {
-    if (pred(a))
+    if (!pred(a))
     {
-      sums[a.key.unit] += a.balance;
+      continue;
     }
+    Amount& sum     = sums.try_emplace(a.key.unit, 0).first->second;
+    const auto next = checked::add(sum, a.balance);
+    if (!next)
+    {
+      return StorageResult<std::vector<StorageReader::UnitSum>>::fail(StorageFault::Failed, "the balances of unit " + a.key.unit.toString() + " overflow");
+    }
+    sum = *next;
   }
   std::vector<StorageReader::UnitSum> out;
   for (const auto& [u, s] : sums)
@@ -511,7 +551,7 @@ StorageResult<std::vector<StorageReader::UnitSum>> sumsWhere(const std::vector<A
 }
 } // namespace
 
-StorageResult<std::vector<StorageReader::UnitSum>> MemoryStorage::balanceSumsByUnit()
+StorageResult<std::vector<StorageReader::UnitSum>> MemoryStorage::balanceSumsByUnit() noexcept
 {
   const std::lock_guard g(mutex_);
   return sumsWhere(data_->accounts,
@@ -521,7 +561,7 @@ StorageResult<std::vector<StorageReader::UnitSum>> MemoryStorage::balanceSumsByU
                    });
 }
 
-StorageResult<std::vector<StorageReader::UnitSum>> MemoryStorage::balanceSumsOfType(AccountType type)
+StorageResult<std::vector<StorageReader::UnitSum>> MemoryStorage::balanceSumsOfType(AccountType type) noexcept
 {
   const std::lock_guard g(mutex_);
   return sumsWhere(data_->accounts,
@@ -531,21 +571,21 @@ StorageResult<std::vector<StorageReader::UnitSum>> MemoryStorage::balanceSumsOfT
                    });
 }
 
-StorageResult<std::optional<StorageReader::Checkpoint>> MemoryStorage::checkpoint(AccountId account)
+StorageResult<std::optional<StorageReader::Checkpoint>> MemoryStorage::checkpoint(AccountId account) noexcept
 {
   const std::lock_guard g(mutex_);
   const auto it = data_->checkpoints.find(account);
   return StorageResult<std::optional<Checkpoint>>::of(it == data_->checkpoints.end() ? std::nullopt : std::optional<Checkpoint>(it->second));
 }
 
-StorageStatus MemoryStorage::saveCheckpoint(AccountId account, Checkpoint cp)
+StorageStatus MemoryStorage::saveCheckpoint(AccountId account, Checkpoint cp) noexcept
 {
   const std::lock_guard g(mutex_);
-  data_->checkpoints[account] = cp;
+  data_->checkpoints.insert_or_assign(account, cp);
   return std::nullopt;
 }
 
-void MemoryStorage::tamperBalance(AccountId id, Amount balance)
+void MemoryStorage::tamperBalance(AccountId id, Amount balance) noexcept
 {
   const std::lock_guard g(mutex_);
   if (auto* const a = data_->acc(id))
@@ -554,7 +594,7 @@ void MemoryStorage::tamperBalance(AccountId id, Amount balance)
   }
 }
 
-void MemoryStorage::injectRetryableFailures(std::uint32_t count)
+void MemoryStorage::injectRetryableFailures(std::uint32_t count) noexcept
 {
   const std::lock_guard g(mutex_);
   data_->injectedFailures = count;

@@ -41,7 +41,7 @@ struct RmqDiscriminator
   std::string error;
 };
 
-inline RmqDiscriminator rmqDiscriminator(const std::string& body, const std::string& field)
+inline RmqDiscriminator rmqDiscriminator(const std::string& body, const std::string& field) noexcept
 {
   const auto json = nlohmann::json::parse(body, nullptr, /*allow_exceptions=*/false);
   if (json.is_discarded() || !json.is_object())

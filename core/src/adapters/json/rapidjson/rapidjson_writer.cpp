@@ -12,7 +12,7 @@ namespace
 // Auto-register RapidJSON writer for application/json MIME type
 struct RapidJsonWriterRegistrar
 {
-  RapidJsonWriterRegistrar()
+  RapidJsonWriterRegistrar() noexcept
   {
     AdapterRegistry::instance().registerJsonWriter<rapidjson::Document>("application/json",
                                                                         [](rapidjson::Document& doc)
@@ -31,14 +31,14 @@ RapidJsonWriter::RapidJsonWriter(rapidjson::Document& doc) noexcept : doc_(doc)
   doc_.SetObject();
 }
 
-std::string_view RapidJsonWriter::getMimeType() const
+std::string_view RapidJsonWriter::getMimeType() const noexcept
 {
   return "application/json";
 }
 
-std::optional<int64_t> RapidJsonWriter::commit()
+CommitResult RapidJsonWriter::commit() noexcept
 {
-  return std::nullopt;
+  return {};
 }
 
 std::optional<std::string> RapidJsonWriter::setInt8Field(const std::string_view fieldName, const int8_t value) noexcept
@@ -137,7 +137,7 @@ std::optional<std::string> RapidJsonWriter::setF64Field(const std::string_view f
   return std::nullopt;
 }
 
-std::optional<std::string> RapidJsonWriter::setRawJsonField(const std::string_view fieldName, const std::string& jsonStr)
+std::optional<std::string> RapidJsonWriter::setRawJsonField(const std::string_view fieldName, const std::string& jsonStr) noexcept
 {
   rapidjson::Document parsed;
   parsed.Parse(jsonStr.c_str(), jsonStr.size());

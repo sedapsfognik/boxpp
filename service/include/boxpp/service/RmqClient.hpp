@@ -31,8 +31,8 @@ public:
   using MessageCallback = std::function<void(const std::string& message, const std::string& routingKey, uint64_t deliveryTag)>;
   using ErrorCallback   = std::function<void(const std::string& error)>;
 
-  explicit RmqClient(RmqSettings::CPtr settings);
-  ~RmqClient();
+  explicit RmqClient(RmqSettings::CPtr settings) noexcept;
+  ~RmqClient() noexcept;
 
   RmqClient(const RmqClient&)            = delete;
   RmqClient& operator=(const RmqClient&) = delete;
@@ -41,17 +41,17 @@ public:
    * @brief Connect to RabbitMQ server
    * @return true if connection successful, false otherwise
    */
-  bool connect();
+  bool connect() noexcept;
 
   /**
    * @brief Disconnect from RabbitMQ server
    */
-  void disconnect();
+  void disconnect() noexcept;
 
   /**
    * @brief Check if connected to RabbitMQ
    */
-  bool isConnected() const;
+  bool isConnected() const noexcept;
 
   /**
    * @brief Declare an exchange
@@ -61,7 +61,7 @@ public:
    * @param autoDelete Whether the exchange is deleted when no longer used
    * @return true if successful
    */
-  bool declareExchange(const std::string& name, const std::string& type = "topic", bool durable = true, bool autoDelete = false);
+  bool declareExchange(const std::string& name, const std::string& type = "topic", bool durable = true, bool autoDelete = false) noexcept;
 
   /**
    * @brief Declare a queue
@@ -73,7 +73,7 @@ public:
    *         server-generated name (empty `name`) is only logged once the
    *         broker replies.
    */
-  std::string declareQueue(const std::string& name = "", bool durable = true, bool exclusive = false, bool autoDelete = false);
+  std::string declareQueue(const std::string& name = "", bool durable = true, bool exclusive = false, bool autoDelete = false) noexcept;
 
   /**
    * @brief Bind a queue to an exchange
@@ -82,7 +82,7 @@ public:
    * @param routingKey Routing key pattern
    * @return true if successful
    */
-  bool bindQueue(const std::string& queue, const std::string& exchange, const std::string& routingKey);
+  bool bindQueue(const std::string& queue, const std::string& exchange, const std::string& routingKey) noexcept;
 
   /**
    * @brief Publish a message to an exchange
@@ -92,7 +92,7 @@ public:
    * @param persistent Whether the message survives broker restart
    * @return true if successful
    */
-  bool publish(const std::string& exchange, const std::string& routingKey, const std::string& message, bool persistent = true);
+  bool publish(const std::string& exchange, const std::string& routingKey, const std::string& message, bool persistent = true) noexcept;
 
   /**
    * @brief Start consuming messages from a queue
@@ -102,14 +102,14 @@ public:
    * @param autoAck Whether to automatically acknowledge messages
    * @return Consumer tag (empty on failure)
    */
-  std::string consume(const std::string& queue, MessageCallback onMessage, ErrorCallback onError = nullptr, bool autoAck = false);
+  std::string consume(const std::string& queue, MessageCallback onMessage, ErrorCallback onError = nullptr, bool autoAck = false) noexcept;
 
   /**
    * @brief Stop consuming messages
    * @param consumerTag Consumer tag returned by consume()
    * @return true if successful
    */
-  bool cancelConsume(const std::string& consumerTag);
+  bool cancelConsume(const std::string& consumerTag) noexcept;
 
   /**
    * @brief Acknowledge a message
@@ -117,7 +117,7 @@ public:
    * @param multiple Acknowledge all messages up to and including this one
    * @return true if successful
    */
-  bool ack(uint64_t deliveryTag, bool multiple = false);
+  bool ack(uint64_t deliveryTag, bool multiple = false) noexcept;
 
   /**
    * @brief Reject a message
@@ -125,7 +125,7 @@ public:
    * @param requeue Whether to requeue the message
    * @return true if successful
    */
-  bool nack(uint64_t deliveryTag, bool requeue = true);
+  bool nack(uint64_t deliveryTag, bool requeue = true) noexcept;
 
   /**
    * @brief Start the event loop on the client's own thread (non-blocking)
@@ -134,20 +134,20 @@ public:
    * loop already runs.
    * @return false when the client is not connected
    */
-  bool start();
+  bool start() noexcept;
 
   /**
    * @brief Stop the event loop and join its thread (idempotent)
    *
    * disconnect() and the destructor call it.
    */
-  void stop();
+  void stop() noexcept;
 
-  bool isRunning() const;
+  bool isRunning() const noexcept;
 
 private:
   // The event loop, run by loopThread_ until stop().
-  void eventLoop();
+  void eventLoop() noexcept;
 
   RmqSettings::CPtr settings_;
 

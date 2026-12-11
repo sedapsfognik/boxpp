@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const PromoCredited& body)
+Receipt post(const PromoCredited& body) noexcept
 {
   return ledger_service::answer(ledger_service::engine().post(ledger::templates::promo::credited(ledger_service::meta(body.reason()),
                                                                                                  body.player().value(),

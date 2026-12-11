@@ -193,10 +193,10 @@ private:
     for h in headers:
         field_name = _cpp_field_name(h["name"])
         cpp_type = _cpp_type(h["type"])
-        hpp_content += f"    std::optional<{cpp_type}> {field_name}_;\n"
+        hpp_content += f"    mutable std::optional<{cpp_type}> {field_name}_;  // filled by validate()\n"
     
     hpp_content += f"""public:
-    {model_name}() {{
+    {model_name}() noexcept {{
 """
     
     # Register validators
@@ -232,13 +232,13 @@ private:
                 getter = "getUInt32Field"
             else:  # u64
                 getter = "getUInt64Field"
-            hpp_content += f"        (void)adapter.{getter}(\"{header_name_lower}\", const_cast<{model_name}*>(this)->{field_name}_);\n"
+            hpp_content += f"        (void)adapter.{getter}(\"{header_name_lower}\", {field_name}_);\n"
         elif boxpp_type == "bool":
-            hpp_content += f"        (void)adapter.getBoolField(\"{header_name_lower}\", const_cast<{model_name}*>(this)->{field_name}_);\n"
+            hpp_content += f"        (void)adapter.getBoolField(\"{header_name_lower}\", {field_name}_);\n"
         elif boxpp_type == "double":
-            hpp_content += f"        (void)adapter.getF64Field(\"{header_name_lower}\", const_cast<{model_name}*>(this)->{field_name}_);\n"
+            hpp_content += f"        (void)adapter.getF64Field(\"{header_name_lower}\", {field_name}_);\n"
         else:  # string or uuid
-            hpp_content += f"        (void)adapter.getStringField(\"{header_name_lower}\", const_cast<{model_name}*>(this)->{field_name}_);\n"
+            hpp_content += f"        (void)adapter.getStringField(\"{header_name_lower}\", {field_name}_);\n"
     
     hpp_content += """        return std::nullopt;
     }

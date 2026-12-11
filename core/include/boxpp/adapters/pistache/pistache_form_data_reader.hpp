@@ -20,9 +20,9 @@ private:
   std::map<std::string, std::string> formData_;
 
 public:
-  explicit PistacheFormDataReader(const std::map<std::string, std::string>& formData);
+  explicit PistacheFormDataReader(const std::map<std::string, std::string>& formData) noexcept;
 
-  std::string_view getMimeType() const override;
+  std::string_view getMimeType() const noexcept override;
 
   std::optional<std::string> hasField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;

@@ -2,13 +2,17 @@
 #include <cctype>
 #include <cstdint>
 #include <ctime>
-#include <stdexcept>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include <boxpp/adapters/detail/number_text.hpp>
+#include <boxpp/safe.hpp>
 #include <boxpp/service/ChronScheduler.hpp>
 #include <spdlog/spdlog.h>
+
+#include <string_view>
 
 namespace boxpp
 {
@@ -17,51 +21,45 @@ namespace
 {
 
 // Trim ASCII whitespace from both ends.
-std::string trim(const std::string& s)
+std::string_view trim(const std::string_view s) noexcept
 {
   std::uint64_t b = 0;
   std::uint64_t e = s.size();
-  while (b < e && std::isspace(static_cast<unsigned char>(s[b])))
+  while (b < e && std::isspace(static_cast<unsigned char>(charAt(s, b))))
   {
     ++b;
   }
-  while (e > b && std::isspace(static_cast<unsigned char>(s[e - 1])))
+  while (e > b && std::isspace(static_cast<unsigned char>(charAt(s, e - 1))))
   {
     --e;
   }
-  return s.substr(b, e - b);
+  return slice(s, b, e - b);
 }
 
-std::vector<std::string> split(const std::string& s, char sep)
+// The parts of `s` between `sep`s, each trimmed (empty parts kept).
+std::vector<std::string_view> split(const std::string_view s, const char sep) noexcept
 {
-  std::vector<std::string> out;
-  std::string cur;
-  for (const char c : s)
+  std::vector<std::string_view> out;
+  std::uint64_t start = 0;
+  while (true)
   {
-    if (c == sep)
+    const std::uint64_t end = std::min<std::uint64_t>(s.find(sep, start), s.size()); // npos -> end
+    out.push_back(trim(slice(s, start, end - start)));
+    if (end >= s.size())
     {
-      out.push_back(cur);
-      cur.clear();
+      return out;
     }
-    else
-    {
-      cur.push_back(c);
-    }
+    start = end + 1;
   }
-  out.push_back(cur);
-  return out;
 }
 
-std::int32_t toInt(const std::string& s)
+// A cron field parsed into a bitset over [lo, hi], or the reason it isn't one.
+struct CronField
 {
-  std::size_t idx      = 0; // std::stoi reports the parsed length as a std::size_t
-  const std::int32_t v = std::stoi(s, &idx);
-  if (idx != s.size())
-  {
-    throw std::invalid_argument("trailing characters in number: '" + s + "'");
-  }
-  return v;
-}
+  std::uint64_t bits = 0;
+  bool restricted    = false; // not a bare "*"
+  std::optional<std::string> error;
+};
 
 // Parse one cron field into a bitset over [lo, hi]. Supports:
 //   *           any value
@@ -72,87 +70,79 @@ std::int32_t toInt(const std::string& s)
 //   a/n         a..hi, every n-th
 //   x,y,z       comma-separated list of any of the above
 // For day-of-week, value 7 is folded to 0 (both mean Sunday).
-// `restricted` is set true when the field is not a bare "*".
-std::uint64_t parseCronField(const std::string& rawField, std::int32_t lo, std::int32_t hi, bool isDow, bool& restricted)
+CronField parseCronField(const std::string_view rawField, const std::int32_t lo, const std::int32_t hi, const bool isDow) noexcept
 {
-  const std::string field = trim(rawField);
+  const std::string_view field = trim(rawField);
   if (field.empty())
   {
-    throw std::invalid_argument("empty cron field");
+    return CronField{0, false, "empty cron field"};
   }
 
-  restricted = (field != "*");
-
-  std::uint64_t bits = 0;
-  const auto setVal  = [&](std::int32_t v)
+  CronField out{0, field != "*", std::nullopt};
+  const auto fail = [&out](std::string error) noexcept
   {
-    if (isDow && v == 7)
-    {
-      v = 0;
-    }
-    if (v < lo || v > hi)
-    {
-      throw std::invalid_argument("cron value " + std::to_string(v) + " out of range [" + std::to_string(lo) + "," + std::to_string(hi) + "]");
-    }
-    bits |= (std::uint64_t{1} << v);
+    out.error = std::move(error);
+    return out;
+  };
+  const auto number = [](const std::string_view text) noexcept
+  {
+    return detail::numberFromText<std::int32_t>(trim(text));
   };
 
-  for (const std::string& tokenRaw : split(field, ','))
+  for (const std::string_view token : split(field, ','))
   {
-    const std::string token = trim(tokenRaw);
     if (token.empty())
     {
-      throw std::invalid_argument("empty cron list element");
+      return fail("empty cron list element");
     }
 
-    const auto slash        = token.find('/');
-    const bool hasStep      = slash != std::string::npos;
-    const std::string base  = hasStep ? trim(token.substr(0, slash)) : token;
-    const std::int32_t step = hasStep ? toInt(trim(token.substr(slash + 1))) : 1;
-    if (step <= 0)
+    const auto slash                       = token.find('/');
+    const bool hasStep                     = slash != std::string_view::npos;
+    const std::string_view base            = hasStep ? trim(slice(token, 0, slash)) : token;
+    const std::optional<std::int32_t> step = hasStep ? number(slice(token, slash + 1)) : std::optional<std::int32_t>(1);
+    if (!step || *step <= 0)
     {
-      throw std::invalid_argument("cron step must be positive");
+      return fail("cron step must be a positive number in '" + std::string(token) + "'");
     }
 
-    const auto [first, last] = [&]() -> std::pair<std::int32_t, std::int32_t>
+    const auto dash = base.find('-');
+    const std::optional<std::int32_t> first =
+      base == "*" ? std::optional<std::int32_t>(lo) : number(dash == std::string_view::npos ? base : slice(base, 0, dash));
+    // A bare value with a step (a/n) runs from a to the top of the range.
+    const std::optional<std::int32_t> last = base == "*" || (dash == std::string_view::npos && hasStep) ? std::optional<std::int32_t>(hi)
+                                             : dash == std::string_view::npos                           ? first
+                                                                                                        : number(slice(base, dash + 1));
+    if (!first || !last)
     {
-      if (base == "*")
-      {
-        return {lo, hi};
-      }
-      if (const auto dash = base.find('-'); dash != std::string::npos)
-      {
-        return {toInt(trim(base.substr(0, dash))), toInt(trim(base.substr(dash + 1)))};
-      }
-      const std::int32_t value = toInt(base);
-      // A bare value with a step (a/n) runs from a to the top of the range.
-      return {value, hasStep ? hi : value};
-    }();
+      return fail("'" + std::string(token) + "' is not a number, a range or *");
+    }
 
-    const std::int32_t a = (isDow && first == 7) ? 0 : first;
-    const std::int32_t b = (isDow && last == 7) ? 0 : last;
+    const std::int32_t a = (isDow && *first == 7) ? 0 : *first;
+    const std::int32_t b = (isDow && *last == 7) ? 0 : *last;
+    if (a < lo || b > hi)
+    {
+      return fail("cron value out of range [" + std::to_string(lo) + "," + std::to_string(hi) + "] in '" + std::string(token) + "'");
+    }
     if (a > b)
     {
-      throw std::invalid_argument("cron range start greater than end");
+      return fail("cron range start greater than end in '" + std::string(token) + "'");
     }
-
-    for (std::int32_t v = a; v <= b; v += step)
+    for (std::int32_t v = a; v <= b; v += *step)
     {
-      setVal(v);
+      out.bits |= (std::uint64_t{1} << v);
     }
   }
-
-  return bits;
+  return out;
 }
 
 } // namespace
 
-ChronScheduler::~ChronScheduler()
+ChronScheduler::~ChronScheduler() noexcept
 {
   stop();
 }
 
-void ChronScheduler::addJob(std::string name, ChronSchedule schedule, JobFn fn)
+void ChronScheduler::addJob(std::string name, ChronSchedule schedule, JobFn fn) noexcept
 {
   Job job{
     .name     = std::move(name),
@@ -162,14 +152,13 @@ void ChronScheduler::addJob(std::string name, ChronSchedule schedule, JobFn fn)
 
   if (job.schedule.kind == ChronSchedule::Kind::Cron)
   {
-    const std::vector<std::string> fields = split(trim(job.schedule.cron), ' ');
-    // split on single spaces may yield empty tokens for runs of spaces; drop them
-    std::vector<std::string> parts;
-    for (const auto& f : fields)
+    // Five fields separated by runs of spaces.
+    std::vector<std::string_view> parts;
+    for (const std::string_view f : split(job.schedule.cron, ' '))
     {
-      if (!trim(f).empty())
+      if (!f.empty())
       {
-        parts.push_back(trim(f));
+        parts.push_back(f);
       }
     }
 
@@ -180,20 +169,29 @@ void ChronScheduler::addJob(std::string name, ChronSchedule schedule, JobFn fn)
     }
     else
     {
-      try
+      auto part                              = parts.begin();
+      const CronField minute                 = parseCronField(*part++, 0, 59, false);
+      const CronField hour                   = parseCronField(*part++, 0, 23, false);
+      const CronField dom                    = parseCronField(*part++, 1, 31, false);
+      const CronField month                  = parseCronField(*part++, 1, 12, false);
+      const CronField dow                    = parseCronField(*part, 0, 6, true);
+      const std::optional<std::string> error = minute.error  ? minute.error
+                                               : hour.error  ? hour.error
+                                               : dom.error   ? dom.error
+                                               : month.error ? month.error
+                                                             : dow.error;
+      if (error)
       {
-        bool dummyRestricted = false;
-        job.minutes          = parseCronField(parts[0], 0, 59, false, dummyRestricted);
-        job.hours            = parseCronField(parts[1], 0, 23, false, dummyRestricted);
-        job.daysOfMonth      = parseCronField(parts[2], 1, 31, false, job.domRestricted);
-        job.months           = parseCronField(parts[3], 1, 12, false, dummyRestricted);
-        job.daysOfWeek       = parseCronField(parts[4], 0, 6, true, job.dowRestricted);
-      }
-      catch (const std::exception& e)
-      {
-        spdlog::error("[chron] job '{}' has invalid cron '{}': {} — job disabled", job.name, job.schedule.cron, e.what());
+        spdlog::error("[chron] job '{}' has invalid cron '{}': {} — job disabled", job.name, job.schedule.cron, *error);
         job.valid = false;
       }
+      job.minutes       = minute.bits;
+      job.hours         = hour.bits;
+      job.daysOfMonth   = dom.bits;
+      job.months        = month.bits;
+      job.daysOfWeek    = dow.bits;
+      job.domRestricted = dom.restricted;
+      job.dowRestricted = dow.restricted;
     }
   }
   else if (job.schedule.interval <= std::chrono::milliseconds{0})
@@ -205,7 +203,7 @@ void ChronScheduler::addJob(std::string name, ChronSchedule schedule, JobFn fn)
   jobs_.push_back(std::move(job));
 }
 
-void ChronScheduler::start()
+void ChronScheduler::start() noexcept
 {
   if (running_.exchange(true))
   {
@@ -219,7 +217,7 @@ void ChronScheduler::start()
   spdlog::info("[chron] scheduler started with {} job(s)", jobs_.size());
 }
 
-void ChronScheduler::stop()
+void ChronScheduler::stop() noexcept
 {
   if (!running_.exchange(false))
   {
@@ -233,7 +231,7 @@ void ChronScheduler::stop()
   spdlog::info("[chron] scheduler stopped");
 }
 
-void ChronScheduler::computeInitialRuns(const SteadyTime now)
+void ChronScheduler::computeInitialRuns(const SteadyTime now) noexcept
 {
   for (auto& job : jobs_)
   {
@@ -245,7 +243,7 @@ void ChronScheduler::computeInitialRuns(const SteadyTime now)
   }
 }
 
-ChronScheduler::SteadyTime ChronScheduler::computeNextRun(const Job& job, const SteadyTime now) const
+ChronScheduler::SteadyTime ChronScheduler::computeNextRun(const Job& job, const SteadyTime now) const noexcept
 {
   if (job.schedule.kind == ChronSchedule::Kind::Interval)
   {
@@ -304,7 +302,7 @@ ChronScheduler::SteadyTime ChronScheduler::computeNextRun(const Job& job, const 
   return now + hours(24 * 366);
 }
 
-void ChronScheduler::executeJob(const std::string& name, const JobFn& fn)
+void ChronScheduler::executeJob(const std::string& name, const JobFn& fn) noexcept
 {
   using Clock          = std::chrono::steady_clock;
   const auto startTime = Clock::now();
@@ -315,29 +313,18 @@ void ChronScheduler::executeJob(const std::string& name, const JobFn& fn)
 
   spdlog::info("[chron] job '{}' started", name);
 
-  try
+  const ChronResult result = fn();
+  if (result.isError())
   {
-    const ChronResult result = fn();
-    if (result.isError())
-    {
-      spdlog::warn("[chron] job '{}' finished with error in {} ms: {}", name, elapsedMs(), result.getError().value_or("unknown"));
-    }
-    else
-    {
-      spdlog::info("[chron] job '{}' finished in {} ms", name, elapsedMs());
-    }
+    spdlog::warn("[chron] job '{}' finished with error in {} ms: {}", name, elapsedMs(), result.getError().value_or("unknown"));
   }
-  catch (const std::exception& e)
+  else
   {
-    spdlog::error("[chron] job '{}' threw after {} ms: {}", name, elapsedMs(), e.what());
-  }
-  catch (...)
-  {
-    spdlog::error("[chron] job '{}' threw unknown exception after {} ms", name, elapsedMs());
+    spdlog::info("[chron] job '{}' finished in {} ms", name, elapsedMs());
   }
 }
 
-void ChronScheduler::run()
+void ChronScheduler::run() noexcept
 {
   std::unique_lock<std::mutex> lock(mutex_);
   computeInitialRuns(std::chrono::steady_clock::now());

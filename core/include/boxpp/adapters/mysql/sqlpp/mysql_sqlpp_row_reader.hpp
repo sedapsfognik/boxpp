@@ -27,7 +27,7 @@ class MysqlSqlppRowReader final : public detail::SqlppRowReaderBase
 {
 public:
   template<typename Row>
-  explicit MysqlSqlppRowReader(const Row& row) : SqlppRowReaderBase(row)
+  explicit MysqlSqlppRowReader(const Row& row) noexcept : SqlppRowReaderBase(row)
   {
   }
 
@@ -37,7 +37,7 @@ public:
   MysqlSqlppRowReader& operator=(MysqlSqlppRowReader&&) noexcept = default;
   ~MysqlSqlppRowReader() noexcept override                       = default;
 
-  std::string_view getMimeType() const override;
+  std::string_view getMimeType() const noexcept override;
 
   std::optional<std::string> isBoolField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept override;

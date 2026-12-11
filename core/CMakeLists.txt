@@ -119,7 +119,9 @@ set(BOXPP_SOURCES
     src/adapters/protobuf_reader.cpp
     src/adapters/protobuf_writer.cpp
     src/adapters/adapter_registry.cpp
+    src/fatal.cpp
     src/model/nested_json.cpp
+    src/model/model_validator.cpp
 )
 
 # =============================================================================

@@ -19,7 +19,7 @@ template<typename ObjectValidator>
 class NestedObjectFieldValidator : public FieldValidatorBase
 {
 public:
-  explicit NestedObjectFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false)
+  explicit NestedObjectFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false) noexcept
     : FieldValidatorBase(fieldName, isOptional, isNullable)
   {
   }

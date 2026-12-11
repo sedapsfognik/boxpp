@@ -5,6 +5,7 @@
 #include <iostream>
 #include <string>
 
+#include <boxpp/safe.hpp>
 #include <gtest/gtest.h>
 
 // =============================================================================
@@ -51,10 +52,10 @@ TEST(BuyInConfigValidatorTest, AllFieldsFailValidation)
   std::uint64_t start = 0;
   while ((pos = err.find("; ", start)) != std::string::npos)
   {
-    std::cout << "  \u2022 " << err.substr(start, pos - start) << '\n';
+    std::cout << "  \u2022 " << boxpp::slice(err, start, pos - start) << '\n';
     start = pos + 2;
   }
-  std::cout << "  \u2022 " << err.substr(start) << '\n';
+  std::cout << "  \u2022 " << boxpp::slice(err, start) << '\n';
   std::cout << "-------------------------------\n";
 }
 

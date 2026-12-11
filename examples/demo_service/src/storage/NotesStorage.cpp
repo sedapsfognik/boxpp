@@ -27,16 +27,17 @@ namespace
 {
 
 template<typename T>
-boxpp::CreateResult<T> failure(std::string message)
+boxpp::CreateResult<T> failure(std::string message) noexcept
 {
   return {nullptr, std::move(message)};
 }
 
-/// Runs fn(); a database exception becomes onError("database error: …").
+/// Runs fn() — the sqlpp11 calls, which throw — and turns what it
+/// throws into onError("database error: …"). The one place this storage catches.
 template<typename Fn, typename OnError>
-auto guarded(Fn&& fn, OnError&& onError) -> decltype(onError(std::string()))
+auto guarded(Fn&& fn, OnError&& onError) noexcept -> decltype(onError(std::string()))
 {
-  try
+  try // nothrow: sqlpp11
   {
     return fn();
   }
@@ -46,31 +47,48 @@ auto guarded(Fn&& fn, OnError&& onError) -> decltype(onError(std::string()))
   }
 }
 
-/// The stored row with this id, read into a Note.
-std::optional<boxpp::CreateResult<Note>> readNote(sqlpp::postgresql::connection& conn, const db::notes::Notes& notes, int64_t id)
+/// The first row of a query's result, or nullptr when there is none (sqlpp11's
+/// front() on an empty result is undefined). Called inside guarded().
+template<typename Rows>
+auto firstRow(Rows& rows) -> decltype(&*rows.begin())
 {
-  auto rows = conn(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.id == id));
-  if (rows.empty())
+  auto it = rows.begin();
+  return it == rows.end() ? nullptr : &*it;
+}
+
+/// The stored row with this id, read into a Note.
+/// Called inside guarded(): sqlpp11 throws.
+std::optional<boxpp::CreateResult<Note>> readNote(sqlpp::postgresql::connection& conn, const db::notes::Notes& notes, std::int64_t id)
+{
+  auto rows             = conn(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.id == id));
+  const auto* const row = firstRow(rows);
+  if (!row)
   {
     return std::nullopt;
   }
-  boxpp::PostgresSqlppRowReader reader(rows.front());
+  boxpp::PostgresSqlppRowReader reader(*row);
   return NoteValidator::create(reader);
 }
 
+constexpr const char* kNotesDown = "PostgreSQL 'notes' is not connected";
+
 } // namespace
 
-boxpp::CreateResult<Note> createNote(DemoService& service, const CreateNoteRequest& request)
+boxpp::CreateResult<Note> createNote(DemoService& service, const CreateNoteRequest& request) noexcept
 {
   auto stored = guarded(
     [&]() -> boxpp::CreateResult<Note>
     {
       auto conn = service.notesPostgres().acquireConnection();
+      if (!conn)
+      {
+        return failure<Note>(kNotesDown);
+      }
       const db::notes::Notes notes{};
 
       // The request's fields (text, pinned, attachment, remind_in) come from
       // the model; the public id is the service's, created here.
-      boxpp::PostgresSqlppRowWriter writer(*conn, notes);
+      boxpp::PostgresSqlppRowWriter writer(**conn, notes);
       writer.setStringField("public_id", boxpp::generateUuid().value());
       const auto written = CreateNoteRequestValidator::write(request, writer);
       if (written.error)
@@ -83,7 +101,7 @@ boxpp::CreateResult<Note> createNote(DemoService& service, const CreateNoteReque
       }
 
       // Read it back: id and created_at are the database's.
-      auto row = readNote(*conn, notes, *written.id);
+      auto row = readNote(**conn, notes, *written.id);
       if (!row)
       {
         return failure<Note>("stored note " + std::to_string(*written.id) + " was not found");
@@ -98,59 +116,83 @@ boxpp::CreateResult<Note> createNote(DemoService& service, const CreateNoteReque
 
   // The audit trail is another database. The note is stored either way; a
   // failed audit write is logged, not returned.
-  try
+  const std::string publicId = stored.model->public_id().value();
+  const auto audited         = guarded(
+    [&]() -> std::optional<std::string>
+    {
+      auto conn = service.auditMysql().acquireConnection();
+      if (!conn)
+      {
+        return std::optional<std::string>("MySQL 'audit' is not connected");
+      }
+      const db::audit::NoteAudit audit{};
+      (**conn)(sqlpp::insert_into(audit).set(audit.notePublicId = publicId, audit.action = "created"));
+      return std::nullopt;
+    },
+    [](std::string message) -> std::optional<std::string>
+    {
+      return message;
+    });
+  if (audited)
   {
-    auto conn = service.auditMysql().acquireConnection();
-    const db::audit::NoteAudit audit{};
-    (*conn)(sqlpp::insert_into(audit).set(audit.notePublicId = stored.model->public_id().value(), audit.action = "created"));
-  }
-  catch (const std::exception& e)
-  {
-    spdlog::error("[demo] note {} stored, but writing its audit row to mysql 'audit' failed: {}", stored.model->public_id().value(), e.what());
+    spdlog::error("[demo] note {} stored, but writing its audit row to mysql 'audit' failed: {}", publicId, *audited);
   }
   return stored;
 }
 
-boxpp::CreateResult<NoteList> listNotes(DemoService& service)
+boxpp::CreateResult<NoteList> listNotes(DemoService& service) noexcept
 {
   return guarded(
     [&]() -> boxpp::CreateResult<NoteList>
     {
       auto conn = service.notesPostgres().acquireConnection();
+      if (!conn)
+      {
+        return failure<NoteList>(kNotesDown);
+      }
       const db::notes::Notes notes{};
-      boxpp::PostgresSqlppResultReader reader((*conn)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
+      boxpp::PostgresSqlppResultReader reader((**conn)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
       return NoteListValidator::create(reader);
     },
     failure<NoteList>);
 }
 
-boxpp::CreateResult<NoteList> latestNotes(DemoService& service, uint32_t limit)
+boxpp::CreateResult<NoteList> latestNotes(DemoService& service, std::uint32_t limit) noexcept
 {
   return guarded(
     [&]() -> boxpp::CreateResult<NoteList>
     {
       auto conn = service.notesPostgres().acquireConnection();
+      if (!conn)
+      {
+        return failure<NoteList>(kNotesDown);
+      }
       const db::notes::Notes notes{};
       boxpp::PostgresSqlppResultReader reader(
-        (*conn)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.desc()).limit(limit)));
+        (**conn)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.desc()).limit(limit)));
       return NoteListValidator::create(reader);
     },
     failure<NoteList>);
 }
 
-std::optional<boxpp::CreateResult<Note>> findNote(DemoService& service, const boxpp::Uuid& publicId)
+std::optional<boxpp::CreateResult<Note>> findNote(DemoService& service, const boxpp::Uuid& publicId) noexcept
 {
   return guarded(
     [&]() -> std::optional<boxpp::CreateResult<Note>>
     {
       auto conn = service.notesPostgres().acquireConnection();
+      if (!conn)
+      {
+        return failure<Note>(kNotesDown);
+      }
       const db::notes::Notes notes{};
-      auto rows = (*conn)(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.publicId == publicId.value()));
-      if (rows.empty())
+      auto rows             = (**conn)(sqlpp::select(sqlpp::all_of(notes)).from(notes).where(notes.publicId == publicId.value()));
+      const auto* const row = firstRow(rows);
+      if (!row)
       {
         return std::nullopt;
       }
-      boxpp::PostgresSqlppRowReader reader(rows.front());
+      boxpp::PostgresSqlppRowReader reader(*row);
       return NoteValidator::create(reader);
     },
     [](std::string message) -> std::optional<boxpp::CreateResult<Note>>

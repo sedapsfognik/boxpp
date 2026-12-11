@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const CasinoRolledBack& body)
+Receipt post(const CasinoRolledBack& body) noexcept
 {
   const auto legs = ledger_service::casinoLegs(body.targets());
   if (legs.unavailable)

@@ -19,7 +19,7 @@ public:
   // (protobuf::Message&) Writers accept an output reference where they write
   // data directly
   template<typename T>
-  static std::unique_ptr<IDataWriter> createWriter(std::string_view mimeType, T& output)
+  static std::unique_ptr<IDataWriter> createWriter(std::string_view mimeType, T& output) noexcept
   {
     return AdapterRegistry::instance().createWriter(mimeType, output);
   }

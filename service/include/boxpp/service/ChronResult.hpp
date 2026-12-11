@@ -21,23 +21,23 @@ class ChronResult
 {
 public:
   // Success — nothing to report.
-  static ChronResult ok()
+  static ChronResult ok() noexcept
   {
     return ChronResult();
   }
 
   // Failure — the reason is logged by the scheduler.
-  static ChronResult error(std::string reason)
+  static ChronResult error(std::string reason) noexcept
   {
     return ChronResult(std::move(reason));
   }
 
-  bool isError() const
+  bool isError() const noexcept
   {
     return error_.has_value();
   }
 
-  const std::optional<std::string>& getError() const
+  const std::optional<std::string>& getError() const noexcept
   {
     return error_;
   }
@@ -45,7 +45,7 @@ public:
 private:
   ChronResult() = default;
 
-  explicit ChronResult(std::string reason) : error_(std::move(reason))
+  explicit ChronResult(std::string reason) noexcept : error_(std::move(reason))
   {
   }
 

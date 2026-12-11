@@ -40,7 +40,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
   EXPECT_EQ(m.available(1), 70);
   EXPECT_EQ(m.available(2), 30);
-  EXPECT_EQ(out.balances.at(avail(1)), 70);
+  EXPECT_EQ(test::valueOf(out.balances, avail(1)), 70);
   ASSERT_EQ(out.transfers.size(), 1u);
 
   auto e = m.entry(out.entryId);
@@ -50,11 +50,13 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   ASSERT_EQ(e->links.size(), 1u);
   ASSERT_EQ(e->transfers.size(), 1u);
   ASSERT_EQ(e->postings.size(), 2u);
-  EXPECT_EQ(e->postings[0].amount, -30);
-  EXPECT_EQ(e->postings[0].balanceAfter, 70);
-  EXPECT_EQ(e->postings[0].seq, 2u); // seq 1 was the funding
-  EXPECT_EQ(e->postings[1].amount, 30);
-  EXPECT_EQ(e->postings[1].seq, 1u);
+  const auto debit  = test::itemAt(e->postings, 0);
+  const auto credit = test::itemAt(e->postings, 1);
+  EXPECT_EQ(debit.amount, -30);
+  EXPECT_EQ(debit.balanceAfter, 70);
+  EXPECT_EQ(debit.seq, 2u); // seq 1 was the funding
+  EXPECT_EQ(credit.amount, 30);
+  EXPECT_EQ(credit.seq, 1u);
   EXPECT_EQ(m.entriesByLink(Link{LinkType::GameRound, "r1"}).size(), 1u);
   EXPECT_TRUE(m.reconcile().clean());
 }
@@ -125,7 +127,9 @@ TEST(Engine, CloseAfterRequiresZeroBalance)
   auto spec       = p2p(1, 2, 4);
   spec.closeAfter = {avail(1)};
   EXPECT_EQ(m.ledger.post(spec).result, PostingResult::PreconditionFailed);
-  spec.transfers[0].amount = 10;
+  auto* const transfer = boxpp::firstOf(spec.transfers);
+  ASSERT_TRUE(transfer);
+  transfer->amount = 10;
   ASSERT_EQ(m.ledger.post(spec).result, PostingResult::Posted);
   EXPECT_FALSE(m.account(avail(1))->open);
 }
@@ -359,7 +363,7 @@ TEST(Engine, WorksOnAnyCatalog)
     .code  = "settle",
     .flows = {{AccountType::PlayerInPlay, AccountType::HouseRake}, {AccountType::HouseRake, AccountType::PlayerInPlay}},
   });
-  ASSERT_TRUE(catalog->ok()) << catalog->errors().front();
+  ASSERT_TRUE(catalog->ok()) << test::firstError(*catalog);
 
   const auto storage = std::make_shared<MemoryStorage>();
   Ledger ledger(catalog, storage);

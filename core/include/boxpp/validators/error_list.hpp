@@ -13,7 +13,7 @@ namespace boxpp
 class ErrorList
 {
 public:
-  void add(std::string_view msg)
+  void add(std::string_view msg) noexcept
   {
     if (!str_.empty())
     {

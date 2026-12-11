@@ -9,7 +9,7 @@
 
 namespace
 {
-Receipt post(const BalanceOpened& body)
+Receipt post(const BalanceOpened& body) noexcept
 {
   const auto account = ledger::chart::playerKey(ledger::AccountType::PlayerAvailable, body.player().value(), ledger_service::unitOf(*body.funds()));
   return ledger_service::answer(

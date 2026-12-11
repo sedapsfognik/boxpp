@@ -9,6 +9,7 @@
 #include <map>
 #include <sstream>
 
+#include <boxpp/safe.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
 
@@ -26,12 +27,12 @@ SQLPP_ALIAS_PROVIDER(latest)
 using Conn = sqlpp::postgresql::connection;
 
 // Row ids are unsigned in the engine and BIGINT in PostgreSQL.
-std::int64_t s(std::uint64_t v)
+std::int64_t s(std::uint64_t v) noexcept
 {
   return static_cast<std::int64_t>(v);
 }
 
-std::uint64_t u(std::int64_t v)
+std::uint64_t u(std::int64_t v) noexcept
 {
   return static_cast<std::uint64_t>(v);
 }
@@ -39,13 +40,13 @@ std::uint64_t u(std::int64_t v)
 // An enum as the integer column stores it, and back. A number the spec's enum doesn't have is a
 // row the engine can't read: nullopt, and the call fails.
 template<class E>
-std::int64_t col(E e)
+std::int64_t col(E e) noexcept
 {
   return static_cast<std::int64_t>(ledger_api::toInt(e));
 }
 
 template<class E>
-std::optional<E> enumFrom(std::int64_t v)
+std::optional<E> enumFrom(std::int64_t v) noexcept
 {
   using U = std::underlying_type_t<E>;
   if (v < 0 || static_cast<std::uint64_t>(v) > static_cast<std::uint64_t>(std::numeric_limits<U>::max()))
@@ -67,7 +68,7 @@ sqlpp::value_or_null_t<sqlpp::integer> idOrNull(const std::optional<std::uint64_
 
 // A deadlock, a serialization failure or a lock timeout: the transaction is dead and has to be
 // retried as a whole. sqlpp11 reports these SQLSTATEs (40P01, 40001, 55P03) as plain sql_errors.
-bool retryable(const std::string& message)
+bool retryable(const std::string& message) noexcept
 {
   return message.find("deadlock detected") != std::string::npos || message.find("could not serialize access") != std::string::npos ||
          message.find("lock timeout") != std::string::npos;
@@ -75,6 +76,8 @@ bool retryable(const std::string& message)
 
 // The one place the ledger calls sqlpp11 (and the connection pool), which throw: fn() runs here,
 // and what it throws becomes a StorageFailure. fn returns a StorageResult<T> or a StorageStatus.
+// Everything that runs a query or reads a row (the helpers below that aren't noexcept) is called
+// only from inside an fn.
 template<class Fn>
 auto guarded(Fn&& fn) noexcept -> decltype(fn())
 {
@@ -90,7 +93,7 @@ auto guarded(Fn&& fn) noexcept -> decltype(fn())
       return Out::fail(fault, std::move(message));
     }
   };
-  try
+  try // nothrow: sqlpp11
   {
     return fn();
   }
@@ -110,10 +113,15 @@ auto guarded(Fn&& fn) noexcept -> decltype(fn())
   {
     return failed(StorageFault::Failed, e.what());
   }
-  catch (...)
-  {
-    return failed(StorageFault::Failed, "unknown database error");
-  }
+}
+
+// The first row of a query's result, or nullptr when there is none (sqlpp11's front() on an empty
+// result is undefined). Valid while `rows` lives and isn't advanced.
+template<class Rows>
+auto firstRow(Rows& rows) -> decltype(&*rows.begin())
+{
+  auto it = rows.begin();
+  return it == rows.end() ? nullptr : &*it;
 }
 
 auto keyIs(const db::ledger::LedgerAccount& a, const AccountKey& k)
@@ -121,7 +129,7 @@ auto keyIs(const db::ledger::LedgerAccount& a, const AccountKey& k)
   return a.typeId == col(k.type) and a.ownerId == s(k.owner) and a.moneyType == col(k.unit.moneyType) and a.currency == col(k.unit.currency) and a.ref == k.ref;
 }
 
-std::optional<Unit> unitFrom(std::int64_t moneyType, std::int64_t currency)
+std::optional<Unit> unitFrom(std::int64_t moneyType, std::int64_t currency) noexcept
 {
   const auto m = enumFrom<MoneyType>(moneyType);
   const auto c = enumFrom<Currency>(currency);
@@ -193,12 +201,13 @@ StorageResult<std::optional<AccountRecord>> accountWhereId(Conn& c, AccountId id
 {
   using R = StorageResult<std::optional<AccountRecord>>;
   const db::ledger::LedgerAccount a{};
-  const auto rows = c(sqlpp::select(sqlpp::all_of(a)).from(a).where(a.id == s(id)));
-  if (rows.empty())
+  auto rows             = c(sqlpp::select(sqlpp::all_of(a)).from(a).where(a.id == s(id)));
+  const auto* const row = firstRow(rows);
+  if (!row)
   {
     return R::of(std::nullopt);
   }
-  const auto acc = accountFrom(rows.front());
+  const auto acc = accountFrom(*row);
   return acc.ok() ? R::of(acc.value) : R::fail(*acc.failure);
 }
 
@@ -272,12 +281,13 @@ StorageResult<std::optional<JournalEntryRecord>> loadEntryWith(Conn& c, JournalE
 {
   using R = StorageResult<std::optional<JournalEntryRecord>>;
   const db::ledger::LedgerJournalEntry je{};
-  const auto rows = c(sqlpp::select(sqlpp::all_of(je)).from(je).where(je.id == s(id)));
-  if (rows.empty())
+  auto rows             = c(sqlpp::select(sqlpp::all_of(je)).from(je).where(je.id == s(id)));
+  const auto* const row = firstRow(rows);
+  if (!row)
   {
     return R::of(std::nullopt);
   }
-  auto e = entryFrom(rows.front());
+  auto e = entryFrom(*row);
   if (!e.ok())
   {
     return R::fail(*e.failure);
@@ -327,39 +337,40 @@ public:
     }
   }
 
-  StorageResult<AccountId> resolveAccount(const AccountKey& k) override
+  StorageResult<AccountId> resolveAccount(const AccountKey& k) noexcept override
   {
     return guarded(
       [&]() -> StorageResult<AccountId>
       {
         const db::ledger::LedgerAccount a{};
-        const auto found = (*conn_)(sqlpp::select(a.id).from(a).where(keyIs(a, k)));
-        if (!found.empty())
+        auto found = (*conn_)(sqlpp::select(a.id).from(a).where(keyIs(a, k)));
+        if (const auto* const row = firstRow(found))
         {
-          return StorageResult<AccountId>::of(u(found.front().id.value()));
+          return StorageResult<AccountId>::of(u(row->id.value()));
         }
         // A concurrent first posting may create the same account: whoever loses the race reads
         // the winner's row (ON CONFLICT waits for the winner's commit).
-        const auto created =
+        auto created =
           (*conn_)(sqlpp::postgresql::insert_into(a)
                      .set(a.typeId = col(k.type), a.ownerId = s(k.owner), a.moneyType = col(k.unit.moneyType), a.currency = col(k.unit.currency), a.ref = k.ref)
                      .on_conflict()
                      .do_nothing()
                      .returning(a.id));
-        if (!created.empty())
+        if (const auto* const row = firstRow(created))
         {
-          return StorageResult<AccountId>::of(u(created.front().id.value()));
+          return StorageResult<AccountId>::of(u(row->id.value()));
         }
-        const auto again = (*conn_)(sqlpp::select(a.id).from(a).where(keyIs(a, k)));
-        if (again.empty())
+        auto again            = (*conn_)(sqlpp::select(a.id).from(a).where(keyIs(a, k)));
+        const auto* const row = firstRow(again);
+        if (!row)
         {
           return StorageResult<AccountId>::fail(StorageFault::Failed, "ledger account " + k.toString() + " neither created nor found");
         }
-        return StorageResult<AccountId>::of(u(again.front().id.value()));
+        return StorageResult<AccountId>::of(u(row->id.value()));
       });
   }
 
-  StorageResult<std::vector<AccountState>> lockAccounts(const std::vector<AccountId>& sortedIds) override
+  StorageResult<std::vector<AccountState>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override
   {
     using R = StorageResult<std::vector<AccountState>>;
     if (sortedIds.empty())
@@ -391,35 +402,37 @@ public:
       });
   }
 
-  StorageResult<std::optional<ExistingEntry>> findByIdempotencyKey(const std::string& key) override
+  StorageResult<std::optional<ExistingEntry>> findByIdempotencyKey(const std::string& key) noexcept override
   {
     using R = StorageResult<std::optional<ExistingEntry>>;
     return guarded(
       [&]
       {
         const db::ledger::LedgerJournalEntry je{};
-        const auto rows = (*conn_)(sqlpp::select(je.id, je.requestHash).from(je).where(je.idempotencyKey == key).for_update());
-        return rows.empty() ? R::of(std::nullopt)
-                            : R::of(ExistingEntry{
-                                .id          = u(rows.front().id.value()),
-                                .requestHash = rows.front().requestHash.value(),
-                              });
+        auto rows             = (*conn_)(sqlpp::select(je.id, je.requestHash).from(je).where(je.idempotencyKey == key).for_update());
+        const auto* const row = firstRow(rows);
+        return !row ? R::of(std::nullopt)
+                    : R::of(ExistingEntry{
+                        .id          = u(row->id.value()),
+                        .requestHash = row->requestHash.value(),
+                      });
       });
   }
 
-  StorageResult<std::optional<JournalEntryId>> findReversalOf(JournalEntryId id) override
+  StorageResult<std::optional<JournalEntryId>> findReversalOf(JournalEntryId id) noexcept override
   {
     using R = StorageResult<std::optional<JournalEntryId>>;
     return guarded(
       [&]
       {
         const db::ledger::LedgerJournalEntry je{};
-        const auto rows = (*conn_)(sqlpp::select(je.id).from(je).where(je.reversesJournalEntryId == s(id)).for_update());
-        return rows.empty() ? R::of(std::nullopt) : R::of(u(rows.front().id.value()));
+        auto rows             = (*conn_)(sqlpp::select(je.id).from(je).where(je.reversesJournalEntryId == s(id)).for_update());
+        const auto* const row = firstRow(rows);
+        return !row ? R::of(std::nullopt) : R::of(u(row->id.value()));
       });
   }
 
-  StorageResult<std::vector<JournalEntryId>> entriesWithLink(const Link& link) override
+  StorageResult<std::vector<JournalEntryId>> entriesWithLink(const Link& link) noexcept override
   {
     using R = StorageResult<std::vector<JournalEntryId>>;
     return guarded(
@@ -439,7 +452,7 @@ public:
       });
   }
 
-  StorageResult<JournalEntryId> insertEntry(const NewJournalEntry& e) override
+  StorageResult<JournalEntryId> insertEntry(const NewJournalEntry& e) noexcept override
   {
     using R = StorageResult<JournalEntryId>;
     // In PostgreSQL a failed statement aborts the whole transaction, but the engine still reads
@@ -453,19 +466,20 @@ public:
       [&]
       {
         const db::ledger::LedgerJournalEntry je{};
-        const auto rows = (*conn_)(sqlpp::postgresql::insert_into(je)
-                                     .set(je.templateId             = col(e.templ.id),
-                                          je.templateVersion        = static_cast<std::int64_t>(e.templ.version),
-                                          je.reasonId               = col(e.reason),
-                                          je.service                = e.service,
-                                          je.idempotencyKey         = textOrNull(e.idempotencyKey),
-                                          je.requestHash            = e.requestHash,
-                                          je.metadata               = textOrNull(e.metadataJson),
-                                          je.reversesJournalEntryId = idOrNull(e.reverses),
-                                          je.actor                  = textOrNull(e.actor),
-                                          je.comment                = textOrNull(e.comment))
-                                     .returning(je.id));
-        return R::of(u(rows.front().id.value()));
+        auto rows             = (*conn_)(sqlpp::postgresql::insert_into(je)
+                               .set(je.templateId             = col(e.templ.id),
+                                    je.templateVersion        = static_cast<std::int64_t>(e.templ.version),
+                                    je.reasonId               = col(e.reason),
+                                    je.service                = e.service,
+                                    je.idempotencyKey         = textOrNull(e.idempotencyKey),
+                                    je.requestHash            = e.requestHash,
+                                    je.metadata               = textOrNull(e.metadataJson),
+                                    je.reversesJournalEntryId = idOrNull(e.reverses),
+                                    je.actor                  = textOrNull(e.actor),
+                                    je.comment                = textOrNull(e.comment))
+                               .returning(je.id));
+        const auto* const row = firstRow(rows);
+        return row ? R::of(u(row->id.value())) : R::fail(StorageFault::Failed, "the journal entry's INSERT returned no id");
       });
     if (inserted.ok())
     {
@@ -482,7 +496,7 @@ public:
     return inserted;
   }
 
-  StorageStatus insertLinks(JournalEntryId entry, const std::vector<Link>& links) override
+  StorageStatus insertLinks(JournalEntryId entry, const std::vector<Link>& links) noexcept override
   {
     if (links.empty())
     {
@@ -503,21 +517,23 @@ public:
   }
 
   StorageResult<TransferId>
-  insertTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) override
+  insertTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) noexcept override
   {
     return guarded(
       [&]
       {
         const db::ledger::LedgerTransfer t{};
-        const auto rows =
+        auto rows =
           (*conn_)(sqlpp::postgresql::insert_into(t)
                      .set(t.journalEntryId = s(entry), t.fromAccountId = s(from), t.toAccountId = s(to), t.amount = amount, t.groupRef = textOrNull(groupRef))
                      .returning(t.id));
-        return StorageResult<TransferId>::of(u(rows.front().id.value()));
+        const auto* const row = firstRow(rows);
+        return row ? StorageResult<TransferId>::of(u(row->id.value()))
+                   : StorageResult<TransferId>::fail(StorageFault::Failed, "the transfer's INSERT returned no id");
       });
   }
 
-  StorageStatus insertPostings(const std::vector<PostingRecord>& postings) override
+  StorageStatus insertPostings(const std::vector<PostingRecord>& postings) noexcept override
   {
     if (postings.empty())
     {
@@ -542,7 +558,7 @@ public:
       });
   }
 
-  StorageResult<bool> updateAccount(AccountId id, Amount balance, Seq newSeq, Seq expectedSeq) override
+  StorageResult<bool> updateAccount(AccountId id, Amount balance, Seq newSeq, Seq expectedSeq) noexcept override
   {
     return guarded(
       [&]
@@ -553,7 +569,7 @@ public:
       });
   }
 
-  StorageStatus closeAccount(AccountId id) override
+  StorageStatus closeAccount(AccountId id) noexcept override
   {
     return guarded(
       [&]() -> StorageStatus
@@ -564,7 +580,7 @@ public:
       });
   }
 
-  StorageResult<std::optional<JournalEntryRecord>> loadEntry(JournalEntryId id) override
+  StorageResult<std::optional<JournalEntryRecord>> loadEntry(JournalEntryId id) noexcept override
   {
     return guarded(
       [&]
@@ -573,7 +589,7 @@ public:
       });
   }
 
-  StorageResult<std::optional<AccountRecord>> loadAccount(AccountId id) override
+  StorageResult<std::optional<AccountRecord>> loadAccount(AccountId id) noexcept override
   {
     return guarded(
       [&]
@@ -582,7 +598,7 @@ public:
       });
   }
 
-  StorageStatus commit() override
+  StorageStatus commit() noexcept override
   {
     if (!owned_)
     {
@@ -592,7 +608,7 @@ public:
     return execute(*conn_, "COMMIT");
   }
 
-  StorageStatus rollback() override
+  StorageStatus rollback() noexcept override
   {
     if (!owned_)
     {
@@ -637,7 +653,7 @@ StorageStatus applyMigrationFile(Conn& conn, const std::string& path) noexcept
   const auto up            = all.find("-- migrate:up");
   const auto down          = all.find("-- migrate:down");
   const std::uint64_t from = up == std::string::npos ? 0 : up;
-  return execute(conn, all.substr(from, down == std::string::npos ? std::string::npos : down - from));
+  return execute(conn, std::string(boxpp::slice(all, from, down == std::string::npos ? UINT64_MAX : down - from)));
 }
 
 PostgresStorage::PostgresStorage(ConnectionSource source) noexcept : source_(std::move(source))
@@ -647,7 +663,7 @@ PostgresStorage::PostgresStorage(ConnectionSource source) noexcept : source_(std
 namespace
 {
 // A connection from the source; a source that throws or lends nothing is a Failed result.
-StorageResult<Lease> borrow(const ConnectionSource& source)
+StorageResult<Lease> borrow(const ConnectionSource& source) noexcept
 {
   return guarded(
     [&]
@@ -659,7 +675,7 @@ StorageResult<Lease> borrow(const ConnectionSource& source)
 
 // fn(conn) on a borrowed connection, guarded.
 template<class Fn>
-auto withConnection(const ConnectionSource& source, Fn&& fn) -> decltype(fn(std::declval<Conn&>()))
+auto withConnection(const ConnectionSource& source, Fn&& fn) noexcept -> decltype(fn(std::declval<Conn&>()))
 {
   using Out        = decltype(fn(std::declval<Conn&>()));
   const auto lease = borrow(source);
@@ -682,7 +698,7 @@ auto withConnection(const ConnectionSource& source, Fn&& fn) -> decltype(fn(std:
 }
 } // namespace
 
-StorageResult<std::unique_ptr<StorageTx>> PostgresStorage::begin()
+StorageResult<std::unique_ptr<StorageTx>> PostgresStorage::begin() noexcept
 {
   using R    = StorageResult<std::unique_ptr<StorageTx>>;
   auto lease = borrow(source_);
@@ -702,24 +718,25 @@ std::unique_ptr<StorageTx> PostgresStorage::join(Conn& callerConnection) noexcep
   return std::make_unique<PgTx>(callerConnection);
 }
 
-StorageResult<std::optional<AccountRecord>> PostgresStorage::findAccount(const AccountKey& key)
+StorageResult<std::optional<AccountRecord>> PostgresStorage::findAccount(const AccountKey& key) noexcept
 {
   using R = StorageResult<std::optional<AccountRecord>>;
   return withConnection(source_,
                         [&](Conn& c)
                         {
                           const db::ledger::LedgerAccount a{};
-                          const auto rows = c(sqlpp::select(sqlpp::all_of(a)).from(a).where(keyIs(a, key)));
-                          if (rows.empty())
+                          auto rows             = c(sqlpp::select(sqlpp::all_of(a)).from(a).where(keyIs(a, key)));
+                          const auto* const row = firstRow(rows);
+                          if (!row)
                           {
                             return R::of(std::nullopt);
                           }
-                          const auto acc = accountFrom(rows.front());
+                          const auto acc = accountFrom(*row);
                           return acc.ok() ? R::of(acc.value) : R::fail(*acc.failure);
                         });
 }
 
-StorageResult<std::optional<AccountRecord>> PostgresStorage::account(AccountId id)
+StorageResult<std::optional<AccountRecord>> PostgresStorage::account(AccountId id) noexcept
 {
   return withConnection(source_,
                         [&](Conn& c)
@@ -728,7 +745,7 @@ StorageResult<std::optional<AccountRecord>> PostgresStorage::account(AccountId i
                         });
 }
 
-StorageResult<std::vector<AccountRecord>> PostgresStorage::accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types)
+StorageResult<std::vector<AccountRecord>> PostgresStorage::accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept
 {
   using R = StorageResult<std::vector<AccountRecord>>;
   if (types.empty())
@@ -757,7 +774,7 @@ StorageResult<std::vector<AccountRecord>> PostgresStorage::accountsOfOwner(Owner
     });
 }
 
-StorageResult<std::optional<JournalEntryRecord>> PostgresStorage::entry(JournalEntryId id)
+StorageResult<std::optional<JournalEntryRecord>> PostgresStorage::entry(JournalEntryId id) noexcept
 {
   return withConnection(source_,
                         [&](Conn& c)
@@ -766,7 +783,7 @@ StorageResult<std::optional<JournalEntryRecord>> PostgresStorage::entry(JournalE
                         });
 }
 
-StorageResult<std::vector<JournalEntryId>> PostgresStorage::entriesByLink(const Link& link)
+StorageResult<std::vector<JournalEntryId>> PostgresStorage::entriesByLink(const Link& link) noexcept
 {
   using R = StorageResult<std::vector<JournalEntryId>>;
   return withConnection(
@@ -784,7 +801,7 @@ StorageResult<std::vector<JournalEntryId>> PostgresStorage::entriesByLink(const 
     });
 }
 
-StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ)
+StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) noexcept
 {
   using R = StorageResult<std::optional<JournalEntryId>>;
   if (accounts.empty())
@@ -801,14 +818,15 @@ StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestEntryOf(cons
                           {
                             ids.push_back(s(a));
                           }
-                          const auto rows = c(sqlpp::select(sqlpp::max(p.journalEntryId).as(latest))
-                                                .from(p.join(je).on(je.id == p.journalEntryId))
-                                                .where(p.accountId.in(sqlpp::value_list(ids)) and je.templateId == col(templ)));
-                          return rows.empty() || rows.front().latest.is_null() ? R::of(std::nullopt) : R::of(u(rows.front().latest.value()));
+                          auto rows             = c(sqlpp::select(sqlpp::max(p.journalEntryId).as(latest))
+                                          .from(p.join(je).on(je.id == p.journalEntryId))
+                                          .where(p.accountId.in(sqlpp::value_list(ids)) and je.templateId == col(templ)));
+                          const auto* const row = firstRow(rows);
+                          return !row || row->latest.is_null() ? R::of(std::nullopt) : R::of(u(row->latest.value()));
                         });
 }
 
-StorageResult<std::vector<TransferRecord>> PostgresStorage::transfersOf(AccountId account, std::uint64_t limit)
+StorageResult<std::vector<TransferRecord>> PostgresStorage::transfersOf(AccountId account, std::uint64_t limit) noexcept
 {
   using R = StorageResult<std::vector<TransferRecord>>;
   return withConnection(source_,
@@ -834,7 +852,7 @@ StorageResult<std::vector<TransferRecord>> PostgresStorage::transfersOf(AccountI
                         });
 }
 
-StorageResult<std::vector<AccountRecord>> PostgresStorage::accountsAfter(AccountId afterId, std::uint64_t limit)
+StorageResult<std::vector<AccountRecord>> PostgresStorage::accountsAfter(AccountId afterId, std::uint64_t limit) noexcept
 {
   using R = StorageResult<std::vector<AccountRecord>>;
   return withConnection(source_,
@@ -852,7 +870,7 @@ StorageResult<std::vector<AccountRecord>> PostgresStorage::accountsAfter(Account
                         });
 }
 
-StorageResult<std::vector<PostingRecord>> PostgresStorage::postingsOf(AccountId account, Seq afterSeq)
+StorageResult<std::vector<PostingRecord>> PostgresStorage::postingsOf(AccountId account, Seq afterSeq) noexcept
 {
   using R = StorageResult<std::vector<PostingRecord>>;
   return withConnection(source_,
@@ -878,7 +896,7 @@ StorageResult<std::vector<PostingRecord>> PostgresStorage::postingsOf(AccountId 
                         });
 }
 
-StorageResult<std::vector<JournalEntryRecord>> PostgresStorage::entriesAfter(JournalEntryId afterId, std::uint64_t limit)
+StorageResult<std::vector<JournalEntryRecord>> PostgresStorage::entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept
 {
   using R = StorageResult<std::vector<JournalEntryRecord>>;
   return withConnection(source_,
@@ -895,16 +913,20 @@ StorageResult<std::vector<JournalEntryRecord>> PostgresStorage::entriesAfter(Jou
                           {
                             return R::fail(*f);
                           }
-                          if (out.empty())
+                          const auto* const first = boxpp::firstOf(out);
+                          const auto* const last  = boxpp::lastOf(out);
+                          if (!first || !last)
                           {
                             return R::of(std::move(out));
                           }
+                          const JournalEntryId lo = first->id;
+                          const JournalEntryId hi = last->id;
                           std::map<JournalEntryId, JournalEntryRecord*> byId;
                           for (auto& e : out)
                           {
                             byId.emplace(e.id, &e);
                           }
-                          const auto f = loadDetails(c, byId, out.front().id, out.back().id);
+                          const auto f = loadDetails(c, byId, lo, hi);
                           return f ? R::fail(*f) : R::of(std::move(out));
                         });
 }
@@ -932,7 +954,7 @@ StorageResult<std::vector<StorageReader::UnitSum>> unitSums(Rows&& rows)
 }
 } // namespace
 
-StorageResult<std::vector<StorageReader::UnitSum>> PostgresStorage::balanceSumsByUnit()
+StorageResult<std::vector<StorageReader::UnitSum>> PostgresStorage::balanceSumsByUnit() noexcept
 {
   return withConnection(source_,
                         [&](Conn& c)
@@ -946,7 +968,7 @@ StorageResult<std::vector<StorageReader::UnitSum>> PostgresStorage::balanceSumsB
                         });
 }
 
-StorageResult<std::vector<StorageReader::UnitSum>> PostgresStorage::balanceSumsOfType(AccountType type)
+StorageResult<std::vector<StorageReader::UnitSum>> PostgresStorage::balanceSumsOfType(AccountType type) noexcept
 {
   return withConnection(source_,
                         [&](Conn& c)
@@ -960,23 +982,24 @@ StorageResult<std::vector<StorageReader::UnitSum>> PostgresStorage::balanceSumsO
                         });
 }
 
-StorageResult<std::optional<StorageReader::Checkpoint>> PostgresStorage::checkpoint(AccountId account)
+StorageResult<std::optional<StorageReader::Checkpoint>> PostgresStorage::checkpoint(AccountId account) noexcept
 {
   using R = StorageResult<std::optional<Checkpoint>>;
   return withConnection(source_,
                         [&](Conn& c)
                         {
                           const db::ledger::LedgerReconciliationCheckpoint chk{};
-                          const auto rows = c(sqlpp::select(chk.verifiedSeq, chk.verifiedBalance).from(chk).where(chk.accountId == s(account)));
-                          return rows.empty() ? R::of(std::nullopt)
-                                              : R::of(Checkpoint{
-                                                  .seq     = u(rows.front().verifiedSeq.value()),
-                                                  .balance = rows.front().verifiedBalance.value(),
-                                                });
+                          auto rows             = c(sqlpp::select(chk.verifiedSeq, chk.verifiedBalance).from(chk).where(chk.accountId == s(account)));
+                          const auto* const row = firstRow(rows);
+                          return !row ? R::of(std::nullopt)
+                                      : R::of(Checkpoint{
+                                          .seq     = u(row->verifiedSeq.value()),
+                                          .balance = row->verifiedBalance.value(),
+                                        });
                         });
 }
 
-StorageStatus PostgresStorage::saveCheckpoint(AccountId account, Checkpoint cp)
+StorageStatus PostgresStorage::saveCheckpoint(AccountId account, Checkpoint cp) noexcept
 {
   return withConnection(source_,
                         [&](Conn& c) -> StorageStatus
@@ -990,7 +1013,7 @@ StorageStatus PostgresStorage::saveCheckpoint(AccountId account, Checkpoint cp)
                         });
 }
 
-StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Catalog& catalog)
+StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Catalog& catalog) noexcept
 {
   using R = StorageResult<std::vector<std::string>>;
   return withConnection(
@@ -1026,7 +1049,7 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
         std::map<std::int64_t, std::string> m;
         for (const auto& [id, d] : catalog.ownerTypes())
         {
-          m[col(id)] = d.code + "|" + (d.hasOwnerId ? "1" : "0");
+          m.insert_or_assign(col(id), d.code + "|" + (d.hasOwnerId ? "1" : "0"));
         }
         return m;
       }();
@@ -1034,7 +1057,7 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
       std::map<std::int64_t, std::string> dbOwnerTypes;
       for (const auto& r : c(sqlpp::select(ok.id, ok.code, ok.hasOwnerId).from(ok).unconditionally()))
       {
-        dbOwnerTypes[r.id.value()] = r.code.value() + "|" + (r.hasOwnerId.value() ? "1" : "0");
+        dbOwnerTypes.insert_or_assign(r.id.value(), r.code.value() + "|" + (r.hasOwnerId.value() ? "1" : "0"));
       }
       compare("owner type", ownerTypes, dbOwnerTypes);
 
@@ -1043,7 +1066,7 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
         std::map<std::int64_t, std::string> m;
         for (const auto& [id, d] : catalog.refTypes())
         {
-          m[col(id)] = d.code;
+          m.insert_or_assign(col(id), d.code);
         }
         return m;
       }();
@@ -1051,7 +1074,7 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
       std::map<std::int64_t, std::string> dbRefTypes;
       for (const auto& r : c(sqlpp::select(rk.id, rk.code).from(rk).unconditionally()))
       {
-        dbRefTypes[r.id.value()] = r.code.value();
+        dbRefTypes.insert_or_assign(r.id.value(), r.code.value());
       }
       compare("ref type", refTypes, dbRefTypes);
 
@@ -1060,7 +1083,7 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
         std::map<std::int64_t, std::string> m;
         for (const auto& [id, d] : catalog.linkTypes())
         {
-          m[col(id)] = d.code;
+          m.insert_or_assign(col(id), d.code);
         }
         return m;
       }();
@@ -1068,7 +1091,7 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
       std::map<std::int64_t, std::string> dbLinkTypes;
       for (const auto& r : c(sqlpp::select(lk.id, lk.code).from(lk).unconditionally()))
       {
-        dbLinkTypes[r.id.value()] = r.code.value();
+        dbLinkTypes.insert_or_assign(r.id.value(), r.code.value());
       }
       compare("link type", linkTypes, dbLinkTypes);
 
@@ -1077,8 +1100,9 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
         std::map<std::int64_t, std::string> m;
         for (const auto& [id, d] : catalog.accountTypes())
         {
-          m[col(id)] = d.code + "|" + std::to_string(col(d.ownerType)) + "|" + (d.refType ? std::to_string(col(*d.refType)) : "NULL") + "|" +
-                       (d.allowNegative ? "1" : "0") + "|" + d.notes;
+          m.insert_or_assign(col(id),
+                             d.code + "|" + std::to_string(col(d.ownerType)) + "|" + (d.refType ? std::to_string(col(*d.refType)) : "NULL") + "|" +
+                               (d.allowNegative ? "1" : "0") + "|" + d.notes);
         }
         return m;
       }();
@@ -1086,9 +1110,10 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
       std::map<std::int64_t, std::string> dbAccountTypes;
       for (const auto& r : c(sqlpp::select(at.id, at.code, at.ownerTypeId, at.refTypeId, at.allowNegative, at.notes).from(at).unconditionally()))
       {
-        dbAccountTypes[r.id.value()] = r.code.value() + "|" + std::to_string(r.ownerTypeId.value()) + "|" +
-                                       (r.refTypeId.is_null() ? std::string("NULL") : std::to_string(r.refTypeId.value())) + "|" +
-                                       (r.allowNegative.value() ? "1" : "0") + "|" + r.notes.value();
+        dbAccountTypes.insert_or_assign(r.id.value(),
+                                        r.code.value() + "|" + std::to_string(r.ownerTypeId.value()) + "|" +
+                                          (r.refTypeId.is_null() ? std::string("NULL") : std::to_string(r.refTypeId.value())) + "|" +
+                                          (r.allowNegative.value() ? "1" : "0") + "|" + r.notes.value());
       }
       compare("account type", accountTypes, dbAccountTypes);
       return R::of(std::move(diffs));

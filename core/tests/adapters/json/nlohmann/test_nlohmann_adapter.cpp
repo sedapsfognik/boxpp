@@ -3,6 +3,7 @@
 #include "models/UserProfile.hpp"
 #include "models/UserProfileValidator.hpp"
 #include "nlohmann/json.hpp"
+#include "utils/nlohmann_access.hpp"
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <gtest/gtest.h>
@@ -47,8 +48,8 @@ TEST(NlohmannAdapterTest, MissingRequiredFieldFailsValidation)
 
 TEST(NlohmannAdapterTest, InvalidEmailFailsValidation)
 {
-  auto invalidProfile     = createValidProfile();
-  invalidProfile["email"] = "invalid-email";
+  auto invalidProfile = createValidProfile();
+  boxpp::test::setMember(invalidProfile, "email", "invalid-email");
 
   const auto [model, error] = UserProfileValidator::create<boxpp::NlohmannJsonReader>(invalidProfile.dump());
   EXPECT_TRUE(model == nullptr);
@@ -59,7 +60,7 @@ TEST(NlohmannAdapterTest, InvalidNestedAddressFailsValidation)
 {
   auto invalidProfile = createValidProfile();
   // Remove a required field from the nested address object
-  invalidProfile["address"] = {{"street", "123 Main St"}, {"zipcode", "12345"}};
+  boxpp::test::setMember(invalidProfile, "address", json{{"street", "123 Main St"}, {"zipcode", "12345"}});
 
   const auto [model, error] = UserProfileValidator::create<boxpp::NlohmannJsonReader>(invalidProfile.dump());
   EXPECT_TRUE(model == nullptr);
@@ -71,7 +72,7 @@ TEST(NlohmannAdapterTest, ValidNestedAddressPassesValidation)
   auto validProfile = createValidProfile();
 
   // Explicitly ensure address is a well-formed Address object
-  validProfile["address"] = {{"street", "456 Elm St"}, {"city", "Metropolis"}, {"zipcode", "67890"}};
+  boxpp::test::setMember(validProfile, "address", json{{"street", "456 Elm St"}, {"city", "Metropolis"}, {"zipcode", "67890"}});
 
   const auto [model, error] = UserProfileValidator::create<boxpp::NlohmannJsonReader>(validProfile.dump());
   EXPECT_TRUE(model != nullptr);
@@ -82,10 +83,12 @@ TEST(NlohmannAdapterTest, ArrayFieldsOnUserProfileValidateCorrectly)
 {
   auto profile = createValidProfile();
 
-  profile["tags"]              = json::array({"vip", "highroller"});
-  profile["scores"]            = json::array({100, 200, 300});
-  profile["previousAddresses"] = json::array({json{{"street", "111 First St"}, {"city", "Springfield"}, {"zipcode", "12345"}},
-                                              json{{"street", "222 Second St"}, {"city", "Metropolis"}, {"zipcode", "54321"}}});
+  boxpp::test::setMember(profile, "tags", json::array({"vip", "highroller"}));
+  boxpp::test::setMember(profile, "scores", json::array({100, 200, 300}));
+  boxpp::test::setMember(profile,
+                         "previousAddresses",
+                         json::array({json{{"street", "111 First St"}, {"city", "Springfield"}, {"zipcode", "12345"}},
+                                      json{{"street", "222 Second St"}, {"city", "Metropolis"}, {"zipcode", "54321"}}}));
 
   const auto [model, error] = UserProfileValidator::create<boxpp::NlohmannJsonReader>(profile.dump());
   EXPECT_TRUE(model != nullptr);
@@ -97,14 +100,16 @@ TEST(NlohmannAdapterTest, InvalidArrayElementFailsValidationOnUserProfile)
   auto profile = createValidProfile();
 
   // tags array contains a non-string element
-  profile["tags"] = json::array({"vip", 42, "highroller"});
+  boxpp::test::setMember(profile, "tags", json::array({"vip", 42, "highroller"}));
 
   // scores array contains a non-integer element
-  profile["scores"] = json::array({100, "not-a-number", 300});
+  boxpp::test::setMember(profile, "scores", json::array({100, "not-a-number", 300}));
 
   // previousAddresses contains an Address missing required field "city"
-  profile["previousAddresses"] =
-    json::array({json{{"street", "111 First St"}, {"city", "Springfield"}, {"zipcode", "12345"}}, json{{"street", "222 Second St"}, {"zipcode", "54321"}}});
+  boxpp::test::setMember(
+    profile,
+    "previousAddresses",
+    json::array({json{{"street", "111 First St"}, {"city", "Springfield"}, {"zipcode", "12345"}}, json{{"street", "222 Second St"}, {"zipcode", "54321"}}}));
 
   const auto [model, error] = UserProfileValidator::create<boxpp::NlohmannJsonReader>(profile.dump());
   EXPECT_TRUE(model == nullptr);

@@ -2,6 +2,9 @@
 
 // Notes storage — the one door to the demo's tables.
 //
+// Nothing here throws: sqlpp11's exceptions are caught at
+// the one boundary in NotesStorage.cpp and come back as the result's error.
+//
 // Models in, models out. The notes live in the `notes` PostgreSQL database;
 // every stored note is also recorded in the `audit` MySQL database. Both are
 // resources the service spec declares and owns: their tables come from the
@@ -27,15 +30,15 @@ namespace demo::storage
 
 /// INSERTs the note with a new public id, records it in the audit table and
 /// returns it as stored: with its generated id and the database's created_at.
-boxpp::CreateResult<Note> createNote(DemoService& service, const CreateNoteRequest& request);
+boxpp::CreateResult<Note> createNote(DemoService& service, const CreateNoteRequest& request) noexcept;
 
 /// Every stored note, oldest first.
-boxpp::CreateResult<NoteList> listNotes(DemoService& service);
+boxpp::CreateResult<NoteList> listNotes(DemoService& service) noexcept;
 
 /// The newest `limit` notes, newest first.
-boxpp::CreateResult<NoteList> latestNotes(DemoService& service, uint32_t limit);
+boxpp::CreateResult<NoteList> latestNotes(DemoService& service, std::uint32_t limit) noexcept;
 
 /// The note with this public id; nullopt when there is none.
-std::optional<boxpp::CreateResult<Note>> findNote(DemoService& service, const boxpp::Uuid& publicId);
+std::optional<boxpp::CreateResult<Note>> findNote(DemoService& service, const boxpp::Uuid& publicId) noexcept;
 
 } // namespace demo::storage

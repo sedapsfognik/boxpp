@@ -103,9 +103,9 @@ def _field_to_url_text(getter: str, field_type: str) -> str:
     A derived type (`uuid`, `NoteId`, `timestamp`…) is unwrapped to its wire
     value first; a non-string wire value is printed as the server reads it.
     """
-    base = field_type
+    base, optional = field_type, None
     if base.startswith("optional<") and base.endswith(">"):
-        base, getter = base[len("optional<"):-1], f"(*{getter})"
+        base, optional, getter = base[len("optional<"):-1], getter, f"(*{getter})"
     wire, root = getter, base
     if _type_registry is not None and base in _type_registry:
         wire = _type_registry.field_cpp(base, _namespace)["unwrap"].replace("{value}", getter)
@@ -116,6 +116,9 @@ def _field_to_url_text(getter: str, field_type: str) -> str:
         text = f'std::string({wire} ? "true" : "false")'
     else:
         text = f"std::to_string({wire})"
+    if optional:
+        # An absent optional field leaves its path segment empty: checked before it is read.
+        return f"({optional} ? urlEncode({text}) : std::string())"
     return f"urlEncode({text})"
 
 
@@ -242,7 +245,7 @@ def _gen_declaration(op: Dict) -> str:
 
     comment = f"  // {http} {path}  [auth: {auth}]"
     params_str = ", ".join(params)
-    return f"{comment}\n  {return_type} {method_name}({params_str});"
+    return f"{comment}\n  {return_type} {method_name}({params_str}) noexcept;"
 
 
 def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path]) -> str:
@@ -266,7 +269,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     path = op["path"]
 
     lines: List[str] = []
-    lines.append(f"inline {return_type} {service_name}Client::{method_name}({params_str}) {{")
+    lines.append(f"inline {return_type} {service_name}Client::{method_name}({params_str}) noexcept {{")
 
     # ── URL ──────────────────────────────────────────────────────────────────
     url = _url_expr(path, query_model, path_model, models_dir)
@@ -285,7 +288,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     # ── Optional HTTP headers ─────────────────────────────────────────────────
     for h in header_names:
         cpp_name = _header_to_cpp_param(h)
-        lines.append(f'    if ({cpp_name}.has_value()) headers["{h}"] = *{cpp_name};')
+        lines.append(f'    if ({cpp_name}.has_value()) headers.insert_or_assign("{h}", *{cpp_name});')
 
     # ── Serialise request body ────────────────────────────────────────────────
     if body_model:
@@ -304,7 +307,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             lines.append("        }")
             lines.append("        list.push_back(*writeResult.data);")
             lines.append("    }")
-            lines.append("    const std::string serializedBody = list.dump();")
+            lines.append("    const std::string serializedBody = list.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);")
         elif mime == "application/json":
             lines.append("    boxpp::ensureNlohmannJsonWriterRegistered();")
             lines.append(f'    const auto writeResult = {body_model}Validator::write<nlohmann::json>(req, "{mime}");')
@@ -312,10 +315,10 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
             lines.append(f"        return {error_ret};")
             lines.append("    }")
-            lines.append("    const std::string serializedBody = writeResult.data->dump();")
+            lines.append("    const std::string serializedBody = writeResult.data->dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);")
         else:
             lines.append(f'    const auto writeResult = {body_model}Validator::write<std::string>(req, "{mime}");')
-            lines.append("    if (!writeResult.ok()) {")
+            lines.append("    if (!writeResult.ok() || !writeResult.data.has_value()) {")
             error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
             lines.append(f"        return {error_ret};")
             lines.append("    }")
@@ -480,7 +483,8 @@ def _client_class(service_name: str, server: str, operations: List[Dict], models
 ///   if (result.ok()) {{ /* use *result.data */ }}
 class {service_name}Client {{
 public:
-    /// Returns a fresh JWT bearer token string on each call.
+    /// Returns a fresh JWT bearer token string on each call. It must not throw: the client's
+    /// methods are noexcept.
     using JwtProvider = std::function<std::string()>;
 
     /// @param transport    HTTP transport implementation (required).
@@ -493,34 +497,34 @@ public:
         JwtProvider jwtProvider = {{}},
         std::string apiKey      = {{}},
         std::string baseUrl     = {{}},
-        std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{{10000}});
+        std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{{10000}}) noexcept;
 
     // ── Endpoints ─────────────────────────────────────────────────────────────
 {declarations}
 
 private:
     // ── Auth header builders ──────────────────────────────────────────────────
-    std::map<std::string, std::string> noAuthHeaders()  const;
-    std::map<std::string, std::string> jwtHeaders()     const;
-    std::map<std::string, std::string> apiKeyHeaders()  const;
+    std::map<std::string, std::string> noAuthHeaders()  const noexcept;
+    std::map<std::string, std::string> jwtHeaders()     const noexcept;
+    std::map<std::string, std::string> apiKeyHeaders()  const noexcept;
 
     // ── URL builders ──────────────────────────────────────────────────────────
     // Serialises a request model to JSON via its validator, then converts the
     // JSON key-value pairs into a URL query string (?k1=v1&k2=v2), leaving out
     // the fields the path already carries.
     template<typename QueryModel, typename QueryValidator>
-    static std::string buildQueryString(const QueryModel& params, const std::set<std::string>& inPath = {{}});
+    static std::string buildQueryString(const QueryModel& params, const std::set<std::string>& inPath = {{}}) noexcept;
 
     /// Percent-encodes everything but RFC 3986 unreserved characters.
-    static std::string urlEncode(std::string_view text);
+    static std::string urlEncode(std::string_view text) noexcept;
 
     // ── Response parser ───────────────────────────────────────────────────────
     template<typename Model, typename Validator>
-    static boxpp::ClientResult<Model> parseJsonResponse(const boxpp::HttpClientResponse& resp);
+    static boxpp::ClientResult<Model> parseJsonResponse(const boxpp::HttpClientResponse& resp) noexcept;
     template<typename Model, typename Validator>
-    static boxpp::ClientResult<std::vector<Model>> parseJsonListResponse(const boxpp::HttpClientResponse& resp);
+    static boxpp::ClientResult<std::vector<Model>> parseJsonListResponse(const boxpp::HttpClientResponse& resp) noexcept;
     // "HTTP <status>: <the Error body's message>"; a status the spec doesn't declare says so.
-    static std::string errorOf(const boxpp::HttpClientResponse& resp, std::initializer_list<int> declared);
+    static std::string errorOf(const boxpp::HttpClientResponse& resp, std::initializer_list<int> declared) noexcept;
 
     std::shared_ptr<boxpp::IHttpTransport> transport_;
     JwtProvider                     jwtProvider_;
@@ -538,7 +542,7 @@ inline {service_name}Client::{service_name}Client(
     JwtProvider jwtProvider,
     std::string apiKey,
     std::string baseUrl,
-    std::chrono::milliseconds timeoutMs)
+    std::chrono::milliseconds timeoutMs) noexcept
     : transport_(std::move(transport))
     , jwtProvider_(std::move(jwtProvider))
     , apiKey_(std::move(apiKey))
@@ -550,16 +554,16 @@ inline {service_name}Client::{service_name}Client(
 // Auth header helpers
 // =============================================================================
 
-inline std::map<std::string, std::string> {service_name}Client::noAuthHeaders() const {{
+inline std::map<std::string, std::string> {service_name}Client::noAuthHeaders() const noexcept {{
     return {{}};
 }}
 
-inline std::map<std::string, std::string> {service_name}Client::jwtHeaders() const {{
+inline std::map<std::string, std::string> {service_name}Client::jwtHeaders() const noexcept {{
     if (!jwtProvider_) return {{}};
     return {{ {{ "Authorization", "Bearer " + jwtProvider_() }} }};
 }}
 
-inline std::map<std::string, std::string> {service_name}Client::apiKeyHeaders() const {{
+inline std::map<std::string, std::string> {service_name}Client::apiKeyHeaders() const noexcept {{
     if (apiKey_.empty()) return {{}};
     return {{ {{ "X-Api-Key", apiKey_ }} }};
 }}
@@ -568,7 +572,7 @@ inline std::map<std::string, std::string> {service_name}Client::apiKeyHeaders() 
 // Query string builder
 // =============================================================================
 
-inline std::string {service_name}Client::urlEncode(std::string_view text) {{
+inline std::string {service_name}Client::urlEncode(std::string_view text) noexcept {{
     std::ostringstream out;
     out << std::hex << std::uppercase << std::setfill('0');
     for (unsigned char c : text) {{
@@ -583,7 +587,7 @@ inline std::string {service_name}Client::urlEncode(std::string_view text) {{
 
 template<typename QueryModel, typename QueryValidator>
 inline std::string {service_name}Client::buildQueryString(const QueryModel& params,
-                                                        const std::set<std::string>& inPath) {{
+                                                        const std::set<std::string>& inPath) noexcept {{
     // Serialise to JSON via the same validator used on the server side, then
     // convert the JSON object to a URL query string.
     const auto writeResult = QueryValidator::template write<nlohmann::json>(params, "application/json");
@@ -597,7 +601,7 @@ inline std::string {service_name}Client::buildQueryString(const QueryModel& para
         if (val.is_null() || inPath.count(key) != 0) continue;
         qs << (first ? "?" : "&") << urlEncode(key) << "=";
         first = false;
-        qs << urlEncode(val.is_string() ? val.template get<std::string>() : val.dump());
+        qs << urlEncode(val.is_string() ? val.template get<std::string>() : val.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
     }}
     return qs.str();
 }}
@@ -608,7 +612,7 @@ inline std::string {service_name}Client::buildQueryString(const QueryModel& para
 
 template<typename Model, typename Validator>
 inline boxpp::ClientResult<Model> {service_name}Client::parseJsonResponse(
-    const boxpp::HttpClientResponse& resp) {{
+    const boxpp::HttpClientResponse& resp) noexcept {{
     const auto result = Validator::template create<boxpp::NlohmannJsonReader>(resp.body);
     if (!result.ok()) {{
         return {{ nullptr, result.error.value_or("response parse error"), resp.statusCode }};
@@ -616,21 +620,24 @@ inline boxpp::ClientResult<Model> {service_name}Client::parseJsonResponse(
     return {{ result.model, std::nullopt, resp.statusCode }};
 }}
 
-inline std::string {service_name}Client::errorOf(const boxpp::HttpClientResponse& resp, std::initializer_list<int> declared) {{
+inline std::string {service_name}Client::errorOf(const boxpp::HttpClientResponse& resp, std::initializer_list<int> declared) noexcept {{
     std::string message = "HTTP " + std::to_string(resp.statusCode);
     if (std::find(declared.begin(), declared.end(), resp.statusCode) == declared.end()) {{
         return message + ", which the spec doesn't declare";
     }}
     const auto body = nlohmann::json::parse(resp.body, nullptr, /*allow_exceptions=*/false);
-    if (body.is_object() && body.contains("error") && body["error"].is_string()) {{
-        message += ": " + body["error"].get<std::string>();
+    if (body.is_object()) {{
+        const auto error = body.find("error");
+        if (error != body.end() && error->is_string()) {{
+            message += ": " + error->get<std::string>();
+        }}
     }}
     return message;
 }}
 
 template<typename Model, typename Validator>
 inline boxpp::ClientResult<std::vector<Model>> {service_name}Client::parseJsonListResponse(
-    const boxpp::HttpClientResponse& resp) {{
+    const boxpp::HttpClientResponse& resp) noexcept {{
     const auto list = nlohmann::json::parse(resp.body, nullptr, /*allow_exceptions=*/false);
     if (list.is_discarded()) {{
         return {{ nullptr, "response parse error: not JSON", resp.statusCode }};
@@ -640,12 +647,14 @@ inline boxpp::ClientResult<std::vector<Model>> {service_name}Client::parseJsonLi
     }}
     auto models = std::make_shared<std::vector<Model>>();
     models->reserve(list.size());
-    for (std::size_t i = 0; i < list.size(); ++i) {{
-        const auto result = Validator::template create<boxpp::NlohmannJsonReader>(list[i].dump());
-        if (!result.ok()) {{
+    std::uint64_t i = 0;
+    for (const auto& element : list) {{
+        const auto result = Validator::template create<boxpp::NlohmannJsonReader>(element.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+        if (!result.ok() || !result.model) {{
             return {{ nullptr, "[" + std::to_string(i) + "] " + result.error.value_or("response parse error"), resp.statusCode }};
         }}
         models->push_back(*result.model);
+        ++i;
     }}
     return {{ models, std::nullopt, resp.statusCode }};
 }}

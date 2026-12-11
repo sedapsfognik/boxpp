@@ -85,8 +85,9 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 - Constraints: `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, and for
   integers `except: [..]` (values the range allows but the field doesn't, e.g.
   `except: [0]`; each must lie in the range). Patterns use Boost.Regex.
-- Generated: `<Model>.hpp`, an immutable class with const getters and a private
-  constructor, plus `<Model>Validator.hpp`, the only way to build one
+- Generated: `<Model>.hpp`, an immutable class with const getters and a
+  constructor that takes a private key (`ConstructKey`) only its validator can name,
+  plus `<Model>Validator.hpp`, the only way to build one
   (`create(...)` → `CreateResult`, `write<T>()` → `WriteResult`). A model instance
   is valid by construction.
 
@@ -186,7 +187,7 @@ resources:            # every kind is a list of names; each name needs a setting
   `json::array<Model>` for a list) or `<status>: none`. Exactly one 2xx.
   `json::Error` is boxpp's error body (`{"error", "code"}`), for a 4xx or 5xx.
   boxpp answers 400 (an input fails validation), 401 (authorization fails) and
-  500 (the handler throws) by itself, as a JSON Error; a spec doesn't declare
+  500 (a handler result it can't send: a null, refused or unwritable model) by itself, as a JSON Error; a spec doesn't declare
   401 or 500 (400 only when the handler refuses on its own too). A root
   `responses:` block adds error statuses to every HTTP endpoint; an endpoint
   can't change one.

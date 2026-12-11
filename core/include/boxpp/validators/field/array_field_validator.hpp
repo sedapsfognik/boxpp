@@ -82,41 +82,27 @@ struct ElementValidatorInvoker
       // Scalar field validator used directly as element validator. We
       // validate each element via a synthetic field named
       // detail::kArrayElementFieldName on the element reader.
-      try
-      {
-        const auto elementReader = adapter.getArrayFieldElement(fieldName, index);
-        if (!elementReader)
-        {
-          return false;
-        }
-        const T validator(detail::kArrayElementFieldName);
-        const auto error = validator.validate(*elementReader);
-        return !error.has_value();
-      }
-      catch (...)
+      const auto elementReader = adapter.getArrayFieldElement(fieldName, index);
+      if (!elementReader)
       {
         return false;
       }
+      const T validator(detail::kArrayElementFieldName);
+      const auto error = validator.validate(*elementReader);
+      return !error.has_value();
     }
     else if constexpr (HasObjectStyleValidate<T>::value)
     {
       // Object validator (e.g., generated AddressValidator) applied to
       // each element reader directly.
-      try
-      {
-        const auto elementReader = adapter.getArrayFieldElement(fieldName, index);
-        if (!elementReader)
-        {
-          return false;
-        }
-        const T validator{};
-        const auto error = validator.validate(*elementReader);
-        return !error.has_value();
-      }
-      catch (...)
+      const auto elementReader = adapter.getArrayFieldElement(fieldName, index);
+      if (!elementReader)
       {
         return false;
       }
+      const T validator{};
+      const auto error = validator.validate(*elementReader);
+      return !error.has_value();
     }
     else
     {
@@ -152,21 +138,14 @@ struct ElementValidator
 {
   static bool validate(const IDataReader& adapter, const std::string& fieldName, std::uint64_t index) noexcept
   {
-    try
-    {
-      const auto elementReader = adapter.getArrayFieldElement(fieldName, index);
-      if (!elementReader)
-      {
-        return false;
-      }
-      const ScalarValidator validator(detail::kArrayElementFieldName);
-      const auto error = validator.validate(*elementReader);
-      return !error.has_value();
-    }
-    catch (...)
+    const auto elementReader = adapter.getArrayFieldElement(fieldName, index);
+    if (!elementReader)
     {
       return false;
     }
+    const ScalarValidator validator(detail::kArrayElementFieldName);
+    const auto error = validator.validate(*elementReader);
+    return !error.has_value();
   }
 };
 
@@ -182,7 +161,7 @@ public:
                                std::optional<std::uint64_t> minLength = std::nullopt,
                                std::optional<std::uint64_t> maxLength = std::nullopt,
                                bool isOptional                        = false,
-                               bool isNullable                        = false)
+                               bool isNullable                        = false) noexcept
     : FieldValidatorBase(fieldName, isOptional, isNullable)
     , minLength_(minLength)
     , maxLength_(maxLength)
@@ -191,73 +170,62 @@ public:
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept
   {
-    try
+    const std::string& fieldName = getFieldName();
+
+    if (const auto err = adapter.hasField(fieldName))
     {
-      const std::string& fieldName = getFieldName();
-
-      if (const auto err = adapter.hasField(fieldName))
+      if (isOptional())
       {
-        if (isOptional())
-        {
-          return std::nullopt;
-        }
-        return err.value();
+        return std::nullopt;
       }
+      return *err;
+    }
 
-      if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
+    if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
+    {
+      if (isNullable())
       {
-        if (isNullable())
-        {
-          return std::nullopt;
-        }
-        return "Field '" + fieldName + "' cannot be null";
+        return std::nullopt;
       }
+      return "Field '" + fieldName + "' cannot be null";
+    }
 
-      if (const auto err = adapter.isArrayField(fieldName))
-      {
-        return err.value();
-      }
+    if (const auto err = adapter.isArrayField(fieldName))
+    {
+      return *err;
+    }
 
-      std::uint64_t length = 0;
-      if (const auto err = adapter.getArrayFieldSize(fieldName, length))
-      {
-        return err.value();
-      }
+    std::uint64_t length = 0;
+    if (const auto err = adapter.getArrayFieldSize(fieldName, length))
+    {
+      return *err;
+    }
 
-      if (minLength_ && length < minLength_.value())
+    if (minLength_ && length < *minLength_)
+    {
+      std::ostringstream oss;
+      oss << "Field '" << fieldName << "' length " << length << " is less than minimum required length " << *minLength_;
+      return oss.str();
+    }
+
+    if (maxLength_ && length > *maxLength_)
+    {
+      std::ostringstream oss;
+      oss << "Field '" << fieldName << "' length " << length << " exceeds maximum allowed length " << *maxLength_;
+      return oss.str();
+    }
+
+    for (std::uint64_t i = 0; i < length; ++i)
+    {
+      if (!detail::ElementValidatorInvoker<ElementValidator>::validate(adapter, fieldName, i))
       {
         std::ostringstream oss;
-        oss << "Field '" << fieldName << "' length " << length << " is less than minimum required length " << minLength_.value();
+        oss << "Element " << i << " of field '" << fieldName << "' has unexpected type";
         return oss.str();
       }
-
-      if (maxLength_ && length > maxLength_.value())
-      {
-        std::ostringstream oss;
-        oss << "Field '" << fieldName << "' length " << length << " exceeds maximum allowed length " << maxLength_.value();
-        return oss.str();
-      }
-
-      for (std::uint64_t i = 0; i < length; ++i)
-      {
-        if (!detail::ElementValidatorInvoker<ElementValidator>::validate(adapter, fieldName, i))
-        {
-          std::ostringstream oss;
-          oss << "Element " << i << " of field '" << fieldName << "' has unexpected type";
-          return oss.str();
-        }
-      }
-
-      return std::nullopt;
     }
-    catch (const std::exception& e)
-    {
-      return std::string("Array validator threw exception: ") + e.what();
-    }
-    catch (...)
-    {
-      return std::string("Array validator threw unknown exception");
-    }
+
+    return std::nullopt;
   }
 };
 

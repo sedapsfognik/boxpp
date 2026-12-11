@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const WithdrawalPaid& body)
+Receipt post(const WithdrawalPaid& body) noexcept
 {
   const ledger::templates::withdrawal::Args withdrawal{
     .player          = body.player().value(),

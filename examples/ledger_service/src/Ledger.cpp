@@ -7,9 +7,9 @@
 #include <algorithm>
 #include <map>
 #include <memory>
-#include <stdexcept>
 #include <vector>
 
+#include <boxpp/fatal.hpp>
 #include <boxpp/service/PostgresClient.hpp>
 #include <spdlog/spdlog.h>
 
@@ -30,19 +30,19 @@ struct Runtime
 std::unique_ptr<Runtime> runtime;
 
 // Before start(): a ledger with nothing to run on refuses everything, as values.
-ledger::Ledger& inert()
+ledger::Ledger& inert() noexcept
 {
   static ledger::Ledger ledger{nullptr, nullptr};
   return ledger;
 }
 
-std::string why(const ledger::StorageFailure& f)
+std::string why(const ledger::StorageFailure& f) noexcept
 {
   return ledger_api::toStringStd(f.fault) + ": " + f.message;
 }
 
 // An account's key by its row id, for the answers that name accounts.
-ledger::ReadResult<std::optional<ledger::AccountKey>> keyOf(ledger::AccountId id)
+ledger::ReadResult<std::optional<ledger::AccountKey>> keyOf(ledger::AccountId id) noexcept
 {
   using R = ledger::ReadResult<std::optional<ledger::AccountKey>>;
   if (!runtime)
@@ -57,7 +57,7 @@ ledger::ReadResult<std::optional<ledger::AccountKey>> keyOf(ledger::AccountId id
   return R::of(stored.value ? std::optional<ledger::AccountKey>(stored.value->key) : std::nullopt);
 }
 
-std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger::Amount>& touched)
+std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger::Amount>& touched) noexcept
 {
   std::vector<AccountBalance> out;
   for (const auto& [key, balance] : touched)
@@ -81,9 +81,14 @@ std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger
 
 } // namespace
 
-bool start(LedgerService& service)
+bool start(LedgerService& service) noexcept
 {
   const auto catalog = ledger::chart::standardCatalog();
+  if (!catalog)
+  {
+    spdlog::error("[ledger] no chart");
+    return false;
+  }
   if (!catalog->ok())
   {
     for (const auto& e : catalog->errors())
@@ -93,14 +98,20 @@ bool start(LedgerService& service)
     return false;
   }
   // Every storage transaction borrows a connection from boxpp's pool for the `ledger` database;
-  // the guard returns it when the transaction (or read) is done.
+  // the guard returns it when the transaction (or read) is done. A pool that isn't connected
+  // lends nothing: a Lease without a connection, which the storage answers as Failed.
   const auto storage = std::make_shared<ledger::pg::PostgresStorage>(
-    [&service]
+    [&service]() -> ledger::pg::Lease
     {
-      const auto guard = std::make_shared<boxpp::PostgresConnectionGuard>(service.ledgerPostgres().acquireConnection());
+      auto guard = service.ledgerPostgres().acquireConnection();
+      if (!guard)
+      {
+        return ledger::pg::Lease{};
+      }
+      const auto held = std::make_shared<boxpp::PostgresConnectionGuard>(std::move(*guard));
       return ledger::pg::Lease{
-        .conn = &**guard,
-        .hold = guard,
+        .conn = &**held,
+        .hold = held,
       };
     });
 
@@ -129,32 +140,32 @@ bool start(LedgerService& service)
   return true;
 }
 
-void stop()
+void stop() noexcept
 {
   runtime.reset();
 }
 
-ledger::Ledger& engine()
+ledger::Ledger& engine() noexcept
 {
   return runtime ? *runtime->ledger : inert();
 }
 
-std::string providerRef(ledger_api::PaymentProvider provider)
+std::string providerRef(ledger_api::PaymentProvider provider) noexcept
 {
   return ledger_api::toStringStd(provider);
 }
 
-std::optional<ledger_api::Cents> cents(const ledger::Amount amount)
+std::optional<ledger_api::Cents> cents(const ledger::Amount amount) noexcept
 {
   return ledger_api::Cents::create(amount).value;
 }
 
-std::shared_ptr<Account> accountOf(const ledger::AccountKey& key)
+std::shared_ptr<Account> accountOf(const ledger::AccountKey& key) noexcept
 {
   return AccountValidator::create(key.type, key.owner, key.ref, MoneyConfigValidator::create(key.unit.moneyType, key.unit.currency).model).model;
 }
 
-ledger::templates::Meta meta(ledger_api::UpdateBalanceReason reason, std::optional<std::string> actor, std::optional<std::string> comment)
+ledger::templates::Meta meta(ledger_api::UpdateBalanceReason reason, std::optional<std::string> actor, std::optional<std::string> comment) noexcept
 {
   return ledger::templates::Meta{
     .service = kServiceName,
@@ -166,19 +177,19 @@ ledger::templates::Meta meta(ledger_api::UpdateBalanceReason reason, std::option
 
 namespace
 {
-Receipt receipt(ledger::PostingResult result, ledger::JournalEntryId entry, std::vector<AccountBalance> balances, std::optional<std::string> error)
+Receipt receipt(ledger::PostingResult result, ledger::JournalEntryId entry, std::vector<AccountBalance> balances, std::optional<std::string> error) noexcept
 {
   auto made = ReceiptValidator::create(result, entry, error, balances);
   if (!made.model)
   {
-    // A Receipt the model refuses (it has no constraints that a posting could break) would be a bug.
-    throw std::logic_error("Receipt: " + made.error.value_or("not created"));
+    // A Receipt the model refuses (it has no constraints that a posting could break) is a bug.
+    boxpp::fatal("Receipt: " + made.error.value_or("not created"));
   }
   return *made.model;
 }
 } // namespace
 
-Receipt answer(const ledger::PostOutcome& out)
+Receipt answer(const ledger::PostOutcome& out) noexcept
 {
   switch (out.result)
   {
@@ -196,18 +207,18 @@ Receipt answer(const ledger::PostOutcome& out)
   }
 }
 
-Receipt answer(const ledger::Result<ledger::JournalEntrySpec>& spec)
+Receipt answer(const ledger::Result<ledger::JournalEntrySpec>& spec) noexcept
 {
   return spec.ok() ? answer(engine().post(*spec.value)) : refused(ledger::PostingResult::Invalid, spec.error);
 }
 
-Receipt refused(ledger::PostingResult result, const std::string& why)
+Receipt refused(ledger::PostingResult result, const std::string& why) noexcept
 {
   const std::string error = ledger_api::toStringStd(result) + (why.empty() ? "" : ": " + why);
   return receipt(result, 0, {}, error);
 }
 
-CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds)
+CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds) noexcept
 {
   CasinoLegs out;
   std::optional<std::string> unreadable; // a key read that failed inside legsOf
@@ -255,7 +266,13 @@ CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds)
   return out;
 }
 
-Read<PlayerBalances> playerBalances(const ledger_api::PlayerId& player)
+std::string storedValueRefused(const std::string& what) noexcept
+{
+  spdlog::error("[ledger] {}", what);
+  return what;
+}
+
+Read<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) noexcept
 {
   const auto balances = engine().balancesOf(ledger::OwnerType::Player, player.value());
   if (!balances.ok())
@@ -279,14 +296,14 @@ Read<PlayerBalances> playerBalances(const ledger_api::PlayerId& player)
   return Read<PlayerBalances>::of(PlayerBalancesValidator::create(player, accounts));
 }
 
-Read<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player)
+Read<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player) noexcept
 {
   const auto revision = engine().latestEntryOf(player.value(), ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequested);
   return revision.ok() ? Read<WithdrawalRevision>::of(WithdrawalRevisionValidator::create(player, revision.value.value_or(0)))
                        : Read<WithdrawalRevision>::unavailableBecause(why(*revision.failure));
 }
 
-Read<JournalEntry> journalEntry(ledger::JournalEntryId id)
+Read<JournalEntry> journalEntry(ledger::JournalEntryId id) noexcept
 {
   using R           = Read<JournalEntry>;
   const auto stored = engine().entry(id);
@@ -318,7 +335,7 @@ Read<JournalEntry> journalEntry(ledger::JournalEntryId id)
       const auto view = key.value ? accountOf(*key.value) : nullptr;
       if (!view)
       {
-        throw std::logic_error("account " + std::to_string(aid) + " of entry " + std::to_string(id) + " has no protocol view");
+        return R::unavailableBecause(storedValueRefused("account " + std::to_string(aid) + " of entry " + std::to_string(id) + " has no protocol view"));
       }
       accounts.emplace(aid, view);
     }
@@ -326,8 +343,12 @@ Read<JournalEntry> journalEntry(ledger::JournalEntryId id)
   std::vector<TransferLine> transfers;
   for (const auto& t : entry.transfers)
   {
+    // Every account of the transfers is in `accounts` (filled above).
+    const auto from   = accounts.find(t.fromId);
+    const auto to     = accounts.find(t.toId);
     const auto amount = cents(t.amount);
-    if (const auto made = amount ? TransferLineValidator::create(*amount, accounts.at(t.fromId), accounts.at(t.toId)) : TransferLineValidator::CreateResult{};
+    if (const auto made = amount && from != accounts.end() && to != accounts.end() ? TransferLineValidator::create(*amount, from->second, to->second)
+                                                                                   : TransferLineValidator::CreateResult{};
         made.model)
     {
       transfers.push_back(*made.model);
@@ -339,7 +360,8 @@ Read<JournalEntry> journalEntry(ledger::JournalEntryId id)
     const auto it = accounts.find(p.accountId);
     if (it == accounts.end())
     {
-      throw std::logic_error("posting on account " + std::to_string(p.accountId) + " outside entry " + std::to_string(id) + "'s transfers");
+      return R::unavailableBecause(
+        storedValueRefused("posting on account " + std::to_string(p.accountId) + " outside entry " + std::to_string(id) + "'s transfers"));
     }
     const auto amount = cents(p.amount);
     const auto after  = cents(p.balanceAfter);
@@ -355,13 +377,13 @@ Read<JournalEntry> journalEntry(ledger::JournalEntryId id)
   const auto comment  = optionalAs<ledger_api::Comment>(entry.comment);
   if (!entryId || !key || !reverses || !actor || !comment)
   {
-    throw std::logic_error("journal entry " + std::to_string(id) + " holds a value its API type refuses");
+    return R::unavailableBecause(storedValueRefused("journal entry " + std::to_string(id) + " holds a value its API type refuses"));
   }
   return R::of(JournalEntryValidator::create(
     *entryId, entry.templ.id, entry.templ.version, entry.reason, entry.service, *key, *reverses, *actor, *comment, transfers, postings));
 }
 
-boxpp::ChronResult reconcile()
+boxpp::ChronResult reconcile() noexcept
 {
   if (!runtime)
   {
@@ -374,10 +396,13 @@ boxpp::ChronResult reconcile()
     spdlog::info("[ledger] reconciled: {} accounts, {} postings, {} entries — clean", report.accountsChecked, report.postingsChecked, report.entriesChecked);
     return boxpp::ChronResult::ok();
   }
-  const std::uint64_t shown = std::min<std::uint64_t>(report.violations.size(), 20);
-  for (std::uint64_t i = 0; i < shown; ++i)
+  std::uint64_t shown = 0; // the first 20
+  for (const auto& v : report.violations)
   {
-    const auto& v = report.violations[i];
+    if (shown++ == 20)
+    {
+      break;
+    }
     spdlog::error("[ledger] {} violated on #{}: {}", v.invariant, v.subject, v.message);
   }
   if (report.error)
@@ -388,7 +413,7 @@ boxpp::ChronResult reconcile()
                                                 : std::to_string(report.violations.size()) + " invariant violation(s)");
 }
 
-std::string jsonObject(std::initializer_list<std::pair<const char*, std::string>> fields)
+std::string jsonObject(std::initializer_list<std::pair<const char*, std::string>> fields) noexcept
 {
   std::string out = "{";
   for (const auto& [name, value] : fields)
@@ -414,7 +439,7 @@ std::string jsonObject(std::initializer_list<std::pair<const char*, std::string>
   return out + "}";
 }
 
-boxpp::RmqResult<EntryPosted> published(const ledger::PostOutcome& out, const std::string& idempotencyKey)
+boxpp::RmqResult<EntryPosted> published(const ledger::PostOutcome& out, const std::string& idempotencyKey) noexcept
 {
   const std::string why = ledger_api::toStringStd(out.result) + ": " + out.message;
   switch (out.result)

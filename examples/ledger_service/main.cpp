@@ -6,8 +6,10 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <span>
 
 #include <boxpp/boxpp.hpp>
+#include <boxpp/safe.hpp>
 #include <boxpp/service/BaseService.hpp>
 
 // Ledger service entrypoint — the canonical main() of a service built on the boxpp service
@@ -17,15 +19,18 @@
 // scheduler), registers the routes, calls onInit() — which builds the ledger — and serves until
 // shutdown.
 
-int main(int argc, char* argv[])
+int main(int argc, char** argv)
 {
-  if (argc != 2)
+  const std::span<char* const> args(argv, argc > 0 ? static_cast<std::size_t>(argc) : 0);
+  const auto* const program = boxpp::firstOf(args);
+  const auto* const path    = boxpp::elementAt(args, 1);
+  if (args.size() != 2 || path == nullptr || *path == nullptr)
   {
-    std::cerr << "Usage: " << argv[0] << " <settings.json>" << std::endl;
+    std::cerr << "Usage: " << (program != nullptr && *program != nullptr ? *program : "service") << " <settings.json>" << std::endl;
     return 1;
   }
 
-  std::string settingsPath = argv[1];
+  const std::string settingsPath = *path;
   std::ifstream settingsFile(settingsPath);
   if (!settingsFile.is_open())
   {
@@ -33,16 +38,16 @@ int main(int argc, char* argv[])
     return 1;
   }
 
-  std::string settingsJson((std::istreambuf_iterator<char>(settingsFile)), std::istreambuf_iterator<char>());
+  const std::string settingsJson((std::istreambuf_iterator<char>(settingsFile)), std::istreambuf_iterator<char>());
 
-  auto [settings, readError] = SettingsValidator::create<boxpp::NlohmannJsonReader>(settingsJson);
+  const auto [settings, readError] = SettingsValidator::create<boxpp::NlohmannJsonReader>(settingsJson);
   if (readError)
   {
     std::cerr << "Error parsing settings: " << *readError << std::endl;
     return 1;
   }
 
-  auto service = std::make_unique<LedgerService>(settings);
+  const auto service = std::make_unique<LedgerService>(settings);
 
   if (!service->boxpp::BaseService::start())
   {

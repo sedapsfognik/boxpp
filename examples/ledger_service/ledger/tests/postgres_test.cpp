@@ -26,19 +26,17 @@ protected:
     {
       GTEST_SKIP() << "LEDGER_TEST_POSTGRES=0";
     }
-    try
-    {
-      db_ = std::make_unique<test::PostgresTestDb>();
-    }
-    catch (const std::exception& e)
+    auto created = test::PostgresTestDb::create();
+    if (!created.db)
     {
       // In the image's tester stage the database is required: a skip there would pass the build untested.
       if (test::postgresRequired())
       {
-        FAIL() << "PostgreSQL required (LEDGER_TEST_POSTGRES_REQUIRED=1) but not available: " << e.what();
+        FAIL() << "PostgreSQL required (LEDGER_TEST_POSTGRES_REQUIRED=1) but not available: " << created.unavailable;
       }
-      GTEST_SKIP() << "PostgreSQL not available: " << e.what();
+      GTEST_SKIP() << "PostgreSQL not available: " << created.unavailable;
     }
+    db_ = std::move(created.db);
     ASSERT_FALSE(db_->failure()) << db_->failure()->message;
     catalog_ = standardCatalog();
     storage_ = db_->storage();
@@ -99,8 +97,8 @@ std::map<AccountKey, std::pair<Amount, bool>> snapshot(StorageReader& s)
     }
     for (const auto& a : batch.value)
     {
-      out[a.key] = {a.balance, a.open};
-      after      = a.id;
+      out.insert_or_assign(a.key, std::make_pair(a.balance, a.open));
+      after = a.id;
     }
   }
   return out;
@@ -134,17 +132,19 @@ TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
   const auto diffs = storage_->verifyCatalog(changed);
   ASSERT_TRUE(diffs.ok()) << diffs.failure->message;
   ASSERT_EQ(diffs.value.size(), 1u);
-  EXPECT_NE(diffs.value[0].find("DB has"), std::string::npos);
+  EXPECT_NE(test::itemAt(diffs.value, 0).find("DB has"), std::string::npos);
 }
 
 TEST_F(PostgresLedgerTest, PostsAndReadsBack)
 {
   fund(1, 100);
-  auto spec                  = p2p(1, 2, 30, "k1");
-  spec.links                 = {Link{LinkType::GameRound, "r-1"}, Link{LinkType::GameSession, "t-1"}};
-  spec.metadataJson          = R"({"fee": 3})";
-  spec.transfers[0].groupRef = "0";
-  auto out                   = ledger_->post(spec);
+  auto spec         = p2p(1, 2, 30, "k1");
+  spec.links        = {Link{LinkType::GameRound, "r-1"}, Link{LinkType::GameSession, "t-1"}};
+  spec.metadataJson = R"({"fee": 3})";
+  auto* const first = boxpp::firstOf(spec.transfers);
+  ASSERT_TRUE(first);
+  first->groupRef = "0";
+  auto out        = ledger_->post(spec);
   ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
   EXPECT_EQ(reads().balance(avail(1)), 70);
   EXPECT_EQ(reads().balance(avail(2)), 30);
@@ -154,9 +154,9 @@ TEST_F(PostgresLedgerTest, PostsAndReadsBack)
   EXPECT_EQ(e->idempotencyKey, "k1");
   EXPECT_EQ(e->links.size(), 2u);
   ASSERT_EQ(e->transfers.size(), 1u);
-  EXPECT_EQ(e->transfers[0].groupRef, "0");
+  EXPECT_EQ(test::itemAt(e->transfers, 0).groupRef, "0");
   ASSERT_EQ(e->postings.size(), 2u);
-  EXPECT_EQ(e->postings[0].balanceAfter, 70);
+  EXPECT_EQ(test::itemAt(e->postings, 0).balanceAfter, 70);
   EXPECT_EQ(reads().entriesByLink(Link{LinkType::GameRound, "r-1"}).size(), 1u);
 
   EXPECT_EQ(ledger_->post(spec).result, PostingResult::AlreadyPosted);
@@ -207,19 +207,21 @@ TEST_F(PostgresLedgerTest, RefsAndKeysCompareExactly)
 TEST_F(PostgresLedgerTest, JournalIsAppendOnly)
 {
   fund(1, 100);
-  auto c = db_->connect();
-  EXPECT_TRUE(pg::execute(*c, "UPDATE ledger_posting SET amount = amount + 1"));
-  EXPECT_TRUE(pg::execute(*c, "DELETE FROM ledger_posting"));
-  EXPECT_TRUE(pg::execute(*c, "UPDATE ledger_transfer SET amount = 1"));
-  EXPECT_TRUE(pg::execute(*c, "DELETE FROM ledger_journal_entry"));
-  EXPECT_TRUE(pg::execute(*c, "UPDATE ledger_journal_entry SET reason_id = 0"));
+  const auto c = db_->connect();
+  ASSERT_TRUE(c.conn) << c.error;
+  EXPECT_TRUE(pg::execute(*c.conn, "UPDATE ledger_posting SET amount = amount + 1"));
+  EXPECT_TRUE(pg::execute(*c.conn, "DELETE FROM ledger_posting"));
+  EXPECT_TRUE(pg::execute(*c.conn, "UPDATE ledger_transfer SET amount = 1"));
+  EXPECT_TRUE(pg::execute(*c.conn, "DELETE FROM ledger_journal_entry"));
+  EXPECT_TRUE(pg::execute(*c.conn, "UPDATE ledger_journal_entry SET reason_id = 0"));
 }
 
 TEST_F(PostgresLedgerTest, ReconcileDetectsADirectBalanceUpdate)
 {
   fund(1, 100);
-  auto c = db_->connect();
-  pg::execute(*c, "UPDATE ledger_account SET balance = balance + 1000 WHERE type_id = 1");
+  const auto c = db_->connect();
+  ASSERT_TRUE(c.conn) << c.error;
+  EXPECT_FALSE(pg::execute(*c.conn, "UPDATE ledger_account SET balance = balance + 1000 WHERE type_id = 1"));
   auto r = reconcile();
   EXPECT_FALSE(r.clean());
   bool i2 = false;
@@ -233,10 +235,20 @@ TEST_F(PostgresLedgerTest, ReconcileDetectsADirectBalanceUpdate)
 TEST_F(PostgresLedgerTest, PostInTransactionIsAtomicWithTheCallersOwnRows)
 {
   fund(1, 100);
-  auto caller = db_->connect();
-  auto rows   = [&]
+  const auto connected = db_->connect();
+  ASSERT_TRUE(connected.conn) << connected.error;
+  auto& caller    = connected.conn;
+  const auto rows = [&]() -> std::int64_t
   {
-    return caller->execute("SELECT 1 FROM payment_tx")->result.records_size();
+    // sqlpp11 throws: a failed count is -1, which no expectation below accepts.
+    try // nothrow: sqlpp11
+    {
+      return static_cast<std::int64_t>(caller->execute("SELECT 1 FROM payment_tx")->result.records_size());
+    }
+    catch (const std::exception&)
+    {
+      return -1;
+    }
   };
   pg::execute(*caller, "CREATE TABLE payment_tx (uuid VARCHAR(36) PRIMARY KEY, state VARCHAR(32))");
 
@@ -268,8 +280,10 @@ TEST_F(PostgresLedgerTest, SameOperationsSameBalancesAsInMemoryOracle)
 {
   for (std::uint32_t seed : {3u, 11u})
   {
-    test::PostgresTestDb db;
-    auto storage = db.storage();
+    const auto created = test::PostgresTestDb::create();
+    ASSERT_TRUE(created.db) << created.unavailable;
+    ASSERT_FALSE(created.db->failure()) << created.db->failure()->message;
+    auto storage = created.db->storage();
     Ledger onPostgres(catalog_, storage);
     test::MemoryLedger oracle;
 

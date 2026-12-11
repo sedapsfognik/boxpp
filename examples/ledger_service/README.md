@@ -123,7 +123,8 @@ posted on its own, and its `Receipt` says what happened — `Posted`, `AlreadyPo
 (`InsufficientFunds`, `AccountClosed`, `PreconditionFailed`, `IdempotencyConflict`, `Invalid`,
 `Unavailable`: nothing posted for that item; retrying it is safe) with its `error`. A body that
 isn't a list of valid operations is a 400 for the whole request, and nothing is posted. Handlers hold no try/catch and no validation: the body is already a
-valid model, and boxpp's macros turn anything thrown into an error answer.
+valid model, nothing in the ledger throws (every outcome is a value), and the macros declare the
+handlers `noexcept`.
 
 ## Changing it
 

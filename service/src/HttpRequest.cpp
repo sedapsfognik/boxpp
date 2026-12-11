@@ -2,6 +2,7 @@
 #include <cctype>
 #include <sstream>
 
+#include <boxpp/safe.hpp>
 #include <boxpp/service/HttpRequest.hpp>
 #include <boxpp/service/HttpRoutes.hpp>
 #include <pistache/router.h>
@@ -13,22 +14,22 @@ HttpRequest::HttpRequest(const Pistache::Rest::Request& request) noexcept : requ
 {
 }
 
-Pistache::Http::Method HttpRequest::method() const
+Pistache::Http::Method HttpRequest::method() const noexcept
 {
   return request_.method();
 }
 
-const char* HttpRequest::methodName() const
+const char* HttpRequest::methodName() const noexcept
 {
   return boxpp::httpMethodName(request_.method());
 }
 
-const std::string& HttpRequest::path() const
+const std::string& HttpRequest::path() const noexcept
 {
   return request_.resource();
 }
 
-const std::string& HttpRequest::queryString() const
+const std::string& HttpRequest::queryString() const noexcept
 {
   if (!queryString_)
   {
@@ -37,12 +38,12 @@ const std::string& HttpRequest::queryString() const
   return *queryString_;
 }
 
-const std::string& HttpRequest::body() const
+const std::string& HttpRequest::body() const noexcept
 {
   return request_.body();
 }
 
-const std::map<std::string, std::string>& HttpRequest::headers() const
+const std::map<std::string, std::string>& HttpRequest::headers() const noexcept
 {
   if (!headers_)
   {
@@ -57,21 +58,21 @@ const std::map<std::string, std::string>& HttpRequest::headers() const
                      {
                        return static_cast<char>(std::tolower(c));
                      });
-      byName[lower] = header.value();
+      byName.insert_or_assign(std::move(lower), header.value());
     }
     headers_ = std::move(byName);
   }
   return *headers_;
 }
 
-std::optional<std::string_view> HttpRequest::header(const std::string_view lowerCaseName) const
+std::optional<std::string_view> HttpRequest::header(const std::string_view lowerCaseName) const noexcept
 {
   const auto& all = headers();
   const auto it   = all.find(std::string(lowerCaseName));
   return it != all.end() ? std::optional<std::string_view>(it->second) : std::nullopt;
 }
 
-const std::string& HttpRequest::requestUuid() const
+const std::string& HttpRequest::requestUuid() const noexcept
 {
   if (!requestUuid_)
   {
@@ -81,7 +82,7 @@ const std::string& HttpRequest::requestUuid() const
   return *requestUuid_;
 }
 
-const std::string& HttpRequest::clientIp() const
+const std::string& HttpRequest::clientIp() const noexcept
 {
   if (!clientIp_)
   {
@@ -92,7 +93,7 @@ const std::string& HttpRequest::clientIp() const
   return *clientIp_;
 }
 
-const std::map<std::string, std::string>& HttpRequest::formData() const
+const std::map<std::string, std::string>& HttpRequest::formData() const noexcept
 {
   if (!formData_)
   {
@@ -105,7 +106,7 @@ const std::map<std::string, std::string>& HttpRequest::formData() const
       const auto eqPos = pair.find('=');
       if (eqPos != std::string::npos)
       {
-        fields[pair.substr(0, eqPos)] = pair.substr(eqPos + 1);
+        fields.insert_or_assign(std::string(slice(pair, 0, eqPos)), std::string(slice(pair, eqPos + 1)));
       }
     }
     formData_ = std::move(fields);

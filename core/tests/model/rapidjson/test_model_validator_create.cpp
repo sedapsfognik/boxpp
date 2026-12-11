@@ -4,6 +4,7 @@
 #include "models/AddressValidator.hpp"
 #include "models/UserProfile.hpp"
 #include "models/UserProfileValidator.hpp"
+#include "utils/rapidjson_access.hpp"
 
 #include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
 #include <boxpp/adapters/pistache/url_params_reader.hpp>
@@ -123,10 +124,11 @@ TEST(ModelValidatorWriteTest, WriteToJsonSucceeds)
   const auto result = AddressValidator::write<rapidjson::Document>(*address, "application/json");
 
   EXPECT_FALSE(result.error.has_value());
+  ASSERT_TRUE(result.data.has_value());
   const auto& json = *result.data;
-  EXPECT_STREQ(json["city"].GetString(), "Springfield");
-  EXPECT_STREQ(json["street"].GetString(), "123 Main St");
-  EXPECT_STREQ(json["zipcode"].GetString(), "12345");
+  EXPECT_STREQ(boxpp::test::stringOf(boxpp::test::memberOf(&json, "city")), "Springfield");
+  EXPECT_STREQ(boxpp::test::stringOf(boxpp::test::memberOf(&json, "street")), "123 Main St");
+  EXPECT_STREQ(boxpp::test::stringOf(boxpp::test::memberOf(&json, "zipcode")), "12345");
 }
 
 TEST(ModelValidatorWriteTest, RoundTripJsonSucceeds)
@@ -145,12 +147,13 @@ TEST(ModelValidatorWriteTest, RoundTripJsonSucceeds)
   // Write back to JSON
   const auto result = AddressValidator::write<rapidjson::Document>(*address, "application/json");
   ASSERT_FALSE(result.error.has_value());
+  ASSERT_TRUE(result.data.has_value());
   const auto& json = *result.data;
 
   // Verify round-trip
-  EXPECT_STREQ(json["city"].GetString(), "Metropolis");
-  EXPECT_STREQ(json["street"].GetString(), "456 Elm St");
-  EXPECT_STREQ(json["zipcode"].GetString(), "67890");
+  EXPECT_STREQ(boxpp::test::stringOf(boxpp::test::memberOf(&json, "city")), "Metropolis");
+  EXPECT_STREQ(boxpp::test::stringOf(boxpp::test::memberOf(&json, "street")), "456 Elm St");
+  EXPECT_STREQ(boxpp::test::stringOf(boxpp::test::memberOf(&json, "zipcode")), "67890");
 }
 
 } // namespace

@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const CasinoDepositReleased& body)
+Receipt post(const CasinoDepositReleased& body) noexcept
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::casino::depositReleased(ledger_service::meta(ledger_api::UpdateBalanceReason::CasinoDepositReleased),

@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const TournamentRefunded& body)
+Receipt post(const TournamentRefunded& body) noexcept
 {
   const ledger::templates::tournament::RefundArgs refund{
     .player         = body.player().value(),

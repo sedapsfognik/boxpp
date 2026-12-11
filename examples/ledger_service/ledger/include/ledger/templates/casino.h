@@ -30,9 +30,9 @@ struct Owner
   std::string bonusId;
 };
 
-Unit allowanceUnit(Unit money);
+Unit allowanceUnit(Unit money) noexcept;
 // The live-bonus slot's unit: one slot per player and currency.
-Unit slotUnit(Currency currency);
+Unit slotUnit(Currency currency) noexcept;
 
 struct BetArgs
 {
@@ -47,7 +47,7 @@ struct BetArgs
 
 // Without a bonus: available → the aggregator. With one: its deposit first, then available, then
 // held winnings; refused unless the bonus is Active.
-Result<JournalEntrySpec> betPlaced(const Meta& meta, const BetArgs& a);
+Result<JournalEntrySpec> betPlaced(const Meta& meta, const BetArgs& a) noexcept;
 
 struct WinArgs
 {
@@ -62,7 +62,7 @@ struct WinArgs
 // Without a bonus: the aggregator → available; a win of 0 (a lost round) posts nothing
 // (NothingToPost). With one: Active, held; Completed, paid within the allowance, the rest
 // forfeited; Cancelled, forfeited.
-Result<JournalEntrySpec> winPaid(const Meta& meta, const WinArgs& a);
+Result<JournalEntrySpec> winPaid(const Meta& meta, const WinArgs& a) noexcept;
 
 // --- Rollback ----------------------------------------------------------------------------------
 // The aggregator cancels earlier callbacks (bets, wins) of a round: their money goes back the other
@@ -76,7 +76,7 @@ struct RolledBack
 
 // The legs of a posted casino entry (its transfers with the aggregator on one side). `keyOf` gives
 // an account id's key.
-std::vector<RolledBack> legsOf(const JournalEntryRecord& entry, const std::function<std::optional<AccountKey>(AccountId)>& keyOf);
+std::vector<RolledBack> legsOf(const JournalEntryRecord& entry, const std::function<std::optional<AccountKey>(AccountId)>& keyOf) noexcept;
 
 struct RollbackArgs
 {
@@ -98,16 +98,16 @@ struct RollbackArgs
 // winnings is paid within the allowance (the rest forfeited) after a completion and forfeited after
 // a cancel, and a win is taken back from the forfeit after a cancel (refused after a completion: it
 // was paid out).
-JournalEntrySpec rolledBack(const Meta& meta, const RollbackArgs& a);
+JournalEntrySpec rolledBack(const Meta& meta, const RollbackArgs& a) noexcept;
 
 // --- The bonus wallet --------------------------------------------------------------------------
 
 // At deposit approval (or the casino's reserve call): the deposit leaves available for its
 // reservation. Idempotent per deposit.
-JournalEntrySpec depositReserved(const Meta& meta, OwnerId player, const std::string& depositUuid, const Funds& funds);
+JournalEntrySpec depositReserved(const Meta& meta, OwnerId player, const std::string& depositUuid, const Funds& funds) noexcept;
 // The bonus was not granted: the reservation goes back to available and closes. Refused once a bonus
 // took it.
-JournalEntrySpec depositReleased(const Meta& meta, OwnerId player, Unit unit, const std::string& depositUuid);
+JournalEntrySpec depositReleased(const Meta& meta, OwnerId player, Unit unit, const std::string& depositUuid) noexcept;
 
 struct ActivateArgs
 {
@@ -117,10 +117,10 @@ struct ActivateArgs
 };
 
 // Refused while another bonus of the player is live, or when the reservation was released.
-Result<JournalEntrySpec> bonusActivated(const Meta& meta, const ActivateArgs& a);
+Result<JournalEntrySpec> bonusActivated(const Meta& meta, const ActivateArgs& a) noexcept;
 
 // A poker or tournament win while the bonus is live: `funds` of available become held winnings.
-Result<JournalEntrySpec> bonusWinHeld(const Meta& meta, const Owner& owner, const Funds& funds, std::string idempotencyKey);
+Result<JournalEntrySpec> bonusWinHeld(const Meta& meta, const Owner& owner, const Funds& funds, std::string idempotencyKey) noexcept;
 
 struct SettleArgs
 {
@@ -137,6 +137,6 @@ struct SettleArgs
 // unlocked in full. Cancelled: winnings forfeited, principal unlocked, allowance closed. Either way
 // the bonus is no longer live. A settled bonus (late wins, refunds) pays the bonus balance within
 // what is left of the allowance; NothingToPost when nothing is.
-Result<JournalEntrySpec> bonusSettled(const Meta& meta, const SettleArgs& a);
+Result<JournalEntrySpec> bonusSettled(const Meta& meta, const SettleArgs& a) noexcept;
 
 } // namespace ledger::templates::casino

@@ -5,7 +5,7 @@
 namespace ledger::templates
 {
 
-JournalEntrySpec spec(JournalTemplate id, const Meta& meta, JournalEntrySpec body)
+JournalEntrySpec spec(JournalTemplate id, const Meta& meta, JournalEntrySpec body) noexcept
 {
   body.templ        = chart::v1(id);
   body.reason       = meta.reason;
@@ -16,12 +16,12 @@ JournalEntrySpec spec(JournalTemplate id, const Meta& meta, JournalEntrySpec bod
   return body;
 }
 
-JournalEntrySpec makeSpec(JournalTemplate id, const Meta& meta)
+JournalEntrySpec makeSpec(JournalTemplate id, const Meta& meta) noexcept
 {
   return spec(id, meta, {});
 }
 
-std::string shardOf(const std::string& id, std::uint32_t shards)
+std::string shardOf(const std::string& id, std::uint32_t shards) noexcept
 {
   if (shards <= 1)
   {

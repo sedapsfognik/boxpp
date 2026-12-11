@@ -61,5 +61,5 @@ TEST(Reconcile, ChecksOwnerExistence)
   };
   auto r = rec.run(opt);
   ASSERT_EQ(r.violations.size(), 1u) << test::describe(r);
-  EXPECT_EQ(r.violations[0].invariant, "I10");
+  EXPECT_EQ(test::itemAt(r.violations, 0).invariant, "I10");
 }

@@ -1,6 +1,7 @@
 #include "ledger/templates/casino.h"
 
 #include "generated/cpp/enums/CasinoBonusState.hpp"
+#include "ledger/core/checked.h"
 #include "ledger/templates/chart.h"
 
 #include <algorithm>
@@ -16,22 +17,22 @@ namespace
 
 using R = Result<JournalEntrySpec>;
 
-AccountKey available(OwnerId p, Unit u)
+AccountKey available(OwnerId p, Unit u) noexcept
 {
   return playerKey(AccountType::PlayerAvailable, p, u);
 }
 
-AccountKey aggregator(const std::string& a, Unit u)
+AccountKey aggregator(const std::string& a, Unit u) noexcept
 {
   return houseKey(AccountType::CasinoAggregatorClearing, u, a);
 }
 
-AccountKey forfeit(Unit u)
+AccountKey forfeit(Unit u) noexcept
 {
   return houseKey(AccountType::HouseBonusForfeit, u);
 }
 
-TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount)
+TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount) noexcept
 {
   return TransferSpec{
     .from     = from,
@@ -41,7 +42,7 @@ TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount)
   };
 }
 
-Link link(LinkType type, const std::string& ref)
+Link link(LinkType type, const std::string& ref) noexcept
 {
   return Link{
     .type = type,
@@ -50,12 +51,12 @@ Link link(LinkType type, const std::string& ref)
 }
 
 // A round's callback: its key and links.
-std::string roundKey(const std::string& txId)
+std::string roundKey(const std::string& txId) noexcept
 {
   return "casino:" + txId;
 }
 
-std::vector<Link> roundLinks(const std::string& roundId, const std::string& txId, const std::optional<std::string>& bonusId)
+std::vector<Link> roundLinks(const std::string& roundId, const std::string& txId, const std::optional<std::string>& bonusId) noexcept
 {
   return bonusId ? std::vector<Link>{link(LinkType::GameRound, roundId), link(LinkType::AggregatorTx, txId), link(LinkType::Bonus, *bonusId)}
                  : std::vector<Link>{link(LinkType::GameRound, roundId), link(LinkType::AggregatorTx, txId)};
@@ -64,7 +65,7 @@ std::vector<Link> roundLinks(const std::string& roundId, const std::string& txId
 } // namespace
 
 // The bonus wallet's units.
-Unit allowanceUnit(Unit money)
+Unit allowanceUnit(Unit money) noexcept
 {
   return Unit{
     .moneyType = MoneyType::Allowance,
@@ -72,7 +73,7 @@ Unit allowanceUnit(Unit money)
   };
 }
 
-Unit slotUnit(Currency currency)
+Unit slotUnit(Currency currency) noexcept
 {
   return Unit{
     .moneyType = MoneyType::BonusSlot,
@@ -90,7 +91,7 @@ struct WalletKeys
   AccountKey restricted, winnings, allowance, allowanceSource, live, slot, slotSource;
 };
 
-WalletKeys walletKeys(OwnerId player, Unit unit, const std::string& bonusId)
+WalletKeys walletKeys(OwnerId player, Unit unit, const std::string& bonusId) noexcept
 {
   const Unit a = allowanceUnit(unit);
   const Unit s = slotUnit(unit.currency);
@@ -106,19 +107,19 @@ WalletKeys walletKeys(OwnerId player, Unit unit, const std::string& bonusId)
 }
 
 // The wallet's accounts, then `more`.
-std::vector<AccountKey> walletReads(const WalletKeys& k, std::initializer_list<AccountKey> more = {})
+std::vector<AccountKey> walletReads(const WalletKeys& k, std::initializer_list<AccountKey> more = {}) noexcept
 {
   std::vector<AccountKey> reads{k.restricted, k.winnings, k.allowance, k.allowanceSource, k.live, k.slot, k.slotSource};
   reads.insert(reads.end(), more.begin(), more.end());
   return reads;
 }
 
-std::string notInBonusUnit()
+std::string notInBonusUnit() noexcept
 {
   return "the amounts must be in the bonus's money type and currency";
 }
 
-BonusState stateOf(const BalanceView& v, const WalletKeys& k)
+BonusState stateOf(const BalanceView& v, const WalletKeys& k) noexcept
 {
   if (!v.isOpen(k.live))
   {
@@ -132,7 +133,7 @@ BonusState stateOf(const BalanceView& v, const WalletKeys& k)
 namespace
 {
 
-R bonusBet(const Meta& meta, const BetArgs& a, const Owner& owner)
+R bonusBet(const Meta& meta, const BetArgs& a, const Owner& owner) noexcept
 {
   if (!allIn(owner.unit, {a.stake}))
   {
@@ -176,7 +177,7 @@ R bonusBet(const Meta& meta, const BetArgs& a, const Owner& owner)
                     }));
 }
 
-R bonusWin(const Meta& meta, const WinArgs& a, const Owner& owner)
+R bonusWin(const Meta& meta, const WinArgs& a, const Owner& owner) noexcept
 {
   if (!allIn(owner.unit, {a.funds}))
   {
@@ -216,7 +217,7 @@ R bonusWin(const Meta& meta, const WinArgs& a, const Owner& owner)
 
 } // namespace
 
-R betPlaced(const Meta& meta, const BetArgs& a)
+R betPlaced(const Meta& meta, const BetArgs& a) noexcept
 {
   const Unit unit          = a.stake.unit;
   const Amount stakeAmount = a.stake.amount;
@@ -266,7 +267,7 @@ R betPlaced(const Meta& meta, const BetArgs& a)
                     }));
 }
 
-R winPaid(const Meta& meta, const WinArgs& a)
+R winPaid(const Meta& meta, const WinArgs& a) noexcept
 {
   if (a.funds.amount < 0)
   {
@@ -313,9 +314,13 @@ R winPaid(const Meta& meta, const WinArgs& a)
 }
 
 // --- Rollback ----------------------------------------------------------------------------------
-std::vector<RolledBack> legsOf(const JournalEntryRecord& entry, const std::function<std::optional<AccountKey>(AccountId)>& keyOf)
+std::vector<RolledBack> legsOf(const JournalEntryRecord& entry, const std::function<std::optional<AccountKey>(AccountId)>& keyOf) noexcept
 {
   std::vector<RolledBack> legs;
+  if (!keyOf)
+  {
+    return legs; // nothing names the accounts
+  }
   for (const auto& t : entry.transfers)
   {
     const auto from = keyOf(t.fromId);
@@ -342,7 +347,7 @@ std::vector<RolledBack> legsOf(const JournalEntryRecord& entry, const std::funct
   return legs;
 }
 
-JournalEntrySpec rolledBack(const Meta& meta, const RollbackArgs& a)
+JournalEntrySpec rolledBack(const Meta& meta, const RollbackArgs& a) noexcept
 {
   const auto links = [&]
   {
@@ -365,14 +370,23 @@ JournalEntrySpec rolledBack(const Meta& meta, const RollbackArgs& a)
 
   std::map<AccountType, Amount> stakes, wins; // positive amounts per player-side account type
   std::string input;
+  bool overflow = false; // legs whose amounts don't fit an Amount: the rollback is refused
   for (const auto& leg : a.legs)
   {
-    (leg.toPlayer < 0 ? stakes : wins)[leg.account] += leg.toPlayer < 0 ? -leg.toPlayer : leg.toPlayer;
+    const auto size = leg.toPlayer < 0 ? checked::neg(leg.toPlayer) : std::optional<Amount>(leg.toPlayer);
+    Amount& sum     = (leg.toPlayer < 0 ? stakes : wins).try_emplace(leg.account, 0).first->second;
+    const auto next = size ? checked::add(sum, *size) : std::nullopt;
+    overflow        = overflow || !next;
+    sum             = next.value_or(sum);
     input += std::to_string(ledger_api::toInt(leg.account)) + ":" + std::to_string(leg.toPlayer) + ";";
   }
 
-  const auto planner = [stakes, wins, k, avail, debt, clearing, lost](const BalanceView& v)
+  const auto planner = [stakes, wins, k, avail, debt, clearing, lost, overflow](const BalanceView& v)
   {
+    if (overflow)
+    {
+      return Plan::rejected("the targets' amounts overflow");
+    }
     const auto amount = [](const std::map<AccountType, Amount>& m, AccountType t)
     {
       const auto it = m.find(t);
@@ -467,7 +481,7 @@ JournalEntrySpec rolledBack(const Meta& meta, const RollbackArgs& a)
 
 // --- The bonus wallet --------------------------------------------------------------------------
 
-JournalEntrySpec depositReserved(const Meta& meta, OwnerId player, const std::string& depositUuid, const Funds& funds)
+JournalEntrySpec depositReserved(const Meta& meta, OwnerId player, const std::string& depositUuid, const Funds& funds) noexcept
 {
   return spec(JournalTemplate::CasinoDepositReserved,
               meta,
@@ -478,7 +492,7 @@ JournalEntrySpec depositReserved(const Meta& meta, OwnerId player, const std::st
               });
 }
 
-JournalEntrySpec depositReleased(const Meta& meta, OwnerId player, Unit unit, const std::string& depositUuid)
+JournalEntrySpec depositReleased(const Meta& meta, OwnerId player, Unit unit, const std::string& depositUuid) noexcept
 {
   const AccountKey reserved = playerKey(AccountType::PlayerBonusDeposit, player, unit, depositUuid);
   const AccountKey avail    = available(player, unit);
@@ -499,7 +513,7 @@ JournalEntrySpec depositReleased(const Meta& meta, OwnerId player, Unit unit, co
               });
 }
 
-R bonusActivated(const Meta& meta, const ActivateArgs& a)
+R bonusActivated(const Meta& meta, const ActivateArgs& a) noexcept
 {
   if (!allIn(a.owner.unit, {a.cashoutCap}))
   {
@@ -543,7 +557,7 @@ R bonusActivated(const Meta& meta, const ActivateArgs& a)
                     }));
 }
 
-R bonusWinHeld(const Meta& meta, const Owner& owner, const Funds& funds, std::string idempotencyKey)
+R bonusWinHeld(const Meta& meta, const Owner& owner, const Funds& funds, std::string idempotencyKey) noexcept
 {
   if (funds.unit != owner.unit)
   {
@@ -566,7 +580,7 @@ R bonusWinHeld(const Meta& meta, const Owner& owner, const Funds& funds, std::st
                     }));
 }
 
-R bonusSettled(const Meta& meta, const SettleArgs& a)
+R bonusSettled(const Meta& meta, const SettleArgs& a) noexcept
 {
   if (!allIn(a.owner.unit, {a.bonusBalance, a.cashoutCap}))
   {

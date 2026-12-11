@@ -27,70 +27,19 @@ TYPED_TEST_SUITE(SqlppRowReaderBaseTest, sqlpp_test::RowReaderTypes);
 // Column alias tags — each provides _literal matching a SQL column name
 // =============================================================================
 
-struct ColId
-{
-  static constexpr const char _literal[] = "id";
-};
-
-struct ColTitle
-{
-  static constexpr const char _literal[] = "title";
-};
-
-struct ColNotes
-{
-  static constexpr const char _literal[] = "notes";
-};
-
-struct ColStreet
-{
-  static constexpr const char _literal[] = "street";
-};
-
-struct ColCity
-{
-  static constexpr const char _literal[] = "city";
-};
-
-struct ColZipcode
-{
-  static constexpr const char _literal[] = "zipcode";
-};
-
-struct ColCount
-{
-  static constexpr const char _literal[] = "count";
-};
-
-struct ColPrice
-{
-  static constexpr const char _literal[] = "price";
-};
-
-struct ColRate
-{
-  static constexpr const char _literal[] = "rate";
-};
-
-struct ColActive
-{
-  static constexpr const char _literal[] = "active";
-};
-
-struct ColName
-{
-  static constexpr const char _literal[] = "name";
-};
-
-struct ColCreatedAt
-{
-  static constexpr const char _literal[] = "created_at";
-};
-
-struct ColVal
-{
-  static constexpr const char _literal[] = "val";
-};
+BOXPP_MOCK_COLUMN(ColId, "id");
+BOXPP_MOCK_COLUMN(ColTitle, "title");
+BOXPP_MOCK_COLUMN(ColNotes, "notes");
+BOXPP_MOCK_COLUMN(ColStreet, "street");
+BOXPP_MOCK_COLUMN(ColCity, "city");
+BOXPP_MOCK_COLUMN(ColZipcode, "zipcode");
+BOXPP_MOCK_COLUMN(ColCount, "count");
+BOXPP_MOCK_COLUMN(ColPrice, "price");
+BOXPP_MOCK_COLUMN(ColRate, "rate");
+BOXPP_MOCK_COLUMN(ColActive, "active");
+BOXPP_MOCK_COLUMN(ColName, "name");
+BOXPP_MOCK_COLUMN(ColCreatedAt, "created_at");
+BOXPP_MOCK_COLUMN(ColVal, "val");
 
 // Convenience aliases
 using IdField      = mock_sqlpp::ResultField<ColId, int64_t>;
@@ -515,17 +464,11 @@ TYPED_TEST(SqlppRowReaderBaseTest, MixOfNullAndNonNull)
 // JSON columns — nested objects and arrays via NlohmannJsonReader
 // =============================================================================
 
-struct ColMeta
-{
-  static constexpr const char _literal[] = "meta";
-};
+BOXPP_MOCK_COLUMN(ColMeta, "meta");
 
 using MetaField = mock_sqlpp::ResultField<ColMeta, std::string>;
 
-struct ColTags
-{
-  static constexpr const char _literal[] = "tags";
-};
+BOXPP_MOCK_COLUMN(ColTags, "tags");
 
 using TagsField = mock_sqlpp::ResultField<ColTags, std::string>;
 

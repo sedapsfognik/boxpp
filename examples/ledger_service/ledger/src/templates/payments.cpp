@@ -15,12 +15,12 @@ namespace
 using R = Result<JournalEntrySpec>;
 
 // The key and links of a payment entry: "{transaction uuid}:{money-moving state}".
-std::string paymentKey(const std::string& uuid, const std::string& state)
+std::string paymentKey(const std::string& uuid, const std::string& state) noexcept
 {
   return uuid + ":" + state;
 }
 
-std::vector<Link> paymentLinks(const std::string& uuid, const std::optional<std::string>& stateRow, const std::optional<std::string>& providerTx)
+std::vector<Link> paymentLinks(const std::string& uuid, const std::optional<std::string>& stateRow, const std::optional<std::string>& providerTx) noexcept
 {
   std::vector<Link> links{Link{
     .type = LinkType::PaymentTransaction,
@@ -43,32 +43,32 @@ std::vector<Link> paymentLinks(const std::string& uuid, const std::optional<std:
   return links;
 }
 
-AccountKey available(OwnerId p, Unit u)
+AccountKey available(OwnerId p, Unit u) noexcept
 {
   return playerKey(AccountType::PlayerAvailable, p, u);
 }
 
-AccountKey debtAccount(OwnerId p, Unit u)
+AccountKey debtAccount(OwnerId p, Unit u) noexcept
 {
   return playerKey(AccountType::PlayerDebt, p, u);
 }
 
-AccountKey pending(OwnerId p, Unit u)
+AccountKey pending(OwnerId p, Unit u) noexcept
 {
   return playerKey(AccountType::PlayerPendingWithdrawal, p, u);
 }
 
-AccountKey clearing(const std::string& provider, Unit u)
+AccountKey clearing(const std::string& provider, Unit u) noexcept
 {
   return houseKey(AccountType::ProviderClearing, u, provider);
 }
 
-Amount debtOf(const BalanceView& v, const AccountKey& debtKey)
+Amount debtOf(const BalanceView& v, const AccountKey& debtKey) noexcept
 {
   return std::max<Amount>(0, -v.balance(debtKey));
 }
 
-TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount)
+TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount) noexcept
 {
   return TransferSpec{
     .from     = from,
@@ -79,13 +79,13 @@ TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount)
 }
 
 // `amount` coming from `from`, split between the player's debt and available money.
-Plan creditRepayingDebt(const BalanceView& v, const AccountKey& from, OwnerId player, Unit unit, Amount amount)
+Plan creditRepayingDebt(const BalanceView& v, const AccountKey& from, OwnerId player, Unit unit, Amount amount) noexcept
 {
   const Amount repay = std::min(amount, debtOf(v, debtAccount(player, unit)));
   return Plan{.transfers = {move(from, debtAccount(player, unit), repay), move(from, available(player, unit), amount - repay)}};
 }
 
-std::string args(std::initializer_list<std::string> parts)
+std::string args(std::initializer_list<std::string> parts) noexcept
 {
   std::string s;
   for (const auto& p : parts)
@@ -100,7 +100,7 @@ std::string args(std::initializer_list<std::string> parts)
 namespace deposit
 {
 
-R approved(const Meta& meta, const Args& a)
+R approved(const Meta& meta, const Args& a) noexcept
 {
   const Unit unit = a.funds.unit;
   if (a.funds.amount <= 0)
@@ -130,7 +130,7 @@ R approved(const Meta& meta, const Args& a)
          }));
 }
 
-R held(const Meta& meta, const Args& a)
+R held(const Meta& meta, const Args& a) noexcept
 {
   const Unit unit = a.funds.unit;
   if (a.funds.amount <= 0)
@@ -147,7 +147,7 @@ R held(const Meta& meta, const Args& a)
          }));
 }
 
-JournalEntrySpec released(const Meta& meta, const Args& a)
+JournalEntrySpec released(const Meta& meta, const Args& a) noexcept
 {
   const Unit unit       = a.funds.unit;
   const AccountKey hold = playerKey(AccountType::PlayerDepositHold, a.player, unit, a.transactionUuid);
@@ -168,7 +168,7 @@ JournalEntrySpec released(const Meta& meta, const Args& a)
               });
 }
 
-JournalEntrySpec refunded(const Meta& meta, const Args& a)
+JournalEntrySpec refunded(const Meta& meta, const Args& a) noexcept
 {
   const AccountKey hold = playerKey(AccountType::PlayerDepositHold, a.player, a.funds.unit, a.transactionUuid);
   const AccountKey to   = clearing(a.provider, a.funds.unit);
@@ -193,7 +193,7 @@ JournalEntrySpec refunded(const Meta& meta, const Args& a)
 
 namespace
 {
-Amount amountOf(const std::optional<Funds>& f)
+Amount amountOf(const std::optional<Funds>& f) noexcept
 {
   return f ? f->amount : 0;
 }
@@ -202,7 +202,7 @@ Amount amountOf(const std::optional<Funds>& f)
 namespace withdrawal
 {
 
-R requested(const Meta& meta, const Args& a)
+R requested(const Meta& meta, const Args& a) noexcept
 {
   const Unit unit = a.funds.unit;
   if (!allIn(unit, {a.bonusForfeiture}))
@@ -222,7 +222,7 @@ R requested(const Meta& meta, const Args& a)
          }));
 }
 
-R paid(const Meta& meta, const Args& a)
+R paid(const Meta& meta, const Args& a) noexcept
 {
   const Unit unit = a.funds.unit;
   if (!allIn(unit, {a.feeToHouse, a.tax}))
@@ -264,7 +264,7 @@ R paid(const Meta& meta, const Args& a)
                     }));
 }
 
-JournalEntrySpec returned(const Meta& meta, const Args& a)
+JournalEntrySpec returned(const Meta& meta, const Args& a) noexcept
 {
   return spec(JournalTemplate::WithdrawalReturned,
               meta,
@@ -275,7 +275,7 @@ JournalEntrySpec returned(const Meta& meta, const Args& a)
               });
 }
 
-JournalEntrySpec withheld(const Meta& meta, const Args& a)
+JournalEntrySpec withheld(const Meta& meta, const Args& a) noexcept
 {
   return spec(
     JournalTemplate::WithdrawalWithheld,
@@ -292,7 +292,7 @@ JournalEntrySpec withheld(const Meta& meta, const Args& a)
 namespace deposit
 {
 
-R chargedBack(const Meta& meta, const ChargebackArgs& a)
+R chargedBack(const Meta& meta, const ChargebackArgs& a) noexcept
 {
   if (a.funds.amount <= 0)
   {
@@ -322,7 +322,7 @@ R chargedBack(const Meta& meta, const ChargebackArgs& a)
 namespace debt
 {
 
-JournalEntrySpec writtenOff(const Meta& meta, OwnerId player, Unit unit, std::string idempotencyKey)
+JournalEntrySpec writtenOff(const Meta& meta, OwnerId player, Unit unit, std::string idempotencyKey) noexcept
 {
   const AccountKey debt    = debtAccount(player, unit);
   const AccountKey expense = houseKey(AccountType::HouseBadDebtExpense, unit);
@@ -346,7 +346,7 @@ JournalEntrySpec writtenOff(const Meta& meta, OwnerId player, Unit unit, std::st
 namespace funds
 {
 
-R confiscated(const Meta& meta, const AccountKey& from, const Funds& funds, std::string idempotencyKey)
+R confiscated(const Meta& meta, const AccountKey& from, const Funds& funds, std::string idempotencyKey) noexcept
 {
   if (funds.unit != from.unit)
   {

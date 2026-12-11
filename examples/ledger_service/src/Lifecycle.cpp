@@ -5,12 +5,12 @@
 // HTTP servers, the `ledger` PostgreSQL pool, the `payments` RabbitMQ connection — and the
 // scheduler; onInit() runs last, so the ledger is built on a pool that is already up.
 
-bool LedgerService::onInit()
+bool LedgerService::onInit() noexcept
 {
   return ledger_service::start(*this);
 }
 
-void LedgerService::onShutdown()
+void LedgerService::onShutdown() noexcept
 {
   ledger_service::stop();
 }

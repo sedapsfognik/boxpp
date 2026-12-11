@@ -6,8 +6,8 @@
 // Design guarantees (so handlers can be written without ceremony):
 //   * Single worker thread → a job never overlaps itself, and handlers never
 //     race each other for the service's shared resources (Redis, MySQL, ...).
-//   * Exception-safe → a handler that throws is caught and logged; the
-//     scheduler keeps running and the job stays scheduled.
+//   * Error-safe → a job's ChronResult::error is logged; the scheduler keeps
+//     running and the job stays scheduled. Jobs are noexcept (nothing throws).
 //   * Shutdown-safe → stop() joins the worker; an in-flight job finishes first.
 //
 // Schedules come in two flavours:
@@ -53,9 +53,9 @@ struct ChronSchedule
  *        headers. Picks Cron when @p cron is a non-empty string, otherwise an
  *        Interval of @p everyMs milliseconds.
  */
-inline ChronSchedule makeChronSchedule(std::uint64_t everyMs, const char* cron, bool runOnStart)
+inline ChronSchedule makeChronSchedule(std::uint64_t everyMs, const char* cron, bool runOnStart) noexcept
 {
-  if (cron != nullptr && cron[0] != '\0')
+  if (cron != nullptr && *cron != '\0')
   {
     return ChronSchedule{
       .kind       = ChronSchedule::Kind::Cron,
@@ -76,7 +76,7 @@ public:
   using JobFn = std::function<ChronResult()>;
 
   ChronScheduler() = default;
-  ~ChronScheduler();
+  ~ChronScheduler() noexcept;
 
   ChronScheduler(const ChronScheduler&)            = delete;
   ChronScheduler& operator=(const ChronScheduler&) = delete;
@@ -87,23 +87,23 @@ public:
    * A cron schedule that fails to parse is logged and the job is dropped
    * (the scheduler still runs the remaining jobs).
    */
-  void addJob(std::string name, ChronSchedule schedule, JobFn fn);
+  void addJob(std::string name, ChronSchedule schedule, JobFn fn) noexcept;
 
   /** @brief Launch the scheduler thread. No-op if already running. */
-  void start();
+  void start() noexcept;
 
   /**
    * @brief Signal stop and join the scheduler thread. A job already executing
    *        runs to completion before the thread exits.
    */
-  void stop();
+  void stop() noexcept;
 
-  bool isRunning() const
+  bool isRunning() const noexcept
   {
     return running_.load();
   }
 
-  std::uint64_t jobCount() const
+  std::uint64_t jobCount() const noexcept
   {
     return jobs_.size();
   }
@@ -130,10 +130,10 @@ private:
     SteadyTime nextRun{};
   };
 
-  void run();
-  void computeInitialRuns(SteadyTime now);
-  SteadyTime computeNextRun(const Job& job, SteadyTime now) const;
-  void executeJob(const std::string& name, const JobFn& fn);
+  void run() noexcept;
+  void computeInitialRuns(SteadyTime now) noexcept;
+  SteadyTime computeNextRun(const Job& job, SteadyTime now) const noexcept;
+  void executeJob(const std::string& name, const JobFn& fn) noexcept;
 
   std::vector<Job> jobs_;
   std::atomic<bool> running_{false};

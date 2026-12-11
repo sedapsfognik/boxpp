@@ -15,7 +15,7 @@ namespace ledger::chart
 // The owner/ref/link types, account types and templates are the spec's enums (protocol/spec/enums): OwnerType,
 // RefType, LinkType, AccountType, JournalTemplate. The chart below describes each value.
 
-TemplateRef v1(JournalTemplate id); // version 1 of a template
+TemplateRef v1(JournalTemplate id) noexcept; // version 1 of a template
 
 // Rake attribution (participation rake): not money. Rake raked in money type m is attributed in
 // m's rake points unit (RakePointsRealMoney for RealMoney, …), same currency, kRakePointsPerMinor
@@ -23,16 +23,16 @@ TemplateRef v1(JournalTemplate id); // version 1 of a template
 // the points issued equal to house_rake x kRakePointsPerMinor.
 inline constexpr Amount kRakePointsPerMinor = 1'000'000;
 // The rake points unit of a raked unit; nullopt for a money type that is never raked.
-std::optional<Unit> rakePointsUnit(const Unit& rake);
+std::optional<Unit> rakePointsUnit(const Unit& rake) noexcept;
 
-std::shared_ptr<Catalog> standardCatalog();
+std::shared_ptr<Catalog> standardCatalog() noexcept;
 
 // The seed migration (db/ledger/migrations/…_standard_chart.sql) generated from the catalog; a
 // test keeps the file in sync.
-std::string seedSql(const Catalog& catalog);
+std::string seedSql(const Catalog& catalog) noexcept;
 
 // Key helpers.
-AccountKey playerKey(AccountType type, OwnerId player, Unit unit, std::string ref = {});
-AccountKey houseKey(AccountType type, Unit unit, std::string ref = {}); // house, external and pool types (owner 0)
+AccountKey playerKey(AccountType type, OwnerId player, Unit unit, std::string ref = {}) noexcept;
+AccountKey houseKey(AccountType type, Unit unit, std::string ref = {}) noexcept; // house, external and pool types (owner 0)
 
 } // namespace ledger::chart

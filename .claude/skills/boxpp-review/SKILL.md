@@ -18,8 +18,11 @@ description: Review a boxpp change (diff, branch or PR) against the project's co
 1. **Contract.** Changes to the spec dialect, the generated names and shapes, the
    `boxpp::` API, the macros or the settings fields are deliberate and called out.
    An owner decision ("Decided" in `spec-dialect.md`) is not reversed.
-2. **Error model.** No new `throw` in `core/` (the duplicate-registration throw
-   stays). No startup path that logs an error and carries on.
+2. **Error model.** No `throw` anywhere, and nothing undefined (`cpp-code.md`, "No throw"
+   and "No crash"; `tools/boxpp-nothrow` must pass): a `try` only around the library call
+   it guards, with `// nothrow: <library>`; every `// safe:` marker justified; every
+   dereference checked; new functions `noexcept`. No startup path that logs an error and
+   carries on.
 3. **Generator ↔ runtime ↔ tests in step.**
    - New emitted code has runtime support, a fixture and a test.
    - A new spec error has a Python test.
@@ -48,7 +51,7 @@ description: Review a boxpp change (diff, branch or PR) against the project's co
 ## Severity
 
 - **High:** a contract break that isn't called out; a reversed owner decision;
-  `throw` in `core/`; an auth bypass or a reordered request pipeline; a
+  a `throw`, an unchecked access or a `// safe:` that isn't; an auth bypass or a reordered request pipeline; a
   secret leak; generated code committed; a settings break with no plan for
   consumers.
 - **Medium:**

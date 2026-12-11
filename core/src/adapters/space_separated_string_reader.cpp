@@ -7,7 +7,9 @@
 #include <utility>
 #include <vector>
 
+#include <boxpp/adapters/detail/number_text.hpp>
 #include <boxpp/adapters/string/space_separated_string_reader.hpp>
+#include <boxpp/safe.hpp>
 
 namespace boxpp
 {
@@ -80,19 +82,12 @@ std::optional<std::string> parseUnsignedInt<uint64_t>(std::string_view fieldName
 
 std::optional<std::string> parseDouble(const std::string_view fieldName, const std::string& raw, double& out) noexcept
 {
-  try
-  {
-    std::size_t pos{}; // std::stod writes a std::size_t
-    out = std::stod(raw, &pos);
-    if (pos != raw.size())
-    {
-      return "Field '" + std::string(fieldName) + "' cannot be parsed as float: '" + raw + "'";
-    }
-  }
-  catch (...)
+  const auto parsed = detail::numberFromText<double>(raw);
+  if (!parsed)
   {
     return "Field '" + std::string(fieldName) + "' cannot be parsed as float: '" + raw + "'";
   }
+  out = *parsed;
   return std::nullopt;
 }
 
@@ -102,58 +97,62 @@ std::optional<std::string> parseDouble(const std::string_view fieldName, const s
 
 SpaceSeparatedStringReader::SpaceSeparatedStringReader(const std::string text, const std::vector<std::string> fieldNames, const bool lastTakesRest) noexcept
 {
-  // Tokens split on runs of ASCII whitespace, with where each one starts and ends.
-  std::vector<std::string> tokens;
-  std::vector<std::pair<std::uint64_t, std::uint64_t>> spans;
-  try
+  // Tokens split on runs of ASCII whitespace: where each one starts and ends in `text`.
+  struct Span
   {
-    const auto isSpace = [](char c)
+    std::uint64_t start;
+    std::uint64_t end;
+  };
+
+  const auto isSpace = [](const char c) noexcept
+  {
+    return std::isspace(static_cast<unsigned char>(c)) != 0;
+  };
+  std::vector<Span> spans;
+  std::uint64_t i = 0;
+  while (i < text.size())
+  {
+    while (i < text.size() && isSpace(charAt(text, i)))
     {
-      return std::isspace(static_cast<unsigned char>(c)) != 0;
-    };
-    std::uint64_t i = 0;
-    while (i < text.size())
-    {
-      while (i < text.size() && isSpace(text[i]))
-      {
-        ++i;
-      }
-      const std::uint64_t start = i;
-      while (i < text.size() && !isSpace(text[i]))
-      {
-        ++i;
-      }
-      if (i > start)
-      {
-        tokens.push_back(text.substr(start, i - start));
-        spans.emplace_back(start, i);
-      }
+      ++i;
     }
-    if (lastTakesRest && !fieldNames.empty() && tokens.size() > fieldNames.size())
+    const std::uint64_t start = i;
+    while (i < text.size() && !isSpace(charAt(text, i)))
     {
-      const std::uint64_t last = fieldNames.size() - 1;
-      tokens[last]             = text.substr(spans[last].first, spans.back().second - spans[last].first);
-      tokens.resize(fieldNames.size());
+      ++i;
+    }
+    if (i > start)
+    {
+      spans.push_back(Span{start, i});
     }
   }
-  catch (...)
+  // The last field takes the rest of the line: from its token's start to the last token's end.
+  if (lastTakesRest && !fieldNames.empty() && spans.size() > fieldNames.size())
   {
-    // std::string allocation only; leave the tokens as far as they got.
+    const Span* const lastToken = lastOf(spans);
+    Span* const lastField       = elementAt(spans, fieldNames.size() - 1);
+    if (lastToken != nullptr && lastField != nullptr)
+    {
+      lastField->end = lastToken->end;
+    }
+    spans.resize(fieldNames.size());
   }
 
-  if (tokens.size() != fieldNames.size())
+  if (spans.size() != fieldNames.size())
   {
-    arityError_ = "Expected " + std::to_string(fieldNames.size()) + " value(s), got " + std::to_string(tokens.size());
+    arityError_ = "Expected " + std::to_string(fieldNames.size()) + " value(s), got " + std::to_string(spans.size());
     return;
   }
 
-  for (std::uint64_t i = 0; i < fieldNames.size(); ++i)
+  auto span = spans.begin();
+  for (const std::string& name : fieldNames)
   {
-    values_.emplace(fieldNames[i], tokens[i]);
+    values_.emplace(name, std::string(slice(text, span->start, span->end - span->start)));
+    ++span;
   }
 }
 
-std::string_view SpaceSeparatedStringReader::getMimeType() const
+std::string_view SpaceSeparatedStringReader::getMimeType() const noexcept
 {
   return "text/x-space-separated";
 }

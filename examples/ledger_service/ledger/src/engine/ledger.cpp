@@ -6,13 +6,15 @@
 #include <map>
 #include <set>
 
+#include <boxpp/safe.hpp>
+
 namespace ledger
 {
 
 namespace
 {
 
-PostOutcome outcome(PostingResult result, std::string message = {}, JournalEntryId entryId = 0)
+PostOutcome outcome(PostingResult result, std::string message = {}, JournalEntryId entryId = 0) noexcept
 {
   return PostOutcome{
     .result  = result,
@@ -22,7 +24,7 @@ PostOutcome outcome(PostingResult result, std::string message = {}, JournalEntry
 }
 
 // A storage failure inside a posting: a dead transaction is retried, anything else is Unavailable.
-PostOutcome storageOutcome(const StorageFailure& f)
+PostOutcome storageOutcome(const StorageFailure& f) noexcept
 {
   return outcome(f.fault == StorageFault::Retryable ? PostingResult::RetryTransaction : PostingResult::Unavailable, f.message);
 }
@@ -30,30 +32,30 @@ PostOutcome storageOutcome(const StorageFailure& f)
 class LockedView final : public BalanceView
 {
 public:
-  explicit LockedView(const std::map<AccountKey, AccountState>& states) : states_(states)
+  explicit LockedView(const std::map<AccountKey, AccountState>& states) noexcept : states_(states)
   {
   }
 
-  Amount balance(const AccountKey& key) const override
+  Amount balance(const AccountKey& key) const noexcept override
   {
     const auto* const s = get(key);
     return s ? s->balance : 0;
   }
 
-  bool isOpen(const AccountKey& key) const override
+  bool isOpen(const AccountKey& key) const noexcept override
   {
     const auto* const s = get(key);
     return s && s->open;
   }
 
   // The first key the planner read without declaring it.
-  const std::optional<std::string>& misuse() const
+  const std::optional<std::string>& misuse() const noexcept
   {
     return misuse_;
   }
 
 private:
-  const AccountState* get(const AccountKey& key) const
+  const AccountState* get(const AccountKey& key) const noexcept
   {
     const auto it = states_.find(key);
     if (it != states_.end())
@@ -72,7 +74,7 @@ private:
 };
 
 // AlreadyPosted / IdempotencyConflict for a key used before, nullopt when it's new.
-StorageResult<std::optional<PostOutcome>> checkIdempotency(StorageTx& tx, const std::string& key, const std::string& hash)
+StorageResult<std::optional<PostOutcome>> checkIdempotency(StorageTx& tx, const std::string& key, const std::string& hash) noexcept
 {
   using R          = StorageResult<std::optional<PostOutcome>>;
   const auto found = tx.findByIdempotencyKey(key);
@@ -92,7 +94,7 @@ StorageResult<std::optional<PostOutcome>> checkIdempotency(StorageTx& tx, const 
 // The answer to a request that was posted before (by key, or as the reversal of `reverses`), or
 // nullopt.
 StorageResult<std::optional<PostOutcome>>
-postedBefore(StorageTx& tx, const std::optional<std::string>& key, const std::string& hash, std::optional<JournalEntryId> reverses)
+postedBefore(StorageTx& tx, const std::optional<std::string>& key, const std::string& hash, std::optional<JournalEntryId> reverses) noexcept
 {
   using R = StorageResult<std::optional<PostOutcome>>;
   if (key)
@@ -118,7 +120,7 @@ postedBefore(StorageTx& tx, const std::optional<std::string>& key, const std::st
   return R::of(std::nullopt);
 }
 
-std::string notReady(const std::shared_ptr<const Catalog>& catalog)
+std::string notReady(const std::shared_ptr<const Catalog>& catalog) noexcept
 {
   if (!catalog)
   {
@@ -126,18 +128,19 @@ std::string notReady(const std::shared_ptr<const Catalog>& catalog)
   }
   if (!catalog->ok())
   {
-    return "the ledger's catalog has errors: " + catalog->errors().front();
+    const auto* const first = boxpp::firstOf(catalog->errors());
+    return "the ledger's catalog has errors: " + (first ? *first : std::string("(none listed)"));
   }
   return "the ledger has no storage";
 }
 
 template<class T>
-ReadResult<T> notReadyRead(const std::shared_ptr<const Catalog>& catalog)
+ReadResult<T> notReadyRead(const std::shared_ptr<const Catalog>& catalog) noexcept
 {
   return ReadResult<T>::fail(StorageFault::Failed, notReady(catalog));
 }
 
-AccountBalance balanceOfRecord(const AccountRecord& a)
+AccountBalance balanceOfRecord(const AccountRecord& a) noexcept
 {
   return AccountBalance{
     .id      = a.id,
@@ -145,6 +148,14 @@ AccountBalance balanceOfRecord(const AccountRecord& a)
     .balance = a.balance,
     .open    = a.open,
   };
+}
+
+// The value under `key`, or nullptr.
+template<class Map>
+const typename Map::mapped_type* lookup(const Map& map, const typename Map::key_type& key) noexcept
+{
+  const auto it = map.find(key);
+  return it != map.end() ? &it->second : nullptr;
 }
 
 } // namespace
@@ -169,7 +180,7 @@ const Catalog& Ledger::catalog() const noexcept
 // The self-contained calls (post, reverse, closeAccount): a dead transaction is retried up to
 // maxRetries times; a database that fails, or stays busy through every retry, is Unavailable.
 template<class Fn>
-PostOutcome Ledger::withRetries(Fn&& fn)
+PostOutcome Ledger::withRetries(Fn&& fn) noexcept
 {
   if (!ready())
   {
@@ -271,7 +282,7 @@ PostOutcome Ledger::buildAndPostReversal(StorageTx& tx,
                                          UpdateBalanceReason reason,
                                          const std::string& service,
                                          std::optional<std::string> actor,
-                                         std::optional<std::string> comment)
+                                         std::optional<std::string> comment) noexcept
 {
   const auto loaded = tx.loadEntry(id);
   if (!loaded.ok())
@@ -309,9 +320,15 @@ PostOutcome Ledger::buildAndPostReversal(StorageTx& tx,
       }
       keys.emplace(aid, acc.value->key);
     }
+    const auto* const from = lookup(keys, t.toId);
+    const auto* const to   = lookup(keys, t.fromId);
+    if (!from || !to)
+    {
+      return outcome(PostingResult::Unavailable, "journal entry " + std::to_string(id) + ": an account of its transfers wasn't loaded");
+    }
     transfers.push_back(TransferSpec{
-      .from     = keys.at(t.toId),
-      .to       = keys.at(t.fromId),
+      .from     = *from,
+      .to       = *to,
       .amount   = t.amount,
       .groupRef = t.groupRef,
     });
@@ -331,7 +348,7 @@ PostOutcome Ledger::buildAndPostReversal(StorageTx& tx,
 
 namespace
 {
-Link actedOnLink(JournalEntryId id)
+Link actedOnLink(JournalEntryId id) noexcept
 {
   return Link{
     .type = LinkType::JournalEntry,
@@ -340,7 +357,7 @@ Link actedOnLink(JournalEntryId id)
 }
 
 // The refusal for an entry this one may not act on, or nullopt.
-std::optional<PostOutcome> checkActedOn(StorageTx& tx, const JournalEntrySpec& spec, std::optional<JournalEntryId> reverses)
+std::optional<PostOutcome> checkActedOn(StorageTx& tx, const JournalEntrySpec& spec, std::optional<JournalEntryId> reverses) noexcept
 {
   if (reverses)
   {
@@ -349,11 +366,10 @@ std::optional<PostOutcome> checkActedOn(StorageTx& tx, const JournalEntrySpec& s
     {
       return storageOutcome(*actors.failure);
     }
-    if (!actors.value.empty())
+    if (const auto* const actor = boxpp::firstOf(actors.value))
     {
       return outcome(PostingResult::PreconditionFailed,
-                     "entry " + std::to_string(*reverses) + " was acted on by entry " + std::to_string(actors.value.front()) +
-                       " (a rollback): it can't be reversed");
+                     "entry " + std::to_string(*reverses) + " was acted on by entry " + std::to_string(*actor) + " (a rollback): it can't be reversed");
     }
   }
   for (const auto id : spec.actsOn)
@@ -381,24 +397,27 @@ std::optional<PostOutcome> checkActedOn(StorageTx& tx, const JournalEntrySpec& s
     {
       return storageOutcome(*actors.failure);
     }
-    if (!actors.value.empty())
+    if (const auto* const actor = boxpp::firstOf(actors.value))
     {
-      return outcome(PostingResult::PreconditionFailed,
-                     "entry " + std::to_string(id) + " was already acted on by entry " + std::to_string(actors.value.front()));
+      return outcome(PostingResult::PreconditionFailed, "entry " + std::to_string(id) + " was already acted on by entry " + std::to_string(*actor));
     }
   }
   return std::nullopt;
 }
 } // namespace
 
-PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool reversal, std::optional<JournalEntryId> reverses)
+PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool reversal, std::optional<JournalEntryId> reverses) noexcept
 {
   if (const auto err = validateSpec(*catalog_, spec, reversal))
   {
     return outcome(PostingResult::Invalid, *err);
   }
-  const TemplateDef& templ = *catalog_->templ(spec.templ);
-  const std::string hash   = requestHash(spec);
+  const TemplateDef* const templ = catalog_->templ(spec.templ);
+  if (!templ)
+  {
+    return outcome(PostingResult::Invalid, "unknown template");
+  }
+  const std::string hash = requestHash(spec);
 
   // 1. Resolve (or lazily create) every declared account, then lock them in ascending id order.
   std::set<AccountKey> declared(spec.reads.begin(), spec.reads.end());
@@ -438,12 +457,23 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
   std::map<AccountId, AccountState> byId;
   for (std::uint64_t i = 0; i < sorted.size(); ++i)
   {
-    byId.emplace(sorted[i], locked.value[i]);
+    const auto* const id    = boxpp::elementAt(sorted, i);
+    const auto* const state = boxpp::elementAt(locked.value, i);
+    if (!id || !state)
+    {
+      return outcome(PostingResult::Unavailable, "lockAccounts returned the wrong number of rows");
+    }
+    byId.emplace(*id, *state);
   }
   std::map<AccountKey, AccountState> states;
   for (const auto& [key, id] : ids)
   {
-    states.emplace(key, byId.at(id));
+    const auto* const state = lookup(byId, id);
+    if (!state)
+    {
+      return outcome(PostingResult::Unavailable, "lockAccounts didn't return ledger account " + std::to_string(id));
+    }
+    states.emplace(key, *state);
   }
 
   // 2. Idempotency, checked under the locks with a locking read so a concurrent twin is seen.
@@ -481,7 +511,7 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
       {
         continue;
       }
-      if (const auto err = validateTransfer(*catalog_, templ, t, reversal))
+      if (const auto err = validateTransfer(*catalog_, *templ, t, reversal))
       {
         return outcome(PostingResult::Invalid, "planner: " + *err);
       }
@@ -511,14 +541,19 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     PostOutcome none = outcome(PostingResult::NothingToPost, "the balances leave nothing to move");
     for (const auto& key : closeAfter)
     {
-      const auto& st = states.at(key);
-      if (st.balance != 0)
+      const auto* const st = lookup(states, key);
+      const auto* const id = lookup(ids, key);
+      if (!st || !id)
+      {
+        return outcome(PostingResult::Invalid, "closes an undeclared account: " + key.toString());
+      }
+      if (st->balance != 0)
       {
         return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + key.toString());
       }
-      if (st.open && std::find(none.closed.begin(), none.closed.end(), key) == none.closed.end())
+      if (st->open && std::find(none.closed.begin(), none.closed.end(), key) == none.closed.end())
       {
-        if (const auto f = tx.closeAccount(ids.at(key)))
+        if (const auto f = tx.closeAccount(*id))
         {
           return storageOutcome(*f);
         }
@@ -537,34 +572,28 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     Seq originalSeq;
   };
 
+  // Every account a transfer moves, from its locked state.
   std::map<AccountKey, Working> work;
-  const auto touch = [&](const AccountKey& key) -> Working&
-  {
-    const auto it = work.find(key);
-    if (it != work.end())
-    {
-      return it->second;
-    }
-    const auto& s = states.at(key);
-    return work
-      .emplace(key,
-               Working{
-                 .id          = s.id,
-                 .balance     = s.balance,
-                 .seq         = s.seq,
-                 .originalSeq = s.seq,
-               })
-      .first->second;
-  };
   for (const auto& t : transfers)
   {
-    if (!states.at(t.from).open)
+    for (const AccountKey* const key : {&t.from, &t.to})
     {
-      return outcome(PostingResult::AccountClosed, "ledger account closed: " + t.from.toString());
-    }
-    if (!states.at(t.to).open)
-    {
-      return outcome(PostingResult::AccountClosed, "ledger account closed: " + t.to.toString());
+      const auto* const s = lookup(states, *key);
+      if (!s)
+      {
+        return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + key->toString());
+      }
+      if (!s->open)
+      {
+        return outcome(PostingResult::AccountClosed, "ledger account closed: " + key->toString());
+      }
+      work.emplace(*key,
+                   Working{
+                     .id          = s->id,
+                     .balance     = s->balance,
+                     .seq         = s->seq,
+                     .originalSeq = s->seq,
+                   });
     }
   }
 
@@ -572,17 +601,28 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
   postings.reserve(transfers.size() * 2);
   for (const auto& t : transfers)
   {
-    Working& from = touch(t.from);
-    Working& to   = touch(t.to);
+    const auto fromIt = work.find(t.from);
+    const auto toIt   = work.find(t.to);
+    if (fromIt == work.end() || toIt == work.end())
+    {
+      return outcome(PostingResult::Invalid, "a transfer on an undeclared account");
+    }
+    Working& from = fromIt->second;
+    Working& to   = toIt->second;
     if (__builtin_sub_overflow(from.balance, t.amount, &from.balance) || __builtin_add_overflow(to.balance, t.amount, &to.balance))
     {
       return outcome(PostingResult::Invalid, "balance overflow");
     }
     // Every posting, not just the final balance: the reconciler checks each balance_after (I4), so
     // a template that dips an account below zero inside the entry is refused here.
-    if (from.balance < 0 && !catalog_->accountType(t.from.type)->allowNegative)
+    const auto* const fromType = catalog_->accountType(t.from.type);
+    if (!fromType)
     {
-      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + catalog_->accountType(t.from.type)->code + " (" + t.from.toString() + ")");
+      return outcome(PostingResult::Invalid, "unknown account type: " + t.from.toString());
+    }
+    if (from.balance < 0 && !fromType->allowNegative)
+    {
+      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + fromType->code + " (" + t.from.toString() + ")");
     }
     postings.push_back(PostingRecord{
       .accountId    = from.id,
@@ -600,15 +640,25 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
 
   for (const auto& [key, w] : work)
   {
-    if (w.balance < 0 && !catalog_->accountType(key.type)->allowNegative)
+    const auto* const type = catalog_->accountType(key.type);
+    if (!type)
     {
-      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + catalog_->accountType(key.type)->code + " (" + key.toString() + ")");
+      return outcome(PostingResult::Invalid, "unknown account type: " + key.toString());
+    }
+    if (w.balance < 0 && !type->allowNegative)
+    {
+      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + type->code + " (" + key.toString() + ")");
     }
   }
   for (const auto& key : closeAfter)
   {
-    const auto it             = work.find(key);
-    const Amount finalBalance = it != work.end() ? it->second.balance : states.at(key).balance;
+    const auto* const moved = lookup(work, key);
+    const auto* const state = lookup(states, key);
+    if (!moved && !state)
+    {
+      return outcome(PostingResult::Invalid, "closes an undeclared account: " + key.toString());
+    }
+    const Amount finalBalance = moved ? moved->balance : state->balance;
     if (finalBalance != 0)
     {
       return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + key.toString());
@@ -663,27 +713,38 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
   }
 
   PostOutcome out = outcome(PostingResult::Posted, {}, entryId);
-  for (std::uint64_t i = 0; i < transfers.size(); ++i)
+  std::uint64_t i = 0; // transfer i made postings 2i (from) and 2i + 1 (to)
+  for (const auto& t : transfers)
   {
-    const auto& t          = transfers[i];
-    const AccountId fromId = ids.at(t.from);
-    const AccountId toId   = ids.at(t.to);
-    const auto tid         = tx.insertTransfer(entryId, fromId, toId, t.amount, t.groupRef);
+    const auto* const fromId = lookup(ids, t.from);
+    const auto* const toId   = lookup(ids, t.to);
+    if (!fromId || !toId)
+    {
+      return outcome(PostingResult::Invalid, "a transfer on an undeclared account");
+    }
+    const auto tid = tx.insertTransfer(entryId, *fromId, *toId, t.amount, t.groupRef);
     if (!tid.ok())
     {
       return storageOutcome(*tid.failure);
     }
-    postings[2 * i].transferId = postings[2 * i + 1].transferId = tid.value;
-    postings[2 * i].entryId = postings[2 * i + 1].entryId = entryId;
+    auto* const debit  = boxpp::elementAt(postings, 2 * i);
+    auto* const credit = boxpp::elementAt(postings, 2 * i + 1);
+    if (!debit || !credit)
+    {
+      return outcome(PostingResult::Invalid, "the postings are out of step with the transfers");
+    }
+    debit->transferId = credit->transferId = tid.value;
+    debit->entryId = credit->entryId = entryId;
     out.transfers.push_back(PostedTransfer{
       .id       = tid.value,
       .from     = t.from,
       .to       = t.to,
-      .fromId   = fromId,
-      .toId     = toId,
+      .fromId   = *fromId,
+      .toId     = *toId,
       .amount   = t.amount,
       .groupRef = t.groupRef,
     });
+    ++i;
   }
   if (const auto f = tx.insertPostings(postings))
   {
@@ -708,12 +769,16 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
   std::set<AccountId> closed;
   for (const auto& key : closeAfter)
   {
-    const AccountId id = ids.at(key);
-    if (!closed.insert(id).second)
+    const auto* const id = lookup(ids, key);
+    if (!id)
+    {
+      return outcome(PostingResult::Invalid, "closes an undeclared account: " + key.toString());
+    }
+    if (!closed.insert(*id).second)
     {
       continue;
     }
-    if (const auto f = tx.closeAccount(id))
+    if (const auto f = tx.closeAccount(*id))
     {
       return storageOutcome(*f);
     }
@@ -745,15 +810,16 @@ PostingResult Ledger::closeAccount(const AccountKey& key) noexcept
              {
                return storageOutcome(*states.failure);
              }
-             if (states.value.size() != 1)
+             const auto* const state = boxpp::firstOf(states.value);
+             if (states.value.size() != 1 || !state)
              {
                return outcome(PostingResult::Unavailable, "lockAccounts returned the wrong number of rows");
              }
-             if (!states.value[0].open)
+             if (!state->open)
              {
                return outcome(PostingResult::AlreadyPosted);
              }
-             if (states.value[0].balance != 0)
+             if (state->balance != 0)
              {
                return outcome(PostingResult::PreconditionFailed);
              }

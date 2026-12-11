@@ -19,22 +19,61 @@
 #include <memory>
 #include <string>
 
+#include <boxpp/safe.hpp>
 #include <gtest/gtest.h>
 
 #ifdef LEDGER_WITH_POSTGRES
 #include "ledger/storage/postgres_storage.h"
 
 #include <algorithm>
+#include <charconv>
+#include <exception>
 #include <filesystem>
 #include <mutex>
 #include <unistd.h>
 #include <vector>
 
 #include <sqlpp11/postgresql/postgresql.h>
+
+#include <system_error>
 #endif
 
 namespace ledger::test
 {
+
+// Checked access in tests (no subscript, .at() or front(): the no-crash policy covers tests too).
+// Element `index`, or a failed expectation and a default value when there is none.
+template<class Container>
+typename Container::value_type itemAt(const Container& c, const std::uint64_t index)
+{
+  const auto* const item = boxpp::elementAt(c, index);
+  EXPECT_TRUE(item != nullptr) << "no element " << index << " (size " << c.size() << ")";
+  return item ? *item : typename Container::value_type{};
+}
+
+// The value under `key`, or a failed expectation and a default value when there is none.
+template<class Map>
+typename Map::mapped_type valueOf(const Map& m, const typename Map::key_type& key)
+{
+  const auto* const value = boxpp::valueAt(m, key);
+  EXPECT_TRUE(value != nullptr) << "no such key";
+  return value ? *value : typename Map::mapped_type{};
+}
+
+// A count kept in a map: the value under `key`, 0 when there is none.
+template<class Map>
+typename Map::mapped_type countOf(const Map& m, const typename Map::key_type& key)
+{
+  const auto* const value = boxpp::valueAt(m, key);
+  return value ? *value : typename Map::mapped_type{};
+}
+
+// A catalog's first error, for a failure message.
+inline std::string firstError(const Catalog& c)
+{
+  const auto* const error = boxpp::firstOf(c.errors());
+  return error ? *error : std::string();
+}
 
 inline const Unit kEur{
   .moneyType = MoneyType::RealMoney,
@@ -192,11 +231,20 @@ inline std::string env(const char* name, const char* fallback)
   return std::string(v ? v : fallback);
 }
 
+// LEDGER_TEST_POSTGRES_PORT, 5432 when it is unset or not a port.
+inline std::uint32_t postgresPort()
+{
+  const std::string text = env("LEDGER_TEST_POSTGRES_PORT", "5432");
+  std::uint32_t port     = 0;
+  const auto [end, ec]   = std::from_chars(text.data(), text.data() + text.size(), port);
+  return ec == std::errc() && end == text.data() + text.size() && port > 0 && port <= 65535 ? port : 5432;
+}
+
 inline std::shared_ptr<sqlpp::postgresql::connection_config> postgresConfig(const std::string& database)
 {
   auto c      = std::make_shared<sqlpp::postgresql::connection_config>();
   c->host     = env("LEDGER_TEST_POSTGRES_HOST", "127.0.0.1");
-  c->port     = static_cast<std::uint32_t>(std::stoul(env("LEDGER_TEST_POSTGRES_PORT", "5432")));
+  c->port     = postgresPort();
   c->user     = env("LEDGER_TEST_POSTGRES_USER", "postgres");
   c->password = env("LEDGER_TEST_POSTGRES_PASSWORD", "");
   c->dbname   = database;
@@ -215,6 +263,32 @@ inline bool postgresRequired()
   return v && std::string(v) == "1";
 }
 
+// A connection to a database, or why there is none (the server isn't there).
+struct Connected
+{
+  std::unique_ptr<sqlpp::postgresql::connection> conn = nullptr;
+  std::string error                                   = {};
+};
+
+// Connecting is sqlpp11's, which throws: the one place the tests catch it.
+inline Connected connectTo(const std::string& database)
+{
+  try // nothrow: sqlpp11
+  {
+    return Connected{
+      .conn  = std::make_unique<sqlpp::postgresql::connection>(postgresConfig(database)),
+      .error = {},
+    };
+  }
+  catch (const std::exception& e)
+  {
+    return Connected{
+      .conn  = nullptr,
+      .error = e.what(),
+    };
+  }
+}
+
 // Connections to one database, handed out as the storage's leases (what boxpp's pool is in the
 // service). Grows on demand: the concurrency tests use one connection per thread.
 class TestPool : public std::enable_shared_from_this<TestPool>
@@ -229,9 +303,9 @@ public:
     std::unique_ptr<sqlpp::postgresql::connection> c;
     {
       std::lock_guard lock(mutex_);
-      if (!idle_.empty())
+      if (auto* const last = boxpp::lastOf(idle_))
       {
-        c = std::move(idle_.back());
+        c = std::move(*last);
         idle_.pop_back();
       }
     }
@@ -270,30 +344,50 @@ private:
   std::vector<std::unique_ptr<sqlpp::postgresql::connection>> idle_;
 };
 
+class PostgresTestDb;
+
+// A fresh database, or why there is none: the server isn't there (the caller decides whether that
+// skips or fails).
+struct CreatedTestDb
+{
+  std::unique_ptr<PostgresTestDb> db = nullptr;
+  std::string unavailable            = {};
+};
+
 // A fresh database with the service's migrations (db/ledger/migrations) applied, the way dbmate
 // applies them; dropped in the destructor.
 class PostgresTestDb
 {
-public:
-  // Connecting is sqlpp11's and throws when the server isn't there (the caller decides whether that
-  // skips or fails); a statement that fails is kept in failure().
-  PostgresTestDb()
-    : name_("ledger_test_" + std::to_string(::getpid()) + "_" + std::to_string(counter_++))
-    , admin_(std::make_unique<sqlpp::postgresql::connection>(postgresConfig(env("LEDGER_TEST_POSTGRES_ADMIN_DATABASE", "postgres"))))
+  // Only create() builds one (through std::make_unique, which needs a public constructor).
+  struct ConstructKey
   {
-    keep(pg::execute(*admin_, "DROP DATABASE IF EXISTS " + name_ + " WITH (FORCE)"));
-    keep(pg::execute(*admin_, "CREATE DATABASE " + name_));
-    const auto c = connect();
-    std::vector<std::string> files;
-    for (const auto& f : std::filesystem::directory_iterator(LEDGER_MIGRATIONS_DIR))
+    explicit ConstructKey() = default;
+  };
+
+public:
+  PostgresTestDb(ConstructKey, std::unique_ptr<sqlpp::postgresql::connection> admin)
+    : name_("ledger_test_" + std::to_string(::getpid()) + "_" + std::to_string(counter_++))
+    , admin_(std::move(admin))
+  {
+  }
+
+  // A statement that fails is kept in failure().
+  static CreatedTestDb create()
+  {
+    auto admin = connectTo(env("LEDGER_TEST_POSTGRES_ADMIN_DATABASE", "postgres"));
+    if (!admin.conn)
     {
-      files.push_back(f.path().string());
+      return CreatedTestDb{
+        .db          = nullptr,
+        .unavailable = admin.error,
+      };
     }
-    std::sort(files.begin(), files.end());
-    for (const auto& f : files)
-    {
-      keep(pg::applyMigrationFile(*c, f));
-    }
+    auto db = std::make_unique<PostgresTestDb>(ConstructKey{}, std::move(admin.conn));
+    db->migrate();
+    return CreatedTestDb{
+      .db          = std::move(db),
+      .unavailable = {},
+    };
   }
 
   const StorageStatus& failure() const
@@ -309,9 +403,9 @@ public:
     }
   }
 
-  std::unique_ptr<sqlpp::postgresql::connection> connect() const
+  Connected connect() const
   {
-    return std::make_unique<sqlpp::postgresql::connection>(postgresConfig(name_));
+    return connectTo(name_);
   }
 
   std::shared_ptr<pg::PostgresStorage> storage() const
@@ -326,6 +420,34 @@ public:
   }
 
 private:
+  void migrate()
+  {
+    keep(pg::execute(*admin_, "DROP DATABASE IF EXISTS " + name_ + " WITH (FORCE)"));
+    keep(pg::execute(*admin_, "CREATE DATABASE " + name_));
+    const auto c = connect();
+    if (!c.conn)
+    {
+      keep(storageFailure(StorageFault::Failed, "can't connect to " + name_ + ": " + c.error));
+      return;
+    }
+    std::vector<std::string> files;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(LEDGER_MIGRATIONS_DIR, ec), end; !ec && it != end; it.increment(ec))
+    {
+      files.push_back(it->path().string());
+    }
+    if (ec)
+    {
+      keep(storageFailure(StorageFault::Failed, std::string("can't list ") + LEDGER_MIGRATIONS_DIR + ": " + ec.message()));
+      return;
+    }
+    std::sort(files.begin(), files.end());
+    for (const auto& f : files)
+    {
+      keep(pg::applyMigrationFile(*c.conn, f));
+    }
+  }
+
   void keep(const StorageStatus& status)
   {
     if (status && !failure_)

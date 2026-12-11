@@ -15,7 +15,7 @@ protected:
   bool isNullable_ = false;
 
 public:
-  FieldValidatorBase(const std::string& fieldName, bool isOptional = false, bool isNullable = false);
+  FieldValidatorBase(const std::string& fieldName, bool isOptional = false, bool isNullable = false) noexcept;
 
   const std::string& getFieldName() const noexcept override;
   bool isOptional() const noexcept override;

@@ -44,7 +44,6 @@
 #include <vector>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
-#include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/RouteCommon.hpp>
 #include <boxpp/service/WsResult.hpp>
 #include <boxpp/service/WsServer.hpp>
@@ -55,13 +54,13 @@
 namespace boxpp
 {
 template<typename SettingsPtr>
-inline bool wsLogRequestEnabled(const SettingsPtr& c)
+inline bool wsLogRequestEnabled(const SettingsPtr& c) noexcept
 {
   return c && c->log_request().value_or(false);
 }
 
 template<typename SettingsPtr>
-inline bool wsLogResponseEnabled(const SettingsPtr& c)
+inline bool wsLogResponseEnabled(const SettingsPtr& c) noexcept
 {
   return c && c->log_response().value_or(false);
 }
@@ -81,7 +80,7 @@ inline bool wsLogResponseEnabled(const SettingsPtr& c)
 namespace boxpp
 {
 template<typename Model, typename Validator>
-inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> wsParseBody(const std::string& data)
+inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> wsParseBody(const std::string& data) noexcept
 {
   const auto [model, error] = Validator::template create<boxpp::NlohmannJsonReader>(data);
   if (error)
@@ -113,11 +112,22 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> wsParseBody
       using BoxppWsRespType_ = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE));      \
       using BoxppWsRespVal_  = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_VALIDATOR)); \
       const std::string boxppWsMime_ = BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_MIME)); \
-      const std::string boxppWsBody_ = boxpp::injectDebugData(                                                                \
-        boxpp::serializeModel<BoxppWsRespType_, BoxppWsRespVal_>(*(result).getModel(), boxppWsMime_), (boxppWsHandlerMs_));  \
-      if (boxppWsLogResponse_)                                                                                               \
-        spdlog::info("[ws] {} reply data={}", BOXPP_WS_CURRENT_LABEL, boxpp::bodyPreview(boxppWsBody_));                    \
-      boxppWsServer_.reply((hdl), (message), boxppWsBody_);                                                                  \
+      const auto boxppWsModel_ = (result).getModel();                                                                    \
+      const auto boxppWsWritten_ = boxppWsModel_                                                                         \
+        ? boxpp::serializeModel<BoxppWsRespType_, BoxppWsRespVal_>(*boxppWsModel_, boxppWsMime_)                         \
+        : boxpp::WriteResult<std::string>{std::string("the handler returned no model"), std::nullopt, std::nullopt};     \
+      if (!boxppWsWritten_.data)                                                                                         \
+      {                                                                                                                  \
+        spdlog::error("[ws] {} reply: {}", BOXPP_WS_CURRENT_LABEL, boxppWsWritten_.error.value_or("nothing written"));   \
+        boxppWsServer_.replyError((hdl), (message), 500, "internal error");                                              \
+      }                                                                                                                  \
+      else                                                                                                               \
+      {                                                                                                                  \
+        const std::string boxppWsBody_ = boxpp::injectDebugData(*boxppWsWritten_.data, (boxppWsHandlerMs_));             \
+        if (boxppWsLogResponse_)                                                                                         \
+          spdlog::info("[ws] {} reply data={}", BOXPP_WS_CURRENT_LABEL, boxpp::bodyPreview(boxppWsBody_));               \
+        boxppWsServer_.reply((hdl), (message), boxppWsBody_);                                                            \
+      } \
     }                                                                                                                        \
   } while (0)
 // clang-format on
@@ -199,7 +209,7 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> wsParseBody
   struct BOXPP_CONCAT(WsRouteHelper_, __LINE__) : boxpp_ws_route_ctx::CurrentService                                                          \
   {                                                                                                                                            \
     boxpp::WsResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE))>                                   \
-      handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName);                                                                             \
+      handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName) noexcept;                                                                    \
   };                                                                                                                                           \
   struct BOXPP_CONCAT(WsRouteReg_, __LINE__)                                                                                                   \
   {                                                                                                                                            \
@@ -214,21 +224,14 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> wsParseBody
             if (boxppBodyErr_)                                                                                                                 \
             {                                                                                                                                  \
               std::string boxppBodyErrMsg_ = *boxppBodyErr_;                                                                                   \
-              while (!boxppBodyErrMsg_.empty() && (boxppBodyErrMsg_.back() == '\n' || boxppBodyErrMsg_.back() == '\r'))                      \
+              while (boxpp::lastOf(boxppBodyErrMsg_) != nullptr && (*boxpp::lastOf(boxppBodyErrMsg_) == '\n' || *boxpp::lastOf(boxppBodyErrMsg_) == '\r'))                      \
                 boxppBodyErrMsg_.pop_back();                                                                                                   \
               spdlog::warn("[ws] {} invalid data: {}", BOXPP_WS_CURRENT_LABEL, boxppBodyErrMsg_);                                             \
               self->getWsServer(BOXPP_WS_CURRENT_SERVER).replyError(hdl, message, 400, boxppBodyErrMsg_);                                     \
               return;                                                                                                                          \
             }                                                                                                                                  \
             const auto boxppWsT0_         = std::chrono::steady_clock::now();                                                                \
-            const auto result = boxpp::guardHandler(                                                                                           \
-              "ws", BOXPP_WS_CURRENT_LABEL,                                                                                                    \
-              [&] { return reinterpret_cast<BOXPP_CONCAT(WsRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##paramName); },                \
-              [](std::string)                                                                                                                  \
-              {                                                                                                                                \
-                using Result = boxpp::WsResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE))>;        \
-                return Result::makeError("internal error", 500); /* the exception text is logged, never sent */                              \
-              });                                                                                                                              \
+            const auto result = reinterpret_cast<BOXPP_CONCAT(WsRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##paramName); /* safe: the empty route helper, see service-runtime.md */ \
             const auto boxppWsHandlerMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxppWsT0_).count(); \
             BOXPP_SEND_WS_RESPONSE(result, self, hdl, message, boxppWsHandlerMs_);                                                         \
           },                                                                                                                                   \
@@ -239,7 +242,7 @@ inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> wsParseBody
   static BOXPP_CONCAT(WsRouteReg_, __LINE__) BOXPP_CONCAT(wsRouteRegInstance_, __LINE__);                                                     \
   }                                                                                                                                            \
   boxpp::WsResult<BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE))>                                    \
-    BOXPP_CONCAT(WsRouteHelper_, __LINE__)::handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName)
+    BOXPP_CONCAT(WsRouteHelper_, __LINE__)::handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName) noexcept
 // clang-format on
 
 // BOXPP_WS(Service, ModelType, paramName) — the public macro.

@@ -13,7 +13,7 @@
 // every resource is up, so it may use any of them; onShutdown() runs once FIRST
 // on shutdown, while every resource is still alive.
 
-bool DemoService::onInit()
+bool DemoService::onInit() noexcept
 {
   // Nothing to prepare: the tables exist before the service starts — the
   // databases' migrations (db/<resource>/migrations) create them.
@@ -21,6 +21,6 @@ bool DemoService::onInit()
   return true;
 }
 
-void DemoService::onShutdown()
+void DemoService::onShutdown() noexcept
 {
 }

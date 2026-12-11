@@ -41,7 +41,7 @@ public:
   /// position. Never throws.
   SpaceSeparatedStringReader(std::string text, std::vector<std::string> fieldNames, bool lastTakesRest = false) noexcept;
 
-  std::string_view getMimeType() const override;
+  std::string_view getMimeType() const noexcept override;
 
   std::optional<std::string> hasField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;

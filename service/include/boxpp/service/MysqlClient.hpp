@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -18,13 +19,13 @@ namespace boxpp
 class MysqlConnectionGuard
 {
 public:
-  MysqlConnectionGuard(std::shared_ptr<sqlpp::mysql::connection> conn, std::function<void(std::shared_ptr<sqlpp::mysql::connection>)> releaseFunc)
+  MysqlConnectionGuard(std::shared_ptr<sqlpp::mysql::connection> conn, std::function<void(std::shared_ptr<sqlpp::mysql::connection>)> releaseFunc) noexcept
     : connection_(conn)
     , releaseFunc_(releaseFunc)
   {
   }
 
-  ~MysqlConnectionGuard()
+  ~MysqlConnectionGuard() noexcept
   {
     if (connection_ && releaseFunc_)
     {
@@ -65,25 +66,27 @@ private:
 class MysqlClient
 {
 public:
-  explicit MysqlClient(DbSettings::CPtr settings);
-  ~MysqlClient();
+  explicit MysqlClient(DbSettings::CPtr settings) noexcept;
+  ~MysqlClient() noexcept;
 
   MysqlClient(const MysqlClient&)            = delete;
   MysqlClient& operator=(const MysqlClient&) = delete;
 
-  bool connect();
+  bool connect() noexcept;
 
-  void disconnect();
+  void disconnect() noexcept;
 
-  bool isConnected() const;
+  bool isConnected() const noexcept;
 
-  MysqlConnectionGuard acquireConnection();
+  /// A pooled connection, blocking while all are lent out; empty when the pool isn't connected.
+  std::optional<MysqlConnectionGuard> acquireConnection() noexcept;
 
-  bool execute(const std::string& query);
+  bool execute(const std::string& query) noexcept;
 
 private:
-  void releaseConnection(std::shared_ptr<sqlpp::mysql::connection> conn);
-  std::shared_ptr<sqlpp::mysql::connection> createConnection();
+  void releaseConnection(std::shared_ptr<sqlpp::mysql::connection> conn) noexcept;
+  // A new connection, or nullptr with `error` set (sqlpp11 throws when it can't connect).
+  std::shared_ptr<sqlpp::mysql::connection> createConnection(std::string& error) noexcept;
 
   std::string host_;
   std::string user_;
@@ -95,7 +98,7 @@ private:
 
   std::vector<std::shared_ptr<sqlpp::mysql::connection>> pool_;
   std::vector<std::shared_ptr<sqlpp::mysql::connection>> availableConnections_;
-  std::mutex poolMutex_;
+  mutable std::mutex poolMutex_;
   std::condition_variable poolCondition_;
   bool connected_ = false;
 };

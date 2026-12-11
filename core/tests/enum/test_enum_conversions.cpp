@@ -1,5 +1,7 @@
 #include "generated/enums/UserStatus.hpp"
 
+#include <array>
+
 #include <gtest/gtest.h>
 
 using namespace boxpp;
@@ -149,7 +151,7 @@ TEST(EnumConversionsTest, RoundTripEnumToIntToEnum)
 
 TEST(EnumConversionsTest, RoundTripAllValues)
 {
-  const UserStatus values[] = {UserStatus::Pending, UserStatus::Active, UserStatus::Suspended, UserStatus::Deactivated};
+  const std::array values{UserStatus::Pending, UserStatus::Active, UserStatus::Suspended, UserStatus::Deactivated};
 
   for (const auto value : values)
   {

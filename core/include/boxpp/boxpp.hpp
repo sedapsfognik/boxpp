@@ -3,6 +3,9 @@
 // Main convenience header for boxpp library
 // Include this single header to get access to all boxpp functionality
 
+// A programming error aborts; nothing throws
+#include <boxpp/fatal.hpp>
+
 // Base interfaces for models and validators
 #include <boxpp/model/model.hpp>
 #include <boxpp/model/model_validator.hpp>

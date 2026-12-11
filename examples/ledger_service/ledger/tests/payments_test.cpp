@@ -79,7 +79,7 @@ TEST(Payments, DepositCreditsAvailableAndLinksTheTransaction)
   EXPECT_EQ(m.balance(clearing()), -100);
   auto entries = m.entriesByLink(Link{LinkType::PaymentTransaction, "dep-1"});
   ASSERT_EQ(entries.size(), 1u);
-  EXPECT_EQ(entries[0].idempotencyKey, "dep-1:deposit_approved");
+  EXPECT_EQ(test::itemAt(entries, 0).idempotencyKey, "dep-1:deposit_approved");
   EXPECT_EQ(m.entriesByLink(Link{LinkType::PaymentTransactionState, "777"}).size(), 1u);
 
   // A repeated webhook can never post twice.
@@ -131,8 +131,9 @@ TEST(Payments, ChargebackTurnsIntoDebtAndDepositsRepayItFirst)
   EXPECT_EQ(m.available(1), 10);
   EXPECT_EQ(m.balance(key(AccountType::PlayerDebt)), 0);
   ASSERT_EQ(last.transfers.size(), 2u);
-  EXPECT_EQ(last.transfers[0].to, key(AccountType::PlayerDebt)) << "repayment comes straight from the provider";
-  EXPECT_EQ(last.transfers[0].from, clearing());
+  const auto repaid = test::itemAt(last.transfers, 0);
+  EXPECT_EQ(repaid.to, key(AccountType::PlayerDebt)) << "repayment comes straight from the provider";
+  EXPECT_EQ(repaid.from, clearing());
   auto report = m.reconcile();
   EXPECT_TRUE(report.clean()) << test::describe(report);
 }

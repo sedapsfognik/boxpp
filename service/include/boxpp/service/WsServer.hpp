@@ -35,8 +35,8 @@ public:
   using WsConnectionHdl = std::shared_ptr<WsSession>;
   using MessageCallback = std::function<void(WsConnectionHdl, const WsMessage&)>;
 
-  explicit WsServer(WsSettings::CPtr settings);
-  ~WsServer();
+  explicit WsServer(WsSettings::CPtr settings) noexcept;
+  ~WsServer() noexcept;
 
   WsServer(const WsServer&)            = delete;
   WsServer& operator=(const WsServer&) = delete;
@@ -45,43 +45,43 @@ public:
    * @brief Register the handler of one message type: the server's path
    * ("/public") and the message's type_id. Must be called before start().
    */
-  void registerHandler(const std::string& path, uint32_t typeId, MessageCallback handler);
+  void registerHandler(const std::string& path, uint32_t typeId, MessageCallback handler) noexcept;
 
   /// Whether any message type is registered on this path.
-  bool hasPath(const std::string& path);
+  bool hasPath(const std::string& path) noexcept;
 
   /**
    * @brief Start accepting connections (non-blocking — runs in a background thread)
    */
-  bool start();
+  bool start() noexcept;
 
   /**
    * @brief Stop the server and join the background thread
    */
-  void stop();
+  void stop() noexcept;
 
   /**
    * @brief Send a text message to a specific connection
    */
-  void send(WsConnectionHdl hdl, const std::string& message);
+  void send(WsConnectionHdl hdl, const std::string& message) noexcept;
 
   /// Reply to a message: its type_id and id, and the data (JSON text of the reply model).
-  void reply(WsConnectionHdl hdl, const WsMessage& to, const std::string& dataJson);
+  void reply(WsConnectionHdl hdl, const WsMessage& to, const std::string& dataJson) noexcept;
 
   /// Reply to a message with an error {code, message}.
-  void replyError(WsConnectionHdl hdl, const WsMessage& to, std::int32_t code, const std::string& message);
+  void replyError(WsConnectionHdl hdl, const WsMessage& to, std::int32_t code, const std::string& message) noexcept;
 
   /**
    * @brief Returns the remote IP address of a connection (captured at accept time).
    */
-  static std::string getRemoteIp(const WsConnectionHdl& hdl);
+  static std::string getRemoteIp(const WsConnectionHdl& hdl) noexcept;
 
 private:
   friend class WsSession;
 
   // Parses the envelope and runs the path's handler for its type_id, or
   // replies with an error.
-  void dispatch(const WsConnectionHdl& hdl, const std::string& path, const std::string& text);
+  void dispatch(const WsConnectionHdl& hdl, const std::string& path, const std::string& text) noexcept;
 
   WsSettings::CPtr settings_;
   std::mutex mutex_;

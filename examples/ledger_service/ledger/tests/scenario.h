@@ -37,13 +37,20 @@ public:
     for (int i = 0; i < steps; ++i)
     {
       PostingResult r = step(i);
-      st.results[r]++;
+      st.results.try_emplace(r, 0).first->second++;
       st.steps++;
     }
     return st;
   }
 
 private:
+  // A random element, or nullptr when there is none (no draw then).
+  template<class Container>
+  const typename Container::value_type* pick(const Container& c)
+  {
+    return c.empty() ? nullptr : boxpp::elementAt(c, rng_() % c.size());
+  }
+
   OwnerId player()
   {
     return rng_() % players_ + 1;
@@ -127,11 +134,12 @@ private:
       }
       case 3:
       {
-        if (pendingWithdrawals_.empty())
+        const auto* const picked = pick(pendingWithdrawals_);
+        if (!picked)
         {
           return PostingResult::Invalid;
         }
-        const auto w = pendingWithdrawals_[rng_() % pendingWithdrawals_.size()];
+        const auto w = *picked;
         switch (rng_() % 3)
         {
           case 0:
@@ -210,11 +218,14 @@ private:
         {
           return PostingResult::Invalid;
         }
-        OwnerId a = seated[rng_() % seated.size()], b = seated[rng_() % seated.size()];
-        if (a == b)
+        const auto* const pickedA = pick(seated);
+        const auto* const pickedB = pick(seated);
+        if (!pickedA || !pickedB || *pickedA == *pickedB)
         {
           return PostingResult::Invalid;
         }
+        const OwnerId a = *pickedA;
+        const OwnerId b = *pickedB;
         Amount ca = amount(30), cb = amount(30);
         Amount rake = (ca + cb) / 20;
         poker::HandSettlementArgs h;
@@ -318,20 +329,21 @@ private:
       }
       case 14:
       {
-        if (posted_.empty())
+        const auto* const target = pick(posted_);
+        if (!target)
         {
           return PostingResult::Invalid;
         }
-        JournalEntryId target = posted_[rng_() % posted_.size()];
-        return ledger_.reverse(target, UpdateBalanceReason::ManualBalanceEdit, "test").result;
+        return ledger_.reverse(*target, UpdateBalanceReason::ManualBalanceEdit, "test").result;
       }
       default:
       {
-        if (replay_.empty())
+        const auto* const replayed = pick(replay_);
+        if (!replayed)
         {
           return PostingResult::Invalid;
         }
-        const auto r = ledger_.post(replay_[rng_() % replay_.size()]).result;
+        const auto r = ledger_.post(*replayed).result;
         EXPECT_EQ(r, PostingResult::AlreadyPosted) << "replay was not idempotent";
         return r;
       }

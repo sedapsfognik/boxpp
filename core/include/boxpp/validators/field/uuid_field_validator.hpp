@@ -14,7 +14,7 @@ namespace boxpp
 class UuidFieldValidator : public FieldValidatorBase
 {
 public:
-  explicit UuidFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false);
+  explicit UuidFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false) noexcept;
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept override;
 };

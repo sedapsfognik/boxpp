@@ -4,6 +4,7 @@
 #include <string>
 
 #include <boxpp/adapters/detail/sqlpp_row_reader_base.hpp>
+#include <boxpp/safe.hpp>
 
 // JSON text columns (MySQL JSON, PostgreSQL JSON/JSONB, or JSON in TEXT) feed
 // array and nested-object fields through the JSON adapter this build uses.
@@ -28,7 +29,7 @@ using JsonReader = RapidJsonReader;
 using JsonReader = NlohmannJsonReader;
 #endif
 
-std::string jsonEscape(const std::string_view text)
+std::string jsonEscape(const std::string_view text) noexcept
 {
   std::string out;
   out.reserve(text.size());
@@ -41,10 +42,10 @@ std::string jsonEscape(const std::string_view text)
     }
     else if (static_cast<std::uint8_t>(c) < 0x20)
     {
-      static constexpr char hex[] = "0123456789abcdef";
+      constexpr std::string_view kHex = "0123456789abcdef";
       out += "\\u00";
-      out.push_back(hex[(c >> 4) & 0xF]);
-      out.push_back(hex[c & 0xF]);
+      out.push_back(charAt(kHex, (static_cast<std::uint8_t>(c) >> 4) & 0xF));
+      out.push_back(charAt(kHex, static_cast<std::uint8_t>(c) & 0xF));
     }
     else
     {

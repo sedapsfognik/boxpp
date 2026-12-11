@@ -17,29 +17,29 @@ namespace ledger
 class MemoryStorage final : public Storage, public std::enable_shared_from_this<MemoryStorage>
 {
 public:
-  MemoryStorage();
+  MemoryStorage() noexcept;
   ~MemoryStorage() override;
 
-  StorageResult<std::unique_ptr<StorageTx>> begin() override;
+  StorageResult<std::unique_ptr<StorageTx>> begin() noexcept override;
 
-  StorageResult<std::optional<AccountRecord>> findAccount(const AccountKey& key) override;
-  StorageResult<std::optional<AccountRecord>> account(AccountId id) override;
-  StorageResult<std::vector<AccountRecord>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) override;
-  StorageResult<std::optional<JournalEntryRecord>> entry(JournalEntryId id) override;
-  StorageResult<std::vector<JournalEntryId>> entriesByLink(const Link& link) override;
-  StorageResult<std::vector<TransferRecord>> transfersOf(AccountId account, std::uint64_t limit) override;
-  StorageResult<std::optional<JournalEntryId>> latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) override;
-  StorageResult<std::vector<AccountRecord>> accountsAfter(AccountId afterId, std::uint64_t limit) override;
-  StorageResult<std::vector<PostingRecord>> postingsOf(AccountId account, Seq afterSeq) override;
-  StorageResult<std::vector<JournalEntryRecord>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) override;
-  StorageResult<std::vector<UnitSum>> balanceSumsByUnit() override;
-  StorageResult<std::vector<UnitSum>> balanceSumsOfType(AccountType type) override;
-  StorageResult<std::optional<Checkpoint>> checkpoint(AccountId account) override;
-  StorageStatus saveCheckpoint(AccountId account, Checkpoint cp) override;
+  StorageResult<std::optional<AccountRecord>> findAccount(const AccountKey& key) noexcept override;
+  StorageResult<std::optional<AccountRecord>> account(AccountId id) noexcept override;
+  StorageResult<std::vector<AccountRecord>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept override;
+  StorageResult<std::optional<JournalEntryRecord>> entry(JournalEntryId id) noexcept override;
+  StorageResult<std::vector<JournalEntryId>> entriesByLink(const Link& link) noexcept override;
+  StorageResult<std::vector<TransferRecord>> transfersOf(AccountId account, std::uint64_t limit) noexcept override;
+  StorageResult<std::optional<JournalEntryId>> latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) noexcept override;
+  StorageResult<std::vector<AccountRecord>> accountsAfter(AccountId afterId, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<PostingRecord>> postingsOf(AccountId account, Seq afterSeq) noexcept override;
+  StorageResult<std::vector<JournalEntryRecord>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<UnitSum>> balanceSumsByUnit() noexcept override;
+  StorageResult<std::vector<UnitSum>> balanceSumsOfType(AccountType type) noexcept override;
+  StorageResult<std::optional<Checkpoint>> checkpoint(AccountId account) noexcept override;
+  StorageStatus saveCheckpoint(AccountId account, Checkpoint cp) noexcept override;
 
   // Test hooks.
-  void tamperBalance(AccountId id, Amount balance);  // bypasses the engine (for reconciliation tests)
-  void injectRetryableFailures(std::uint32_t count); // the next `count` lockAccounts calls fail as Retryable
+  void tamperBalance(AccountId id, Amount balance) noexcept;  // bypasses the engine (for reconciliation tests)
+  void injectRetryableFailures(std::uint32_t count) noexcept; // the next `count` lockAccounts calls fail as Retryable
 
   struct Data;
 

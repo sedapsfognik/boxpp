@@ -21,9 +21,9 @@ namespace boxpp
 class Logger
 {
 public:
-  Logger(const std::string& logDirectory, const std::string& logPrefix = "service");
+  Logger(const std::string& logDirectory, const std::string& logPrefix = "service") noexcept;
 
-  ~Logger();
+  ~Logger() noexcept;
 
   Logger(const Logger&)            = delete;
   Logger& operator=(const Logger&) = delete;
@@ -31,9 +31,9 @@ public:
   Logger(Logger&&)            = default;
   Logger& operator=(Logger&&) = default;
 
-  bool isInitialized() const;
+  bool isInitialized() const noexcept;
 
-  std::shared_ptr<spdlog::logger> get() const;
+  std::shared_ptr<spdlog::logger> get() const noexcept;
 
 private:
   std::shared_ptr<spdlog::logger> logger_;

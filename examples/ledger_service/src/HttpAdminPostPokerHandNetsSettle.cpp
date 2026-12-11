@@ -11,7 +11,7 @@
 
 namespace
 {
-Receipt post(const PokerHandNetsSettled& body)
+Receipt post(const PokerHandNetsSettled& body) noexcept
 {
   std::vector<ledger::templates::poker::NetResult> players;
   for (const auto& p : body.players())

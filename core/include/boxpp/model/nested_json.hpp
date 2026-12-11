@@ -20,20 +20,20 @@ namespace boxpp
 
 /// What `write` writes (Validator::write(model, writer)) through the
 /// application/json writer, as JSON text; the write's error otherwise.
-WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(IDataWriter&)>& write);
+WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(IDataWriter&)>& write) noexcept;
 
 /// A JSON array, filled element by element.
 class JsonArrayText
 {
 public:
-  JsonArrayText();
-  ~JsonArrayText();
+  JsonArrayText() noexcept;
+  ~JsonArrayText() noexcept;
   JsonArrayText(const JsonArrayText&)            = delete;
   JsonArrayText& operator=(const JsonArrayText&) = delete;
 
   /// A number, a bool or a string; an enum as its underlying integer.
   template<typename T>
-  void add(const T& value)
+  void add(const T& value) noexcept
   {
     if constexpr (std::is_same_v<T, bool>)
     {
@@ -63,17 +63,17 @@ public:
   }
 
   /// A nested model, written as by writeNestedJson(); the write's error otherwise.
-  std::optional<std::string> addModel(const std::function<WriteResult<>(IDataWriter&)>& write);
+  std::optional<std::string> addModel(const std::function<WriteResult<>(IDataWriter&)>& write) noexcept;
 
   /// The array as JSON text.
-  std::string str() const;
+  std::string str() const noexcept;
 
 private:
-  void addBool(bool value);
-  void addSigned(std::int64_t value);
-  void addUnsigned(std::uint64_t value);
-  void addDouble(double value);
-  void addString(const std::string& value);
+  void addBool(bool value) noexcept;
+  void addSigned(std::int64_t value) noexcept;
+  void addUnsigned(std::uint64_t value) noexcept;
+  void addDouble(double value) noexcept;
+  void addString(const std::string& value) noexcept;
 
   struct Elements;
   std::unique_ptr<Elements> elements_;

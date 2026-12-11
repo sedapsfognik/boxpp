@@ -13,7 +13,7 @@ namespace boxpp
 // code only when there is one. Every error boxpp answers by itself (400 invalid input, 401, 404 no
 // route, 500) has this body, and so has every declared `<status>: json::Error`.
 // (src/HttpResponse.cpp, so a file that answers HTTP compiles no JSON library.)
-std::string httpErrorJson(const std::string& error, const std::optional<std::string>& code = std::nullopt);
+std::string httpErrorJson(const std::string& error, const std::optional<std::string>& code = std::nullopt) noexcept;
 
 // What an HTTP handler answers: a status its spec declares and the body, already written.
 //
@@ -41,7 +41,7 @@ public:
   }
 
 protected:
-  HttpResponse(Pistache::Http::Code code, std::string body, std::string mime) : code_(code), body_(std::move(body)), mime_(std::move(mime))
+  HttpResponse(Pistache::Http::Code code, std::string body, std::string mime) noexcept : code_(code), body_(std::move(body)), mime_(std::move(mime))
   {
   }
 
@@ -51,7 +51,11 @@ private:
   std::string mime_;
 };
 
+// Sends a response: `mime` empty sends the status alone. Pistache throws when it can't (a closed
+// connection, a response already sent): that is logged here, never thrown on.
+void sendHttp(Pistache::Http::ResponseWriter& res, Pistache::Http::Code code, const std::string& body, const std::string& mime) noexcept;
+
 // Sends one of boxpp's own errors as a JSON Error.
-void sendHttpError(Pistache::Http::ResponseWriter& res, Pistache::Http::Code code, const std::string& message);
+void sendHttpError(Pistache::Http::ResponseWriter& res, Pistache::Http::Code code, const std::string& message) noexcept;
 
 } // namespace boxpp

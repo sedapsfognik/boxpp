@@ -12,7 +12,7 @@ namespace boxpp
 class BoolFieldValidator : public FieldValidatorBase
 {
 public:
-  explicit BoolFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false);
+  explicit BoolFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false) noexcept;
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
 

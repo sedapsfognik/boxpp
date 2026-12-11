@@ -45,7 +45,7 @@ std::optional<bool> mysqlBool(const Variant& v) noexcept
 
 } // namespace
 
-std::string_view MysqlSqlppRowReader::getMimeType() const
+std::string_view MysqlSqlppRowReader::getMimeType() const noexcept
 {
   return "application/x-mysql-row";
 }

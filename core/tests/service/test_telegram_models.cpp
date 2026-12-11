@@ -7,6 +7,7 @@
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/model/nested_json.hpp>
+#include <boxpp/safe.hpp>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 #include <telegram/TelegramAnswerValidator.hpp>
@@ -38,7 +39,15 @@ TEST(TelegramModelsTest, UpdatesKeepWhatTheClientReads)
   ASSERT_TRUE(updates->result().has_value());
   ASSERT_EQ(updates->result()->size(), 3u);
 
-  const auto& first = (*updates->result())[0];
+  const auto& results        = *updates->result();
+  const auto* const firstPtr = boxpp::elementAt(results, 0);
+  const auto* const edited   = boxpp::elementAt(results, 1);
+  const auto* const photoPtr = boxpp::elementAt(results, 2);
+  ASSERT_NE(firstPtr, nullptr);
+  ASSERT_NE(edited, nullptr);
+  ASSERT_NE(photoPtr, nullptr);
+
+  const auto& first = *firstPtr;
   EXPECT_EQ(first.update_id(), 900000001);
   ASSERT_TRUE(first.message());
   EXPECT_EQ(first.message()->chat()->id(), -1001234567890);
@@ -47,9 +56,9 @@ TEST(TelegramModelsTest, UpdatesKeepWhatTheClientReads)
   EXPECT_EQ(first.message()->from()->username().value_or(""), "ann");
   EXPECT_EQ(first.message()->text().value_or(""), "/start@demo_bot hello");
 
-  EXPECT_FALSE((*updates->result())[1].message()); // an edited message: only the offset moves
+  EXPECT_FALSE(edited->message()); // an edited message: only the offset moves
 
-  const auto& photo = (*updates->result())[2];
+  const auto& photo = *photoPtr;
   ASSERT_TRUE(photo.message());
   EXPECT_FALSE(photo.message()->text().has_value());
   EXPECT_FALSE(photo.message()->from());

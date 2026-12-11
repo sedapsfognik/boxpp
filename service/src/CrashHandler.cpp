@@ -1,3 +1,4 @@
+#include <array>
 #include <csignal>
 #include <cstdint>
 #include <cstdlib>
@@ -23,12 +24,12 @@ namespace boxpp
 std::string CrashHandler::dumpPath_;
 bool CrashHandler::initialized_ = false;
 
-std::string CrashHandler::getDumpPath()
+std::string CrashHandler::getDumpPath() noexcept
 {
   return dumpPath_;
 }
 
-const char* CrashHandler::getSignalName(const std::int32_t signum)
+const char* CrashHandler::getSignalName(const std::int32_t signum) noexcept
 {
   switch (signum)
   {
@@ -47,17 +48,17 @@ const char* CrashHandler::getSignalName(const std::int32_t signum)
   }
 }
 
-void CrashHandler::signalHandler(int signum)
+void CrashHandler::signalHandler(int signum) noexcept
 {
   // Capture stack trace
   constexpr std::int32_t maxFrames = 128;
-  void* traceBuffer[maxFrames];
+  void* traceBuffer[maxFrames]; // safe: backtrace(3) fills a C array
 
 #if defined(__APPLE__) || defined(__linux__)
   const std::int32_t traceSize = backtrace(traceBuffer, maxFrames);
   char** const symbols         = backtrace_symbols(traceBuffer, traceSize);
 
-  writeCrashReport(signum, reinterpret_cast<void**>(symbols), traceSize);
+  writeCrashReport(signum, reinterpret_cast<void**>(symbols), traceSize); // safe: backtrace_symbols(3) returns char*[]
 
   free(symbols);
 #else
@@ -69,12 +70,15 @@ void CrashHandler::signalHandler(int signum)
   std::raise(signum);
 }
 
-void CrashHandler::writeCrashReport(const std::int32_t signum, void* frames[], const std::int32_t traceSize)
+void CrashHandler::writeCrashReport(const std::int32_t signum, void* frames[], const std::int32_t traceSize) // safe: backtrace(3)'s C array
 {
   // Get current timestamp
   const std::time_t now = std::time(nullptr);
-  char timestamp[64];
-  std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%d_%H-%M-%S", std::localtime(&now));
+  std::array<char, 64> timestampBuffer{};
+  std::tm local{};
+  localtime_r(&now, &local);
+  std::strftime(timestampBuffer.data(), timestampBuffer.size(), "%Y-%m-%d_%H-%M-%S", &local);
+  const std::string timestamp(timestampBuffer.data());
 
   // Create crash dump filename
   const std::string dumpFilename = dumpPath_ + "/crash_" + timestamp + "_pid" + std::to_string(getpid()) + ".txt";
@@ -105,8 +109,8 @@ void CrashHandler::writeCrashReport(const std::int32_t signum, void* frames[], c
       dumpFile << "----------------------------------------\n";
       for (std::int32_t i = 0; i < traceSize; ++i)
       {
-        dumpFile << "#" << i << " " << static_cast<char*>(frames[i]) << "\n";
-        std::cerr << "#" << i << " " << static_cast<char*>(frames[i]) << std::endl;
+        dumpFile << "#" << i << " " << static_cast<char*>(frames[i]) << "\n";       // safe: i < traceSize, backtrace(3)'s count
+        std::cerr << "#" << i << " " << static_cast<char*>(frames[i]) << std::endl; // safe: i < traceSize, backtrace(3)'s count
       }
       dumpFile << "----------------------------------------\n\n";
     }
@@ -126,7 +130,7 @@ void CrashHandler::writeCrashReport(const std::int32_t signum, void* frames[], c
   }
 }
 
-bool CrashHandler::initialize(const std::string& dumpPath)
+bool CrashHandler::initialize(const std::string& dumpPath) noexcept
 {
   if (initialized_)
   {
@@ -164,7 +168,7 @@ bool CrashHandler::initialize(const std::string& dumpPath)
   return true;
 }
 
-void CrashHandler::shutdown()
+void CrashHandler::shutdown() noexcept
 {
   if (!initialized_)
   {

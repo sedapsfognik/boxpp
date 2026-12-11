@@ -20,7 +20,7 @@ public:
   //           "multipart/form-data" (string-based), "application/x-protobuf"
   //           (protobuf::Message)
   template<typename T>
-  static std::unique_ptr<IDataReader> createReader(std::string_view mimeType, const T& data)
+  static std::unique_ptr<IDataReader> createReader(std::string_view mimeType, const T& data) noexcept
   {
     return AdapterRegistry::instance().createReader(mimeType, data);
   }

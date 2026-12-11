@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <boxpp/adapters/data_reader.hpp>
+#include <boxpp/safe.hpp>
 
 #include <string_view>
 
@@ -123,11 +124,8 @@ public:
 
   std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t index) const noexcept override
   {
-    if (index < rows_.size())
-    {
-      return std::make_unique<RowReader>(rows_[index]);
-    }
-    return nullptr;
+    const auto* const row = elementAt(rows_, index);
+    return row == nullptr ? nullptr : std::make_unique<RowReader>(*row);
   }
 
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override
@@ -152,7 +150,7 @@ public:
 
 protected:
   template<typename ResultSet>
-  explicit SqlppResultReaderBase(ResultSet&& resultSet)
+  explicit SqlppResultReaderBase(ResultSet&& resultSet) noexcept
   {
     for (const auto& row : resultSet)
     {
@@ -166,13 +164,13 @@ protected:
   SqlppResultReaderBase& operator=(SqlppResultReaderBase&&) noexcept = default;
 
 private:
-  static std::optional<std::string> notFound(std::string_view fieldName)
+  static std::optional<std::string> notFound(std::string_view fieldName) noexcept
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
   template<typename T>
-  static std::optional<std::string> noScalar(std::string_view fieldName, std::optional<T>& value)
+  static std::optional<std::string> noScalar(std::string_view fieldName, std::optional<T>& value) noexcept
   {
     value = std::nullopt;
     return notFound(fieldName);

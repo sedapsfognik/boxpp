@@ -38,7 +38,7 @@ Trust `service/src/BaseService.cpp` over any prose.
   its client header. Keep it that way; every endpoint includes the service header,
   and the clients bring Pistache, sqlpp11, redis++, AMQP-CPP and Beast with them.
 - `getPostgres("notes")` and the other string lookups exist for the runtime itself.
-  An unknown name throws `std::logic_error`.
+  An unknown name, or a resource used before `start()` created it, is `boxpp::fatal`.
 - Each endpoint uses its own resource's settings: an HTTP server's API key, JWT key
   and log flags; the WS and Telegram log flags.
 
@@ -78,11 +78,14 @@ threads in its destructor, so a half-done `start()` needs no cleanup.
 | Telegram | `BOXPP_TG_MESSAGE(Service, Model, msg)`, or `BOXPP_TG_MESSAGE(Service)` | nothing; reply with `bot().sendMessage(msg.chatId, …)` |
 | Chron | `BOXPP_CHRON(Service)` | `boxpp::ChronResult::ok()` / `::error(reason)` |
 
-**Handler bodies never try/catch.** Every macro runs the body through
-`boxpp::guardHandler` (`HandlerGuard.hpp`; HTTP: `BOXPP_INVOKE_TYPED_HANDLER`): an
-exception is logged and becomes the transport's error — HTTP 500, a WebSocket 500
-reply, a nacked message, a Telegram "something went wrong" reply, a failed job. The
-text is logged, never sent. Validation is never written in a handler either: the
+**Handlers are `noexcept`, and nothing guards them.** Every macro declares the handler
+`noexcept` and calls it directly (`HandlerGuard.hpp` is gone): a handler returns its
+transport's error (`Result::<status>(…)`, `WsResult::makeError`, `RmqResult::makeError` /
+`makeRetry`, `ChronResult::error`, a Telegram reply), and what it calls returns errors as
+values: storage functions catch their driver at the boundary (`cpp-code.md`, "No throw").
+An exception that escapes a handler terminates the process. A result boxpp can't send (a
+null or refused model, a serialization error) is boxpp's 500 / a WebSocket 500 reply / a
+nack, logged, never sent with its detail. Validation is never written in a handler either: the
 body is already a valid model, so a rule belongs in the spec (a type, a constraint,
 an enum).
 
@@ -105,7 +108,7 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
   again in a route macro, an auth check or a helper.
 - Each request runs **auth → validate → time → handle → send**. Keep that order:
   reordering it can bypass auth or drop the timing.
-- Validation failures answer 400, auth failures 401, a throw 500 and no route 404:
+- Validation failures answer 400, auth failures 401, a result boxpp can't send 500 and no route 404:
   boxpp's own statuses, each a JSON `Error` (`boxpp::httpErrorJson`, `{"error", "code"}`).
   Nothing in the runtime answers plain text.
 - Every JSON response gets `debug_data` (`handlerFnMs`, `thread_id`). Consumers
@@ -137,8 +140,12 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
 
 - `ServiceLifecycle` is a process singleton for signal routing; never construct
   a second one.
-- A leaked `MysqlConnectionGuard` / `PostgresConnectionGuard` exhausts the pool, and
+- `acquireConnection()` returns `std::optional<…ConnectionGuard>`: empty when the pool
+  isn't connected; the caller returns its error. A leaked guard exhausts the pool, and
   `acquireConnection()` then blocks every other request. Let guards go out of scope.
+- Every response goes out through `boxpp::sendHttp` (`HttpResponse.hpp`), the one place
+  that catches Pistache; `HttpServiceBase::init` / `start` return `false` (and `start()`
+  fails) when Pistache can't bind or serve.
 - `RmqClient`, `WsServer`, `TgBotClient` and `ChronScheduler` each run their own
   threads.
 - The Telegram client sends and reads the Bot API only as models

@@ -45,7 +45,6 @@
 #include <vector>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
-#include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/RmqClient.hpp>
 #include <boxpp/service/RmqDispatch.hpp>
 #include <boxpp/service/RmqResult.hpp>
@@ -73,7 +72,7 @@
 namespace boxpp
 {
 template<typename Model, typename Validator>
-inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> rmqParseBody(const std::string& message)
+inline std::pair<std::shared_ptr<Model>, std::optional<std::string>> rmqParseBody(const std::string& message) noexcept
 {
   const auto [model, error] = Validator::template create<boxpp::NlohmannJsonReader>(message);
   if (error)
@@ -100,7 +99,7 @@ inline void rmqFinish(Service* self,
                       const char* connection,
                       [[maybe_unused]] const char* responseConnection,
                       [[maybe_unused]] const char* exchange,
-                      [[maybe_unused]] const char* routingKey)
+                      [[maybe_unused]] const char* routingKey) noexcept
 {
   auto& rmq = self->getRmq(connection);
   if (result.isError())
@@ -114,8 +113,21 @@ inline void rmqFinish(Service* self,
     const bool publishTo   = result.getStrategy() == boxpp::RmqResult<Resp>::Strategy::Publish;
     const std::string exch = publishTo ? result.getExchange() : std::string(exchange);
     const std::string key  = publishTo ? result.getRoutingKey() : std::string(routingKey);
-    const std::string body = boxpp::injectDebugData(boxpp::serializeModel<Resp, RespValidator>(*result.getModel(), "application/json"), handlerMs);
-    self->getRmq(responseConnection).publish(exch, key, body);
+    const auto model       = result.getModel();
+    if (!model)
+    {
+      spdlog::error("[rmq] {}: the handler returned no model — nacked", label);
+      rmq.nack(deliveryTag, /*requeue=*/false);
+      return;
+    }
+    const auto written = boxpp::serializeModel<Resp, RespValidator>(*model, "application/json");
+    if (!written.data)
+    {
+      spdlog::error("[rmq] {}: {} — nacked", label, written.error.value_or("nothing written"));
+      rmq.nack(deliveryTag, /*requeue=*/false);
+      return;
+    }
+    self->getRmq(responseConnection).publish(exch, key, boxpp::injectDebugData(*written.data, handlerMs));
   }
   rmq.ack(deliveryTag);
 }
@@ -177,7 +189,7 @@ inline void rmqFinish(Service* self,
     for (const auto& boxppRmqRoute_ : ServiceType##RmqRoutes())                                                   \
       if (boxppRmqRoute_.connection == boxppRmqQueue_.connection && boxppRmqRoute_.queue == boxppRmqQueue_.queue) \
       {                                                                                                           \
-        boxppRmqHandlers_[boxppRmqRoute_.discriminator] = boxppRmqRoute_;                                         \
+        boxppRmqHandlers_.insert_or_assign(boxppRmqRoute_.discriminator, boxppRmqRoute_);                         \
         /* A response's exchange must exist before the first publish: publishing to a missing */                  \
         /* exchange closes the channel, and the queue's consumer with it. */                                     \
         if (!boxppRmqRoute_.responseExchange.empty())                                                             \
@@ -228,7 +240,7 @@ inline void rmqFinish(Service* self,
   {                                                                                                                       \
   struct BOXPP_CONCAT(RmqRouteHelper_, __LINE__) : boxpp_rmq_route_ctx::CurrentService                                   \
   {                                                                                                                       \
-    boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> handler(std::shared_ptr<model1> BOXPP_PASS_##type1);                \
+    boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> handler(std::shared_ptr<model1> BOXPP_PASS_##type1) noexcept;       \
   };                                                                                                                      \
   struct BOXPP_CONCAT(RmqRouteReg_, __LINE__)                                                                             \
   {                                                                                                                       \
@@ -247,11 +259,7 @@ inline void rmqFinish(Service* self,
               return;                                                                                                     \
             }                                                                                                             \
             const auto boxppRmqT0_ = std::chrono::steady_clock::now();                                                    \
-            const auto result = boxpp::guardHandler(                                                                      \
-              "rmq", BOXPP_RMQ_CURRENT_LABEL,                                                                             \
-              [&] { return reinterpret_cast<BOXPP_CONCAT(RmqRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1); }, \
-              [](std::string what)                                                                                        \
-              { return boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE>::makeError("uncaught exception: " + what); });   \
+            const auto result = reinterpret_cast<BOXPP_CONCAT(RmqRouteHelper_, __LINE__)*>(self)->handler(BOXPP_PASS_##type1); /* safe: the empty route helper, see service-runtime.md */ \
             const double boxppRmqMs_ =                                                                                    \
               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - boxppRmqT0_).count();          \
             boxpp::rmqFinish<BOXPP_RMQ_CURRENT_RESPONSE_TYPE, BOXPP_RMQ_CURRENT_RESPONSE_VALIDATOR>(                      \
@@ -264,7 +272,7 @@ inline void rmqFinish(Service* self,
   static BOXPP_CONCAT(RmqRouteReg_, __LINE__) BOXPP_CONCAT(rmqRouteRegInstance_, __LINE__);                               \
   }                                                                                                                       \
   boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> BOXPP_CONCAT(RmqRouteHelper_, __LINE__)::handler(                     \
-    std::shared_ptr<model1> BOXPP_PASS_##type1)
+    std::shared_ptr<model1> BOXPP_PASS_##type1) noexcept
 // clang-format on
 
 // BOXPP_RMQ(Service, Model, body) — the public macro.

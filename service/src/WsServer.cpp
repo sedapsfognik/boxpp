@@ -26,14 +26,14 @@ namespace boxpp
 class WsSession : public std::enable_shared_from_this<WsSession>
 {
 public:
-  explicit WsSession(Tcp::socket socket, WsServer* server) : ws_(std::move(socket)), server_(server)
+  explicit WsSession(Tcp::socket socket, WsServer* server) noexcept : ws_(std::move(socket)), server_(server)
   {
     beast::error_code ec;
     const auto ep = ws_.next_layer().remote_endpoint(ec);
     remoteIp_     = ec ? "unknown" : ep.address().to_string();
   }
 
-  void run()
+  void run() noexcept
   {
     beast::error_code ec;
 
@@ -86,7 +86,7 @@ public:
     }
   }
 
-  void send(const std::string& msg)
+  void send(const std::string& msg) noexcept
   {
     beast::error_code ec;
     ws_.write(asio::buffer(msg), ec);
@@ -109,7 +109,7 @@ private:
   std::string remoteIp_;
 };
 
-std::string boxpp::WsServer::getRemoteIp(const WsConnectionHdl& hdl)
+std::string boxpp::WsServer::getRemoteIp(const WsConnectionHdl& hdl) noexcept
 {
   if (!hdl)
   {
@@ -127,7 +127,7 @@ struct WsServer::Impl
   asio::io_context ioc;
   std::optional<Tcp::acceptor> acceptor;
 
-  void doAccept(WsServer* server)
+  void doAccept(WsServer* server) noexcept
   {
     acceptor->async_accept(ioc,
                            [this, server](beast::error_code ec, Tcp::socket socket)
@@ -154,28 +154,28 @@ struct WsServer::Impl
 // WsServer
 // ---------------------------------------------------------------------------
 
-WsServer::WsServer(WsSettings::CPtr settings) : settings_(std::move(settings)), impl_(std::make_unique<Impl>())
+WsServer::WsServer(WsSettings::CPtr settings) noexcept : settings_(std::move(settings)), impl_(std::make_unique<Impl>())
 {
 }
 
-WsServer::~WsServer()
+WsServer::~WsServer() noexcept
 {
   stop();
 }
 
-void WsServer::registerHandler(const std::string& path, const uint32_t typeId, MessageCallback handler)
+void WsServer::registerHandler(const std::string& path, const uint32_t typeId, MessageCallback handler) noexcept
 {
   const std::lock_guard<std::mutex> lock(mutex_);
-  handlers_[path][typeId] = std::move(handler);
+  handlers_.try_emplace(path).first->second.insert_or_assign(typeId, std::move(handler));
 }
 
-bool WsServer::hasPath(const std::string& path)
+bool WsServer::hasPath(const std::string& path) noexcept
 {
   const std::lock_guard<std::mutex> lock(mutex_);
   return handlers_.count(path) > 0;
 }
 
-void WsServer::dispatch(const WsConnectionHdl& hdl, const std::string& path, const std::string& text)
+void WsServer::dispatch(const WsConnectionHdl& hdl, const std::string& path, const std::string& text) noexcept
 {
   const auto parsed = parseWsEnvelope(text);
   if (const auto* bad = std::get_if<WsEnvelopeError>(&parsed))
@@ -184,7 +184,12 @@ void WsServer::dispatch(const WsConnectionHdl& hdl, const std::string& path, con
     send(hdl, wsError(bad->typeId, bad->id, 400, bad->message));
     return;
   }
-  const auto& message = std::get<WsMessage>(parsed);
+  const WsMessage* const parsedMessage = std::get_if<WsMessage>(&parsed);
+  if (parsedMessage == nullptr)
+  {
+    return;
+  }
+  const WsMessage& message = *parsedMessage;
 
   const MessageCallback handler = [&]() -> MessageCallback
   {
@@ -210,50 +215,55 @@ void WsServer::dispatch(const WsConnectionHdl& hdl, const std::string& path, con
   handler(hdl, message);
 }
 
-bool WsServer::start()
+bool WsServer::start() noexcept
 {
-  try
+  // Asio's error_code overloads: a port in use is an error, never an exception.
+  auto& ioc = impl_->ioc;
+  const Tcp::endpoint ep(Tcp::v4(), settings_->port());
+  boost::system::error_code ec;
+  impl_->acceptor.emplace(ioc);
+  auto& acceptor = *impl_->acceptor;
+  acceptor.open(ep.protocol(), ec);
+  if (!ec)
   {
-    auto& ioc = impl_->ioc;
-    const Tcp::endpoint ep(Tcp::v4(), settings_->port());
-    impl_->acceptor.emplace(ioc, ep);
-    impl_->acceptor->set_option(Tcp::acceptor::reuse_address(true));
-    impl_->acceptor->listen(asio::socket_base::max_listen_connections);
-
-    impl_->doAccept(this);
-
-    running_      = true;
-    serverThread_ = std::thread(
-      [this]()
-      {
-        impl_->ioc.run();
-      });
-
-    spdlog::info("[ws] server listening on port {}", settings_->port());
-    return true;
+    acceptor.set_option(Tcp::acceptor::reuse_address(true), ec);
   }
-  catch (const std::exception& e)
+  if (!ec)
   {
-    spdlog::error("Failed to start WebSocket server: {}", e.what());
+    acceptor.bind(ep, ec);
+  }
+  if (!ec)
+  {
+    acceptor.listen(asio::socket_base::max_listen_connections, ec);
+  }
+  if (ec)
+  {
+    spdlog::error("Failed to start WebSocket server on port {}: {}", settings_->port(), ec.message());
+    impl_->acceptor.reset();
     return false;
   }
+
+  impl_->doAccept(this);
+
+  running_      = true;
+  serverThread_ = std::thread(
+    [this]()
+    {
+      impl_->ioc.run();
+    });
+
+  spdlog::info("[ws] server listening on port {}", settings_->port());
+  return true;
 }
 
-void WsServer::stop()
+void WsServer::stop() noexcept
 {
   if (!running_)
   {
     return;
   }
   running_ = false;
-  try
-  {
-    impl_->ioc.stop();
-  }
-  catch (const std::exception& e)
-  {
-    spdlog::error("WsServer::stop error: {}", e.what());
-  }
+  impl_->ioc.stop();
   if (serverThread_.joinable())
   {
     serverThread_.join();
@@ -261,7 +271,7 @@ void WsServer::stop()
   spdlog::info("WebSocket server stopped");
 }
 
-void WsServer::send(const WsConnectionHdl hdl, const std::string& message)
+void WsServer::send(const WsConnectionHdl hdl, const std::string& message) noexcept
 {
   if (hdl)
   {
@@ -269,12 +279,12 @@ void WsServer::send(const WsConnectionHdl hdl, const std::string& message)
   }
 }
 
-void WsServer::reply(WsConnectionHdl hdl, const WsMessage& to, const std::string& dataJson)
+void WsServer::reply(WsConnectionHdl hdl, const WsMessage& to, const std::string& dataJson) noexcept
 {
   send(std::move(hdl), wsReply(to, dataJson));
 }
 
-void WsServer::replyError(WsConnectionHdl hdl, const WsMessage& to, std::int32_t code, const std::string& message)
+void WsServer::replyError(WsConnectionHdl hdl, const WsMessage& to, std::int32_t code, const std::string& message) noexcept
 {
   send(std::move(hdl), wsError(to.typeId, to.id, code, message));
 }

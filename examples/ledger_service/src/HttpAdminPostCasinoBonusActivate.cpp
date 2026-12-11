@@ -8,7 +8,7 @@
 
 namespace
 {
-Receipt post(const CasinoBonusActivated& body)
+Receipt post(const CasinoBonusActivated& body) noexcept
 {
   if (const auto err = ledger_service::sameUnit(ledger_service::unitOf(*body.money_config()), body.cashout_cap()))
   {

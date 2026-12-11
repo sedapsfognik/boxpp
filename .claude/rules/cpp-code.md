@@ -84,11 +84,83 @@ code the generators emit. They are decided; don't propose the alternatives again
 - Raw numbers become enums at the boundary (`fromInt`, which returns `std::nullopt` for an unknown
   value): the database row, the wire, the C API. Inside, only the enum travels.
 
-## Errors are values
+## No throw: errors are values
 
-- The framework's model (`core-runtime.md`, "Error model") applies to all our code, the examples'
-  libraries included: functions return `std::optional<std::string>`, a result struct with
-  `error` / `ok()`, or an outcome enum; they don't throw.
-- A third-party library that throws (sqlpp11, protobuf, Pistache, nlohmann) is caught at the
-  adapter or storage boundary, the one place that calls it, and turned into a value there.
-- No `try`/`catch` as control flow anywhere else.
+boxpp, the examples and every generated file follow one no-throw policy. `tools/boxpp-nothrow`
+checks it (run by the Python suite, so the Docker build fails on a violation).
+
+- **Nothing throws.** No `throw` in our code or in what a generator emits. Functions return
+  `std::optional<std::string>`, a result struct with `error` / `ok()`, or an outcome enum
+  (`core-runtime.md`, "Error model").
+  The one standard call allowed to throw is `.at()` where a miss is a bug ("No crash"): in
+  `noexcept` code its exception is an immediate stop, never an error path.
+- **A programming error is fatal, not thrown**: `boxpp::fatal(message)` (`<boxpp/fatal.hpp>`) logs
+  to stderr and aborts. Only for what can't happen in a correct program (a MIME type registered
+  twice, a resource used before `start()`); never for anything input, the network or a database
+  can cause.
+- **Prefer the library's non-throwing form**, so there is nothing to catch:
+  - text to number: `std::from_chars`, never `std::stoi` / `std::stod` / `std::stoull` …
+  - containers: `find()` / `boxpp::elementAt` ("No crash") when a miss can happen; `.at()` only
+    where a miss is a bug (see "No crash")
+  - `std::optional`: `*opt` / `->` after `has_value()`, never `.value()`; `std::variant`:
+    `std::get_if`, never `std::get`
+  - nlohmann: `json::parse(text, nullptr, false)` then `is_discarded()`; `get_ptr<…>()` or an
+    `is_…()` check before `get<…>()`
+  - Pistache headers: `tryGet<H>()`, never `get<H>()`
+  - Boost.Asio / Beast / `std::filesystem`: the `error_code` overloads
+- **Where the library has no non-throwing form** (sqlpp11 and its connectors, redis++, AMQP-CPP,
+  Pistache's server, Boost.Regex), catch at the lowest layer: one `try` around the library call
+  itself, in the adapter, client or storage function that makes it, turning the exception into
+  that function's error value. Never rethrow, never translate one exception into another, never
+  let it reach a caller. The `try` line carries `// nothrow: <library>` so the check knows it is a
+  boundary; any other `try` fails the check.
+- **No `catch (...)` around our own code "just in case".** Our code doesn't throw, and running out
+  of resources (`std::bad_alloc`, a `std::thread` the system can't start) is not handled: it
+  terminates the process.
+- **`noexcept` on every function that can't throw**: the public API of `core/` and `service/`, the
+  generated validators, models and `Result` constructors, the handlers (the `BOXPP_*` macros
+  declare them `noexcept`), and every function that catches its library at the boundary. A
+  `noexcept` function that lets an exception escape terminates the process, which is the point:
+  a missed boundary shows up as a crash in tests, not as a slow error path in production.
+
+## No crash: nothing undefined
+
+Nothing in boxpp, the examples or the generated code may be undefined behaviour or crash on bad
+input. Together with "No throw" this means: **an access that might miss is checked and its miss is
+a value**, never UB (`v[i]`). `tools/boxpp-nothrow` checks the
+rules it can see; the rest is review.
+
+- **Checked access only** (`<boxpp/safe.hpp>`; all `noexcept`, none throws):
+  - an element: `boxpp::elementAt(c, i)` → pointer or `nullptr`; `firstOf(c)` / `lastOf(c)`
+    instead of `front()` / `back()`; a range-for or an algorithm when every element is visited
+  - a character while parsing: `boxpp::charAt(text, i)` → `'\0'` past the end
+  - part of a string: `boxpp::slice(text, pos, len)` → clamped `std::string_view`, never `substr`
+  - a map: `boxpp::valueAt(m, key)` / `find()`, never `m[key]` (it inserts);
+    writing is `insert_or_assign` / `emplace`
+  - no subscript `[]` at all, so the check can see it: a library whose only API is
+    `operator[]` (nlohmann's object writes, RapidJSON) is called on a line marked
+    `// safe: <why>`, after the check that makes it safe (the value is an object)
+- **`.at()` is allowed** (`vector`, `string`, `array`, `map`, nlohmann's `json`), as the bounds-checked
+  form of `[]`, where a miss is a bug: the index or key is known to be there (a loop bound, a
+  key the code inserted). A miss throws `std::out_of_range`, which inside a `noexcept` function
+  stops the process at once: defined, like `boxpp::fatal`, never undefined behaviour. Where a miss
+  can come from input, a database or the network, use the checked access above, so the miss
+  becomes an error value instead of a stop. Never catch what `.at()` throws.
+- **Every dereference is checked first**: `*p`, `p->`, `*opt`, `opt->` only after `if (p)` /
+  `has_value()` in the same function, or on a reference/`not_null` contract the type states. Prefer
+  `if (const auto* x = elementAt(…))`, `value_or(…)`.
+- **Integers**: a narrowing `static_cast` only after a range check (`fromInt` for enums); no
+  division or modulo by a value that can be zero; no signed overflow (check before adding or
+  multiplying untrusted values); text to number only through `std::from_chars`
+  (`boxpp::detail::numberFromText`), which checks range and the whole text.
+- **No raw memory**: no `new`/`delete` (`std::make_unique` / `std::make_shared`), no C string or
+  memory functions (`strcpy`, `sprintf`, `memcpy`, `atoi`, `strlen` …), no C arrays
+  (`std::array`), no `reinterpret_cast` / `const_cast` except at a C or library boundary marked
+  `// safe: <why>`.
+- **No `abort`, `exit` or `assert`** as error handling: `boxpp::fatal` is the one way to stop on a
+  programming error.
+- **Lifetimes**: never keep a `std::string_view`, pointer or iterator past the owner it points
+  into (a temporary string, a container that grows); never use an object after `std::move`; a
+  `std::function` is called only when it is set.
+- **Threads**: state shared between threads is behind its mutex or atomic; a callback that runs on
+  another thread captures nothing that can die before it runs.

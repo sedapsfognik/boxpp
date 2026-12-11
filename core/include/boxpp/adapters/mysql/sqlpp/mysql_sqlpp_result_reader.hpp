@@ -19,7 +19,7 @@ class MysqlSqlppResultReader final : public detail::SqlppResultReaderBase<MysqlS
 {
 public:
   template<typename ResultSet, typename = std::enable_if_t<!std::is_same_v<std::decay_t<ResultSet>, MysqlSqlppResultReader>>>
-  explicit MysqlSqlppResultReader(ResultSet&& resultSet) : SqlppResultReaderBase(resultSet)
+  explicit MysqlSqlppResultReader(ResultSet&& resultSet) noexcept : SqlppResultReaderBase(resultSet)
   {
   }
 
@@ -29,7 +29,7 @@ public:
   MysqlSqlppResultReader& operator=(MysqlSqlppResultReader&&) noexcept = default;
   ~MysqlSqlppResultReader() noexcept override                          = default;
 
-  std::string_view getMimeType() const override
+  std::string_view getMimeType() const noexcept override
   {
     return "application/x-mysql-result";
   }

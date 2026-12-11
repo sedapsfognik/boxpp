@@ -10,7 +10,7 @@
 
 namespace
 {
-Receipt post(const FundsConfiscated& body)
+Receipt post(const FundsConfiscated& body) noexcept
 {
   const auto unit   = ledger_service::unitOf(*body.funds());
   const auto player = body.player().value();

@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/adapters/detail/number_text.hpp>
 #include <boxpp/adapters/redis/redis_plus_plus/redis_hash_reader.hpp>
 
 namespace boxpp
@@ -78,19 +79,12 @@ std::optional<std::string> parseUnsignedInt<uint64_t>(std::string_view fieldName
 
 std::optional<std::string> parseDouble(const std::string_view fieldName, const std::string& raw, double& out) noexcept
 {
-  try
-  {
-    std::size_t pos{}; // std::stod writes a std::size_t
-    out = std::stod(raw, &pos);
-    if (pos != raw.size())
-    {
-      return "Field '" + std::string(fieldName) + "' cannot be parsed as float: '" + raw + "'";
-    }
-  }
-  catch (...)
+  const auto parsed = detail::numberFromText<double>(raw);
+  if (!parsed)
   {
     return "Field '" + std::string(fieldName) + "' cannot be parsed as float: '" + raw + "'";
   }
+  out = *parsed;
   return std::nullopt;
 }
 
@@ -100,7 +94,7 @@ std::optional<std::string> parseDouble(const std::string_view fieldName, const s
 
 RedisHashReader::RedisHashReader(sw::redis::Redis& redis, std::string key) noexcept : key_(std::move(key))
 {
-  try
+  try // nothrow: redis++
   {
     redis.hgetall(key_, std::inserter(hash_, hash_.end()));
     // Redis deletes a hash with its last field: an empty reply is a missing key.
@@ -113,13 +107,9 @@ RedisHashReader::RedisHashReader(sw::redis::Redis& redis, std::string key) noexc
   {
     connectionError_ = "HGETALL " + key_ + " failed: " + e.what();
   }
-  catch (...)
-  {
-    connectionError_ = "HGETALL " + key_ + " threw an unknown exception";
-  }
 }
 
-std::string_view RedisHashReader::getMimeType() const
+std::string_view RedisHashReader::getMimeType() const noexcept
 {
   return "application/x-redis-hash";
 }

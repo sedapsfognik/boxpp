@@ -5,6 +5,7 @@
 
 #include <boxpp/adapters/adapter_registry.hpp>
 #include <boxpp/adapters/protobuf/protobuf_reader.hpp>
+#include <boxpp/safe.hpp>
 #include <google/protobuf/descriptor.h>
 #include <google/protobuf/reflection.h>
 
@@ -26,11 +27,11 @@ class ProtobufScalarElementReader : public IDataReader
 public:
   using ScalarValue = std::variant<std::monostate, bool, int32_t, int64_t, uint32_t, uint64_t, float, double, std::string>;
 
-  explicit ProtobufScalarElementReader(ScalarValue value) : value_(std::move(value))
+  explicit ProtobufScalarElementReader(ScalarValue value) noexcept : value_(std::move(value))
   {
   }
 
-  std::string_view getMimeType() const override
+  std::string_view getMimeType() const noexcept override
   {
     return "application/x-protobuf";
   }
@@ -255,7 +256,7 @@ private:
 // Auto-register protobuf reader
 struct ProtobufReaderRegistrar
 {
-  ProtobufReaderRegistrar()
+  ProtobufReaderRegistrar() noexcept
   {
     AdapterRegistry::instance().registerProtobufReader("application/x-protobuf",
                                                        [](const google::protobuf::Message& message)
@@ -267,7 +268,7 @@ struct ProtobufReaderRegistrar
 
 static ProtobufReaderRegistrar protobufReaderRegistrar;
 
-bool fieldIsInteger(const google::protobuf::FieldDescriptor* field)
+bool fieldIsInteger(const google::protobuf::FieldDescriptor* field) noexcept
 {
   if (!field)
   {
@@ -286,7 +287,7 @@ bool fieldIsInteger(const google::protobuf::FieldDescriptor* field)
   }
 }
 
-bool fieldIsFloating(const google::protobuf::FieldDescriptor* field)
+bool fieldIsFloating(const google::protobuf::FieldDescriptor* field) noexcept
 {
   if (!field)
   {
@@ -303,7 +304,7 @@ bool fieldIsFloating(const google::protobuf::FieldDescriptor* field)
 }
 
 template<typename T>
-std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out)
+std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out) noexcept
 {
   if (raw < static_cast<int64_t>(std::numeric_limits<T>::min()) || raw > static_cast<int64_t>(std::numeric_limits<T>::max()))
   {
@@ -314,7 +315,7 @@ std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out
 }
 
 template<typename T>
-std::optional<std::string> narrowUnsigned(const uint64_t raw, std::optional<T>& out)
+std::optional<std::string> narrowUnsigned(const uint64_t raw, std::optional<T>& out) noexcept
 {
   if (raw > static_cast<uint64_t>(std::numeric_limits<T>::max()))
   {
@@ -326,19 +327,19 @@ std::optional<std::string> narrowUnsigned(const uint64_t raw, std::optional<T>& 
 
 } // namespace
 
-std::string_view ProtobufMessageReader::getMimeType() const
+std::string_view ProtobufMessageReader::getMimeType() const noexcept
 {
   return "application/x-protobuf";
 }
 
-ProtobufMessageReader::ProtobufMessageReader(const google::protobuf::Message& message)
+ProtobufMessageReader::ProtobufMessageReader(const google::protobuf::Message& message) noexcept
   : message_(message)
   , descriptor_(message.GetDescriptor())
   , reflection_(message.GetReflection())
 {
 }
 
-ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(const std::string_view fieldPath) const
+ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(const std::string_view fieldPath) const noexcept
 {
   ResolvedField resolved{&message_, descriptor_, reflection_, nullptr};
   if (!resolved.descriptor || !resolved.reflection)
@@ -351,7 +352,7 @@ ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(const s
   {
     const auto dotPos            = remaining.find('.');
     const bool isLast            = (dotPos == std::string_view::npos);
-    const std::string_view token = isLast ? remaining : remaining.substr(0, dotPos);
+    const std::string_view token = isLast ? remaining : slice(remaining, 0, dotPos);
     if (token.empty())
     {
       resolved.field = nullptr;
@@ -389,7 +390,7 @@ ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(const s
     resolved.descriptor                         = subMessage.GetDescriptor();
     resolved.reflection                         = subMessage.GetReflection();
 
-    remaining = remaining.substr(dotPos + 1);
+    remaining = slice(remaining, dotPos + 1);
     if (remaining.empty())
     {
       resolved.field = nullptr;
@@ -400,40 +401,33 @@ ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(const s
 
 std::optional<std::string> ProtobufMessageReader::hasField(const std::string_view fieldName) const noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field || !resolved.reflection || !resolved.message)
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field || !resolved.reflection || !resolved.message)
+    return "Field '" + std::string(fieldName) + "' not found";
+  }
+  if (field->is_repeated())
+  {
+    if (resolved.reflection->FieldSize(*resolved.message, field) == 0)
     {
-      return "Field '" + std::string(fieldName) + "' not found";
-    }
-    if (field->is_repeated())
-    {
-      if (resolved.reflection->FieldSize(*resolved.message, field) == 0)
-      {
-        return "Field '" + std::string(fieldName) + "' is empty";
-      }
-      return std::nullopt;
-    }
-    if (field->containing_oneof())
-    {
-      if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
-      {
-        return "Field '" + std::string(fieldName) + "' not set in oneof";
-      }
-      return std::nullopt;
-    }
-    if (!resolved.reflection->HasField(*resolved.message, field))
-    {
-      return "Field '" + std::string(fieldName) + "' not set";
+      return "Field '" + std::string(fieldName) + "' is empty";
     }
     return std::nullopt;
   }
-  catch (...)
+  if (field->containing_oneof())
   {
-    return "Exception checking field '" + std::string(fieldName) + "'";
+    if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
+    {
+      return "Field '" + std::string(fieldName) + "' not set in oneof";
+    }
+    return std::nullopt;
   }
+  if (!resolved.reflection->HasField(*resolved.message, field))
+  {
+    return "Field '" + std::string(fieldName) + "' not set";
+  }
+  return std::nullopt;
 }
 
 std::optional<std::string> ProtobufMessageReader::isNullField(const std::string_view fieldName) const noexcept
@@ -491,165 +485,151 @@ std::optional<std::string> ProtobufMessageReader::getInt32Field(const std::strin
 
 std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  // Field not found: set nullopt, return no error
+  if (!field || !resolved.reflection || !resolved.message)
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    // Field not found: set nullopt, return no error
-    if (!field || !resolved.reflection || !resolved.message)
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  // Check if field is set (for proto3 this matters for optionals)
+  if (!field->is_repeated() && field->containing_oneof())
+  {
+    if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
     {
       value = std::nullopt;
       return std::nullopt;
     }
-    // Check if field is set (for proto3 this matters for optionals)
-    if (!field->is_repeated() && field->containing_oneof())
+  }
+  // Check field presence for proto2 optional / proto3 optional non-oneof fields
+  if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
+  {
+    if (!resolved.reflection->HasField(*resolved.message, field))
     {
-      if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
-      {
-        value = std::nullopt;
-        return std::nullopt;
-      }
-    }
-    // Check field presence for proto2 optional / proto3 optional non-oneof fields
-    if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
-    {
-      if (!resolved.reflection->HasField(*resolved.message, field))
-      {
-        value = std::nullopt;
-        return std::nullopt;
-      }
-    }
-    if (field->is_repeated() || !fieldIsInteger(field))
-    {
-      return "Field '" + std::string(fieldName) + "' is not an integer";
-    }
-
-    switch (field->cpp_type())
-    {
-      case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
-        value = static_cast<int64_t>(resolved.reflection->GetInt32(*resolved.message, field));
-        return std::nullopt;
-      case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
-        value = resolved.reflection->GetInt64(*resolved.message, field);
-        return std::nullopt;
-      case google::protobuf::FieldDescriptor::CPPTYPE_UINT32:
-        value = static_cast<int64_t>(resolved.reflection->GetUInt32(*resolved.message, field));
-        return std::nullopt;
-      case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
-      {
-        const auto raw = resolved.reflection->GetUInt64(*resolved.message, field);
-        if (raw > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
-        {
-          return "Field '" + std::string(fieldName) + "' value too large for int64";
-        }
-        value = static_cast<int64_t>(raw);
-        return std::nullopt;
-      }
-      case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
-      {
-        const auto* enumValue = resolved.reflection->GetEnum(*resolved.message, field);
-        if (!enumValue)
-        {
-          return "Field '" + std::string(fieldName) + "' enum value is null";
-        }
-        value = static_cast<int64_t>(enumValue->number());
-        return std::nullopt;
-      }
-      default:
-        return "Field '" + std::string(fieldName) + "' has incompatible type";
+      value = std::nullopt;
+      return std::nullopt;
     }
   }
-  catch (...)
+  if (field->is_repeated() || !fieldIsInteger(field))
   {
-    return "Exception reading field '" + std::string(fieldName) + "'";
+    return "Field '" + std::string(fieldName) + "' is not an integer";
+  }
+
+  switch (field->cpp_type())
+  {
+    case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
+      value = static_cast<int64_t>(resolved.reflection->GetInt32(*resolved.message, field));
+      return std::nullopt;
+    case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
+      value = resolved.reflection->GetInt64(*resolved.message, field);
+      return std::nullopt;
+    case google::protobuf::FieldDescriptor::CPPTYPE_UINT32:
+      value = static_cast<int64_t>(resolved.reflection->GetUInt32(*resolved.message, field));
+      return std::nullopt;
+    case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
+    {
+      const auto raw = resolved.reflection->GetUInt64(*resolved.message, field);
+      if (raw > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
+      {
+        return "Field '" + std::string(fieldName) + "' value too large for int64";
+      }
+      value = static_cast<int64_t>(raw);
+      return std::nullopt;
+    }
+    case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
+    {
+      const auto* enumValue = resolved.reflection->GetEnum(*resolved.message, field);
+      if (!enumValue)
+      {
+        return "Field '" + std::string(fieldName) + "' enum value is null";
+      }
+      value = static_cast<int64_t>(enumValue->number());
+      return std::nullopt;
+    }
+    default:
+      return "Field '" + std::string(fieldName) + "' has incompatible type";
   }
 }
 
 std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  // Field not found: set nullopt, return no error
+  if (!field || !resolved.reflection || !resolved.message)
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    // Field not found: set nullopt, return no error
-    if (!field || !resolved.reflection || !resolved.message)
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  // Check if field is set (for proto3 this matters for optionals)
+  if (!field->is_repeated() && field->containing_oneof())
+  {
+    if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
     {
       value = std::nullopt;
       return std::nullopt;
     }
-    // Check if field is set (for proto3 this matters for optionals)
-    if (!field->is_repeated() && field->containing_oneof())
+  }
+  // Check field presence for proto2 optional / proto3 optional non-oneof fields
+  if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
+  {
+    if (!resolved.reflection->HasField(*resolved.message, field))
     {
-      if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
-      {
-        value = std::nullopt;
-        return std::nullopt;
-      }
-    }
-    // Check field presence for proto2 optional / proto3 optional non-oneof fields
-    if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
-    {
-      if (!resolved.reflection->HasField(*resolved.message, field))
-      {
-        value = std::nullopt;
-        return std::nullopt;
-      }
-    }
-    if (field->is_repeated() || !fieldIsInteger(field))
-    {
-      return "Field '" + std::string(fieldName) + "' is not an integer";
-    }
-
-    switch (field->cpp_type())
-    {
-      case google::protobuf::FieldDescriptor::CPPTYPE_UINT32:
-        value = static_cast<uint64_t>(resolved.reflection->GetUInt32(*resolved.message, field));
-        return std::nullopt;
-      case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
-        value = resolved.reflection->GetUInt64(*resolved.message, field);
-        return std::nullopt;
-      case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
-      {
-        const auto raw = resolved.reflection->GetInt32(*resolved.message, field);
-        if (raw < 0)
-        {
-          return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
-        }
-        value = static_cast<uint64_t>(raw);
-        return std::nullopt;
-      }
-      case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
-      {
-        const auto raw = resolved.reflection->GetInt64(*resolved.message, field);
-        if (raw < 0)
-        {
-          return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
-        }
-        value = static_cast<uint64_t>(raw);
-        return std::nullopt;
-      }
-      case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
-      {
-        const auto* enumValue = resolved.reflection->GetEnum(*resolved.message, field);
-        if (!enumValue)
-        {
-          return "Field '" + std::string(fieldName) + "' enum value is null";
-        }
-        const auto raw = enumValue->number();
-        if (raw < 0)
-        {
-          return "Field '" + std::string(fieldName) + "' enum value is negative, cannot convert to unsigned";
-        }
-        value = static_cast<uint64_t>(raw);
-        return std::nullopt;
-      }
-      default:
-        return "Field '" + std::string(fieldName) + "' has incompatible type";
+      value = std::nullopt;
+      return std::nullopt;
     }
   }
-  catch (...)
+  if (field->is_repeated() || !fieldIsInteger(field))
   {
-    return "Exception reading field '" + std::string(fieldName) + "'";
+    return "Field '" + std::string(fieldName) + "' is not an integer";
+  }
+
+  switch (field->cpp_type())
+  {
+    case google::protobuf::FieldDescriptor::CPPTYPE_UINT32:
+      value = static_cast<uint64_t>(resolved.reflection->GetUInt32(*resolved.message, field));
+      return std::nullopt;
+    case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
+      value = resolved.reflection->GetUInt64(*resolved.message, field);
+      return std::nullopt;
+    case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
+    {
+      const auto raw = resolved.reflection->GetInt32(*resolved.message, field);
+      if (raw < 0)
+      {
+        return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
+      }
+      value = static_cast<uint64_t>(raw);
+      return std::nullopt;
+    }
+    case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
+    {
+      const auto raw = resolved.reflection->GetInt64(*resolved.message, field);
+      if (raw < 0)
+      {
+        return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
+      }
+      value = static_cast<uint64_t>(raw);
+      return std::nullopt;
+    }
+    case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
+    {
+      const auto* enumValue = resolved.reflection->GetEnum(*resolved.message, field);
+      if (!enumValue)
+      {
+        return "Field '" + std::string(fieldName) + "' enum value is null";
+      }
+      const auto raw = enumValue->number();
+      if (raw < 0)
+      {
+        return "Field '" + std::string(fieldName) + "' enum value is negative, cannot convert to unsigned";
+      }
+      value = static_cast<uint64_t>(raw);
+      return std::nullopt;
+    }
+    default:
+      return "Field '" + std::string(fieldName) + "' has incompatible type";
   }
 }
 
@@ -700,181 +680,146 @@ std::optional<std::string> ProtobufMessageReader::getUInt32Field(const std::stri
 
 std::optional<std::string> ProtobufMessageReader::isStringField(const std::string_view fieldName) const noexcept
 {
-  try
+  const auto* field = resolveField(fieldName).field;
+  if (!field || field->is_repeated())
   {
-    const auto* field = resolveField(fieldName).field;
-    if (!field || field->is_repeated())
-    {
-      return "Field '" + std::string(fieldName) + "' not found or is repeated";
-    }
-    if (field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_STRING)
-    {
-      return "Field '" + std::string(fieldName) + "' is not a string";
-    }
-    return std::nullopt;
+    return "Field '" + std::string(fieldName) + "' not found or is repeated";
   }
-  catch (...)
+  if (field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_STRING)
   {
-    return "Exception checking field '" + std::string(fieldName) + "'";
+    return "Field '" + std::string(fieldName) + "' is not a string";
   }
+  return std::nullopt;
 }
 
 std::optional<std::string> ProtobufMessageReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  // Field not found: set nullopt, return no error
+  if (!field || !resolved.reflection || !resolved.message)
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    // Field not found: set nullopt, return no error
-    if (!field || !resolved.reflection || !resolved.message)
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  // Check if field is set (for proto3 this matters for optionals)
+  if (!field->is_repeated() && field->containing_oneof())
+  {
+    if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
     {
       value = std::nullopt;
       return std::nullopt;
     }
-    // Check if field is set (for proto3 this matters for optionals)
-    if (!field->is_repeated() && field->containing_oneof())
-    {
-      if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
-      {
-        value = std::nullopt;
-        return std::nullopt;
-      }
-    }
-    // Check field presence for proto2 optional / proto3 optional non-oneof fields
-    if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
-    {
-      if (!resolved.reflection->HasField(*resolved.message, field))
-      {
-        value = std::nullopt;
-        return std::nullopt;
-      }
-    }
-    if (field->is_repeated() || field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_STRING)
-    {
-      return "Field '" + std::string(fieldName) + "' is not a string";
-    }
-    value = resolved.reflection->GetString(*resolved.message, field);
-    return std::nullopt;
   }
-  catch (...)
+  // Check field presence for proto2 optional / proto3 optional non-oneof fields
+  if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
   {
-    return "Exception reading field '" + std::string(fieldName) + "'";
+    if (!resolved.reflection->HasField(*resolved.message, field))
+    {
+      value = std::nullopt;
+      return std::nullopt;
+    }
   }
+  if (field->is_repeated() || field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_STRING)
+  {
+    return "Field '" + std::string(fieldName) + "' is not a string";
+  }
+  value = resolved.reflection->GetString(*resolved.message, field);
+  return std::nullopt;
 }
 
 std::optional<std::string> ProtobufMessageReader::isBoolField(const std::string_view fieldName) const noexcept
 {
-  try
+  const auto* field = resolveField(fieldName).field;
+  if (!field || field->is_repeated())
   {
-    const auto* field = resolveField(fieldName).field;
-    if (!field || field->is_repeated())
-    {
-      return "Field '" + std::string(fieldName) + "' not found or is repeated";
-    }
-    if (field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_BOOL)
-    {
-      return "Field '" + std::string(fieldName) + "' is not a boolean";
-    }
-    return std::nullopt;
+    return "Field '" + std::string(fieldName) + "' not found or is repeated";
   }
-  catch (...)
+  if (field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_BOOL)
   {
-    return "Exception checking field '" + std::string(fieldName) + "'";
+    return "Field '" + std::string(fieldName) + "' is not a boolean";
   }
+  return std::nullopt;
 }
 
 std::optional<std::string> ProtobufMessageReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  // Field not found: set nullopt, return no error
+  if (!field || !resolved.reflection || !resolved.message)
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    // Field not found: set nullopt, return no error
-    if (!field || !resolved.reflection || !resolved.message)
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  // Check if field is set (for proto3 this matters for optionals)
+  if (!field->is_repeated() && field->containing_oneof())
+  {
+    if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
     {
       value = std::nullopt;
       return std::nullopt;
     }
-    // Check if field is set (for proto3 this matters for optionals)
-    if (!field->is_repeated() && field->containing_oneof())
-    {
-      if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
-      {
-        value = std::nullopt;
-        return std::nullopt;
-      }
-    }
-    // Check field presence for proto2 optional / proto3 optional non-oneof fields
-    if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
-    {
-      if (!resolved.reflection->HasField(*resolved.message, field))
-      {
-        value = std::nullopt;
-        return std::nullopt;
-      }
-    }
-    if (field->is_repeated() || field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_BOOL)
-    {
-      return "Field '" + std::string(fieldName) + "' is not a boolean";
-    }
-    value = resolved.reflection->GetBool(*resolved.message, field);
-    return std::nullopt;
   }
-  catch (...)
+  // Check field presence for proto2 optional / proto3 optional non-oneof fields
+  if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
   {
-    return "Exception reading field '" + std::string(fieldName) + "'";
+    if (!resolved.reflection->HasField(*resolved.message, field))
+    {
+      value = std::nullopt;
+      return std::nullopt;
+    }
   }
+  if (field->is_repeated() || field->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_BOOL)
+  {
+    return "Field '" + std::string(fieldName) + "' is not a boolean";
+  }
+  value = resolved.reflection->GetBool(*resolved.message, field);
+  return std::nullopt;
 }
 
 std::optional<std::string> ProtobufMessageReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  // Field not found: set nullopt, return no error
+  if (!field || !resolved.reflection || !resolved.message)
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    // Field not found: set nullopt, return no error
-    if (!field || !resolved.reflection || !resolved.message)
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  // Check if field is set (for proto3 this matters for optionals)
+  if (!field->is_repeated() && field->containing_oneof())
+  {
+    if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
     {
       value = std::nullopt;
       return std::nullopt;
     }
-    // Check if field is set (for proto3 this matters for optionals)
-    if (!field->is_repeated() && field->containing_oneof())
+  }
+  // Check field presence for proto2 optional / proto3 optional non-oneof fields
+  if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
+  {
+    if (!resolved.reflection->HasField(*resolved.message, field))
     {
-      if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
-      {
-        value = std::nullopt;
-        return std::nullopt;
-      }
-    }
-    // Check field presence for proto2 optional / proto3 optional non-oneof fields
-    if (!field->is_repeated() && !field->containing_oneof() && field->has_presence())
-    {
-      if (!resolved.reflection->HasField(*resolved.message, field))
-      {
-        value = std::nullopt;
-        return std::nullopt;
-      }
-    }
-    if (field->is_repeated() || !fieldIsFloating(field))
-    {
-      return "Field '" + std::string(fieldName) + "' is not a floating-point type";
-    }
-    switch (field->cpp_type())
-    {
-      case google::protobuf::FieldDescriptor::CPPTYPE_FLOAT:
-        value = static_cast<double>(resolved.reflection->GetFloat(*resolved.message, field));
-        return std::nullopt;
-      case google::protobuf::FieldDescriptor::CPPTYPE_DOUBLE:
-        value = resolved.reflection->GetDouble(*resolved.message, field);
-        return std::nullopt;
-      default:
-        return "Field '" + std::string(fieldName) + "' has incompatible type";
+      value = std::nullopt;
+      return std::nullopt;
     }
   }
-  catch (...)
+  if (field->is_repeated() || !fieldIsFloating(field))
   {
-    return "Exception reading field '" + std::string(fieldName) + "'";
+    return "Field '" + std::string(fieldName) + "' is not a floating-point type";
+  }
+  switch (field->cpp_type())
+  {
+    case google::protobuf::FieldDescriptor::CPPTYPE_FLOAT:
+      value = static_cast<double>(resolved.reflection->GetFloat(*resolved.message, field));
+      return std::nullopt;
+    case google::protobuf::FieldDescriptor::CPPTYPE_DOUBLE:
+      value = resolved.reflection->GetDouble(*resolved.message, field);
+      return std::nullopt;
+    default:
+      return "Field '" + std::string(fieldName) + "' has incompatible type";
   }
 }
 
@@ -900,196 +845,161 @@ std::optional<std::string> ProtobufMessageReader::getF32Field(const std::string_
 
 std::optional<std::string> ProtobufMessageReader::isArrayField(const std::string_view fieldName) const noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field || !resolved.reflection || !resolved.message)
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field || !resolved.reflection || !resolved.message)
-    {
-      return "Field '" + std::string(fieldName) + "' not found";
-    }
-    if (!field->is_repeated())
-    {
-      return "Field '" + std::string(fieldName) + "' is not an array";
-    }
-    // For now, we only report that a repeated field exists; element-level
-    // access is not supported yet.
-    if (resolved.reflection->FieldSize(*resolved.message, field) == 0)
-    {
-      return "Field '" + std::string(fieldName) + "' is an empty array";
-    }
-    return std::nullopt;
+    return "Field '" + std::string(fieldName) + "' not found";
   }
-  catch (...)
+  if (!field->is_repeated())
   {
-    return "Exception checking field '" + std::string(fieldName) + "'";
+    return "Field '" + std::string(fieldName) + "' is not an array";
   }
+  // For now, we only report that a repeated field exists; element-level
+  // access is not supported yet.
+  if (resolved.reflection->FieldSize(*resolved.message, field) == 0)
+  {
+    return "Field '" + std::string(fieldName) + "' is an empty array";
+  }
+  return std::nullopt;
 }
 
 std::optional<std::string> ProtobufMessageReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field || !resolved.reflection || !resolved.message || !field->is_repeated())
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field || !resolved.reflection || !resolved.message || !field->is_repeated())
-    {
-      return "Field '" + std::string(fieldName) + "' not found or not an array";
-    }
-    size = static_cast<std::uint64_t>(resolved.reflection->FieldSize(*resolved.message, field));
-    return std::nullopt;
+    return "Field '" + std::string(fieldName) + "' not found or not an array";
   }
-  catch (...)
-  {
-    return "Exception reading field '" + std::string(fieldName) + "'";
-  }
+  size = static_cast<std::uint64_t>(resolved.reflection->FieldSize(*resolved.message, field));
+  return std::nullopt;
 }
 
 std::optional<std::string> ProtobufMessageReader::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
-  try
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field)
   {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field)
-    {
-      return "Field '" + std::string(fieldName) + "' not found";
-    }
+    return "Field '" + std::string(fieldName) + "' not found";
+  }
 
-    using FD = google::protobuf::FieldDescriptor;
-    if (field->is_repeated())
-    {
-      return "Field '" + std::string(fieldName) + "' is repeated, not a nested object";
-    }
-    if (field->cpp_type() != FD::CPPTYPE_MESSAGE)
-    {
-      return "Field '" + std::string(fieldName) + "' is not a message type";
-    }
-    return std::nullopt;
-  }
-  catch (...)
+  using FD = google::protobuf::FieldDescriptor;
+  if (field->is_repeated())
   {
-    return "Exception checking field '" + std::string(fieldName) + "'";
+    return "Field '" + std::string(fieldName) + "' is repeated, not a nested object";
   }
+  if (field->cpp_type() != FD::CPPTYPE_MESSAGE)
+  {
+    return "Field '" + std::string(fieldName) + "' is not a message type";
+  }
+  return std::nullopt;
 }
 
 std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
-  try
-  {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field || !resolved.reflection || !resolved.message || !field->is_repeated())
-    {
-      return nullptr;
-    }
-    const std::int32_t sz = resolved.reflection->FieldSize(*resolved.message, field); // protobuf: int
-    if (index >= static_cast<std::uint64_t>(sz))
-    {
-      return nullptr;
-    }
-
-    using FD               = google::protobuf::FieldDescriptor;
-    const std::int32_t idx = static_cast<std::int32_t>(index); // protobuf: int
-
-    switch (field->cpp_type())
-    {
-      case FD::CPPTYPE_MESSAGE:
-      {
-        const google::protobuf::Message& elemMessage = resolved.reflection->GetRepeatedMessage(*resolved.message, field, idx);
-        return std::make_unique<ProtobufMessageReader>(elemMessage);
-      }
-      case FD::CPPTYPE_STRING:
-      {
-        std::string str = resolved.reflection->GetRepeatedString(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{std::move(str)});
-      }
-      case FD::CPPTYPE_INT32:
-      {
-        const int32_t v = resolved.reflection->GetRepeatedInt32(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
-      }
-      case FD::CPPTYPE_INT64:
-      {
-        const int64_t v = resolved.reflection->GetRepeatedInt64(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
-      }
-      case FD::CPPTYPE_UINT32:
-      {
-        const uint32_t v = resolved.reflection->GetRepeatedUInt32(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
-      }
-      case FD::CPPTYPE_UINT64:
-      {
-        const uint64_t v = resolved.reflection->GetRepeatedUInt64(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
-      }
-      case FD::CPPTYPE_FLOAT:
-      {
-        const float v = resolved.reflection->GetRepeatedFloat(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
-      }
-      case FD::CPPTYPE_DOUBLE:
-      {
-        const double v = resolved.reflection->GetRepeatedDouble(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
-      }
-      case FD::CPPTYPE_BOOL:
-      {
-        const bool v = resolved.reflection->GetRepeatedBool(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
-      }
-      case FD::CPPTYPE_ENUM:
-      {
-        const int32_t v = resolved.reflection->GetRepeatedEnumValue(*resolved.message, field, idx);
-        return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
-      }
-      default:
-        return nullptr;
-    }
-  }
-  catch (...)
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field || !resolved.reflection || !resolved.message || !field->is_repeated())
   {
     return nullptr;
+  }
+  const std::int32_t sz = resolved.reflection->FieldSize(*resolved.message, field); // protobuf: int
+  if (index >= static_cast<std::uint64_t>(sz))
+  {
+    return nullptr;
+  }
+
+  using FD               = google::protobuf::FieldDescriptor;
+  const std::int32_t idx = static_cast<std::int32_t>(index); // protobuf: int
+
+  switch (field->cpp_type())
+  {
+    case FD::CPPTYPE_MESSAGE:
+    {
+      const google::protobuf::Message& elemMessage = resolved.reflection->GetRepeatedMessage(*resolved.message, field, idx);
+      return std::make_unique<ProtobufMessageReader>(elemMessage);
+    }
+    case FD::CPPTYPE_STRING:
+    {
+      std::string str = resolved.reflection->GetRepeatedString(*resolved.message, field, idx);
+      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{std::move(str)});
+    }
+    case FD::CPPTYPE_INT32:
+    {
+      const int32_t v = resolved.reflection->GetRepeatedInt32(*resolved.message, field, idx);
+      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+    }
+    case FD::CPPTYPE_INT64:
+    {
+      const int64_t v = resolved.reflection->GetRepeatedInt64(*resolved.message, field, idx);
+      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+    }
+    case FD::CPPTYPE_UINT32:
+    {
+      const uint32_t v = resolved.reflection->GetRepeatedUInt32(*resolved.message, field, idx);
+      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+    }
+    case FD::CPPTYPE_UINT64:
+    {
+      const uint64_t v = resolved.reflection->GetRepeatedUInt64(*resolved.message, field, idx);
+      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+    }
+    case FD::CPPTYPE_FLOAT:
+    {
+      const float v = resolved.reflection->GetRepeatedFloat(*resolved.message, field, idx);
+      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+    }
+    case FD::CPPTYPE_DOUBLE:
+    {
+      const double v = resolved.reflection->GetRepeatedDouble(*resolved.message, field, idx);
+      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+    }
+    case FD::CPPTYPE_BOOL:
+    {
+      const bool v = resolved.reflection->GetRepeatedBool(*resolved.message, field, idx);
+      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+    }
+    case FD::CPPTYPE_ENUM:
+    {
+      const int32_t v = resolved.reflection->GetRepeatedEnumValue(*resolved.message, field, idx);
+      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+    }
+    default:
+      return nullptr;
   }
 }
 
 std::unique_ptr<IDataReader> ProtobufMessageReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
-  try
-  {
-    const auto resolved = resolveField(fieldName);
-    const auto* field   = resolved.field;
-    if (!field || !resolved.reflection || !resolved.message)
-    {
-      return nullptr;
-    }
-
-    using FD = google::protobuf::FieldDescriptor;
-    if (field->is_repeated() || field->cpp_type() != FD::CPPTYPE_MESSAGE)
-    {
-      return nullptr;
-    }
-
-    if (field->containing_oneof())
-    {
-      if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
-      {
-        return nullptr;
-      }
-    }
-    else if (!resolved.reflection->HasField(*resolved.message, field))
-    {
-      return nullptr;
-    }
-
-    const google::protobuf::Message& subMessage = resolved.reflection->GetMessage(*resolved.message, field);
-    return std::make_unique<ProtobufMessageReader>(subMessage);
-  }
-  catch (...)
+  const auto resolved = resolveField(fieldName);
+  const auto* field   = resolved.field;
+  if (!field || !resolved.reflection || !resolved.message)
   {
     return nullptr;
   }
+
+  using FD = google::protobuf::FieldDescriptor;
+  if (field->is_repeated() || field->cpp_type() != FD::CPPTYPE_MESSAGE)
+  {
+    return nullptr;
+  }
+
+  if (field->containing_oneof())
+  {
+    if (!resolved.reflection->HasOneof(*resolved.message, field->containing_oneof()))
+    {
+      return nullptr;
+    }
+  }
+  else if (!resolved.reflection->HasField(*resolved.message, field))
+  {
+    return nullptr;
+  }
+
+  const google::protobuf::Message& subMessage = resolved.reflection->GetMessage(*resolved.message, field);
+  return std::make_unique<ProtobufMessageReader>(subMessage);
 }
 
 std::optional<std::string> ProtobufMessageReader::getRawJsonField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept

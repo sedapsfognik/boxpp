@@ -348,7 +348,7 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertEqual(cpp_client._field_to_url_text("q.id()", "uuid"), "urlEncode(q.id().value())")
         self.assertEqual(cpp_client._field_to_url_text("q.n()", "u64"), "urlEncode(std::to_string(q.n()))")
         self.assertEqual(cpp_client._field_to_url_text("q.n()", "optional<u32>"),
-                         "urlEncode(std::to_string((*q.n())))")
+                         "(q.n() ? urlEncode(std::to_string((*q.n()))) : std::string())")  # checked first
         self.assertEqual(cpp_client._field_to_url_text("q.on()", "bool"),
                          'urlEncode(std::string(q.on() ? "true" : "false"))')
 

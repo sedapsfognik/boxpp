@@ -28,6 +28,9 @@ add_library(ledger_core STATIC
   src/reconcile/reconciler.cpp
 )
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+# boxpp's checked access (<boxpp/safe.hpp>, header-only, the standard library only): the library
+# links nothing of boxpp.
+target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/include)
 target_compile_features(ledger_core PUBLIC cxx_std_20)
 # The enums are the spec's (protocol/spec/enums/*.yaml): #include "generated/cpp/enums/AccountType.hpp"
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../protocol)

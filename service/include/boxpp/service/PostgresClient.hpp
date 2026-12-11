@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,13 +21,14 @@ namespace boxpp
 class PostgresConnectionGuard
 {
 public:
-  PostgresConnectionGuard(std::shared_ptr<sqlpp::postgresql::connection> conn, std::function<void(std::shared_ptr<sqlpp::postgresql::connection>)> releaseFunc)
+  PostgresConnectionGuard(std::shared_ptr<sqlpp::postgresql::connection> conn,
+                          std::function<void(std::shared_ptr<sqlpp::postgresql::connection>)> releaseFunc) noexcept
     : connection_(std::move(conn))
     , releaseFunc_(std::move(releaseFunc))
   {
   }
 
-  ~PostgresConnectionGuard()
+  ~PostgresConnectionGuard() noexcept
   {
     if (connection_ && releaseFunc_)
     {
@@ -69,25 +71,27 @@ private:
 class PostgresClient
 {
 public:
-  explicit PostgresClient(DbSettings::CPtr settings);
-  ~PostgresClient();
+  explicit PostgresClient(DbSettings::CPtr settings) noexcept;
+  ~PostgresClient() noexcept;
 
   PostgresClient(const PostgresClient&)            = delete;
   PostgresClient& operator=(const PostgresClient&) = delete;
 
-  bool connect();
+  bool connect() noexcept;
 
-  void disconnect();
+  void disconnect() noexcept;
 
-  bool isConnected() const;
+  bool isConnected() const noexcept;
 
-  PostgresConnectionGuard acquireConnection();
+  /// A pooled connection, blocking while all are lent out; empty when the pool isn't connected.
+  std::optional<PostgresConnectionGuard> acquireConnection() noexcept;
 
-  bool execute(const std::string& query);
+  bool execute(const std::string& query) noexcept;
 
 private:
-  void releaseConnection(std::shared_ptr<sqlpp::postgresql::connection> conn);
-  std::shared_ptr<sqlpp::postgresql::connection> createConnection();
+  void releaseConnection(std::shared_ptr<sqlpp::postgresql::connection> conn) noexcept;
+  // A new connection, or nullptr with `error` set (sqlpp11 throws when it can't connect).
+  std::shared_ptr<sqlpp::postgresql::connection> createConnection(std::string& error) noexcept;
 
   std::string host_;
   std::string user_;

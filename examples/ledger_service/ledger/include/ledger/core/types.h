@@ -64,7 +64,7 @@ struct Unit
   auto operator<=>(const Unit&) const = default;
 
   // "moneyType/currency", e.g. "1/978".
-  std::string toString() const;
+  std::string toString() const noexcept;
 };
 
 // An amount with its unit: what the API calls Funds. Every amount a template takes is one, so no
@@ -78,7 +78,7 @@ struct Funds
 };
 
 // Whether every Funds is in `unit` (nullopt ones are absent and pass).
-inline bool allIn(const Unit& unit, std::initializer_list<std::optional<Funds>> funds)
+inline bool allIn(const Unit& unit, std::initializer_list<std::optional<Funds>> funds) noexcept
 {
   for (const auto& f : funds)
   {
@@ -101,7 +101,7 @@ struct AccountKey
 
   // "type=1 owner=5 unit=1/978 ref=t1". Part of some idempotency keys (opening balance, restore):
   // keep the format stable once it is used in production.
-  std::string toString() const;
+  std::string toString() const noexcept;
 };
 
 struct TransferSpec
@@ -143,8 +143,8 @@ public:
   virtual ~BalanceView() = default;
   // Balance of a locked account. A key the spec didn't declare (transfers, reads or closeAfter)
   // isn't locked: it reads 0 and the engine refuses the entry as Invalid.
-  virtual Amount balance(const AccountKey& key) const = 0;
-  virtual bool isOpen(const AccountKey& key) const    = 0;
+  virtual Amount balance(const AccountKey& key) const noexcept = 0;
+  virtual bool isOpen(const AccountKey& key) const noexcept    = 0;
 };
 
 // What a planner adds to the journal entry, decided on locked balances.
@@ -154,7 +154,7 @@ struct Plan
   std::vector<AccountKey> closeAfter  = {};           // closed after posting; must end at balance 0
   std::optional<std::string> reject   = std::nullopt; // set → PreconditionFailed with this message
 
-  static Plan rejected(std::string why);
+  static Plan rejected(std::string why) noexcept;
 };
 
 using Planner = std::function<Plan(const BalanceView&)>;
@@ -202,7 +202,7 @@ struct PostOutcome
   std::map<AccountKey, Amount> balances = {}; // balances after the entry, Posted only
   std::vector<AccountKey> closed        = {}; // NothingToPost only: empty accounts the call closed
 
-  bool ok() const;
+  bool ok() const noexcept;
 };
 
 // --- Records read back from storage -----------------------------------------------------------

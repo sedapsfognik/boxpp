@@ -22,39 +22,39 @@ class CurlTransport : public IHttpTransport
 public:
   HttpClientResponse get(const std::string& url,
                          const std::map<std::string, std::string>& headers,
-                         std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) override;
+                         std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) noexcept override;
 
   HttpClientResponse remove(const std::string& url,
                             const std::map<std::string, std::string>& headers,
-                            std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) override;
+                            std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) noexcept override;
 
   HttpClientResponse post(const std::string& url,
                           const std::string& body,
                           const std::string& contentType,
                           const std::map<std::string, std::string>& headers,
-                          std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) override;
+                          std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) noexcept override;
 
   HttpClientResponse put(const std::string& url,
                          const std::string& body,
                          const std::string& contentType,
                          const std::map<std::string, std::string>& headers,
-                         std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) override;
+                         std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) noexcept override;
 
   HttpClientResponse patch(const std::string& url,
                            const std::string& body,
                            const std::string& contentType,
                            const std::map<std::string, std::string>& headers,
-                           std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) override;
+                           std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{10000}) noexcept override;
 
 private:
-  static std::size_t writeCallback(char* ptr, std::size_t size, std::size_t nmemb, std::string* buf);
+  static std::size_t writeCallback(char* ptr, std::size_t size, std::size_t nmemb, std::string* buf) noexcept;
 
   static HttpClientResponse perform(const std::string& url,
                                     const std::string& method,
                                     const std::string& body,
                                     const std::string& contentType,
                                     const std::map<std::string, std::string>& headers,
-                                    std::chrono::milliseconds timeoutMs);
+                                    std::chrono::milliseconds timeoutMs) noexcept;
 };
 
 } // namespace boxpp
