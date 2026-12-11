@@ -10,14 +10,19 @@
 
 // The JWT checks the BOXPP_AUTHORIZE_JWT macro runs (src/JwtAuthorization.cpp).
 
+namespace boxpp
+{
+
 // Decodes base64url (JWT uses base64url encoding).
-std::string base64url_decode(const std::string& input);
+std::string base64UrlDecode(const std::string& input);
 
 // Verifies the HMAC-SHA512 signature of header.payload.
-bool verify_jwt_signature(const std::string& header_payload, const std::string& signature_b64, const std::string& secret);
+bool verifyJwtSignature(const std::string& headerPayload, const std::string& signatureB64, const std::string& secret);
 
 // The `exp` claim of the payload, if any.
-std::optional<std::int64_t> extract_jwt_exp(const std::string& payload_json);
+std::optional<std::int64_t> extractJwtExp(const std::string& payloadJson);
+
+} // namespace boxpp
 
 // JWT Authorization validation macro
 // Validates the Authorization header contains a valid JWT token
@@ -44,25 +49,25 @@ std::optional<std::int64_t> extract_jwt_exp(const std::string& payload_json);
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     /* Parse JWT structure: header.payload.signature */                                                                                                        \
-    const std::uint64_t first_dot  = token.find('.');                                                                                                          \
-    const std::uint64_t second_dot = token.find('.', first_dot + 1);                                                                                           \
-    if (first_dot == std::string::npos || second_dot == std::string::npos)                                                                                     \
+    const std::uint64_t firstDot  = token.find('.');                                                                                                           \
+    const std::uint64_t secondDot = token.find('.', firstDot + 1);                                                                                             \
+    if (firstDot == std::string::npos || secondDot == std::string::npos)                                                                                       \
     {                                                                                                                                                          \
       boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid JWT format");                                                                     \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
-    const std::string header_payload = token.substr(0, second_dot);                                                                                            \
-    const std::string signature_b64  = token.substr(second_dot + 1);                                                                                           \
-    const std::string payload_b64    = token.substr(first_dot + 1, second_dot - first_dot - 1);                                                                \
+    const std::string headerPayload = token.substr(0, secondDot);                                                                                              \
+    const std::string signatureB64  = token.substr(secondDot + 1);                                                                                             \
+    const std::string payloadB64    = token.substr(firstDot + 1, secondDot - firstDot - 1);                                                                    \
     /* Verify signature using HMAC-SHA512 */                                                                                                                   \
-    if (!verify_jwt_signature(header_payload, signature_b64, authSettings->jwt_hs512key()))                                                                    \
+    if (!boxpp::verifyJwtSignature(headerPayload, signatureB64, authSettings->jwt_hs512key()))                                                                 \
     {                                                                                                                                                          \
       boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid JWT signature");                                                                  \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     /* Decode payload and check expiration */                                                                                                                  \
-    const std::string payload_json = base64url_decode(payload_b64);                                                                                            \
-    const auto exp                 = extract_jwt_exp(payload_json);                                                                                            \
+    const std::string payloadJson = boxpp::base64UrlDecode(payloadB64);                                                                                        \
+    const auto exp                = boxpp::extractJwtExp(payloadJson);                                                                                         \
     if (exp)                                                                                                                                                   \
     {                                                                                                                                                          \
       const std::int64_t now = static_cast<std::int64_t>(std::time(nullptr));                                                                                  \

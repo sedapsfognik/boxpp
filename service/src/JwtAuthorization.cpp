@@ -6,8 +6,11 @@
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
 
+namespace boxpp
+{
+
 // Helper function to decode base64url (JWT uses base64url encoding)
-std::string base64url_decode(const std::string& input)
+std::string base64UrlDecode(const std::string& input)
 {
   std::string base64 = input;
   // Convert base64url to base64
@@ -48,55 +51,57 @@ std::string base64url_decode(const std::string& input)
 }
 
 // Helper function to verify HMAC-SHA512 signature
-bool verify_jwt_signature(const std::string& header_payload, const std::string& signature_b64, const std::string& secret)
+bool verifyJwtSignature(const std::string& headerPayload, const std::string& signatureB64, const std::string& secret)
 {
-  const std::string signature = base64url_decode(signature_b64);
+  const std::string signature = base64UrlDecode(signatureB64);
 
-  unsigned char hmac_result[EVP_MAX_MD_SIZE];
-  unsigned int hmac_len;
+  unsigned char hmacResult[EVP_MAX_MD_SIZE];
+  unsigned int hmacLen;
 
   HMAC(EVP_sha512(),
        secret.c_str(),
        static_cast<int>(secret.length()),
-       reinterpret_cast<const unsigned char*>(header_payload.c_str()),
-       header_payload.length(),
-       hmac_result,
-       &hmac_len);
+       reinterpret_cast<const unsigned char*>(headerPayload.c_str()),
+       headerPayload.length(),
+       hmacResult,
+       &hmacLen);
 
-  return (hmac_len == signature.length() && std::memcmp(hmac_result, signature.data(), hmac_len) == 0);
+  return (hmacLen == signature.length() && std::memcmp(hmacResult, signature.data(), hmacLen) == 0);
 }
 
 // Helper function to extract expiration from JWT payload
-std::optional<std::int64_t> extract_jwt_exp(const std::string& payload_json)
+std::optional<std::int64_t> extractJwtExp(const std::string& payloadJson)
 {
   // Simple extraction of "exp": value from JSON
-  const std::uint64_t exp_pos = payload_json.find("\"exp\"");
-  if (exp_pos == std::string::npos)
+  const std::uint64_t expPos = payloadJson.find("\"exp\"");
+  if (expPos == std::string::npos)
   {
     return std::nullopt;
   }
 
-  const std::uint64_t colon_pos = payload_json.find(":", exp_pos);
-  if (colon_pos == std::string::npos)
+  const std::uint64_t colonPos = payloadJson.find(":", expPos);
+  if (colonPos == std::string::npos)
   {
     return std::nullopt;
   }
 
-  const std::uint64_t num_start = payload_json.find_first_of("0123456789", colon_pos);
-  if (num_start == std::string::npos)
+  const std::uint64_t numStart = payloadJson.find_first_of("0123456789", colonPos);
+  if (numStart == std::string::npos)
   {
     return std::nullopt;
   }
 
-  const std::uint64_t digits_end = payload_json.find_first_not_of("0123456789", num_start);
-  const std::uint64_t num_end    = digits_end == std::string::npos ? payload_json.length() : digits_end;
+  const std::uint64_t digitsEnd = payloadJson.find_first_not_of("0123456789", numStart);
+  const std::uint64_t numEnd    = digitsEnd == std::string::npos ? payloadJson.length() : digitsEnd;
 
   try
   {
-    return static_cast<std::int64_t>(std::stoll(payload_json.substr(num_start, num_end - num_start)));
+    return static_cast<std::int64_t>(std::stoll(payloadJson.substr(numStart, numEnd - numStart)));
   }
   catch (...)
   {
     return std::nullopt;
   }
 }
+
+} // namespace boxpp
