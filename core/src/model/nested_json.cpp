@@ -1,4 +1,4 @@
-#include <boxpp/adapters/adapter_registry.hpp>
+#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
 #include <boxpp/model/nested_json.hpp>
 #include <nlohmann/json.hpp>
 
@@ -7,17 +7,14 @@ namespace boxpp
 
 namespace
 {
-// The model written through the writer registered for application/json (the
-// nlohmann writer), as a JSON value.
+// The model written through the nlohmann writer, as a JSON value. Not the writer
+// registered for application/json: with BOXPP_USE_RAPIDJSON_ADAPTER that one is
+// RapidJSON's, which can't write into an nlohmann::json.
 WriteResult<nlohmann::json> writeJsonValue(const std::function<WriteResult<>(IDataWriter&)>& write)
 {
   nlohmann::json json;
-  const auto writer = AdapterRegistry::instance().createWriter("application/json", json);
-  if (!writer)
-  {
-    return {std::string("No writer registered for MIME type: application/json"), std::nullopt, std::nullopt};
-  }
-  const auto base = write(*writer);
+  NlohmannJsonWriter writer(json);
+  const auto base = write(writer);
   if (base.error)
   {
     return {base.error, std::nullopt, std::nullopt};
