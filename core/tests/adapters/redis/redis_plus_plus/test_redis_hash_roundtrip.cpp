@@ -278,13 +278,13 @@ TEST_F(RedisRoundtrip, MissingKeyReturnsError)
 TEST_F(RedisRoundtrip, MimeType)
 {
   auto w = writer();
-  EXPECT_EQ(w.getMimeType(), "application/x-redis_-hash");
+  EXPECT_EQ(w.getMimeType(), "application/x-redis-hash");
 
   w.setStringField("x", "y");
   w.commit();
 
   const auto r = reader();
-  EXPECT_EQ(r.getMimeType(), "application/x-redis_-hash");
+  EXPECT_EQ(r.getMimeType(), "application/x-redis-hash");
 }
 
 // =============================================================================
