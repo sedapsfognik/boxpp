@@ -31,6 +31,16 @@ TEST_F(IntegerEnumFieldValidatorTest, InvalidEnumValue)
   EXPECT_TRUE(result.has_value()); // Has error means invalid
 }
 
+TEST_F(IntegerEnumFieldValidatorTest, InvalidValueIsNamedAsANumber)
+{
+  // UserStatus is a std::uint8_t enum: its value must not be written as a character.
+  const nlohmann::json jsonData = {{"user_status", 0}};
+  const NlohmannJsonReader reader(jsonData);
+  EXPECT_EQ(validator.validate(reader).value_or(""), "Field 'user_status' has invalid enum value: 0");
+  EXPECT_EQ(validator.validateValue(static_cast<UserStatus>(0)).value_or(""), "Field 'user_status' has invalid enum value: 0");
+  EXPECT_EQ(validator.validateValue(static_cast<UserStatus>(65)).value_or(""), "Field 'user_status' has invalid enum value: 65");
+}
+
 TEST_F(IntegerEnumFieldValidatorTest, NonIntegerField)
 {
   const nlohmann::json jsonData = {{"user_status", "invalid"}};

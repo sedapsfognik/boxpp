@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <sstream>
@@ -110,7 +111,15 @@ public:
       if (!result)
       {
         std::stringstream ss;
-        ss << "Field '" << fieldName << "' has invalid enum value: " << static_cast<UnderlyingType>(value);
+        // As a number: a std::uint8_t underlying type would stream as a character.
+        if constexpr (std::is_signed_v<UnderlyingType>)
+        {
+          ss << "Field '" << fieldName << "' has invalid enum value: " << static_cast<std::int64_t>(value);
+        }
+        else
+        {
+          ss << "Field '" << fieldName << "' has invalid enum value: " << static_cast<std::uint64_t>(value);
+        }
         return ss.str();
       }
 
