@@ -174,15 +174,11 @@ const char* boxpp_http_method_name(Pistache::Http::Method method)
 std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp_read_json_list_body(const Pistache::Rest::Request& req,
                                                                                           Pistache::Http::ResponseWriter& res)
 {
-  nlohmann::json list;
-  try
+  const auto list = nlohmann::json::parse(req.body(), nullptr, /*allow_exceptions=*/false);
+  if (list.is_discarded())
   {
-    list = nlohmann::json::parse(req.body());
-  }
-  catch (const nlohmann::json::exception& e)
-  {
-    spdlog::warn("[http] 400 body is not JSON: {}", e.what());
-    boxpp::sendHttpError(res, Pistache::Http::Code::Bad_Request, std::string("Body validation error: not JSON: ") + e.what());
+    spdlog::warn("[http] 400 body is not JSON");
+    boxpp::sendHttpError(res, Pistache::Http::Code::Bad_Request, "Body validation error: not JSON");
     return std::nullopt;
   }
   if (!list.is_array())

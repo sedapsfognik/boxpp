@@ -129,9 +129,16 @@ bool TgBotClient::start()
     spdlog::error("[tgbot] getMe failed — check network access to api.telegram.org and the bot token");
     return false;
   }
+  const auto j = nlohmann::json::parse(me, nullptr, /*allow_exceptions=*/false);
+  if (!j.is_object())
+  {
+    running_ = false;
+    spdlog::error("[tgbot] getMe answered something that is not a JSON object");
+    return false;
+  }
+  // value() still throws on a field of the wrong type: the answer is Telegram's, caught here.
   try
   {
-    const auto j = nlohmann::json::parse(me);
     if (!j.value("ok", false) || !j.contains("result"))
     {
       running_ = false;
@@ -145,7 +152,7 @@ bool TgBotClient::start()
   catch (const std::exception& e)
   {
     running_ = false;
-    spdlog::error("[tgbot] getMe parse error: {}", e.what());
+    spdlog::error("[tgbot] getMe answer unreadable: {}", e.what());
     return false;
   }
 
@@ -190,9 +197,16 @@ void TgBotClient::pollLoop()
       continue;
     }
 
+    const auto j = nlohmann::json::parse(body, nullptr, /*allow_exceptions=*/false);
+    if (!j.is_object())
+    {
+      spdlog::warn("[tgbot] getUpdates answered something that is not a JSON object");
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+      continue;
+    }
+    // value() still throws on a field of the wrong type: the answer is Telegram's, caught here.
     try
     {
-      const auto j = nlohmann::json::parse(body);
       if (!j.value("ok", false) || !j.contains("result") || !j["result"].is_array())
       {
         spdlog::warn("[tgbot] getUpdates returned a non-ok payload: {}", body);
@@ -233,7 +247,7 @@ void TgBotClient::pollLoop()
     }
     catch (const std::exception& e)
     {
-      spdlog::warn("[tgbot] getUpdates parse error: {}", e.what());
+      spdlog::warn("[tgbot] getUpdates answer unreadable: {}", e.what());
       std::this_thread::sleep_for(std::chrono::seconds(1));
     }
   }
@@ -312,20 +326,18 @@ bool TgBotClient::sendMessage(const std::int64_t chatId, const std::string& text
       continue;
     }
 
-    try
+    const auto j = nlohmann::json::parse(resp, nullptr, /*allow_exceptions=*/false);
+    if (!j.is_object())
     {
-      const auto j = nlohmann::json::parse(resp);
-      if (j.value("ok", false))
-      {
-        return true;
-      }
-
-      spdlog::warn("[tgbot] sendMessage rejected by Telegram, attempt {}/3, chat={}, response={}", attempt, chatId, resp);
+      spdlog::warn("[tgbot] sendMessage answered something that is not a JSON object, attempt {}/3, chat={}, response={}", attempt, chatId, resp);
+      continue;
     }
-    catch (const std::exception& e)
+    const auto ok = j.find("ok");
+    if (ok != j.end() && ok->is_boolean() && ok->get<bool>())
     {
-      spdlog::warn("[tgbot] sendMessage parse error, attempt {}/3, chat={}, error={}, response={}", attempt, chatId, e.what(), resp);
+      return true;
     }
+    spdlog::warn("[tgbot] sendMessage rejected by Telegram, attempt {}/3, chat={}, response={}", attempt, chatId, resp);
   }
 
   return false;

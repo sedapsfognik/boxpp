@@ -621,12 +621,9 @@ inline std::string {service_name}Client::errorOf(const boxpp::HttpClientResponse
     if (std::find(declared.begin(), declared.end(), resp.statusCode) == declared.end()) {{
         return message + ", which the spec doesn't declare";
     }}
-    try {{
-        const auto body = nlohmann::json::parse(resp.body);
-        if (body.is_object() && body.contains("error") && body["error"].is_string()) {{
-            message += ": " + body["error"].get<std::string>();
-        }}
-    }} catch (const nlohmann::json::exception&) {{
+    const auto body = nlohmann::json::parse(resp.body, nullptr, /*allow_exceptions=*/false);
+    if (body.is_object() && body.contains("error") && body["error"].is_string()) {{
+        message += ": " + body["error"].get<std::string>();
     }}
     return message;
 }}
@@ -634,11 +631,9 @@ inline std::string {service_name}Client::errorOf(const boxpp::HttpClientResponse
 template<typename Model, typename Validator>
 inline boxpp::ClientResult<std::vector<Model>> {service_name}Client::parseJsonListResponse(
     const boxpp::HttpClientResponse& resp) {{
-    nlohmann::json list;
-    try {{
-        list = nlohmann::json::parse(resp.body);
-    }} catch (const nlohmann::json::exception& e) {{
-        return {{ nullptr, std::string("response parse error: ") + e.what(), resp.statusCode }};
+    const auto list = nlohmann::json::parse(resp.body, nullptr, /*allow_exceptions=*/false);
+    if (list.is_discarded()) {{
+        return {{ nullptr, "response parse error: not JSON", resp.statusCode }};
     }}
     if (!list.is_array()) {{
         return {{ nullptr, "response parse error: not a JSON list", resp.statusCode }};

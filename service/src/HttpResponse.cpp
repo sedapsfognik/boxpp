@@ -16,7 +16,8 @@ std::string httpErrorJson(const std::string& error, const std::optional<std::str
   {
     json["code"] = *code;
   }
-  return json.dump();
+  // The message may quote a client's value: invalid UTF-8 is replaced, never thrown.
+  return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
 // Sends one of boxpp's own errors as a JSON Error.

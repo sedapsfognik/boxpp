@@ -90,35 +90,22 @@ std::string& boxpp_thread_request_uuid()
 
 std::string boxpp_inject_debug_data(const std::string& jsonStr, double handler_fn_ms)
 {
-  try
+  auto json = nlohmann::json::parse(jsonStr, nullptr, /*allow_exceptions=*/false);
+  if (!json.is_object())
   {
-    auto json = nlohmann::json::parse(jsonStr);
-    if (!json.is_object())
-    {
-      return jsonStr; // a list response carries no debug_data
-    }
-    json["debug_data"] = {{"handler_fn_ms", static_cast<int64_t>(handler_fn_ms)}, {"thread_id", boxpp_thread_id_str()}};
-    const auto& uuid   = boxpp_thread_request_uuid();
-    if (!uuid.empty())
-    {
-      json["debug_data"]["request_uuid"] = uuid;
-    }
-    return json.dump();
+    return jsonStr; // not JSON, or a list response: no debug_data
   }
-  catch (...)
-  {
-    return jsonStr;
-  }
-}
-
-std::string boxpp_make_error_response(const std::string& error, double handler_fn_ms)
-{
-  nlohmann::json json = nlohmann::json::parse(boxpp::httpErrorJson(error));
-  json["debug_data"]  = {{"handler_fn_ms", static_cast<int64_t>(handler_fn_ms)}, {"thread_id", boxpp_thread_id_str()}};
-  const auto& uuid    = boxpp_thread_request_uuid();
+  json["debug_data"] = {{"handler_fn_ms", static_cast<int64_t>(handler_fn_ms)}, {"thread_id", boxpp_thread_id_str()}};
+  const auto& uuid   = boxpp_thread_request_uuid();
   if (!uuid.empty())
   {
     json["debug_data"]["request_uuid"] = uuid;
   }
-  return json.dump();
+  // The request UUID is the client's X-Request-Id: invalid UTF-8 is replaced, never thrown.
+  return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+}
+
+std::string boxpp_make_error_response(const std::string& error, double handler_fn_ms)
+{
+  return boxpp_inject_debug_data(boxpp::httpErrorJson(error), handler_fn_ms);
 }
