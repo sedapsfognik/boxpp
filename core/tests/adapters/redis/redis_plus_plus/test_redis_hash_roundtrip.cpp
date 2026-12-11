@@ -43,31 +43,31 @@ protected:
     shared_.reset();
   }
 
-  sw::redis::Redis& redis = *shared_;
-  std::string key;
+  sw::redis::Redis& redis_ = *shared_;
+  std::string key_;
 
   void SetUp() override
   {
     // Use the test name as a unique key so parallel runs don't collide.
-    key = "boxpp_test:" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name());
-    redis.del(key); // a leftover from a previous run
+    key_ = "boxpp_test:" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name());
+    redis_.del(key_); // a leftover from a previous run
   }
 
   void TearDown() override
   {
-    redis.del(key);
+    redis_.del(key_);
   }
 
   /// Convenience: create a writer pre-aimed at this test's key.
   RedisHashWriter writer()
   {
-    return RedisHashWriter(redis, key);
+    return RedisHashWriter(redis_, key_);
   }
 
   /// Convenience: create a reader that performs HGETALL on this test's key.
   RedisHashReader reader()
   {
-    return RedisHashReader(redis, key);
+    return RedisHashReader(redis_, key_);
   }
 };
 
@@ -151,7 +151,7 @@ TEST_F(RedisRoundtrip, StringEmptyIsStoredAsIs)
   auto w = writer();
   w.setStringField("name", "");
   w.commit();
-  const auto stored = redis.hget(key, "name");
+  const auto stored = redis_.hget(key_, "name");
   ASSERT_TRUE(stored);
   EXPECT_EQ(*stored, "");
 }
@@ -159,7 +159,7 @@ TEST_F(RedisRoundtrip, StringEmptyIsStoredAsIs)
 TEST_F(RedisRoundtrip, LegacyEmptyStringSentinelReadsAsEmpty)
 {
   // what the cpp_redis-based writer stored for ""
-  redis.hset(key, "name", "\x01");
+  redis_.hset(key_, "name", "\x01");
   const auto r = reader();
   std::optional<std::string> val;
   EXPECT_FALSE(r.getStringField("name", val).has_value());
@@ -278,13 +278,13 @@ TEST_F(RedisRoundtrip, MissingKeyReturnsError)
 TEST_F(RedisRoundtrip, MimeType)
 {
   auto w = writer();
-  EXPECT_EQ(w.getMimeType(), "application/x-redis-hash");
+  EXPECT_EQ(w.getMimeType(), "application/x-redis_-hash");
 
   w.setStringField("x", "y");
   w.commit();
 
   const auto r = reader();
-  EXPECT_EQ(r.getMimeType(), "application/x-redis-hash");
+  EXPECT_EQ(r.getMimeType(), "application/x-redis_-hash");
 }
 
 // =============================================================================
@@ -301,9 +301,9 @@ TEST(RedisHashReaderUnreachable, ReportsTheErrorOnEveryRead)
     o.connect_timeout = std::chrono::milliseconds(200);
     return o;
   }();
-  sw::redis::Redis redis(options);
+  sw::redis::Redis unreachable(options);
 
-  const RedisHashReader r(redis, "boxpp_test:unreachable");
+  const RedisHashReader r(unreachable, "boxpp_test:unreachable");
   std::optional<int64_t> val;
   const auto err = r.getInt64Field("v", val);
   ASSERT_TRUE(err.has_value());

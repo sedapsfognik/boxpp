@@ -5,7 +5,7 @@
 #include <boxpp/service/HttpRoutes.hpp>
 #include <nlohmann/json.hpp>
 
-void boxpp_log_http_request(bool enabled, std::string_view method, std::string_view path, const boxpp::HttpRequest& req)
+void boxpp::logHttpRequest(bool enabled, std::string_view method, std::string_view path, const boxpp::HttpRequest& req)
 {
   if (!enabled)
   {
@@ -13,18 +13,18 @@ void boxpp_log_http_request(bool enabled, std::string_view method, std::string_v
   }
   const std::string& body     = req.body();
   const std::string& clientIp = req.clientIp();
-  const auto& uuid            = boxpp_thread_request_uuid();
+  const auto& uuid            = boxpp::threadRequestUuid();
   if (body.empty())
   {
     spdlog::info("[http] request  {} {} ip={} request_uuid={}", method, path, clientIp, uuid);
   }
   else
   {
-    spdlog::info("[http] request  {} {} ip={} request_uuid={} body={}", method, path, clientIp, uuid, boxpp_body_preview(body));
+    spdlog::info("[http] request  {} {} ip={} request_uuid={} body={}", method, path, clientIp, uuid, boxpp::bodyPreview(body));
   }
 }
 
-void boxpp_log_http_response(bool enabled, std::int32_t httpCode, const std::string& body)
+void boxpp::logHttpResponse(bool enabled, std::int32_t httpCode, const std::string& body)
 {
   if (!enabled)
   {
@@ -38,7 +38,7 @@ void boxpp_log_http_response(bool enabled, std::int32_t httpCode, const std::str
     }
     else
     {
-      spdlog::error("[http] response {} body={}", httpCode, boxpp_body_preview(body));
+      spdlog::error("[http] response {} body={}", httpCode, boxpp::bodyPreview(body));
     }
   }
   else if (httpCode >= 400)
@@ -49,7 +49,7 @@ void boxpp_log_http_response(bool enabled, std::int32_t httpCode, const std::str
     }
     else
     {
-      spdlog::warn("[http] response {} body={}", httpCode, boxpp_body_preview(body));
+      spdlog::warn("[http] response {} body={}", httpCode, boxpp::bodyPreview(body));
     }
   }
   else
@@ -60,19 +60,19 @@ void boxpp_log_http_response(bool enabled, std::int32_t httpCode, const std::str
     }
     else
     {
-      spdlog::info("[http] response {} body={}", httpCode, boxpp_body_preview(body));
+      spdlog::info("[http] response {} body={}", httpCode, boxpp::bodyPreview(body));
     }
   }
 }
 
-HttpSettings::CPtr& boxpp_thread_http_settings()
+HttpSettings::CPtr& boxpp::threadHttpSettings()
 {
   thread_local HttpSettings::CPtr settings;
   return settings;
 }
 
 // HTTP method name for handler logging.
-const char* boxpp_http_method_name(Pistache::Http::Method method)
+const char* boxpp::httpMethodName(Pistache::Http::Method method)
 {
   switch (method)
   {
@@ -91,7 +91,7 @@ const char* boxpp_http_method_name(Pistache::Http::Method method)
   }
 }
 
-std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp_read_json_list_body(const boxpp::HttpRequest& req, Pistache::Http::ResponseWriter& res)
+std::optional<std::vector<std::unique_ptr<boxpp::IDataReader>>> boxpp::readJsonListBody(const boxpp::HttpRequest& req, Pistache::Http::ResponseWriter& res)
 {
   const auto list = nlohmann::json::parse(req.body(), nullptr, /*allow_exceptions=*/false);
   if (list.is_discarded())

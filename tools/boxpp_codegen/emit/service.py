@@ -580,14 +580,14 @@ def generate_result_class(operation: Dict) -> str:
             lines += [f"  // {status}: json::array<{m}>",
                       f"  static {cls} {fn}(const std::vector<{m}>& body)",
                       "  {",
-                      f'    return {cls}({status}, boxpp_serialize_model<std::vector<{m}>, {m}Validator>(body, "{r["mime"]}"), "{r["mime"]}");',
+                      f'    return {cls}({status}, boxpp::serializeModel<std::vector<{m}>, {m}Validator>(body, "{r["mime"]}"), "{r["mime"]}");',
                       "  }"]
         else:
             m, enc = r["model"], ("json" if r["mime"] == "application/json" else "protobuf")
             lines += [f"  // {status}: {enc}::{m}",
                       f"  static {cls} {fn}(const {m}& body)",
                       "  {",
-                      f'    return {cls}({status}, boxpp_serialize_model<{m}, {m}Validator>(body, "{r["mime"]}"), "{r["mime"]}");',
+                      f'    return {cls}({status}, boxpp::serializeModel<{m}, {m}Validator>(body, "{r["mime"]}"), "{r["mime"]}");',
                       "  }",
                       f"  static {cls} {fn}(const std::shared_ptr<{m}>& body)",
                       "  {",

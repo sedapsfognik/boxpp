@@ -6,7 +6,7 @@
 // Forward declare spdlog::logger to avoid including spdlog headers
 namespace spdlog
 {
-class logger;
+class logger; // NOLINT(readability-identifier-naming): spdlog's own name
 }
 
 namespace boxpp

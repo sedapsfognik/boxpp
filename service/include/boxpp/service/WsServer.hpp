@@ -16,7 +16,7 @@ namespace boxpp
 {
 
 // Forward-declared opaque session (defined in WsServer.cpp)
-struct WsSession;
+class WsSession;
 
 /**
  * @brief WebSocket server wrapper using Boost.Beast + Boost.Asio
@@ -77,7 +77,7 @@ public:
   static std::string getRemoteIp(const WsConnectionHdl& hdl);
 
 private:
-  friend struct WsSession;
+  friend class WsSession;
 
   // Parses the envelope and runs the path's handler for its type_id, or
   // replies with an error.

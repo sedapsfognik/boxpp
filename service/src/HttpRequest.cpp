@@ -20,7 +20,7 @@ Pistache::Http::Method HttpRequest::method() const
 
 const char* HttpRequest::methodName() const
 {
-  return boxpp_http_method_name(request_.method());
+  return boxpp::httpMethodName(request_.method());
 }
 
 const std::string& HttpRequest::path() const
@@ -76,7 +76,7 @@ const std::string& HttpRequest::requestUuid() const
   if (!requestUuid_)
   {
     const auto given = header("x-request-id");
-    requestUuid_     = given && !given->empty() ? std::string(*given) : boxpp_generate_request_uuid();
+    requestUuid_     = given && !given->empty() ? std::string(*given) : boxpp::generateRequestUuid();
   }
   return *requestUuid_;
 }

@@ -108,7 +108,7 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
 - Validation failures answer 400, auth failures 401, a throw 500 and no route 404:
   boxpp's own statuses, each a JSON `Error` (`boxpp::httpErrorJson`, `{"error", "code"}`).
   Nothing in the runtime answers plain text.
-- Every JSON response gets `debug_data` (`handler_fn_ms`, `thread_id`). Consumers
+- Every JSON response gets `debug_data` (`handlerFnMs`, `thread_id`). Consumers
   may rely on it.
 - A handler returns its endpoint's generated `Result` (a `boxpp::HttpResponse`),
   made only through one static constructor per status the spec declares; its
@@ -148,6 +148,6 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
 - Log through `spdlog::info/warn/error`: `Logger` registers as the default. No
   other logging framework, and no ad-hoc loggers.
 - **Never log secrets or full bodies.** Bodies in log lines go through
-  `boxpp_body_preview` (`LogPreview.hpp`).
+  `boxpp::bodyPreview` (`LogPreview.hpp`).
 - There are no metrics, tracing, retries, DLQ or circuit breakers in the runtime.
   Don't claim them.

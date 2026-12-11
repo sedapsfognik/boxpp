@@ -8,7 +8,7 @@
 
 #include <string_view>
 
-namespace Pistache::Rest
+namespace Pistache::Rest // NOLINT(readability-identifier-naming): Pistache's own names
 {
 class Request;
 } // namespace Pistache::Rest

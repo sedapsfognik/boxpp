@@ -116,12 +116,12 @@ namespace detail
 
 // Helper trait to detect any std::chrono::time_point specialization
 template<typename T>
-struct is_chrono_time_point : std::false_type
+struct IsChronoTimePoint : std::false_type
 {
 };
 
 template<typename Clock, typename Duration>
-struct is_chrono_time_point<std::chrono::time_point<Clock, Duration>> : std::true_type
+struct IsChronoTimePoint<std::chrono::time_point<Clock, Duration>> : std::true_type
 {
 };
 
@@ -273,7 +273,7 @@ void addInsertAssignment(InsertStmt& stmt, const Column& col, const SqlppRowWrit
       },
       val);
   }
-  else if constexpr (is_chrono_time_point<CppType>::value)
+  else if constexpr (IsChronoTimePoint<CppType>::value)
   {
     // Any std::chrono::time_point column (microsecond_point, day_point, …) from
     // the model's `timestamp` value, milliseconds since the Unix epoch.
@@ -461,7 +461,7 @@ void addUpdateAssignment(UpdateStmt& stmt, const Column& col, const SqlppRowWrit
       },
       val);
   }
-  else if constexpr (is_chrono_time_point<CppType>::value)
+  else if constexpr (IsChronoTimePoint<CppType>::value)
   {
     // Any std::chrono::time_point column (microsecond_point, day_point, …) from
     // the model's `timestamp` value, milliseconds since the Unix epoch.
@@ -533,13 +533,13 @@ struct IdColumnOf<std::tuple<Cols...>>
 {
   static constexpr bool exists   = (isIdColumn<Cols>() || ...);
   static constexpr bool integral = (isIntegralIdColumn<Cols>() || ...);
-  using column                   = typename FindIdColumn<Cols...>::type;
+  using Column                   = typename FindIdColumn<Cols...>::type;
 };
 
 // The `id` column of a sqlpp11 table:
 //   exists   — the table has a column named `id`
 //   integral — `id` is an integer column
-//   column   — its sqlpp11 column type (void when there is none)
+//   Column   — its sqlpp11 column type (void when there is none)
 template<typename Table>
 using IdColumn = IdColumnOf<typename Table::_column_tuple_t>;
 

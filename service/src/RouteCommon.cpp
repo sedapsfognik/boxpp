@@ -55,14 +55,14 @@ std::string writeJsonList(std::string_view mimeType, const std::uint64_t count, 
 
 } // namespace boxpp::detail
 
-std::string boxpp_thread_id_str()
+std::string boxpp::threadIdString()
 {
   std::ostringstream oss;
   oss << std::this_thread::get_id();
   return oss.str();
 }
 
-std::string boxpp_generate_request_uuid()
+std::string boxpp::generateRequestUuid()
 {
   static thread_local std::mt19937 rng(
     []
@@ -82,21 +82,21 @@ std::string boxpp_generate_request_uuid()
   return buf;
 }
 
-std::string& boxpp_thread_request_uuid()
+std::string& boxpp::threadRequestUuid()
 {
   thread_local std::string s;
   return s;
 }
 
-std::string boxpp_inject_debug_data(const std::string& jsonStr, double handler_fn_ms)
+std::string boxpp::injectDebugData(const std::string& jsonStr, double handlerFnMs)
 {
   auto json = nlohmann::json::parse(jsonStr, nullptr, /*allow_exceptions=*/false);
   if (!json.is_object())
   {
     return jsonStr; // not JSON, or a list response: no debug_data
   }
-  json["debug_data"] = {{"handler_fn_ms", static_cast<int64_t>(handler_fn_ms)}, {"thread_id", boxpp_thread_id_str()}};
-  const auto& uuid   = boxpp_thread_request_uuid();
+  json["debug_data"] = {{"handlerFnMs", static_cast<int64_t>(handlerFnMs)}, {"thread_id", boxpp::threadIdString()}};
+  const auto& uuid   = boxpp::threadRequestUuid();
   if (!uuid.empty())
   {
     json["debug_data"]["request_uuid"] = uuid;
@@ -105,7 +105,7 @@ std::string boxpp_inject_debug_data(const std::string& jsonStr, double handler_f
   return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
-std::string boxpp_make_error_response(const std::string& error, double handler_fn_ms)
+std::string boxpp::makeErrorResponse(const std::string& error, double handlerFnMs)
 {
-  return boxpp_inject_debug_data(boxpp::httpErrorJson(error), handler_fn_ms);
+  return boxpp::injectDebugData(boxpp::httpErrorJson(error), handlerFnMs);
 }

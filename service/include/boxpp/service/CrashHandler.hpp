@@ -26,7 +26,7 @@ private:
   static bool initialized_;
 
   static void signalHandler(int signum);
-  static void writeCrashReport(std::int32_t signum, void* backtrace_symbols[], std::int32_t trace_size);
+  static void writeCrashReport(std::int32_t signum, void* frames[], std::int32_t traceSize);
   static const char* getSignalName(std::int32_t signum);
 };
 

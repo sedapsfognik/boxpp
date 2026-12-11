@@ -4,12 +4,12 @@
 // declarations. Declaring them is enough there; the endpoint files, which call
 // them, include <boxpp/service/HttpRoutes.hpp> (and so <pistache/router.h>).
 // Pistache declares them the same way (pistache/http.h, pistache/router.h).
-namespace Pistache::Http
+namespace Pistache::Http // NOLINT(readability-identifier-naming): Pistache's own names
 {
 class ResponseWriter;
 } // namespace Pistache::Http
 
-namespace Pistache::Rest
+namespace Pistache::Rest // NOLINT(readability-identifier-naming): Pistache's own names
 {
 class Request;
 } // namespace Pistache::Rest

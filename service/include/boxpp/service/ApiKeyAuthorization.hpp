@@ -22,14 +22,14 @@
     }();                                                                                                                                                       \
     if (!apiKeyHeader)                                                                                                                                         \
     {                                                                                                                                                          \
-      if (boxpp_http_log_401_enabled(self))                                                                                                                    \
+      if (boxpp::httpLog401Enabled(self))                                                                                                                      \
         spdlog::warn("[http] 401 missing auth key: {} {}", req.methodName(), req.path());                                                                      \
       boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "X-API-Key or X-Auth-Token header required");                                              \
       return;                                                                                                                                                  \
     }                                                                                                                                                          \
     if (*apiKeyHeader != authSettings->api_key())                                                                                                              \
     {                                                                                                                                                          \
-      if (boxpp_http_log_401_enabled(self))                                                                                                                    \
+      if (boxpp::httpLog401Enabled(self))                                                                                                                      \
         spdlog::warn("[http] 401 invalid API key: {} {}", req.methodName(), req.path());                                                                       \
       boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid API key");                                                                        \
       return;                                                                                                                                                  \

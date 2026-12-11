@@ -70,40 +70,39 @@ std::string writeJson(std::string_view mimeType, const std::function<WriteResult
 // A JSON list of `count` elements, element i written by write(i, writer).
 std::string writeJsonList(std::string_view mimeType, std::uint64_t count, const std::function<WriteResult<>(std::uint64_t, IDataWriter&)>& write);
 } // namespace detail
-} // namespace boxpp
 
 // Returns the current thread id as a decimal string.
-std::string boxpp_thread_id_str();
+std::string threadIdString();
 
 // Generates a random UUID v4 string (xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx).
-std::string boxpp_generate_request_uuid();
+std::string generateRequestUuid();
 
 // Thread-local storage for the current request UUID.
 // Set at the start of every HTTP / WebSocket request; read by
-// boxpp_inject_debug_data so it appears in every response automatically.
-std::string& boxpp_thread_request_uuid();
+// boxpp::injectDebugData so it appears in every response automatically.
+std::string& threadRequestUuid();
 
 // Inject debug_data into a JSON response string.
-// Automatically includes request_uuid from boxpp_thread_request_uuid() when set.
-std::string boxpp_inject_debug_data(const std::string& jsonStr, double handler_fn_ms);
+// Automatically includes request_uuid from boxpp::threadRequestUuid() when set.
+std::string injectDebugData(const std::string& jsonStr, double handlerFnMs);
 
 // Create a JSON error response with debug_data.
-// Automatically includes request_uuid from boxpp_thread_request_uuid() when set.
-std::string boxpp_make_error_response(const std::string& error, double handler_fn_ms);
+// Automatically includes request_uuid from boxpp::threadRequestUuid() when set.
+std::string makeErrorResponse(const std::string& error, double handlerFnMs);
 
 template<typename T>
-struct boxpp_is_list : std::false_type
+struct IsList : std::false_type
 {
 };
 
 template<typename T>
-struct boxpp_is_list<std::vector<T>> : std::true_type
+struct IsList<std::vector<T>> : std::true_type
 {
 };
 
 // A list response (array<Model> in the spec): each element written by the element's validator.
 template<typename Model, typename Validator>
-inline std::string boxpp_serialize_list(const std::vector<Model>& models, std::string_view mimeType)
+inline std::string serializeList(const std::vector<Model>& models, std::string_view mimeType)
 {
   return boxpp::detail::writeJsonList(mimeType,
                                       models.size(),
@@ -116,11 +115,11 @@ inline std::string boxpp_serialize_list(const std::vector<Model>& models, std::s
 // Serializes a model with the writer its MIME type names; a list response (std::vector<Model>)
 // element by element.
 template<typename Model, typename Validator>
-inline std::string boxpp_serialize_model(const Model& model, std::string_view mimeType)
+inline std::string serializeModel(const Model& model, std::string_view mimeType)
 {
-  if constexpr (boxpp_is_list<Model>::value)
+  if constexpr (boxpp::IsList<Model>::value)
   {
-    return boxpp_serialize_list<typename Model::value_type, Validator>(model, mimeType);
+    return boxpp::serializeList<typename Model::value_type, Validator>(model, mimeType);
   }
   else
   {
@@ -144,7 +143,9 @@ inline std::string boxpp_serialize_model(const Model& model, std::string_view mi
 
 // Overload for compatibility with existing code (validator instance not used)
 template<typename Model, typename Validator>
-inline std::string boxpp_serialize_model(const Model& model, Validator&, std::string_view mimeType)
+inline std::string serializeModel(const Model& model, Validator&, std::string_view mimeType)
 {
-  return boxpp_serialize_model<Model, Validator>(model, mimeType);
+  return boxpp::serializeModel<Model, Validator>(model, mimeType);
 }
+
+} // namespace boxpp

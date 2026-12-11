@@ -112,7 +112,7 @@ std::string whyNot(const std::optional<std::string>& description, const std::opt
 {
   if (error)
   {
-    return "unreadable answer (" + *error + "): " + boxpp_body_preview(answer, 512);
+    return "unreadable answer (" + *error + "): " + boxpp::bodyPreview(answer, 512);
   }
   return description.value_or("no description");
 }
