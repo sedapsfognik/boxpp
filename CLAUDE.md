@@ -50,6 +50,9 @@ Procedures are skills:
   (designated initialisers in C++20); enums only from the spec's YAML, never hand-written or
   synchronised from C++; errors are values everywhere, third-party exceptions caught at the
   boundary that calls the library.
+- **Names:** camelCase functions and variables, PascalCase types, `_` after members,
+  UPPER_CASE macros; never snake_case. `tools/boxpp-tidy` / `docker build --target tidy`
+  checks it as errors (`.claude/rules/cpp-code.md`, "Names").
 - **Formatting:** `.clang-format` is the style; run `tools/boxpp-format` before every commit (the
   pre-push hook checks it). Designated initialisers with several members end with a trailing comma
   (one member per line); every `if`/`for`/`while` body is braced; no `clang-format off/on`.

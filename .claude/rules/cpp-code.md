@@ -24,6 +24,23 @@ code the generators emit. They are decided; don't propose the alternatives again
 - Generators emit fixed-width types too (an enum's underlying type is already the smallest
   fixed-width type that holds its values).
 
+## Names
+
+- camelCase functions, methods, variables and parameters; PascalCase classes, structs,
+  enums, aliases and template parameters; a trailing `_` on data members (static ones too);
+  UPPER_CASE macros; lower_case namespaces. No snake_case. Runtime helpers live in
+  `boxpp::` (`boxpp::injectDebugData`), not as `boxpp_*` globals.
+- `.clang-tidy` (`readability-identifier-naming`) checks it, as errors:
+  `tools/boxpp-tidy <build dir>` (configured with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+  -DBOXPP_PRECOMPILE_HEADERS=OFF`), or `docker build --target tidy` with either Dockerfile.
+  Run it before a commit that adds or renames a name.
+- Allowed by the config, and only these: a library's own names we must mirror or meet
+  (`using json = nlohmann::json`, a trait's `::type`, sqlpp11's `_apply` / `_alias_t` /
+  `_literal` / `is_null`), and the macros that paste a kind (`BOXPP_PASS_body`). A
+  forward declaration of a library's name (`namespace Pistache::Rest`, `class logger`) gets
+  `// NOLINT(readability-identifier-naming): <whose name>`.
+- Generated code is not checked: its names follow the spec's fields (`update_id()`).
+
 ## const, initialised in one statement
 
 - **Every variable that is not changed afterwards is `const`** (or `constexpr`), parameters taken

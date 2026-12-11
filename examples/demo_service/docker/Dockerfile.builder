@@ -117,6 +117,31 @@ RUN --mount=type=cache,id=boxpp-ccache,target=/root/.cache/ccache \
     ccache --show-stats
 
 # -----------------------------------------------------------------------------
+# Tidy (run it explicitly: docker build --target tidy ...): boxpp's naming rules
+# (.clang-tidy) over the hand-written C++, as errors. The code generators run, nothing
+# is compiled; the runtime image doesn't wait for it.
+# -----------------------------------------------------------------------------
+FROM deps AS tidy
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    clang-tidy-18 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY . boxpp/
+
+RUN cmake \
+        -G Ninja \
+        -S /app/boxpp \
+        -B /app/tidy \
+        -DCMAKE_TOOLCHAIN_FILE=/app/build/conan_toolchain.cmake \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        -DBOXPP_PRECOMPILE_HEADERS=OFF \
+        -DBOXPP_BUILD_TESTS=ON \
+        -DBOXPP_BUILD_EXAMPLES=ON && \
+    CLANG_TIDY=clang-tidy-18 python3 /app/boxpp/tools/boxpp-tidy /app/tidy
+
+# -----------------------------------------------------------------------------
 # Stage 1.5: Run all tests (fails the build if any test fails)
 # -----------------------------------------------------------------------------
 FROM test-servers AS tester
