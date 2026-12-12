@@ -264,11 +264,12 @@ CasinoLegs casinoLegs(const std::vector<ledger_api::RefId>& callbackIds) noexcep
     }
     return k.ok() ? k.value : std::nullopt;
   };
-  for (const auto& id : callbackIds)
+  for (const auto& callbackId : callbackIds)
   {
-    const auto entries = engine().entriesByLink(ledger::Link{
-      .type = ledger::LinkType::AggregatorTx,
-      .ref  = id.value(),
+    const std::string& id = callbackId.value();
+    const auto entries    = engine().entriesByLink(ledger::Link{
+         .type = ledger::LinkType::AggregatorTx,
+         .ref  = id,
     });
     if (!entries.ok())
     {
