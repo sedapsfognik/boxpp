@@ -1,99 +1,47 @@
 #pragma once
 
-// Where a row's raw values become a validated model, and back. The storages keep and read raw
-// values (a database row, the in-memory tables) and hand out only models (engine/storage.h); the
-// engine builds the rows it writes here too. A value that breaks its model is an error here, a
-// Corrupt failure at the storage's edge: nothing unvalidated leaves the storage.
+// The storage models (protocol/spec/models/storage), built from the engine's values and read back
+// into them. There is no raw row struct: a storage keeps and hands out the generated models
+// themselves, and this is the one place where an engine value (an Amount, an AccountKey, a
+// JournalEntrySpec) becomes a model field or comes back out of one. A value its model refuses is an
+// error here; at a storage's edge it is a Corrupt failure (stored()), in the engine a refused
+// posting.
 
+#include "EntryLink.hpp"
 #include "ledger/core/errors.h"
 #include "ledger/core/types.h"
 #include "ledger/engine/storage.h"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace ledger
+namespace ledger::rows
 {
 
-// --- A row's raw values, as a storage keeps them (never handed out) -----------------------------
+// --- Engine values → models ---------------------------------------------------------------------
 
-struct AccountRecord
-{
-  AccountId id = 0;
-  AccountKey key;
-  Amount balance = 0;
-  Seq seq        = 0;
-  bool open      = true;
-};
+// An account with every field given (a new one: balance 0, seq 0, Open).
+Result<AccountRow::CPtr> account(AccountId id, const AccountKey& key, Amount balance, Seq seq, ledger_api::AccountStatus status) noexcept;
+// The same account after a posting, or with another status.
+Result<AccountRow::CPtr> withBalance(const AccountRow& a, Amount balance, Seq seq) noexcept;
+Result<AccountRow::CPtr> withStatus(const AccountRow& a, ledger_api::AccountStatus status) noexcept;
 
-struct PostingRecord
-{
-  AccountId accountId    = 0;
-  TransferId transferId  = 0;
-  JournalEntryId entryId = 0;
-  Seq seq                = 0;
-  Amount amount          = 0;
-  Amount balanceAfter    = 0;
-};
+// The entry a spec posts (its links, transfers and postings are written apart).
+Result<NewEntry::CPtr> newEntry(const JournalEntrySpec& spec, const std::string& requestHash, std::optional<JournalEntryId> reverses) noexcept;
+Result<JournalEntryRow::CPtr> journalEntry(JournalEntryId id, const NewEntry& e) noexcept;
+Result<StoredEntry::CPtr> storedEntry(const JournalEntryRow& e,
+                                      const std::vector<EntryLink>& links,
+                                      const std::vector<TransferRow>& transfers,
+                                      const std::vector<PostingRow>& postings) noexcept;
+Result<EntryLink::CPtr> entryLink(const Link& l) noexcept;
 
-struct TransferRecord
-{
-  TransferId id                       = 0;
-  JournalEntryId entryId              = 0;
-  AccountId fromId                    = 0;
-  AccountId toId                      = 0;
-  Amount amount                       = 0;
-  std::optional<std::string> groupRef = std::nullopt;
-};
+Result<NewTransfer::CPtr> newTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) noexcept;
+Result<TransferRow::CPtr> transfer(TransferId id, const NewTransfer& t) noexcept;
+Result<PostingRow::CPtr> posting(JournalEntryId entry, TransferId transfer, AccountId account, Seq seq, Amount amount, Amount balanceAfter) noexcept;
 
-struct NewJournalEntry
-{
-  TemplateRef templ;
-  UpdateBalanceReason reason{};
-  std::string service;
-  std::optional<std::string> idempotencyKey = std::nullopt;
-  std::string requestHash;
-  std::optional<std::string> metadataJson = std::nullopt;
-  std::optional<JournalEntryId> reverses  = std::nullopt;
-  std::optional<std::string> actor        = std::nullopt;
-  std::optional<std::string> comment      = std::nullopt;
-};
-
-struct JournalEntryRecord
-{
-  JournalEntryId id = 0;
-  TemplateRef templ;
-  UpdateBalanceReason reason{};
-  std::string service;
-  std::optional<std::string> idempotencyKey = std::nullopt;
-  std::string requestHash;
-  std::optional<std::string> metadataJson = std::nullopt;
-  std::optional<JournalEntryId> reverses  = std::nullopt;
-  std::optional<std::string> actor        = std::nullopt;
-  std::optional<std::string> comment      = std::nullopt;
-  std::vector<Link> links                 = {};
-  std::vector<TransferRecord> transfers   = {};
-  std::vector<PostingRecord> postings     = {};
-};
-
-namespace rows
-{
-
-// --- Raw values → models (an error names the field and why) -------------------------------------
-
-Result<ledger_api::AccountId> accountId(AccountId id) noexcept;
-Result<ledger_api::EntryId> entryId(JournalEntryId id) noexcept;
-Result<ledger_api::TransferId> transferId(TransferId id) noexcept;
-
-Result<AccountRow::CPtr> account(const AccountRecord& a) noexcept;
-Result<NewEntry::CPtr> newEntry(const NewJournalEntry& e) noexcept;
-Result<JournalEntryRow::CPtr> journalEntry(JournalEntryId id, const NewJournalEntry& e) noexcept;
-Result<StoredEntry::CPtr> storedEntry(const JournalEntryRecord& e) noexcept;
-Result<NewTransfer::CPtr> newTransfer(const TransferRecord& t) noexcept; // t.id is ignored
-Result<TransferRow::CPtr> transfer(const TransferRecord& t) noexcept;
-Result<PostingRow::CPtr> posting(const PostingRecord& p) noexcept;
 Result<UnitSum::CPtr> unitSum(const Unit& unit, Amount sum) noexcept;
 Result<CheckpointRow::CPtr> checkpoint(AccountId account, Seq seq, Amount balance) noexcept;
 
@@ -115,19 +63,49 @@ Result<std::vector<T>> all(const std::vector<R>& raw, Fn&& toModel) noexcept
   return Result<std::vector<T>>::of(std::move(out));
 }
 
-// --- Models → raw values (what a storage writes) -------------------------------------------------
+// A shared model by value (an array field of another model holds its elements by value).
+template<class M>
+Result<M> value(const Result<std::shared_ptr<const M>>& r) noexcept
+{
+  if (!r.value || !*r.value)
+  {
+    return Result<M>::fail(r.error.empty() ? "missing" : r.error);
+  }
+  return Result<M>::of(**r.value);
+}
 
-NewJournalEntry raw(const NewEntry& e) noexcept;
-TransferRecord raw(const NewTransfer& t) noexcept; // id 0: the storage assigns it
-PostingRecord raw(const PostingRow& p) noexcept;
-Unit unitOf(const MoneyConfig& m) noexcept;
-// A stored account's key (what the engine and the templates name it by), or nullopt when the row
-// has no money config.
-std::optional<AccountKey> key(const AccountRow& row) noexcept;
+// --- Models → engine values ---------------------------------------------------------------------
 
-} // namespace rows
+// What a model holding money_type and currency is measured in (Account, AccountRow, UnitSum, …).
+template<class M>
+Unit unitOf(const M& m) noexcept
+{
+  return Unit{
+    .moneyType = m.money_type(),
+    .currency  = m.currency(),
+  };
+}
 
-// A model built from a stored row, at a storage's edge: a row that breaks its model is Corrupt.
+// What the engine and the templates name an account by (Account, AccountBalance, AccountRow).
+template<class M>
+AccountKey key(const M& account) noexcept
+{
+  return AccountKey{
+    .type  = account.account_type(),
+    .owner = account.owner_id().value(),
+    .unit  = unitOf(account),
+    .ref   = account.ref().value(),
+  };
+}
+
+Link link(const EntryLink& l) noexcept;
+
+} // namespace ledger::rows
+
+namespace ledger
+{
+
+// A model built at a storage's edge: a row that breaks its model is Corrupt.
 template<class T>
 StorageResult<T> stored(Result<T> built) noexcept
 {

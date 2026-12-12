@@ -205,7 +205,7 @@ TEST(Engine, ReversalMirrorsOnceAndOnlyOnce)
   EXPECT_EQ(m.available(2), 0);
   const auto e = m.entry(rev.entryId);
   ASSERT_TRUE(e);
-  EXPECT_EQ(test::plain(e->reverses()), out.entryId);
+  EXPECT_EQ(test::plain(e->reverses_entry_id()), out.entryId);
   EXPECT_EQ(e->reason(), UpdateBalanceReason::ManualBalanceEdit);
 
   auto again = m.ledger.reverse(out.entryId, UpdateBalanceReason::ManualBalanceEdit, "test");

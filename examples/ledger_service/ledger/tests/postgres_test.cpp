@@ -97,13 +97,12 @@ std::map<AccountKey, std::pair<Amount, bool>> snapshot(StorageReader& s)
     }
     for (const auto& a : batch.value)
     {
-      const auto key = a ? ledger::rows::key(*a) : std::nullopt;
-      EXPECT_TRUE(key.has_value()) << "an account row without a key";
-      if (!a || !key)
+      EXPECT_TRUE(a) << "a missing account row";
+      if (!a)
       {
         return out;
       }
-      out.insert_or_assign(*key, std::make_pair(a->balance().value(), a->status() == ledger_api::AccountStatus::Open));
+      out.insert_or_assign(ledger::rows::key(*a), std::make_pair(a->balance().value(), a->status() == ledger_api::AccountStatus::Open));
       after = a->id().value();
     }
   }
@@ -223,7 +222,7 @@ TEST_F(PostgresLedgerTest, JournalIsAppendOnly)
   EXPECT_TRUE(pg::execute(*c.conn, "DELETE FROM ledger_posting"));
   EXPECT_TRUE(pg::execute(*c.conn, "UPDATE ledger_transfer SET amount = 1"));
   EXPECT_TRUE(pg::execute(*c.conn, "DELETE FROM ledger_journal_entry"));
-  EXPECT_TRUE(pg::execute(*c.conn, "UPDATE ledger_journal_entry SET reason_id = 0"));
+  EXPECT_TRUE(pg::execute(*c.conn, "UPDATE ledger_journal_entry SET reason = 0"));
 }
 
 TEST_F(PostgresLedgerTest, ReconcileDetectsADirectBalanceUpdate)
@@ -231,7 +230,7 @@ TEST_F(PostgresLedgerTest, ReconcileDetectsADirectBalanceUpdate)
   fund(1, 100);
   const auto c = db_->connect();
   ASSERT_TRUE(c.conn) << c.error;
-  EXPECT_FALSE(pg::execute(*c.conn, "UPDATE ledger_account SET balance = balance + 1000 WHERE type_id = 1"));
+  EXPECT_FALSE(pg::execute(*c.conn, "UPDATE ledger_account SET balance = balance + 1000 WHERE account_type = 1"));
   auto r = reconcile();
   EXPECT_FALSE(r.clean());
   bool i2 = false;

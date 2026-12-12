@@ -2,8 +2,9 @@
 
 // In-memory storage: the fast implementation for unit tests, and the oracle the PostgreSQL storage
 // is compared against in property tests. Transactions are serialized by one mutex (a transaction
-// holds it from begin to commit/rollback), with an undo log for rollback. The tables keep raw rows
-// (storage/rows.h); what goes out is converted to its model at the return, like a database row.
+// holds it from begin to commit/rollback), with an undo log for rollback. The tables keep the
+// generated models themselves (built by storage/rows.h): a read hands out the stored model, a write
+// replaces it with a new one, and the undo log keeps the one it replaced.
 
 #include "ledger/engine/storage.h"
 

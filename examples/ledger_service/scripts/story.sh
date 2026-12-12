@@ -97,7 +97,7 @@ expect 200 "$out" "repeat is already_posted"; echo "${out#* }"
 step "Alice sends Bob ($bob) 30.00"
 out=$(post /p2p/transfer "{\"from_player\":$alice,\"to_player\":$bob,\"funds\":$(funds 3000),\"idempotency_key\":\"story-$run-p2p\"}")
 expect 200 "$out" "transfer posted"
-transfer=$(echo "${out#* }" | field entry)
+transfer=$(echo "${out#* }" | field entry_id)
 
 step "Same key, different amount: a conflict, not a second transfer"
 out=$(post /p2p/transfer "{\"from_player\":$alice,\"to_player\":$bob,\"funds\":$(funds 3100),\"idempotency_key\":\"story-$run-p2p\"}")
@@ -120,7 +120,7 @@ step "The payments service publishes withdrawal_paid on RabbitMQ (1.00 fee kept 
 docker exec "$RABBITMQ" sh -c 'rabbitmqadmin -u "$RABBITMQ_DEFAULT_USER" -p "$RABBITMQ_DEFAULT_PASS" publish exchange=payments.events routing_key=payment.withdrawal.paid payload="$0"' \
   "{\"event\":\"withdrawal_paid\",\"player\":$alice,\"funds\":$(funds 5000),\"provider\":$SKRILL,\"transaction\":\"$withdrawal\",\"fee_to_house\":$(funds 100)}"
 pending() {
-  get "/players/$alice/balances" | python3 -c 'import json,sys; a=[x for x in json.load(sys.stdin)["accounts"] if x["account"]["type"]=='"$PENDING_WITHDRAWAL"']; print(a[0]["balance"] if a else 0)'
+  get "/players/$alice/balances" | python3 -c 'import json,sys; a=[x for x in json.load(sys.stdin)["accounts"] if x["account_type"]=='"$PENDING_WITHDRAWAL"']; print(a[0]["balance"] if a else 0)'
 }
 for _ in 1 2 3 4 5 6 7 8 9 10; do [[ $(pending) == 0 ]] && break; sleep 0.5; done
 if [[ $(pending) == 0 ]]; then printf '\033[32mok\033[0m the event was posted: nothing left pending\n'
@@ -150,7 +150,7 @@ expect 200 "$(adjust 500 adjust-credit)" "+5.00 posted"
 expect 200 "$(adjust -200 adjust-debit)" "-2.00 posted"
 expect 400 "$(adjust 0 adjust-zero)" "a zero adjustment never reaches the ledger"
 expect 422 "$(adjust -100000 adjust-overdraft)" "taking more than Bob has is refused"
-available=$(get "/players/$bob/balances" | python3 -c 'import json,sys; print(sum(a["balance"] for a in json.load(sys.stdin)["accounts"] if a["account"]["type"] == 1))')
+available=$(get "/players/$bob/balances" | python3 -c 'import json,sys; print(sum(a["balance"] for a in json.load(sys.stdin)["accounts"] if a["account_type"] == 1))')
 [[ $available == 300 ]] && printf '\033[32mok\033[0m Bob has 3.00 available\n' || { printf '\033[31mFAILED\033[0m Bob has %s available, expected 300\n' "$available"; exit 1; }
 
 step "Carol ($carol) and Dave ($dave) deposit 100.00 each, in one batch with a bad third item"

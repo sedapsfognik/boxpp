@@ -163,22 +163,16 @@ std::optional<AccountState> stateOf(const AccountRow::CPtr& row) noexcept
   };
 }
 
-// A stored account as the ledger's reads answer it, or nullopt for a missing row or one without
-// a money config.
+// A stored account as the ledger's reads answer it, or nullopt for a missing row.
 std::optional<AccountBalance> balanceOfRow(const AccountRow::CPtr& row) noexcept
 {
   if (!row)
   {
     return std::nullopt;
   }
-  const auto key = rows::key(*row);
-  if (!key)
-  {
-    return std::nullopt;
-  }
   return AccountBalance{
     .id      = row->id().value(),
-    .key     = *key,
+    .key     = rows::key(*row),
     .balance = row->balance().value(),
     .open    = isOpenRow(*row),
   };
@@ -190,8 +184,8 @@ std::optional<typename T::value_type> plainOf(const std::optional<T>& v) noexcep
   return v ? std::optional<typename T::value_type>(v->value()) : std::nullopt;
 }
 
-// A row the storage handed out that the engine can't read (a null model, an account without a
-// money config): the storage broke its contract.
+// A row the storage handed out that the engine can't read (a null model): the storage broke its
+// contract.
 template<class T>
 ReadResult<T> unreadable(const std::string& what) noexcept
 {
@@ -234,7 +228,7 @@ PostOutcome Ledger::withRetries(Fn&& fn) noexcept
   {
     return outcome(PostingResult::Invalid, notReady(catalog_));
   }
-  const auto exhausted = [&](const std::string& why)
+  const auto exhausted = [&](const std::string& why) noexcept
   {
     return outcome(PostingResult::Unavailable, "the database stayed busy through " + std::to_string(options_.maxRetries) + " attempts: " + why);
   };
@@ -289,7 +283,7 @@ PostOutcome Ledger::withRetries(Fn&& fn) noexcept
 PostOutcome Ledger::post(const JournalEntrySpec& spec) noexcept
 {
   return withRetries(
-    [&](StorageTx& tx)
+    [&](StorageTx& tx) noexcept
     {
       return postCore(tx, spec, false, std::nullopt);
     });
@@ -309,7 +303,7 @@ PostOutcome Ledger::reverse(
   JournalEntryId id, UpdateBalanceReason reason, const std::string& service, std::optional<std::string> actor, std::optional<std::string> comment) noexcept
 {
   return withRetries(
-    [&](StorageTx& tx)
+    [&](StorageTx& tx) noexcept
     {
       return buildAndPostReversal(tx, id, reason, service, actor, comment);
     });
@@ -342,7 +336,7 @@ PostOutcome Ledger::buildAndPostReversal(StorageTx& tx,
     return outcome(PostingResult::Invalid, "no journal entry " + std::to_string(id));
   }
   const StoredEntry& original = *loaded.value;
-  if (original.reverses())
+  if (original.reverses_entry_id())
   {
     return outcome(PostingResult::Invalid, "a reversal can't be reversed");
   }
@@ -368,12 +362,7 @@ PostOutcome Ledger::buildAndPostReversal(StorageTx& tx,
       {
         return outcome(PostingResult::Unavailable, "journal entry " + std::to_string(id) + " references a missing account " + std::to_string(aid));
       }
-      const auto key = rows::key(*acc.value);
-      if (!key)
-      {
-        return outcome(PostingResult::Unavailable, "ledger account " + std::to_string(aid) + " has no money config");
-      }
-      keys.emplace(aid, *key);
+      keys.emplace(aid, rows::key(*acc.value));
     }
     const auto* const from = lookup(keys, toId);
     const auto* const to   = lookup(keys, fromId);
@@ -388,16 +377,13 @@ PostOutcome Ledger::buildAndPostReversal(StorageTx& tx,
       .groupRef = plainOf(t.group_ref()),
     });
   }
-  const auto links = [&]
+  const auto links = [&]() noexcept
   {
     std::vector<Link> all;
     all.reserve(original.links().size());
     for (const auto& l : original.links())
     {
-      all.push_back(Link{
-        .type = l.type(),
-        .ref  = l.ref().value(),
-      });
+      all.push_back(rows::link(l));
     }
     return all;
   }();
@@ -670,8 +656,17 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     }
   }
 
-  std::vector<PostingRecord> postings;
-  postings.reserve(transfers.size() * 2);
+  // What each transfer does to its two accounts, before the entry and the transfer have ids.
+  struct Leg
+  {
+    AccountId account;
+    Seq seq;
+    Amount amount;
+    Amount balanceAfter;
+  };
+
+  std::vector<Leg> legs;
+  legs.reserve(transfers.size() * 2);
   for (const auto& t : transfers)
   {
     const auto fromIt = work.find(t.from);
@@ -697,14 +692,14 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     {
       return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + fromType->code + " (" + t.from.toString() + ")");
     }
-    postings.push_back(PostingRecord{
-      .accountId    = from.id,
+    legs.push_back(Leg{
+      .account      = from.id,
       .seq          = ++from.seq,
       .amount       = -t.amount,
       .balanceAfter = from.balance,
     });
-    postings.push_back(PostingRecord{
-      .accountId    = to.id,
+    legs.push_back(Leg{
+      .account      = to.id,
       .seq          = ++to.seq,
       .amount       = t.amount,
       .balanceAfter = to.balance,
@@ -740,17 +735,7 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
 
   // 5. Write: entry, links, transfers, postings, account balances.
   // A value its row's model refuses (rows.h) is a refused posting (Invalid), not a storage call.
-  const auto entryRow = rows::newEntry(NewJournalEntry{
-    .templ          = spec.templ,
-    .reason         = spec.reason,
-    .service        = spec.service,
-    .idempotencyKey = spec.idempotencyKey,
-    .requestHash    = hash,
-    .metadataJson   = spec.metadataJson,
-    .reverses       = reverses,
-    .actor          = spec.actor,
-    .comment        = spec.comment,
-  });
+  const auto entryRow = rows::newEntry(spec, hash, reverses);
   if (!entryRow.value || !*entryRow.value)
   {
     return outcome(PostingResult::Invalid, entryRow.error.empty() ? "journal entry: no row" : entryRow.error);
@@ -774,7 +759,7 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     return storageOutcome(*inserted.failure);
   }
   const JournalEntryId entryId = inserted.value;
-  const auto links             = [&]
+  const auto links             = [&]() noexcept
   {
     std::vector<Link> all = spec.links;
     for (const auto id : spec.actsOn)
@@ -792,7 +777,9 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
   }
 
   PostOutcome out = outcome(PostingResult::Posted, {}, entryId);
-  std::uint64_t i = 0; // transfer i made postings 2i (from) and 2i + 1 (to)
+  std::vector<PostingRow::CPtr> postings;
+  postings.reserve(legs.size());
+  std::uint64_t i = 0; // transfer i made legs 2i (from) and 2i + 1 (to)
   for (const auto& t : transfers)
   {
     const auto* const fromId = lookup(ids, t.from);
@@ -801,14 +788,7 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     {
       return outcome(PostingResult::Invalid, "a transfer on an undeclared account");
     }
-    const auto transferRow = rows::newTransfer(TransferRecord{
-      .id       = 0,
-      .entryId  = entryId,
-      .fromId   = *fromId,
-      .toId     = *toId,
-      .amount   = t.amount,
-      .groupRef = t.groupRef,
-    });
+    const auto transferRow = rows::newTransfer(entryId, *fromId, *toId, t.amount, t.groupRef);
     if (!transferRow.value || !*transferRow.value)
     {
       return outcome(PostingResult::Invalid, transferRow.error.empty() ? "transfer: no row" : transferRow.error);
@@ -818,14 +798,21 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     {
       return storageOutcome(*tid.failure);
     }
-    auto* const debit  = boxpp::elementAt(postings, 2 * i);
-    auto* const credit = boxpp::elementAt(postings, 2 * i + 1);
+    const auto* const debit  = boxpp::elementAt(legs, 2 * i);
+    const auto* const credit = boxpp::elementAt(legs, 2 * i + 1);
     if (!debit || !credit)
     {
       return outcome(PostingResult::Invalid, "the postings are out of step with the transfers");
     }
-    debit->transferId = credit->transferId = tid.value;
-    debit->entryId = credit->entryId = entryId;
+    for (const Leg* const leg : {debit, credit})
+    {
+      const auto row = rows::posting(entryId, tid.value, leg->account, leg->seq, leg->amount, leg->balanceAfter);
+      if (!row.value || !*row.value)
+      {
+        return outcome(PostingResult::Invalid, row.error.empty() ? "posting: no row" : row.error);
+      }
+      postings.push_back(*row.value);
+    }
     out.transfers.push_back(PostedTransfer{
       .id       = tid.value,
       .from     = t.from,
@@ -837,16 +824,7 @@ PostOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, bool r
     });
     ++i;
   }
-  const auto postingRows = rows::all<PostingRow::CPtr>(postings,
-                                                       [](const PostingRecord& p) noexcept
-                                                       {
-                                                         return rows::posting(p);
-                                                       });
-  if (!postingRows.value)
-  {
-    return outcome(PostingResult::Invalid, postingRows.error);
-  }
-  if (const auto f = tx.insertPostings(*postingRows.value))
+  if (const auto f = tx.insertPostings(postings))
   {
     return storageOutcome(*f);
   }
@@ -903,7 +881,7 @@ PostingResult Ledger::closeAccount(const AccountKey& key) noexcept
   }
   const AccountId id = found.value->id().value();
   return withRetries(
-           [&](StorageTx& tx)
+           [&](StorageTx& tx) noexcept
            {
              const auto states = tx.lockAccounts({id});
              if (!states.ok())
@@ -966,7 +944,7 @@ ReadResult<std::optional<AccountBalance>> Ledger::account(const AccountKey& key)
   const auto balance = balanceOfRow(acc.value);
   if (!balance)
   {
-    return unreadable<std::optional<AccountBalance>>("account " + key.toString() + " has no money config");
+    return unreadable<std::optional<AccountBalance>>("account " + key.toString() + " is missing");
   }
   return R::of(balance);
 }
@@ -1001,7 +979,7 @@ ReadResult<std::vector<AccountBalance>> Ledger::balancesOf(OwnerType ownerType, 
     const auto balance = balanceOfRow(acc);
     if (!balance)
     {
-      return unreadable<std::vector<AccountBalance>>("an account of owner " + std::to_string(owner) + " is missing or has no money config");
+      return unreadable<std::vector<AccountBalance>>("an account of owner " + std::to_string(owner) + " is missing");
     }
     if (!unit || balance->key.unit == *unit)
     {

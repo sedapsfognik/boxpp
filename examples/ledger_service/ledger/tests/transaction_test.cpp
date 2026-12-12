@@ -249,11 +249,10 @@ Snapshot snapshot(StorageReader& s)
   EXPECT_TRUE(all.ok());
   for (const auto& a : all.value)
   {
-    const auto key = a ? ledger::rows::key(*a) : std::nullopt;
-    EXPECT_TRUE(key.has_value()) << "an account row without a key";
-    if (a && key)
+    EXPECT_TRUE(a) << "a missing account row";
+    if (a)
     {
-      accounts.insert_or_assign(*key, std::make_tuple(a->balance().value(), a->seq().value(), a->status() == ledger_api::AccountStatus::Open));
+      accounts.insert_or_assign(ledger::rows::key(*a), std::make_tuple(a->balance().value(), a->seq().value(), a->status() == ledger_api::AccountStatus::Open));
     }
   }
   const auto entries = s.entriesAfter(0, 100000);

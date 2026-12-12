@@ -4,7 +4,6 @@
 #include "CheckpointRowValidator.hpp"
 #include "EntryLinkValidator.hpp"
 #include "JournalEntryRowValidator.hpp"
-#include "MoneyConfigValidator.hpp"
 #include "NewEntryValidator.hpp"
 #include "NewTransferValidator.hpp"
 #include "PostingRowValidator.hpp"
@@ -20,7 +19,7 @@ namespace ledger::rows
 namespace
 {
 
-// A strong value from a raw one; the error names the field.
+// A strong value from an engine value; the error names the field.
 template<class T, class V>
 Result<T> typed(const char* field, const V& v) noexcept
 {
@@ -59,17 +58,6 @@ Result<std::shared_ptr<const M>> built(boxpp::CreateResult<M> r) noexcept
   return Result<std::shared_ptr<const M>>::of(std::shared_ptr<const M>(std::move(r.model)));
 }
 
-// A model by value (an array field of another model holds its elements by value).
-template<class M>
-Result<M> valueOf(const Result<std::shared_ptr<const M>>& r) noexcept
-{
-  if (!r.value || !*r.value)
-  {
-    return Result<M>::fail(r.error.empty() ? "missing" : r.error);
-  }
-  return Result<M>::of(**r.value);
-}
-
 // The first error of several results, or "" when every one is ok.
 template<class... R>
 std::string firstError(const R&... results) noexcept
@@ -79,233 +67,147 @@ std::string firstError(const R&... results) noexcept
   return error;
 }
 
-template<class T>
-std::optional<typename T::value_type> plain(const std::optional<T>& v) noexcept
-{
-  return v ? std::optional<typename T::value_type>(v->value()) : std::nullopt;
-}
-
-// The fields every entry model shares (EntryHeader, then NewEntry's).
-struct EntryFields
-{
-  Result<ledger_api::TemplateVersion> version;
-  Result<ledger_api::ServiceName> service;
-  Result<std::optional<ledger_api::IdempotencyKey>> idempotencyKey;
-  Result<std::optional<ledger_api::EntryId>> reverses;
-  Result<std::optional<ledger_api::Actor>> actor;
-  Result<std::optional<ledger_api::Comment>> comment;
-  Result<ledger_api::RequestHash> requestHash;
-
-  std::string error() const noexcept
-  {
-    return firstError(version, service, idempotencyKey, reverses, actor, comment, requestHash);
-  }
-};
-
-template<class E>
-EntryFields entryFields(const E& e) noexcept
-{
-  return EntryFields{
-    .version        = typed<ledger_api::TemplateVersion>("template_version", e.templ.version),
-    .service        = typed<ledger_api::ServiceName>("service", e.service),
-    .idempotencyKey = typedIfAny<ledger_api::IdempotencyKey>("idempotency_key", e.idempotencyKey),
-    .reverses       = typedIfAny<ledger_api::EntryId>("reverses", e.reverses),
-    .actor          = typedIfAny<ledger_api::Actor>("actor", e.actor),
-    .comment        = typedIfAny<ledger_api::Comment>("comment", e.comment),
-    .requestHash    = typed<ledger_api::RequestHash>("request_hash", e.requestHash),
-  };
-}
-
 } // namespace
 
-Result<ledger_api::AccountId> accountId(AccountId id) noexcept
-{
-  return typed<ledger_api::AccountId>("account id", id);
-}
-
-Result<ledger_api::EntryId> entryId(JournalEntryId id) noexcept
-{
-  return typed<ledger_api::EntryId>("journal entry id", id);
-}
-
-Result<ledger_api::TransferId> transferId(TransferId id) noexcept
-{
-  return typed<ledger_api::TransferId>("transfer id", id);
-}
-
-Result<AccountRow::CPtr> account(const AccountRecord& a) noexcept
+Result<AccountRow::CPtr> account(AccountId id, const AccountKey& key, Amount balance, Seq seq, ledger_api::AccountStatus status) noexcept
 {
   using R            = Result<AccountRow::CPtr>;
-  const auto id      = accountId(a.id);
-  const auto balance = typed<ledger_api::Cents>("balance", a.balance);
-  const auto seq     = typed<ledger_api::Seq>("seq", a.seq);
-  const auto owner   = typed<ledger_api::OwnerId>("owner", a.key.owner);
-  const auto ref     = typed<ledger_api::AccountRef>("ref", a.key.ref);
-  const auto money   = MoneyConfigValidator::create(a.key.unit.moneyType, a.key.unit.currency);
-  if (!id.value || !balance.value || !seq.value || !owner.value || !ref.value || !money.model)
+  const auto i       = typed<ledger_api::AccountId>("id", id);
+  const auto owner   = typed<ledger_api::OwnerId>("owner_id", key.owner);
+  const auto ref     = typed<ledger_api::AccountRef>("ref", key.ref);
+  const auto held    = typed<ledger_api::Cents>("balance", balance);
+  const auto version = typed<ledger_api::Seq>("seq", seq);
+  if (!i.value || !owner.value || !ref.value || !held.value || !version.value)
   {
-    return R::fail("account " + std::to_string(a.id) + ": " + firstError(id, balance, seq, owner, ref) + money.error.value_or(""));
+    return R::fail("account " + std::to_string(id) + ": " + firstError(i, owner, ref, held, version));
   }
-  return built(AccountRowValidator::create(a.key.type,
-                                           *owner.value,
-                                           *ref.value,
-                                           *id.value,
-                                           *balance.value,
-                                           *seq.value,
-                                           a.open ? ledger_api::AccountStatus::Open : ledger_api::AccountStatus::Closed,
-                                           money.model));
+  return built(
+    AccountRowValidator::create(key.unit.moneyType, key.unit.currency, key.type, *owner.value, *ref.value, *held.value, status, *i.value, *version.value));
 }
 
-Result<NewEntry::CPtr> newEntry(const NewJournalEntry& e) noexcept
+Result<AccountRow::CPtr> withBalance(const AccountRow& a, Amount balance, Seq seq) noexcept
 {
-  using R      = Result<NewEntry::CPtr>;
-  const auto f = entryFields(e);
-  if (const auto error = f.error(); !error.empty())
+  const auto held    = typed<ledger_api::Cents>("balance", balance);
+  const auto version = typed<ledger_api::Seq>("seq", seq);
+  if (!held.value || !version.value)
   {
-    return R::fail("journal entry: " + error);
+    return Result<AccountRow::CPtr>::fail("account " + std::to_string(a.id().value()) + ": " + firstError(held, version));
   }
-  if (!f.version.value || !f.service.value || !f.idempotencyKey.value || !f.reverses.value || !f.actor.value || !f.comment.value || !f.requestHash.value)
-  {
-    return R::fail("journal entry: a field is missing");
-  }
-  return built(NewEntryValidator::create(e.templ.id,
-                                         *f.version.value,
-                                         e.reason,
-                                         *f.service.value,
-                                         *f.idempotencyKey.value,
-                                         *f.reverses.value,
-                                         *f.actor.value,
-                                         *f.comment.value,
-                                         *f.requestHash.value,
-                                         e.metadataJson));
+  return built(
+    AccountRowValidator::create(a.money_type(), a.currency(), a.account_type(), a.owner_id(), a.ref(), *held.value, a.status(), a.id(), *version.value));
 }
 
-Result<JournalEntryRow::CPtr> journalEntry(JournalEntryId id, const NewJournalEntry& e) noexcept
+Result<AccountRow::CPtr> withStatus(const AccountRow& a, ledger_api::AccountStatus status) noexcept
 {
-  using R      = Result<JournalEntryRow::CPtr>;
-  const auto f = entryFields(e);
-  const auto i = entryId(id);
-  if (const auto error = f.error() + firstError(i); !error.empty())
+  return built(AccountRowValidator::create(a.money_type(), a.currency(), a.account_type(), a.owner_id(), a.ref(), a.balance(), status, a.id(), a.seq()));
+}
+
+Result<NewEntry::CPtr> newEntry(const JournalEntrySpec& spec, const std::string& requestHash, std::optional<JournalEntryId> reverses) noexcept
+{
+  using R             = Result<NewEntry::CPtr>;
+  const auto version  = typed<ledger_api::TemplateVersion>("template_version", spec.templ.version);
+  const auto service  = typed<ledger_api::ServiceName>("service", spec.service);
+  const auto key      = typedIfAny<ledger_api::IdempotencyKey>("idempotency_key", spec.idempotencyKey);
+  const auto reversed = typedIfAny<ledger_api::EntryId>("reverses_entry_id", reverses);
+  const auto actor    = typedIfAny<ledger_api::Actor>("actor", spec.actor);
+  const auto comment  = typedIfAny<ledger_api::Comment>("comment", spec.comment);
+  const auto hash     = typed<ledger_api::RequestHash>("request_hash", requestHash);
+  if (!version.value || !service.value || !key.value || !reversed.value || !actor.value || !comment.value || !hash.value)
   {
-    return R::fail("journal entry " + std::to_string(id) + ": " + error);
+    return R::fail("journal entry: " + firstError(version, service, key, reversed, actor, comment, hash));
   }
-  if (!f.version.value || !f.service.value || !f.idempotencyKey.value || !f.reverses.value || !f.actor.value || !f.comment.value || !f.requestHash.value ||
-      !i.value)
+  return built(NewEntryValidator::create(
+    spec.templ.id, *version.value, spec.reason, *service.value, *key.value, *reversed.value, *actor.value, *comment.value, *hash.value, spec.metadataJson));
+}
+
+Result<JournalEntryRow::CPtr> journalEntry(JournalEntryId id, const NewEntry& e) noexcept
+{
+  const auto i = typed<ledger_api::EntryId>("id", id);
+  if (!i.value)
   {
-    return R::fail("journal entry " + std::to_string(id) + ": a field is missing");
+    return Result<JournalEntryRow::CPtr>::fail("journal entry: " + i.error);
   }
-  return built(JournalEntryRowValidator::create(e.templ.id,
-                                                *f.version.value,
-                                                e.reason,
-                                                *f.service.value,
-                                                *f.idempotencyKey.value,
-                                                *f.reverses.value,
-                                                *f.actor.value,
-                                                *f.comment.value,
-                                                *f.requestHash.value,
-                                                e.metadataJson,
+  return built(JournalEntryRowValidator::create(e.journal_template(),
+                                                e.template_version(),
+                                                e.reason(),
+                                                e.service(),
+                                                e.idempotency_key(),
+                                                e.reverses_entry_id(),
+                                                e.actor(),
+                                                e.comment(),
+                                                e.request_hash(),
+                                                e.metadata(),
                                                 *i.value));
 }
 
-Result<StoredEntry::CPtr> storedEntry(const JournalEntryRecord& e) noexcept
+Result<StoredEntry::CPtr> storedEntry(const JournalEntryRow& e,
+                                      const std::vector<EntryLink>& links,
+                                      const std::vector<TransferRow>& transfers,
+                                      const std::vector<PostingRow>& postings) noexcept
 {
-  using R      = Result<StoredEntry::CPtr>;
-  const auto f = entryFields(e);
-  const auto i = entryId(e.id);
-  if (const auto error = f.error() + firstError(i); !error.empty())
-  {
-    return R::fail("journal entry " + std::to_string(e.id) + ": " + error);
-  }
-  if (!f.version.value || !f.service.value || !f.idempotencyKey.value || !f.reverses.value || !f.actor.value || !f.comment.value || !f.requestHash.value ||
-      !i.value)
-  {
-    return R::fail("journal entry " + std::to_string(e.id) + ": a field is missing");
-  }
-  const auto links     = all<EntryLink>(e.links,
-                                    [](const Link& l) noexcept
-                                    {
-                                      const auto ref = typed<ledger_api::LinkRef>("link ref", l.ref);
-                                      if (!ref.value)
-                                      {
-                                        return Result<EntryLink>::fail(ref.error);
-                                      }
-                                      return valueOf(built(EntryLinkValidator::create(l.type, *ref.value)));
-                                    });
-  const auto transfers = all<TransferRow>(e.transfers,
-                                          [](const TransferRecord& t) noexcept
-                                          {
-                                            return valueOf(transfer(t));
-                                          });
-  const auto postings  = all<PostingRow>(e.postings,
-                                        [](const PostingRecord& p) noexcept
-                                        {
-                                          return valueOf(posting(p));
-                                        });
-  if (!links.value || !transfers.value || !postings.value)
-  {
-    return R::fail("journal entry " + std::to_string(e.id) + ": " + firstError(links, transfers, postings));
-  }
-  return built(StoredEntryValidator::create(e.templ.id,
-                                            *f.version.value,
-                                            e.reason,
-                                            *f.service.value,
-                                            *f.idempotencyKey.value,
-                                            *f.reverses.value,
-                                            *f.actor.value,
-                                            *f.comment.value,
-                                            *f.requestHash.value,
-                                            e.metadataJson,
-                                            *i.value,
-                                            *links.value,
-                                            *transfers.value,
-                                            *postings.value));
+  return built(StoredEntryValidator::create(e.journal_template(),
+                                            e.template_version(),
+                                            e.reason(),
+                                            e.service(),
+                                            e.idempotency_key(),
+                                            e.reverses_entry_id(),
+                                            e.actor(),
+                                            e.comment(),
+                                            e.request_hash(),
+                                            e.metadata(),
+                                            e.id(),
+                                            links,
+                                            transfers,
+                                            postings));
 }
 
-Result<NewTransfer::CPtr> newTransfer(const TransferRecord& t) noexcept
+Result<EntryLink::CPtr> entryLink(const Link& l) noexcept
 {
-  using R           = Result<NewTransfer::CPtr>;
-  const auto entry  = entryId(t.entryId);
-  const auto from   = accountId(t.fromId);
-  const auto to     = accountId(t.toId);
-  const auto amount = typed<ledger_api::PositiveCents>("amount", t.amount);
-  const auto group  = typedIfAny<ledger_api::GroupRef>("group_ref", t.groupRef);
-  if (!entry.value || !from.value || !to.value || !amount.value || !group.value)
+  const auto ref = typed<ledger_api::LinkRef>("ref", l.ref);
+  if (!ref.value)
   {
-    return R::fail("transfer: " + firstError(entry, from, to, amount, group));
+    return Result<EntryLink::CPtr>::fail("link: " + ref.error);
   }
-  return built(NewTransferValidator::create(*entry.value, *from.value, *to.value, *amount.value, *group.value));
+  return built(EntryLinkValidator::create(l.type, *ref.value));
 }
 
-Result<TransferRow::CPtr> transfer(const TransferRecord& t) noexcept
+Result<NewTransfer::CPtr> newTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) noexcept
 {
-  using R           = Result<TransferRow::CPtr>;
-  const auto id     = transferId(t.id);
-  const auto entry  = entryId(t.entryId);
-  const auto from   = accountId(t.fromId);
-  const auto to     = accountId(t.toId);
-  const auto amount = typed<ledger_api::PositiveCents>("amount", t.amount);
-  const auto group  = typedIfAny<ledger_api::GroupRef>("group_ref", t.groupRef);
-  if (!id.value || !entry.value || !from.value || !to.value || !amount.value || !group.value)
+  const auto e = typed<ledger_api::EntryId>("entry_id", entry);
+  const auto f = typed<ledger_api::AccountId>("from_account_id", from);
+  const auto t = typed<ledger_api::AccountId>("to_account_id", to);
+  const auto a = typed<ledger_api::PositiveCents>("amount", amount);
+  const auto g = typedIfAny<ledger_api::GroupRef>("group_ref", groupRef);
+  if (!e.value || !f.value || !t.value || !a.value || !g.value)
   {
-    return R::fail("transfer " + std::to_string(t.id) + ": " + firstError(id, entry, from, to, amount, group));
+    return Result<NewTransfer::CPtr>::fail("transfer: " + firstError(e, f, t, a, g));
   }
-  return built(TransferRowValidator::create(*entry.value, *from.value, *to.value, *amount.value, *group.value, *id.value));
+  return built(NewTransferValidator::create(*e.value, *f.value, *t.value, *a.value, *g.value));
 }
 
-Result<PostingRow::CPtr> posting(const PostingRecord& p) noexcept
+Result<TransferRow::CPtr> transfer(TransferId id, const NewTransfer& t) noexcept
 {
-  using R             = Result<PostingRow::CPtr>;
-  const auto entry    = entryId(p.entryId);
-  const auto transfer = transferId(p.transferId);
-  const auto account  = accountId(p.accountId);
-  const auto seq      = typed<ledger_api::Seq>("seq", p.seq);
-  const auto amount   = typed<ledger_api::NonZeroCents>("amount", p.amount);
-  const auto after    = typed<ledger_api::Cents>("balance_after", p.balanceAfter);
-  if (!entry.value || !transfer.value || !account.value || !seq.value || !amount.value || !after.value)
+  const auto i = typed<ledger_api::TransferId>("id", id);
+  if (!i.value)
   {
-    return R::fail("posting " + std::to_string(p.accountId) + "/" + std::to_string(p.seq) + ": " + firstError(entry, transfer, account, seq, amount, after));
+    return Result<TransferRow::CPtr>::fail("transfer: " + i.error);
   }
-  return built(PostingRowValidator::create(*entry.value, *transfer.value, *account.value, *seq.value, *amount.value, *after.value));
+  return built(TransferRowValidator::create(t.entry_id(), t.from_account_id(), t.to_account_id(), t.amount(), t.group_ref(), *i.value));
+}
+
+Result<PostingRow::CPtr> posting(JournalEntryId entry, TransferId transfer, AccountId account, Seq seq, Amount amount, Amount balanceAfter) noexcept
+{
+  const auto e     = typed<ledger_api::EntryId>("entry_id", entry);
+  const auto t     = typed<ledger_api::TransferId>("transfer_id", transfer);
+  const auto a     = typed<ledger_api::AccountId>("account_id", account);
+  const auto s     = typed<ledger_api::Seq>("seq", seq);
+  const auto moved = typed<ledger_api::NonZeroCents>("amount", amount);
+  const auto after = typed<ledger_api::Cents>("balance_after", balanceAfter);
+  if (!e.value || !t.value || !a.value || !s.value || !moved.value || !after.value)
+  {
+    return Result<PostingRow::CPtr>::fail("posting " + std::to_string(account) + "/" + std::to_string(seq) + ": " + firstError(e, t, a, s, moved, after));
+  }
+  return built(PostingRowValidator::create(*e.value, *t.value, *a.value, *s.value, *moved.value, *after.value));
 }
 
 Result<UnitSum::CPtr> unitSum(const Unit& unit, Amount sum) noexcept
@@ -320,7 +222,7 @@ Result<UnitSum::CPtr> unitSum(const Unit& unit, Amount sum) noexcept
 
 Result<CheckpointRow::CPtr> checkpoint(AccountId account, Seq seq, Amount balance) noexcept
 {
-  const auto id       = accountId(account);
+  const auto id       = typed<ledger_api::AccountId>("account_id", account);
   const auto verified = typed<ledger_api::Seq>("verified_seq", seq);
   const auto held     = typed<ledger_api::Cents>("verified_balance", balance);
   if (!id.value || !verified.value || !held.value)
@@ -330,69 +232,11 @@ Result<CheckpointRow::CPtr> checkpoint(AccountId account, Seq seq, Amount balanc
   return built(CheckpointRowValidator::create(*id.value, *verified.value, *held.value));
 }
 
-NewJournalEntry raw(const NewEntry& e) noexcept
+Link link(const EntryLink& l) noexcept
 {
-  return NewJournalEntry{
-    .templ =
-      TemplateRef{
-        .id      = e.journal_template(),
-        .version = e.template_version().value(),
-      },
-    .reason         = e.reason(),
-    .service        = e.service().value(),
-    .idempotencyKey = plain(e.idempotency_key()),
-    .requestHash    = e.request_hash().value(),
-    .metadataJson   = e.metadata(),
-    .reverses       = plain(e.reverses()),
-    .actor          = plain(e.actor()),
-    .comment        = plain(e.comment()),
-  };
-}
-
-TransferRecord raw(const NewTransfer& t) noexcept
-{
-  return TransferRecord{
-    .id       = 0,
-    .entryId  = t.journal_entry_id().value(),
-    .fromId   = t.from_account_id().value(),
-    .toId     = t.to_account_id().value(),
-    .amount   = t.amount().value(),
-    .groupRef = plain(t.group_ref()),
-  };
-}
-
-PostingRecord raw(const PostingRow& p) noexcept
-{
-  return PostingRecord{
-    .accountId    = p.account_id().value(),
-    .transferId   = p.transfer_id().value(),
-    .entryId      = p.journal_entry_id().value(),
-    .seq          = p.seq().value(),
-    .amount       = p.amount().value(),
-    .balanceAfter = p.balance_after().value(),
-  };
-}
-
-Unit unitOf(const MoneyConfig& m) noexcept
-{
-  return Unit{
-    .moneyType = m.money_type(),
-    .currency  = m.currency(),
-  };
-}
-
-std::optional<AccountKey> key(const AccountRow& row) noexcept
-{
-  const auto money = row.money_config();
-  if (!money)
-  {
-    return std::nullopt;
-  }
-  return AccountKey{
-    .type  = row.type(),
-    .owner = row.owner().value(),
-    .unit  = unitOf(*money),
-    .ref   = row.ref().value(),
+  return Link{
+    .type = l.link_type(),
+    .ref  = l.ref().value(),
   };
 }
 

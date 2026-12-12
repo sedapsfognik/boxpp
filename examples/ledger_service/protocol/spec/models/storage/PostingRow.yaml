@@ -4,7 +4,7 @@ description: >
   One side of a transfer, on one account: the engine writes it whole and the ledger never changes
   it, so it is the same row going in and coming out (the database's own id stays in the database)
 properties:
-  journal_entry_id: EntryId
+  entry_id: EntryId
   transfer_id: TransferId
   account_id: AccountId
   seq: Seq # the account's version after this posting

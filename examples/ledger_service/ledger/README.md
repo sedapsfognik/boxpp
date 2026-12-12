@@ -83,7 +83,7 @@ The storage was first written for MySQL (the MySQL C API); this copy runs on Pos
 
 - Typed sqlpp11 queries over tables generated from the committed schema snapshot: a query that
   names a column the schema doesn't have doesn't compile.
-- Unsigned ids are `BIGINT`/`INTEGER`; the account status is `VARCHAR` with a `CHECK`; metadata is `JSONB`.
+- Unsigned ids are `BIGINT`/`INTEGER`; the account status is its `AccountStatus` number (`INTEGER` with a `CHECK`); metadata is `JSONB`.
 - Append-only (invariant I6) is one plpgsql trigger function on the journal tables.
 - A failed statement aborts a PostgreSQL transaction, but the engine reads after a duplicate
   idempotency key: the entry insert runs in a savepoint.

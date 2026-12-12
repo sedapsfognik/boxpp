@@ -531,10 +531,10 @@ std::vector<casino::RolledBack> legsOfTx(MemoryLedger& m, const std::string& tx)
     return {};
   }
   return casino::legsOf(*entry,
-                        [&](AccountId id) -> std::optional<AccountKey>
+                        [&](AccountId id) noexcept -> std::optional<AccountKey>
                         {
                           const auto a = m.storage->account(id);
-                          return a.ok() && a.value ? ledger::rows::key(*a.value) : std::nullopt;
+                          return a.ok() && a.value ? std::optional<AccountKey>(ledger::rows::key(*a.value)) : std::nullopt;
                         });
 }
 } // namespace

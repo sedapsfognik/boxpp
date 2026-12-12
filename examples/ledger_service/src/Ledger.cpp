@@ -56,7 +56,23 @@ ledger::ReadResult<std::optional<ledger::AccountKey>> keyOf(ledger::AccountId id
   {
     return R::fail(*stored.failure);
   }
-  return R::of(stored.value ? ledger::rows::key(*stored.value) : std::nullopt);
+  return R::of(stored.value ? std::optional<ledger::AccountKey>(ledger::rows::key(*stored.value)) : std::nullopt);
+}
+
+// The API's view of an account with its balance and status. nullptr only if the model refuses it
+// (a ref longer than an AccountRef, a balance beyond Cents).
+std::shared_ptr<AccountBalance> accountBalanceOf(const ledger::AccountKey& key, ledger::Amount balance, bool open) noexcept
+{
+  const auto owner  = ledger_api::OwnerId::create(key.owner).value;
+  const auto ref    = ledger_api::AccountRef::create(key.ref).value;
+  const auto amount = cents(balance);
+  if (!owner || !ref || !amount)
+  {
+    return nullptr;
+  }
+  return AccountBalanceValidator::create(
+           key.unit.moneyType, key.unit.currency, key.type, *owner, *ref, *amount, open ? ledger_api::AccountStatus::Open : ledger_api::AccountStatus::Closed)
+    .model;
 }
 
 std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger::Amount>& touched) noexcept
@@ -64,18 +80,12 @@ std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger
   std::vector<AccountBalance> out;
   for (const auto& [key, balance] : touched)
   {
-    const auto view = accountOf(key);
-    if (!view)
-    {
-      continue;
-    }
     // Whether the posting closed it; a failed read answers "open", the balance is the posting's.
     const auto stored = engine().account(key);
     const bool open   = !stored.ok() || !stored.value || stored.value->open;
-    const auto amount = cents(balance);
-    if (const auto made = amount ? AccountBalanceValidator::create(*amount, open, view) : AccountBalanceValidator::CreateResult{}; made.model)
+    if (const auto made = accountBalanceOf(key, balance, open))
     {
-      out.push_back(*made.model);
+      out.push_back(*made);
     }
   }
   return out;
@@ -103,7 +113,7 @@ bool start(LedgerService& service) noexcept
   // the guard returns it when the transaction (or read) is done. A pool that isn't connected
   // lends nothing: a Lease without a connection, which the storage answers as Failed.
   const auto storage = std::make_shared<ledger::pg::PostgresStorage>(
-    [&service]() -> ledger::pg::Lease
+    [&service]() noexcept -> ledger::pg::Lease
     {
       auto guard = service.ledgerPostgres().acquireConnection();
       if (!guard)
@@ -170,7 +180,7 @@ std::shared_ptr<Account> accountOf(const ledger::AccountKey& key) noexcept
   {
     return nullptr;
   }
-  return AccountValidator::create(key.type, *owner, *ref, MoneyConfigValidator::create(key.unit.moneyType, key.unit.currency).model).model;
+  return AccountValidator::create(key.unit.moneyType, key.unit.currency, key.type, *owner, *ref).model;
 }
 
 std::optional<ledger_api::EntryId> entryIdOf(ledger::JournalEntryId id) noexcept
@@ -209,10 +219,12 @@ std::optional<ledger_api::Refusal> refusalOf(const std::optional<std::string>& w
   return ledger_api::Refusal::create("refused").value;
 }
 
-Receipt
-receipt(ledger::PostingResult result, std::optional<ledger_api::EntryId> entry, std::vector<AccountBalance> balances, std::optional<std::string> error) noexcept
+Receipt receipt(ledger::PostingResult result,
+                std::optional<ledger_api::EntryId> entryId,
+                std::vector<AccountBalance> balances,
+                std::optional<std::string> error) noexcept
 {
-  auto made = ReceiptValidator::create(result, entry, refusalOf(error), balances);
+  auto made = ReceiptValidator::create(result, entryId, refusalOf(error), balances);
   if (!made.model)
   {
     // A Receipt the model refuses (it has no constraints that a posting could break) is a bug.
@@ -255,7 +267,7 @@ CasinoLegs casinoLegs(const std::vector<ledger_api::RefId>& callbackIds) noexcep
 {
   CasinoLegs out;
   std::optional<std::string> unreadable; // a key read that failed inside legsOf
-  const auto key = [&unreadable](ledger::AccountId id) -> std::optional<ledger::AccountKey>
+  const auto key = [&unreadable](ledger::AccountId id) noexcept -> std::optional<ledger::AccountKey>
   {
     const auto k = keyOf(id);
     if (!k.ok() && !unreadable)
@@ -279,7 +291,7 @@ CasinoLegs casinoLegs(const std::vector<ledger_api::RefId>& callbackIds) noexcep
     // its targets too).
     const auto own = std::find_if(entries.value.begin(),
                                   entries.value.end(),
-                                  [&](const StoredEntry::CPtr& e)
+                                  [&](const StoredEntry::CPtr& e) noexcept
                                   {
                                     return e && e->idempotency_key() && e->idempotency_key()->value() == "casino:" + id;
                                   });
@@ -317,15 +329,9 @@ Read<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) noexcept
   std::vector<AccountBalance> accounts;
   for (const auto& a : balances.value)
   {
-    const auto account = accountOf(a.key);
-    if (!account)
+    if (const auto made = accountBalanceOf(a.key, a.balance, a.open))
     {
-      continue;
-    }
-    const auto amount = cents(a.balance);
-    if (const auto made = amount ? AccountBalanceValidator::create(*amount, a.open, account) : AccountBalanceValidator::CreateResult{}; made.model)
-    {
-      accounts.push_back(*made.model);
+      accounts.push_back(*made);
     }
   }
   return Read<PlayerBalances>::of(PlayerBalancesValidator::create(player, accounts));
@@ -404,15 +410,15 @@ Read<JournalEntry> journalEntry(ledger::JournalEntryId id) noexcept
     }
   }
   // The stored entry is a valid model, so its fields already have the API's types.
-  return R::of(JournalEntryValidator::create(entry.id(),
-                                             entry.journal_template(),
+  return R::of(JournalEntryValidator::create(entry.journal_template(),
                                              entry.template_version(),
                                              entry.reason(),
                                              entry.service(),
                                              entry.idempotency_key(),
-                                             entry.reverses(),
+                                             entry.reverses_entry_id(),
                                              entry.actor(),
                                              entry.comment(),
+                                             entry.id(),
                                              transfers,
                                              postings));
 }

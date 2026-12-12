@@ -14,7 +14,6 @@
 #include "generated/cpp/models/FundsChange.hpp"
 #include "generated/cpp/models/FundsOrZero.hpp"
 #include "generated/cpp/models/JournalEntryValidator.hpp"
-#include "generated/cpp/models/MoneyConfigValidator.hpp"
 #include "generated/cpp/models/PlayerBalancesValidator.hpp"
 #include "generated/cpp/models/ReceiptValidator.hpp"
 #include "generated/cpp/models/SignedFunds.hpp"
@@ -133,8 +132,8 @@ std::optional<std::string> sameUnit(const ledger::Unit& unit, const std::shared_
 
 // A provider's clearing account ref: its name ("Skrill").
 std::string providerRef(ledger_api::PaymentProvider provider) noexcept;
-// The API's view of a ledger account key: its type, owner, unit and ref. nullptr only if the model
-// refuses it (a ref longer than an AccountRef).
+// The API's view of a ledger account key: its unit (money type and currency), type, owner and ref.
+// nullptr only if the model refuses it (a ref longer than an AccountRef).
 std::shared_ptr<Account> accountOf(const ledger::AccountKey& key) noexcept;
 
 // Who posts and why: this service, the platform's reason, and staff's actor and comment.

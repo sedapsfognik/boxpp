@@ -88,9 +88,17 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   the locks, a target that was reversed or already acted on.
 - **The storage hands out validated models, never raw values.** `ledger/engine/storage.h` returns
   the protocol's storage models (`protocol/spec/models/storage/`: `AccountRow`, `StoredEntry`,
-  `TransferRow`, `PostingRow`, …) and takes them for what it writes; `ledger/storage/rows.h` is the
-  one place where a row's raw values become a model and back. A stored row that breaks its model is
-  a `Corrupt` storage failure. The storage is hand-written (no storage spec).
+  `TransferRow`, `PostingRow`, …) and takes them for what it writes. There is no hand-written row
+  struct: the PostgreSQL storage reads a row into its model with boxpp's row reader, the in-memory
+  storage keeps the models themselves, and `ledger/storage/rows.h` is the one place an engine value
+  becomes a model field and back. A stored row that breaks its model is a `Corrupt` storage
+  failure. The storage is hand-written (no storage spec).
+- **One name per concept, database and protocol alike.** A column has its model field's name, so a
+  row reads into its model with no mapping. A reference to another row is `<thing>_id`
+  (`account_id`, `entry_id`, `reverses_entry_id`, `owner_id`); an enum field is named for what it
+  says (`account_type`, `link_type`, `journal_template`, `reason`, `status`), never a bare `type`
+  and never `_id`; an enum is stored as its number. Choose the name a reader understands without
+  context; when a new column or field comes, it takes the existing name of its concept.
 - **Postings go through templates** (`ledger/src/templates/`), never ad-hoc `JournalEntrySpec`s in a
   handler, and never SQL against the journal tables: they are append-only, and the reconciler
   reports anything that writes around the engine.

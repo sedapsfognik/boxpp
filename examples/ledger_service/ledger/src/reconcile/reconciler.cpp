@@ -38,16 +38,8 @@ std::string toDecimal(__int128 v) noexcept
   return negative ? "-" + digits : digits;
 }
 
-Unit unitOfSum(const UnitSum& s) noexcept
-{
-  return Unit{
-    .moneyType = s.money_type(),
-    .currency  = s.currency(),
-  };
-}
-
-// A row the storage handed out that the reconciler can't read (a null model, an account without a
-// money config): the storage broke its contract.
+// A row the storage handed out that the reconciler can't read (a null model): the storage broke its
+// contract.
 StorageFailure unreadable(const std::string& what) noexcept
 {
   return storageFailure(StorageFault::Corrupt, what);
@@ -57,7 +49,7 @@ StorageFailure unreadable(const std::string& what) noexcept
 ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
 {
   ReconcileReport r;
-  const auto add = [&](const char* inv, std::uint64_t subject, std::string msg)
+  const auto add = [&](const char* inv, std::uint64_t subject, std::string msg) noexcept
   {
     r.violations.push_back(Violation{
       .invariant = inv,
@@ -66,7 +58,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
     });
   };
   // A storage failure ends the run: the report says where.
-  const auto stop = [&](const StorageFailure& f, const std::string& where)
+  const auto stop = [&](const StorageFailure& f, const std::string& where) noexcept
   {
     r.error = "storage failed while " + where + ": " + f.message;
     return r;
@@ -96,24 +88,20 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       const Seq accountSeq        = row->seq().value();
       const Amount accountBalance = row->balance().value();
       const bool accountOpen      = row->status() == ledger_api::AccountStatus::Open;
-      const auto key              = rows::key(*row);
-      if (!key)
-      {
-        return stop(unreadable("account " + std::to_string(id) + " has no money config"), "reading accounts");
-      }
-      after = id;
-      keys.emplace(id, *key);
+      const AccountKey key        = rows::key(*row);
+      after                       = id;
+      keys.emplace(id, key);
       ++r.accountsChecked;
       const std::uint64_t before = r.violations.size();
-      const auto* const type     = catalog_.accountType(key->type);
-      if (const auto e = catalog_.checkKeyShape(*key))
+      const auto* const type     = catalog_.accountType(key.type);
+      if (const auto e = catalog_.checkKeyShape(key))
       {
         add("I10", id, *e);
       }
       const auto* const ownerType = type ? catalog_.ownerType(type->ownerType) : nullptr;
-      if (ownerType && ownerType->hasOwnerId && opt.ownerExists && !opt.ownerExists(type->ownerType, key->owner))
+      if (ownerType && ownerType->hasOwnerId && opt.ownerExists && !opt.ownerExists(type->ownerType, key.owner))
       {
-        add("I10", id, "owner " + std::to_string(key->owner) + " does not exist");
+        add("I10", id, "owner " + std::to_string(key.owner) + " does not exist");
       }
 
       const auto checkpoint = storage_.checkpoint(id);
@@ -248,7 +236,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
         const AccountId toId   = t.to_account_id().value();
         const Amount amount    = t.amount().value();
         const auto* const ps   = boxpp::valueAt(byTransfer, tid);
-        const bool ok          = ps && ps->size() == 2 && [&]
+        const bool ok          = ps && ps->size() == 2 && [&]() noexcept
         {
           const auto* const first  = boxpp::elementAt(*ps, 0);
           const auto* const second = boxpp::elementAt(*ps, 1);
@@ -290,7 +278,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
     }
     if (s->sum().value() != 0)
     {
-      add("I9", 0, "unit " + unitOfSum(*s).toString() + " sums to " + std::to_string(s->sum().value()));
+      add("I9", 0, "unit " + rows::unitOf(*s).toString() + " sums to " + std::to_string(s->sum().value()));
     }
   }
 
@@ -310,7 +298,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       {
         return stop(unreadable("a balance sum row is missing"), "summing " + link.name);
       }
-      const Unit unit  = unitOfSum(*s);
+      const Unit unit  = rows::unitOf(*s);
       const Amount sum = s->sum().value();
       if (const auto target = link.targetUnit(unit))
       {
@@ -328,7 +316,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       {
         return stop(unreadable("a balance sum row is missing"), "summing " + link.name);
       }
-      actual.insert_or_assign(unitOfSum(*s), s->sum().value());
+      actual.insert_or_assign(rows::unitOf(*s), s->sum().value());
     }
     std::set<Unit> units;
     for (const auto& [u, _] : expected)

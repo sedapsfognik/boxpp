@@ -3,7 +3,9 @@
 // PostgreSQL implementation of the storage port, on sqlpp11. The tables are the ones the service's
 // migrations create (db/ledger/migrations); their sqlpp11 classes are generated at build time from
 // the committed snapshot, db/ledger/schema.sql (`boxpp sql-tables`), so a query that names a column
-// the schema doesn't have fails to compile.
+// the schema doesn't have fails to compile. A column has its model field's name, so every read is
+// boxpp's row reader (PostgresSqlppRowReader) into the storage model, with no row struct between; a
+// row its model refuses is a Corrupt failure. Writes are sqlpp11 statements fed from the models.
 //
 // Connections come from the caller: in the service, boxpp's pool for the `ledger` database
 // (LedgerService::ledgerPostgres()); in tests, a small pool of their own.
