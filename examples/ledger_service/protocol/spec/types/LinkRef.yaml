@@ -1,0 +1,5 @@
+name: LinkRef
+type: string
+description: What a journal entry's link points at outside the ledger (a payment, a round, a callback)
+minLength: 1
+maxLength: 128

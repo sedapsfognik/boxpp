@@ -958,6 +958,24 @@ takes a `NoteId` can only be given a `NoteId`. `==`, `!=`, `<` and `std::hash`
 work within one type. Model getters return the strong type
 (`const demo::NoteId& id() const`) and `XxxValidator::create(...)` takes it.
 
+**A number has its root primitive's arithmetic** (a type whose chain ends at an
+integer or floating-point primitive, with no `cpp:` representation on the way):
+`+ - * / %` (`%` for integers), unary `+ -` and the six comparisons. Every result
+is the root primitive, so the strong type comes back only through `create()`,
+which validates:
+
+```cpp
+const std::int64_t left = balance - amount;           // Cents - PositiveCents
+const auto [next, err]  = PositiveCents::create(left); // typed again, checked
+if (balance < amount) { /* … */ }
+```
+
+The other operand is a primitive number (an integer for an integer type; a float
+never goes into an integer silently) or a strong type of the same line (the type,
+its ancestors or its descendants): `PositiveCents` meets `Cents`, but `UserId`
+never meets its sibling `OrderId`. It computes exactly what the primitive does, so
+overflow and division by zero are the caller's to check, as for the primitive.
+
 **boxpp's own types** are always available (`boxpp/spec/types/`):
 
 | Type | Wire | C++ |

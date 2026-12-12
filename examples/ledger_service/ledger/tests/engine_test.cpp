@@ -43,20 +43,21 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   EXPECT_EQ(test::valueOf(out.balances, avail(1)), 70);
   ASSERT_EQ(out.transfers.size(), 1u);
 
-  auto e = m.entry(out.entryId);
+  const auto e = m.entry(out.entryId);
   ASSERT_TRUE(e);
-  EXPECT_EQ(e->templ, v1(JournalTemplate::P2pTransferred));
-  EXPECT_EQ(e->idempotencyKey, "t1");
-  ASSERT_EQ(e->links.size(), 1u);
-  ASSERT_EQ(e->transfers.size(), 1u);
-  ASSERT_EQ(e->postings.size(), 2u);
-  const auto debit  = test::itemAt(e->postings, 0);
-  const auto credit = test::itemAt(e->postings, 1);
-  EXPECT_EQ(debit.amount, -30);
-  EXPECT_EQ(debit.balanceAfter, 70);
-  EXPECT_EQ(debit.seq, 2u); // seq 1 was the funding
-  EXPECT_EQ(credit.amount, 30);
-  EXPECT_EQ(credit.seq, 1u);
+  EXPECT_EQ(test::templOf(*e), v1(JournalTemplate::P2pTransferred));
+  EXPECT_EQ(test::plain(e->idempotency_key()), "t1");
+  ASSERT_EQ(e->links().size(), 1u);
+  ASSERT_EQ(e->transfers().size(), 1u);
+  ASSERT_EQ(e->postings().size(), 2u);
+  const auto* const debit  = test::modelAt(e->postings(), 0);
+  const auto* const credit = test::modelAt(e->postings(), 1);
+  ASSERT_TRUE(debit && credit);
+  EXPECT_EQ(debit->amount().value(), -30);
+  EXPECT_EQ(debit->balance_after().value(), 70);
+  EXPECT_EQ(debit->seq().value(), 2u); // seq 1 was the funding
+  EXPECT_EQ(credit->amount().value(), 30);
+  EXPECT_EQ(credit->seq().value(), 1u);
   EXPECT_EQ(m.entriesByLink(Link{LinkType::GameRound, "r1"}).size(), 1u);
   EXPECT_TRUE(m.reconcile().clean());
 }
@@ -202,9 +203,10 @@ TEST(Engine, ReversalMirrorsOnceAndOnlyOnce)
   ASSERT_EQ(rev.result, PostingResult::Posted) << rev.message;
   EXPECT_EQ(m.available(1), 100);
   EXPECT_EQ(m.available(2), 0);
-  auto e = m.entry(rev.entryId);
-  EXPECT_EQ(e->reverses, out.entryId);
-  EXPECT_EQ(e->reason, UpdateBalanceReason::ManualBalanceEdit);
+  const auto e = m.entry(rev.entryId);
+  ASSERT_TRUE(e);
+  EXPECT_EQ(test::plain(e->reverses()), out.entryId);
+  EXPECT_EQ(e->reason(), UpdateBalanceReason::ManualBalanceEdit);
 
   auto again = m.ledger.reverse(out.entryId, UpdateBalanceReason::ManualBalanceEdit, "test");
   EXPECT_EQ(again.result, PostingResult::AlreadyPosted);

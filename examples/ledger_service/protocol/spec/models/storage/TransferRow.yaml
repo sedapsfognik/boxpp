@@ -1,0 +1,5 @@
+name: TransferRow
+type: NewTransfer
+description: One transfer of a journal entry, as stored
+properties:
+  id: TransferId

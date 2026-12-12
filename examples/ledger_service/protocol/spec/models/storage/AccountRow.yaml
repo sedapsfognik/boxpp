@@ -1,0 +1,8 @@
+name: AccountRow
+type: Account
+description: A ledger account as stored - its identity (Account), its balance and its version
+properties:
+  id: AccountId
+  balance: Cents
+  seq: Seq
+  status: AccountStatus

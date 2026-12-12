@@ -182,7 +182,9 @@ TEST(Ops, ManualAdjustmentNeedsActorAndComment)
                                              },
                                              "m1"));
   ASSERT_EQ(out.result, PostingResult::Posted);
-  EXPECT_EQ(m.entry(out.entryId)->actor, "admin:7");
+  const auto entry = m.entry(out.entryId);
+  ASSERT_TRUE(entry);
+  EXPECT_EQ(test::plain(entry->actor()), "admin:7");
   ASSERT_EQ(m.ledger
               .post(balance::adjusted(test::staff(),
                                       1,

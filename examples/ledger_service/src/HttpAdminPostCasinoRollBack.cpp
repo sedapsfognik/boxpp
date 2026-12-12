@@ -26,7 +26,7 @@ Receipt post(const CasinoRolledBack& body) noexcept
     .roundId        = body.round().value(),
     .aggregatorTxId = body.tx().value(),
     .bonusId        = ledger_service::textOf(body.bonus()),
-    .targetTxIds    = body.targets(),
+    .targetTxIds    = ledger_service::textsOf(body.targets()),
     .targetEntries  = legs.entries,
     .legs           = legs.legs,
   };

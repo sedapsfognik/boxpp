@@ -31,7 +31,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | `spec/enums.py` | The one enum reader: `parse_enum_yaml`, `find_enum_spec` |
 | `common/` | `naming.py` (`pascal`, `camel`), `output.py` (`write_file`: atomic, only when changed; `banner`), `errors.py` (`SpecError`, the base of every spec error) |
 | `emit/models.py` | Model YAML → `<Model>.hpp`, `<Model>Validator.hpp` (the class and its templates), `<Model>Validator.cpp` (every other member, compiled once). An enum spec goes to `emit/enums.py` |
-| `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` (`run`); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
+| `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` (`run`); a number derives from `boxpp::StrongNumber` and lists its `lineage` (`core/include/boxpp/types/strong_number.hpp` holds the operators); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
 | `emit/enums.py`, `emit/js_enums.py` | Enum headers (`generate_enum_header`), and `BoxppEnums.js` |
 | `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message, imported from the same folder or, for `requests/`, from the models root (shared models such as a `Funds`; `protoc` gets the root as a second `--proto_path`); an `integer_enum` `int32`, a `string_enum` `string` |
 | `emit/service.py` | The service class, one endpoint header per key, the route tables |
@@ -67,6 +67,9 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   (the HTTP header models, protobuf).
 - `GENERATED_DIR` must be a folder named `generated`: generated code includes its
   siblings as `"generated/cpp/…"`.
+- Every `models/` subfolder (`core/`, `storage/`, `requests/`, …; not `http_headers/`) is an
+  include directory of the generated code, so a model includes the models it nests by file name
+  wherever they live.
 - `boxpp_generate_sql_tables()` generates sqlpp11 tables from a committed
   `db/<resource>/schema.sql`.
 - Every command is `COMMAND ${BOXPP_CLI} <command> …` and depends on

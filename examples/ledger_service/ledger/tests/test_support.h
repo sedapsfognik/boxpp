@@ -6,6 +6,7 @@
 #include "ledger/engine/ledger.h"
 #include "ledger/reconcile/reconciler.h"
 #include "ledger/storage/memory_storage.h"
+#include "ledger/storage/rows.h"
 #include "ledger/templates/casino.h"
 #include "ledger/templates/chart.h"
 #include "ledger/templates/common.h"
@@ -17,7 +18,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include <boxpp/safe.hpp>
 #include <gtest/gtest.h>
@@ -49,6 +52,39 @@ typename Container::value_type itemAt(const Container& c, const std::uint64_t in
   const auto* const item = boxpp::elementAt(c, index);
   EXPECT_TRUE(item != nullptr) << "no element " << index << " (size " << c.size() << ")";
   return item ? *item : typename Container::value_type{};
+}
+
+// Element `index` of a vector of models (which have no default value), or a failed expectation and
+// nullptr when there is none.
+template<class T>
+const T* modelAt(const std::vector<T>& c, const std::uint64_t index)
+{
+  const auto* const item = boxpp::elementAt(c, index);
+  EXPECT_TRUE(item != nullptr) << "no element " << index << " (size " << c.size() << ")";
+  return item;
+}
+
+// An optional strong value's plain value (a model's optional field, as the tests compare it).
+template<class T>
+std::optional<typename T::value_type> plain(const std::optional<T>& v)
+{
+  return v ? std::optional<typename T::value_type>(v->value()) : std::nullopt;
+}
+
+// A stored entry's template and version.
+inline TemplateRef templOf(const StoredEntry& e)
+{
+  return TemplateRef{
+    .id      = e.journal_template(),
+    .version = e.template_version().value(),
+  };
+}
+
+// A stored entry's id, or a failed expectation and 0 when there is no entry.
+inline JournalEntryId idOf(const StoredEntry::CPtr& e)
+{
+  EXPECT_TRUE(e != nullptr) << "no entry";
+  return e ? e->id().value() : 0;
 }
 
 // The value under `key`, or a failed expectation and a default value when there is none.
@@ -129,12 +165,12 @@ struct Reads
     return read(ledger.account(key));
   }
 
-  std::optional<JournalEntryRecord> entry(JournalEntryId id) const
+  StoredEntry::CPtr entry(JournalEntryId id) const
   {
     return read(ledger.entry(id));
   }
 
-  std::vector<JournalEntryRecord> entriesByLink(const Link& link) const
+  std::vector<StoredEntry::CPtr> entriesByLink(const Link& link) const
   {
     return read(ledger.entriesByLink(link));
   }
@@ -171,12 +207,12 @@ struct MemoryLedger
     return Reads{ledger}.account(key);
   }
 
-  std::optional<JournalEntryRecord> entry(JournalEntryId id) const
+  StoredEntry::CPtr entry(JournalEntryId id) const
   {
     return Reads{ledger}.entry(id);
   }
 
-  std::vector<JournalEntryRecord> entriesByLink(const Link& link) const
+  std::vector<StoredEntry::CPtr> entriesByLink(const Link& link) const
   {
     return Reads{ledger}.entriesByLink(link);
   }

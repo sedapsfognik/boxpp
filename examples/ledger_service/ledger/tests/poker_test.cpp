@@ -241,16 +241,20 @@ TEST(Poker, CashGameRoundTrip)
 
   // The entry records who paid whom, per pot, and links table and hand; then each raked
   // player's rake points (exact here: rake x 10^6), which carry no pot.
-  auto e = m.entry(out.entryId);
+  const auto e = m.entry(out.entryId);
   ASSERT_TRUE(e);
-  ASSERT_EQ(e->transfers.size(), 6u);
+  ASSERT_EQ(e->transfers().size(), 6u);
   for (std::uint64_t i = 0; i < 4; ++i)
   {
-    EXPECT_EQ(test::itemAt(e->transfers, i).groupRef, "0");
+    const auto* const t = test::modelAt(e->transfers(), i);
+    ASSERT_TRUE(t);
+    EXPECT_EQ(test::plain(t->group_ref()), "0");
   }
   for (std::uint64_t i = 4; i < 6; ++i)
   {
-    EXPECT_EQ(test::itemAt(e->transfers, i).groupRef, std::nullopt);
+    const auto* const t = test::modelAt(e->transfers(), i);
+    ASSERT_TRUE(t);
+    EXPECT_EQ(test::plain(t->group_ref()), std::nullopt);
   }
   const Unit points = *rakePointsUnit(kEur);
   Amount issued     = 0;

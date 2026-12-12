@@ -1,0 +1,5 @@
+name: ServiceName
+type: string
+description: The service that posted a journal entry
+minLength: 1
+maxLength: 32

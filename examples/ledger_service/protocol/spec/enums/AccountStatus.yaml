@@ -1,0 +1,9 @@
+name: AccountStatus
+type: string_enum
+description: Whether a ledger account takes postings (stored as open / closed)
+values:
+  - Open
+  - Closed
+string_aliases:
+  Open: ["open"]
+  Closed: ["closed"]

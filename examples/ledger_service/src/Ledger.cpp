@@ -2,6 +2,7 @@
 
 #include "ledger/reconcile/reconciler.h"
 #include "ledger/storage/postgres_storage.h"
+#include "ledger/storage/rows.h"
 #include "ledger/templates/chart.h"
 
 #include <algorithm>
@@ -10,6 +11,7 @@
 #include <vector>
 
 #include <boxpp/fatal.hpp>
+#include <boxpp/safe.hpp>
 #include <boxpp/service/PostgresClient.hpp>
 #include <spdlog/spdlog.h>
 
@@ -54,7 +56,7 @@ ledger::ReadResult<std::optional<ledger::AccountKey>> keyOf(ledger::AccountId id
   {
     return R::fail(*stored.failure);
   }
-  return R::of(stored.value ? std::optional<ledger::AccountKey>(stored.value->key) : std::nullopt);
+  return R::of(stored.value ? ledger::rows::key(*stored.value) : std::nullopt);
 }
 
 std::vector<AccountBalance> balancesOf(const std::map<ledger::AccountKey, ledger::Amount>& touched) noexcept
@@ -162,7 +164,18 @@ std::optional<ledger_api::Cents> cents(const ledger::Amount amount) noexcept
 
 std::shared_ptr<Account> accountOf(const ledger::AccountKey& key) noexcept
 {
-  return AccountValidator::create(key.type, key.owner, key.ref, MoneyConfigValidator::create(key.unit.moneyType, key.unit.currency).model).model;
+  const auto owner = ledger_api::OwnerId::create(key.owner).value;
+  const auto ref   = ledger_api::AccountRef::create(key.ref).value;
+  if (!owner || !ref)
+  {
+    return nullptr;
+  }
+  return AccountValidator::create(key.type, *owner, *ref, MoneyConfigValidator::create(key.unit.moneyType, key.unit.currency).model).model;
+}
+
+std::optional<ledger_api::EntryId> entryIdOf(ledger::JournalEntryId id) noexcept
+{
+  return ledger_api::EntryId::create(id).value;
 }
 
 ledger::templates::Meta meta(ledger_api::UpdateBalanceReason reason, std::optional<std::string> actor, std::optional<std::string> comment) noexcept
@@ -177,9 +190,29 @@ ledger::templates::Meta meta(ledger_api::UpdateBalanceReason reason, std::option
 
 namespace
 {
-Receipt receipt(ledger::PostingResult result, ledger::JournalEntryId entry, std::vector<AccountBalance> balances, std::optional<std::string> error) noexcept
+// Why an operation was refused, as the API's Refusal (at most 1024 characters): a longer message is
+// cut, so a refusal always has its words.
+std::optional<ledger_api::Refusal> refusalOf(const std::optional<std::string>& why) noexcept
 {
-  auto made = ReceiptValidator::create(result, entry, error, balances);
+  if (!why)
+  {
+    return std::nullopt;
+  }
+  if (auto whole = ledger_api::Refusal::create(*why).value)
+  {
+    return whole;
+  }
+  if (auto cut = ledger_api::Refusal::create(std::string(boxpp::slice(*why, 0, 1000)) + "...").value)
+  {
+    return cut;
+  }
+  return ledger_api::Refusal::create("refused").value;
+}
+
+Receipt
+receipt(ledger::PostingResult result, std::optional<ledger_api::EntryId> entry, std::vector<AccountBalance> balances, std::optional<std::string> error) noexcept
+{
+  auto made = ReceiptValidator::create(result, entry, refusalOf(error), balances);
   if (!made.model)
   {
     // A Receipt the model refuses (it has no constraints that a posting could break) is a bug.
@@ -194,11 +227,11 @@ Receipt answer(const ledger::PostOutcome& out) noexcept
   switch (out.result)
   {
     case ledger::PostingResult::Posted:
-      return receipt(out.result, out.entryId, balancesOf(out.balances), std::nullopt);
+      return receipt(out.result, entryIdOf(out.entryId), balancesOf(out.balances), std::nullopt);
     case ledger::PostingResult::AlreadyPosted:
-      return receipt(out.result, out.entryId, {}, std::nullopt);
+      return receipt(out.result, entryIdOf(out.entryId), {}, std::nullopt);
     case ledger::PostingResult::NothingToPost:
-      return receipt(out.result, 0, {}, std::nullopt);
+      return receipt(out.result, std::nullopt, {}, std::nullopt);
     case ledger::PostingResult::RetryTransaction:
       // Only postInTransaction answers it; for this service it means the database stayed busy.
       return refused(ledger::PostingResult::Unavailable, out.message);
@@ -215,10 +248,10 @@ Receipt answer(const ledger::Result<ledger::JournalEntrySpec>& spec) noexcept
 Receipt refused(ledger::PostingResult result, const std::string& why) noexcept
 {
   const std::string error = ledger_api::toStringStd(result) + (why.empty() ? "" : ": " + why);
-  return receipt(result, 0, {}, error);
+  return receipt(result, std::nullopt, {}, error);
 }
 
-CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds) noexcept
+CasinoLegs casinoLegs(const std::vector<ledger_api::RefId>& callbackIds) noexcept
 {
   CasinoLegs out;
   std::optional<std::string> unreadable; // a key read that failed inside legsOf
@@ -235,7 +268,7 @@ CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds) noexcept
   {
     const auto entries = engine().entriesByLink(ledger::Link{
       .type = ledger::LinkType::AggregatorTx,
-      .ref  = id,
+      .ref  = id.value(),
     });
     if (!entries.ok())
     {
@@ -245,19 +278,20 @@ CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds) noexcept
     // its targets too).
     const auto own = std::find_if(entries.value.begin(),
                                   entries.value.end(),
-                                  [&](const auto& e)
+                                  [&](const StoredEntry::CPtr& e)
                                   {
-                                    return e.idempotencyKey == "casino:" + id;
+                                    return e && e->idempotency_key() && e->idempotency_key()->value() == "casino:" + id;
                                   });
-    if (own == entries.value.end())
+    if (own == entries.value.end() || !*own)
     {
       return CasinoLegs{.missing = id};
     }
-    for (const auto& leg : ledger::templates::casino::legsOf(*own, key))
+    const StoredEntry& entry = **own;
+    for (const auto& leg : ledger::templates::casino::legsOf(entry, key))
     {
       out.legs.push_back(leg);
     }
-    out.entries.push_back(own->id);
+    out.entries.push_back(entry.id().value());
     if (unreadable)
     {
       return CasinoLegs{.unavailable = unreadable};
@@ -299,7 +333,7 @@ Read<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) noexcept
 Read<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player) noexcept
 {
   const auto revision = engine().latestEntryOf(player.value(), ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequested);
-  return revision.ok() ? Read<WithdrawalRevision>::of(WithdrawalRevisionValidator::create(player, revision.value.value_or(0)))
+  return revision.ok() ? Read<WithdrawalRevision>::of(WithdrawalRevisionValidator::create(player, entryIdOf(revision.value.value_or(0))))
                        : Read<WithdrawalRevision>::unavailableBecause(why(*revision.failure));
 }
 
@@ -315,13 +349,13 @@ Read<JournalEntry> journalEntry(ledger::JournalEntryId id) noexcept
   {
     return R::missingBecause("no journal entry " + std::to_string(id));
   }
-  const ledger::JournalEntryRecord& entry = *stored.value;
+  const StoredEntry& entry = *stored.value;
 
   // Transfers and postings name accounts by row id; the answer names them by what they are.
   std::map<ledger::AccountId, std::shared_ptr<Account>> accounts;
-  for (const auto& t : entry.transfers)
+  for (const auto& t : entry.transfers())
   {
-    for (const auto aid : {t.fromId, t.toId})
+    for (const ledger::AccountId aid : {t.from_account_id().value(), t.to_account_id().value()})
     {
       if (accounts.count(aid))
       {
@@ -341,46 +375,45 @@ Read<JournalEntry> journalEntry(ledger::JournalEntryId id) noexcept
     }
   }
   std::vector<TransferLine> transfers;
-  for (const auto& t : entry.transfers)
+  for (const auto& t : entry.transfers())
   {
     // Every account of the transfers is in `accounts` (filled above).
-    const auto from   = accounts.find(t.fromId);
-    const auto to     = accounts.find(t.toId);
-    const auto amount = cents(t.amount);
-    if (const auto made = amount && from != accounts.end() && to != accounts.end() ? TransferLineValidator::create(*amount, from->second, to->second)
-                                                                                   : TransferLineValidator::CreateResult{};
+    const auto from = accounts.find(t.from_account_id().value());
+    const auto to   = accounts.find(t.to_account_id().value());
+    if (const auto made = from != accounts.end() && to != accounts.end() ? TransferLineValidator::create(t.amount(), from->second, to->second)
+                                                                         : TransferLineValidator::CreateResult{};
         made.model)
     {
       transfers.push_back(*made.model);
     }
   }
   std::vector<PostingLine> postings;
-  for (const auto& p : entry.postings)
+  for (const auto& p : entry.postings())
   {
-    const auto it = accounts.find(p.accountId);
+    const ledger::AccountId account = p.account_id().value();
+    const auto it                   = accounts.find(account);
     if (it == accounts.end())
     {
       return R::unavailableBecause(
-        storedValueRefused("posting on account " + std::to_string(p.accountId) + " outside entry " + std::to_string(id) + "'s transfers"));
+        storedValueRefused("posting on account " + std::to_string(account) + " outside entry " + std::to_string(id) + "'s transfers"));
     }
-    const auto amount = cents(p.amount);
-    const auto after  = cents(p.balanceAfter);
-    if (const auto made = amount && after ? PostingLineValidator::create(p.seq, *amount, *after, it->second) : PostingLineValidator::CreateResult{}; made.model)
+    if (const auto made = PostingLineValidator::create(p.seq(), p.amount(), p.balance_after(), it->second); made.model)
     {
       postings.push_back(*made.model);
     }
   }
-  const auto entryId  = ledger_api::EntryId::create(entry.id).value;
-  const auto key      = optionalAs<ledger_api::IdempotencyKey>(entry.idempotencyKey);
-  const auto reverses = optionalAs<ledger_api::EntryId>(entry.reverses);
-  const auto actor    = optionalAs<ledger_api::Actor>(entry.actor);
-  const auto comment  = optionalAs<ledger_api::Comment>(entry.comment);
-  if (!entryId || !key || !reverses || !actor || !comment)
-  {
-    return R::unavailableBecause(storedValueRefused("journal entry " + std::to_string(id) + " holds a value its API type refuses"));
-  }
-  return R::of(JournalEntryValidator::create(
-    *entryId, entry.templ.id, entry.templ.version, entry.reason, entry.service, *key, *reverses, *actor, *comment, transfers, postings));
+  // The stored entry is a valid model, so its fields already have the API's types.
+  return R::of(JournalEntryValidator::create(entry.id(),
+                                             entry.journal_template(),
+                                             entry.template_version(),
+                                             entry.reason(),
+                                             entry.service(),
+                                             entry.idempotency_key(),
+                                             entry.reverses(),
+                                             entry.actor(),
+                                             entry.comment(),
+                                             transfers,
+                                             postings));
 }
 
 boxpp::ChronResult reconcile() noexcept
@@ -442,12 +475,16 @@ std::string jsonObject(std::initializer_list<std::pair<const char*, std::string>
 boxpp::RmqResult<EntryPosted> published(const ledger::PostOutcome& out, const std::string& idempotencyKey) noexcept
 {
   const std::string why = ledger_api::toStringStd(out.result) + ": " + out.message;
+  const auto key        = ledger_api::IdempotencyKey::create(idempotencyKey).value;
   switch (out.result)
   {
     case ledger::PostingResult::Posted:
-      return boxpp::RmqResult<EntryPosted>(EntryPostedValidator::create(out.entryId, ledger::PostingResult::Posted, idempotencyKey).model);
     case ledger::PostingResult::AlreadyPosted:
-      return boxpp::RmqResult<EntryPosted>(EntryPostedValidator::create(out.entryId, ledger::PostingResult::AlreadyPosted, idempotencyKey).model);
+      if (!key)
+      {
+        return boxpp::RmqResult<EntryPosted>::makeError("idempotency key refused: " + why);
+      }
+      return boxpp::RmqResult<EntryPosted>(EntryPostedValidator::create(entryIdOf(out.entryId), out.result, *key).model);
     case ledger::PostingResult::Unavailable:
     case ledger::PostingResult::RetryTransaction:
       return boxpp::RmqResult<EntryPosted>::makeRetry(why);

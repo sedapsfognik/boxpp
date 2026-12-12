@@ -13,6 +13,7 @@
 // Each function builds the entry of the operation it is named after (casino::betPlaced for
 // CasinoBetPlaced, the endpoint /casino/bet/place).
 
+#include "StoredEntry.hpp"
 #include "ledger/templates/common.h"
 
 #include <functional>
@@ -76,7 +77,7 @@ struct RolledBack
 
 // The legs of a posted casino entry (its transfers with the aggregator on one side). `keyOf` gives
 // an account id's key.
-std::vector<RolledBack> legsOf(const JournalEntryRecord& entry, const std::function<std::optional<AccountKey>(AccountId)>& keyOf) noexcept;
+std::vector<RolledBack> legsOf(const StoredEntry& entry, const std::function<std::optional<AccountKey>(AccountId)>& keyOf) noexcept;
 
 struct RollbackArgs
 {

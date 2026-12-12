@@ -1,0 +1,3 @@
+name: OwnerId
+type: u64
+description: Who owns an account within its owner type - the player's id, or 0 for the house, a counterparty or a pool

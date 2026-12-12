@@ -73,6 +73,11 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   `TournamentSeat`, `CasinoRound`, `CasinoBonus`, `PaymentHold` (in `models/requests/`) and
   `Payment` (also the root of the RabbitMQ payment events, which are the HTTP requests too). A value used in several places is a type, never repeated
   constraints: `RefId`, `IdempotencyKey`, `Actor`, `Comment`, `PlayerId`, `EntryId`.
+- **Narrow everywhere, at the source.** Every model field has the strictest type that fits its
+  meaning (a type from `spec/types`, an enum, a `const:`), never a bare `u64` or `string`: the
+  stricter the types, the fewer the bugs and the shorter the code. A constraint goes on the model
+  every layer derives from (`Account` takes `OwnerId` and `AccountRef`), so requests, responses and
+  storage rows all inherit it; a layer never narrows late what its parent could have said.
 - **Amount types carry meaning, not invented limits**: `Cents` is any `i64`, `PositiveCents` is at
   least 1, `CentsOrZero` at least 0, `NonZeroCents` `except: [0]`. Templates that add, negate or
   scale request amounts use `ledger/core/checked.h` and refuse an overflow as Invalid.
@@ -81,6 +86,11 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   posting depends on is checked inside that transaction, never read before it: an entry that acts
   on other entries (a rollback's targets) declares them in `actsOn`, and the engine refuses, under
   the locks, a target that was reversed or already acted on.
+- **The storage hands out validated models, never raw values.** `ledger/engine/storage.h` returns
+  the protocol's storage models (`protocol/spec/models/storage/`: `AccountRow`, `StoredEntry`,
+  `TransferRow`, `PostingRow`, …) and takes them for what it writes; `ledger/storage/rows.h` is the
+  one place where a row's raw values become a model and back. A stored row that breaks its model is
+  a `Corrupt` storage failure. The storage is hand-written (no storage spec).
 - **Postings go through templates** (`ledger/src/templates/`), never ad-hoc `JournalEntrySpec`s in a
   handler, and never SQL against the journal tables: they are append-only, and the reconciler
   reports anything that writes around the engine.

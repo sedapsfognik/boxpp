@@ -79,7 +79,9 @@ TEST(Payments, DepositCreditsAvailableAndLinksTheTransaction)
   EXPECT_EQ(m.balance(clearing()), -100);
   auto entries = m.entriesByLink(Link{LinkType::PaymentTransaction, "dep-1"});
   ASSERT_EQ(entries.size(), 1u);
-  EXPECT_EQ(test::itemAt(entries, 0).idempotencyKey, "dep-1:deposit_approved");
+  const auto first = test::itemAt(entries, 0);
+  ASSERT_TRUE(first);
+  EXPECT_EQ(test::plain(first->idempotency_key()), "dep-1:deposit_approved");
   EXPECT_EQ(m.entriesByLink(Link{LinkType::PaymentTransactionState, "777"}).size(), 1u);
 
   // A repeated webhook can never post twice.

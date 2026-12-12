@@ -69,8 +69,8 @@ public:
   ReadResult<Amount> balanceOf(const AccountKey& key) const noexcept; // 0 for an account not created yet
   ReadResult<std::optional<AccountBalance>> account(const AccountKey& key) const noexcept;
   ReadResult<std::vector<AccountBalance>> balancesOf(OwnerType ownerType, OwnerId owner, std::optional<Unit> unit = std::nullopt) const noexcept;
-  ReadResult<std::optional<JournalEntryRecord>> entry(JournalEntryId id) const noexcept;
-  ReadResult<std::vector<JournalEntryRecord>> entriesByLink(const Link& link) const noexcept;
+  ReadResult<StoredEntry::CPtr> entry(JournalEntryId id) const noexcept; // nullptr: no such entry
+  ReadResult<std::vector<StoredEntry::CPtr>> entriesByLink(const Link& link) const noexcept;
   // The newest entry of `templ` that posted to any account of `type` the owner has (any unit),
   // e.g. the player's latest withdrawal request.
   ReadResult<std::optional<JournalEntryId>> latestEntryOf(OwnerId owner, AccountType type, JournalTemplate templ) const noexcept;

@@ -1,0 +1,4 @@
+name: AccountId
+type: u64
+description: A ledger account's row id (the database's, never 0)
+minimum: 1

@@ -314,17 +314,17 @@ R winPaid(const Meta& meta, const WinArgs& a) noexcept
 }
 
 // --- Rollback ----------------------------------------------------------------------------------
-std::vector<RolledBack> legsOf(const JournalEntryRecord& entry, const std::function<std::optional<AccountKey>(AccountId)>& keyOf) noexcept
+std::vector<RolledBack> legsOf(const StoredEntry& entry, const std::function<std::optional<AccountKey>(AccountId)>& keyOf) noexcept
 {
   std::vector<RolledBack> legs;
   if (!keyOf)
   {
     return legs; // nothing names the accounts
   }
-  for (const auto& t : entry.transfers)
+  for (const auto& t : entry.transfers())
   {
-    const auto from = keyOf(t.fromId);
-    const auto to   = keyOf(t.toId);
+    const auto from = keyOf(t.from_account_id().value());
+    const auto to   = keyOf(t.to_account_id().value());
     if (!from || !to)
     {
       continue;
@@ -333,14 +333,14 @@ std::vector<RolledBack> legsOf(const JournalEntryRecord& entry, const std::funct
     {
       legs.push_back(RolledBack{
         .account  = from->type,
-        .toPlayer = -t.amount,
+        .toPlayer = -t.amount().value(),
       });
     }
     else if (from->type == AccountType::CasinoAggregatorClearing && to->type != AccountType::CasinoAggregatorClearing)
     {
       legs.push_back(RolledBack{
         .account  = to->type,
-        .toPlayer = t.amount,
+        .toPlayer = t.amount().value(),
       });
     }
   }

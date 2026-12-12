@@ -2,7 +2,8 @@
 
 // In-memory storage: the fast implementation for unit tests, and the oracle the PostgreSQL storage
 // is compared against in property tests. Transactions are serialized by one mutex (a transaction
-// holds it from begin to commit/rollback), with an undo log for rollback.
+// holds it from begin to commit/rollback), with an undo log for rollback. The tables keep raw rows
+// (storage/rows.h); what goes out is converted to its model at the return, like a database row.
 
 #include "ledger/engine/storage.h"
 
@@ -10,6 +11,8 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <vector>
 
 namespace ledger
 {
@@ -22,20 +25,20 @@ public:
 
   StorageResult<std::unique_ptr<StorageTx>> begin() noexcept override;
 
-  StorageResult<std::optional<AccountRecord>> findAccount(const AccountKey& key) noexcept override;
-  StorageResult<std::optional<AccountRecord>> account(AccountId id) noexcept override;
-  StorageResult<std::vector<AccountRecord>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept override;
-  StorageResult<std::optional<JournalEntryRecord>> entry(JournalEntryId id) noexcept override;
+  StorageResult<AccountRow::CPtr> findAccount(const AccountKey& key) noexcept override;
+  StorageResult<AccountRow::CPtr> account(AccountId id) noexcept override;
+  StorageResult<std::vector<AccountRow::CPtr>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept override;
+  StorageResult<StoredEntry::CPtr> entry(JournalEntryId id) noexcept override;
   StorageResult<std::vector<JournalEntryId>> entriesByLink(const Link& link) noexcept override;
-  StorageResult<std::vector<TransferRecord>> transfersOf(AccountId account, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<TransferRow::CPtr>> transfersOf(AccountId account, std::uint64_t limit) noexcept override;
   StorageResult<std::optional<JournalEntryId>> latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) noexcept override;
-  StorageResult<std::vector<AccountRecord>> accountsAfter(AccountId afterId, std::uint64_t limit) noexcept override;
-  StorageResult<std::vector<PostingRecord>> postingsOf(AccountId account, Seq afterSeq) noexcept override;
-  StorageResult<std::vector<JournalEntryRecord>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept override;
-  StorageResult<std::vector<UnitSum>> balanceSumsByUnit() noexcept override;
-  StorageResult<std::vector<UnitSum>> balanceSumsOfType(AccountType type) noexcept override;
-  StorageResult<std::optional<Checkpoint>> checkpoint(AccountId account) noexcept override;
-  StorageStatus saveCheckpoint(AccountId account, Checkpoint cp) noexcept override;
+  StorageResult<std::vector<AccountRow::CPtr>> accountsAfter(AccountId afterId, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<PostingRow::CPtr>> postingsOf(AccountId account, Seq afterSeq) noexcept override;
+  StorageResult<std::vector<StoredEntry::CPtr>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<UnitSum::CPtr>> balanceSumsByUnit() noexcept override;
+  StorageResult<std::vector<UnitSum::CPtr>> balanceSumsOfType(AccountType type) noexcept override;
+  StorageResult<CheckpointRow::CPtr> checkpoint(AccountId account) noexcept override;
+  StorageStatus saveCheckpoint(const CheckpointRow& row) noexcept override;
 
   // Test hooks.
   void tamperBalance(AccountId id, Amount balance) noexcept;  // bypasses the engine (for reconciliation tests)

@@ -97,8 +97,14 @@ std::map<AccountKey, std::pair<Amount, bool>> snapshot(StorageReader& s)
     }
     for (const auto& a : batch.value)
     {
-      out.insert_or_assign(a.key, std::make_pair(a.balance, a.open));
-      after = a.id;
+      const auto key = a ? ledger::rows::key(*a) : std::nullopt;
+      EXPECT_TRUE(key.has_value()) << "an account row without a key";
+      if (!a || !key)
+      {
+        return out;
+      }
+      out.insert_or_assign(*key, std::make_pair(a->balance().value(), a->status() == ledger_api::AccountStatus::Open));
+      after = a->id().value();
     }
   }
   return out;
@@ -149,14 +155,18 @@ TEST_F(PostgresLedgerTest, PostsAndReadsBack)
   EXPECT_EQ(reads().balance(avail(1)), 70);
   EXPECT_EQ(reads().balance(avail(2)), 30);
 
-  auto e = reads().entry(out.entryId);
+  const auto e = reads().entry(out.entryId);
   ASSERT_TRUE(e);
-  EXPECT_EQ(e->idempotencyKey, "k1");
-  EXPECT_EQ(e->links.size(), 2u);
-  ASSERT_EQ(e->transfers.size(), 1u);
-  EXPECT_EQ(test::itemAt(e->transfers, 0).groupRef, "0");
-  ASSERT_EQ(e->postings.size(), 2u);
-  EXPECT_EQ(test::itemAt(e->postings, 0).balanceAfter, 70);
+  EXPECT_EQ(test::plain(e->idempotency_key()), "k1");
+  EXPECT_EQ(e->links().size(), 2u);
+  ASSERT_EQ(e->transfers().size(), 1u);
+  const auto* const transfer = test::modelAt(e->transfers(), 0);
+  ASSERT_TRUE(transfer);
+  EXPECT_EQ(test::plain(transfer->group_ref()), "0");
+  ASSERT_EQ(e->postings().size(), 2u);
+  const auto* const posting = test::modelAt(e->postings(), 0);
+  ASSERT_TRUE(posting);
+  EXPECT_EQ(posting->balance_after().value(), 70);
   EXPECT_EQ(reads().entriesByLink(Link{LinkType::GameRound, "r-1"}).size(), 1u);
 
   EXPECT_EQ(ledger_->post(spec).result, PostingResult::AlreadyPosted);

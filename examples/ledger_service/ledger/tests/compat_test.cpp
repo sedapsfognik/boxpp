@@ -525,11 +525,16 @@ std::vector<casino::RolledBack> legsOfTx(MemoryLedger& m, const std::string& tx)
 {
   const auto entries = m.entriesByLink(Link{.type = LinkType::AggregatorTx, .ref = tx});
   EXPECT_EQ(entries.size(), 1u);
-  return casino::legsOf(test::itemAt(entries, 0),
+  const auto entry = test::itemAt(entries, 0);
+  if (!entry)
+  {
+    return {};
+  }
+  return casino::legsOf(*entry,
                         [&](AccountId id) -> std::optional<AccountKey>
                         {
                           const auto a = m.storage->account(id);
-                          return a.ok() && a.value ? std::optional<AccountKey>(a.value->key) : std::nullopt;
+                          return a.ok() && a.value ? ledger::rows::key(*a.value) : std::nullopt;
                         });
 }
 } // namespace

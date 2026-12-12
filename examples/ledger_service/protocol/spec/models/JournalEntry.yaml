@@ -7,9 +7,9 @@ description: >
 properties:
   id: EntryId
   journal_template: JournalTemplate # The posting rule that produced the entry
-  template_version: u32
+  template_version: TemplateVersion
   reason: UpdateBalanceReason
-  service: string # The service that posted it
+  service: ServiceName # The service that posted it
   idempotency_key: optional<IdempotencyKey>
   reverses: optional<EntryId> # The entry this one reverses
   actor: optional<Actor>

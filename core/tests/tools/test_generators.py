@@ -204,6 +204,30 @@ class TestExcept(unittest.TestCase):
         self.assertIn("std::vector<int32_t>{1, 3}", validator)
 
 
+class TestStrongNumbers(unittest.TestCase):
+    """A number-based strong type gets its root's arithmetic (boxpp::StrongNumber) and its line."""
+
+    def test_numbers_list_their_line_and_text_does_not(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        p.write("types/Cents.yaml", "name: Cents\ntype: i64\n")
+        p.write("types/PositiveCents.yaml", "name: PositiveCents\ntype: Cents\nminimum: 1\n")
+        p.write("types/Tag.yaml", "name: Tag\ntype: string\nmaxLength: 8\n")
+        p.write("types/Wait.yaml", "name: Wait\ntype: ms\n")
+        _run("types", p.spec / "types", "-o", p.out / "types", "--namespace", "demo")
+        positive = (p.out / "types" / "PositiveCents.hpp").read_text()
+        self.assertIn("class Cents;", positive)
+        self.assertIn("class PositiveCents final : public boxpp::StrongNumber", positive)
+        self.assertIn("using lineage    = boxpp::TypeList<PositiveCents, Cents>;", positive)
+        self.assertIn("#include <boxpp/types/strong_number.hpp>", positive)
+        cents = (p.out / "types" / "Cents.hpp").read_text()
+        self.assertIn("using lineage    = boxpp::TypeList<Cents>;", cents)
+        for text in ("Tag", "Wait"):
+            header = (p.out / "types" / f"{text}.hpp").read_text()
+            self.assertNotIn("StrongNumber", header)
+            self.assertNotIn("lineage", header)
+
+
 class TestProto(unittest.TestCase):
     def setUp(self):
         self.p = _Protocol()

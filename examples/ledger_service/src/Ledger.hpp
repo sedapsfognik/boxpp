@@ -27,6 +27,8 @@
 #include "generated/cpp/types/EntryId.hpp"
 #include "generated/cpp/types/IdempotencyKey.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
+#include "generated/cpp/types/RefId.hpp"
+#include "generated/cpp/types/Refusal.hpp"
 #include "ledger/engine/ledger.h"
 #include "ledger/templates/casino.h"
 #include "ledger/templates/common.h"
@@ -100,18 +102,21 @@ std::optional<std::string> textOf(const std::optional<T>& v) noexcept
   return v ? std::optional<std::string>(v->value()) : std::nullopt;
 }
 
-// A stored optional value as the API's strong type T. The outer nullopt: the store holds what T
-// refuses, which only a corrupt row could.
-template<class T, class V>
-std::optional<std::optional<T>> optionalAs(const std::optional<V>& v) noexcept
+// Ids or texts of the API (RefId, …) as the templates' strings.
+template<class T>
+std::vector<std::string> textsOf(const std::vector<T>& values) noexcept
 {
-  if (!v)
+  std::vector<std::string> out;
+  out.reserve(values.size());
+  for (const auto& v : values)
   {
-    return std::optional<std::optional<T>>(std::optional<T>());
+    out.push_back(v.value());
   }
-  const auto made = T::create(*v).value;
-  return made ? std::optional<std::optional<T>>(made) : std::nullopt;
+  return out;
 }
+
+// A ledger entry id as the API's: absent for 0 (no entry). The database assigns ids from 1.
+std::optional<ledger_api::EntryId> entryIdOf(ledger::JournalEntryId id) noexcept;
 
 // A ledger amount as the API's Cents (balances, posting lines). nullopt only beyond ±10^18,
 // which no balance reaches.
@@ -129,7 +134,7 @@ std::optional<std::string> sameUnit(const ledger::Unit& unit, const std::shared_
 // A provider's clearing account ref: its name ("Skrill").
 std::string providerRef(ledger_api::PaymentProvider provider) noexcept;
 // The API's view of a ledger account key: its type, owner, unit and ref. nullptr only if the model
-// refuses it (an empty ref where one is required).
+// refuses it (a ref longer than an AccountRef).
 std::shared_ptr<Account> accountOf(const ledger::AccountKey& key) noexcept;
 
 // Who posts and why: this service, the platform's reason, and staff's actor and comment.
@@ -170,7 +175,7 @@ struct CasinoLegs
   std::optional<std::string> unavailable                  = std::nullopt;
 };
 
-CasinoLegs casinoLegs(const std::vector<std::string>& callbackIds) noexcept;
+CasinoLegs casinoLegs(const std::vector<ledger_api::RefId>& callbackIds) noexcept;
 
 // A stored value the API can't show: only a corrupt row (or a bug) makes one. Logs it and returns
 // the reason a read answers with (as unavailable: nothing here throws, and a handler can't answer

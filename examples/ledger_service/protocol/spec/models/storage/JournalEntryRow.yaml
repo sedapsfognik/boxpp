@@ -1,0 +1,5 @@
+name: JournalEntryRow
+type: NewEntry
+description: A journal entry as stored, without its links, transfers and postings
+properties:
+  id: EntryId

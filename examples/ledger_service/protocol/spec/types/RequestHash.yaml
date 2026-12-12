@@ -1,0 +1,5 @@
+name: RequestHash
+type: string
+description: The hash of what a posting asked for - the same idempotency key with another request is a conflict
+minLength: 1
+maxLength: 16

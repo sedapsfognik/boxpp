@@ -18,6 +18,12 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   `uint64_t`: no implicit or explicit conversion in either direction.
   Behaviour goes in free functions, never in a hand-written class (`cpp.class`
   is rejected).
+- **A number has its root primitive's arithmetic, and every result is that
+  primitive** (decided 2026-12-12): `+ - * / %`, unary `+ -` and the comparisons
+  (`<boxpp/types/strong_number.hpp>`). The way back to the strong type is
+  `create()`, which validates. Operands are a primitive number or a strong type
+  of the same line (ancestors and descendants, never siblings). Overflow behaves
+  as the primitive's: the caller checks untrusted values.
 - **Derivation only narrows.** Derived types and models may tighten limits and
   patterns, never widen them. The only way back to a parent model is
   `XxxValidator::toParent(model)`.
@@ -102,7 +108,9 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   duplicate, a primitive's name or a cycle fails generation.
 - Each type is one of two kinds:
   - **strong** (the default): a generated class with `create()` → `ValueResult`,
-    `value()`, comparisons and `std::hash`, and no conversions.
+    `value()`, comparisons and `std::hash`, and no conversions. A number also
+    derives from `boxpp::StrongNumber` and lists its `lineage` (itself and its
+    strong ancestors), which gives it its root's arithmetic.
   - **representation**: `cpp.type`, `cpp.from`, `cpp.to`, `cpp.include` map it
     to an existing C++ type (`std::chrono::…`). It must derive from a primitive.
 

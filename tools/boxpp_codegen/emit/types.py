@@ -15,6 +15,7 @@ For every *strong* type (a derived type without a `cpp:` block) it writes
       static boxpp::ValueResult<NoteId> create(value_type) noexcept;  // validates
       const value_type& value() const noexcept;                        // extracts
       ==, !=, <  — only against the same type
+      using lineage = boxpp::TypeList<NoteId, …>   // a number: itself and its strong ancestors
     private:  constructor (generated code uses boxpp::detail::StrongTypeAccess)
     };
     }
@@ -22,6 +23,13 @@ For every *strong* type (a derived type without a `cpp:` block) it writes
 
 There are no conversions to or from any other type — not even its parent: a
 NoteId and a TableId are different types even though both are u64.
+
+A *number* (its chain ends at an integer or floating-point primitive, with no
+representation on the way) also derives from boxpp::StrongNumber and lists its
+`lineage`, which gives it its root primitive's arithmetic and comparisons
+(<boxpp/types/strong_number.hpp>): every result is the root primitive, so it is
+typed again only through create(). The other operand is a primitive number or a
+strong type of its own line (an ancestor or a descendant, never a sibling).
 
 A project's run skips boxpp's own types. `--boxpp` generates those instead —
 once, by boxpp core, into namespace boxpp, as <output dir>/<name>.hpp
@@ -35,7 +43,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.spec.types import (
@@ -110,8 +118,24 @@ def _describe(t: TypeInfo) -> List[str]:
     return lines
 
 
+def _lineage(t: TypeInfo, registry: TypeRegistry, namespace: str) -> Optional[List[Tuple[str, str]]]:
+    """(namespace, class) of t and its strong ancestors when t is a number, else None."""
+    if t.root not in INTEGER_PRIMITIVES and t.root not in FLOAT_PRIMITIVES:
+        return None
+    if registry.nearest_representation(t.parent) is not None:
+        return None
+    line = []
+    for name in t.chain[:-1]:
+        a = registry.types.get(name)
+        if a is None or a.kind != "strong":
+            return None
+        line.append(("boxpp" if a.is_boxpp else namespace, a.cpp_class))
+    return line
+
+
 def generate_header(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
     cls = t.cpp_class
+    lineage = _lineage(t, registry, namespace)
     value_type = t.value_cpp(registry)
     rep = registry.nearest_representation(t.parent)
     wire_expr = rep.rep_to.replace("{value}", "value") if rep else "value"
@@ -121,6 +145,8 @@ def generate_header(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
                 "<optional>", "<string>", "<utility>"}
     if rep and rep.include:
         includes.add(rep.include)
+    if lineage:
+        includes.add("<boxpp/types/strong_number.hpp>")
 
     hash_expr = f"std::hash<{t.root_cpp}>{{}}(static_cast<{t.root_cpp}>({rep.rep_to.replace('{value}', 'v.value()')}))" \
         if rep else f"std::hash<{value_type}>{{}}(v.value())"
@@ -132,12 +158,26 @@ def generate_header(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
         out.append(f"#include {inc}\n")
     out.append("\n")
     out.append(f"namespace {namespace}\n{{\n\n")
+    ancestors = [c for ns, c in (lineage or [])[1:] if ns == namespace]
+    for c in ancestors:
+        out.append(f"class {c};\n")
+    if ancestors:
+        out.append("\n")
     out.extend(line + "\n" for line in _describe(t))
     out.append("///\n")
     out.append("/// A strong type: create() validates, value() extracts. It never converts to or\n")
     out.append("/// from another type (not even its parent).\n")
-    out.append(f"class {cls} final\n{{\npublic:\n")
-    out.append(f"  using value_type = {value_type};\n\n")
+    if lineage:
+        out.append(f"/// A number: it has {t.root_cpp}'s arithmetic and comparisons, and every result is a\n")
+        out.append(f"/// {t.root_cpp} (<boxpp/types/strong_number.hpp>); create() types it again.\n")
+        out.append(f"class {cls} final : public boxpp::StrongNumber\n{{\npublic:\n")
+    else:
+        out.append(f"class {cls} final\n{{\npublic:\n")
+    out.append(f"  using value_type = {value_type};\n")
+    if lineage:
+        names = ", ".join(c if ns == namespace else f"{ns}::{c}" for ns, c in lineage)
+        out.append(f"  using lineage    = boxpp::TypeList<{names}>;\n")
+    out.append("\n")
     out.append(f"  static boxpp::ValueResult<{cls}> create(value_type value) noexcept\n  {{\n")
     out.append(f"    static const {validator_decl};\n")
     out.append(f"    if (auto err = validator.validateValue({wire_expr}))\n    {{\n")

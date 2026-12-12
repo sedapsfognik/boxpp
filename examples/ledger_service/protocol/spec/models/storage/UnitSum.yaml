@@ -1,0 +1,5 @@
+name: UnitSum
+type: MoneyConfig
+description: The sum of the balances held in one money type and currency
+properties:
+  sum: Cents

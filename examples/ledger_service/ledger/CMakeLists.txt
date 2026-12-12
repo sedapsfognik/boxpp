@@ -4,7 +4,7 @@
 # Built as part of examples/ledger_service (add_subdirectory(ledger)): its
 # PostgreSQL storage uses boxpp's sqlpp11 stack and the tables generated from
 # the service's schema snapshot (db/ledger/schema.sql).
-#   ledger_core      engine, catalog, templates, reconciliation, in-memory storage (no I/O)
+#   ledger_core      engine, catalog, templates, reconciliation, in-memory storage, storage models (no I/O)
 #   ledger_postgres  the PostgreSQL storage (sqlpp11)
 #   ledger_seed_sql  prints the chart's seed migration
 #   ledger_tests     GTest: unit, template, property, differential and PostgreSQL tests
@@ -19,6 +19,7 @@ add_library(ledger_core STATIC
   src/core/validation.cpp
   src/engine/ledger.cpp
   src/storage/memory_storage.cpp
+  src/storage/rows.cpp
   src/templates/chart.cpp
   src/templates/common.cpp
   src/templates/payments.cpp
@@ -28,9 +29,9 @@ add_library(ledger_core STATIC
   src/reconcile/reconciler.cpp
 )
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-# boxpp's checked access (<boxpp/safe.hpp>, header-only, the standard library only): the library
-# links nothing of boxpp.
-target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/include)
+# The storage hands out the protocol's validated models (protocol/spec/models/storage), so the library
+# links the generated validators (and, through them, boxpp core: <boxpp/safe.hpp> too).
+target_link_libraries(ledger_core PUBLIC service_protocol_validators)
 target_compile_features(ledger_core PUBLIC cxx_std_20)
 # The enums are the spec's (protocol/spec/enums/*.yaml): #include "generated/cpp/enums/AccountType.hpp"
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../protocol)
