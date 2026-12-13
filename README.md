@@ -1146,11 +1146,14 @@ changing a nested model / enum type is a generator error.
 
 **Generated C++** — a derived model is a model like any other (its own class,
 validator, getters with the narrowed types). There is no C++ inheritance and no
-implicit conversion; the one way back to the parent is explicit and always
-succeeds:
+implicit conversion; the one way back to an ancestor is explicit and always
+succeeds: `to<Ancestor>()`, by value, for every ancestor up the `type:` chain (parent,
+grandparent, …):
 
 ```cpp
-std::shared_ptr<NoteContent> content = NoteValidator::toNoteContent(*note);
+NoteContent content = NoteValidator::toNoteContent(*note);
+// AccountData (type: AccountBalance) → AccountBalance (type: Account) → Account:
+Account account = AccountDataValidator::toAccount(data);
 ```
 
 **Wire** — JSON, SQL, the JS clients and QML models see all fields flat. Protobuf numbers stay

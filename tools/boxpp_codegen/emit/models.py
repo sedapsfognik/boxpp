@@ -31,10 +31,10 @@ _GENERATED_NS = "boxpp"
 # legacy `type: external` specs), loaded in run() for the spec being generated.
 _type_registry: TypeRegistry = TypeRegistry()
 
-# Set while generating a derived model (spec `type: <ParentModel>`): the parent's
-# name and its resolved definition, for the explicit upcast toParent(model).
-_derivation_parent: Optional[str] = None
-_derivation_parent_def: Optional["ModelDef"] = None
+# Set while generating a derived model (spec `type: <ParentModel>`): every ancestor up the
+# `type:` chain (parent first, then grandparent, …, the root model), each with its resolved
+# definition, for the explicit upcasts to<Ancestor>(model).
+_derivation_ancestors: List[Tuple[str, "ModelDef"]] = []
 
 # The spec file being generated, named in every file's banner.
 _source: str = ""
@@ -907,24 +907,34 @@ def _upcast_arg(df: FieldConstraint, bf: FieldConstraint) -> str:
             f": std::optional<{elem_type}>())")
 
 
-def _generate_upcast(defn: ModelDef) -> Tuple[str, str]:
-    """(declaration, definition) of `static std::shared_ptr<Parent> toParent(const Model&)`."""
-    if not _derivation_parent or _derivation_parent_def is None:
-        return "", ""
-    parent = _derivation_parent
+def _generate_upcast(defn: ModelDef, ancestor: str, ancestor_def: ModelDef) -> Tuple[str, str]:
+    """(declaration, definition) of `static Ancestor toAncestor(const Model&)`: the ancestor, by
+    value, built through its validator from this model's values for the ancestor's fields."""
     model = defn.object_name
     validator = f"{model}Validator"
     by_name = {f.field_name: f for f in defn.fields + defn.consts}
     consts = {c.field_name for c in defn.consts if _const_is_string(c)}
     args = [f"std::string(model.{bf.field_name}())" if bf.field_name in consts else _upcast_arg(by_name[bf.field_name], bf)
-            for bf in _create_param_fields(_derivation_parent_def)]
-    decl = (f"    /// The {parent} this {model} derives from (spec `type: {parent}`). Every {model} is a\n"
-            f"    /// valid {parent}, so this always succeeds; it is the only conversion between them.\n"
-            f"    static std::shared_ptr<{parent}> to{parent}(const {model}& model) noexcept;\n\n")
-    body = ",\n        ".join(args)
-    definition = (f"inline std::shared_ptr<{parent}> {validator}::to{parent}(const {model}& model) noexcept\n{{\n"
-                  f"    return {parent}Validator::create(\n        {body}).model;\n}}\n\n")
+            for bf in _create_param_fields(ancestor_def)]
+    decl = (f"    /// The {ancestor} this {model} derives from (spec `type:` chain), by value. Every {model} is\n"
+            f"    /// a valid {ancestor}, so this always succeeds; it is the only conversion between them.\n"
+            f"    static {ancestor} to{ancestor}(const {model}& model) noexcept;\n\n")
+    body = "".join(f"\n        {a}," for a in args)
+    definition = (f"inline {ancestor} {validator}::to{ancestor}(const {model}& model) noexcept\n{{\n"
+                  f"    const auto result = {ancestor}Validator::create({ancestor}::Fields{{{body}\n    }});\n"
+                  f"    if (result.model) {{\n"
+                  f"        return *result.model;\n"
+                  f"    }}\n"
+                  f"    boxpp::fatal(\"{validator}::to{ancestor}: a valid {model} is not a valid {ancestor}: \" +\n"
+                  f"                 result.error.value_or(\"no model\"));\n"
+                  f"}}\n\n")
     return decl, definition
+
+
+def _generate_upcasts(defn: ModelDef) -> Tuple[str, str]:
+    """to<Ancestor>() for every ancestor up the `type:` chain, parent first."""
+    pairs = [_generate_upcast(defn, name, ancestor_def) for name, ancestor_def in _derivation_ancestors]
+    return "".join(d for d, _ in pairs), "".join(d for _, d in pairs)
 
 
 def _generate_header(defn: ModelDef) -> Tuple[str, str]:
@@ -997,9 +1007,10 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     for ext_inc in _collect_external_type_includes(defn):
         out.append(f"#include {ext_inc}\n")
 
-    # Derived model: the parent's validator (for the upcast)
-    if _derivation_parent:
-        out.append(f"#include \"{_derivation_parent}Validator.hpp\"\n")
+    # Derived model: every ancestor's validator (for the upcasts)
+    for ancestor, _ in _derivation_ancestors:
+        out.append(f"#include \"{ancestor}Validator.hpp\"\n")
+    if _derivation_ancestors:
         out.append("#include <vector>\n")
     
     out.append("#include <cstdint>\n")
@@ -1045,7 +1056,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     # Static write(model, writer) — declaration only
     out.append(f"    static boxpp::WriteResult<> write(const {model_name}& model, boxpp::IDataWriter& writer) noexcept;\n\n")
 
-    upcast_decl, upcast_def = _generate_upcast(defn)
+    upcast_decl, upcast_def = _generate_upcasts(defn)
     if upcast_decl:
         out.append(upcast_decl)
 
@@ -1104,6 +1115,8 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     impl.append(f"{banner('models', _source)}\n")
     impl.append(f"#include \"{class_name}.hpp\"\n")
     impl.extend(impl_includes)
+    if upcast_def:
+        impl.append("#include <boxpp/fatal.hpp>\n")
     impl.append("\n")
     impl.append(_generate_static_create_def(defn))
     impl.append("\n")
@@ -2157,9 +2170,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
 
 
 def _generate_from_file(schema_path: str, out_dir: str) -> None:
-    global _derivation_parent, _derivation_parent_def, _source
+    global _derivation_ancestors, _source
     _source = os.path.basename(schema_path)
-    _derivation_parent, _derivation_parent_def = None, None
+    _derivation_ancestors = []
     print(f"Parsing schema definition from: {schema_path}")
 
     data = load_spec(schema_path)
@@ -2183,14 +2196,18 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
         # A derived model (`type: <ParentModel>`) is generated from its flattened
         # spec: every inherited field plus its own (see boxpp_codegen/spec/models.py).
         flat = flatten_model(schema_path, _type_registry)
-        parent_flat = flatten_model(flat.parent_path, _type_registry)
         print(f"Derived model: {' -> '.join(flat.chain)}")
         data = flat.data
-        parent_def = _model_from_spec(parent_flat.data)
-        for f in parent_def.fields:
-            _resolve_field_refs(f, str(flat.parent_path))
-        _split_consts(parent_def)
-        _derivation_parent, _derivation_parent_def = flat.parent, parent_def
+        # Every ancestor up the chain, parent first: each gets a to<Ancestor>() upcast.
+        step = flat
+        while step.parent is not None and step.parent_path is not None:
+            ancestor_flat = flatten_model(step.parent_path, _type_registry)
+            ancestor_def = _model_from_spec(ancestor_flat.data)
+            for f in ancestor_def.fields:
+                _resolve_field_refs(f, str(step.parent_path))
+            _split_consts(ancestor_def)
+            _derivation_ancestors.append((step.parent, ancestor_def))
+            step = ancestor_flat
     elif schema_type == "object":
         flatten_model(schema_path, _type_registry)  # the model rules (`unique:`, `const:`, …)
     else:

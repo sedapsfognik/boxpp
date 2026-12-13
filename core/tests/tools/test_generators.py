@@ -9,6 +9,7 @@ small protocol written to a temporary folder, and checks what it wrote.
 """
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -357,6 +358,69 @@ class TestFields(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("a field can't be named 'fields': every model has fields()", result.stderr)
         self.assertFalse((p.out / "Form.hpp").exists())
+
+
+class TestUpcasts(unittest.TestCase):
+    """A derived model's validator has `static Ancestor toAncestor(const Model&) noexcept` for every
+    ancestor up its `type:` chain: the ancestor by value, built through the ancestor's validator from
+    the model's values; a failure is a programming error (boxpp::fatal), never a null."""
+
+    def _generate(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        p.write("types/AccountId.yaml", "name: AccountId\ntype: u64\nminimum: 1\n")
+        p.write("models/MoneyConfig.yaml", "name: MoneyConfig\ntype: object\nproperties:\n  currency: string\n")
+        p.write("models/Account.yaml", "name: Account\ntype: MoneyConfig\nproperties:\n  id: u64\n")
+        p.write("models/AccountBalance.yaml",
+                "name: AccountBalance\ntype: Account\nproperties:\n  id: AccountId\n  balance: i64\n")
+        p.write("models/AccountData.yaml", "name: AccountData\ntype: AccountBalance\nproperties:\n  version: u32\n")
+        specs = [p.spec / "models" / f"{n}.yaml" for n in ("MoneyConfig", "Account", "AccountBalance", "AccountData")]
+        _run("models", *specs, "-o", p.out, "--namespace", "demo")
+        return lambda name: ((p.out / f"{name}Validator.hpp").read_text(), (p.out / f"{name}Validator.cpp").read_text())
+
+    def test_every_ancestor_has_an_upcast_by_value(self):
+        validator, _ = self._generate()("AccountData")
+        for ancestor in ("AccountBalance", "Account", "MoneyConfig"):
+            self.assertIn(f"    static {ancestor} to{ancestor}(const AccountData& model) noexcept;\n", validator)
+            self.assertIn(f'#include "{ancestor}Validator.hpp"\n', validator)
+        self.assertNotIn("std::shared_ptr<AccountBalance>", validator)
+        self.assertLess(validator.index("toAccountBalance("), validator.index("toAccount("), "parent first")
+        self.assertLess(validator.index("toAccount("), validator.index("toMoneyConfig("), "then up the chain")
+
+    def test_an_upcast_builds_the_ancestor_from_its_fields(self):
+        _, impl = self._generate()("AccountData")
+        self.assertIn("#include <boxpp/fatal.hpp>\n", impl)
+        self.assertIn("MoneyConfig AccountDataValidator::toMoneyConfig(const AccountData& model) noexcept\n{\n"
+                      "    const auto result = MoneyConfigValidator::create(MoneyConfig::Fields{\n"
+                      "        model.currency(),\n"
+                      "    });\n"
+                      "    if (result.model) {\n"
+                      "        return *result.model;\n"
+                      "    }\n"
+                      "    boxpp::fatal(\"AccountDataValidator::toMoneyConfig: a valid AccountData is not a valid "
+                      "MoneyConfig: \" +\n"
+                      "                 result.error.value_or(\"no model\"));\n"
+                      "}\n", impl)
+        # Account's id is a u64, narrowed to AccountId below it: two levels up it is the u64 again.
+        self.assertIn("    const auto result = AccountValidator::create(Account::Fields{\n"
+                      "        model.currency(),\n"
+                      "        (model.id()).value(),\n"
+                      "    });\n", impl)
+        self.assertIn("    const auto result = AccountBalanceValidator::create(AccountBalance::Fields{\n"
+                      "        model.currency(),\n"
+                      "        model.id(),\n"
+                      "        model.balance(),\n"
+                      "    });\n", impl)
+
+    def test_one_level_has_one_upcast_and_a_root_none(self):
+        files = self._generate()
+        validator, _ = files("Account")
+        self.assertIn("    static MoneyConfig toMoneyConfig(const Account& model) noexcept;\n", validator)
+        self.assertEqual(re.findall(r"static \w+ to\w+\(const Account& model\)", validator),
+                         ["static MoneyConfig toMoneyConfig(const Account& model)"])
+        root, root_impl = files("MoneyConfig")
+        self.assertNotIn(" toMoneyConfig(", root)
+        self.assertNotIn("boxpp/fatal.hpp", root_impl)
 
 
 class TestEnumArrays(unittest.TestCase):

@@ -1,6 +1,7 @@
 // Model derivation: spec/models/Animal.yaml ← Dog.yaml (type: Animal) ← Puppy.yaml (type: Dog).
 // Derived models inherit every field, narrow inherited ones and add their own;
-// the only conversion to a parent is the explicit, always-successful toParent().
+// the only conversion to an ancestor is the explicit, always-successful to<Ancestor>(), by
+// value, which a derived model has for every ancestor up its `type:` chain.
 
 #include "models/AnimalValidator.hpp"
 #include "models/DogValidator.hpp"
@@ -10,6 +11,7 @@
 
 #include <chrono>
 #include <string>
+#include <utility>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <gtest/gtest.h>
@@ -108,13 +110,12 @@ TEST(DerivedModelsTest, ToAnimalIsTheExplicitUpcast)
   const auto [dog, err] = fromJson<DogValidator>(dogJson());
   ASSERT_TRUE(dog) << err.value_or("");
 
-  const std::shared_ptr<Animal> animal = DogValidator::toAnimal(*dog);
-  ASSERT_TRUE(animal);
-  EXPECT_EQ(animal->id(), 7u); // UserId → u64
-  EXPECT_EQ(animal->name(), "Rex");
-  EXPECT_EQ(animal->legs(), std::optional<uint8_t>(4)); // u8 → optional<u8>
-  EXPECT_EQ(animal->nickname(), dog->nickname());
-  EXPECT_EQ(animal->born_at(), dog->born_at());
+  const Animal animal = DogValidator::toAnimal(*dog);
+  EXPECT_EQ(animal.id(), 7u); // UserId → u64
+  EXPECT_EQ(animal.name(), "Rex");
+  EXPECT_EQ(animal.legs(), std::optional<uint8_t>(4)); // u8 → optional<u8>
+  EXPECT_EQ(animal.nickname(), dog->nickname());
+  EXPECT_EQ(animal.born_at(), dog->born_at());
 }
 
 TEST(DerivedModelsTest, ToAnimalCarriesANestedModel)
@@ -127,16 +128,15 @@ TEST(DerivedModelsTest, ToAnimalCarriesANestedModel)
                          });
   const auto [dog, err] = fromJson<DogValidator>(withHome);
   ASSERT_TRUE(dog) << err.value_or("");
-  const auto animal = DogValidator::toAnimal(*dog);
-  ASSERT_TRUE(animal);
-  ASSERT_TRUE(animal->home().has_value());
-  EXPECT_EQ(animal->home()->city(), "Springfield");
-  EXPECT_EQ(animal->home(), dog->home()) << "the parent holds an equal copy";
-  EXPECT_NE(&*animal->home(), &*dog->home()) << "the parent gets its own copy";
+  const Animal animal = DogValidator::toAnimal(*dog);
+  ASSERT_TRUE(animal.home().has_value());
+  EXPECT_EQ(animal.home()->city(), "Springfield");
+  EXPECT_EQ(animal.home(), dog->home()) << "the parent holds an equal copy";
+  EXPECT_NE(&*animal.home(), &*dog->home()) << "the parent gets its own copy";
 
   const auto [homeless, err2] = fromJson<DogValidator>(dogJson());
   ASSERT_TRUE(homeless) << err2.value_or("");
-  EXPECT_FALSE(DogValidator::toAnimal(*homeless)->home().has_value()) << "an absent nested model stays absent";
+  EXPECT_FALSE(DogValidator::toAnimal(*homeless).home().has_value()) << "an absent nested model stays absent";
 }
 
 TEST(DerivedModelsTest, PuppyIsTwoLevelsDeep)
@@ -147,12 +147,9 @@ TEST(DerivedModelsTest, PuppyIsTwoLevelsDeep)
   ASSERT_TRUE(puppy) << err.value_or("");
   EXPECT_EQ(puppy->age_weeks(), 10);
 
-  const auto dog = PuppyValidator::toDog(*puppy);
-  ASSERT_TRUE(dog);
-  EXPECT_EQ(dog->breed(), puppy->breed());
-  const auto animal = DogValidator::toAnimal(*dog);
-  ASSERT_TRUE(animal);
-  EXPECT_EQ(animal->id(), 7u);
+  const Dog dog = PuppyValidator::toDog(*puppy);
+  EXPECT_EQ(dog.breed(), puppy->breed());
+  EXPECT_EQ(DogValidator::toAnimal(dog).id(), 7u);
 
   // Puppy narrows name again: at least 2 characters
   boxpp::test::setMember(j, "name", "R");
@@ -181,7 +178,32 @@ TEST(DerivedModelsTest, ModelWithoutOwnFieldsIsStillItsOwnType)
   ASSERT_TRUE(pet) << err.value_or("");
   EXPECT_FALSE(pet->legs().has_value()); // optional, as in Animal
 
-  const auto animal = PetValidator::toAnimal(*pet);
-  ASSERT_TRUE(animal);
-  EXPECT_EQ(animal->name(), pet->name());
+  const Animal animal = PetValidator::toAnimal(*pet);
+  EXPECT_EQ(animal.name(), pet->name());
+}
+
+TEST(DerivedModelsTest, PuppyConvertsToEveryAncestor)
+{
+  // Puppy → Dog → Animal: a to<Ancestor>() for each, by value, without going through Dog
+  static_assert(std::is_same_v<decltype(PuppyValidator::toDog(std::declval<const Puppy&>())), Dog>);
+  static_assert(std::is_same_v<decltype(PuppyValidator::toAnimal(std::declval<const Puppy&>())), Animal>);
+
+  auto j = dogJson();
+  boxpp::test::setMember(j, "age_weeks", 10);
+  boxpp::test::setMember(j,
+                         "home",
+                         nlohmann::json{
+                           {"city", "Springfield"},
+                         });
+  const auto [puppy, err] = fromJson<PuppyValidator>(j);
+  ASSERT_TRUE(puppy) << err.value_or("");
+
+  const Animal animal = PuppyValidator::toAnimal(*puppy);
+  EXPECT_EQ(animal.id(), 7u); // UserId → u64, two levels up
+  EXPECT_EQ(animal.name(), "Rex");
+  EXPECT_EQ(animal.legs(), std::optional<uint8_t>(4)); // u8 → optional<u8>
+  EXPECT_EQ(animal.nickname(), puppy->nickname());
+  EXPECT_EQ(animal.born_at(), puppy->born_at());
+  EXPECT_EQ(animal.home(), puppy->home());
+  EXPECT_EQ(animal, DogValidator::toAnimal(PuppyValidator::toDog(*puppy))) << "the same Animal either way";
 }

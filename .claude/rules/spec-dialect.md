@@ -29,8 +29,8 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   alike, so a reader tells stored data from triggers (requests, events) and answers at a glance.
   Never `Row`: not every storage is a table.
 - **Derivation only narrows.** Derived types and models may tighten limits and
-  patterns, never widen them. The only way back to a parent model is
-  `XxxValidator::toParent(model)`.
+  patterns, never widen them. The only way back to an ancestor model is
+  `XxxValidator::to<Ancestor>(model)`, by value, for every ancestor.
 - **Resources are declared by name and always required.** There is no optional
   resource and no `optional: true` flag. "Optional" in boxpp means only `optional<T>`.
 - **One driver per database.** Don't offer "PostgreSQL or MySQL" variants of
@@ -143,6 +143,10 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 
 - `type: <ParentModel>` inherits every field. Parent fields come first, then the
   child's own. The spec may omit `properties:`.
+- A derived model's validator has `static Ancestor toAncestor(const Model&) noexcept` for every
+  ancestor up the chain (parent, grandparent, …, the root model): the ancestor by value, built
+  through the ancestor's validator from the model's values for its fields. A valid model is a
+  valid ancestor, so a failure is a programming error (`boxpp::fatal`).
 - Protobuf field numbers: the root model's fields get 1…99, and each derivation
   level starts at `level*100+1`. `protoNumber:` pins a number.
 - `const: <value>` fixes a required integer or string field, within the field's
