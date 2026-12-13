@@ -549,19 +549,20 @@ class TestEnumArrays(unittest.TestCase):
 
     def test_elements_are_read_like_a_scalar_enum_field(self):
         _, _, impl = self._generate()
-        self.assertIn('elemReader->getStringField("value", raw)', impl)
+        self.assertIn('elementReader->getStringField("value", raw)', impl)
         self.assertIn("demo::fromString<demo::Color>(*raw)", impl)
-        self.assertIn('elemReader->getInt64Field("value", raw)', impl)
+        self.assertIn('elementReader->getInt64Field("value", raw)', impl)
         self.assertIn("demo::fromInt<demo::Level>(", impl)
         self.assertIn('errors.add("[colors][" + std::to_string(i) + "] has invalid enum value: " + *raw);', impl)
         self.assertIn('errors.add("[levels][" + std::to_string(i) + "] has invalid enum value: " + std::to_string(*raw));', impl)
-        self.assertIn('if (const auto sizeErr = reader.getArrayFieldSize("colors", arrSize); sizeErr.has_value()) {', impl,
+        self.assertIn('if (const std::optional<std::string> sizeError = reader.getArrayFieldSize("colors", arraySize); '
+                      'sizeError.has_value()) {', impl,
                       "a required array must be there")
 
     def test_elements_are_written_as_names_and_numbers(self):
         _, _, impl = self._generate()
-        self.assertIn('arr.add(std::string(demo::toString(elem).value_or("")));', impl)
-        self.assertIn("for (const auto& elem : *model.levels()) {\n            arr.add(elem);", impl)
+        self.assertIn('items.add(std::string(demo::toString(element).value_or("")));', impl)
+        self.assertIn("for (const auto& element : *model.levels()) {\n            items.add(element);", impl)
 
     def test_create_refuses_a_value_the_enum_does_not_have(self):
         _, _, impl = self._generate()

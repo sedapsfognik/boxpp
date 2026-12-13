@@ -483,7 +483,8 @@ def generate_impl(spec: Dict) -> str:
     extra_setup = ""
     if resources["http"]:
         extra_setup += f"""
-void {service_name}::setupHttpRoutes() noexcept {{
+void {service_name}::setupHttpRoutes() noexcept
+{{
   // Each endpoint is bound to the HTTP server its key names (`http/<server>/…`).
   using namespace Pistache::Rest;
   for (const auto& boxppServerName_ : declaredResources().http) {{
@@ -493,7 +494,8 @@ void {service_name}::setupHttpRoutes() noexcept {{
 """
     if resources["rabbitmq"]:
         extra_setup += f"""
-void {service_name}::setupRmqRoutes() noexcept {{
+void {service_name}::setupRmqRoutes() noexcept
+{{
   // One consumer per queue (rmq/<connection>/<queue>): declared, bound as its
   // spec says, dispatching each message by the queue's family field.
   BOXPP_BIND_REGISTERED_RMQ_ROUTES({service_name}, (std::vector<boxpp::RmqQueueDef>{{
@@ -503,21 +505,24 @@ void {service_name}::setupRmqRoutes() noexcept {{
 """
     if resources["websocket"]:
         extra_setup += f"""
-void {service_name}::setupWsRoutes() noexcept {{
+void {service_name}::setupWsRoutes() noexcept
+{{
   // Each handler is served on the WebSocket server its key names (`ws/<server>/…`).
   BOXPP_BIND_REGISTERED_WS_ROUTES({service_name});
 }}
 """
     if resources["tgbot"]:
         extra_setup += f"""
-void {service_name}::setupTgBotRoutes() noexcept {{
+void {service_name}::setupTgBotRoutes() noexcept
+{{
   // Each handler belongs to the bot its key names (`tgbot/<bot>/<Model>`).
   BOXPP_BIND_REGISTERED_TG_ROUTES({service_name});
 }}
 """
     if has_chron:
         extra_setup += f"""
-void {service_name}::setupChronRoutes() noexcept {{
+void {service_name}::setupChronRoutes() noexcept
+{{
   BOXPP_BIND_REGISTERED_CHRON_ROUTES({service_name});
 }}
 """
@@ -532,9 +537,12 @@ void {service_name}::setupChronRoutes() noexcept {{
 #include <boxpp/service/http/HttpService.hpp>
 {extra_includes}
 {service_name}::{service_name}(Settings::CPtr settings) noexcept
-    : BaseService(std::move(settings), declaredResources()) {{}}
+    : BaseService(std::move(settings), declaredResources())
+{{
+}}
 
-const boxpp::DeclaredResources& {service_name}::declaredResources() noexcept {{
+const boxpp::DeclaredResources& {service_name}::declaredResources() noexcept
+{{
   static const boxpp::DeclaredResources declared{{
 {declared},
   }};

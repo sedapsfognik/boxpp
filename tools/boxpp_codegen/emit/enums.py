@@ -17,6 +17,7 @@ fromString, fromInt and allValues are boxpp's templates; an enum generated in an
 """
 
 import os
+import textwrap
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -72,6 +73,13 @@ def _group_getter(group: str) -> str:
     return "get" + group[2:] if group.startswith("is") and group[2:3].isupper() else ""
 
 
+def _doc_comment(text: str) -> str:
+    """The spec's description as `///` lines of at most 100 characters."""
+    lines = [wrapped for paragraph in str(text or "").strip().splitlines()
+             for wrapped in (textwrap.wrap(paragraph, 96) or [""])]
+    return "".join(f"/// {line}".rstrip() + "\n" for line in lines)
+
+
 def generate_enum_header(spec: EnumSpec) -> str:
     """<Name>.hpp: the enum class, alone."""
     values = "".join(f"  {value_name} = {number},\n" for value_name, number in spec.values)
@@ -83,8 +91,7 @@ def generate_enum_header(spec: EnumSpec) -> str:
 namespace {spec.namespace}
 {{
 
-/// {spec.description}
-enum class {spec.name} : {spec.underlying}
+{_doc_comment(spec.description)}enum class {spec.name} : {spec.underlying}
 {{
 {values}}};
 
