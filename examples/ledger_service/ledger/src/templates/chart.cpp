@@ -154,34 +154,34 @@ void accountTypes(Catalog& c) noexcept
       OwnerType::Player,
       RefType::Bonus,
       false,
-      "What a casino bonus may still pay into real money: its cash-out cap minus what it delivered (ALLOWANCE unit). "
+      "What a casino bonus may still pay into real money: its cash-out cap minus what it delivered (money type Allowance). "
       "Closed when the bonus is cancelled.");
   add(BonusControlSource,
       "bonus_control_source",
       OwnerType::House,
       std::nullopt,
       true,
-      "Counterpart of bonus allowances and live-bonus slots (ALLOWANCE and SLOT units).");
+      "Counterpart of bonus allowances and live-bonus slots (money types Allowance and BonusSlot).");
   add(BonusLiveSlot,
       "bonus_live_slot",
       OwnerType::Player,
       std::nullopt,
       false,
-      "1 while the player has a live casino bonus in the currency (SLOT unit): one at a time per currency.");
-  add(BonusLive, "bonus_live", OwnerType::Player, RefType::Bonus, false, "1 while this casino bonus is live (SLOT unit); closed when it settles.");
+      "1 while the player has a live casino bonus in the currency (money type BonusSlot): one at a time per currency.");
+  add(BonusLive, "bonus_live", OwnerType::Player, RefType::Bonus, false, "1 while this casino bonus is live (money type BonusSlot); closed when it settles.");
   add(PlayerRakePoints,
       "player_rake_points",
       OwnerType::Player,
       std::nullopt,
       false,
-      "The player's participation rake, exact (RAKE_POINTS unit: millionths of a minor unit). A counter, not money: the rake itself "
+      "The player's participation rake, exact (a RakePoints money type: millionths of a minor unit). A counter, not money: the rake itself "
       "is in house_rake. Only grows; rakeback, deposit and referral bonuses read it and pay money rounded once.");
   add(HouseRakePointsIssuer,
       "house_rake_points_issuer",
       OwnerType::House,
       RefType::Shard,
       true,
-      "Counterpart of rake attribution (RAKE_POINTS unit): minus every point issued, i.e. minus house_rake x 1,000,000. Sharded.");
+      "Counterpart of rake attribution (a RakePoints money type): minus every point issued, i.e. minus house_rake x 1,000,000. Sharded.");
 
   // Tournaments
   add(TournamentPool,
@@ -195,7 +195,7 @@ void accountTypes(Catalog& c) noexcept
       OwnerType::Pool,
       RefType::Competition,
       true,
-      "Issues a tournament's chips (TournamentChips unit): minus the chips in play. Must be 0 when the tournament closes.");
+      "Issues a tournament's chips (money type TournamentChips): minus the chips in play. Must be 0 when the tournament closes.");
 
   // House income
   add(HouseRake,
@@ -242,7 +242,12 @@ void accountTypes(Catalog& c) noexcept
       true,
       "Money in transit with a casino aggregator (net casino result, GGR).");
   add(TaxPayable, "tax_payable", OwnerType::External, RefType::Country, false, "Country tax we withhold from players and owe to a tax authority.");
-  add(HouseFxPosition, "house_fx_position", OwnerType::House, std::nullopt, true, "Open currency exposure from conversions, one per currency (the unit).");
+  add(HouseFxPosition,
+      "house_fx_position",
+      OwnerType::House,
+      std::nullopt,
+      true,
+      "Open currency exposure from conversions, one per currency (its money config).");
   add(HouseManualAdjustment,
       "house_manual_adjustment",
       OwnerType::House,
@@ -503,6 +508,23 @@ std::string enumCatalogSql() noexcept
        "DELETE FROM ledger_reason;\n"
        "DELETE FROM ledger_journal_template;\n"
        "DELETE FROM ledger_account_status;\n";
+  return o.str();
+}
+
+std::string chartNotesSql(const Catalog& c) noexcept
+{
+  std::ostringstream o;
+  o << "-- Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp) by\n"
+       "-- ledger::chart::chartNotesSql(). Do not edit by hand: a test fails when this file and the C++ catalog\n"
+       "-- differ. Regenerate with ledger_seed_sql --notes. Brings every account type's notes to the chart's\n"
+       "-- words, in a database seeded with older ones (20261205100001 seeds the current words).\n\n"
+       "-- migrate:up\n";
+  for (const auto& [id, d] : c.accountTypes())
+  {
+    o << "UPDATE ledger_account_type SET notes = " << sqlString(d.notes().value()) << " WHERE id = " << std::to_string(ledger_api::toInt(id)) << ";\n";
+  }
+  o << "\n-- migrate:down\n"
+       "-- The notes are documentation: rolling back keeps the current words.\n";
   return o.str();
 }
 

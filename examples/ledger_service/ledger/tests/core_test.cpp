@@ -274,6 +274,15 @@ TEST(Chart, SeedMigrationMatchesCatalog)
   EXPECT_EQ(file.str(), seedSql(*standardCatalog())) << "the chart's seed migration is out of date: regenerate it with ledger_seed_sql";
 }
 
+TEST(Chart, ChartNotesMigrationMatchesCatalog)
+{
+  std::ifstream in(std::string(LEDGER_MIGRATIONS_DIR) + "/20261213120000_chart_notes.sql");
+  ASSERT_TRUE(in) << "chart notes migration missing";
+  std::stringstream file;
+  file << in.rdbuf();
+  EXPECT_EQ(file.str(), chartNotesSql(*standardCatalog())) << "the chart notes migration is out of date: regenerate it with ledger_seed_sql --notes";
+}
+
 TEST(Chart, EnumCatalogMigrationMatchesTheEnums)
 {
   std::ifstream in(std::string(LEDGER_MIGRATIONS_DIR) + "/20261212120001_enum_catalog_values.sql");
