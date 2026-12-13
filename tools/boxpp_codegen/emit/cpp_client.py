@@ -17,7 +17,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.common.naming import pascal
-from boxpp_codegen.spec.service import SPEC_PATH_KEY, http_operations, load_service_spec
+from boxpp_codegen.spec.service import SPEC_PATH_KEY, http_operations, load_service_spec, model_info
 from boxpp_codegen.spec.models import load_spec
 from boxpp_codegen.spec.types import TypeRegistry, load_registry_or_exit
 
@@ -63,30 +63,19 @@ def _extract_path_vars(path: str) -> List[str]:
     return re.findall(r'\{(\w+)\}', path)
 
 
-def _is_request_model(name: str, models_dir: Optional[Path] = None) -> bool:
-    """Return True when the model file lives in the requests/ sub-directory.
-
-    When *models_dir* is provided we verify on disk (most accurate).
-    Otherwise we fall back to a naming heuristic:
-      • name contains "Request"  → request body / param model
-      • name ends   with "Path"  → URL path-parameter model
-      • name ends   with "Group" → composite input model (e.g. PoolGroup)
-    """
-    if models_dir is not None:
-        return (models_dir / "requests" / f"{name}.yaml").exists()
-    return "Request" in name or name.endswith("Path") or name.endswith("Group")
+def _model_path(spec: Dict, name: str) -> str:
+    """generated/cpp/models/<…>: where the model's spec is under models/ (spec/service.py
+    model_info), so a model in any subfolder (requests/, rmq/, core/…) is found."""
+    info = model_info(spec, name)
+    return info.include if info is not None else name
 
 
-def _model_include(name: str, models_dir: Optional[Path] = None) -> str:
-    if _is_request_model(name, models_dir):
-        return f'#include "generated/cpp/models/requests/{name}.hpp"'
-    return f'#include "generated/cpp/models/{name}.hpp"'
+def _model_include(spec: Dict, name: str) -> str:
+    return f'#include "generated/cpp/models/{_model_path(spec, name)}.hpp"'
 
 
-def _validator_include(name: str, models_dir: Optional[Path] = None) -> str:
-    if _is_request_model(name, models_dir):
-        return f'#include "generated/cpp/models/requests/{name}Validator.hpp"'
-    return f'#include "generated/cpp/models/{name}Validator.hpp"'
+def _validator_include(spec: Dict, name: str) -> str:
+    return f'#include "generated/cpp/models/{_model_path(spec, name)}Validator.hpp"'
 
 
 # ---------------------------------------------------------------------------
@@ -375,30 +364,6 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
 
 
 # ---------------------------------------------------------------------------
-# Collect all model includes
-# ---------------------------------------------------------------------------
-
-def _collect_includes(operations: List[Dict], models_dir: Optional[Path] = None) -> List[str]:
-    """Return deduplicated #include lines for all referenced models."""
-    seen: Set[str] = set()
-    includes: List[str] = []
-
-    def _add(line: str) -> None:
-        if line not in seen:
-            seen.add(line)
-            includes.append(line)
-
-    for op in operations:
-        for key in ("responseModel", "bodyModel", "queryModel", "pathModel", "multipartModel"):
-            model = op.get(key)
-            if model:
-                _add(_model_include(model, models_dir))
-                _add(_validator_include(model, models_dir))
-
-    return includes
-
-
-# ---------------------------------------------------------------------------
 # Main generator
 # ---------------------------------------------------------------------------
 
@@ -448,7 +413,7 @@ def _models_of(operations: List[Dict]) -> List[str]:
 def _client_header(spec: Dict, class_name: str, server: str, operations: List[Dict],
                    models_dir: Optional[Path], namespace: str) -> str:
     """<Service><Server>Client.hpp: the client of one HTTP server, declared."""
-    model_includes = "\n".join(_model_include(m, models_dir) for m in _models_of(operations))
+    model_includes = "\n".join(_model_include(spec, m) for m in _models_of(operations))
     declarations = "\n\n".join(_gen_declaration(op) for op in operations)
     return f"""\
 {banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
@@ -546,7 +511,7 @@ def _client_impl(spec: Dict, class_name: str, operations: List[Dict], models_dir
                  namespace: str) -> str:
     """<Service><Server>Client.cpp: its members. The private templates (the query string, the
     response parsers) are defined first: only this file uses them."""
-    validator_includes = "\n".join(_validator_include(m, models_dir) for m in _models_of(operations))
+    validator_includes = "\n".join(_validator_include(spec, m) for m in _models_of(operations))
     implementations = "\n\n".join(_gen_implementation(op, class_name[:-len("Client")], models_dir)
                                   for op in operations)
     return f"""\
