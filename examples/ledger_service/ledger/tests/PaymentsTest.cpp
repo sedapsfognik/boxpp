@@ -7,7 +7,6 @@
 #include "DepositReleasedValidator.hpp"
 #include "FundsConfiscatedValidator.hpp"
 #include "P2pTransferredValidator.hpp"
-#include "TestSupport.hpp"
 #include "WithdrawalExtrasValidator.hpp"
 #include "WithdrawalPaidValidator.hpp"
 #include "WithdrawalRequestedValidator.hpp"
@@ -18,7 +17,19 @@
 #include "generated/cpp/types/CountryCode.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "generated/cpp/types/RefId.hpp"
+#include "ledger/core/Amount.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/reconcile/Clean.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/other/OtherTemplates.hpp"
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
+#include "support/LedgerAnswers.hpp"
+#include "support/MemoryLedger.hpp"
+#include "support/RequestJson.hpp"
+#include "support/TestAccess.hpp"
+#include "support/TestMoney.hpp"
+#include "support/TestValues.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -95,13 +106,6 @@ std::string paymentJson(const Amount amount, const std::string& uuid, const std:
 std::string holdJson(const std::string& uuid, const std::string& more = {}) noexcept
 {
   return R"({"player_id":1,"money_config":)" + test::moneyJson(kEur) + R"(,"provider":19,"transaction_id":")" + uuid + R"(")" + more + "}";
-}
-
-// Whether the model refuses this JSON (a request without a field it requires).
-template<class Validator>
-bool refused(const std::string& json) noexcept
-{
-  return !Validator::template create<boxpp::NlohmannJsonReader>(json).model;
 }
 
 // What the platform adds to a deposit entry: its state row 777, the state in the key (empty: the
@@ -225,7 +229,7 @@ TEST(Payments, DebtWriteOff)
   MemoryLedger m;
   ASSERT_EQ(m.ledger.post(deposit::chargedBack(chargebackOf(40, kDepX, "cb"))).result(), PostingResult::Posted);
   EXPECT_EQ(m.balance(debtAccount()), -40);
-  EXPECT_TRUE(refused<DebtWrittenOffValidator>(writeOffJson("wo-1", R"(,"comment":"support ticket 42")"))) << "needs actor";
+  EXPECT_TRUE(test::refused<DebtWrittenOffValidator>(writeOffJson("wo-1", R"(,"comment":"support ticket 42")"))) << "needs actor";
   ASSERT_EQ(m.ledger.post(debt::writtenOff(writeOffOf("wo-1"))).result(), PostingResult::Posted);
   EXPECT_EQ(m.balance(debtAccount()), 0);
   EXPECT_EQ(m.balance(houseBadDebtExpenseAccount(kEur)), -40);
@@ -301,7 +305,7 @@ TEST(Payments, WithdrawalCancelAndPrmDecline)
   {
     return R"({"player_id":1,"idempotency_key":"c","funds":)" + eurJson(150) + R"(,"from":3,"transaction_id":")" + kWdB + R"(")" + staff + "}";
   };
-  EXPECT_TRUE(refused<FundsConfiscatedValidator>(confiscationJson(R"(,"comment":"support ticket 42")"))) << "needs actor";
+  EXPECT_TRUE(test::refused<FundsConfiscatedValidator>(confiscationJson(R"(,"comment":"support ticket 42")"))) << "needs actor";
   ASSERT_EQ(m.ledger.post(funds::confiscated(test::request<FundsConfiscatedValidator>(confiscationJson(kStaff)))).result(), PostingResult::Posted);
   EXPECT_EQ(m.balance(houseConfiscationAccount(kEur)), 150);
   EXPECT_TRUE(ledger::clean(m.reconcile()));

@@ -7,7 +7,7 @@
 // request's when it has one, else the operation's own; actor and comment are the request's. A
 // provider's clearing account is named by the provider ("Skrill"). Each function lives in the file
 // named after its operation (ledger/src/templates/payments/DepositApproved.cpp); what they share is
-// in payments/PaymentsShared.h.
+// in the other files of payments/ (PaymentKeys.hpp, PaymentLinks.hpp, DebtRepayment.hpp, …).
 //
 // What an entry can carry that no request does comes as the operation's extras (DepositExtras,
 // WithdrawalExtras, protocol/spec/models/core): the platform's state row (linked as
@@ -28,7 +28,8 @@
 #include "WithdrawalRequested.hpp"
 #include "WithdrawalReturned.hpp"
 #include "WithdrawalWithheld.hpp"
-#include "ledger/templates/Common.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/Result.hpp"
 
 #include <optional>
 

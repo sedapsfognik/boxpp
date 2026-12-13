@@ -7,6 +7,7 @@
 // stored model, a write replaces it with one derived through fields(), and the undo log keeps the one
 // it replaced.
 
+#include "ledger/core/Amount.hpp"
 #include "ledger/engine/Storage.hpp"
 
 #include <cstdint>
@@ -19,11 +20,13 @@
 namespace ledger
 {
 
-class MemoryStorage final : public Storage, public std::enable_shared_from_this<MemoryStorage>
+struct MemoryTables;
+
+class MemoryStorage final : public Storage
 {
 public:
   MemoryStorage() noexcept;
-  ~MemoryStorage() override;
+  ~MemoryStorage() noexcept override;
 
   StorageResult<std::unique_ptr<StorageTx>> begin() noexcept override;
 
@@ -33,7 +36,7 @@ public:
   StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) noexcept override;
   StorageResult<std::vector<JournalEntryId>> journalEntriesByLink(const JournalEntryLink& link) noexcept override;
   StorageResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept override;
-  StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) noexcept override;
+  StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const std::vector<AccountId>& accounts, JournalTemplate journalTemplate) noexcept override;
   StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept override;
   StorageResult<std::vector<PostingData>> postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept override;
   StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept override;
@@ -46,12 +49,9 @@ public:
   void tamperBalance(const AccountId& id, Amount balance) noexcept; // bypasses the engine (for reconciliation tests)
   void injectRetryableFailures(std::uint32_t count) noexcept;       // the next `count` lockAccounts calls fail as Retryable
 
-  struct Data;
-
 private:
-  friend class MemoryTx;
   std::recursive_mutex mutex_;
-  std::unique_ptr<Data> data_;
+  std::unique_ptr<MemoryTables> tables_;
 };
 
 } // namespace ledger

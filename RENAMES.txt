@@ -1,0 +1,22 @@
+# Include paths changed by the ledger library's restructuring (examples/ledger_service/ledger).
+# Paths are relative to the ledger's include root (examples/ledger_service/ledger/src), tests to ledger/tests.
+# One `old -> new1, new2` per line; a header that still exists but lost declarations lists itself first.
+ledger/core/Errors.hpp -> ledger/core/StorageResult.hpp, ledger/core/StorageStatus.hpp, ledger/core/ReadResult.hpp, ledger/core/Result.hpp, ledger/core/Made.hpp, ledger/core/Certain.hpp, ledger/core/StorageResultAccess.hpp, ledger/core/StorageFailures.hpp, ledger/core/Words.hpp, ledger/core/ProtocolTypes.hpp
+ledger/core/Types.hpp -> ledger/core/ProtocolTypes.hpp, ledger/core/Amount.hpp, ledger/core/ToText.hpp, ledger/core/BalanceView.hpp, ledger/core/Planner.hpp, ledger/core/Plans.hpp, ledger/core/JournalEntrySpec.hpp, ledger/core/Posted.hpp
+ledger/core/Catalog.hpp -> ledger/core/Catalog.hpp, ledger/core/BalanceLink.hpp, ledger/core/Allows.hpp
+ledger/core/Validation.hpp -> ledger/core/Validation.hpp, ledger/core/RequestHash.hpp, ledger/core/Fnv1a.hpp
+ledger/engine/Storage.hpp -> ledger/engine/Storage.hpp, ledger/engine/StorageTx.hpp, ledger/engine/StorageReader.hpp
+ledger/reconcile/Reconciler.hpp -> ledger/reconcile/Reconciler.hpp, ledger/reconcile/Reconciliation.hpp, ledger/reconcile/DefaultReconcileOptions.hpp, ledger/reconcile/Clean.hpp
+ledger/storage/Rows.hpp -> (deleted: stored() had no caller)
+ledger/storage/PostgresStorage.hpp -> ledger/storage/PostgresStorage.hpp, ledger/storage/Lease.hpp, ledger/storage/RawSql.hpp
+ledger/templates/Common.hpp -> ledger/templates/MoneyConfigs.hpp, ledger/templates/Transfers.hpp, ledger/templates/Links.hpp, ledger/templates/Spec.hpp
+ledger/templates/Accounts.hpp -> ledger/templates/Accounts.hpp, ledger/templates/Shards.hpp
+ledger/templates/Chart.hpp -> ledger/templates/chart/StandardCatalog.hpp, ledger/templates/chart/ChartSql.hpp, ledger/templates/chart/RakePoints.hpp, ledger/templates/chart/TemplateVersions.hpp
+ledger/templates/casino/CasinoTemplates.hpp -> ledger/templates/casino/CasinoTemplates.hpp, ledger/templates/casino/RollbackLegs.hpp, ledger/templates/casino/BonusMoneyConfigs.hpp
+ledger/templates/casino/CasinoShared.hpp -> ledger/templates/casino/CasinoRounds.hpp, ledger/templates/casino/CasinoWallets.hpp, ledger/templates/casino/BonusMoneyConfigs.hpp, ledger/templates/MoneyConfigs.hpp, ledger/templates/RefusalWords.hpp
+ledger/templates/payments/PaymentsShared.hpp -> ledger/templates/payments/PaymentKeys.hpp, ledger/templates/payments/PaymentLinks.hpp, ledger/templates/payments/DebtRepayment.hpp, ledger/templates/payments/PlannerInput.hpp, ledger/templates/MoneyConfigs.hpp
+ledger/templates/other/OtherShared.hpp -> ledger/templates/other/OptionalTransfers.hpp, ledger/templates/other/BurnAll.hpp, ledger/templates/other/SignedTransfer.hpp, ledger/templates/RefusalWords.hpp
+ledger/templates/poker/PokerShared.hpp -> ledger/templates/poker/DrainAndClose.hpp
+ledger/templates/poker/PokerTemplates.hpp -> ledger/templates/poker/PokerTemplates.hpp, ledger/templates/poker/AllocateHand.hpp, ledger/templates/poker/RakePointsShares.hpp
+tests/TestSupport.hpp -> tests/support/TestValues.hpp, tests/support/TestMoney.hpp, tests/support/RequestJson.hpp, tests/support/TestAccounts.hpp, tests/support/P2pSpec.hpp, tests/support/TestAccess.hpp, tests/support/LedgerAnswers.hpp, tests/support/TestOptions.hpp, tests/support/Read.hpp, tests/support/Reads.hpp, tests/support/Fund.hpp, tests/support/MemoryLedger.hpp, tests/support/PostgresSettings.hpp, tests/support/Connected.hpp, tests/support/ConnectTo.hpp, tests/support/TestPool.hpp, tests/support/CreatedTestDb.hpp, tests/support/PostgresTestDb.hpp
+tests/Scenario.hpp -> tests/support/Scenario.hpp, tests/support/ScenarioStats.hpp

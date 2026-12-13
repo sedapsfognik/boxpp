@@ -5,6 +5,7 @@
 // the endpoint /tournament/buy_in) from that operation's validated request alone: the reason, actor
 // and comment come from the request when it has them, otherwise the operation's own reason.
 
+#include "Account.hpp"
 #include "BalanceAdjusted.hpp"
 #include "BalanceOpened.hpp"
 #include "CompensationPaid.hpp"
@@ -19,7 +20,9 @@
 #include "TournamentClosed.hpp"
 #include "TournamentPrizeAwarded.hpp"
 #include "TournamentRefunded.hpp"
-#include "ledger/templates/Common.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/Result.hpp"
 
 #include <optional>
 

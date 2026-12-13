@@ -1,0 +1,47 @@
+#pragma once
+
+// What every template builds its journal entry with: the protocol's models (Account, TransferLine,
+// JournalEntryLink, JournalEntryDraft, Plan). A builder whose parts are already valid returns its
+// model (an account from a PlayerId, a MoneyConfig and a RefId; a transfer of a PositiveCents; a link
+// from a RefId or a uuid): it can't fail, so there is nothing to check. Only what really can fail
+// returns a Result: a transfer of a computed Amount (0 or less), and the journal entry itself (spec).
+// A template checks what can fail step by step and returns the first failure at once. Accounts come
+// from ledger/templates/Accounts.hpp, one builder per account type; links from
+// ledger/templates/Links.hpp, transfers from ledger/templates/Transfers.hpp. The intended shape:
+//
+//   Result<JournalEntrySpec> held(const DepositHeld& request) noexcept
+//   {
+//     const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
+//     const auto key                = made(IdempotencyKey::create(request.transaction_id().value() + ":deposit_held"));
+//     if (!key.value)
+//     {
+//       return Result<JournalEntrySpec>::fail(key.error);
+//     }
+//     return spec({
+//       .template_id      = JournalTemplate::DepositHeld,
+//       .template_version = chart::version1(),
+//       .reason_id        = UpdateBalanceReason::DepositHeld,
+//       .idempotency_key  = *key.value,
+//       .links            = {paymentTransactionLink(request.transaction_id())},
+//       .transfers        = {transfer(providerClearingAccount(request.provider(), moneyConfig),
+//                                     playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id()),
+//                                     request.funds().amount())},
+//     });
+//   }
+//
+// and a planner, deciding on the locked balances, returns
+//   moves({transferIfAny(fromAccount, debtAccount, repay), transferIfAny(fromAccount, availableAccount, amount - repay)})
+
+#include "JournalEntryDraft.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/Planner.hpp"
+#include "ledger/core/Result.hpp"
+
+namespace ledger::templates
+{
+
+// The journal entry a template asks for: its draft, validated, and its planner (more transfers
+// decided under the locks), if any.
+Result<JournalEntrySpec> spec(const JournalEntryDraft::Fields& fields, Planner planner = nullptr) noexcept;
+
+} // namespace ledger::templates

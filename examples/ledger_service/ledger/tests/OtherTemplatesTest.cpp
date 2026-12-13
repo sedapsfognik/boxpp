@@ -7,13 +7,23 @@
 #include "P2pTransferredValidator.hpp"
 #include "PayrollPaidValidator.hpp"
 #include "PromoCreditedValidator.hpp"
-#include "TestSupport.hpp"
 #include "TournamentBoughtInValidator.hpp"
 #include "TournamentCashedOutValidator.hpp"
 #include "TournamentClosedValidator.hpp"
 #include "TournamentPrizeAwardedValidator.hpp"
 #include "TournamentRefundedValidator.hpp"
+#include "ledger/core/Amount.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/reconcile/Clean.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/poker/PokerTemplates.hpp"
+#include "support/LedgerAnswers.hpp"
+#include "support/MemoryLedger.hpp"
+#include "support/RequestJson.hpp"
+#include "support/TestAccess.hpp"
+#include "support/TestAccounts.hpp"
+#include "support/TestMoney.hpp"
+#include "support/TestValues.hpp"
 
 #include <cstdint>
 #include <string>
@@ -28,12 +38,6 @@ using ledger::test::MemoryLedger;
 
 namespace
 {
-// Whether the model refuses this JSON (a request without a field it requires).
-template<class Validator>
-bool refused(const std::string& json) noexcept
-{
-  return !Validator::template create<boxpp::NlohmannJsonReader>(json).model;
-}
 
 // T1's close on the wire: the pool in EUR, the chips in tournament chips (money type 4, currency 2001).
 constexpr const char* kCloseT1 =
@@ -140,8 +144,8 @@ TEST(Ops, ManualAdjustmentNeedsActorAndComment)
     return test::request<BalanceAdjustedValidator>(adjustmentJson(key, amount, R"(,"actor":"admin:7","comment":"support ticket 42")"));
   };
   // The request names its actor and comment: without either it is refused before any template.
-  EXPECT_TRUE(refused<BalanceAdjustedValidator>(adjustmentJson("m1", 10, R"(,"comment":"support ticket 42")"))) << "needs actor";
-  EXPECT_TRUE(refused<BalanceAdjustedValidator>(adjustmentJson("m1", 10, R"(,"actor":"admin:7")"))) << "needs comment";
+  EXPECT_TRUE(test::refused<BalanceAdjustedValidator>(adjustmentJson("m1", 10, R"(,"comment":"support ticket 42")"))) << "needs actor";
+  EXPECT_TRUE(test::refused<BalanceAdjustedValidator>(adjustmentJson("m1", 10, R"(,"actor":"admin:7")"))) << "needs comment";
   const auto out = m.ledger.post(balance::adjusted(adjustment("m1", 10)));
   ASSERT_EQ(out.result(), PostingResult::Posted);
   const auto entry = m.journalEntry(out);

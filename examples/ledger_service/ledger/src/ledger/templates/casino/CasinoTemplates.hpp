@@ -24,23 +24,15 @@
 #include "CasinoDepositReserved.hpp"
 #include "CasinoRolledBack.hpp"
 #include "CasinoWinPaid.hpp"
-#include "JournalEntryData.hpp"
 #include "RolledBack.hpp"
-#include "ledger/templates/Common.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/Result.hpp"
 
-#include <functional>
-#include <optional>
 #include <vector>
 
 namespace ledger::templates::casino
 {
-
-using ::RolledBack;
-
-// The bonus wallet's money configs: its allowance counts in money type Allowance of the bonus's
-// currency, its live markers in BonusSlot (one slot per player and currency).
-MoneyConfig allowanceMoneyConfig(const MoneyConfig& moneyConfig) noexcept;
-MoneyConfig slotMoneyConfig(Currency currency) noexcept;
 
 // Without a bonus: available → the aggregator. With one (`bonus_id`): its deposit first, then
 // available, then held winnings; refused unless the bonus is Active. `partial` (CasinoWageringBet):
@@ -54,12 +46,8 @@ Result<JournalEntrySpec> winPaid(const CasinoWinPaid& request) noexcept;
 
 // --- Rollback ----------------------------------------------------------------------------------
 // The aggregator cancels earlier callbacks (bets, wins) of a round: their money goes back the other
-// way in one entry. One leg (RolledBack) per transfer a target made between a player-side account
-// and the aggregator.
-
-// The legs of a posted casino entry (its transfers with the aggregator on one side). `accountOf`
-// gives the account of a stored account id (nullopt: unknown, the transfer is skipped).
-std::vector<RolledBack> legsOf(const JournalEntryData& entry, const std::function<std::optional<Account>(const AccountId&)>& accountOf) noexcept;
+// way in one entry. One leg (RolledBack, casino/RollbackLegs.hpp) per transfer a target made between
+// a player-side account and the aggregator.
 
 // Stakes come back to where they came from; wins go back to the aggregator. Taking back more than
 // available holds makes the rest a debt (player_debt), as today's balance could go negative. With a

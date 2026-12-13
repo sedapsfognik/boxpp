@@ -1,6 +1,13 @@
 #include "CasinoBetPlacedValidator.hpp"
-#include "CasinoShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/casino/CasinoRounds.hpp"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "ledger/templates/casino/CasinoWallets.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 
 #include <algorithm>
 #include <string>
@@ -12,27 +19,27 @@ namespace
 {
 
 // A stake on a live bonus: its deposit first, then available, then held winnings.
-R bonusBet(const CasinoRound& round, const Funds& stake, const bool partial, const RefId& bonusId) noexcept
+Result<JournalEntrySpec> bonusBet(const CasinoRound& round, const Funds& stake, const bool partial, const RefId& bonusId) noexcept
 {
   const auto key = roundKey(round);
   if (!key.value)
   {
-    return R::fail(key.error);
+    return Result<JournalEntrySpec>::fail(key.error);
   }
   const MoneyConfig moneyConfig  = moneyConfigOf(stake);
   const CasinoWallet wallet      = walletOf(round.player_id(), moneyConfig, bonusId);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
   const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig);
   const Amount stakeAmount       = +stake.amount();
-  const auto planner             = [stakeAmount, partial, wallet, availableAccount, clearingAccount](const BalanceView& v) noexcept
+  const auto planner             = [stakeAmount, partial, wallet, availableAccount, clearingAccount](const BalanceView& balances) noexcept
   {
-    if (stateOf(v, wallet) != BonusState::Active)
+    if (stateOf(balances, wallet) != CasinoBonusState::Active)
     {
       return rejected("the bonus is not active");
     }
-    const Amount principal = v.balance(wallet.restricted());
-    const Amount free      = std::max<Amount>(0, v.balance(availableAccount));
-    const Amount held      = v.balance(wallet.winnings());
+    const Amount principal = balances.balance(wallet.restricted());
+    const Amount free      = std::max<Amount>(0, balances.balance(availableAccount));
+    const Amount held      = balances.balance(wallet.winnings());
     // Three balances can add up past int64; the stake can't, so the minimum fits.
     const __int128 spendable = static_cast<__int128>(principal) + free + held;
     const Amount wanted      = partial ? static_cast<Amount>(std::min<__int128>(stakeAmount, spendable)) : stakeAmount;
@@ -63,7 +70,7 @@ R bonusBet(const CasinoRound& round, const Funds& stake, const bool partial, con
 
 } // namespace
 
-R betPlaced(const CasinoBetPlaced& request) noexcept
+Result<JournalEntrySpec> betPlaced(const CasinoBetPlaced& request) noexcept
 {
   const CasinoRound round = CasinoBetPlacedValidator::toCasinoRound(request);
   const bool partial      = request.partial().value_or(false);
@@ -74,7 +81,7 @@ R betPlaced(const CasinoBetPlaced& request) noexcept
   const auto key = roundKey(round);
   if (!key.value)
   {
-    return R::fail(key.error);
+    return Result<JournalEntrySpec>::fail(key.error);
   }
   const MoneyConfig moneyConfig  = moneyConfigOf(request.stake());
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
@@ -104,9 +111,9 @@ R betPlaced(const CasinoBetPlaced& request) noexcept
       .reads            = {availableAccount, clearingAccount},
       .planner_input    = input + ";partial",
     },
-    [availableAccount, clearingAccount, stake](const BalanceView& v) noexcept
+    [availableAccount, clearingAccount, stake](const BalanceView& balances) noexcept
     {
-      const Amount taken = std::min(stake, std::max<Amount>(0, v.balance(availableAccount)));
+      const Amount taken = std::min(stake, std::max<Amount>(0, balances.balance(availableAccount)));
       return taken == 0 ? rejected("no money for the stake") : moves({transferIfAny(availableAccount, clearingAccount, taken)});
     });
 }

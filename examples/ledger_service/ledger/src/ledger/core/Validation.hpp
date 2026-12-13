@@ -4,8 +4,11 @@
 // type or a model says (an amount above 0, an idempotency key's length, an actor that isn't empty)
 // the generated models already checked when the draft was built.
 
+#include "TemplateDef.hpp"
+#include "TransferLine.hpp"
 #include "ledger/core/Catalog.hpp"
-#include "ledger/core/Types.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
 
 #include <optional>
 #include <string>
@@ -22,11 +25,7 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
 
 // One transfer: two different accounts in one money config, each the shape of its type, on a flow the
 // template allows (reversed for a reversal).
-std::optional<std::string> validateTransfer(const Catalog& catalog, const TemplateDef& templ, const TransferLine& transfer, bool reversal = false) noexcept;
-
-// Deterministic hash of the caller-controlled part of a journal entry and the service posting it
-// (what makes two requests "the same" for idempotency): 16 lowercase hex digits, stored with the
-// journal entry. A planner's output is not part of it (it depends on balances), its input is.
-std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service) noexcept;
+std::optional<std::string>
+validateTransfer(const Catalog& catalog, const TemplateDef& templateDef, const TransferLine& transfer, bool reversal = false) noexcept;
 
 } // namespace ledger
