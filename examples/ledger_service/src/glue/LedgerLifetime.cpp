@@ -2,8 +2,10 @@
 
 #include "generated/cpp/models/core/LedgerOptionsValidator.hpp"
 #include "generated/cpp/types/ServiceName.hpp"
+#include "ledger/core/Certain.hpp"
+#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/templates/chart/StandardCatalog.hpp"
 #include "src/glue/RunningLedger.hpp"
 #include "src/glue/StorageFailureText.hpp"
 

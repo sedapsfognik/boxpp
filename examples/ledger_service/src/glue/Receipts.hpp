@@ -5,8 +5,9 @@
 
 #include "generated/cpp/models/Receipt.hpp"
 #include "generated/cpp/models/core/PostingOutcome.hpp"
-#include "ledger/core/Errors.hpp"
-#include "ledger/core/Types.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/Result.hpp"
 
 #include <string>
 

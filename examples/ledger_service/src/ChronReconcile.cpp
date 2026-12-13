@@ -1,5 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/ChronReconcile.hpp"
 
+#include "ledger/reconcile/Clean.hpp"
 #include "ledger/reconcile/Reconciler.hpp"
 #include "src/glue/LedgerLifetime.hpp"
 #include "src/glue/RunningLedger.hpp"

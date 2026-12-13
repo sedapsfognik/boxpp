@@ -2,6 +2,8 @@
 
 #include "generated/cpp/models/ReceiptValidator.hpp"
 #include "generated/cpp/models/core/PostingOutcomeValidator.hpp"
+#include "ledger/core/Certain.hpp"
+#include "ledger/core/Words.hpp"
 #include "src/glue/LedgerLifetime.hpp"
 #include "src/glue/RefusalText.hpp"
 
