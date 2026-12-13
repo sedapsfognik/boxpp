@@ -53,7 +53,7 @@ TEST(NestedByValueJsonTest, AnInvalidNestedModelIsAnError)
 
 TEST(NestedByValueJsonTest, WhatAModelWritesReadsBackEqual)
 {
-  for (const std::string text : {
+  for (const std::string& text : {
          std::string(R"({"id": 3, "destination": {"city": "Springfield"}, "return_to": null})"),
          std::string(R"({"id": 4, "destination": {"city": "Springfield", "zipcode": "12345"}, "origin": {"city": "Shelbyville"},
                          "return_to": {"city": "Capital City"}, "weights": [1.5, 2.25], "label": "fragile"})"),
