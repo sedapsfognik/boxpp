@@ -272,6 +272,143 @@ class TestNestedModels(unittest.TestCase):
         self.assertFalse((p.out / "Node.hpp").exists(), "nothing is written")
 
 
+class TestFields(unittest.TestCase):
+    """Every model has `struct M::Fields` (its fields by name, in the spec's order), create(const Fields&)
+    and fields(); a braced list always means Fields."""
+
+    def _generate(self, name, yaml):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        p.write("models/Place.yaml", "name: Place\ntype: object\nproperties:\n  city: string\n")
+        p.write("types/OrderId.yaml", "name: OrderId\ntype: u64\nminimum: 1\n")
+        spec = p.write(f"models/{name}.yaml", yaml)
+        _run("models", spec, "-o", p.out, "--namespace", "demo")
+        return ((p.out / f"{name}.hpp").read_text(), (p.out / f"{name}Validator.hpp").read_text(),
+                (p.out / f"{name}Validator.cpp").read_text())
+
+    def _order(self):
+        return self._generate("Order", """
+            name: Order
+            type: object
+            properties:
+              id: OrderId
+              count: u32
+              to: Place
+              tags: array<string>
+              from: optional<Place>
+              back:
+                type: Place
+                nullable: true
+              note: optional<string>
+            """)
+
+    def test_fields_has_the_member_types_in_the_specs_order(self):
+        model, _, _ = self._order()
+        self.assertIn("    struct Fields {\n"
+                      "        demo::OrderId id;\n"
+                      "        uint32_t count;\n"
+                      "        Place to;\n"
+                      "        std::vector<std::string> tags = {};\n"
+                      "        std::optional<Place> from = std::nullopt;\n"
+                      "        std::optional<Place> back = std::nullopt;\n"
+                      "        std::optional<std::string> note = std::nullopt;\n"
+                      "    };\n", model)
+
+    def test_required_fields_have_no_default(self):
+        model, _, _ = self._order()
+        start = model.index("struct Fields {")
+        fields = model[start:model.index("    };", start)]
+        for required in ("demo::OrderId id;", "uint32_t count;", "Place to;"):
+            self.assertIn(f"        {required}\n", fields, "no default: left out, a strong type or model doesn't compile")
+
+    def test_create_takes_fields_and_fields_gives_them_back(self):
+        model, validator, impl = self._order()
+        self.assertIn("    static CreateResult create(const Order::Fields& fields) noexcept;\n", validator)
+        self.assertIn("OrderValidator::CreateResult OrderValidator::create(const Order::Fields& fields) noexcept\n{\n"
+                      "    OrderValidator validator;\n"
+                      "    return validator.createFromMemory(fields.id, fields.count, fields.to, fields.tags, fields.from, "
+                      "fields.back, fields.note);\n}\n", impl)
+        self.assertIn("    Fields fields() const noexcept;\n", model)
+        self.assertIn("inline Order::Fields Order::fields() const noexcept "
+                      "{ return Fields{id_, count_, to_, tags_, from_, back_, note_}; }\n", model)
+        self.assertIn('#include "Order.hpp"\n\nclass OrderValidator', validator, "Fields is named, so the model comes first")
+
+    def test_a_model_with_one_field_takes_a_braced_list_as_fields(self):
+        _, validator, impl = self._generate("Tagged", "name: Tagged\ntype: object\nproperties:\n  tags: array<string>\n")
+        self.assertIn("    template <typename Value, typename = std::enable_if_t<std::is_convertible_v<Value&&, "
+                      "std::vector<std::string>>>>\n    static CreateResult create(Value&& tags) noexcept;\n", validator)
+        self.assertIn("    static CreateResult create(const Tagged::Fields& fields) noexcept;\n", validator)
+        self.assertIn("    return validator.createFromMemory(std::forward<Value>(tags));\n", validator)
+        self.assertNotIn("TaggedValidator::create(const std::vector", impl, "create(value) lives in the header")
+
+    def test_a_model_without_fields_has_empty_fields(self):
+        model, validator, impl = self._generate("Ping", "name: Ping\ntype: object\nproperties: {}\n")
+        self.assertIn("    struct Fields {\n    };\n", model)
+        self.assertIn("inline Ping::Fields Ping::fields() const noexcept { return Fields{}; }\n", model)
+        self.assertIn("    static CreateResult create() noexcept;\n", validator)
+        self.assertIn("PingValidator::create(const Ping::Fields& /*fields*/) noexcept", impl)
+        self.assertIn("PingValidator::createFromReader(boxpp::IDataReader& /*reader*/) noexcept", impl)
+
+    def test_a_field_named_fields_is_an_error(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        spec = p.write("models/Form.yaml", "name: Form\ntype: object\nproperties:\n  fields: array<string>\n")
+        result = _boxpp("models", spec, "-o", p.out)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("a field can't be named 'fields': every model has fields()", result.stderr)
+        self.assertFalse((p.out / "Form.hpp").exists())
+
+
+class TestEnumArrays(unittest.TestCase):
+    """`array<SomeEnum>` is a std::vector of the enum, each element read and written like a scalar
+    field of the enum."""
+
+    def _generate(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        p.write("enums/Level.yaml", "name: Level\ntype: integer_enum\nvalues:\n  - Low: 1\n  - High: 2\n")
+        p.write("enums/Color.yaml", "name: Color\ntype: string_enum\nvalues: [Red, Green]\n")
+        spec = p.write("models/Palette.yaml", """
+            name: Palette
+            type: object
+            properties:
+              colors: array<Color>
+              levels: optional<array<Level>>
+            """)
+        _run("models", spec, "-o", p.out, "--namespace", "demo")
+        return ((p.out / "Palette.hpp").read_text(), (p.out / "PaletteValidator.hpp").read_text(),
+                (p.out / "PaletteValidator.cpp").read_text())
+
+    def test_an_array_of_enums_is_a_vector_of_the_enum(self):
+        model, validator, _ = self._generate()
+        self.assertIn("    const std::vector<demo::Color>& colors() const noexcept;\n", model)
+        self.assertIn("    const std::optional<std::vector<demo::Level>>& levels() const noexcept;\n", model)
+        self.assertIn('#include "enums/Color.hpp"\n', model)
+        self.assertIn('#include "enums/Level.hpp"\n', model)
+        self.assertNotIn("ColorValidator", model + validator, "not an array of models")
+        self.assertNotIn("LevelValidator", model + validator)
+
+    def test_elements_are_read_like_a_scalar_enum_field(self):
+        _, _, impl = self._generate()
+        self.assertIn('elemReader->getStringField("value", raw)', impl)
+        self.assertIn("demo::fromString<demo::Color>(*raw)", impl)
+        self.assertIn('elemReader->getInt64Field("value", raw)', impl)
+        self.assertIn("demo::fromInt<demo::Level>(", impl)
+        self.assertIn('errors.add("[colors][" + std::to_string(i) + "] has invalid enum value: " + *raw);', impl)
+        self.assertIn('errors.add("[levels][" + std::to_string(i) + "] has invalid enum value: " + std::to_string(*raw));', impl)
+        self.assertIn('if (const auto sizeErr = reader.getArrayFieldSize("colors", arrSize); sizeErr.has_value()) {', impl,
+                      "a required array must be there")
+
+    def test_elements_are_written_as_names_and_numbers(self):
+        _, _, impl = self._generate()
+        self.assertIn('arr.add(std::string(demo::toString(elem).value_or("")));', impl)
+        self.assertIn("for (const auto& elem : *model.levels()) {\n            arr.add(elem);", impl)
+
+    def test_create_refuses_a_value_the_enum_does_not_have(self):
+        _, _, impl = self._generate()
+        self.assertIn("if (!demo::toString(element).has_value()) {", impl)
+
+
 class TestExcept(unittest.TestCase):
     """`except: [..]` reaches every validator: the strong type's and a model field's."""
 

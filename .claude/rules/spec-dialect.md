@@ -91,7 +91,9 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   - `i8`…`i64`, `u8`…`u64`, `f32`, `f64`, `bool`, `string`, `json`
   - a model or enum by PascalCase name
   - a derived type
-  - `array<T>`, which nests with `optional<…>`
+  - `array<T>`, which nests with `optional<…>`; `array<SomeEnum>` is a `std::vector` of the enum,
+    each element read and written like a scalar field of that enum (an `integer_enum` a number, a
+    `string_enum` its name), an unknown one an error naming its index
 - Constraints: `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, and for
   integers `except: [..]` (values the range allows but the field doesn't, e.g.
   `except: [0]`; each must lie in the range). Patterns use Boost.Regex.
@@ -108,6 +110,14 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   travel as `Ptr`/`CPtr` (`std::shared_ptr`), the way validators hand them out.
 - `create(...)` and the constructor take every field in the flattened spec's order (a derived
   model: its parents' fields first, then its own).
+- Every model has `struct M::Fields`: its fields in the same order, named as in the spec, with the
+  model's member types. A required field has no default (a required strong type or model left out
+  doesn't compile); an optional one is `std::nullopt`, an array empty. `create(const M::Fields&)`
+  validates like `create(...)`, so business code names what it means
+  (`create({.reason_id = …, .close_after = {hold}})`, C++20; member order in C++17), and
+  `fields()` returns a copy of a model's values, to derive a changed one. A braced list always
+  means `Fields`: a one-field model's `create(value)` is a template for that reason. So no field
+  may be named `fields` (`spec/models.py` refuses it).
 - Every model has `==`, `!=` and `<`, lexicographic over its fields in the spec's order
   (`std::tie`), so it can key a `std::map`. Every field type compares: a `json` field is its text,
   and an `f32`/`f64` is never NaN (`DoubleFieldValidator` refuses it).

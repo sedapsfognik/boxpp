@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/model/nested_json.hpp>
@@ -101,7 +102,7 @@ TEST(TelegramModelsTest, RequestsAreWrittenAsTheBotApiTakesThem)
 
   const auto [start, startError] = TelegramBotCommandValidator::create("start", "Say hello");
   ASSERT_TRUE(start) << startError.value_or("");
-  const auto [menu, menuError] = TelegramSetMyCommandsValidator::create({*start});
+  const auto [menu, menuError] = TelegramSetMyCommandsValidator::create(std::vector<TelegramBotCommand>{*start});
   ASSERT_TRUE(menu) << menuError.value_or("");
   const auto menuJson = boxpp::writeNestedJson(
     [&menu](boxpp::IDataWriter& writer)

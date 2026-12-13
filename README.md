@@ -254,6 +254,17 @@ The C++ (other languages to come) class generated from a model spec. These class
 // generated/cpp/models/UserProfile.hpp (auto-generated, do not edit)
 class UserProfile {
 public:
+    // Every field by name, in the spec's order, with the getters' types: what
+    // UserProfileValidator::create(const Fields&) takes. A required field has no default;
+    // an optional one is std::nullopt, an array empty.
+    struct Fields {
+        int64_t userId;
+        std::optional<double> rating = std::nullopt;
+        std::string email;
+        // ... every field
+    };
+    Fields fields() const noexcept;           // a copy of the values, to derive a changed model
+
     // Const getters only - no setters, immutable by design
     int64_t userId() const;
     const std::optional<double>& rating() const;
@@ -337,6 +348,35 @@ if (error) {
     std::cout << user->username() << std::endl;
 }
 ```
+
+`create(const Fields&)` takes the same fields **by name**: with designated initialisers (C++20)
+you write only what the model means, in the spec's order, and the optional fields you leave out
+are `std::nullopt` (an array is empty). A required strong type or nested model you leave out
+doesn't compile. It validates exactly like the positional `create()`:
+
+```cpp
+const auto [user, error] = UserProfileValidator::create({
+    .userId   = 42,
+    .email    = "alice@example.com",
+    .username = "alice",
+    .isActive = true,
+    .role     = UserRole::Admin,
+    .address  = *home,
+});
+```
+
+C++17 code (boxpp's core) writes the same braces in member order (`create({42, std::nullopt,
+"alice@example.com", …})`). A braced list always means `Fields`, also for a model with one field
+(`create(value)` still takes that one value) or none (`create({})`). `fields()` goes the other way,
+so code derives a changed model from one it has:
+
+```cpp
+auto changed    = user->fields();
+changed.isActive = false;
+const auto [inactive, err] = UserProfileValidator::create(changed);   // validated again
+```
+
+A field can't be named `fields` (the generator refuses it): every model has `fields()`.
 
 #### From Any Readable Source
 
@@ -929,7 +969,14 @@ properties:
     type: array<Order>                       # array of a nested model
   line_items:
     type: optional<array<LineItem>>          # optional array of a nested model
+  reasons:
+    type: array<UpdateBalanceReason>         # array of an enum: std::vector<UpdateBalanceReason>
 ```
+
+An array of enums is a `std::vector` of the enum, each element read and written like a scalar
+field of that enum: an `integer_enum` as its number, a `string_enum` as its name
+(`"roles": ["Admin", "User"]`). An element the enum doesn't have is an error naming its index
+(`[roles][1] has invalid enum value: Root`).
 
 ### Derived Types
 

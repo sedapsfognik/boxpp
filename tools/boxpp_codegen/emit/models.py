@@ -311,6 +311,17 @@ def _resolve_field_refs(field: FieldConstraint, schema_path: str) -> None:
         field.type = t.root
         return
 
+    if field.is_custom_type and field.is_array:
+        # array<SomeEnum>: a vector of the enum, each element read and written like a scalar
+        # field of that enum; anything else is an array of models.
+        enum = find_enum_spec(field.element_type, schema_path)
+        if enum:
+            field.enum_ref = field.element_type
+            field.type, field.enum_values = enum
+            field.element_type = field.type
+            field.is_custom_type = False
+        return
+
     if field.is_custom_type and not field.is_array:
         enum = find_enum_spec(field.type, schema_path)
         if enum:
@@ -416,7 +427,17 @@ _SCALARS = {
 def _is_scalar_type(type_name: str) -> bool:
     return type_name in _SCALARS
 
+_ENUM_KINDS = {"integer_enum", "string_enum"}
+
+
+def _is_enum_array(field: FieldConstraint) -> bool:
+    """`array<SomeEnum>`: a std::vector of the enum."""
+    return field.is_array and field.type in _ENUM_KINDS and bool(field.enum_ref)
+
+
 def _get_array_element_type(field: FieldConstraint) -> str:
+    if _is_enum_array(field):
+        return f"{_GENERATED_NS}::{field.enum_ref}"
     if field.is_external_type and field.external_type_info:
         return field.external_type_info.gen_type
     if not field.element_type:
@@ -991,8 +1012,8 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     out.append("#include <type_traits>\n")
     out.append("\n")
     
-    # Forward declare the model class
-    out.append(f"class {model_name};\n\n")
+    # The model, complete: create(const {model_name}::Fields&) names its Fields
+    out.append(f"#include \"{model_name}.hpp\"\n\n")
     
     out.append(f"class {class_name} : public boxpp::ObjectValidatorBase, public boxpp::IModelValidator<{model_name}> {{\n")
     
@@ -1077,7 +1098,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     out.append(f"    return {{ std::nullopt, base.id, std::move(output) }};\n")
     out.append(f"}}\n\n")
 
-    out.append(f"#include \"{model_name}.hpp\"\n")
+    out.append(_generate_single_field_create_def(defn))
 
     impl = []
     impl.append(f"{banner('models', _source)}\n")
@@ -1085,6 +1106,8 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     impl.extend(impl_includes)
     impl.append("\n")
     impl.append(_generate_static_create_def(defn))
+    impl.append("\n")
+    impl.append(_generate_fields_create_def(defn))
     impl.append("\n")
 
     impl.append(f"inline boxpp::WriteResult<> {class_name}::write(const {model_name}& model, boxpp::IDataWriter& writer) noexcept\n")
@@ -1121,13 +1144,49 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     return "".join(out), impl_text
 
 
+def _single_field(defn: ModelDef) -> Optional[FieldConstraint]:
+    fields = _unique_fields(defn)
+    return fields[0] if len(fields) == 1 else None
+
+
 def _generate_static_create_decls(defn: ModelDef) -> str:
-    """The static create(...) declaration: one parameter per field, in the spec's order."""
-    return f"    static CreateResult create({_create_params(defn)}) noexcept;\n"
+    """create(fields…), one parameter per field in the spec's order, and create(const Fields&).
+
+    A braced list always means Fields: create(fields…) takes one argument per field, so with two
+    or more it can't take a braced list, and with none it takes no argument. With exactly one it
+    is a template (a braced list deduces nothing), which takes anything that converts to the field."""
+    model = defn.object_name
+    example = f".{_unique_fields(defn)[0].field_name} = …" if _unique_fields(defn) else ""
+    fields_create = (f"    /// The fields by name: `create({{{example}}})` (C++20), `create({{…}})` in member order\n"
+                     f"    /// (C++17). Validates like create(fields…).\n"
+                     f"    static CreateResult create(const {model}::Fields& fields) noexcept;\n")
+    single = _single_field(defn)
+    if single is None:
+        return f"    static CreateResult create({_create_params(defn)}) noexcept;\n" + fields_create
+    return (f"    /// One field: a template, so that a braced list goes to create(const Fields&).\n"
+            f"    template <typename Value, typename = std::enable_if_t<std::is_convertible_v<Value&&, "
+            f"{_get_member_type(single)}>>>\n"
+            f"    static CreateResult create(Value&& {single.field_name}) noexcept;\n" + fields_create)
+
+
+def _generate_single_field_create_def(defn: ModelDef) -> str:
+    """The template create(value) of a model with one field, defined in the header."""
+    single = _single_field(defn)
+    if single is None:
+        return ""
+    class_name = f"{defn.object_name}Validator"
+    return (f"template <typename Value, typename>\n"
+            f"inline {class_name}::CreateResult {class_name}::create(Value&& {single.field_name}) noexcept\n"
+            f"{{\n"
+            f"    {class_name} validator;\n"
+            f"    return validator.createFromMemory(std::forward<Value>({single.field_name}));\n"
+            f"}}\n\n")
 
 
 def _generate_static_create_def(defn: ModelDef) -> str:
-    """Generate out-of-class definition for static create(params) method."""
+    """Out-of-class definition of the static create(fields…) (in the header for one field)."""
+    if _single_field(defn) is not None:
+        return ""
     class_name = f"{defn.object_name}Validator"
     out = []
     out.append(f"inline {class_name}::CreateResult {class_name}::create({_create_params(defn)}) noexcept\n")
@@ -1136,6 +1195,19 @@ def _generate_static_create_def(defn: ModelDef) -> str:
     out.append(f"    return validator.createFromMemory({', '.join(_param_names(defn))});\n")
     out.append(f"}}\n")
     return "".join(out)
+
+
+def _generate_fields_create_def(defn: ModelDef) -> str:
+    """create(const Fields&): the fields, in the spec's order, to createFromMemory."""
+    class_name = f"{defn.object_name}Validator"
+    names = _param_names(defn)
+    param = f"const {defn.object_name}::Fields& {'fields' if names else '/*fields*/'}"
+    args = ", ".join(f"fields.{n}" for n in names)
+    return (f"inline {class_name}::CreateResult {class_name}::create({param}) noexcept\n"
+            f"{{\n"
+            f"    {class_name} validator;\n"
+            f"    return validator.createFromMemory({args});\n"
+            f"}}\n")
 
 
 def _generate_create_from_params_decl(defn: ModelDef) -> str:
@@ -1191,6 +1263,67 @@ def _enum_from_raw(f: FieldConstraint, enum_type: str, raw: str, target: str) ->
     lines.append(f"            errors.add(\"[{f.field_name}] Field '{f.field_name}' has invalid enum value: \" + {shown});\n")
     lines.append(f"        }}\n")
     lines.append(f"    }}\n")
+    return lines
+
+
+def _enum_array_from_reader(f: FieldConstraint, var: str) -> List[str]:
+    """C++ lines: an `array<SomeEnum>` field read element by element into `var`, each element as
+    a scalar field of the enum is (an integer_enum a number, a string_enum its name). An element
+    that isn't one of the enum's values is an error naming its index. A required array must be
+    there; an optional one is std::nullopt when the field is absent."""
+    enum_type = f"{_GENERATED_NS}::{f.enum_ref}"
+    at = f"\"[{f.field_name}][\" + std::to_string(i) + \"]"
+    if f.type == "integer_enum":
+        underlying = f"std::underlying_type_t<{enum_type}>"
+        raw_type, read = "int64_t", "getInt64Field"
+        convert = [f"const std::optional<{enum_type}> v =",
+                   f"    static_cast<int64_t>(static_cast<{underlying}>(*raw)) == *raw",
+                   f"        ? {_GENERATED_NS}::fromInt<{enum_type}>(static_cast<{underlying}>(*raw))",
+                   f"        : std::optional<{enum_type}>{{}};"]
+        shown = "std::to_string(*raw)"
+    else:
+        raw_type, read = "std::string", "getStringField"
+        convert = [f"const auto v = {_GENERATED_NS}::fromString<{enum_type}>(*raw);"]
+        shown = "*raw"
+
+    def loop(target: str, indent: str) -> List[str]:
+        body = [f"for (std::uint64_t i = 0; i < arrSize; ++i) {{",
+                f"    const auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);",
+                "    if (!elemReader) {",
+                f"        errors.add({at} could not be read\");",
+                "        continue;",
+                "    }",
+                f"    std::optional<{raw_type}> raw;",
+                f"    if (const auto readErr = elemReader->{read}(\"value\", raw); readErr.has_value()) {{",
+                f"        errors.add({at} \" + *readErr);",
+                "        continue;",
+                "    }",
+                "    if (!raw.has_value()) {",
+                f"        errors.add({at} is required\");",
+                "        continue;",
+                "    }"]
+        body += [f"    {line}" for line in convert]
+        body += ["    if (v.has_value()) {",
+                 f"        {target}.push_back(*v);",
+                 "    } else {",
+                 f"        errors.add({at} has invalid enum value: \" + {shown});",
+                 "    }",
+                 "}"]
+        return [f"{indent}{line}\n" for line in body]
+
+    lines = [f"    {_get_member_type(f)} {var};\n", "    {\n", "        std::uint64_t arrSize = 0;\n"]
+    if f.is_required:
+        lines.append(f"        if (const auto sizeErr = reader.getArrayFieldSize(\"{f.field_name}\", arrSize); sizeErr.has_value()) {{\n")
+        lines.append("            errors.add(*sizeErr);\n")
+        lines.append("        }\n")
+        lines.extend(loop(var, "        "))
+    else:
+        lines.append(f"        if (!reader.getArrayFieldSize(\"{f.field_name}\", arrSize).has_value()) {{\n")
+        lines.append(f"            std::vector<{enum_type}> elements;\n")
+        lines.extend(loop("elements", "            "))
+        lines.append(f"            {var} = std::move(elements);\n")
+        lines.append("        }\n")
+    lines.append("    }\n")
     return lines
 
 
@@ -1266,6 +1399,39 @@ def _generate_getter_implementations(defn: ModelDef) -> str:
 def _generate_getter_implementation(class_name: str, f: FieldConstraint) -> str:
     """Generate inline getter implementation."""
     return f"inline {_getter_return_type(f)} {class_name}::{f.field_name}() const noexcept {{ return {f.field_name}_; }}\n"
+
+
+def _fields_member(f: FieldConstraint) -> str:
+    """One member of M::Fields: the model's member type, named like the spec field. A std::optional
+    starts as std::nullopt and an array empty; a required field has no default, so leaving out a
+    required strong type or model doesn't compile."""
+    member_type = _get_member_type(f)
+    if _holds_optional(f):
+        return f"        {member_type} {f.field_name} = std::nullopt;\n"
+    if f.is_array:
+        return f"        {member_type} {f.field_name} = {{}};\n"
+    return f"        {member_type} {f.field_name};\n"
+
+
+def _generate_fields_decl(defn: ModelDef) -> str:
+    """`struct M::Fields` (every field, in the spec's order, by name) and `fields()`."""
+    cls = defn.object_name
+    validator = f"{cls}Validator"
+    members = "".join(_fields_member(f) for f in _unique_fields(defn))
+    return (f"    /// Every field of a {cls}, in the spec's order, named as in the spec: what\n"
+            f"    /// {validator}::create(const Fields&) validates (C++20: `create({{.name = …}})`, only the\n"
+            f"    /// fields that mean something) and fields() returns. A required field has no default; an\n"
+            f"    /// optional one is std::nullopt, an array empty.\n"
+            f"    struct Fields {{\n{members}    }};\n\n"
+            f"    /// This {cls}'s values, to derive a changed one: `auto f = m.fields(); f.x = …; "
+            f"{validator}::create(f)`.\n"
+            f"    Fields fields() const noexcept;\n\n")
+
+
+def _generate_fields_impl(defn: ModelDef) -> str:
+    cls = defn.object_name
+    values = ", ".join(f"{f.field_name}_" for f in _unique_fields(defn))
+    return f"inline {cls}::Fields {cls}::fields() const noexcept {{ return Fields{{{values}}}; }}\n"
 
 
 def _generate_comparison_decls(defn: ModelDef) -> str:
@@ -1362,6 +1528,7 @@ def _generate_object_header(defn: ModelDef) -> str:
         out.append(f"    static constexpr {cpp} {c.field_name}() noexcept {{ return {_const_name(c)}; }}\n")
     if defn.consts:
         out.append("\n")
+    out.append(_generate_fields_decl(defn))
     out.append(getters)
     out.append("\n")
     out.append(_generate_comparison_decls(defn))
@@ -1374,6 +1541,7 @@ def _generate_object_header(defn: ModelDef) -> str:
     out.append(private_ctor_def)
     out.append("\n")
     out.append(getter_impls)
+    out.append(_generate_fields_impl(defn))
     out.append(_generate_comparison_impls(defn))
 
     return "".join(out)
@@ -1471,6 +1639,19 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
                 lines.append("            ++i;\n")
                 lines.append("        }\n")
                 lines.append("    }\n")
+            elif _is_enum_array(f):
+                # Every element is one of the enum's values (a cast can make any other).
+                container = f.field_name if f.is_required else f"*{f.field_name}"
+                lines.append(f"    if ({f.field_name}.has_value()) {{\n" if not f.is_required else "    {\n")
+                lines.append("        std::uint64_t i = 0;\n")
+                lines.append(f"        for (const auto element : {container}) {{\n")
+                lines.append(f"            if (!{_GENERATED_NS}::toString(element).has_value()) {{\n")
+                lines.append(f"                errors.add(\"[{f.field_name}][\" + std::to_string(i) + \"] has invalid enum value: \" + "
+                             f"std::to_string(static_cast<std::int64_t>({_GENERATED_NS}::toInt(element))));\n")
+                lines.append("            }\n")
+                lines.append("            ++i;\n")
+                lines.append("        }\n")
+                lines.append("    }\n")
             continue
         if f.is_custom_type:
             continue
@@ -1542,7 +1723,8 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
     validator_name = f"{model_name}Validator"
 
     lines = []
-    lines.append(f"inline {validator_name}::CreateResult {validator_name}::createFromReader(boxpp::IDataReader& reader) noexcept {{\n")
+    reader_param = "boxpp::IDataReader& reader" if (defn.fields or defn.consts) else "boxpp::IDataReader& /*reader*/"
+    lines.append(f"inline {validator_name}::CreateResult {validator_name}::createFromReader({reader_param}) noexcept {{\n")
     lines.append("    boxpp::ErrorList errors;\n\n")
     for c in defn.consts:
         camel = camel_case(c.field_name)
@@ -1606,6 +1788,8 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                     lines.append(f"            }}\n")
                     lines.append(f"        }}\n")
                     lines.append(f"    }}\n")
+            elif _is_enum_array(f):
+                lines.extend(_enum_array_from_reader(f, camel))
             else:
                 if f.is_external_type and f.external_type_info:
                     ext = f.external_type_info
@@ -1908,8 +2092,12 @@ def _generate_write_impl(defn: ModelDef) -> str:
             continue
         fld = f.field_name
         # Derived/external element types travel as their wire value.
+        # An integer_enum element is written as its number (JsonArrayText::add), a string_enum one
+        # as its name.
         elem_expr = (f.external_type_info.unwrap.replace("{value}", "elem")
                      if f.is_external_type and f.external_type_info else "elem")
+        if _is_enum_array(f) and f.type == "string_enum":
+            elem_expr = f"std::string({_GENERATED_NS}::toString(elem).value_or(\"\"))"
         if f.is_required:
             lines.append(f"    {{\n")
             lines.append(f"        boxpp::JsonArrayText arr;\n")

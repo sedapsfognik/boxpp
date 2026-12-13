@@ -206,6 +206,8 @@ def _base_narrows(parent: str, child: str, registry: TypeRegistry) -> bool:
 
 
 UNIQUE_OVERRIDE = "override"
+# Every generated model has fields() (its values as a Fields struct), so no field takes the name.
+RESERVED_FIELD = "fields"
 
 
 def const_kind(props: Dict) -> Optional[str]:
@@ -253,7 +255,10 @@ def _check_const(name: str, value, props: Dict, where: str) -> None:
 
 
 def _check_own_field(name: str, props: Dict, where: str) -> None:
-    """`unique:` / `const:` on a field a model declares itself."""
+    """`unique:` / `const:` on a field a model declares itself, and its name."""
+    if name == RESERVED_FIELD:
+        raise ModelSpecError(f"{where}: a field can't be named '{name}': every model has {name}() (a copy of "
+                             f"its values, as its Fields struct); rename the field")
     if "unique" in props:
         if props["unique"] != UNIQUE_OVERRIDE:
             raise ModelSpecError(f"{where}: field '{name}' `unique:` can only be `override` — every derived "
