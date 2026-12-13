@@ -227,12 +227,12 @@ public:
     return inner_->journalEntriesAfter(after, limit);
   }
 
-  StorageResult<std::vector<UnitSumData>> balanceSumsByUnit() noexcept override
+  StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept override
   {
-    return inner_->balanceSumsByUnit();
+    return inner_->balanceSumsByMoneyConfig();
   }
 
-  StorageResult<std::vector<UnitSumData>> balanceSumsOfType(const AccountType type) noexcept override
+  StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(const AccountType type) noexcept override
   {
     return inner_->balanceSumsOfType(type);
   }

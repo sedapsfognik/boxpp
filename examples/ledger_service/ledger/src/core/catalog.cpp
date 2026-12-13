@@ -114,7 +114,7 @@ std::optional<std::string> Catalog::addBalanceLink(const BalanceLink& link) noex
   {
     return fail("balance link " + linkName + ": unknown account type");
   }
-  if (!link.targetUnit)
+  if (!link.targetMoneyConfig)
   {
     return fail("balance link " + linkName + ": no target unit");
   }
@@ -147,9 +147,9 @@ std::optional<std::string> Catalog::addTemplate(const Result<TemplateDef>& def) 
   return def.value ? addTemplate(*def.value) : fail("template: " + def.error);
 }
 
-std::optional<std::string> Catalog::addBalanceLink(const Result<BalanceLinkDef>& def, TargetUnit targetUnit) noexcept
+std::optional<std::string> Catalog::addBalanceLink(const Result<BalanceLinkDef>& def, TargetMoneyConfig targetMoneyConfig) noexcept
 {
-  return def.value ? addBalanceLink(BalanceLink(*def.value, std::move(targetUnit))) : fail("balance link: " + def.error);
+  return def.value ? addBalanceLink(BalanceLink(*def.value, std::move(targetMoneyConfig))) : fail("balance link: " + def.error);
 }
 
 std::optional<std::string> Catalog::changeTemplate(const JournalTemplateRef& ref, const std::function<void(TemplateDef::Fields&)>& change) noexcept

@@ -464,7 +464,7 @@ std::shared_ptr<Catalog> standardCatalog() noexcept
         .ratio          = *ratio.value,
       }));
     }(),
-    rakePointsUnit);
+    rakePointsMoneyConfig);
   return c;
 }
 
@@ -543,7 +543,7 @@ std::string seedSql(const Catalog& c) noexcept
   return o.str();
 }
 
-std::optional<MoneyConfig> rakePointsUnit(const MoneyConfig& rake) noexcept
+std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rake) noexcept
 {
   const auto points = [&rake]() noexcept -> std::optional<MoneyType>
   {

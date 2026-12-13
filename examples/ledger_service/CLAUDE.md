@@ -61,7 +61,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   and a kind of money without an amount is a `MoneyConfig` (`money_type`, `currency`). No request,
   event or answer carries a bare `Currency`, `MoneyType` or amount field. A request with several
   amounts carries each as its own `Funds`; its template refuses (Invalid) amounts in different
-  units. The ledger's kind of money is the same `MoneyConfig`; there is no other unit type.
+  money configs. The ledger's kind of money is the same `MoneyConfig`; there is no other type for it.
 - **One name per event.** An operation (`JournalTemplate`) is area + subject + verb in the past
   (`CasinoBonusActivated`); its request carries the same name; its endpoint is the same words in
   the present as a path (`/casino/bonus/activate`); its ledger function is the words after the area
@@ -99,6 +99,28 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   class deriving from it (`JournalEntrySpec`, `Reconciliation`). A model built only from valid parts
   is `certain(...)` (its refusal is a bug, `boxpp::fatal`); one from input is `made(...)`, a
   `Result`.
+- **A builder of validated parts never returns a Result.** An account from a `PlayerId`, a
+  `MoneyConfig` and a `RefId`, a transfer of a `PositiveCents` between two accounts, a link from a
+  `RefId` or a uuid: their models can't refuse them, so the builder returns the model (`Account`,
+  `TransferLine`, `JournalEntryLink`) and uses `certain(...)` inside. Only what really can fail
+  returns a `Result`: a transfer of a computed `Amount` (refused at 0 or less; `transferIfAny` in a
+  planner, none for 0), a value composed from several parts that could exceed its type (type the
+  parts so it can't, where possible), and the journal entry (`spec(...)`). The builders are
+  `ledger/templates/accounts.h` and `ledger/templates/common.h`.
+- **Check what can fail step by step, returning the first failure at once.** Build a `Result`, check
+  it, return its error when it failed, then go on; never build several and collect them afterwards
+  (no `firstError`, no `all(...)` over results, no `Result<Account>` passed on to the next builder).
+- **Never `.value()` a strong type to call our own code: our functions take strong types.** A
+  builder takes the `PositiveCents`, `RefId`, `PlayerId` or uuid itself (`transfer(fromAccount,
+  toAccount, request.funds().amount())`); `.value()` is for text and arithmetic only (an
+  idempotency key, a sum).
+- **Names say what a value is.** A `MoneyConfig` is `moneyConfig` (`moneyConfigOf(funds)`,
+  `allowanceMoneyConfig`, `rakePointsMoneyConfig`), never "money" or "unit". A variable or parameter
+  holding an `Account` ends in `Account` (`fromAccount`, `debtAccount`). Account builders are named
+  after their `AccountType` plus `Account` (`playerAvailableAccount(playerId, moneyConfig)`,
+  `providerClearingAccount(provider, moneyConfig)`), one per type, all in
+  `ledger/templates/accounts.h`, and templates name accounts only through them; links likewise
+  (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `common.h`.
 - **The storage hands out validated models, never raw values.** `ledger/engine/storage.h` returns
   the protocol's storage models (`protocol/spec/models/storage/`, every one named `…Data`:
   `AccountData`, `JournalEntryData`, `TransferData`, `PostingData`, …) and takes them for what it

@@ -38,8 +38,8 @@ using ::RolledBack;
 
 // The bonus wallet's units: its allowance counts in ALLOWANCE of the bonus's currency, its live
 // markers in SLOT (one slot per player and currency).
-MoneyConfig allowanceUnit(const MoneyConfig& money) noexcept;
-MoneyConfig slotUnit(Currency currency) noexcept;
+MoneyConfig allowanceMoneyConfig(const MoneyConfig& money) noexcept;
+MoneyConfig slotMoneyConfig(Currency currency) noexcept;
 
 // Without a bonus: available → the aggregator. With one (`bonus_id`): its deposit first, then
 // available, then held winnings; refused unless the bonus is Active. `partial` (CasinoWageringBet):

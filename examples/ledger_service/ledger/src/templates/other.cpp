@@ -118,7 +118,7 @@ Result<TransferLine> signedTransfer(const AccountType houseType, const PlayerId&
   return amount > 0 ? transfer(house, toward, amount) : transfer(toward, house, *taken);
 }
 
-std::string notOneUnit() noexcept
+std::string notOneMoneyConfig() noexcept
 {
   return "the amounts must be in one money type and currency";
 }
@@ -152,7 +152,7 @@ R boughtIn(const TournamentBoughtIn& request) noexcept
   const MoneyConfig money = moneyOf(request.buy_in());
   if (moneyOf(request.fee()) != money)
   {
-    return R::fail(notOneUnit());
+    return R::fail(notOneMoneyConfig());
   }
   const MoneyConfig chipMoney = moneyOf(request.chips());
   const Amount buyIn          = request.buy_in().amount().value();
@@ -249,7 +249,7 @@ R refunded(const TournamentRefunded& request) noexcept
   const MoneyConfig money = moneyOf(request.buy_in());
   if (moneyOf(request.fee()) != money)
   {
-    return R::fail(notOneUnit());
+    return R::fail(notOneMoneyConfig());
   }
   const auto avail     = available(request.player_id(), money);
   const auto transfers = present(

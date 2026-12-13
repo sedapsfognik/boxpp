@@ -2,9 +2,9 @@
 
 #include "AccountDataValidator.hpp"
 #include "CheckpointDataValidator.hpp"
+#include "MoneyConfigSumDataValidator.hpp"
 #include "ReconcileOptionsValidator.hpp"
 #include "ReconcileReportValidator.hpp"
-#include "UnitSumDataValidator.hpp"
 #include "ViolationValidator.hpp"
 #include "generated/cpp/types/InvariantCode.hpp"
 #include "generated/cpp/types/ReconcileBatch.hpp"
@@ -107,7 +107,7 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
 
   // Per account: I2 (balance = chain), I3 (seq contiguous), I4 (no forbidden negative), I10 (shape),
   // closed accounts hold 0 (I7, generic form).
-  std::map<AccountId, MoneyConfig> units;
+  std::map<AccountId, MoneyConfig> moneyConfigs;
   for (std::optional<AccountId> after = std::nullopt;;)
   {
     const auto read            = storage_.accountsAfter(after, batch);
@@ -126,7 +126,7 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
       const std::uint64_t seqNow  = row.seq().value();
       const Amount accountBalance = row.balance().value();
       after                       = row.id();
-      units.insert_or_assign(row.id(), AccountDataValidator::toMoneyConfig(row));
+      moneyConfigs.insert_or_assign(row.id(), AccountDataValidator::toMoneyConfig(row));
       ++r.accounts_checked;
       const std::uint64_t before = r.violations.size();
       const auto* const type     = catalog_.accountType(row.type_id());
@@ -239,15 +239,15 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
       std::map<MoneyConfig, __int128> sums;
       for (const auto& p : e.postings())
       {
-        const auto* const unit = boxpp::valueAt(units, p.account_id());
-        if (!unit)
+        const auto* const moneyConfig = boxpp::valueAt(moneyConfigs, p.account_id());
+        if (!moneyConfig)
         {
           add("I1", eid, "posting on unknown account " + std::to_string(p.account_id().value()));
           continue;
         }
-        sums.try_emplace(*unit, 0).first->second += p.amount().value();
+        sums.try_emplace(*moneyConfig, 0).first->second += p.amount().value();
       }
-      for (const auto& [unit, sum] : sums)
+      for (const auto& [moneyConfig, sum] : sums)
       {
         if (sum != 0)
         {
@@ -286,9 +286,9 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
         {
           add("I1b", eid, "transfer " + std::to_string(tid) + " doesn't match its postings");
         }
-        const auto* const fromUnit = boxpp::valueAt(units, t.from_account_id());
-        const auto* const toUnit   = boxpp::valueAt(units, t.to_account_id());
-        if (fromUnit && toUnit && *fromUnit != *toUnit)
+        const auto* const fromMoneyConfig = boxpp::valueAt(moneyConfigs, t.from_account_id());
+        const auto* const toMoneyConfig   = boxpp::valueAt(moneyConfigs, t.to_account_id());
+        if (fromMoneyConfig && toMoneyConfig && *fromMoneyConfig != *toMoneyConfig)
         {
           add("I5", eid, "transfer " + std::to_string(tid) + " crosses units");
         }
@@ -297,7 +297,7 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
   }
 
   // I9: global Σ of balances = 0 per unit.
-  const auto readSums    = storage_.balanceSumsByUnit();
+  const auto readSums    = storage_.balanceSumsByMoneyConfig();
   const auto* const sums = valueOf(readSums);
   if (!sums)
   {
@@ -307,7 +307,7 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
   {
     if (s.sum().value() != 0)
     {
-      add("I9", 0, "unit " + toText(UnitSumDataValidator::toMoneyConfig(s)) + " sums to " + std::to_string(s.sum().value()));
+      add("I9", 0, "unit " + toText(MoneyConfigSumDataValidator::toMoneyConfig(s)) + " sums to " + std::to_string(s.sum().value()));
     }
   }
 
@@ -330,40 +330,40 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
     std::map<MoneyConfig, __int128> expected; // target unit -> Σ source x ratio
     for (const auto& s : *sources)
     {
-      const MoneyConfig unit = UnitSumDataValidator::toMoneyConfig(s);
-      const Amount sum       = s.sum().value();
-      if (const auto target = link.targetUnit ? link.targetUnit(unit) : std::nullopt)
+      const MoneyConfig moneyConfig = MoneyConfigSumDataValidator::toMoneyConfig(s);
+      const Amount sum              = s.sum().value();
+      if (const auto target = link.targetMoneyConfig ? link.targetMoneyConfig(moneyConfig) : std::nullopt)
       {
         expected.try_emplace(*target, 0).first->second += static_cast<__int128>(sum) * link.ratio().value();
       }
       else if (sum != 0)
       {
-        add("I11", 0, linkName + ": unit " + toText(unit) + " has no linked unit");
+        add("I11", 0, linkName + ": unit " + toText(moneyConfig) + " has no linked unit");
       }
     }
     std::map<MoneyConfig, Amount> actual;
     for (const auto& s : *targets)
     {
-      actual.insert_or_assign(UnitSumDataValidator::toMoneyConfig(s), s.sum().value());
+      actual.insert_or_assign(MoneyConfigSumDataValidator::toMoneyConfig(s), s.sum().value());
     }
     std::set<MoneyConfig> all;
-    for (const auto& [unit, sum] : expected)
+    for (const auto& [moneyConfig, sum] : expected)
     {
-      all.insert(unit);
+      all.insert(moneyConfig);
     }
-    for (const auto& [unit, sum] : actual)
+    for (const auto& [moneyConfig, sum] : actual)
     {
-      all.insert(unit);
+      all.insert(moneyConfig);
     }
-    for (const auto& unit : all)
+    for (const auto& moneyConfig : all)
     {
-      const auto* const expectedSum = boxpp::valueAt(expected, unit);
-      const auto* const actualSum   = boxpp::valueAt(actual, unit);
+      const auto* const expectedSum = boxpp::valueAt(expected, moneyConfig);
+      const auto* const actualSum   = boxpp::valueAt(actual, moneyConfig);
       const __int128 e              = expectedSum ? *expectedSum : 0;
       const __int128 t              = actualSum ? *actualSum : 0;
       if (e + t != 0)
       {
-        add("I11", 0, linkName + ": unit " + toText(unit) + " holds " + toDecimal(t) + ", expected " + toDecimal(-e));
+        add("I11", 0, linkName + ": unit " + toText(moneyConfig) + " holds " + toDecimal(t) + ", expected " + toDecimal(-e));
       }
     }
   }

@@ -32,17 +32,17 @@ namespace ledger
 using ledger_api::ServiceName;
 
 // The target unit of a balance link for a source unit; nullopt when the source unit has none.
-using TargetUnit = std::function<std::optional<MoneyConfig>(const MoneyConfig&)>;
+using TargetMoneyConfig = std::function<std::optional<MoneyConfig>(const MoneyConfig&)>;
 
 // Invariant I11: the chart's BalanceLinkDef (two account types whose balances move in a fixed ratio
-// across units: for every unit U holding `source` accounts, Σ source(U) x ratio + Σ target(targetUnit(U))
+// across units: for every unit U holding `source` accounts, Σ source(U) x ratio + Σ target(targetMoneyConfig(U))
 // == 0, and a target unit with no source holds 0), and the unit mapping a model can't hold. Example:
 // rake points issued (-Σ issuer) == house_rake x 10^6.
 struct BalanceLink : BalanceLinkDef
 {
-  TargetUnit targetUnit = nullptr;
+  TargetMoneyConfig targetMoneyConfig = nullptr;
 
-  BalanceLink(BalanceLinkDef def, TargetUnit target) noexcept : BalanceLinkDef(std::move(def)), targetUnit(std::move(target))
+  BalanceLink(BalanceLinkDef def, TargetMoneyConfig target) noexcept : BalanceLinkDef(std::move(def)), targetMoneyConfig(std::move(target))
   {
   }
 };
@@ -69,7 +69,7 @@ public:
   std::optional<std::string> addLinkType(const Result<LinkTypeDef>& def) noexcept;
   std::optional<std::string> addAccountType(const Result<AccountTypeDef>& def) noexcept;
   std::optional<std::string> addTemplate(const Result<TemplateDef>& def) noexcept;
-  std::optional<std::string> addBalanceLink(const Result<BalanceLinkDef>& def, TargetUnit targetUnit) noexcept;
+  std::optional<std::string> addBalanceLink(const Result<BalanceLinkDef>& def, TargetMoneyConfig targetMoneyConfig) noexcept;
 
   // Adjustments a consumer may make at startup.
   std::optional<std::string> setTemplateEnabled(const JournalTemplateRef& ref, bool enabled) noexcept;

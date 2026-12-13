@@ -58,8 +58,8 @@ public:
   StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept override;
   StorageResult<std::vector<PostingData>> postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept override;
   StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept override;
-  StorageResult<std::vector<UnitSumData>> balanceSumsByUnit() noexcept override;
-  StorageResult<std::vector<UnitSumData>> balanceSumsOfType(AccountType type) noexcept override;
+  StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept override;
+  StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(AccountType type) noexcept override;
   StorageResult<std::optional<CheckpointData>> checkpoint(const AccountId& account) noexcept override;
   StorageStatus saveCheckpoint(const CheckpointData& checkpoint) noexcept override;
 

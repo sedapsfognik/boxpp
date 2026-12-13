@@ -560,16 +560,16 @@ Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept
   {
     return R::fail("hand moves no money");
   }
-  const MoneyConfig& money = hand.money_config();
-  const auto pointsUnit    = chart::rakePointsUnit(money);
-  if (!pointsUnit)
+  const MoneyConfig& money     = hand.money_config();
+  const auto pointsMoneyConfig = chart::rakePointsMoneyConfig(money);
+  if (!pointsMoneyConfig)
   {
     return R::fail("money type " + ledger_api::toStringStd(money.money_type_id()) + " is never raked");
   }
 
   const std::string shard = shardOf(hand.hand_id().value(), hand.rake_shards());
   const auto rake         = houseAccount(AccountType::HouseRake, money, shard);
-  const auto issuer       = houseAccount(AccountType::HouseRakePointsIssuer, *pointsUnit, shard);
+  const auto issuer       = houseAccount(AccountType::HouseRakePointsIssuer, *pointsMoneyConfig, shard);
   std::vector<TransferLine> transfers;
   std::map<PlayerId, Amount> raked; // who paid how much rake: exact here, so points = rake x 10^6
   for (const auto& e : a.edges())
@@ -606,7 +606,7 @@ Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept
     {
       return R::fail("the rake of player " + std::to_string(player.value()) + " is too large to count in points");
     }
-    const auto line = transfer(issuer, playerAccount(AccountType::PlayerRakePoints, player, *pointsUnit), *points);
+    const auto line = transfer(issuer, playerAccount(AccountType::PlayerRakePoints, player, *pointsMoneyConfig), *points);
     if (!line.value)
     {
       return R::fail(line.error);
@@ -719,8 +719,8 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
   {
     return R::fail("the hand has rake but no participation");
   }
-  const auto pointsUnit = chart::rakePointsUnit(money);
-  if (rakeAmount > 0 && !pointsUnit)
+  const auto pointsMoneyConfig = chart::rakePointsMoneyConfig(money);
+  if (rakeAmount > 0 && !pointsMoneyConfig)
   {
     return R::fail("money type " + ledger_api::toStringStd(money.money_type_id()) + " is never raked");
   }
@@ -777,10 +777,10 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
   }
 
   // Participation rake, exact, in points.
-  if (pointsUnit)
+  if (pointsMoneyConfig)
   {
     const auto points = rakePoints(rakeAmount, request.players());
-    const auto issuer = houseAccount(AccountType::HouseRakePointsIssuer, *pointsUnit, shard);
+    const auto issuer = houseAccount(AccountType::HouseRakePointsIssuer, *pointsMoneyConfig, shard);
     std::uint64_t i   = 0;
     for (const auto& p : request.players())
     {
@@ -789,7 +789,7 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
       {
         continue;
       }
-      const auto line = transfer(issuer, playerAccount(AccountType::PlayerRakePoints, p.player_id(), *pointsUnit), *mine);
+      const auto line = transfer(issuer, playerAccount(AccountType::PlayerRakePoints, p.player_id(), *pointsMoneyConfig), *mine);
       if (!line.value)
       {
         return R::fail(line.error);

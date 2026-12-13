@@ -13,7 +13,7 @@ namespace ledger
 
 namespace
 {
-bool sameUnit(const Account& a, const Account& b) noexcept
+bool sameMoneyConfig(const Account& a, const Account& b) noexcept
 {
   return a.money_type_id() == b.money_type_id() && a.currency_id() == b.currency_id();
 }
@@ -31,7 +31,7 @@ std::optional<std::string> validateTransfer(const Catalog& catalog, const Templa
   {
     return "transfer from and to are the same ledger account";
   }
-  if (!sameUnit(t.from(), t.to()))
+  if (!sameMoneyConfig(t.from(), t.to()))
   {
     return "transfer crosses units (" + toText(t.from()) + " -> " + toText(t.to()) + ")";
   }

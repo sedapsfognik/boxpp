@@ -69,9 +69,9 @@ StorageFailure storageFailure(const StorageFault fault, const std::string& words
                  "storage failure");
 }
 
-std::string toText(const MoneyConfig& unit) noexcept
+std::string toText(const MoneyConfig& moneyConfig) noexcept
 {
-  return std::to_string(ledger_api::toInt(unit.money_type_id())) + "/" + std::to_string(ledger_api::toInt(unit.currency_id()));
+  return std::to_string(ledger_api::toInt(moneyConfig.money_type_id())) + "/" + std::to_string(ledger_api::toInt(moneyConfig.currency_id()));
 }
 
 std::string toText(const Account& account) noexcept

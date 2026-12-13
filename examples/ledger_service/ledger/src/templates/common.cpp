@@ -6,12 +6,23 @@
 #include "MoneyConfigValidator.hpp"
 #include "TransferLineValidator.hpp"
 #include "generated/cpp/types/AccountRef.hpp"
-#include "generated/cpp/types/LinkRef.hpp"
 
 namespace ledger::templates
 {
 
-MoneyConfig moneyOf(const MoneyType moneyType, const Currency currency) noexcept
+namespace
+{
+
+// A link of `type` from the text of a typed id that fits a LinkRef (a RefId, a uuid, a journal
+// entry's id: never empty, never longer than 128).
+JournalEntryLink linkOf(const LinkType type, const std::string& text) noexcept
+{
+  return link(type, certain(LinkRef::create(text), "a link ref"));
+}
+
+} // namespace
+
+MoneyConfig moneyConfigOf(const MoneyType moneyType, const Currency currency) noexcept
 {
   return certain(MoneyConfigValidator::create({
                    .money_type_id = moneyType,
@@ -20,74 +31,41 @@ MoneyConfig moneyOf(const MoneyType moneyType, const Currency currency) noexcept
                  "a money config");
 }
 
-Result<Account> account(const AccountType type, const OwnerId& owner, const MoneyConfig& money, const std::string& ref) noexcept
+TransferLine transfer(const Account& fromAccount, const Account& toAccount, const PositiveCents& amount, const std::optional<GroupRef>& group) noexcept
 {
-  const auto accountRef = made(ledger_api::AccountRef::create(ref));
-  if (!accountRef.value)
-  {
-    return Result<Account>::fail("account ref " + ref + ": " + accountRef.error);
-  }
-  return made(AccountValidator::create({
-    .money_type_id = money.money_type_id(),
-    .currency_id   = money.currency_id(),
-    .type_id       = type,
-    .owner_id      = owner,
-    .ref           = *accountRef.value,
-  }));
+  return certain(TransferLineValidator::create({
+                   .from      = fromAccount,
+                   .to        = toAccount,
+                   .amount    = amount,
+                   .group_ref = group,
+                 }),
+                 "a transfer");
 }
 
-Result<Account> playerAccount(const AccountType type, const PlayerId& player, const MoneyConfig& money, const std::string& ref) noexcept
-{
-  const auto owner = made(OwnerId::create(player.value()));
-  if (!owner.value)
-  {
-    return Result<Account>::fail("player " + std::to_string(player.value()) + ": " + owner.error);
-  }
-  return account(type, *owner.value, money, ref);
-}
-
-Result<Account> houseAccount(const AccountType type, const MoneyConfig& money, const std::string& ref) noexcept
-{
-  const auto owner = made(OwnerId::create(0));
-  if (!owner.value)
-  {
-    return Result<Account>::fail("the house: " + owner.error);
-  }
-  return account(type, *owner.value, money, ref);
-}
-
-Result<TransferLine> transfer(const Account& from, const Account& to, const Amount amount, const std::optional<GroupRef>& group) noexcept
+Result<TransferLine> transfer(const Account& fromAccount, const Account& toAccount, const Amount amount, const std::optional<GroupRef>& group) noexcept
 {
   const auto moved = made(PositiveCents::create(amount));
   if (!moved.value)
   {
-    return Result<TransferLine>::fail("transfer of " + std::to_string(amount) + " (" + toText(from) + " -> " + toText(to) + "): " + moved.error);
+    return Result<TransferLine>::fail("transfer of " + std::to_string(amount) + " (" + toText(fromAccount) + " -> " + toText(toAccount) + "): " + moved.error);
   }
-  return made(TransferLineValidator::create({
-    .from      = from,
-    .to        = to,
-    .amount    = *moved.value,
-    .group_ref = group,
-  }));
+  return Result<TransferLine>::of(transfer(fromAccount, toAccount, *moved.value, group));
 }
 
-Result<TransferLine> transfer(const Result<Account>& from, const Result<Account>& to, const Amount amount, const std::optional<GroupRef>& group) noexcept
+PositiveCents one() noexcept
 {
-  if (!from.value || !to.value)
-  {
-    return Result<TransferLine>::fail(from.value ? to.error : from.error);
-  }
-  return transfer(*from.value, *to.value, amount, group);
+  return certain(PositiveCents::create(1), "one");
 }
 
-Result<std::optional<TransferLine>> transferIfAny(const Account& from, const Account& to, const Amount amount, const std::optional<GroupRef>& group) noexcept
+Result<std::optional<TransferLine>>
+transferIfAny(const Account& fromAccount, const Account& toAccount, const Amount amount, const std::optional<GroupRef>& group) noexcept
 {
   using R = Result<std::optional<TransferLine>>;
   if (amount == 0)
   {
     return R::of(std::nullopt);
   }
-  const auto line = transfer(from, to, amount, group);
+  const auto line = transfer(fromAccount, toAccount, amount, group);
   return line.value ? R::of(*line.value) : R::fail(line.error);
 }
 
@@ -109,17 +87,68 @@ Plan moves(std::initializer_list<Result<std::optional<TransferLine>>> transfers,
   return planned(std::move(lines), std::move(closeAfter));
 }
 
-Result<JournalEntryLink> link(const LinkType type, const std::string& ref) noexcept
+JournalEntryLink link(const LinkType type, const LinkRef& ref) noexcept
 {
-  const auto linkRef = made(ledger_api::LinkRef::create(ref));
-  if (!linkRef.value)
-  {
-    return Result<JournalEntryLink>::fail("link " + ledger_api::toStringStd(type) + " " + ref + ": " + linkRef.error);
-  }
-  return made(JournalEntryLinkValidator::create({
-    .type_id = type,
-    .ref     = *linkRef.value,
-  }));
+  return certain(JournalEntryLinkValidator::create({
+                   .type_id = type,
+                   .ref     = ref,
+                 }),
+                 "a link");
+}
+
+JournalEntryLink paymentTransactionLink(const boxpp::Uuid& transactionId) noexcept
+{
+  return linkOf(LinkType::PaymentTransaction, transactionId.value());
+}
+
+JournalEntryLink paymentTransactionStateLink(const RefId& stateRowId) noexcept
+{
+  return linkOf(LinkType::PaymentTransactionState, stateRowId.value());
+}
+
+JournalEntryLink gameSessionLink(const RefId& tableId) noexcept
+{
+  return linkOf(LinkType::GameSession, tableId.value());
+}
+
+JournalEntryLink gameRoundLink(const RefId& roundId) noexcept
+{
+  return linkOf(LinkType::GameRound, roundId.value());
+}
+
+JournalEntryLink competitionLink(const RefId& tournamentId) noexcept
+{
+  return linkOf(LinkType::Competition, tournamentId.value());
+}
+
+JournalEntryLink aggregatorTxLink(const RefId& aggregatorTxId) noexcept
+{
+  return linkOf(LinkType::AggregatorTx, aggregatorTxId.value());
+}
+
+JournalEntryLink providerTxLink(const RefId& providerTxId) noexcept
+{
+  return linkOf(LinkType::ProviderTx, providerTxId.value());
+}
+
+JournalEntryLink bonusLink(const RefId& bonusId) noexcept
+{
+  return linkOf(LinkType::Bonus, bonusId.value());
+}
+
+JournalEntryLink restoreRunLink(const RefId& restoreRunId) noexcept
+{
+  return linkOf(LinkType::RestoreRun, restoreRunId.value());
+}
+
+JournalEntryLink campaignLink(const RefId& campaignId) noexcept
+{
+  return linkOf(LinkType::Campaign, campaignId.value());
+}
+
+JournalEntryLink journalEntryLink(const JournalEntryId& journalEntryId) noexcept
+{
+  return linkOf(LinkType::JournalEntry, std::to_string(journalEntryId.value()));
 }
 
 Result<JournalEntrySpec> spec(const JournalEntryDraft::Fields& fields, Planner planner) noexcept
@@ -130,6 +159,52 @@ Result<JournalEntrySpec> spec(const JournalEntryDraft::Fields& fields, Planner p
     return Result<JournalEntrySpec>::fail("journal entry: " + draft.error);
   }
   return Result<JournalEntrySpec>::of(JournalEntrySpec(*draft.value, std::move(planner)));
+}
+
+// --- old ---------------------------------------------------------------------------------------
+
+MoneyConfig moneyOf(const MoneyType moneyType, const Currency currency) noexcept
+{
+  return moneyConfigOf(moneyType, currency);
+}
+
+Result<Account> account(const AccountType type, const OwnerId& owner, const MoneyConfig& moneyConfig, const std::string& ref) noexcept
+{
+  const auto accountRef = made(AccountRef::create(ref));
+  if (!accountRef.value)
+  {
+    return Result<Account>::fail("account ref " + ref + ": " + accountRef.error);
+  }
+  return Result<Account>::of(account(type, owner, moneyConfig, *accountRef.value));
+}
+
+Result<Account> playerAccount(const AccountType type, const PlayerId& player, const MoneyConfig& moneyConfig, const std::string& ref) noexcept
+{
+  return account(type, certain(OwnerId::create(player.value()), "a player as an owner"), moneyConfig, ref);
+}
+
+Result<Account> houseAccount(const AccountType type, const MoneyConfig& moneyConfig, const std::string& ref) noexcept
+{
+  return account(type, certain(OwnerId::create(0), "owner 0"), moneyConfig, ref);
+}
+
+Result<TransferLine> transfer(const Result<Account>& from, const Result<Account>& to, const Amount amount, const std::optional<GroupRef>& group) noexcept
+{
+  if (!from.value || !to.value)
+  {
+    return Result<TransferLine>::fail(from.value ? to.error : from.error);
+  }
+  return transfer(*from.value, *to.value, amount, group);
+}
+
+Result<JournalEntryLink> link(const LinkType type, const std::string& ref) noexcept
+{
+  const auto linkRef = made(LinkRef::create(ref));
+  if (!linkRef.value)
+  {
+    return Result<JournalEntryLink>::fail("link " + ledger_api::toStringStd(type) + " " + ref + ": " + linkRef.error);
+  }
+  return Result<JournalEntryLink>::of(link(type, *linkRef.value));
 }
 
 std::string shardOf(const std::string& id, const std::uint32_t shards) noexcept

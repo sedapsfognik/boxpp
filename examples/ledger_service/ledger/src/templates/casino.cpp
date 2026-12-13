@@ -81,12 +81,12 @@ Result<std::vector<JournalEntryLink>> roundLinks(const CasinoRound& round) noexc
 
 } // namespace
 
-MoneyConfig allowanceUnit(const MoneyConfig& money) noexcept
+MoneyConfig allowanceMoneyConfig(const MoneyConfig& money) noexcept
 {
   return moneyOf(MoneyType::Allowance, money.currency_id());
 }
 
-MoneyConfig slotUnit(const Currency currency) noexcept
+MoneyConfig slotMoneyConfig(const Currency currency) noexcept
 {
   return moneyOf(MoneyType::BonusSlot, currency);
 }
@@ -98,8 +98,8 @@ namespace
 // the bonus.
 Result<CasinoWallet> walletOf(const PlayerId& player, const MoneyConfig& money, const RefId& bonus) noexcept
 {
-  const MoneyConfig allowance = allowanceUnit(money);
-  const MoneyConfig slot      = slotUnit(money.currency_id());
+  const MoneyConfig allowance = allowanceMoneyConfig(money);
+  const MoneyConfig slot      = slotMoneyConfig(money.currency_id());
   const auto accounts         = all<Account>({
     playerAccount(AccountType::PlayerBonusDeposit, player, money, bonus.value()),
     playerAccount(AccountType::PlayerBonusWinnings, player, money, bonus.value()),
@@ -145,12 +145,12 @@ std::vector<Account> walletReads(const CasinoWallet& w, std::initializer_list<Ac
   return reads;
 }
 
-bool inUnit(const MoneyConfig& money, const std::optional<Funds>& funds) noexcept
+bool inMoneyConfig(const MoneyConfig& money, const std::optional<Funds>& funds) noexcept
 {
   return !funds || moneyOf(*funds) == money;
 }
 
-std::string notInBonusUnit() noexcept
+std::string notInBonusMoneyConfig() noexcept
 {
   return "the amounts must be in the bonus's money type and currency";
 }
@@ -607,9 +607,9 @@ R bonusActivated(const CasinoBonusActivated& request) noexcept
   const MoneyConfig& money                    = request.money_config();
   const std::optional<Funds>& cap             = request.cashout_cap(); // fixed mode: the cap; freespin mode: none, frozen at settlement
   const std::optional<boxpp::Uuid>& depositId = request.deposit_id();  // its reservation becomes the bonus's principal
-  if (!inUnit(money, cap))
+  if (!inMoneyConfig(money, cap))
   {
-    return R::fail(notInBonusUnit());
+    return R::fail(notInBonusMoneyConfig());
   }
   const std::string& bonus = request.bonus_id().value();
   const auto wallet        = walletOf(request.player_id(), money, request.bonus_id());
@@ -710,9 +710,9 @@ R bonusSettled(const CasinoBonusSettled& request) noexcept
 {
   const MoneyConfig money         = moneyOf(request.bonus_balance()); // the casino's bonus balance being settled
   const std::optional<Funds>& cap = request.cashout_cap();            // freespin mode: the cap, frozen now
-  if (!inUnit(money, cap))
+  if (!inMoneyConfig(money, cap))
   {
-    return R::fail(notInBonusUnit());
+    return R::fail(notInBonusMoneyConfig());
   }
   const bool completed        = request.completed();
   const Amount bonusBalance   = request.bonus_balance().amount().value();

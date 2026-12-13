@@ -15,11 +15,11 @@
 #include "JournalEntryData.hpp"
 #include "JournalEntryHeaderData.hpp"
 #include "JournalEntryLink.hpp"
+#include "MoneyConfigSumData.hpp"
 #include "NewJournalEntryData.hpp"
 #include "NewTransferData.hpp"
 #include "PostingData.hpp"
 #include "TransferData.hpp"
-#include "UnitSumData.hpp"
 #include "ledger/core/errors.h"
 #include "ledger/core/types.h"
 
@@ -87,9 +87,9 @@ public:
   virtual StorageResult<std::vector<PostingData>> postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept                  = 0;
   virtual StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept = 0;
   // Σ balance per unit (money type and currency) of every account.
-  virtual StorageResult<std::vector<UnitSumData>> balanceSumsByUnit() noexcept = 0;
+  virtual StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept = 0;
   // Σ balance per unit of the accounts of one type (invariant I11).
-  virtual StorageResult<std::vector<UnitSumData>> balanceSumsOfType(AccountType type) noexcept = 0;
+  virtual StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(AccountType type) noexcept = 0;
   // How far reconciliation verified the account, if it did.
   virtual StorageResult<std::optional<CheckpointData>> checkpoint(const AccountId& account) noexcept = 0;
   virtual StorageStatus saveCheckpoint(const CheckpointData& checkpoint) noexcept                    = 0;

@@ -90,7 +90,7 @@ private:
     return static_cast<Amount>(rng_() % max) + 1;
   }
 
-  MoneyConfig unit() noexcept
+  MoneyConfig moneyConfig() noexcept
   {
     return rng_() % 4 == 0 ? kUsd : kEur;
   }
@@ -135,19 +135,19 @@ private:
     return std::string("\"") + name + "\":" + std::to_string(value);
   }
 
-  static std::string money(const char* name, const MoneyConfig& unit, const Amount amount) noexcept
+  static std::string money(const char* name, const MoneyConfig& moneyConfig, const Amount amount) noexcept
   {
-    return std::string("\"") + name + "\":" + fundsJson(unit, amount);
+    return std::string("\"") + name + "\":" + fundsJson(moneyConfig, amount);
   }
 
   // A payment's fields (Payment): what a withdrawal's every step names, whatever its request.
   static std::string payment(const std::uint64_t player,
-                             const MoneyConfig& unit,
+                             const MoneyConfig& moneyConfig,
                              const Amount amount,
                              const ledger_api::PaymentProvider provider,
                              const std::string& transactionId) noexcept
   {
-    return number("player_id", player) + "," + money("funds", unit, amount) + "," + number("provider", ledger_api::toInt(provider)) + "," +
+    return number("player_id", player) + "," + money("funds", moneyConfig, amount) + "," + number("provider", ledger_api::toInt(provider)) + "," +
            text("transaction_id", transactionId);
   }
 
@@ -217,7 +217,7 @@ private:
       case 0:
       case 1:
       {
-        const MoneyConfig u             = unit();
+        const MoneyConfig u             = moneyConfig();
         const std::uint64_t p           = player();
         const Amount a                  = amount(500);
         const auto provider             = rng_() % 2 ? ledger_api::PaymentProvider::Skrill : ledger_api::PaymentProvider::MuchBetter;
@@ -228,7 +228,7 @@ private:
       case 2:
       {
         const std::uint64_t p = player();
-        const MoneyConfig u   = unit();
+        const MoneyConfig u   = moneyConfig();
         const Amount a        = amount(200);
         const std::string w{payment(p, u, a, ledger_api::PaymentProvider::Skrill, uuid(2000000 + i))};
         pendingWithdrawals_.push_back(w);
@@ -257,7 +257,7 @@ private:
       case 4:
       {
         const std::uint64_t p = player();
-        const MoneyConfig u   = unit();
+        const MoneyConfig u   = moneyConfig();
         const Amount a        = amount(100);
         return post(deposit::chargedBack(req<DepositChargedBackValidator>(payment(p, u, a, ledger_api::PaymentProvider::MuchBetter, uuid(3000000 + i)) + "," +
                                                                           text("provider_status", "cb"))));
@@ -266,7 +266,7 @@ private:
       {
         const std::uint64_t from = player();
         const std::uint64_t to   = player();
-        const MoneyConfig u      = unit();
+        const MoneyConfig u      = moneyConfig();
         const Amount a           = amount(100);
         return post(p2p::transferred(req<P2pTransferredValidator>(number("from_player_id", from) + "," + number("to_player_id", to) + "," +
                                                                   money("funds", u, a) + "," + text("idempotency_key", id("p2p", i)))));
@@ -274,7 +274,7 @@ private:
       case 6:
       {
         const std::uint64_t p = player();
-        const MoneyConfig u   = unit();
+        const MoneyConfig u   = moneyConfig();
         const Amount a        = amount(50);
         return post(promo::credited(req<PromoCreditedValidator>(operation(p, id("promo", i), UpdateBalanceReason::ReferralBonus) + "," +
                                                                 text("campaign_id", "camp") + "," + money("funds", u, a))));

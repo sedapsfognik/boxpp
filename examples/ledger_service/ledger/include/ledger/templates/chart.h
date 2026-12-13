@@ -26,7 +26,7 @@ JournalTemplateRef v1(JournalTemplate id) noexcept;
 // the points issued equal to house_rake x kRakePointsPerMinor.
 inline constexpr Amount kRakePointsPerMinor = 1'000'000;
 // The rake points unit of a raked unit; nullopt for a money type that is never raked.
-std::optional<MoneyConfig> rakePointsUnit(const MoneyConfig& rake) noexcept;
+std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rake) noexcept;
 
 std::shared_ptr<Catalog> standardCatalog() noexcept;
 

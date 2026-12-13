@@ -134,6 +134,18 @@ auto certain(const CreateResult& r, std::string_view what) noexcept -> std::deca
   return *r.model;
 }
 
+// The same for a strong type built from a value that fits it (a RefId as an AccountRef, a player's
+// id as an OwnerId): `certain(AccountRef::create(text), "an account ref")`.
+template<class T>
+T certain(const boxpp::ValueResult<T>& r, std::string_view what) noexcept
+{
+  if (!r.value)
+  {
+    boxpp::fatal(std::string(what) + ": " + r.error.value_or("invalid"));
+  }
+  return *r.value;
+}
+
 // The value of a storage call that went through, or nullptr (then failureOf() says why).
 template<class T>
 const T* valueOf(const StorageResult<T>& r) noexcept

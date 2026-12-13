@@ -320,7 +320,7 @@ TEST(Engine, ReversalFailsWhenTheMoneyIsGone)
             PostingResult::InsufficientFunds);
 }
 
-TEST(Engine, MultiUnitEntryBalancesPerUnit)
+TEST(Engine, MultiMoneyConfigEntryBalancesPerMoneyConfig)
 {
   MemoryLedger m;
   m.fund(1, 100, kEur);

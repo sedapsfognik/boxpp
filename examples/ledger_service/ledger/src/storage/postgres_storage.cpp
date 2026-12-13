@@ -6,9 +6,9 @@
 #include "JournalEntryDataValidator.hpp"
 #include "JournalEntryHeaderDataValidator.hpp"
 #include "JournalEntryLinkValidator.hpp"
+#include "MoneyConfigSumDataValidator.hpp"
 #include "PostingDataValidator.hpp"
 #include "TransferDataValidator.hpp"
-#include "UnitSumDataValidator.hpp"
 #include "db/ledger.h"
 
 #include <chrono>
@@ -37,7 +37,7 @@ namespace ledger::pg
 namespace
 {
 
-// UnitSumData's `sum` field: the aggregate's column takes the field's name, so the row reads into it.
+// MoneyConfigSumData's `sum` field: the aggregate's column takes the field's name, so the row reads into it.
 SQLPP_ALIAS_PROVIDER(sum)
 SQLPP_ALIAS_PROVIDER(latest)
 
@@ -958,33 +958,33 @@ StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntriesAfte
                         });
 }
 
-StorageResult<std::vector<UnitSumData>> PostgresStorage::balanceSumsByUnit() noexcept
+StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsByMoneyConfig() noexcept
 {
   return withConnection(source_,
                         [&](Conn& c)
                         {
                           const db::ledger::LedgerAccount a{};
-                          return modelsFrom<UnitSumDataValidator>(c(sqlpp::select(a.moneyTypeId, a.currencyId, sqlpp::sum(a.balance).as(sum))
-                                                                      .from(a)
-                                                                      .unconditionally()
-                                                                      .group_by(a.moneyTypeId, a.currencyId)
-                                                                      .order_by(a.moneyTypeId.asc(), a.currencyId.asc())),
-                                                                  "ledger_account (sum by unit)");
+                          return modelsFrom<MoneyConfigSumDataValidator>(c(sqlpp::select(a.moneyTypeId, a.currencyId, sqlpp::sum(a.balance).as(sum))
+                                                                             .from(a)
+                                                                             .unconditionally()
+                                                                             .group_by(a.moneyTypeId, a.currencyId)
+                                                                             .order_by(a.moneyTypeId.asc(), a.currencyId.asc())),
+                                                                         "ledger_account (sum by unit)");
                         });
 }
 
-StorageResult<std::vector<UnitSumData>> PostgresStorage::balanceSumsOfType(AccountType type) noexcept
+StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsOfType(AccountType type) noexcept
 {
   return withConnection(source_,
                         [&](Conn& c)
                         {
                           const db::ledger::LedgerAccount a{};
-                          return modelsFrom<UnitSumDataValidator>(c(sqlpp::select(a.moneyTypeId, a.currencyId, sqlpp::sum(a.balance).as(sum))
-                                                                      .from(a)
-                                                                      .where(a.typeId == col(type))
-                                                                      .group_by(a.moneyTypeId, a.currencyId)
-                                                                      .order_by(a.moneyTypeId.asc(), a.currencyId.asc())),
-                                                                  "ledger_account (sum by unit)");
+                          return modelsFrom<MoneyConfigSumDataValidator>(c(sqlpp::select(a.moneyTypeId, a.currencyId, sqlpp::sum(a.balance).as(sum))
+                                                                             .from(a)
+                                                                             .where(a.typeId == col(type))
+                                                                             .group_by(a.moneyTypeId, a.currencyId)
+                                                                             .order_by(a.moneyTypeId.asc(), a.currencyId.asc())),
+                                                                         "ledger_account (sum by unit)");
                         });
 }
 

@@ -2,8 +2,8 @@
 
 #include "AccountDataValidator.hpp"
 #include "JournalEntryDataValidator.hpp"
+#include "MoneyConfigSumDataValidator.hpp"
 #include "TransferDataValidator.hpp"
-#include "UnitSumDataValidator.hpp"
 #include "ledger/core/checked.h"
 
 #include <functional>
@@ -581,9 +581,9 @@ namespace
 {
 // Σ balance per unit of the accounts `pred` takes, ascending by unit.
 template<class Pred>
-StorageResult<std::vector<UnitSumData>> sumsWhere(const std::map<AccountId, AccountData>& accounts, Pred pred) noexcept
+StorageResult<std::vector<MoneyConfigSumData>> sumsWhere(const std::map<AccountId, AccountData>& accounts, Pred pred) noexcept
 {
-  using R = StorageResult<std::vector<UnitSumData>>;
+  using R = StorageResult<std::vector<MoneyConfigSumData>>;
   std::map<MoneyConfig, Amount> sums;
   for (const auto& [id, a] : accounts)
   {
@@ -591,21 +591,21 @@ StorageResult<std::vector<UnitSumData>> sumsWhere(const std::map<AccountId, Acco
     {
       continue;
     }
-    const MoneyConfig unit = AccountDataValidator::toMoneyConfig(a);
-    Amount& sum            = sums.try_emplace(unit, Amount{0}).first->second;
-    const auto next        = checked::add(sum, a.balance().value());
+    const MoneyConfig moneyConfig = AccountDataValidator::toMoneyConfig(a);
+    Amount& sum                   = sums.try_emplace(moneyConfig, Amount{0}).first->second;
+    const auto next               = checked::add(sum, a.balance().value());
     if (!next)
     {
-      return R::fail(StorageFault::Failed, "the balances of unit " + toText(unit) + " overflow");
+      return R::fail(StorageFault::Failed, "the balances of unit " + toText(moneyConfig) + " overflow");
     }
     sum = *next;
   }
-  std::vector<UnitSumData> out;
-  for (const auto& [unit, total] : sums)
+  std::vector<MoneyConfigSumData> out;
+  for (const auto& [moneyConfig, total] : sums)
   {
-    out.push_back(certain(UnitSumDataValidator::create({
-                            .money_type_id = unit.money_type_id(),
-                            .currency_id   = unit.currency_id(),
+    out.push_back(certain(MoneyConfigSumDataValidator::create({
+                            .money_type_id = moneyConfig.money_type_id(),
+                            .currency_id   = moneyConfig.currency_id(),
                             .sum           = certainValue(Cents::create(total), "a sum of balances"),
                           }),
                           "a sum of balances"));
@@ -614,7 +614,7 @@ StorageResult<std::vector<UnitSumData>> sumsWhere(const std::map<AccountId, Acco
 }
 } // namespace
 
-StorageResult<std::vector<UnitSumData>> MemoryStorage::balanceSumsByUnit() noexcept
+StorageResult<std::vector<MoneyConfigSumData>> MemoryStorage::balanceSumsByMoneyConfig() noexcept
 {
   const std::lock_guard g(mutex_);
   return sumsWhere(data_->accounts,
@@ -624,7 +624,7 @@ StorageResult<std::vector<UnitSumData>> MemoryStorage::balanceSumsByUnit() noexc
                    });
 }
 
-StorageResult<std::vector<UnitSumData>> MemoryStorage::balanceSumsOfType(AccountType type) noexcept
+StorageResult<std::vector<MoneyConfigSumData>> MemoryStorage::balanceSumsOfType(AccountType type) noexcept
 {
   const std::lock_guard g(mutex_);
   return sumsWhere(data_->accounts,

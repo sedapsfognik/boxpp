@@ -20,6 +20,7 @@ add_library(ledger_core STATIC
   src/engine/ledger.cpp
   src/storage/memory_storage.cpp
   src/templates/chart.cpp
+  src/templates/accounts.cpp
   src/templates/common.cpp
   src/templates/payments.cpp
   src/templates/poker.cpp

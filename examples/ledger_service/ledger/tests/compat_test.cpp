@@ -236,7 +236,7 @@ TEST(HandFromNets, ParticipationRakeIsBookedExactlyAsPoints)
   const auto spec    = poker::handNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(m.ledger.post(*spec.value));
-  const auto points = chart::rakePointsUnit(kEur);
+  const auto points = chart::rakePointsMoneyConfig(kEur);
   ASSERT_TRUE(points.has_value());
   EXPECT_EQ(m.balance(test::player(AccountType::PlayerRakePoints, alice, *points)), 333'334) << "the remainder goes to the earlier player";
   EXPECT_EQ(m.balance(test::player(AccountType::PlayerRakePoints, bob, *points)), 333'333);
@@ -570,7 +570,7 @@ Account held() noexcept
 
 Account allowance() noexcept
 {
-  return test::player(AccountType::BonusAllowance, alice, casino::allowanceUnit(kEur), kBonus);
+  return test::player(AccountType::BonusAllowance, alice, casino::allowanceMoneyConfig(kEur), kBonus);
 }
 
 Account forfeit() noexcept

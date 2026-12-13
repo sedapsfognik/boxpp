@@ -310,7 +310,7 @@ TEST(Poker, CashGameRoundTrip)
     ASSERT_TRUE(t);
     EXPECT_EQ(test::plain(t->group_ref()), std::nullopt);
   }
-  const auto points = rakePointsUnit(kEur);
+  const auto points = rakePointsMoneyConfig(kEur);
   ASSERT_TRUE(points);
   Amount issued = 0;
   for (const std::uint64_t p : {alice, bob, carol})
