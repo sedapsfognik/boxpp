@@ -1,10 +1,17 @@
-#include "CasinoShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "ledger/templates/casino/CasinoWallets.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 
 namespace ledger::templates::casino
 {
 
-R bonusWinHeld(const CasinoBonusWinHeld& request) noexcept
+Result<JournalEntrySpec> bonusWinHeld(const CasinoBonusWinHeld& request) noexcept
 {
   // The bonus's money config is the win's: the request names no other.
   const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
@@ -21,9 +28,9 @@ R bonusWinHeld(const CasinoBonusWinHeld& request) noexcept
       .reads            = walletReads(wallet),
       .planner_input    = "hold",
     },
-    [wallet](const BalanceView& v) noexcept
+    [wallet](const BalanceView& balances) noexcept
     {
-      return stateOf(v, wallet) == BonusState::Active ? planned({}) : rejected("the bonus is not active");
+      return stateOf(balances, wallet) == CasinoBonusState::Active ? planned({}) : rejected("the bonus is not active");
     });
 }
 

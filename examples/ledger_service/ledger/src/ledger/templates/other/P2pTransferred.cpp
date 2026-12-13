@@ -1,11 +1,14 @@
-#include "OtherShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
 
 namespace ledger::templates::p2p
 {
 
-R transferred(const P2pTransferred& request) noexcept
+Result<JournalEntrySpec> transferred(const P2pTransferred& request) noexcept
 {
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
   const Account senderAccount   = playerAvailableAccount(request.from_player_id(), moneyConfig);

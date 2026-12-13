@@ -1,15 +1,21 @@
-#include "CasinoShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Made.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 
 namespace ledger::templates::casino
 {
 
-R depositReleased(const CasinoDepositReleased& request) noexcept
+Result<JournalEntrySpec> depositReleased(const CasinoDepositReleased& request) noexcept
 {
   const auto key = made(IdempotencyKey::create("casino-deposit:" + request.deposit_id().value() + ":release"));
   if (!key.value)
   {
-    return R::fail(key.error);
+    return Result<JournalEntrySpec>::fail(key.error);
   }
   const MoneyConfig& moneyConfig   = request.money_config();
   const Account reservationAccount = playerBonusDepositAccount(request.player_id(), moneyConfig, request.deposit_id());
@@ -25,10 +31,11 @@ R depositReleased(const CasinoDepositReleased& request) noexcept
       .planner_input    = "release",
       .close_after      = {reservationAccount},
     },
-    [reservationAccount, availableAccount](const BalanceView& v) noexcept
+    [reservationAccount, availableAccount](const BalanceView& balances) noexcept
     {
-      return v.status(reservationAccount) == AccountStatus::Open ? moves({transferIfAny(reservationAccount, availableAccount, v.balance(reservationAccount))})
-                                                                 : rejected("the deposit's reservation is already used by a bonus or released");
+      return balances.status(reservationAccount) == AccountStatus::Open
+               ? moves({transferIfAny(reservationAccount, availableAccount, balances.balance(reservationAccount))})
+               : rejected("the deposit's reservation is already used by a bonus or released");
     });
 }
 

@@ -8,7 +8,7 @@
 // error it was given: a ledger refuses to post on a catalog that has any (errors()), and the service
 // refuses to start.
 
-#include "AccountFlow.hpp"
+#include "Account.hpp"
 #include "AccountTypeDef.hpp"
 #include "BalanceLinkDef.hpp"
 #include "JournalTemplateRef.hpp"
@@ -16,9 +16,9 @@
 #include "OwnerTypeDef.hpp"
 #include "RefTypeDef.hpp"
 #include "TemplateDef.hpp"
-#include "generated/cpp/types/ServiceName.hpp"
-#include "ledger/core/Errors.hpp"
-#include "ledger/core/Types.hpp"
+#include "ledger/core/BalanceLink.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/Result.hpp"
 
 #include <functional>
 #include <map>
@@ -28,31 +28,6 @@
 
 namespace ledger
 {
-
-using ledger_api::ServiceName;
-
-// The target money config of a balance link for a source money config; nullopt when the source has
-// none.
-using TargetMoneyConfig = std::function<std::optional<MoneyConfig>(const MoneyConfig&)>;
-
-// Invariant I11: the chart's BalanceLinkDef (two account types whose balances move in a fixed ratio
-// across money configs: for every money config M holding `source` accounts, Σ source(M) x ratio +
-// Σ target(targetMoneyConfig(M)) == 0, and a target money config with no source holds 0), and the
-// money config mapping a model can't hold. Example: rake points issued (-Σ issuer) == house_rake x 10^6.
-struct BalanceLink : BalanceLinkDef
-{
-  TargetMoneyConfig targetMoneyConfig = nullptr;
-
-  BalanceLink(BalanceLinkDef def, TargetMoneyConfig target) noexcept : BalanceLinkDef(std::move(def)), targetMoneyConfig(std::move(target))
-  {
-  }
-};
-
-// What a template allows: a transfer between two account types (`flows`), a reason (`reasons`,
-// empty: any), a posting service (`services`, empty: any).
-bool allowsFlow(const TemplateDef& templ, AccountType from, AccountType to) noexcept;
-bool allowsReason(const TemplateDef& templ, UpdateBalanceReason reason) noexcept;
-bool allowsService(const TemplateDef& templ, const ServiceName& service) noexcept;
 
 class Catalog
 {
@@ -70,7 +45,7 @@ public:
   std::optional<std::string> addLinkType(const Result<LinkTypeDef>& def) noexcept;
   std::optional<std::string> addAccountType(const Result<AccountTypeDef>& def) noexcept;
   std::optional<std::string> addTemplate(const Result<TemplateDef>& def) noexcept;
-  std::optional<std::string> addBalanceLink(const Result<BalanceLinkDef>& def, TargetMoneyConfig targetMoneyConfig) noexcept;
+  std::optional<std::string> addBalanceLink(const Result<BalanceLinkDef>& def, BalanceLink::TargetMoneyConfig targetMoneyConfig) noexcept;
 
   // Adjustments a consumer may make at startup.
   std::optional<std::string> setTemplateEnabled(const JournalTemplateRef& ref, bool enabled) noexcept;
@@ -85,7 +60,7 @@ public:
   const RefTypeDef* refType(RefType id) const noexcept;
   const LinkTypeDef* linkType(LinkType id) const noexcept;
   const AccountTypeDef* accountType(AccountType id) const noexcept;
-  const TemplateDef* templ(const JournalTemplateRef& ref) const noexcept;
+  const TemplateDef* templateDef(const JournalTemplateRef& ref) const noexcept;
 
   const std::map<OwnerType, OwnerTypeDef>& ownerTypes() const noexcept;
   const std::map<RefType, RefTypeDef>& refTypes() const noexcept;

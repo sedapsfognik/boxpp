@@ -1,11 +1,13 @@
-#include "OtherShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
 
 namespace ledger::templates::managed
 {
 
-R flushed(const ManagedFlushed& request) noexcept
+Result<JournalEntrySpec> flushed(const ManagedFlushed& request) noexcept
 {
   const Account availableAccount = playerAvailableAccount(request.player_id(), request.money_config());
   const Account floatAccount     = houseManagedFloatAccount(request.money_config());

@@ -1,15 +1,21 @@
-#include "CasinoShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Made.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 
 namespace ledger::templates::casino
 {
 
-R depositReserved(const CasinoDepositReserved& request) noexcept
+Result<JournalEntrySpec> depositReserved(const CasinoDepositReserved& request) noexcept
 {
   const auto key = made(IdempotencyKey::create("casino-deposit:" + request.deposit_id().value() + ":reserve"));
   if (!key.value)
   {
-    return R::fail(key.error);
+    return Result<JournalEntrySpec>::fail(key.error);
   }
   const MoneyConfig moneyConfig    = moneyConfigOf(request.funds());
   const Account availableAccount   = playerAvailableAccount(request.player_id(), moneyConfig);

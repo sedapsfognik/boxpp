@@ -2,22 +2,19 @@
 
 #include "JournalTemplateRefValidator.hpp"
 #include "TemplateDefValidator.hpp"
+#include "ledger/core/Made.hpp"
 
 #include <algorithm>
 #include <string>
+#include <utility>
+
+#include <boxpp/CheckedAccess.hpp>
 
 namespace ledger
 {
 
 namespace
 {
-template<class Map>
-const typename Map::mapped_type* find(const Map& map, const typename Map::key_type& key) noexcept
-{
-  const auto it = map.find(key);
-  return it == map.end() ? nullptr : &it->second;
-}
-
 std::string name(const AccountType type) noexcept
 {
   return ledger_api::toStringStd(type);
@@ -28,26 +25,6 @@ std::string name(const JournalTemplateRef& ref) noexcept
   return ledger_api::toStringStd(ref.template_id()) + " v" + std::to_string(ref.template_version().value());
 }
 } // namespace
-
-bool allowsFlow(const TemplateDef& templ, const AccountType from, const AccountType to) noexcept
-{
-  return std::any_of(templ.flows().begin(),
-                     templ.flows().end(),
-                     [from, to](const AccountFlow& flow) noexcept
-                     {
-                       return flow.from_type_id() == from && flow.to_type_id() == to;
-                     });
-}
-
-bool allowsReason(const TemplateDef& templ, const UpdateBalanceReason reason) noexcept
-{
-  return templ.reasons().empty() || std::find(templ.reasons().begin(), templ.reasons().end(), reason) != templ.reasons().end();
-}
-
-bool allowsService(const TemplateDef& templ, const ServiceName& service) noexcept
-{
-  return templ.services().empty() || std::find(templ.services().begin(), templ.services().end(), service) != templ.services().end();
-}
 
 std::optional<std::string> Catalog::fail(std::string error) noexcept
 {
@@ -147,7 +124,7 @@ std::optional<std::string> Catalog::addTemplate(const Result<TemplateDef>& def) 
   return def.value ? addTemplate(*def.value) : fail("template: " + def.error);
 }
 
-std::optional<std::string> Catalog::addBalanceLink(const Result<BalanceLinkDef>& def, TargetMoneyConfig targetMoneyConfig) noexcept
+std::optional<std::string> Catalog::addBalanceLink(const Result<BalanceLinkDef>& def, BalanceLink::TargetMoneyConfig targetMoneyConfig) noexcept
 {
   return def.value ? addBalanceLink(BalanceLink(*def.value, std::move(targetMoneyConfig))) : fail("balance link: " + def.error);
 }
@@ -173,27 +150,27 @@ std::optional<std::string> Catalog::changeTemplate(const JournalTemplateRef& ref
 std::optional<std::string> Catalog::setTemplateEnabled(const JournalTemplateRef& ref, const bool enabled) noexcept
 {
   return changeTemplate(ref,
-                        [enabled](TemplateDef::Fields& f) noexcept
+                        [enabled](TemplateDef::Fields& fields) noexcept
                         {
-                          f.enabled = enabled;
+                          fields.enabled = enabled;
                         });
 }
 
 std::optional<std::string> Catalog::restrictReasons(const JournalTemplateRef& ref, const std::vector<UpdateBalanceReason>& reasons) noexcept
 {
   return changeTemplate(ref,
-                        [&reasons](TemplateDef::Fields& f) noexcept
+                        [&reasons](TemplateDef::Fields& fields) noexcept
                         {
-                          f.reasons = reasons;
+                          fields.reasons = reasons;
                         });
 }
 
 std::optional<std::string> Catalog::restrictServices(const JournalTemplateRef& ref, const std::vector<ServiceName>& services) noexcept
 {
   return changeTemplate(ref,
-                        [&services](TemplateDef::Fields& f) noexcept
+                        [&services](TemplateDef::Fields& fields) noexcept
                         {
-                          f.services = services;
+                          fields.services = services;
                         });
 }
 
@@ -214,27 +191,27 @@ const std::vector<BalanceLink>& Catalog::balanceLinks() const noexcept
 
 const OwnerTypeDef* Catalog::ownerType(const OwnerType id) const noexcept
 {
-  return find(ownerTypes_, id);
+  return boxpp::valueAt(ownerTypes_, id);
 }
 
 const RefTypeDef* Catalog::refType(const RefType id) const noexcept
 {
-  return find(refTypes_, id);
+  return boxpp::valueAt(refTypes_, id);
 }
 
 const LinkTypeDef* Catalog::linkType(const LinkType id) const noexcept
 {
-  return find(linkTypes_, id);
+  return boxpp::valueAt(linkTypes_, id);
 }
 
 const AccountTypeDef* Catalog::accountType(const AccountType id) const noexcept
 {
-  return find(accountTypes_, id);
+  return boxpp::valueAt(accountTypes_, id);
 }
 
-const TemplateDef* Catalog::templ(const JournalTemplateRef& ref) const noexcept
+const TemplateDef* Catalog::templateDef(const JournalTemplateRef& ref) const noexcept
 {
-  return find(templates_, ref);
+  return boxpp::valueAt(templates_, ref);
 }
 
 std::optional<std::string> Catalog::checkAccountShape(const Account& account) const noexcept

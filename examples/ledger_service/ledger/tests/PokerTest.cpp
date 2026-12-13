@@ -7,8 +7,21 @@
 #include "PotContributionValidator.hpp"
 #include "PotValidator.hpp"
 #include "PotWinnerValidator.hpp"
-#include "TestSupport.hpp"
+#include "ledger/core/Amount.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/reconcile/Clean.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/Shards.hpp"
+#include "ledger/templates/chart/RakePoints.hpp"
+#include "ledger/templates/poker/AllocateHand.hpp"
 #include "ledger/templates/poker/PokerTemplates.hpp"
+#include "support/LedgerAnswers.hpp"
+#include "support/MemoryLedger.hpp"
+#include "support/RequestJson.hpp"
+#include "support/TestAccess.hpp"
+#include "support/TestMoney.hpp"
+#include "support/TestValues.hpp"
 
 #include <cstdint>
 #include <map>

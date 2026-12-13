@@ -1,18 +1,21 @@
-#include "OtherShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
+#include "ledger/templates/other/SignedTransfer.hpp"
 
 namespace ledger::templates::balance
 {
 
-R adjusted(const BalanceAdjusted& request) noexcept
+Result<JournalEntrySpec> adjusted(const BalanceAdjusted& request) noexcept
 {
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
   const auto adjustment =
     other::signedTransfer(houseManualAdjustmentAccount(moneyConfig), playerAvailableAccount(request.player_id(), moneyConfig), request.funds());
   if (!adjustment.value)
   {
-    return R::fail(adjustment.error);
+    return Result<JournalEntrySpec>::fail(adjustment.error);
   }
   return spec({
     .template_id      = JournalTemplate::BalanceAdjusted,

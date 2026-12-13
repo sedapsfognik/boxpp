@@ -12,11 +12,21 @@
 
 set(LEDGER_DB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../db")
 
+# The PostgreSQL storage's sources: the storage, raw SQL, and its parts in storage/detail/.
+set(LEDGER_POSTGRES_SOURCES
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/PostgresStorage.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/RawSql.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/PostgresColumns.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/PostgresQueries.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/PostgresRows.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/PostgresTx.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/SqlppBoundary.cpp)
+
 # --- ledger_core: generic engine, in-memory storage, templates, reconciliation (no I/O deps) ----
 # One .cpp per journal template, named like its JournalTemplate, in a folder per module
-# (src/templates/<module>/<JournalTemplate>.cpp, plus the module's <Module>Shared.cpp).
+# (src/ledger/templates/<module>/<JournalTemplate>.cpp, beside the module's helpers).
 file(GLOB_RECURSE LEDGER_CORE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/*.cpp)
-list(FILTER LEDGER_CORE_SOURCES EXCLUDE REGEX ".*/storage/PostgresStorage\\.cpp$")
+list(REMOVE_ITEM LEDGER_CORE_SOURCES ${LEDGER_POSTGRES_SOURCES})
 add_library(ledger_core STATIC ${LEDGER_CORE_SOURCES})
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 # The storage hands out the protocol's validated models (protocol/spec/models/storage), so the library
@@ -30,7 +40,7 @@ add_dependencies(ledger_core service_protocol_enums_codegen)
 # --- ledger_postgres: the PostgreSQL storage -----------------------------------------------------
 find_package(Sqlpp11 REQUIRED CONFIG)
 find_package(PostgreSQL REQUIRED)
-add_library(ledger_postgres STATIC src/ledger/storage/PostgresStorage.cpp)
+add_library(ledger_postgres STATIC ${LEDGER_POSTGRES_SOURCES})
 target_link_libraries(ledger_postgres PUBLIC ledger_core sqlpp11::sqlpp11 PostgreSQL::PostgreSQL)
 # sqlpp11 table classes from the committed snapshot of the migrations: #include "db/ledger.h"
 boxpp_generate_sql_tables(
@@ -45,12 +55,12 @@ target_link_libraries(ledger_seed_sql PRIVATE ledger_core)
 
 # --- tests ---------------------------------------------------------------------------------------
 find_package(GTest CONFIG REQUIRED)
-file(GLOB LEDGER_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp)
+# The tests (tests/<Subject>Test.cpp) and their helpers (tests/support/).
+file(GLOB LEDGER_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/tests/support/*.cpp)
 add_executable(ledger_tests ${LEDGER_TEST_SOURCES})
 target_include_directories(ledger_tests PRIVATE tests)
 target_link_libraries(ledger_tests PRIVATE ledger_postgres GTest::gtest)
 boxpp_precompile_headers(ledger_tests ${BOXPP_PCH_STD} <gtest/gtest.h>)
 target_compile_definitions(ledger_tests PRIVATE
-  LEDGER_WITH_POSTGRES=1
   LEDGER_MIGRATIONS_DIR="${LEDGER_DB_DIR}/ledger/migrations")
 add_test(NAME ledger_tests COMMAND ledger_tests)

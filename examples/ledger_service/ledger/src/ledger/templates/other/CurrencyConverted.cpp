@@ -1,5 +1,8 @@
-#include "OtherShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
 
 #include <cstdint>
@@ -32,13 +35,13 @@ std::string rateMetadata(const std::string& rate) noexcept
 
 } // namespace
 
-R converted(const CurrencyConverted& request) noexcept
+Result<JournalEntrySpec> converted(const CurrencyConverted& request) noexcept
 {
   const MoneyConfig fromMoneyConfig = moneyConfigOf(request.from());
   const MoneyConfig toMoneyConfig   = moneyConfigOf(request.to());
   if (fromMoneyConfig == toMoneyConfig)
   {
-    return R::fail("a conversion needs two different money configs");
+    return Result<JournalEntrySpec>::fail("a conversion needs two different money configs");
   }
   return spec({
     .template_id      = JournalTemplate::CurrencyConverted,

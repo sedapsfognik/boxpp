@@ -1,22 +1,28 @@
 #pragma once
 
+#include "Account.hpp"
+#include "AccountData.hpp"
+#include "JournalEntryData.hpp"
+#include "JournalEntryLink.hpp"
 #include "LedgerOptions.hpp"
-#include "generated/cpp/types/Actor.hpp"
-#include "generated/cpp/types/Comment.hpp"
+#include "MoneyConfig.hpp"
+#include "PostingOutcome.hpp"
+#include "ledger/core/Amount.hpp"
 #include "ledger/core/Catalog.hpp"
-#include "ledger/core/Errors.hpp"
-#include "ledger/core/Types.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/ReadResult.hpp"
+#include "ledger/core/Result.hpp"
 #include "ledger/engine/Storage.hpp"
+#include "ledger/engine/StorageTx.hpp"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
 
 namespace ledger
 {
-
-using ledger_api::Actor;
-using ledger_api::Comment;
 
 // The posting engine. Generic: it knows ledger accounts, money configs, transfers and postings, and checks
 // every journal entry against the catalog. Domain knowledge lives in the template modules. Nothing
@@ -65,9 +71,9 @@ public:
   balancesOf(OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
   ReadResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) const noexcept;
   ReadResult<std::vector<JournalEntryData>> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
-  // The newest journal entry of `templ` that posted to any account of `type` the owner has (any
-  // money config), e.g. the player's latest withdrawal request.
-  ReadResult<std::optional<JournalEntryId>> latestJournalEntryOf(const OwnerId& owner, AccountType type, JournalTemplate templ) const noexcept;
+  // The newest journal entry of `journalTemplate` that posted to any account of `type` the owner has
+  // (any money config), e.g. the player's latest withdrawal request.
+  ReadResult<std::optional<JournalEntryId>> latestJournalEntryOf(const OwnerId& owner, AccountType type, JournalTemplate journalTemplate) const noexcept;
 
   // Whether the ledger can work: a catalog without errors and a storage.
   bool ready() const noexcept;
@@ -75,8 +81,9 @@ public:
   const LedgerOptions& options() const noexcept;
 
 private:
-  template<class Fn>
-  PostingOutcome withRetries(Fn&& fn) noexcept;
+  // The self-contained calls (post, reverse, closeAccount): `postOnce` runs in a transaction of its own,
+  // retried up to max_retries times while the transaction dies.
+  PostingOutcome withRetries(const std::function<PostingOutcome(StorageTx&)>& postOnce) noexcept;
   // `reverses`: the journal entry a reversal mirrors (its reason isn't checked, its flows read
   // backwards), absent for a template's journal entry.
   PostingOutcome postCore(StorageTx& tx, const JournalEntrySpec& spec, const std::optional<JournalEntryId>& reverses) noexcept;

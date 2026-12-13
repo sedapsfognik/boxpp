@@ -1,11 +1,14 @@
-#include "OtherShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
 
 namespace ledger::templates::compensation
 {
 
-R paid(const CompensationPaid& request) noexcept
+Result<JournalEntrySpec> paid(const CompensationPaid& request) noexcept
 {
   const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
   const Account expenseAccount   = houseCompensationExpenseAccount(moneyConfig);

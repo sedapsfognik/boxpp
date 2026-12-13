@@ -1,22 +1,28 @@
-#include "OtherShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Made.hpp"
+#include "ledger/core/ToText.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
 
 namespace ledger::templates::balance
 {
 
-R opened(const BalanceOpened& request) noexcept
+Result<JournalEntrySpec> opened(const BalanceOpened& request) noexcept
 {
   return opened(
     playerAvailableAccount(request.player_id(), moneyConfigOf(request.funds())), request.funds().amount(), request.reason_id(), request.idempotency_key());
 }
 
-R opened(const Account& openedAccount, const PositiveCents& amount, const UpdateBalanceReason reason, const std::optional<IdempotencyKey>& key) noexcept
+Result<JournalEntrySpec>
+opened(const Account& openedAccount, const PositiveCents& amount, const UpdateBalanceReason reason, const std::optional<IdempotencyKey>& key) noexcept
 {
   const auto idempotencyKey = key ? Result<IdempotencyKey>::of(*key) : made(IdempotencyKey::create("opening:" + toText(openedAccount)));
   if (!idempotencyKey.value)
   {
-    return R::fail(idempotencyKey.error);
+    return Result<JournalEntrySpec>::fail(idempotencyKey.error);
   }
   return spec({
     .template_id      = JournalTemplate::BalanceOpened,

@@ -10,9 +10,39 @@
 #include "PokerBoughtInValidator.hpp"
 #include "PromoCreditedValidator.hpp"
 #include "RolledBackValidator.hpp"
-#include "Scenario.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
-#include "ledger/core/Errors.hpp"
+#include "ledger/core/Amount.hpp"
+#include "ledger/core/Catalog.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/StorageResultAccess.hpp"
+#include "ledger/core/Words.hpp"
+#include "ledger/engine/Ledger.hpp"
+#include "ledger/engine/StorageReader.hpp"
+#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/Reconciler.hpp"
+#include "ledger/storage/PostgresStorage.hpp"
+#include "ledger/storage/RawSql.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
+#include "ledger/templates/other/OtherTemplates.hpp"
+#include "ledger/templates/poker/PokerTemplates.hpp"
+#include "support/LedgerAnswers.hpp"
+#include "support/MemoryLedger.hpp"
+#include "support/P2pSpec.hpp"
+#include "support/PostgresLedgerTest.hpp"
+#include "support/PostgresTestDb.hpp"
+#include "support/RequestJson.hpp"
+#include "support/Scenario.hpp"
+#include "support/TestAccess.hpp"
+#include "support/TestAccounts.hpp"
+#include "support/TestMoney.hpp"
+#include "support/TestOptions.hpp"
+#include "support/TestValues.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -38,6 +68,7 @@ using ledger::test::kEur;
 using ledger::test::moneyJson;
 using ledger::test::must;
 using ledger::test::p2p;
+using ledger::test::PostgresLedgerTest;
 using ledger::test::strong;
 
 namespace
@@ -66,56 +97,6 @@ JournalEntrySpec changed(const JournalEntrySpec& spec, const std::function<void(
   change(fields);
   return must(templates::spec(fields, spec.planner));
 }
-
-class PostgresLedgerTest : public ::testing::Test
-{
-protected:
-  void SetUp() override
-  {
-    if (!test::postgresEnabled())
-    {
-      GTEST_SKIP() << "LEDGER_TEST_POSTGRES=0";
-    }
-    auto created = test::PostgresTestDb::create();
-    if (!created.db)
-    {
-      // In the image's tester stage the database is required: a skip there would pass the build untested.
-      if (test::postgresRequired())
-      {
-        FAIL() << "PostgreSQL required (LEDGER_TEST_POSTGRES_REQUIRED=1) but not available: " << created.unavailable;
-      }
-      GTEST_SKIP() << "PostgreSQL not available: " << created.unavailable;
-    }
-    db_ = std::move(created.db);
-    ASSERT_FALSE(db_->failure()) << db_->failure()->message().value();
-    catalog_ = standardCatalog();
-    storage_ = db_->storage();
-    ledger_  = std::make_unique<Ledger>(catalog_, storage_, test::options(20));
-  }
-
-  test::Reads reads() const noexcept
-  {
-    return test::Reads{*ledger_};
-  }
-
-  // Credits player `p`'s available EUR.
-  void fund(const std::uint64_t p, const Amount amount) noexcept
-  {
-    test::fund(*ledger_, availableAccount(p), amount, "fund:" + std::to_string(p) + ":" + std::to_string(++funded_));
-  }
-
-  ReconcileReport reconcile() noexcept
-  {
-    Reconciler r(*catalog_, *storage_);
-    return r.run();
-  }
-
-  std::unique_ptr<test::PostgresTestDb> db_;
-  std::shared_ptr<Catalog> catalog_;
-  std::shared_ptr<pg::PostgresStorage> storage_;
-  std::unique_ptr<Ledger> ledger_;
-  std::uint64_t funded_ = 0;
-};
 
 // Every account a storage holds: its balance and status.
 std::map<Account, std::pair<Amount, AccountStatus>> snapshot(StorageReader& s) noexcept

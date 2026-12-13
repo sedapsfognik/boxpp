@@ -1,6 +1,13 @@
-#include "PaymentsShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Made.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
+#include "ledger/templates/payments/DebtRepayment.hpp"
+#include "ledger/templates/payments/PaymentKeys.hpp"
+#include "ledger/templates/payments/PaymentLinks.hpp"
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
+#include "ledger/templates/payments/PlannerInput.hpp"
 
 #include <optional>
 #include <string>
@@ -8,9 +15,7 @@
 namespace ledger::templates::deposit
 {
 
-using payments::R;
-
-R released(const DepositReleased& request, const std::optional<DepositExtras>& extras) noexcept
+Result<JournalEntrySpec> released(const DepositReleased& request, const std::optional<DepositExtras>& extras) noexcept
 {
   const MoneyConfig& moneyConfig = request.money_config();
   const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), extras, "deposit_released");
@@ -24,16 +29,16 @@ R released(const DepositReleased& request, const std::optional<DepositExtras>& e
       .template_version = chart::version1(),
       .reason_id        = UpdateBalanceReason::DepositReleased,
       .idempotency_key  = key,
-      .links            = payments::links(request, extras),
+      .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
       .reads            = {holdAccount, debtAccount, availableAccount},
       .planner_input    = payments::plannerInput({std::to_string(request.player_id().value()), transaction}),
       .close_after      = {holdAccount},
     },
-    [holdAccount, debtAccount, availableAccount, transaction](const BalanceView& v) noexcept
+    [holdAccount, debtAccount, availableAccount, transaction](const BalanceView& balances) noexcept
     {
       // Nothing held (0 or less) is no PositiveCents.
-      const auto held = made(PositiveCents::create(v.balance(holdAccount)));
-      return held.value ? payments::creditRepayingDebt(v, holdAccount, debtAccount, availableAccount, *held.value)
+      const auto held = made(PositiveCents::create(balances.balance(holdAccount)));
+      return held.value ? payments::creditRepayingDebt(balances, holdAccount, debtAccount, availableAccount, *held.value)
                         : rejected("nothing held for " + transaction);
     });
 }

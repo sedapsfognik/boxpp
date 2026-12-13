@@ -6,35 +6,12 @@
 
 #include "ReconcileOptions.hpp"
 #include "ReconcileReport.hpp"
-#include "Violation.hpp"
 #include "ledger/core/Catalog.hpp"
-#include "ledger/engine/Storage.hpp"
-
-#include <functional>
-#include <utility>
+#include "ledger/engine/StorageReader.hpp"
+#include "ledger/reconcile/Reconciliation.hpp"
 
 namespace ledger
 {
-
-// Whether an owner exists outside the ledger (e.g. "does this player exist in account_service"),
-// for invariant I10.
-using OwnerExists = std::function<bool(OwnerType, const OwnerId&)>;
-
-// A run's options, and the owner check a model can't hold (none: owners aren't checked).
-struct Reconciliation : ReconcileOptions
-{
-  OwnerExists ownerExists = nullptr;
-
-  Reconciliation(ReconcileOptions options, OwnerExists exists = nullptr) noexcept : ReconcileOptions(std::move(options)), ownerExists(std::move(exists))
-  {
-  }
-};
-
-// The usual run: checkpoints saved, every journal entry from the first, 1000 rows at a time.
-ReconcileOptions defaultReconcileOptions() noexcept;
-
-// No violations, and the run went through.
-bool clean(const ReconcileReport& report) noexcept;
 
 class Reconciler
 {

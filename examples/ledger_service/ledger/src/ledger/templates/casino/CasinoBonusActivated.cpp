@@ -1,24 +1,33 @@
-#include "CasinoShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Made.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/RefusalWords.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "ledger/templates/casino/CasinoWallets.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 
 #include <string>
 
 namespace ledger::templates::casino
 {
 
-R bonusActivated(const CasinoBonusActivated& request) noexcept
+Result<JournalEntrySpec> bonusActivated(const CasinoBonusActivated& request) noexcept
 {
   const MoneyConfig& moneyConfig              = request.money_config();
   const std::optional<Funds>& cap             = request.cashout_cap(); // fixed mode: the cap; freespin mode: none, frozen at settlement
   const std::optional<boxpp::Uuid>& depositId = request.deposit_id();  // its reservation becomes the bonus's principal
-  if (!inMoneyConfig(moneyConfig, cap))
+  if (!inMoneyConfig(cap, moneyConfig))
   {
-    return R::fail(notInBonusMoneyConfig());
+    return Result<JournalEntrySpec>::fail(notInBonusMoneyConfig());
   }
   const auto key = made(IdempotencyKey::create("wallet:" + request.bonus_id().value() + ":activate"));
   if (!key.value)
   {
-    return R::fail(key.error);
+    return Result<JournalEntrySpec>::fail(key.error);
   }
   const CasinoWallet wallet = walletOf(request.player_id(), moneyConfig, request.bonus_id());
   const std::optional<Account> depositAccount =
@@ -30,13 +39,13 @@ R bonusActivated(const CasinoBonusActivated& request) noexcept
                                     transfer(wallet.slot_source(), wallet.live(), one()),
                                     transfer(wallet.allowance_source(), wallet.allowance(), cap->amount())}
         : std::vector<TransferLine>{transfer(wallet.slot_source(), wallet.slot(), one()), transfer(wallet.slot_source(), wallet.live(), one())};
-  const auto planner = [wallet, depositAccount](const BalanceView& v) noexcept
+  const auto planner = [wallet, depositAccount](const BalanceView& balances) noexcept
   {
-    if (v.status(wallet.live()) != AccountStatus::Open)
+    if (balances.status(wallet.live()) != AccountStatus::Open)
     {
       return rejected("the bonus already settled");
     }
-    if (v.balance(wallet.slot()) > 0)
+    if (balances.balance(wallet.slot()) > 0)
     {
       return rejected("another casino bonus of the player is live");
     }
@@ -44,8 +53,9 @@ R bonusActivated(const CasinoBonusActivated& request) noexcept
     {
       return planned({});
     }
-    return v.status(*depositAccount) == AccountStatus::Open ? moves({transferIfAny(*depositAccount, wallet.restricted(), v.balance(*depositAccount))})
-                                                            : rejected("the deposit's reservation was released or used by another bonus");
+    return balances.status(*depositAccount) == AccountStatus::Open
+             ? moves({transferIfAny(*depositAccount, wallet.restricted(), balances.balance(*depositAccount))})
+             : rejected("the deposit's reservation was released or used by another bonus");
   };
   return spec(
     {

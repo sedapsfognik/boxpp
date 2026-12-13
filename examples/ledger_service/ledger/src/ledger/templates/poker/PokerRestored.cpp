@@ -1,4 +1,8 @@
-#include "PokerShared.hpp"
+#include "ledger/core/Made.hpp"
+#include "ledger/core/ToText.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/poker/DrainAndClose.hpp"
 #include "ledger/templates/poker/PokerTemplates.hpp"
 
 namespace ledger::templates::poker

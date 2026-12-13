@@ -1,5 +1,11 @@
-#include "PokerShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
+#include "ledger/templates/poker/DrainAndClose.hpp"
 #include "ledger/templates/poker/PokerTemplates.hpp"
 
 #include <algorithm>
@@ -48,13 +54,13 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
       .planner_input    = std::to_string(chips.value()),
       .close_after      = {waitlistAccount},
     },
-    [chips, waitlistAccount, inPlayAccount, availableAccount](const BalanceView& v) noexcept
+    [chips, waitlistAccount, inPlayAccount, availableAccount](const BalanceView& balances) noexcept
     {
-      if (v.status(waitlistAccount) != AccountStatus::Open)
+      if (balances.status(waitlistAccount) != AccountStatus::Open)
       {
         return rejected("waitlist entry: already closed");
       }
-      const Amount held = v.balance(waitlistAccount);
+      const Amount held = balances.balance(waitlistAccount);
       const Amount used = std::min(held, +chips); // +chips: the chips as an Amount
       return moves({transferIfAny(waitlistAccount, inPlayAccount, used),
                     transferIfAny(waitlistAccount, availableAccount, held - used),
