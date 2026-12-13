@@ -1,4 +1,4 @@
-#include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/NoCodecRegistered.hpp>
 
 namespace boxpp
 {

@@ -781,6 +781,7 @@ def generate_protobuf_bindings(spec: Dict, operations: List[Dict[str, str]]) -> 
     lines.append(f"{_banner(spec)}\n#pragma once")
     lines.append("")
     lines.append("#include <string>")
+    lines.append("#include <boxpp/adapters/ModelWriterBinding.hpp>")
     lines.append("#include <boxpp/adapters/protobuf/ProtobufMessageWriter.hpp>")
     lines.append("#include <boxpp/Fatal.hpp>")
 

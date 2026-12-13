@@ -13,29 +13,14 @@ namespace boxpp
 class ErrorList
 {
 public:
-  void add(std::string_view msg) noexcept
-  {
-    if (!str_.empty())
-    {
-      str_ += '\n';
-    }
-    str_.append(msg);
-  }
+  void add(std::string_view message) noexcept;
 
-  [[nodiscard]] bool empty() const noexcept
-  {
-    return str_.empty();
-  }
+  [[nodiscard]] bool empty() const noexcept;
 
-  [[nodiscard]] const std::string& str() const& noexcept
-  {
-    return str_;
-  }
-
-  [[nodiscard]] std::string str() && noexcept
-  {
-    return std::move(str_);
-  }
+  /// The messages, one per line.
+  [[nodiscard]] const std::string& str() const& noexcept;
+  /// The same, moved out of a list that is about to go.
+  [[nodiscard]] std::string str() && noexcept;
 
 private:
   std::string str_;

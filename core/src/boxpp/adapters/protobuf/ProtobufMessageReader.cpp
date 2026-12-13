@@ -6,6 +6,7 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/AdapterRegistry.hpp>
 #include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>
+#include <boxpp/adapters/protobuf/detail/ProtobufScalarElementReader.hpp>
 #include <google/protobuf/descriptor.h>
 #include <google/protobuf/reflection.h>
 
@@ -17,256 +18,18 @@ namespace boxpp
 namespace
 {
 
-// Field name used by ArrayFieldValidator to access scalar element values
-static constexpr const char* kValueFieldName = "value";
-
-// A reader that wraps a single scalar value from a repeated protobuf field.
-// Exposes the value under the field name "value" for ArrayFieldValidator.
-class ProtobufScalarElementReader : public IDataReader
+// Registers the protobuf reader during static initialisation.
+bool registerProtobufReader() noexcept
 {
-public:
-  using ScalarValue = std::variant<std::monostate, bool, int32_t, int64_t, uint32_t, uint64_t, float, double, std::string>;
+  AdapterRegistry::instance().registerProtobufReader("application/x-protobuf",
+                                                     [](const google::protobuf::Message& message)
+                                                     {
+                                                       return std::make_unique<ProtobufMessageReader>(message);
+                                                     });
+  return true;
+}
 
-  explicit ProtobufScalarElementReader(ScalarValue value) noexcept : value_(std::move(value))
-  {
-  }
-
-  std::string_view getMimeType() const noexcept override
-  {
-    return "application/x-protobuf";
-  }
-
-  std::optional<std::string> hasField(std::string_view fieldName) const noexcept override
-  {
-    if (fieldName == kValueFieldName && !std::holds_alternative<std::monostate>(value_))
-    {
-      return std::nullopt;
-    }
-    return "Field '" + std::string(fieldName) + "' not found";
-  }
-
-  std::optional<std::string> isNullField(std::string_view) const noexcept override
-  {
-    return "Field is not null";
-  }
-
-  std::optional<std::string> getInt8Field(std::string_view fieldName, std::optional<int8_t>& value) const noexcept override
-  {
-    return getIntegerField<int8_t>(fieldName, value);
-  }
-
-  std::optional<std::string> getInt16Field(std::string_view fieldName, std::optional<int16_t>& value) const noexcept override
-  {
-    return getIntegerField<int16_t>(fieldName, value);
-  }
-
-  std::optional<std::string> getInt32Field(std::string_view fieldName, std::optional<int32_t>& value) const noexcept override
-  {
-    return getIntegerField<int32_t>(fieldName, value);
-  }
-
-  std::optional<std::string> getInt64Field(std::string_view fieldName, std::optional<int64_t>& value) const noexcept override
-  {
-    return getIntegerField<int64_t>(fieldName, value);
-  }
-
-  std::optional<std::string> getUInt8Field(std::string_view fieldName, std::optional<uint8_t>& value) const noexcept override
-  {
-    return getIntegerField<uint8_t>(fieldName, value);
-  }
-
-  std::optional<std::string> getUInt16Field(std::string_view fieldName, std::optional<uint16_t>& value) const noexcept override
-  {
-    return getIntegerField<uint16_t>(fieldName, value);
-  }
-
-  std::optional<std::string> getUInt32Field(std::string_view fieldName, std::optional<uint32_t>& value) const noexcept override
-  {
-    return getIntegerField<uint32_t>(fieldName, value);
-  }
-
-  std::optional<std::string> getUInt64Field(std::string_view fieldName, std::optional<uint64_t>& value) const noexcept override
-  {
-    return getIntegerField<uint64_t>(fieldName, value);
-  }
-
-  std::optional<std::string> isStringField(std::string_view fieldName) const noexcept override
-  {
-    if (fieldName != kValueFieldName)
-    {
-      return "Field '" + std::string(fieldName) + "' not found";
-    }
-    if (!std::holds_alternative<std::string>(value_))
-    {
-      return "Field is not a string";
-    }
-    return std::nullopt;
-  }
-
-  std::optional<std::string> getStringField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override
-  {
-    if (fieldName != kValueFieldName)
-    {
-      value = std::nullopt;
-      return std::nullopt;
-    }
-    if (const auto* str = std::get_if<std::string>(&value_))
-    {
-      value = *str;
-      return std::nullopt;
-    }
-    return "Field is not a string";
-  }
-
-  std::optional<std::string> isBoolField(std::string_view fieldName) const noexcept override
-  {
-    if (fieldName != kValueFieldName)
-    {
-      return "Field '" + std::string(fieldName) + "' not found";
-    }
-    if (!std::holds_alternative<bool>(value_))
-    {
-      return "Field is not a boolean";
-    }
-    return std::nullopt;
-  }
-
-  std::optional<std::string> getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept override
-  {
-    if (fieldName != kValueFieldName)
-    {
-      value = std::nullopt;
-      return std::nullopt;
-    }
-    if (const auto* b = std::get_if<bool>(&value_))
-    {
-      value = *b;
-      return std::nullopt;
-    }
-    return "Field is not a boolean";
-  }
-
-  std::optional<std::string> getF32Field(std::string_view fieldName, std::optional<float>& value) const noexcept override
-  {
-    if (fieldName != kValueFieldName)
-    {
-      value = std::nullopt;
-      return std::nullopt;
-    }
-    if (const auto* f = std::get_if<float>(&value_))
-    {
-      value = *f;
-      return std::nullopt;
-    }
-    if (const auto* d = std::get_if<double>(&value_))
-    {
-      value = static_cast<float>(*d);
-      return std::nullopt;
-    }
-    return "Field is not a float";
-  }
-
-  std::optional<std::string> getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept override
-  {
-    if (fieldName != kValueFieldName)
-    {
-      value = std::nullopt;
-      return std::nullopt;
-    }
-    if (const auto* d = std::get_if<double>(&value_))
-    {
-      value = *d;
-      return std::nullopt;
-    }
-    if (const auto* f = std::get_if<float>(&value_))
-    {
-      value = static_cast<double>(*f);
-      return std::nullopt;
-    }
-    return "Field is not a double";
-  }
-
-  std::optional<std::string> isArrayField(std::string_view) const noexcept override
-  {
-    return "Scalar element has no array fields";
-  }
-
-  std::optional<std::string> getArrayFieldSize(std::string_view, std::uint64_t&) const noexcept override
-  {
-    return "Scalar element has no array fields";
-  }
-
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view, std::uint64_t) const noexcept override
-  {
-    return nullptr;
-  }
-
-  std::optional<std::string> isNestedObjectField(std::string_view) const noexcept override
-  {
-    return "Scalar element has no nested object fields";
-  }
-
-  std::unique_ptr<IDataReader> getNestedObjectField(std::string_view) const noexcept override
-  {
-    return nullptr;
-  }
-
-  std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override
-  {
-    return getStringField(fieldName, value);
-  }
-
-private:
-  template<typename T>
-  std::optional<std::string> getIntegerField(std::string_view fieldName, std::optional<T>& value) const noexcept
-  {
-    if (fieldName != kValueFieldName)
-    {
-      value = std::nullopt;
-      return std::nullopt;
-    }
-
-    // Try to extract and convert from any integer type in the variant
-    if (const auto* v = std::get_if<int32_t>(&value_))
-    {
-      value = static_cast<T>(*v);
-      return std::nullopt;
-    }
-    if (const auto* v = std::get_if<int64_t>(&value_))
-    {
-      value = static_cast<T>(*v);
-      return std::nullopt;
-    }
-    if (const auto* v = std::get_if<uint32_t>(&value_))
-    {
-      value = static_cast<T>(*v);
-      return std::nullopt;
-    }
-    if (const auto* v = std::get_if<uint64_t>(&value_))
-    {
-      value = static_cast<T>(*v);
-      return std::nullopt;
-    }
-    return "Field is not an integer";
-  }
-
-  ScalarValue value_;
-};
-
-// Auto-register protobuf reader
-struct ProtobufReaderRegistrar
-{
-  ProtobufReaderRegistrar() noexcept
-  {
-    AdapterRegistry::instance().registerProtobufReader("application/x-protobuf",
-                                                       [](const google::protobuf::Message& message)
-                                                       {
-                                                         return std::make_unique<ProtobufMessageReader>(message);
-                                                       });
-  }
-};
-
-static ProtobufReaderRegistrar protobufReaderRegistrar;
+[[maybe_unused]] const bool protobufReaderRegistered = registerProtobufReader();
 
 bool fieldIsInteger(const google::protobuf::FieldDescriptor* field) noexcept
 {
@@ -924,47 +687,47 @@ std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(const s
     case FD::CPPTYPE_STRING:
     {
       std::string str = resolved.reflection->GetRepeatedString(*resolved.message, field, idx);
-      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{std::move(str)});
+      return std::make_unique<detail::ProtobufScalarElementReader>(detail::ProtobufScalarElementReader::ScalarValue{std::move(str)});
     }
     case FD::CPPTYPE_INT32:
     {
       const int32_t v = resolved.reflection->GetRepeatedInt32(*resolved.message, field, idx);
-      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+      return std::make_unique<detail::ProtobufScalarElementReader>(detail::ProtobufScalarElementReader::ScalarValue{v});
     }
     case FD::CPPTYPE_INT64:
     {
       const int64_t v = resolved.reflection->GetRepeatedInt64(*resolved.message, field, idx);
-      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+      return std::make_unique<detail::ProtobufScalarElementReader>(detail::ProtobufScalarElementReader::ScalarValue{v});
     }
     case FD::CPPTYPE_UINT32:
     {
       const uint32_t v = resolved.reflection->GetRepeatedUInt32(*resolved.message, field, idx);
-      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+      return std::make_unique<detail::ProtobufScalarElementReader>(detail::ProtobufScalarElementReader::ScalarValue{v});
     }
     case FD::CPPTYPE_UINT64:
     {
       const uint64_t v = resolved.reflection->GetRepeatedUInt64(*resolved.message, field, idx);
-      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+      return std::make_unique<detail::ProtobufScalarElementReader>(detail::ProtobufScalarElementReader::ScalarValue{v});
     }
     case FD::CPPTYPE_FLOAT:
     {
       const float v = resolved.reflection->GetRepeatedFloat(*resolved.message, field, idx);
-      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+      return std::make_unique<detail::ProtobufScalarElementReader>(detail::ProtobufScalarElementReader::ScalarValue{v});
     }
     case FD::CPPTYPE_DOUBLE:
     {
       const double v = resolved.reflection->GetRepeatedDouble(*resolved.message, field, idx);
-      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+      return std::make_unique<detail::ProtobufScalarElementReader>(detail::ProtobufScalarElementReader::ScalarValue{v});
     }
     case FD::CPPTYPE_BOOL:
     {
       const bool v = resolved.reflection->GetRepeatedBool(*resolved.message, field, idx);
-      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+      return std::make_unique<detail::ProtobufScalarElementReader>(detail::ProtobufScalarElementReader::ScalarValue{v});
     }
     case FD::CPPTYPE_ENUM:
     {
       const int32_t v = resolved.reflection->GetRepeatedEnumValue(*resolved.message, field, idx);
-      return std::make_unique<ProtobufScalarElementReader>(ProtobufScalarElementReader::ScalarValue{v});
+      return std::make_unique<detail::ProtobufScalarElementReader>(detail::ProtobufScalarElementReader::ScalarValue{v});
     }
     default:
       return nullptr;

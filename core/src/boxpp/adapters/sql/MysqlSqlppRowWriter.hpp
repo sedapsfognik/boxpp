@@ -27,12 +27,10 @@ class MysqlSqlppRowWriter final : public detail::SqlppRowWriterBase
 {
 public:
   /// Collects fields only; commit() does nothing until an executor is set.
-  MysqlSqlppRowWriter() = default;
+  MysqlSqlppRowWriter() noexcept;
 
   /// Update mode without a connection (see setExecutor()).
-  explicit MysqlSqlppRowWriter(uint64_t id) noexcept : SqlppRowWriterBase(id)
-  {
-  }
+  explicit MysqlSqlppRowWriter(uint64_t id) noexcept;
 
   /// Insert into `table` on `conn` (a sqlpp::mysql::connection).
   template<typename Connection, typename Table>
@@ -42,63 +40,18 @@ public:
   template<typename Connection, typename Table>
   MysqlSqlppRowWriter(Connection& conn, const Table& table, uint64_t updateId) noexcept;
 
-  MysqlSqlppRowWriter(MysqlSqlppRowWriter&&)            = default;
-  MysqlSqlppRowWriter& operator=(MysqlSqlppRowWriter&&) = default;
-  ~MysqlSqlppRowWriter() noexcept override              = default;
+  std::string_view getMimeType() const noexcept override;
 
-  std::string_view getMimeType() const noexcept override
-  {
-    return "application/x-mysql-row";
-  }
-};
-
-} // namespace boxpp
-
-#if __has_include(<sqlpp11/insert.h>)
-
-namespace boxpp
-{
-namespace detail
-{
-
-struct MysqlInsertPolicy
-{
+private:
+  /// commit(): the INSERT or the UPDATE, the database's exception turned into the error.
   template<typename Connection, typename Table>
-  static auto makeInsert(Connection& conn, const Table& table)
-  {
-    return sqlpp::dynamic_insert_into(conn, table).dynamic_set();
-  }
+  static CommitResult write(const SqlppRowWriterBase& writer, Connection& conn) noexcept;
 
-  template<typename Table, typename Connection, typename Stmt>
-  static int64_t insert(Connection& conn, Stmt& stmt, const SqlppRowWriterBase& /*writer*/)
-  {
-    // The MySQL connector returns mysql_insert_id() for an INSERT.
-    return static_cast<int64_t>(conn(stmt));
-  }
+  /// The INSERT, and the id the row was stored with. sqlpp11 throws on a database error.
+  template<typename Connection, typename Table>
+  static CommitResult insert(const SqlppRowWriterBase& writer, Connection& conn);
 };
-
-} // namespace detail
-
-template<typename Connection, typename Table>
-MysqlSqlppRowWriter::MysqlSqlppRowWriter(Connection& conn, const Table& /*table*/) noexcept
-{
-  setExecutor(
-    [&conn](const SqlppRowWriterBase& w) noexcept -> CommitResult
-    {
-      return detail::executeSqlppWrite<Connection, Table, detail::MysqlInsertPolicy>(w, conn);
-    });
-}
-
-template<typename Connection, typename Table>
-MysqlSqlppRowWriter::MysqlSqlppRowWriter(Connection& conn, const Table& /*table*/, uint64_t updateId) noexcept : SqlppRowWriterBase(updateId)
-{
-  setExecutor(
-    [&conn](const SqlppRowWriterBase& w) noexcept -> CommitResult
-    {
-      return detail::executeSqlppWrite<Connection, Table, detail::MysqlInsertPolicy>(w, conn);
-    });
-}
 
 } // namespace boxpp
 
-#endif // __has_include(<sqlpp11/insert.h>)
+#include "MysqlSqlppRowWriter.tpp"

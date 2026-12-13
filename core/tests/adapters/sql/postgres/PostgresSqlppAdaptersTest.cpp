@@ -2,12 +2,18 @@
 // The database-agnostic behaviour is covered by the typed tests in
 // adapters/detail/; the real-server round trip by test_postgres_sqlpp_integration.cpp.
 
-#include "adapters/sql/SqlppTestSupport.hpp"
+#include "adapters/sql/mock/MockColumn.hpp"
+#include "adapters/sql/mock/ResultField.hpp"
+#include "adapters/sql/mock/ResultRow.hpp"
+#include "adapters/sql/mock/ResultSet.hpp"
 
 #include <cstdint>
 #include <optional>
 #include <string>
 
+#include <boxpp/adapters/sql/PostgresSqlppResultReader.hpp>
+#include <boxpp/adapters/sql/PostgresSqlppRowReader.hpp>
+#include <boxpp/adapters/sql/PostgresSqlppRowWriter.hpp>
 #include <gtest/gtest.h>
 
 using namespace boxpp;
@@ -31,7 +37,7 @@ using CountField = mock_sqlpp::ResultField<ColCount, int64_t>;
 
 TEST(PostgresSqlppAdaptersTest, MimeTypes)
 {
-  auto row = mock_sqlpp::makeRow(CountField{1, false});
+  auto row = mock_sqlpp::ResultRow(CountField{1, false});
   const PostgresSqlppRowReader rowReader(row);
   EXPECT_EQ(rowReader.getMimeType(), "application/x-postgres-row");
 
@@ -49,7 +55,7 @@ TEST(PostgresSqlppAdaptersTest, MimeTypes)
 
 TEST(PostgresSqlppRowReaderTest, BooleanColumnReadsAsBool)
 {
-  const auto row = mock_sqlpp::makeRow(ActiveBoolField{false, false});
+  const auto row = mock_sqlpp::ResultRow(ActiveBoolField{false, false});
   const PostgresSqlppRowReader reader(row);
 
   EXPECT_FALSE(reader.isBoolField("active").has_value());
@@ -61,7 +67,7 @@ TEST(PostgresSqlppRowReaderTest, BooleanColumnReadsAsBool)
 
 TEST(PostgresSqlppRowReaderTest, IntegerOneIsNotABool)
 {
-  const auto row = mock_sqlpp::makeRow(ActiveIntField{1, false});
+  const auto row = mock_sqlpp::ResultRow(ActiveIntField{1, false});
   const PostgresSqlppRowReader reader(row);
 
   EXPECT_TRUE(reader.isBoolField("active").has_value());
@@ -75,7 +81,7 @@ TEST(PostgresSqlppRowReaderTest, IntegerOneIsNotABool)
 
 TEST(PostgresSqlppRowReaderTest, SignedColumnReadsIntoUnsignedField)
 {
-  const auto row = mock_sqlpp::makeRow(CountField{42, false});
+  const auto row = mock_sqlpp::ResultRow(CountField{42, false});
   const PostgresSqlppRowReader reader(row);
 
   std::optional<uint32_t> val;
@@ -86,7 +92,7 @@ TEST(PostgresSqlppRowReaderTest, SignedColumnReadsIntoUnsignedField)
 
 TEST(PostgresSqlppRowReaderTest, NegativeValueIntoUnsignedFieldIsAnError)
 {
-  const auto row = mock_sqlpp::makeRow(CountField{-1, false});
+  const auto row = mock_sqlpp::ResultRow(CountField{-1, false});
   const PostgresSqlppRowReader reader(row);
 
   std::optional<uint64_t> val;
@@ -95,9 +101,9 @@ TEST(PostgresSqlppRowReaderTest, NegativeValueIntoUnsignedFieldIsAnError)
 
 TEST(PostgresSqlppResultReaderTest, RowsUsePostgresBooleanRules)
 {
-  using Row = decltype(mock_sqlpp::makeRow(ActiveIntField{}));
+  using Row = decltype(mock_sqlpp::ResultRow(ActiveIntField{}));
   mock_sqlpp::ResultSet<Row> rs;
-  rs.rows.push_back(mock_sqlpp::makeRow(ActiveIntField{1, false}));
+  rs.rows.push_back(mock_sqlpp::ResultRow(ActiveIntField{1, false}));
 
   const PostgresSqlppResultReader reader(rs);
   const auto elem = reader.getArrayFieldElement("items", 0);

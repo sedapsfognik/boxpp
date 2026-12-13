@@ -4,6 +4,10 @@
 namespace boxpp
 {
 
+ObjectValidatorBase::ObjectValidatorBase() noexcept = default;
+
+ObjectValidatorBase::~ObjectValidatorBase() noexcept = default;
+
 void ObjectValidatorBase::registerValidator(const IFieldValidator& validator) noexcept
 {
   validators_.push_back(&validator);

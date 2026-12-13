@@ -25,20 +25,18 @@ std::optional<std::string> putField(nlohmann::json& target, const std::string_vi
 namespace
 {
 #ifdef BOXPP_USE_NLOHMANNJSON_ADAPTER
-// Auto-register nlohmann JSON writer for application/json MIME type
-struct NlohmannWriterRegistrar
+// Registers the nlohmann JSON writer for application/json MIME type during static initialisation.
+bool registerNlohmannWriter() noexcept
 {
-  NlohmannWriterRegistrar() noexcept
-  {
-    AdapterRegistry::instance().registerJsonWriter<nlohmann::json>("application/json",
-                                                                   [](nlohmann::json& json)
-                                                                   {
-                                                                     return std::make_unique<NlohmannJsonWriter>(json);
-                                                                   });
-  }
-};
+  AdapterRegistry::instance().registerJsonWriter<nlohmann::json>("application/json",
+                                                                 [](nlohmann::json& json)
+                                                                 {
+                                                                   return std::make_unique<NlohmannJsonWriter>(json);
+                                                                 });
+  return true;
+}
 
-static NlohmannWriterRegistrar nlohmannWriterRegistrar;
+[[maybe_unused]] const bool nlohmannWriterRegistered = registerNlohmannWriter();
 #endif
 } // namespace
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -11,6 +10,9 @@
 namespace boxpp
 {
 
+/// An integer field: present (unless optional), not null (unless nullable), within
+/// [minValue, maxValue] and not one of `excluded`. T is one of the eight fixed-width integers
+/// (instantiated in IntegerFieldValidator.cpp).
 template<typename T>
 class IntegerFieldValidator : public FieldValidatorBase
 {
@@ -32,5 +34,3 @@ public:
 };
 
 } // namespace boxpp
-
-#include "IntegerFieldValidator.tpp"

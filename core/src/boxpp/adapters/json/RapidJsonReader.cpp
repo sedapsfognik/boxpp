@@ -14,20 +14,18 @@ namespace
 {
 
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
-// Auto-register RapidJSON reader for application/json MIME type
-struct RapidJsonReaderRegistrar
+// Registers the RapidJSON reader for application/json MIME type during static initialisation.
+bool registerRapidJsonReader() noexcept
 {
-  RapidJsonReaderRegistrar() noexcept
-  {
-    AdapterRegistry::instance().registerStringReader("application/json",
-                                                     [](const std::string& data)
-                                                     {
-                                                       return std::make_unique<RapidJsonReader>(data);
-                                                     });
-  }
-};
+  AdapterRegistry::instance().registerStringReader("application/json",
+                                                   [](const std::string& data)
+                                                   {
+                                                     return std::make_unique<RapidJsonReader>(data);
+                                                   });
+  return true;
+}
 
-static RapidJsonReaderRegistrar rapidJsonReaderRegistrar;
+[[maybe_unused]] const bool rapidJsonReaderRegistered = registerRapidJsonReader();
 #endif
 
 template<typename T>

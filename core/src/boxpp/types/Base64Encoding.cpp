@@ -2,6 +2,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/types/Base64Encoding.hpp>
+#include <boxpp/types/StrongTypeAccess.hpp>
 
 #include <string_view>
 

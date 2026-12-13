@@ -18,7 +18,7 @@
 #include <utility>
 
 #include <boxpp/Fatal.hpp>
-#include <boxpp/types/StrongType.hpp>
+#include <boxpp/types/ValueResult.hpp>
 
 #include <string_view>
 #include <type_traits>

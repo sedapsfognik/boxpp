@@ -9,20 +9,18 @@ namespace boxpp
 namespace
 {
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
-// Auto-register RapidJSON writer for application/json MIME type
-struct RapidJsonWriterRegistrar
+// Registers the RapidJSON writer for application/json MIME type during static initialisation.
+bool registerRapidJsonWriter() noexcept
 {
-  RapidJsonWriterRegistrar() noexcept
-  {
-    AdapterRegistry::instance().registerJsonWriter<rapidjson::Document>("application/json",
-                                                                        [](rapidjson::Document& doc)
-                                                                        {
-                                                                          return std::make_unique<RapidJsonWriter>(doc);
-                                                                        });
-  }
-};
+  AdapterRegistry::instance().registerJsonWriter<rapidjson::Document>("application/json",
+                                                                      [](rapidjson::Document& doc)
+                                                                      {
+                                                                        return std::make_unique<RapidJsonWriter>(doc);
+                                                                      });
+  return true;
+}
 
-static RapidJsonWriterRegistrar rapidJsonWriterRegistrar;
+[[maybe_unused]] const bool rapidJsonWriterRegistered = registerRapidJsonWriter();
 #endif
 } // namespace
 

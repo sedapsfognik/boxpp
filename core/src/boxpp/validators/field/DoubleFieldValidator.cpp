@@ -1,16 +1,13 @@
-#pragma once
-
-#include "DoubleFieldValidator.hpp"
-
 #include <cmath>
-#include <exception>
 #include <sstream>
+
+#include <boxpp/validators/field/DoubleFieldValidator.hpp>
 
 namespace boxpp
 {
 
 template<typename T>
-inline DoubleFieldValidator<T>::DoubleFieldValidator(
+DoubleFieldValidator<T>::DoubleFieldValidator(
   const std::string& fieldName, std::optional<T> minValue, std::optional<T> maxValue, bool isOptional, bool isNullable) noexcept
   : FieldValidatorBase(fieldName, isOptional, isNullable)
   , minValue_(minValue)
@@ -19,7 +16,7 @@ inline DoubleFieldValidator<T>::DoubleFieldValidator(
 }
 
 template<typename T>
-inline std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataReader& adapter) const noexcept
+std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataReader& adapter) const noexcept
 {
   const std::string& fieldName = getFieldName();
 
@@ -63,7 +60,7 @@ inline std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataR
     return "Field '" + fieldName + "' is not a number (NaN)";
   }
 
-  T typedValue = static_cast<T>(*value);
+  const T typedValue = static_cast<T>(*value);
 
   if (minValue_ && typedValue < *minValue_)
   {
@@ -83,7 +80,7 @@ inline std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataR
 }
 
 template<typename T>
-inline std::optional<std::string> DoubleFieldValidator<T>::validateValue(T value) const noexcept
+std::optional<std::string> DoubleFieldValidator<T>::validateValue(T value) const noexcept
 {
   const std::string& fieldName = getFieldName();
 
@@ -110,5 +107,9 @@ inline std::optional<std::string> DoubleFieldValidator<T>::validateValue(T value
 
   return std::nullopt;
 }
+
+// The two floating-point widths a model field has.
+template class DoubleFieldValidator<float>;
+template class DoubleFieldValidator<double>;
 
 } // namespace boxpp

@@ -18,20 +18,18 @@ namespace boxpp
 namespace
 {
 
-// Auto-register URL params reader
-struct UrlParamsReaderRegistrar
+// Registers the URL params reader during static initialisation.
+bool registerUrlParamsReader() noexcept
 {
-  UrlParamsReaderRegistrar() noexcept
-  {
-    AdapterRegistry::instance().registerStringReader("application/x-www-form-urlencoded",
-                                                     [](const std::string& data)
-                                                     {
-                                                       return std::make_unique<UrlParamsReader>(data);
-                                                     });
-  }
-};
+  AdapterRegistry::instance().registerStringReader("application/x-www-form-urlencoded",
+                                                   [](const std::string& data)
+                                                   {
+                                                     return std::make_unique<UrlParamsReader>(data);
+                                                   });
+  return true;
+}
 
-static UrlParamsReaderRegistrar urlParamsReaderRegistrar;
+[[maybe_unused]] const bool urlParamsReaderRegistered = registerUrlParamsReader();
 
 template<typename T>
 std::optional<std::string> narrowSigned(const int64_t raw, std::optional<T>& out) noexcept

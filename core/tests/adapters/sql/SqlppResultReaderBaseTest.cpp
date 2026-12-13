@@ -1,4 +1,8 @@
-#include "adapters/sql/SqlppTestSupport.hpp"
+#include "adapters/sql/SqlppAdapterTypes.hpp"
+#include "adapters/sql/mock/MockColumn.hpp"
+#include "adapters/sql/mock/ResultField.hpp"
+#include "adapters/sql/mock/ResultRow.hpp"
+#include "adapters/sql/mock/ResultSet.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -39,14 +43,23 @@ using TestResultSet = mock_sqlpp::ResultSet<TestRow>;
 // Helpers
 // =============================================================================
 
-static TestRow makeTestRow(uint64_t id, const std::string& name, double score)
+namespace
 {
-  const IdField idF{id, false};
-  const NameField nameF{name, false};
-  const ScoreField scoreF{score, false};
 
-  return mock_sqlpp::makeRow(idF, nameF, scoreF);
+TestRow makeTestRow(const uint64_t id, const std::string& name, const double score)
+{
+  return TestRow(IdField{id, false}, NameField{name, false}, ScoreField{score, false});
 }
+
+// `element` as the row reader `resultReader` hands out (RowReader, deduced from the result
+// reader's base), or nullptr when it is another reader.
+template<typename RowReader>
+const RowReader* asRowReaderOf(const boxpp::detail::SqlppResultReaderBase<RowReader>& /*resultReader*/, const boxpp::IDataReader* element)
+{
+  return dynamic_cast<const RowReader*>(element);
+}
+
+} // namespace
 
 // =============================================================================
 // Tests
@@ -161,7 +174,7 @@ TYPED_TEST(SqlppResultReaderBaseTest, GetArrayFieldElement)
   const auto elem0 = reader.getArrayFieldElement("items", 0);
   ASSERT_NE(elem0, nullptr);
   // Each row is handed out as this database's row reader.
-  EXPECT_NE(dynamic_cast<const typename sqlpp_test::RowReaderOf<TypeParam>::type*>(elem0.get()), nullptr);
+  EXPECT_NE(asRowReaderOf(reader, elem0.get()), nullptr);
 
   std::optional<uint64_t> id;
   EXPECT_FALSE(elem0->getUInt64Field("id", id).has_value());
@@ -304,7 +317,7 @@ TYPED_TEST(SqlppResultReaderBaseTest, NullFieldsInRows)
   const ScoreField scoreF{{}, true}; // NULL
 
   TestResultSet rs;
-  rs.rows.push_back(mock_sqlpp::makeRow(idF, nameF, scoreF));
+  rs.rows.push_back(mock_sqlpp::ResultRow(idF, nameF, scoreF));
 
   const TypeParam reader(rs);
 

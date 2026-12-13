@@ -1,4 +1,4 @@
-#include "adapters/sql/SqlppTestSupport.hpp"
+#include "adapters/sql/SqlppAdapterTypes.hpp"
 
 #include <cstdint>
 #include <limits>

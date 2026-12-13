@@ -46,4 +46,9 @@ std::optional<std::string> BoolFieldValidator::validate(const IDataReader& adapt
   return std::nullopt;
 }
 
+std::optional<std::string> BoolFieldValidator::validateValue(const bool /*value*/) const noexcept
+{
+  return std::nullopt;
+}
+
 } // namespace boxpp

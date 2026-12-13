@@ -1,4 +1,7 @@
-#include "adapters/sql/SqlppTestSupport.hpp"
+#include "adapters/sql/SqlppAdapterTypes.hpp"
+#include "adapters/sql/mock/MockColumn.hpp"
+#include "adapters/sql/mock/ResultField.hpp"
+#include "adapters/sql/mock/ResultRow.hpp"
 #include "models/AddressValidator.hpp"
 #include "models/TestModelValidator.hpp"
 
@@ -68,7 +71,7 @@ using CreatedAtField = mock_sqlpp::ResultField<ColCreatedAt, TimePoint>;
 
 TYPED_TEST(SqlppRowReaderBaseTest, StoresInt64Value)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{42, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{42, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> val;
@@ -79,7 +82,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, StoresInt64Value)
 
 TYPED_TEST(SqlppRowReaderBaseTest, StoresUInt64Value)
 {
-  const auto row = mock_sqlpp::makeRow(UCountField{999, false});
+  const auto row = mock_sqlpp::ResultRow(UCountField{999, false});
   const TypeParam reader(row);
 
   std::optional<uint64_t> val;
@@ -90,7 +93,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, StoresUInt64Value)
 
 TYPED_TEST(SqlppRowReaderBaseTest, StoresDoubleValue)
 {
-  const auto row = mock_sqlpp::makeRow(PriceField{19.99, false});
+  const auto row = mock_sqlpp::ResultRow(PriceField{19.99, false});
   const TypeParam reader(row);
 
   std::optional<double> val;
@@ -101,7 +104,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, StoresDoubleValue)
 
 TYPED_TEST(SqlppRowReaderBaseTest, StoresStringValue)
 {
-  const auto row = mock_sqlpp::makeRow(NameField{"Alice", false});
+  const auto row = mock_sqlpp::ResultRow(NameField{"Alice", false});
   const TypeParam reader(row);
 
   std::optional<std::string> val;
@@ -112,7 +115,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, StoresStringValue)
 
 TYPED_TEST(SqlppRowReaderBaseTest, StoresBoolValue)
 {
-  const auto row = mock_sqlpp::makeRow(ActiveField{true, false});
+  const auto row = mock_sqlpp::ResultRow(ActiveField{true, false});
   const TypeParam reader(row);
 
   std::optional<bool> val;
@@ -123,7 +126,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, StoresBoolValue)
 
 TYPED_TEST(SqlppRowReaderBaseTest, StoresFloatAsDouble)
 {
-  const auto row = mock_sqlpp::makeRow(RateField{0.5f, false});
+  const auto row = mock_sqlpp::ResultRow(RateField{0.5f, false});
   const TypeParam reader(row);
 
   // float from sqlpp11 is stored; reading as f32 or f64 should work
@@ -139,7 +142,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, StoresFloatAsDouble)
 
 TYPED_TEST(SqlppRowReaderBaseTest, NullFieldIsAbsent)
 {
-  const auto row = mock_sqlpp::makeRow(NotesField{"", true});
+  const auto row = mock_sqlpp::ResultRow(NotesField{"", true});
   const TypeParam reader(row);
 
   EXPECT_TRUE(reader.hasField("notes")); // absent → error
@@ -151,7 +154,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, NullFieldIsAbsent)
 
 TYPED_TEST(SqlppRowReaderBaseTest, NonNullFieldIsPresent)
 {
-  const auto row = mock_sqlpp::makeRow(NotesField{"hello", false});
+  const auto row = mock_sqlpp::ResultRow(NotesField{"hello", false});
   const TypeParam reader(row);
 
   EXPECT_FALSE(reader.hasField("notes"));
@@ -164,7 +167,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, NonNullFieldIsPresent)
 
 TYPED_TEST(SqlppRowReaderBaseTest, NullIntFieldIsAbsent)
 {
-  const auto row = mock_sqlpp::makeRow(CountField{0, true});
+  const auto row = mock_sqlpp::ResultRow(CountField{0, true});
   const TypeParam reader(row);
 
   EXPECT_TRUE(reader.hasField("count"));
@@ -180,7 +183,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, NullIntFieldIsAbsent)
 
 TYPED_TEST(SqlppRowReaderBaseTest, MissingFieldReturnsNullopt)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{1, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{1, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> val;
@@ -190,7 +193,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, MissingFieldReturnsNullopt)
 
 TYPED_TEST(SqlppRowReaderBaseTest, HasFieldForExistingField)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{1, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{1, false});
   const TypeParam reader(row);
 
   EXPECT_FALSE(reader.hasField("id"));
@@ -198,7 +201,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, HasFieldForExistingField)
 
 TYPED_TEST(SqlppRowReaderBaseTest, HasFieldForMissingField)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{1, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{1, false});
   const TypeParam reader(row);
 
   EXPECT_TRUE(reader.hasField("nope"));
@@ -210,7 +213,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, HasFieldForMissingField)
 
 TYPED_TEST(SqlppRowReaderBaseTest, WidenInt32ToInt64)
 {
-  const auto row = mock_sqlpp::makeRow(ValI32Field{42, false});
+  const auto row = mock_sqlpp::ResultRow(ValI32Field{42, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> result;
@@ -221,7 +224,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, WidenInt32ToInt64)
 
 TYPED_TEST(SqlppRowReaderBaseTest, NarrowInt64ToInt32InRange)
 {
-  const auto row = mock_sqlpp::makeRow(ValI64Field{100, false});
+  const auto row = mock_sqlpp::ResultRow(ValI64Field{100, false});
   const TypeParam reader(row);
 
   std::optional<int32_t> result;
@@ -232,7 +235,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, NarrowInt64ToInt32InRange)
 
 TYPED_TEST(SqlppRowReaderBaseTest, NarrowInt64ToInt8OutOfRange)
 {
-  const auto row = mock_sqlpp::makeRow(ValI64Field{200, false});
+  const auto row = mock_sqlpp::ResultRow(ValI64Field{200, false});
   const TypeParam reader(row);
 
   std::optional<int8_t> result;
@@ -242,7 +245,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, NarrowInt64ToInt8OutOfRange)
 
 TYPED_TEST(SqlppRowReaderBaseTest, UnsignedToSignedConversionInRange)
 {
-  const auto row = mock_sqlpp::makeRow(ValU64Field{100, false});
+  const auto row = mock_sqlpp::ResultRow(ValU64Field{100, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> result;
@@ -253,7 +256,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, UnsignedToSignedConversionInRange)
 
 TYPED_TEST(SqlppRowReaderBaseTest, UnsignedToSignedOverflow)
 {
-  const auto row = mock_sqlpp::makeRow(ValU64Field{static_cast<uint64_t>(std::numeric_limits<int64_t>::max()) + 1, false});
+  const auto row = mock_sqlpp::ResultRow(ValU64Field{static_cast<uint64_t>(std::numeric_limits<int64_t>::max()) + 1, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> result;
@@ -263,7 +266,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, UnsignedToSignedOverflow)
 
 TYPED_TEST(SqlppRowReaderBaseTest, SignedNegativeToUnsignedFails)
 {
-  const auto row = mock_sqlpp::makeRow(ValI64Field{-5, false});
+  const auto row = mock_sqlpp::ResultRow(ValI64Field{-5, false});
   const TypeParam reader(row);
 
   std::optional<uint64_t> result;
@@ -273,7 +276,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, SignedNegativeToUnsignedFails)
 
 TYPED_TEST(SqlppRowReaderBaseTest, DoubleToInt64ExactConversion)
 {
-  const auto row = mock_sqlpp::makeRow(ValDblField{42.0, false});
+  const auto row = mock_sqlpp::ResultRow(ValDblField{42.0, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> result;
@@ -284,7 +287,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, DoubleToInt64ExactConversion)
 
 TYPED_TEST(SqlppRowReaderBaseTest, DoubleToInt64FractionalFails)
 {
-  const auto row = mock_sqlpp::makeRow(ValDblField{42.5, false});
+  const auto row = mock_sqlpp::ResultRow(ValDblField{42.5, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> result;
@@ -294,7 +297,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, DoubleToInt64FractionalFails)
 
 TYPED_TEST(SqlppRowReaderBaseTest, Int64ToDoubleWidening)
 {
-  const auto row = mock_sqlpp::makeRow(ValI64Field{42, false});
+  const auto row = mock_sqlpp::ResultRow(ValI64Field{42, false});
   const TypeParam reader(row);
 
   std::optional<double> result;
@@ -309,7 +312,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, Int64ToDoubleWidening)
 
 TYPED_TEST(SqlppRowReaderBaseTest, StringFieldAsIntReturnsError)
 {
-  const auto row = mock_sqlpp::makeRow(NameField{"hello", false});
+  const auto row = mock_sqlpp::ResultRow(NameField{"hello", false});
   const TypeParam reader(row);
 
   std::optional<int64_t> val;
@@ -319,7 +322,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, StringFieldAsIntReturnsError)
 
 TYPED_TEST(SqlppRowReaderBaseTest, IntFieldAsStringReturnsError)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{42, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{42, false});
   const TypeParam reader(row);
 
   std::optional<std::string> val;
@@ -329,7 +332,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, IntFieldAsStringReturnsError)
 
 TYPED_TEST(SqlppRowReaderBaseTest, BoolFieldAsIntReturnsError)
 {
-  const auto row = mock_sqlpp::makeRow(ActiveField{true, false});
+  const auto row = mock_sqlpp::ResultRow(ActiveField{true, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> val;
@@ -343,7 +346,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, BoolFieldAsIntReturnsError)
 
 TYPED_TEST(SqlppRowReaderBaseTest, IsStringFieldTrue)
 {
-  const auto row = mock_sqlpp::makeRow(NameField{"test", false});
+  const auto row = mock_sqlpp::ResultRow(NameField{"test", false});
   const TypeParam reader(row);
 
   EXPECT_FALSE(reader.isStringField("name"));
@@ -351,7 +354,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, IsStringFieldTrue)
 
 TYPED_TEST(SqlppRowReaderBaseTest, IsStringFieldFalse)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{1, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{1, false});
   const TypeParam reader(row);
 
   EXPECT_TRUE(reader.isStringField("id"));
@@ -359,7 +362,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, IsStringFieldFalse)
 
 TYPED_TEST(SqlppRowReaderBaseTest, IsBoolFieldTrue)
 {
-  const auto row = mock_sqlpp::makeRow(ActiveField{true, false});
+  const auto row = mock_sqlpp::ResultRow(ActiveField{true, false});
   const TypeParam reader(row);
 
   EXPECT_FALSE(reader.isBoolField("active"));
@@ -367,7 +370,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, IsBoolFieldTrue)
 
 TYPED_TEST(SqlppRowReaderBaseTest, IsBoolFieldFalse)
 {
-  const auto row = mock_sqlpp::makeRow(NameField{"test", false});
+  const auto row = mock_sqlpp::ResultRow(NameField{"test", false});
   const TypeParam reader(row);
 
   EXPECT_TRUE(reader.isBoolField("name"));
@@ -382,7 +385,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, TimePointStoredAsEpochMilliseconds)
   // sqlpp11 gives DATETIME/TIMESTAMP columns as microsecond time points;
   // boxpp's timestamp is milliseconds: 1700000000.123456 s → 1700000000123 ms.
   const auto tp  = TimePoint(std::chrono::microseconds(1700000000123456));
-  const auto row = mock_sqlpp::makeRow(CreatedAtField{tp, false});
+  const auto row = mock_sqlpp::ResultRow(CreatedAtField{tp, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> val;
@@ -394,7 +397,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, TimePointStoredAsEpochMilliseconds)
 TYPED_TEST(SqlppRowReaderBaseTest, DatePointStoredAsEpochMilliseconds)
 {
   using DayPoint = std::chrono::time_point<std::chrono::system_clock, std::chrono::duration<std::int32_t, std::ratio<86400>>>;
-  const auto row = mock_sqlpp::makeRow(mock_sqlpp::ResultField<ColCreatedAt, DayPoint>{DayPoint(DayPoint::duration(2)), false});
+  const auto row = mock_sqlpp::ResultRow(mock_sqlpp::ResultField<ColCreatedAt, DayPoint>{DayPoint(DayPoint::duration(2)), false});
   const TypeParam reader(row);
 
   std::optional<int64_t> val;
@@ -406,7 +409,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, DatePointStoredAsEpochMilliseconds)
 TYPED_TEST(SqlppRowReaderBaseTest, PreEpochTimePointRoundsDown)
 {
   const auto tp  = TimePoint(std::chrono::microseconds(-1500)); // 1.5 ms before the epoch
-  const auto row = mock_sqlpp::makeRow(CreatedAtField{tp, false});
+  const auto row = mock_sqlpp::ResultRow(CreatedAtField{tp, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> val;
@@ -417,7 +420,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, PreEpochTimePointRoundsDown)
 
 TYPED_TEST(SqlppRowReaderBaseTest, NullTimePointIsAbsent)
 {
-  const auto row = mock_sqlpp::makeRow(CreatedAtField{TimePoint{}, true});
+  const auto row = mock_sqlpp::ResultRow(CreatedAtField{TimePoint{}, true});
   const TypeParam reader(row);
 
   std::optional<int64_t> val;
@@ -431,7 +434,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, NullTimePointIsAbsent)
 
 TYPED_TEST(SqlppRowReaderBaseTest, MultiColumnRow)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{1, false}, NameField{"Alice", false}, ActiveField{true, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{1, false}, NameField{"Alice", false}, ActiveField{true, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> id;
@@ -447,7 +450,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, MultiColumnRow)
 
 TYPED_TEST(SqlppRowReaderBaseTest, MixOfNullAndNonNull)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{42, false}, NameField{"Bob", false}, NotesField{"", true}); // NULL
+  const auto row = mock_sqlpp::ResultRow(IdField{42, false}, NameField{"Bob", false}, NotesField{"", true}); // NULL
   const TypeParam reader(row);
 
   std::optional<int64_t> id;
@@ -474,7 +477,7 @@ using TagsField = mock_sqlpp::ResultField<ColTags, std::string>;
 
 TYPED_TEST(SqlppRowReaderBaseTest, JsonNestedObjectField)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{1, false}, MetaField{R"({"foo":"bar","num":42})", false});
+  const auto row = mock_sqlpp::ResultRow(IdField{1, false}, MetaField{R"({"foo":"bar","num":42})", false});
   const TypeParam reader(row);
 
   EXPECT_FALSE(reader.isNestedObjectField("meta"));
@@ -495,7 +498,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, JsonNestedObjectField)
 
 TYPED_TEST(SqlppRowReaderBaseTest, JsonArrayField)
 {
-  const auto row = mock_sqlpp::makeRow(TagsField{R"(["a","b","c"])", false});
+  const auto row = mock_sqlpp::ResultRow(TagsField{R"(["a","b","c"])", false});
   const TypeParam reader(row);
 
   EXPECT_FALSE(reader.isArrayField("tags"));
@@ -510,7 +513,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, JsonArrayField)
 
 TYPED_TEST(SqlppRowReaderBaseTest, NullJsonFieldIsAbsent)
 {
-  const auto row = mock_sqlpp::makeRow(MetaField{"", true});
+  const auto row = mock_sqlpp::ResultRow(MetaField{"", true});
   const TypeParam reader(row);
 
   EXPECT_TRUE(reader.isNestedObjectField("meta").has_value());
@@ -519,7 +522,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, NullJsonFieldIsAbsent)
 
 TYPED_TEST(SqlppRowReaderBaseTest, NonJsonStringIsNotNestedObject)
 {
-  const auto row = mock_sqlpp::makeRow(NameField{"plain text", false});
+  const auto row = mock_sqlpp::ResultRow(NameField{"plain text", false});
   const TypeParam reader(row);
 
   EXPECT_TRUE(reader.isNestedObjectField("name").has_value());
@@ -527,7 +530,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, NonJsonStringIsNotNestedObject)
 
 TYPED_TEST(SqlppRowReaderBaseTest, IntFieldIsNotNestedObject)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{42, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{42, false});
   const TypeParam reader(row);
 
   EXPECT_TRUE(reader.isNestedObjectField("id").has_value());
@@ -536,7 +539,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, IntFieldIsNotNestedObject)
 
 TYPED_TEST(SqlppRowReaderBaseTest, MissingFieldIsNotNestedObject)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{1, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{1, false});
   const TypeParam reader(row);
 
   EXPECT_TRUE(reader.isNestedObjectField("missing").has_value());
@@ -545,7 +548,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, MissingFieldIsNotNestedObject)
 
 TYPED_TEST(SqlppRowReaderBaseTest, MissingFieldIsNotArray)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{1, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{1, false});
   const TypeParam reader(row);
 
   EXPECT_TRUE(reader.isArrayField("missing").has_value());
@@ -564,7 +567,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, MissingFieldIsNotArray)
 
 TYPED_TEST(SqlppRowReaderBaseTest, EmptyStringField)
 {
-  const auto row = mock_sqlpp::makeRow(NameField{"", false});
+  const auto row = mock_sqlpp::ResultRow(NameField{"", false});
   const TypeParam reader(row);
 
   std::optional<std::string> val;
@@ -575,7 +578,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, EmptyStringField)
 
 TYPED_TEST(SqlppRowReaderBaseTest, ZeroValues)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{0, false}, PriceField{0.0, false}, ActiveField{false, false});
+  const auto row = mock_sqlpp::ResultRow(IdField{0, false}, PriceField{0.0, false}, ActiveField{false, false});
   const TypeParam reader(row);
 
   std::optional<int64_t> i;
@@ -594,7 +597,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, MaxMinValues)
   using MaxField  = mock_sqlpp::ResultField<ColId, int64_t>;
   using UMaxField = mock_sqlpp::ResultField<ColCount, uint64_t>;
 
-  const auto row = mock_sqlpp::makeRow(MaxField{std::numeric_limits<int64_t>::max(), false}, UMaxField{std::numeric_limits<uint64_t>::max(), false});
+  const auto row = mock_sqlpp::ResultRow(MaxField{std::numeric_limits<int64_t>::max(), false}, UMaxField{std::numeric_limits<uint64_t>::max(), false});
   const TypeParam reader(row);
 
   std::optional<int64_t> maxI;
@@ -607,7 +610,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, MaxMinValues)
 
 TYPED_TEST(SqlppRowReaderBaseTest, UInt64ToUInt32InRange)
 {
-  const auto row = mock_sqlpp::makeRow(ValU64Field{255, false});
+  const auto row = mock_sqlpp::ResultRow(ValU64Field{255, false});
   const TypeParam reader(row);
 
   std::optional<uint32_t> val;
@@ -618,7 +621,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, UInt64ToUInt32InRange)
 
 TYPED_TEST(SqlppRowReaderBaseTest, UInt64ToUInt32OutOfRange)
 {
-  const auto row = mock_sqlpp::makeRow(ValU64Field{static_cast<uint64_t>(std::numeric_limits<uint32_t>::max()) + 1, false});
+  const auto row = mock_sqlpp::ResultRow(ValU64Field{static_cast<uint64_t>(std::numeric_limits<uint32_t>::max()) + 1, false});
   const TypeParam reader(row);
 
   std::optional<uint32_t> val;
@@ -632,7 +635,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, UInt64ToUInt32OutOfRange)
 
 TYPED_TEST(SqlppRowReaderBaseTest, CopyReader)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{42, false}, NameField{"test", false});
+  const auto row = mock_sqlpp::ResultRow(IdField{42, false}, NameField{"test", false});
   const TypeParam reader(row);
   const TypeParam copy = reader;
 
@@ -646,7 +649,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CopyReader)
 
 TYPED_TEST(SqlppRowReaderBaseTest, MoveReader)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{42, false}, NameField{"test", false});
+  const auto row = mock_sqlpp::ResultRow(IdField{42, false}, NameField{"test", false});
   TypeParam reader(row);
   const TypeParam moved = std::move(reader);
 
@@ -664,7 +667,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, MoveReader)
 
 TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelFromReader)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{42, false}, TitleField{"Hello World", false}, NotesField{"Some notes", false});
+  const auto row = mock_sqlpp::ResultRow(IdField{42, false}, TitleField{"Hello World", false}, NotesField{"Some notes", false});
   TypeParam reader(row);
 
   const auto [model, err] = TestModelValidator::create(reader);
@@ -679,7 +682,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelFromReader)
 
 TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelWithNullNotes)
 {
-  const auto row = mock_sqlpp::makeRow(IdField{7, false}, TitleField{"Test", false}, NotesField{"", true});
+  const auto row = mock_sqlpp::ResultRow(IdField{7, false}, TitleField{"Test", false}, NotesField{"", true});
   TypeParam reader(row);
 
   const auto [model, err] = TestModelValidator::create(reader);
@@ -694,7 +697,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelWithNullNotes)
 TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelWithMissingNotes)
 {
   // Only id and title — no notes column in the row at all
-  const auto row = mock_sqlpp::makeRow(IdField{7, false}, TitleField{"Test", false});
+  const auto row = mock_sqlpp::ResultRow(IdField{7, false}, TitleField{"Test", false});
   TypeParam reader(row);
 
   const auto [model, err] = TestModelValidator::create(reader);
@@ -709,7 +712,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelWithMissingNotes)
 TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelValidationFailure)
 {
   // Missing required "id" and "title" fields
-  const auto row = mock_sqlpp::makeRow(NotesField{"just notes", false});
+  const auto row = mock_sqlpp::ResultRow(NotesField{"just notes", false});
   TypeParam reader(row);
 
   const auto [model, err] = TestModelValidator::create(reader);
@@ -724,7 +727,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelValidationFailure)
 
 TYPED_TEST(SqlppRowReaderBaseTest, CreateAddressFromReader)
 {
-  const auto row = mock_sqlpp::makeRow(StreetField{"123 Main St", false}, CityField{"Springfield", false}, ZipcodeField{"12345", false});
+  const auto row = mock_sqlpp::ResultRow(StreetField{"123 Main St", false}, CityField{"Springfield", false}, ZipcodeField{"12345", false});
   TypeParam reader(row);
 
   const auto [model, err] = AddressValidator::create(reader);
@@ -740,7 +743,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateAddressFromReader)
 
 TYPED_TEST(SqlppRowReaderBaseTest, CreateAddressWithNullOptionals)
 {
-  const auto row = mock_sqlpp::makeRow(StreetField{"", true}, CityField{"NYC", false}, ZipcodeField{"", true});
+  const auto row = mock_sqlpp::ResultRow(StreetField{"", true}, CityField{"NYC", false}, ZipcodeField{"", true});
   TypeParam reader(row);
 
   const auto [model, err] = AddressValidator::create(reader);

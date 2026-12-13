@@ -26,16 +26,9 @@ namespace boxpp
 class MysqlSqlppRowReader final : public detail::SqlppRowReaderBase
 {
 public:
+  /// Copies the row's fields (a sqlpp11 result row: anything with _apply()).
   template<typename Row>
-  explicit MysqlSqlppRowReader(const Row& row) noexcept : SqlppRowReaderBase(row)
-  {
-  }
-
-  MysqlSqlppRowReader(const MysqlSqlppRowReader&)                = default;
-  MysqlSqlppRowReader& operator=(const MysqlSqlppRowReader&)     = default;
-  MysqlSqlppRowReader(MysqlSqlppRowReader&&) noexcept            = default;
-  MysqlSqlppRowReader& operator=(MysqlSqlppRowReader&&) noexcept = default;
-  ~MysqlSqlppRowReader() noexcept override                       = default;
+  explicit MysqlSqlppRowReader(const Row& row) noexcept;
 
   std::string_view getMimeType() const noexcept override;
 
@@ -44,3 +37,5 @@ public:
 };
 
 } // namespace boxpp
+
+#include "MysqlSqlppRowReader.tpp"

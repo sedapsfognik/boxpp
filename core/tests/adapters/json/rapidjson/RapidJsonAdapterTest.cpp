@@ -5,7 +5,7 @@
 #include <gtest/gtest.h>
 
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
-#include "support/RapidJsonAccess.hpp"
+#include "support/rapidjson/RapidJsonAccess.hpp"
 
 #include <boxpp/adapters/json/RapidJsonReader.hpp>
 #include <boxpp/adapters/json/RapidJsonWriter.hpp>

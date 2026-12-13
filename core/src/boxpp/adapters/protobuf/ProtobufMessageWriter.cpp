@@ -18,20 +18,18 @@ namespace boxpp
 namespace
 {
 
-// Auto-register protobuf writer
-struct ProtobufWriterRegistrar
+// Registers the protobuf writer during static initialisation.
+bool registerProtobufWriter() noexcept
 {
-  ProtobufWriterRegistrar() noexcept
-  {
-    AdapterRegistry::instance().registerProtobufWriter("application/x-protobuf",
-                                                       [](google::protobuf::Message& message)
-                                                       {
-                                                         return std::make_unique<ProtobufMessageWriter>(message);
-                                                       });
-  }
-};
+  AdapterRegistry::instance().registerProtobufWriter("application/x-protobuf",
+                                                     [](google::protobuf::Message& message)
+                                                     {
+                                                       return std::make_unique<ProtobufMessageWriter>(message);
+                                                     });
+  return true;
+}
 
-static ProtobufWriterRegistrar protobufWriterRegistrar;
+[[maybe_unused]] const bool protobufWriterRegistered = registerProtobufWriter();
 
 } // namespace
 

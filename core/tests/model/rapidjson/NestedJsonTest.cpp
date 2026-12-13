@@ -4,13 +4,14 @@
 
 #include "models/Dog.hpp"
 #include "models/DogValidator.hpp"
-#include "support/RapidJsonAccess.hpp"
+#include "support/rapidjson/RapidJsonAccess.hpp"
 
 #include <cstdint>
 #include <string>
 
 #include <boxpp/adapters/json/RapidJsonReader.hpp>
 #include <boxpp/adapters/json/RapidJsonWriter.hpp>
+#include <boxpp/model/JsonArrayText.hpp>
 #include <boxpp/model/NestedJson.hpp>
 #include <gtest/gtest.h>
 #include <rapidjson/document.h>

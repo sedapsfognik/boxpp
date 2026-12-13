@@ -12,20 +12,18 @@ namespace
 {
 
 #ifdef BOXPP_USE_NLOHMANNJSON_ADAPTER
-// Auto-register nlohmann JSON reader for application/json MIME type
-struct NlohmannReaderRegistrar
+// Registers the nlohmann JSON reader for application/json MIME type during static initialisation.
+bool registerNlohmannReader() noexcept
 {
-  NlohmannReaderRegistrar() noexcept
-  {
-    AdapterRegistry::instance().registerStringReader("application/json",
-                                                     [](const std::string& data)
-                                                     {
-                                                       return std::make_unique<NlohmannJsonReader>(data);
-                                                     });
-  }
-};
+  AdapterRegistry::instance().registerStringReader("application/json",
+                                                   [](const std::string& data)
+                                                   {
+                                                     return std::make_unique<NlohmannJsonReader>(data);
+                                                   });
+  return true;
+}
 
-static NlohmannReaderRegistrar nlohmannReaderRegistrar;
+[[maybe_unused]] const bool nlohmannReaderRegistered = registerNlohmannReader();
 #endif
 
 template<typename T>

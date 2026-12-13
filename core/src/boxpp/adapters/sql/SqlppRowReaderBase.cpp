@@ -2,9 +2,12 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <variant>
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/sql/SqlppRowReaderBase.hpp>
+
+#include <type_traits>
 
 // JSON text columns (MySQL JSON, PostgreSQL JSON/JSONB, or JSON in TEXT) feed
 // array and nested-object fields through the JSON adapter this build uses.
@@ -55,7 +58,159 @@ std::string jsonEscape(const std::string_view text) noexcept
   return out;
 }
 
+// `source`, one stored column value, as a Target number: nullopt and the reason when it isn't
+// one (text, a bool, out of Target's range, a fraction for an integer).
+template<typename Target, typename Source>
+std::optional<std::string> convertNumber(const Source& source, std::optional<Target>& result) noexcept
+{
+  if constexpr (std::is_same_v<Source, std::string> || std::is_same_v<Source, bool>)
+  {
+    return std::string("Type mismatch: expected numeric, got ") + (std::is_same_v<Source, std::string> ? "string" : "bool");
+  }
+  else if constexpr (std::is_integral_v<Target> && std::is_floating_point_v<Source>)
+  {
+    const Target converted = static_cast<Target>(source);
+    if (source != static_cast<Source>(converted))
+    {
+      return "Value cannot be exactly represented in target integer type";
+    }
+    result = converted;
+    return std::nullopt;
+  }
+  else if constexpr (std::is_integral_v<Target> && std::is_signed_v<Source> && std::is_unsigned_v<Target>)
+  {
+    if (source < 0)
+    {
+      return "Negative value cannot be stored in unsigned type";
+    }
+    if (static_cast<uint64_t>(source) > static_cast<uint64_t>(std::numeric_limits<Target>::max()))
+    {
+      return "Value out of range for target type";
+    }
+    result = static_cast<Target>(source);
+    return std::nullopt;
+  }
+  else if constexpr (std::is_integral_v<Target> && std::is_unsigned_v<Source> && std::is_signed_v<Target>)
+  {
+    if (static_cast<uint64_t>(source) > static_cast<uint64_t>(std::numeric_limits<Target>::max()))
+    {
+      return "Value out of range for target type";
+    }
+    result = static_cast<Target>(source);
+    return std::nullopt;
+  }
+  else if constexpr (std::is_integral_v<Target>)
+  {
+    // Both signed or both unsigned: compared in a type that holds either.
+    const long double wide = static_cast<long double>(source);
+    if (wide < static_cast<long double>(std::numeric_limits<Target>::min()) || wide > static_cast<long double>(std::numeric_limits<Target>::max()))
+    {
+      return "Value out of range for target type";
+    }
+    result = static_cast<Target>(source);
+    return std::nullopt;
+  }
+  else
+  {
+    // A floating-point Target takes any number.
+    result = static_cast<Target>(source);
+    return std::nullopt;
+  }
+}
+
 } // namespace
+
+SqlppRowReaderBase::~SqlppRowReaderBase() noexcept = default;
+
+SqlppRowReaderBase::SqlppRowReaderBase(const SqlppRowReaderBase& other) = default;
+
+SqlppRowReaderBase& SqlppRowReaderBase::operator=(const SqlppRowReaderBase& other) = default;
+
+SqlppRowReaderBase::SqlppRowReaderBase(SqlppRowReaderBase&& other) noexcept = default;
+
+SqlppRowReaderBase& SqlppRowReaderBase::operator=(SqlppRowReaderBase&& other) noexcept = default;
+
+template<typename Target>
+std::optional<std::string> SqlppRowReaderBase::getNumericField(const std::string_view fieldName, std::optional<Target>& value) const noexcept
+{
+  const ScalarValue* const scalar = findScalar(fieldName);
+  if (scalar == nullptr)
+  {
+    value = std::nullopt;
+    return std::nullopt;
+  }
+  const std::optional<std::string> error = std::visit(
+    [&value](const auto& source)
+    {
+      return convertNumber(source, value);
+    },
+    *scalar);
+  if (error)
+  {
+    return "Field '" + std::string(fieldName) + "': " + *error;
+  }
+  return std::nullopt;
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const bool value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const int8_t value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const int16_t value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const int32_t value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const int64_t value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const uint8_t value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const uint16_t value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const uint32_t value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const uint64_t value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const float value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const double value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
+
+void SqlppRowReaderBase::storeValue(const std::string& name, const std::string& value) noexcept
+{
+  scalars_.insert_or_assign(name, ScalarValue{value});
+}
 
 const SqlppRowReaderBase::ScalarValue* SqlppRowReaderBase::findScalar(const std::string_view fieldName) const noexcept
 {

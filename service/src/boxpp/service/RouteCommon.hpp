@@ -17,6 +17,7 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/IDataWriter.hpp>
 #include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/WriteResult.hpp>
 #include <boxpp/service/LogPreview.hpp>
 
 #include <string_view>
