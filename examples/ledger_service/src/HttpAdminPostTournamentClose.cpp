@@ -14,7 +14,7 @@ Receipt post(const TournamentClosed& body) noexcept
     ledger_service::engine().post(ledger::templates::tournament::closed(ledger_service::meta(ledger_api::UpdateBalanceReason::TournamentClosed),
                                                                         ledger_service::unitOf(*body.money_config()),
                                                                         ledger_service::unitOf(*body.chip_config()),
-                                                                        body.tournament().value())));
+                                                                        body.tournament_id().value())));
 }
 } // namespace
 

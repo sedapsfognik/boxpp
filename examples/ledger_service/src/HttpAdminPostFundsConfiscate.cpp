@@ -13,7 +13,7 @@ namespace
 Receipt post(const FundsConfiscated& body) noexcept
 {
   const auto unit   = ledger_service::unitOf(*body.funds());
-  const auto player = body.player().value();
+  const auto player = body.player_id().value();
   const auto from   = [&]() -> std::optional<ledger::AccountKey>
   {
     switch (body.from())
@@ -23,9 +23,9 @@ Receipt post(const FundsConfiscated& body) noexcept
       case ledger_api::ConfiscatedFrom::PendingWithdrawal:
         return ledger::chart::playerKey(ledger::AccountType::PlayerPendingWithdrawal, player, unit);
       case ledger_api::ConfiscatedFrom::Withheld:
-        return body.transaction()
-                 ? std::optional<ledger::AccountKey>(ledger::chart::playerKey(ledger::AccountType::PlayerWithheld, player, unit, body.transaction()->value()))
-                 : std::nullopt;
+        return body.transaction_id() ? std::optional<ledger::AccountKey>(
+                                         ledger::chart::playerKey(ledger::AccountType::PlayerWithheld, player, unit, body.transaction_id()->value()))
+                                     : std::nullopt;
       default:
         return std::nullopt;
     }

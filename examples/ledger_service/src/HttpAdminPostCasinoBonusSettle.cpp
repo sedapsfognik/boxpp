@@ -13,12 +13,12 @@ Receipt post(const CasinoBonusSettled& body) noexcept
   const ledger::templates::casino::SettleArgs settle{
     .owner =
       {
-        .player  = body.player().value(),
+        .player  = body.player_id().value(),
         .unit    = ledger_service::unitOf(*body.bonus_balance()),
-        .bonusId = body.bonus().value(),
+        .bonusId = body.bonus_id().value(),
       },
-    .campaign     = body.campaign().value(),
-    .externalId   = body.external_id().value(),
+    .campaign     = body.campaign_id().value(),
+    .externalId   = body.settlement_id().value(),
     .bonusBalance = ledger_service::fundsOf(*body.bonus_balance()),
     .completed    = body.completed(),
     .cashoutCap   = ledger_service::fundsOf(body.cashout_cap()),

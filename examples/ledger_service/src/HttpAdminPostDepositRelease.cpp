@@ -11,15 +11,15 @@ namespace
 Receipt post(const DepositReleased& body) noexcept
 {
   const ledger::templates::deposit::Args deposit{
-    .player = body.player().value(),
+    .player = body.player_id().value(),
     .funds =
       {
         .unit   = ledger_service::unitOf(*body.money_config()),
         .amount = 0,
       },
     .provider        = ledger_service::providerRef(body.provider()),
-    .transactionUuid = body.transaction().value(),
-    .providerTxId    = ledger_service::textOf(body.provider_tx()),
+    .transactionUuid = body.transaction_id().value(),
+    .providerTxId    = ledger_service::textOf(body.provider_tx_id()),
     .state           = "deposit_released",
   };
   return ledger_service::answer(

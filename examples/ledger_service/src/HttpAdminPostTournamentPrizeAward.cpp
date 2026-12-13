@@ -11,9 +11,9 @@ namespace
 Receipt post(const TournamentPrizeAwarded& body) noexcept
 {
   const ledger::templates::tournament::PrizeArgs prize{
-    .player       = body.player().value(),
-    .tournamentId = body.tournament().value(),
-    .place        = body.place().value(),
+    .player       = body.player_id().value(),
+    .tournamentId = body.tournament_id().value(),
+    .place        = body.prize_id().value(),
     .funds        = ledger_service::fundsOf(*body.funds()),
   };
   return ledger_service::answer(ledger_service::engine().post(

@@ -11,11 +11,11 @@ namespace
 Receipt post(const WithdrawalPaid& body) noexcept
 {
   const ledger::templates::withdrawal::Args withdrawal{
-    .player          = body.player().value(),
+    .player          = body.player_id().value(),
     .funds           = ledger_service::fundsOf(*body.funds()),
     .provider        = ledger_service::providerRef(body.provider()),
-    .transactionUuid = body.transaction().value(),
-    .providerTxId    = ledger_service::textOf(body.provider_tx()),
+    .transactionUuid = body.transaction_id().value(),
+    .providerTxId    = ledger_service::textOf(body.provider_tx_id()),
     .feeToHouse      = ledger_service::fundsOf(body.fee_to_house()),
   };
   return ledger_service::answer(ledger::templates::withdrawal::paid(ledger_service::meta(ledger_api::UpdateBalanceReason::WithdrawalApproveByPp), withdrawal));

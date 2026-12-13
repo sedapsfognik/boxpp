@@ -12,10 +12,10 @@ Receipt post(const PokerRakebackPaid& body) noexcept
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::poker::rakebackPaid(ledger_service::meta(ledger_api::UpdateBalanceReason::Rakeback),
-                                                                         body.player().value(),
+                                                                         body.player_id().value(),
                                                                          ledger_service::fundsOf(*body.funds()),
                                                                          body.idempotency_key().value(),
-                                                                         ledger_service::textOf(body.table()))));
+                                                                         ledger_service::textOf(body.table_id()))));
 }
 } // namespace
 

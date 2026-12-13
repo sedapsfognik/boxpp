@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpPublicGetEntriesEntry.hpp"
+#include "generated/cpp/service/LedgerService/endpoints/HttpPublicGetEntriesEntryId.hpp"
 
 #include "src/Ledger.hpp"
 
@@ -8,7 +8,7 @@
 
 BOXPP_HTTP(LedgerService, EntryRef, query)
 {
-  const auto read = ledger_service::journalEntry(query->entry().value());
+  const auto read = ledger_service::journalEntry(query->entry_id().value());
   if (read.unavailable)
   {
     return Result::serviceUnavailable(*read.unavailable);

@@ -74,7 +74,7 @@ are in `infra/local/main.tf`), except `GET /health`.
 ```sh
 curl -s -X POST localhost:9181/deposit/approve -H 'X-API-Key: secret-api-key-change-in-production' \
   -H 'Content-Type: application/json' \
-  -d '{"player":1,"funds":{"money_type":1,"currency":978,"amount":10000},"provider":1,"transaction":"5f0c…"}'
+  -d '{"player_id":1,"funds":{"money_type":1,"currency":978,"amount":10000},"provider":1,"transaction_id":"5f0c…"}'
 # {"result":1,"entry_id":1,"balances":[
 #   {"money_type":1,"currency":978,"account_type":1,"owner_id":1,"ref":"","balance":10000,"status":1},
 #   {"money_type":1,"currency":978,"account_type":70,"owner_id":0,"ref":"Skrill","balance":-10000,…}]}

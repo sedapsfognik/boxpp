@@ -12,7 +12,7 @@ Receipt post(const DebtWrittenOff& body) noexcept
 {
   return ledger_service::answer(ledger_service::engine().post(
     ledger::templates::debt::writtenOff(ledger_service::meta(ledger_api::UpdateBalanceReason::DebtWrittenOff, body.actor().value(), body.comment().value()),
-                                        body.player().value(),
+                                        body.player_id().value(),
                                         ledger_service::unitOf(*body.money_config()),
                                         body.idempotency_key().value())));
 }

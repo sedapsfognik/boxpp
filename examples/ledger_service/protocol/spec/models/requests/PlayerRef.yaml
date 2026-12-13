@@ -2,4 +2,4 @@ name: PlayerRef
 type: object
 description: Path parameters of GET /players/{player}/...
 properties:
-  player: PlayerId
+  player_id: PlayerId

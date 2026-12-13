@@ -5,6 +5,6 @@ description: >
 properties:
   funds: Funds
   from: ConfiscatedFrom
-  transaction: optional<uuid> # Withheld only - the withdrawal's transaction, whose withheld account it is
+  transaction_id: optional<uuid> # Withheld only - the withdrawal's transaction, whose withheld account it is
   actor: Actor
   comment: Comment

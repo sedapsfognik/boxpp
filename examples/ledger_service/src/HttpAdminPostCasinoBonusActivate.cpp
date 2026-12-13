@@ -17,11 +17,11 @@ Receipt post(const CasinoBonusActivated& body) noexcept
   const ledger::templates::casino::ActivateArgs activate{
     .owner =
       {
-        .player  = body.player().value(),
+        .player  = body.player_id().value(),
         .unit    = ledger_service::unitOf(*body.money_config()),
-        .bonusId = body.bonus().value(),
+        .bonusId = body.bonus_id().value(),
       },
-    .depositUuid = ledger_service::textOf(body.deposit()),
+    .depositUuid = ledger_service::textOf(body.deposit_id()),
     .cashoutCap  = ledger_service::fundsOf(body.cashout_cap()),
   };
   return ledger_service::answer(

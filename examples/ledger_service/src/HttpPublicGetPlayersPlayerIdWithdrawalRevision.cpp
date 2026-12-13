@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/endpoints/HttpPublicGetPlayersPlayerWithdrawalRevision.hpp"
+#include "generated/cpp/service/LedgerService/endpoints/HttpPublicGetPlayersPlayerIdWithdrawalRevision.hpp"
 
 #include "src/Ledger.hpp"
 
@@ -7,7 +7,7 @@
 
 BOXPP_HTTP(LedgerService, PlayerRef, query)
 {
-  const auto read = ledger_service::withdrawalRevision(query->player());
+  const auto read = ledger_service::withdrawalRevision(query->player_id());
   if (read.unavailable)
   {
     return Result::serviceUnavailable(*read.unavailable);

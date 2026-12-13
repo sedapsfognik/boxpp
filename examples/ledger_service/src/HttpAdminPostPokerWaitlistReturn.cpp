@@ -12,9 +12,9 @@ Receipt post(const PokerWaitlistReturned& body) noexcept
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::poker::waitlistReturned(ledger_service::meta(ledger_api::UpdateBalanceReason::WaitlistReturn),
-                                                                             body.player().value(),
+                                                                             body.player_id().value(),
                                                                              ledger_service::unitOf(*body.money_config()),
-                                                                             body.entry().value(),
+                                                                             body.waitlist_entry_id().value(),
                                                                              body.idempotency_key().value())));
 }
 } // namespace

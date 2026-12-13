@@ -4,9 +4,9 @@ description: >
   An aggregator's callback for one casino round. The aggregator's transaction id is the
   idempotency key: the same callback again returns the first entry.
 properties:
-  player: PlayerId
-  aggregator: RefId # The casino aggregator (its clearing account's ref)
-  round: RefId
-  tx: RefId # The aggregator's transaction id of this callback
-  bonus: optional<RefId> # The live casino bonus (wallet v2) that owns the round, if any
+  player_id: PlayerId
+  aggregator_id: RefId # The casino aggregator (its clearing account's ref)
+  round_id: RefId
+  aggregator_tx_id: RefId # The aggregator's transaction id of this callback
+  bonus_id: optional<RefId> # The live casino bonus (wallet v2) that owns the round, if any
   reason: UpdateBalanceReason

@@ -31,7 +31,7 @@ examples/ledger_service/scripts/story.sh                                    # th
 
 | Port | What |
 | --- | --- |
-| 9180 | HTTP `public`: `/health`, `/players/{player}/balances`, `/entries/{entry}` (`X-API-Key`) |
+| 9180 | HTTP `public`: `/health`, `/players/{player_id}/balances`, `/entries/{entry_id}` (`X-API-Key`) |
 | 9181 | HTTP `admin`: every posting, one endpoint per operation (`X-API-Key`) |
 
 Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
@@ -69,7 +69,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   operation's name. An account owned by the house starts with `House`, a player's money account
   with `Player`. Numbers never change; a retired number is a comment and is never reused.
 - **A request says what kind of operation it is.** It derives from its base model and adds only
-  its own fields: `PlayerOperation` (player + idempotency key), `PlayerOperationWithReason`,
+  its own fields: `PlayerOperation` (player_id + idempotency key), `PlayerOperationWithReason`,
   `TournamentSeat`, `CasinoRound`, `CasinoBonus`, `PaymentHold` (in `models/requests/`) and
   `Payment` (also the root of the RabbitMQ payment events, which are the HTTP requests too). A value used in several places is a type, never repeated
   constraints: `RefId`, `IdempotencyKey`, `Actor`, `Comment`, `PlayerId`, `EntryId`.
@@ -97,7 +97,9 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   row reads into its model with no mapping. A reference to another row is `<thing>_id`
   (`account_id`, `entry_id`, `reverses_entry_id`, `owner_id`); an enum field is named for what it
   says (`account_type`, `link_type`, `journal_template`, `reason`, `status`), never a bare `type`
-  and never `_id`; an enum is stored as its number. Choose the name a reader understands without
+  and never `_id`; an enum is stored as its number. The same holds for every request, event and answer:
+  `player_id`, `table_id`, `waitlist_entry_id` (a poker waitlist entry) apart from `entry_id` (a
+  journal entry), `aggregator_tx_id`, `transaction_id`. Choose the name a reader understands without
   context; when a new column or field comes, it takes the existing name of its concept.
 - **Postings go through templates** (`ledger/src/templates/`), never ad-hoc `JournalEntrySpec`s in a
   handler, and never SQL against the journal tables: they are append-only, and the reconciler

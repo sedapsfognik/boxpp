@@ -2,5 +2,5 @@ name: PlayerBalances
 type: object
 description: Every account a player owns, in every currency
 properties:
-  player: PlayerId
+  player_id: PlayerId
   accounts: array<AccountBalance>

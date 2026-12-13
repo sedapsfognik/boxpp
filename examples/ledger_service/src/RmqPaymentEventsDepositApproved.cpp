@@ -10,11 +10,11 @@
 BOXPP_RMQ(LedgerService, DepositApproved, body)
 {
   const ledger::templates::deposit::Args deposit{
-    .player          = body->player().value(),
+    .player          = body->player_id().value(),
     .funds           = ledger_service::fundsOf(*body->funds()),
     .provider        = ledger_service::providerRef(body->provider()),
-    .transactionUuid = body->transaction().value(),
-    .providerTxId    = ledger_service::textOf(body->provider_tx()),
+    .transactionUuid = body->transaction_id().value(),
+    .providerTxId    = ledger_service::textOf(body->provider_tx_id()),
   };
   return ledger_service::published(
     ledger_service::engine().post(ledger::templates::deposit::approved(ledger_service::meta(ledger_api::UpdateBalanceReason::DepositApproveByPp), deposit)),

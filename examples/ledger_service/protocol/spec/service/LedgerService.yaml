@@ -28,7 +28,7 @@ http/public/get/health:
   responses:
     200: json::HealthResponse
 
-http/public/get/players/{player}/balances:
+http/public/get/players/{player_id}/balances:
   summary: "A player's accounts and balances"
   description: >
     Every account the player owns (available, pending withdrawal, debt, …), in
@@ -40,7 +40,7 @@ http/public/get/players/{player}/balances:
     503: json::Error # the database is down or busy
   authorization: api_key
 
-http/public/get/players/{player}/withdrawal_revision:
+http/public/get/players/{player_id}/withdrawal_revision:
   summary: "The entry of the player's latest withdrawal request"
   description: >
     0 if none. Gates a legacy casino bonus settlement that a withdrawal request has overtaken
@@ -52,7 +52,7 @@ http/public/get/players/{player}/withdrawal_revision:
     503: json::Error # the database is down or busy
   authorization: api_key
 
-http/public/get/entries/{entry}:
+http/public/get/entries/{entry_id}:
   summary: "One journal entry with its transfers and postings"
   operationId: handleGetEntry
   query: EntryRef

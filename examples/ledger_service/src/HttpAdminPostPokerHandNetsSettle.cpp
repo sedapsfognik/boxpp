@@ -17,15 +17,15 @@ Receipt post(const PokerHandNetsSettled& body) noexcept
   for (const auto& p : body.players())
   {
     players.push_back({
-      .player        = p.player().value(),
+      .player        = p.player_id().value(),
       .net           = ledger_service::fundsOf(*p.net()),
       .participation = p.participation().value(),
       .leftTable     = p.left_table(),
     });
   }
   const ledger::templates::poker::NetSettlementArgs hand{
-    .tableId = body.table().value(),
-    .handId  = body.hand().value(),
+    .tableId = body.table_id().value(),
+    .handId  = body.hand_id().value(),
     .rake    = ledger_service::fundsOf(*body.rake()),
     .players = std::move(players),
   };

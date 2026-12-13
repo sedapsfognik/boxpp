@@ -12,9 +12,9 @@ Receipt post(const CasinoDepositReleased& body) noexcept
 {
   return ledger_service::answer(
     ledger_service::engine().post(ledger::templates::casino::depositReleased(ledger_service::meta(ledger_api::UpdateBalanceReason::CasinoDepositReleased),
-                                                                             body.player().value(),
+                                                                             body.player_id().value(),
                                                                              ledger_service::unitOf(*body.money_config()),
-                                                                             body.deposit().value())));
+                                                                             body.deposit_id().value())));
 }
 } // namespace
 

@@ -18,11 +18,11 @@ Receipt post(const PokerCashedOut& body) noexcept
     {
       return ledger_service::refused(ledger::PostingResult::Invalid, *mixed);
     }
-    return ledger_service::answer(ledger_service::engine().post(
-      ledger::templates::poker::cashedOut(meta, body.player().value(), body.table().value(), ledger_service::fundsOf(*funds), body.idempotency_key().value())));
+    return ledger_service::answer(ledger_service::engine().post(ledger::templates::poker::cashedOut(
+      meta, body.player_id().value(), body.table_id().value(), ledger_service::fundsOf(*funds), body.idempotency_key().value())));
   }
   return ledger_service::answer(ledger_service::engine().post(
-    ledger::templates::poker::cashedOut(meta, body.player().value(), unit, body.table().value(), body.idempotency_key().value())));
+    ledger::templates::poker::cashedOut(meta, body.player_id().value(), unit, body.table_id().value(), body.idempotency_key().value())));
 }
 } // namespace
 
