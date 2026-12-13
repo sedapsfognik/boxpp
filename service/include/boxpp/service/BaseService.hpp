@@ -84,7 +84,7 @@ public:
     return settings_;
   }
 
-  BaseSettings::CPtr getBaseSettings() const noexcept
+  const BaseSettings& getBaseSettings() const noexcept
   {
     return settings_->base();
   }

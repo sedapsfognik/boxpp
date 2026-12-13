@@ -136,12 +136,28 @@ def find_spec_root(path: Path) -> Path:
     return Path(path).resolve().parent
 
 
+_INDEX_CACHE: Dict[Tuple, Dict[str, Path]] = {}
+
+
 def index_models(spec_root: Path, registry: Optional[TypeRegistry] = None) -> Dict[str, Path]:
-    """Model name → spec file, for every object or derived model under spec_root."""
+    """Model name → spec file, for every object or derived model under spec_root.
+
+    One `boxpp models` call indexes the same folder for every spec it generates, so the result is
+    kept for as long as no file under it changes (the key holds every file's size and mtime)."""
+    files = [p for p in sorted(spec_root.rglob("*.yaml")) if "generated" not in p.parts]
+    stats = []
+    for p in files:
+        st = p.stat()
+        stats.append((str(p), st.st_mtime_ns, st.st_size))
+    key = (str(spec_root), registry is None, tuple(stats))
+    if key not in _INDEX_CACHE:
+        _INDEX_CACHE[key] = _index_models(files, registry)
+    return dict(_INDEX_CACHE[key])
+
+
+def _index_models(files: List[Path], registry: Optional[TypeRegistry]) -> Dict[str, Path]:
     index: Dict[str, Path] = {}
-    for p in sorted(spec_root.rglob("*.yaml")):
-        if "generated" in p.parts:
-            continue
+    for p in files:
         try:
             data = load_spec(p)
         except Exception:  # noqa: BLE001 — not every YAML under spec/ is ours to judge

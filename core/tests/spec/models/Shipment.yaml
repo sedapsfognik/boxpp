@@ -1,0 +1,14 @@
+name: Shipment
+type: object
+description: >
+  Nested models held by value (required, optional, nullable) between plain fields, and a
+  list of numbers: the shape and the comparisons of a generated model (test_nested_by_value)
+properties:
+  id: u64
+  destination: Address           # required: a plain Address, never null
+  origin: optional<Address>      # may be absent
+  return_to:                     # must be there, may be null
+    type: Address
+    nullable: true
+  weights: optional<array<f64>>  # no NaN element
+  label: optional<string>

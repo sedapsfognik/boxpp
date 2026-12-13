@@ -203,6 +203,10 @@ properties:
   status:
     type: optional<UserStatus>
 
+  # Nested model (held by value; optional<Address> may be absent)
+  address:
+    type: Address
+
   # Array of primitives
   tags:
     type: optional<array<string>>
@@ -260,22 +264,29 @@ public:
     const std::optional<std::string>& nickname() const;
     UserRole role() const;
     const std::optional<UserStatus>& status() const;
+    const Address& address() const;          // a nested model is a value, never null
     const std::optional<std::vector<std::string>>& tags() const;
     const std::optional<std::vector<Address>>& addresses() const;
-    const std::optional<nlohmann::json>& metadata() const;
+    const std::optional<std::string>& metadata() const;   // json: the raw JSON text
+
+    // Field by field, in the spec's order: a model compares, orders and keys a std::map
+    bool operator==(const UserProfile& other) const noexcept;
+    bool operator!=(const UserProfile& other) const noexcept;
+    bool operator<(const UserProfile& other) const noexcept;
 
     // Public, but it takes a key only UserProfileValidator can name (a passkey):
     // the validator is still the only way to build one, with std::make_shared.
-    UserProfile(ConstructKey, /* ... */) noexcept;
+    UserProfile(ConstructKey, /* every field, in the spec's order */) noexcept;
 
 private:
     friend class UserProfileValidator;
     struct ConstructKey { explicit ConstructKey() = default; };
 
-    // All fields are const - truly immutable
-    const int64_t userId_;
-    const std::optional<double> rating_;
-    const std::string email_;
+    // No setters: nothing changes a model after its validator built it
+    int64_t userId_;
+    std::optional<double> rating_;
+    std::string email_;
+    Address address_;                         // optional<Address> / nullable: std::optional<Address>
     // ... etc
 };
 ```
@@ -294,18 +305,28 @@ Model objects are **immutable** and can only be created through their validators
 
 #### From Values You Have
 
-When you have the data directly (e.g., from business logic), use the typed `create()` method:
+When you have the data directly (e.g., from business logic), use the typed `create()` method. It
+takes every field in the spec's order (a derived model: its parents' fields first, then its own),
+a nested model as a value (`const Address&`, `std::optional<Address>` when optional or nullable):
 
 ```cpp
 #include "generated/cpp/models/UserProfile.hpp"
 
 // All validation happens here - if it succeeds, the object is guaranteed valid
 auto [user, error] = UserProfileValidator::create(
-    42,                  // userId (required int64)
-    "alice@example.com", // email (required string)
-    "alice",             // username (required string)
-    true,                // isActive (required bool)
-    "Admin"              // role (required string enum)
+    42,                  // userId
+    std::nullopt,        // rating
+    "alice@example.com", // email
+    "alice",             // username
+    std::nullopt,        // age
+    true,                // isActive
+    std::nullopt,        // nickname
+    UserRole::Admin,     // role
+    std::nullopt,        // status
+    *home,               // address: an Address its own validator built
+    std::nullopt,        // tags
+    std::nullopt,        // addresses
+    std::nullopt         // metadata
 );
 
 if (error) {
@@ -765,7 +786,8 @@ generator error). It is for integer types only.
 
 ### Floating-Point Types
 
-`f32` and `f64` (single / double precision). Support `minimum` / `maximum`.
+`f32` and `f64` (single / double precision). Support `minimum` / `maximum`. NaN is never a valid
+value (a model compares field by field, and NaN equals nothing); infinities are.
 
 ```yaml
 properties:
@@ -865,9 +887,18 @@ you compose models from other models.
 properties:
   shipping_address:
     type: Address                  # nested model
+  billing_address:
+    type: optional<Address>        # may be absent
   line_items:
     type: array<LineItem>          # array of nested models
 ```
+
+A model holds the models it nests **by value**: `const Address& shipping_address()` (never null,
+so a required one must be in the input), `const std::optional<Address>& billing_address()` for an
+optional or nullable one, `std::vector<LineItem>` for an array. So a model can't contain itself,
+directly or through other models (`A` has a `B` that has an `optional<A>`): the generator refuses
+that; refer to the other one by its id. Every model has `==`, `!=` and `<` over its fields in the
+spec's order, so it can key a `std::map` and be compared in tests.
 
 ### Optional
 

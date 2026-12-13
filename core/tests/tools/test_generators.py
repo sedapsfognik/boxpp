@@ -179,6 +179,99 @@ class TestModels(unittest.TestCase):
         _run("proto", model, "-o", p.out)
         self.assertIn("// One word, folded over two lines.", (p.out / "Word.proto").read_text())
 
+class TestNestedModels(unittest.TestCase):
+    """A nested model is held by value, create() takes the fields in the spec's order, and every
+    model compares field by field."""
+
+    def _generate(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        p.write("models/Place.yaml", "name: Place\ntype: object\nproperties:\n  city: string\n")
+        order = p.write("models/Order.yaml", """
+            name: Order
+            type: object
+            properties:
+              id: u64
+              to: Place
+              tags: array<string>
+              from: optional<Place>
+              back:
+                type: Place
+                nullable: true
+              note: optional<string>
+            """)
+        _run("models", order, "-o", p.out)
+        return (p.out / "Order.hpp").read_text(), (p.out / "OrderValidator.hpp").read_text(), \
+            (p.out / "OrderValidator.cpp").read_text()
+
+    def test_a_nested_model_is_a_value(self):
+        model, _, _ = self._generate()
+        self.assertIn("    const Place& to() const noexcept;\n", model)
+        self.assertIn("    const std::optional<Place>& from() const noexcept;\n", model)
+        self.assertIn("    const std::optional<Place>& back() const noexcept;\n", model, "nullable: null is absent")
+        self.assertIn("    Place to_;\n", model)
+        self.assertIn("    std::optional<Place> from_{};\n", model)
+        self.assertNotIn("shared_ptr<Place>", model)
+        self.assertNotIn("Place::CPtr", model)
+        self.assertIn("    using CPtr = std::shared_ptr<const Order>;", model, "whole models are still handed out as pointers")
+
+    def test_fields_go_in_the_specs_order(self):
+        model, validator, impl = self._generate()
+        params = ("uint64_t id, const Place& to, const std::vector<std::string>& tags, const std::optional<Place>& from, "
+                  "const std::optional<Place>& back, const std::optional<std::string>& note")
+        self.assertIn(f"    static CreateResult create({params}) noexcept;", validator)
+        self.assertIn(f"CreateResult createFromMemory({params}) noexcept;", validator)
+        self.assertIn("Order(ConstructKey, uint64_t id, Place to, std::vector<std::string> tags, std::optional<Place> from, "
+                      "std::optional<Place> back, std::optional<std::string> note) noexcept;", model)
+        self.assertIn("createFromMemory(id, *to, tags, from, back, note);", impl, "the reader passes them in the same order")
+
+    def test_the_reader_needs_a_required_nested_model(self):
+        _, _, impl = self._generate()
+        self.assertIn('errors.add("[to] is required");', impl)
+        self.assertIn("    if (!to.has_value()) {\n        return {nullptr, errors.str()};\n    }\n", impl)
+        self.assertIn('} else if (reader.isNullField("back").has_value()) {\n        errors.add("[back] is required");', impl)
+        self.assertNotIn('errors.add("[from] is required")', impl)
+        self.assertIn("PlaceValidator::write(model.to(), nestedWriter)", impl)
+        self.assertIn("PlaceValidator::write(*model.from(), nestedWriter)", impl)
+        self.assertIn('writer.setRawJsonField("back", "null")', impl, "a null required nullable model is written as null")
+
+    def test_every_model_compares_field_by_field(self):
+        model, _, _ = self._generate()
+        fields = "std::tie(id_, to_, tags_, from_, back_, note_)"
+        other = "std::tie(other.id_, other.to_, other.tags_, other.from_, other.back_, other.note_)"
+        self.assertIn(f"inline bool Order::operator==(const Order& other) const noexcept {{ return {fields} == {other}; }}", model)
+        self.assertIn(f"inline bool Order::operator<(const Order& other) const noexcept {{ return {fields} < {other}; }}", model)
+        self.assertIn("    bool operator!=(const Order& other) const noexcept;\n", model)
+        self.assertIn("#include <tuple>\n", model)
+
+    def test_a_model_without_fields_compares_too(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        empty = p.write("models/Ping.yaml", "name: Ping\ntype: object\nproperties: {}\n")
+        _run("models", empty, "-o", p.out)
+        model = (p.out / "Ping.hpp").read_text()
+        self.assertIn("inline bool Ping::operator==(const Ping& /*other*/) const noexcept { return true; }", model)
+        self.assertIn("inline bool Ping::operator<(const Ping& /*other*/) const noexcept { return false; }", model)
+
+    def test_a_float_array_refuses_nan(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        spec = p.write("models/Series.yaml", "name: Series\ntype: object\nproperties:\n  points: array<f64>\n")
+        _run("models", spec, "-o", p.out)
+        impl = (p.out / "SeriesValidator.cpp").read_text()
+        self.assertIn("if (std::isnan(element)) {", impl)
+        self.assertIn("#include <cmath>\n", impl)
+
+    def test_a_model_nesting_itself_is_an_error(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        node = p.write("models/Node.yaml", "name: Node\ntype: object\nproperties:\n  next: optional<Node>\n")
+        result = _boxpp("models", node, "-o", p.out)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("model 'Node' nests itself by value: Node.next (Node)", result.stderr)
+        self.assertFalse((p.out / "Node.hpp").exists(), "nothing is written")
+
+
 class TestExcept(unittest.TestCase):
     """`except: [..]` reaches every validator: the strong type's and a model field's."""
 

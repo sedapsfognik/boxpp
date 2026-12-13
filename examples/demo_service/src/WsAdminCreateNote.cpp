@@ -11,7 +11,7 @@ using boxpp::WsResult;
 
 BOXPP_WS(DemoService, CreateNote, body)
 {
-  auto stored = demo::storage::createNote(*this, *body->note());
+  auto stored = demo::storage::createNote(*this, body->note());
   if (!stored.model)
   {
     return WsResult<Note>::makeError(stored.error.value_or("database error"), 500);

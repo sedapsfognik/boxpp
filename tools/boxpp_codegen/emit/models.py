@@ -1952,6 +1952,10 @@ def _generate_write_impl(defn: ModelDef) -> str:
         lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", *nestedResult.data)) {{\n")
         lines.append(f"            errors.add(*err);\n")
         lines.append(f"        }}\n")
+        if f.is_required and f.is_nullable:
+            # Required and nullable: a null one is written as null, so reading it back finds it.
+            lines.append(f"    }} else if (const auto err = writer.setRawJsonField(\"{fld}\", \"null\")) {{\n")
+            lines.append(f"        errors.add(*err);\n")
         lines.append(f"    }}\n")
 
     lines.append("\n")

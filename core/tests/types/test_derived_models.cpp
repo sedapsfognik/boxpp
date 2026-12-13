@@ -129,13 +129,14 @@ TEST(DerivedModelsTest, ToAnimalCarriesANestedModel)
   ASSERT_TRUE(dog) << err.value_or("");
   const auto animal = DogValidator::toAnimal(*dog);
   ASSERT_TRUE(animal);
-  ASSERT_TRUE(animal->home());
+  ASSERT_TRUE(animal->home().has_value());
   EXPECT_EQ(animal->home()->city(), "Springfield");
-  EXPECT_NE(animal->home().get(), dog->home().get()) << "the parent gets its own copy";
+  EXPECT_EQ(animal->home(), dog->home()) << "the parent holds an equal copy";
+  EXPECT_NE(&*animal->home(), &*dog->home()) << "the parent gets its own copy";
 
   const auto [homeless, err2] = fromJson<DogValidator>(dogJson());
   ASSERT_TRUE(homeless) << err2.value_or("");
-  EXPECT_FALSE(DogValidator::toAnimal(*homeless)->home()) << "an absent nested model stays absent";
+  EXPECT_FALSE(DogValidator::toAnimal(*homeless)->home().has_value()) << "an absent nested model stays absent";
 }
 
 TEST(DerivedModelsTest, PuppyIsTwoLevelsDeep)

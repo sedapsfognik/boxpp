@@ -100,6 +100,17 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   plus `<Model>Validator.hpp`, the only way to build one
   (`create(...)` → `CreateResult`, `write<T>()` → `WriteResult`). A model instance
   is valid by construction.
+- A model holds the models it nests **by value**: a required one is a plain member
+  (`const Address& home()`, never null, so reading fails when it is missing), an optional or
+  nullable one a `std::optional` (`const std::optional<Address>&`), an array a `std::vector`.
+  So no model may contain itself, directly or through others (`A` → `B` → `optional<A>`):
+  generation fails (`check_nesting`, `spec/models.py`); arrays don't count. Whole models still
+  travel as `Ptr`/`CPtr` (`std::shared_ptr`), the way validators hand them out.
+- `create(...)` and the constructor take every field in the flattened spec's order (a derived
+  model: its parents' fields first, then its own).
+- Every model has `==`, `!=` and `<`, lexicographic over its fields in the spec's order
+  (`std::tie`), so it can key a `std::map`. Every field type compares: a `json` field is its text,
+  and an `f32`/`f64` is never NaN (`DoubleFieldValidator` refuses it).
 
 ## Derived types (`spec/types/`)
 
