@@ -97,7 +97,7 @@ expect 200 "$out" "repeat is already_posted"; echo "${out#* }"
 step "Alice sends Bob ($bob) 30.00"
 out=$(post /p2p/transfer "{\"from_player_id\":$alice,\"to_player_id\":$bob,\"funds\":$(funds 3000),\"idempotency_key\":\"story-$run-p2p\"}")
 expect 200 "$out" "transfer posted"
-transfer=$(echo "${out#* }" | field entry_id)
+transfer=$(echo "${out#* }" | field journal_entry_id)
 
 step "Same key, different amount: a conflict, not a second transfer"
 out=$(post /p2p/transfer "{\"from_player_id\":$alice,\"to_player_id\":$bob,\"funds\":$(funds 3100),\"idempotency_key\":\"story-$run-p2p\"}")
