@@ -1,0 +1,8 @@
+name: PostingOutcome
+type: Receipt
+description: >
+  What a posting did, as the engine answers it: the Receipt the API sends, plus what the engine's
+  callers and tests also read - the transfers it posted and the empty accounts a NothingToPost closed
+properties:
+  transfers: array<PostedTransfer> # Posted only
+  closed: array<Account> # NothingToPost only

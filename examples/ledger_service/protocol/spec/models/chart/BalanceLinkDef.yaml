@@ -1,0 +1,10 @@
+name: BalanceLinkDef
+type: object
+description: >
+  Invariant I11 - two account types whose balances move in a fixed ratio across units: for every
+  unit U holding source accounts, sum source(U) x ratio + sum target(target unit of U) == 0
+properties:
+  name: CatalogCode
+  source_type_id: AccountType
+  target_type_id: AccountType
+  ratio: PositiveCents

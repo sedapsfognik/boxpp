@@ -1,0 +1,7 @@
+name: OwnerTypeDef
+type: object
+description: An owner type of the chart (player, house, external, pool)
+properties:
+  id: OwnerType
+  code: CatalogCode
+  has_owner_id: bool # player - yes (owner_id is the player); house and external - no (owner_id 0)

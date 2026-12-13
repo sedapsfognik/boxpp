@@ -1,0 +1,4 @@
+name: ReconcileBatch
+type: u64
+description: How many accounts or journal entries a reconciliation reads at once
+minimum: 1

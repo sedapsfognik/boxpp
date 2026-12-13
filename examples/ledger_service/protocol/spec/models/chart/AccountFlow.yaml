@@ -1,0 +1,6 @@
+name: AccountFlow
+type: object
+description: A transfer a template may make - from an account type to an account type
+properties:
+  from_type_id: AccountType
+  to_type_id: AccountType

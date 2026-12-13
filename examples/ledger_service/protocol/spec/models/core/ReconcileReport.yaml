@@ -1,0 +1,9 @@
+name: ReconcileReport
+type: object
+description: What a reconciliation run checked and found
+properties:
+  violations: array<Violation>
+  accounts_checked: u64
+  postings_checked: u64
+  journal_entries_checked: u64
+  error: optional<Message> # the storage failed - the run stopped there

@@ -1,0 +1,18 @@
+name: JournalEntryDraft
+type: JournalTemplateRef
+description: >
+  What a template asks the engine to post: the rule, why, who, and the transfers it fixed. The
+  engine adds the posting service, checks it against the chart under the locks, runs the
+  template's planner (if any) for more transfers, and writes it.
+properties:
+  reason_id: UpdateBalanceReason
+  idempotency_key: optional<IdempotencyKey>
+  actor: optional<Actor>
+  comment: optional<Comment>
+  metadata: optional<string> # JSON the template keeps on the entry
+  links: array<JournalEntryLink>
+  transfers: array<TransferLine> # fixed transfers
+  reads: array<Account> # extra accounts the planner reads (locked, not moved)
+  planner_input: optional<string> # the planner's parameters, part of the request hash
+  close_after: array<Account> # closed after posting; must end at balance 0
+  acts_on: array<JournalEntryId> # entries this one acts on (a rollback's targets), checked under the locks

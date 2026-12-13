@@ -1,0 +1,4 @@
+name: CountryCode
+type: string
+description: An ISO 3166-1 alpha-2 country code (BR)
+pattern: "^[A-Z]{2}$"

@@ -1,9 +1,7 @@
 name: JournalEntryHeader
-type: object
+type: JournalTemplateRef
 description: What a journal entry is - its posting rule, why, who posted it - without its transfers
 properties:
-  template_id: JournalTemplate # the posting rule that produced the entry
-  template_version: TemplateVersion
   reason_id: UpdateBalanceReason
   service: ServiceName # the service that posted it
   idempotency_key: optional<IdempotencyKey>

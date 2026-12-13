@@ -1,0 +1,6 @@
+name: PotContribution
+type: object
+description: One player's chips in one pot (uncalled bets excluded)
+properties:
+  player_id: PlayerId
+  amount: PositiveCents

@@ -2,6 +2,7 @@
 
 #include "double_field_validator.hpp"
 
+#include <cmath>
 #include <exception>
 #include <sstream>
 
@@ -57,6 +58,11 @@ inline std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataR
     return "Field '" + fieldName + "' could not be read";
   }
 
+  if (std::isnan(*value))
+  {
+    return "Field '" + fieldName + "' is not a number (NaN)";
+  }
+
   T typedValue = static_cast<T>(*value);
 
   if (minValue_ && typedValue < *minValue_)
@@ -80,6 +86,13 @@ template<typename T>
 inline std::optional<std::string> DoubleFieldValidator<T>::validateValue(T value) const noexcept
 {
   const std::string& fieldName = getFieldName();
+
+  // NaN equals nothing and orders against nothing, so a model holding one couldn't be compared
+  // or key a std::map: no field takes it.
+  if (std::isnan(value))
+  {
+    return "Field '" + fieldName + "' is not a number (NaN)";
+  }
 
   if (minValue_ && value < *minValue_)
   {

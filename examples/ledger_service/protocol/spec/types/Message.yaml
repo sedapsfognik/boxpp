@@ -1,0 +1,5 @@
+name: Message
+type: string
+description: Why the ledger did what it did, in words for people (a refusal, a reconciliation finding, a storage failure)
+minLength: 1
+maxLength: 65536

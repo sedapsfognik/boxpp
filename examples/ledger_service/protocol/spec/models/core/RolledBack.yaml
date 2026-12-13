@@ -1,0 +1,6 @@
+name: RolledBack
+type: object
+description: One leg of a casino entry being rolled back - a player-side account and what the target moved to it
+properties:
+  type_id: AccountType # the player-side account type (available, bonus deposit, bonus winnings, forfeit)
+  to_player: NonZeroCents # what the target moved to it (> 0, a win) or from it (< 0, a stake)

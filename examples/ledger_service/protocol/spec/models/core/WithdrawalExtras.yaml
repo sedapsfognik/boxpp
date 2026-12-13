@@ -1,0 +1,11 @@
+name: WithdrawalExtras
+type: object
+description: >
+  What a withdrawal entry can carry that no request does: the platform's state row, the
+  money-moving state of the key when it isn't the operation's own, and (paid only) the part
+  withheld for a tax authority, in the funds' unit, with its country (required with a tax)
+properties:
+  state_row_id: optional<RefId>
+  state: optional<CatalogCode> # absent - the operation's own (withdrawal_requested, ...)
+  tax: optional<Funds>
+  tax_country: optional<CountryCode>

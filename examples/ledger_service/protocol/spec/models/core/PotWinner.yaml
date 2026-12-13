@@ -1,0 +1,6 @@
+name: PotWinner
+type: object
+description: One winner of a pot and its relative share (one winner - 1; a split pot - 1 and 1)
+properties:
+  player_id: PlayerId
+  share: PotShare

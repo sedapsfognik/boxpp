@@ -379,3 +379,55 @@ def _number_own(props: Dict[str, Dict], own: List[str], level: int, where: str) 
         props[fname]["protoNumber"] = n
         taken.add(n)
         n += 1
+
+
+# ----------------------------------------------------------------------------
+# Nesting
+# ----------------------------------------------------------------------------
+
+
+def check_nesting(path: Path, registry: TypeRegistry, index: Optional[Dict[str, Path]] = None) -> None:
+    """A model holds the models it nests by value, so it can't nest itself, directly or through
+    other models (`A` has a `B` that has an `optional<A>`): that value would be infinitely large.
+    Arrays don't count here (`array<A>` in `A` is a vector, which may be empty)."""
+    path = Path(path).resolve()
+    start = flatten_model(path, registry, index)
+    if index is None:
+        if not any(_nested_models(start.data)):
+            return
+        index = index_models(find_spec_root(path), registry)
+    flats: Dict[str, FlatModel] = {start.name: start}
+
+    def nested(name: str) -> List[Tuple[str, str]]:
+        if name not in flats:
+            spec = index.get(name)
+            if spec is None:
+                return []
+            flats[name] = flatten_model(spec, registry, index)
+        return [(f, m) for f, m in _nested_models(flats[name].data) if m in index or m == start.name]
+
+    def visit(name: str, trail: List[str], seen: set) -> None:
+        for fname, model in nested(name):
+            step = trail + [f"{name}.{fname} ({model})"]
+            if model == start.name:
+                raise ModelSpecError(
+                    f"{path}: model '{start.name}' nests itself by value: {' → '.join(step)}. A model holds "
+                    f"the models it nests as values, so it can't contain itself, not even as optional<…>; "
+                    f"refer to it by its id instead")
+            if model not in seen:
+                seen.add(model)
+                visit(model, step, seen)
+
+    visit(start.name, [], {start.name})
+
+
+def _nested_models(flat: Dict) -> List[Tuple[str, str]]:
+    """(field, model) for each field of a flattened spec whose type is a model name, not an array.
+    A PascalCase name that is an enum or a type is filtered out by the caller (it is not in the
+    model index)."""
+    out: List[Tuple[str, str]] = []
+    for fname, props in (flat.get("properties") or {}).items():
+        _, array, base = parse_field_type(str((props or {}).get("type", "string")))
+        if not array and base[:1].isupper():
+            out.append((str(fname), base))
+    return out

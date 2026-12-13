@@ -1,0 +1,7 @@
+name: Pot
+type: object
+description: One pot of a hand - its rake, who put chips in and who wins it, both clockwise from the button (which decides odd chips)
+properties:
+  rake: CentsOrZero
+  contributions: array<PotContribution>
+  winners: array<PotWinner>

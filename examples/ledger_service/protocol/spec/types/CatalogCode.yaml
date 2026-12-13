@@ -1,0 +1,6 @@
+name: CatalogCode
+type: string
+description: The code of a chart catalog row (an account type, an owner, ref or link type) - lowercase letters, digits and underscores
+minLength: 1
+maxLength: 64
+pattern: "^[a-z0-9_]+$"

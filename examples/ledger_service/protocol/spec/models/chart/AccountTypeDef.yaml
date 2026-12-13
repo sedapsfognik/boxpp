@@ -1,0 +1,10 @@
+name: AccountTypeDef
+type: object
+description: An account type of the chart
+properties:
+  id: AccountType
+  code: CatalogCode
+  owner_type_id: OwnerType
+  ref_type_id: optional<RefType> # absent - the type takes no ref
+  allow_negative: bool
+  notes: CatalogNotes
