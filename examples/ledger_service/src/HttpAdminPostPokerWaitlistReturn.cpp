@@ -10,7 +10,7 @@ namespace
 {
 Receipt post(const PokerWaitlistReturned& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::poker::waitlistReturned(ledger_service::meta(ledger_api::UpdateBalanceReason::WaitlistReturn), body));
+  return ledger_service::answer(ledger::templates::poker::waitlistReturned(body));
 }
 } // namespace
 

@@ -9,7 +9,10 @@
 
 BOXPP_RMQ(LedgerService, DepositApproved, body)
 {
-  return ledger_service::published(
-    ledger_service::engine().post(ledger::templates::deposit::approved(ledger_service::meta(ledger_api::UpdateBalanceReason::DepositApproveByPp), *body)),
-    body->transaction_id().value() + ":deposit_approved");
+  if (!body)
+  {
+    return boxpp::RmqResult<EntryPosted>::makeError("an empty DepositApproved");
+  }
+  return ledger_service::published(ledger_service::engine().post(ledger::templates::deposit::approved(*body)),
+                                   body->transaction_id().value() + ":deposit_approved");
 }

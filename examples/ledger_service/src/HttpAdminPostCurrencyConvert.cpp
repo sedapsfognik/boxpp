@@ -10,12 +10,7 @@ namespace
 {
 Receipt post(const CurrencyConverted& body) noexcept
 {
-  const ledger::templates::Meta meta{
-    .service      = ledger_service::kServiceName,
-    .reason       = ledger_api::UpdateBalanceReason::CurrencyConverted,
-    .metadataJson = ledger_service::jsonObject({{"rate", body.rate()}}),
-  };
-  return ledger_service::answer(ledger::templates::currency::converted(meta, body));
+  return ledger_service::answer(ledger::templates::currency::converted(body));
 }
 } // namespace
 

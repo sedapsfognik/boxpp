@@ -10,7 +10,7 @@ namespace
 {
 Receipt post(const CasinoWinPaid& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::casino::winPaid(ledger_service::meta(body.reason_id()), body));
+  return ledger_service::answer(ledger::templates::casino::winPaid(body));
 }
 } // namespace
 

@@ -1,89 +1,157 @@
 #include "ledger/templates/payments.h"
 
+#include "generated/cpp/enums/PaymentProvider.hpp"
+#include "generated/cpp/types/RefId.hpp"
 #include "ledger/templates/chart.h"
-#include "ledger/templates/requests.h"
 
 #include <algorithm>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <initializer_list>
 
 namespace ledger::templates
 {
 
-using namespace chart;
-
 namespace
 {
 
-using R = Result<JournalEntrySpec>;
+using ledger_api::PaymentProvider;
+using ledger_api::RefId;
 
-// The key and links of a payment entry: "{transaction uuid}:{money-moving state}".
-std::string paymentKey(const std::string& uuid, const std::string& state) noexcept
-{
-  return uuid + ":" + state;
-}
+using R    = Result<JournalEntrySpec>;
+using Line = Result<std::optional<TransferLine>>;
 
-std::vector<Link> paymentLinks(const std::string& uuid, const std::optional<std::string>& stateRow, const std::optional<std::string>& providerTx) noexcept
+// The error of the first part a template couldn't build.
+template<class... T>
+std::string firstError(const Result<T>&... parts) noexcept
 {
-  std::vector<Link> links{Link{
-    .type = LinkType::PaymentTransaction,
-    .ref  = uuid,
-  }};
-  if (stateRow)
+  std::string error;
+  const auto keep = [&error](const bool ok, const std::string& why) noexcept
   {
-    links.push_back(Link{
-      .type = LinkType::PaymentTransactionState,
-      .ref  = *stateRow,
-    });
-  }
-  if (providerTx)
-  {
-    links.push_back(Link{
-      .type = LinkType::ProviderTx,
-      .ref  = *providerTx,
-    });
-  }
-  return links;
-}
-
-AccountKey available(OwnerId p, Unit u) noexcept
-{
-  return playerKey(AccountType::PlayerAvailable, p, u);
-}
-
-AccountKey debtAccount(OwnerId p, Unit u) noexcept
-{
-  return playerKey(AccountType::PlayerDebt, p, u);
-}
-
-AccountKey pending(OwnerId p, Unit u) noexcept
-{
-  return playerKey(AccountType::PlayerPendingWithdrawal, p, u);
-}
-
-AccountKey clearing(const std::string& provider, Unit u) noexcept
-{
-  return houseKey(AccountType::ProviderClearing, u, provider);
-}
-
-Amount debtOf(const BalanceView& v, const AccountKey& debtKey) noexcept
-{
-  return std::max<Amount>(0, -v.balance(debtKey));
-}
-
-TransferSpec move(const AccountKey& from, const AccountKey& to, Amount amount) noexcept
-{
-  return TransferSpec{
-    .from     = from,
-    .to       = to,
-    .amount   = amount,
-    .groupRef = std::nullopt,
+    if (error.empty() && !ok)
+    {
+      error = why;
+    }
   };
+  (keep(parts.ok(), parts.error), ...);
+  return error;
+}
+
+// The key of a payment entry: "{transaction uuid}:{money-moving state}", the extras' state when they
+// name one, else the operation's own.
+template<class E>
+Result<IdempotencyKey> paymentKey(const boxpp::Uuid& transaction, const std::optional<E>& extras, const std::string& own) noexcept
+{
+  const std::string state = extras && extras->state() ? extras->state()->value() : own;
+  return made(IdempotencyKey::create(transaction.value() + ":" + state));
+}
+
+// The links of a payment entry: its transaction, the platform's state row and the provider's own
+// transaction id, each when there is one.
+Result<std::vector<JournalEntryLink>>
+paymentLinks(const boxpp::Uuid& transaction, const std::optional<RefId>& stateRow, const std::optional<RefId>& providerTx) noexcept
+{
+  const std::vector<std::pair<LinkType, std::optional<std::string>>> refs{
+    {LinkType::PaymentTransaction, transaction.value()},
+    {LinkType::PaymentTransactionState, stateRow ? std::optional<std::string>(stateRow->value()) : std::nullopt},
+    {LinkType::ProviderTx, providerTx ? std::optional<std::string>(providerTx->value()) : std::nullopt},
+  };
+  std::vector<JournalEntryLink> links;
+  for (const auto& [type, ref] : refs)
+  {
+    if (!ref)
+    {
+      continue;
+    }
+    const auto built = link(type, *ref);
+    if (!built.value)
+    {
+      return Result<std::vector<JournalEntryLink>>::fail(built.error);
+    }
+    links.push_back(*built.value);
+  }
+  return Result<std::vector<JournalEntryLink>>::of(std::move(links));
+}
+
+template<class P, class E>
+Result<std::vector<JournalEntryLink>> paymentLinks(const P& request, const std::optional<E>& extras) noexcept
+{
+  return paymentLinks(request.transaction_id(), extras ? extras->state_row_id() : std::nullopt, request.provider_tx_id());
+}
+
+Result<Account> available(const PlayerId& player, const MoneyConfig& money) noexcept
+{
+  return playerAccount(AccountType::PlayerAvailable, player, money);
+}
+
+Result<Account> debtAccount(const PlayerId& player, const MoneyConfig& money) noexcept
+{
+  return playerAccount(AccountType::PlayerDebt, player, money);
+}
+
+Result<Account> pending(const PlayerId& player, const MoneyConfig& money) noexcept
+{
+  return playerAccount(AccountType::PlayerPendingWithdrawal, player, money);
+}
+
+// A provider's clearing account: its ref is the provider's name.
+Result<Account> clearing(const PaymentProvider provider, const MoneyConfig& money) noexcept
+{
+  return houseAccount(AccountType::ProviderClearing, money, ledger_api::toStringStd(provider));
+}
+
+// A fixed transfer, none for 0 (an absent fee, tax or forfeiture).
+Line part(const Result<Account>& from, const Result<Account>& to, const Amount amount) noexcept
+{
+  if (amount == 0)
+  {
+    return Line::of(std::nullopt);
+  }
+  const auto line = transfer(from, to, amount);
+  return line.value ? Line::of(*line.value) : Line::fail(line.error);
+}
+
+// The fixed transfers there are, or the first refusal.
+Result<std::vector<TransferLine>> lines(std::initializer_list<Line> parts) noexcept
+{
+  std::vector<TransferLine> out;
+  for (const auto& p : parts)
+  {
+    if (!p.value)
+    {
+      return Result<std::vector<TransferLine>>::fail(p.error);
+    }
+    if (*p.value)
+    {
+      out.push_back(**p.value);
+    }
+  }
+  return Result<std::vector<TransferLine>>::of(std::move(out));
+}
+
+Amount amountOf(const std::optional<Funds>& funds) noexcept
+{
+  return funds ? funds->amount().value() : 0;
+}
+
+// Whether an optional amount is absent or in `money`.
+bool isIn(const std::optional<Funds>& funds, const MoneyConfig& money) noexcept
+{
+  return !funds || moneyOf(*funds) == money;
+}
+
+Amount debtOf(const BalanceView& v, const Account& debt) noexcept
+{
+  return std::max<Amount>(0, -v.balance(debt));
 }
 
 // `amount` coming from `from`, split between the player's debt and available money.
-Plan creditRepayingDebt(const BalanceView& v, const AccountKey& from, OwnerId player, Unit unit, Amount amount) noexcept
+Plan creditRepayingDebt(const BalanceView& v, const Account& from, const Account& debt, const Account& available, const Amount amount) noexcept
 {
-  const Amount repay = std::min(amount, debtOf(v, debtAccount(player, unit)));
-  return Plan{.transfers = {move(from, debtAccount(player, unit), repay), move(from, available(player, unit), amount - repay)}};
+  const Amount repay = std::min(amount, debtOf(v, debt));
+  return moves({transferIfAny(from, debt, repay), transferIfAny(from, available, amount - repay)});
 }
 
 std::string args(std::initializer_list<std::string> parts) noexcept
@@ -98,348 +166,314 @@ std::string args(std::initializer_list<std::string> parts) noexcept
 
 } // namespace
 
-namespace
-{
-
-// What every payment request carries (Payment, PaymentHold), as the engine's values.
-struct PaymentParts
-{
-  OwnerId player = 0;
-  std::string provider; // the provider's name: the ref of its provider_clearing account
-  std::string transactionUuid;
-  std::optional<std::string> providerTxId = std::nullopt; // linked as ProviderTx when the request has it
-};
-
-template<class P>
-PaymentParts paymentOf(const P& request) noexcept
-{
-  return PaymentParts{
-    .player          = request.player_id().value(),
-    .provider        = ledger_api::toStringStd(request.provider()),
-    .transactionUuid = request.transaction_id().value(),
-    .providerTxId    = textOf(request.provider_tx_id()),
-  };
-}
-
-// The money-moving state of the key: the caller's, else the operation's own.
-std::string stateOr(const std::string& state, const char* own) noexcept
-{
-  return state.empty() ? std::string(own) : state;
-}
-
-} // namespace
-
 namespace deposit
 {
 
-R approved(const Meta& meta, const DepositApproved& request, const Extras& extras) noexcept
+R approved(const DepositApproved& request, const std::optional<DepositExtras>& extras) noexcept
 {
-  const Result<Funds> money = required(fundsOf(request.funds()), "funds");
-  if (!money.value)
-  {
-    return R::fail(money.error);
-  }
-  const PaymentParts p = paymentOf(request);
-  const Amount amount  = money.value->amount;
-  const Unit unit      = money.value->unit;
-  if (amount <= 0)
-  {
-    return R::fail("deposit amount must be > 0");
-  }
-  if (!allIn(unit, {extras.houseAbsorbedFee}))
+  const MoneyConfig money                     = moneyOf(request.funds());
+  const Amount amount                         = request.funds().amount().value();
+  const std::optional<Funds> houseAbsorbedFee = extras ? extras->house_absorbed_fee() : std::nullopt;
+  if (!isIn(houseAbsorbedFee, money))
   {
     return R::fail("the absorbed fee must be in the deposit's money type and currency");
   }
-  const Amount fee = extras.houseAbsorbedFee ? extras.houseAbsorbedFee->amount : 0;
-  return R::of(
-    spec(JournalTemplate::DepositApproved,
-         meta,
-         {
-           .idempotencyKey = paymentKey(p.transactionUuid, stateOr(extras.state, "deposit_approved")),
-           .links          = paymentLinks(p.transactionUuid, extras.stateRowId, p.providerTxId),
-           .transfers = fee > 0 ? std::vector<TransferSpec>{move(houseKey(AccountType::HousePspFeeExpense, unit, p.provider), clearing(p.provider, unit), fee)}
-                                : std::vector<TransferSpec>{},
-           .reads     = {debtAccount(p.player, unit), available(p.player, unit), clearing(p.provider, unit)},
-           .planner =
-             [p, unit, amount](const BalanceView& v) noexcept
-           {
-             return creditRepayingDebt(v, clearing(p.provider, unit), p.player, unit, amount);
-           },
-           .plannerInput = args({std::to_string(p.player), p.provider, std::to_string(amount)}),
-         }));
+  const auto key       = paymentKey(request.transaction_id(), extras, "deposit_approved");
+  const auto links     = paymentLinks(request, extras);
+  const auto from      = clearing(request.provider(), money);
+  const auto debt      = debtAccount(request.player_id(), money);
+  const auto avail     = available(request.player_id(), money);
+  const auto transfers = lines({
+    part(houseAccount(AccountType::HousePspFeeExpense, money, ledger_api::toStringStd(request.provider())), from, amountOf(houseAbsorbedFee)),
+  });
+  if (!key.value || !links.value || !from.value || !debt.value || !avail.value || !transfers.value)
+  {
+    return R::fail(firstError(key, links, from, debt, avail, transfers));
+  }
+  return spec(
+    {
+      .template_id      = JournalTemplate::DepositApproved,
+      .template_version = chart::version1(),
+      .reason_id        = UpdateBalanceReason::DepositApproveByPp,
+      .idempotency_key  = *key.value,
+      .links            = *links.value,
+      .transfers        = *transfers.value,
+      .reads            = {*debt.value, *avail.value, *from.value},
+      .planner_input    = args({std::to_string(request.player_id().value()), ledger_api::toStringStd(request.provider()), std::to_string(amount)}),
+    },
+    [from = *from.value, debt = *debt.value, avail = *avail.value, amount](const BalanceView& v) noexcept
+    {
+      return creditRepayingDebt(v, from, debt, avail, amount);
+    });
 }
 
-R held(const Meta& meta, const DepositHeld& request, const Extras& extras) noexcept
+R held(const DepositHeld& request, const std::optional<DepositExtras>& extras) noexcept
 {
-  const Result<Funds> money = required(fundsOf(request.funds()), "funds");
-  if (!money.value)
+  const MoneyConfig money = moneyOf(request.funds());
+  const auto key          = paymentKey(request.transaction_id(), extras, "deposit_held");
+  const auto links        = paymentLinks(request, extras);
+  const auto transfers    = lines({
+    part(clearing(request.provider(), money),
+         playerAccount(AccountType::PlayerDepositHold, request.player_id(), money, request.transaction_id().value()),
+         request.funds().amount().value()),
+  });
+  if (!key.value || !links.value || !transfers.value)
   {
-    return R::fail(money.error);
+    return R::fail(firstError(key, links, transfers));
   }
-  const PaymentParts p = paymentOf(request);
-  const Amount amount  = money.value->amount;
-  const Unit unit      = money.value->unit;
-  if (amount <= 0)
-  {
-    return R::fail("deposit amount must be > 0");
-  }
-  return R::of(spec(JournalTemplate::DepositHeld,
-                    meta,
-                    {
-                      .idempotencyKey = paymentKey(p.transactionUuid, stateOr(extras.state, "deposit_held")),
-                      .links          = paymentLinks(p.transactionUuid, extras.stateRowId, p.providerTxId),
-                      .transfers = {move(clearing(p.provider, unit), playerKey(AccountType::PlayerDepositHold, p.player, unit, p.transactionUuid), amount)},
-                    }));
+  return spec({
+    .template_id      = JournalTemplate::DepositHeld,
+    .template_version = chart::version1(),
+    .reason_id        = UpdateBalanceReason::DepositHeld,
+    .idempotency_key  = *key.value,
+    .links            = *links.value,
+    .transfers        = *transfers.value,
+  });
 }
 
-R released(const Meta& meta, const DepositReleased& request, const Extras& extras) noexcept
+R released(const DepositReleased& request, const std::optional<DepositExtras>& extras) noexcept
 {
-  const Result<Unit> money = required(unitOf(request.money_config()), "money_config");
-  if (!money.value)
+  const MoneyConfig& money      = request.money_config();
+  const std::string transaction = request.transaction_id().value();
+  const auto key                = paymentKey(request.transaction_id(), extras, "deposit_released");
+  const auto links              = paymentLinks(request, extras);
+  const auto hold               = playerAccount(AccountType::PlayerDepositHold, request.player_id(), money, transaction);
+  const auto debt               = debtAccount(request.player_id(), money);
+  const auto avail              = available(request.player_id(), money);
+  if (!key.value || !links.value || !hold.value || !debt.value || !avail.value)
   {
-    return R::fail(money.error);
+    return R::fail(firstError(key, links, hold, debt, avail));
   }
-  const PaymentParts p  = paymentOf(request);
-  const Unit unit       = *money.value;
-  const AccountKey hold = playerKey(AccountType::PlayerDepositHold, p.player, unit, p.transactionUuid);
-  return R::of(spec(JournalTemplate::DepositReleased,
-                    meta,
-                    {
-                      .idempotencyKey = paymentKey(p.transactionUuid, stateOr(extras.state, "deposit_released")),
-                      .links          = paymentLinks(p.transactionUuid, extras.stateRowId, p.providerTxId),
-                      .reads          = {hold, debtAccount(p.player, unit), available(p.player, unit)},
-                      .planner =
-                        [p, hold, unit](const BalanceView& v) noexcept
-                      {
-                        const Amount held = v.balance(hold);
-                        return held <= 0 ? Plan::rejected("nothing held for " + p.transactionUuid) : creditRepayingDebt(v, hold, p.player, unit, held);
-                      },
-                      .plannerInput = args({std::to_string(p.player), p.transactionUuid}),
-                      .closeAfter   = {hold},
-                    }));
+  return spec(
+    {
+      .template_id      = JournalTemplate::DepositReleased,
+      .template_version = chart::version1(),
+      .reason_id        = UpdateBalanceReason::DepositReleased,
+      .idempotency_key  = *key.value,
+      .links            = *links.value,
+      .reads            = {*hold.value, *debt.value, *avail.value},
+      .planner_input    = args({std::to_string(request.player_id().value()), transaction}),
+      .close_after      = {*hold.value},
+    },
+    [hold = *hold.value, debt = *debt.value, avail = *avail.value, transaction](const BalanceView& v) noexcept
+    {
+      const Amount held = v.balance(hold);
+      return held <= 0 ? rejected("nothing held for " + transaction) : creditRepayingDebt(v, hold, debt, avail, held);
+    });
 }
 
-R refunded(const Meta& meta, const DepositRefunded& request, const Extras& extras) noexcept
+R refunded(const DepositRefunded& request, const std::optional<DepositExtras>& extras) noexcept
 {
-  const Result<Unit> money = required(unitOf(request.money_config()), "money_config");
-  if (!money.value)
+  const MoneyConfig& money      = request.money_config();
+  const std::string transaction = request.transaction_id().value();
+  const auto key                = paymentKey(request.transaction_id(), extras, "deposit_refunded");
+  const auto links              = paymentLinks(request, extras);
+  const auto hold               = playerAccount(AccountType::PlayerDepositHold, request.player_id(), money, transaction);
+  const auto to                 = clearing(request.provider(), money);
+  if (!key.value || !links.value || !hold.value || !to.value)
   {
-    return R::fail(money.error);
+    return R::fail(firstError(key, links, hold, to));
   }
-  const PaymentParts p  = paymentOf(request);
-  const AccountKey hold = playerKey(AccountType::PlayerDepositHold, p.player, *money.value, p.transactionUuid);
-  const AccountKey to   = clearing(p.provider, *money.value);
-  return R::of(spec(JournalTemplate::DepositRefunded,
-                    meta,
-                    {
-                      .idempotencyKey = paymentKey(p.transactionUuid, stateOr(extras.state, "deposit_refunded")),
-                      .links          = paymentLinks(p.transactionUuid, extras.stateRowId, p.providerTxId),
-                      .reads          = {hold, to},
-                      .planner =
-                        [p, hold, to](const BalanceView& v) noexcept
-                      {
-                        const Amount held = v.balance(hold);
-                        return held <= 0 ? Plan::rejected("nothing held for " + p.transactionUuid) : Plan{.transfers = {move(hold, to, held)}};
-                      },
-                      .plannerInput = args({std::to_string(p.player), p.transactionUuid, p.provider}),
-                      .closeAfter   = {hold},
-                    }));
+  return spec(
+    {
+      .template_id      = JournalTemplate::DepositRefunded,
+      .template_version = chart::version1(),
+      .reason_id        = request.reason_id(),
+      .idempotency_key  = *key.value,
+      .links            = *links.value,
+      .reads            = {*hold.value, *to.value},
+      .planner_input    = args({std::to_string(request.player_id().value()), transaction, ledger_api::toStringStd(request.provider())}),
+      .close_after      = {*hold.value},
+    },
+    [hold = *hold.value, to = *to.value, transaction](const BalanceView& v) noexcept
+    {
+      const Amount held = v.balance(hold);
+      return held <= 0 ? rejected("nothing held for " + transaction) : moves({transferIfAny(hold, to, held)});
+    });
+}
+
+R chargedBack(const DepositChargedBack& request) noexcept
+{
+  const MoneyConfig money = moneyOf(request.funds());
+  const Amount amount     = request.funds().amount().value();
+  const auto key          = made(IdempotencyKey::create(request.transaction_id().value() + ":chargeback:" + request.provider_status().value()));
+  const auto links        = paymentLinks(request.transaction_id(), std::nullopt, request.provider_tx_id());
+  const auto avail        = available(request.player_id(), money);
+  const auto debt         = debtAccount(request.player_id(), money);
+  const auto to           = clearing(request.provider(), money);
+  if (!key.value || !links.value || !avail.value || !debt.value || !to.value)
+  {
+    return R::fail(firstError(key, links, avail, debt, to));
+  }
+  return spec(
+    {
+      .template_id      = JournalTemplate::DepositChargedBack,
+      .template_version = chart::version1(),
+      .reason_id        = UpdateBalanceReason::DepositChargedBack,
+      .idempotency_key  = *key.value,
+      .links            = *links.value,
+      .reads            = {*avail.value, *debt.value, *to.value},
+      .planner_input    = args({std::to_string(request.player_id().value()), ledger_api::toStringStd(request.provider()), std::to_string(amount)}),
+    },
+    [amount, avail = *avail.value, debt = *debt.value, to = *to.value](const BalanceView& v) noexcept
+    {
+      const Amount fromAvailable = std::min(amount, std::max<Amount>(0, v.balance(avail)));
+      return moves({transferIfAny(avail, to, fromAvailable), transferIfAny(debt, to, amount - fromAvailable)});
+    });
 }
 
 } // namespace deposit
-
-namespace
-{
-Amount amountOf(const std::optional<Funds>& f) noexcept
-{
-  return f ? f->amount : 0;
-}
-} // namespace
 
 namespace withdrawal
 {
 
-R requested(const Meta& meta, const WithdrawalRequested& request, const Extras& extras) noexcept
+R requested(const WithdrawalRequested& request, const std::optional<WithdrawalExtras>& extras) noexcept
 {
-  const Result<Funds> money = required(fundsOf(request.funds()), "funds");
-  if (!money.value)
-  {
-    return R::fail(money.error);
-  }
-  const PaymentParts p                       = paymentOf(request);
-  const Amount amount                        = money.value->amount;
-  const Unit unit                            = money.value->unit;
-  const std::optional<Funds> bonusForfeiture = fundsOf(request.bonus_forfeiture());
-  if (!allIn(unit, {bonusForfeiture}))
+  const MoneyConfig money = moneyOf(request.funds());
+  if (!isIn(request.bonus_forfeiture(), money))
   {
     return R::fail("the bonus forfeiture must be in the withdrawal's money type and currency");
   }
-  const Amount forfeited = amountOf(bonusForfeiture);
-  return R::of(
-    spec(JournalTemplate::WithdrawalRequested,
-         meta,
-         {
-           .idempotencyKey = paymentKey(p.transactionUuid, stateOr(extras.state, "withdrawal_requested")),
-           .links          = paymentLinks(p.transactionUuid, extras.stateRowId, p.providerTxId),
-           .transfers      = forfeited > 0 ? std::vector<TransferSpec>{move(available(p.player, unit), pending(p.player, unit), amount),
-                                                                       move(available(p.player, unit), houseKey(AccountType::HouseBonusForfeit, unit), forfeited)}
-                                           : std::vector<TransferSpec>{move(available(p.player, unit), pending(p.player, unit), amount)},
-         }));
+  const auto key       = paymentKey(request.transaction_id(), extras, "withdrawal_requested");
+  const auto links     = paymentLinks(request, extras);
+  const auto from      = available(request.player_id(), money);
+  const auto transfers = lines({
+    part(from, pending(request.player_id(), money), request.funds().amount().value()),
+    part(from, houseAccount(AccountType::HouseBonusForfeit, money), amountOf(request.bonus_forfeiture())),
+  });
+  if (!key.value || !links.value || !transfers.value)
+  {
+    return R::fail(firstError(key, links, transfers));
+  }
+  return spec({
+    .template_id      = JournalTemplate::WithdrawalRequested,
+    .template_version = chart::version1(),
+    .reason_id        = UpdateBalanceReason::WithdrawalRequestByPlayer,
+    .idempotency_key  = *key.value,
+    .links            = *links.value,
+    .transfers        = *transfers.value,
+  });
 }
 
-R paid(const Meta& meta, const WithdrawalPaid& request, const Extras& extras) noexcept
+R paid(const WithdrawalPaid& request, const std::optional<WithdrawalExtras>& extras) noexcept
 {
-  const Result<Funds> money = required(fundsOf(request.funds()), "funds");
-  if (!money.value)
-  {
-    return R::fail(money.error);
-  }
-  const PaymentParts p                  = paymentOf(request);
-  const Amount amount                   = money.value->amount;
-  const Unit unit                       = money.value->unit;
-  const std::optional<Funds> feeToHouse = fundsOf(request.fee_to_house());
-  if (!allIn(unit, {feeToHouse, extras.tax}))
+  const MoneyConfig money                              = moneyOf(request.funds());
+  const Amount amount                                  = request.funds().amount().value();
+  const std::optional<Funds> tax                       = extras ? extras->tax() : std::nullopt;
+  const std::optional<ledger_api::CountryCode> country = extras ? extras->tax_country() : std::nullopt;
+  if (!isIn(request.fee_to_house(), money) || !isIn(tax, money))
   {
     return R::fail("fee and tax must be in the withdrawal's money type and currency");
   }
-  const Amount fee = amountOf(feeToHouse);
-  const Amount tax = amountOf(extras.tax);
+  const Amount fee   = amountOf(request.fee_to_house());
+  const Amount taxed = amountOf(tax);
   // fee >= amount first, so amount - fee can't overflow; fee + tax could.
-  if (fee < 0 || tax < 0 || fee >= amount || tax >= amount - fee)
+  if (fee < 0 || taxed < 0 || fee >= amount || taxed >= amount - fee)
   {
     return R::fail("fee and tax must be >= 0 and below the amount");
   }
-  if (tax > 0 && extras.taxCountry.empty())
+  if (taxed > 0 && !country)
   {
     return R::fail("tax needs a country");
   }
-  const AccountKey from = pending(p.player, unit);
+  const auto key   = paymentKey(request.transaction_id(), extras, "withdrawal_paid");
+  const auto links = paymentLinks(request, extras);
+  const auto from  = pending(request.player_id(), money);
   // Zero-amount parts are left out: a transfer moves something.
-  const auto parts = [&]() noexcept
+  const auto transfers = lines({
+    part(from, clearing(request.provider(), money), amount - fee - taxed),
+    part(from, houseAccount(AccountType::HouseFeeIncome, money, "0"), fee),
+    part(from, houseAccount(AccountType::TaxPayable, money, country ? country->value() : std::string()), taxed),
+  });
+  if (!key.value || !links.value || !transfers.value)
   {
-    std::vector<TransferSpec> t{move(from, clearing(p.provider, unit), amount - fee - tax)};
-    if (fee > 0)
-    {
-      t.push_back(move(from, houseKey(AccountType::HouseFeeIncome, unit, "0"), fee));
-    }
-    if (tax > 0)
-    {
-      t.push_back(move(from, houseKey(AccountType::TaxPayable, unit, extras.taxCountry), tax));
-    }
-    return t;
-  }();
-  return R::of(spec(JournalTemplate::WithdrawalPaid,
-                    meta,
-                    {
-                      .idempotencyKey = paymentKey(p.transactionUuid, stateOr(extras.state, "withdrawal_paid")),
-                      .links          = paymentLinks(p.transactionUuid, extras.stateRowId, p.providerTxId),
-                      .transfers      = parts,
-                    }));
+    return R::fail(firstError(key, links, transfers));
+  }
+  return spec({
+    .template_id      = JournalTemplate::WithdrawalPaid,
+    .template_version = chart::version1(),
+    .reason_id        = UpdateBalanceReason::WithdrawalApproveByPp,
+    .idempotency_key  = *key.value,
+    .links            = *links.value,
+    .transfers        = *transfers.value,
+  });
 }
 
-R returned(const Meta& meta, const WithdrawalReturned& request, const Extras& extras) noexcept
+R returned(const WithdrawalReturned& request, const std::optional<WithdrawalExtras>& extras) noexcept
 {
-  const Result<Funds> money = required(fundsOf(request.funds()), "funds");
-  if (!money.value)
+  const MoneyConfig money = moneyOf(request.funds());
+  const auto key          = paymentKey(request.transaction_id(), extras, "withdrawal_returned");
+  const auto links        = paymentLinks(request, extras);
+  const auto transfers    = lines({
+    part(pending(request.player_id(), money), available(request.player_id(), money), request.funds().amount().value()),
+  });
+  if (!key.value || !links.value || !transfers.value)
   {
-    return R::fail(money.error);
+    return R::fail(firstError(key, links, transfers));
   }
-  const PaymentParts p = paymentOf(request);
-  const Unit unit      = money.value->unit;
-  return R::of(spec(JournalTemplate::WithdrawalReturned,
-                    meta,
-                    {
-                      .idempotencyKey = paymentKey(p.transactionUuid, stateOr(extras.state, "withdrawal_returned")),
-                      .links          = paymentLinks(p.transactionUuid, extras.stateRowId, p.providerTxId),
-                      .transfers      = {move(pending(p.player, unit), available(p.player, unit), money.value->amount)},
-                    }));
+  return spec({
+    .template_id      = JournalTemplate::WithdrawalReturned,
+    .template_version = chart::version1(),
+    .reason_id        = request.reason_id(),
+    .idempotency_key  = *key.value,
+    .links            = *links.value,
+    .transfers        = *transfers.value,
+  });
 }
 
-R withheld(const Meta& meta, const WithdrawalWithheld& request, const Extras& extras) noexcept
+R withheld(const WithdrawalWithheld& request, const std::optional<WithdrawalExtras>& extras) noexcept
 {
-  const Result<Funds> money = required(fundsOf(request.funds()), "funds");
-  if (!money.value)
+  const MoneyConfig money = moneyOf(request.funds());
+  const auto key          = paymentKey(request.transaction_id(), extras, "withdrawal_withheld");
+  const auto links        = paymentLinks(request, extras);
+  const auto transfers    = lines({
+    part(pending(request.player_id(), money),
+         playerAccount(AccountType::PlayerWithheld, request.player_id(), money, request.transaction_id().value()),
+         request.funds().amount().value()),
+  });
+  if (!key.value || !links.value || !transfers.value)
   {
-    return R::fail(money.error);
+    return R::fail(firstError(key, links, transfers));
   }
-  const PaymentParts p = paymentOf(request);
-  const Unit unit      = money.value->unit;
-  return R::of(
-    spec(JournalTemplate::WithdrawalWithheld,
-         meta,
-         {
-           .idempotencyKey = paymentKey(p.transactionUuid, stateOr(extras.state, "withdrawal_withheld")),
-           .links          = paymentLinks(p.transactionUuid, extras.stateRowId, p.providerTxId),
-           .transfers      = {move(pending(p.player, unit), playerKey(AccountType::PlayerWithheld, p.player, unit, p.transactionUuid), money.value->amount)},
-         }));
+  return spec({
+    .template_id      = JournalTemplate::WithdrawalWithheld,
+    .template_version = chart::version1(),
+    .reason_id        = request.reason_id(),
+    .idempotency_key  = *key.value,
+    .links            = *links.value,
+    .transfers        = *transfers.value,
+  });
 }
 
 } // namespace withdrawal
 
-namespace deposit
-{
-
-R chargedBack(const Meta& meta, const DepositChargedBack& request) noexcept
-{
-  const Result<Funds> money = required(fundsOf(request.funds()), "funds");
-  if (!money.value)
-  {
-    return R::fail(money.error);
-  }
-  const PaymentParts p = paymentOf(request);
-  const Amount amount  = money.value->amount;
-  const Unit unit      = money.value->unit;
-  if (amount <= 0)
-  {
-    return R::fail("chargeback amount must be > 0");
-  }
-  const AccountKey avail = available(p.player, unit);
-  const AccountKey debt  = debtAccount(p.player, unit);
-  const AccountKey to    = clearing(p.provider, unit);
-  return R::of(spec(JournalTemplate::DepositChargedBack,
-                    meta,
-                    {
-                      .idempotencyKey = paymentKey(p.transactionUuid, "chargeback:" + request.provider_status().value()),
-                      .links          = paymentLinks(p.transactionUuid, std::nullopt, p.providerTxId),
-                      .reads          = {avail, debt, to},
-                      .planner =
-                        [amount, avail, debt, to](const BalanceView& v) noexcept
-                      {
-                        const Amount fromAvailable = std::min(amount, std::max<Amount>(0, v.balance(avail)));
-                        return Plan{.transfers = {move(avail, to, fromAvailable), move(debt, to, amount - fromAvailable)}};
-                      },
-                      .plannerInput = args({std::to_string(p.player), p.provider, std::to_string(amount)}),
-                    }));
-}
-
-} // namespace deposit
-
 namespace debt
 {
 
-R writtenOff(const Meta& meta, const DebtWrittenOff& request) noexcept
+R writtenOff(const DebtWrittenOff& request) noexcept
 {
-  const Result<Unit> unit = required(unitOf(request.money_config()), "money_config");
-  if (!unit.value)
+  const auto debt    = debtAccount(request.player_id(), request.money_config());
+  const auto expense = houseAccount(AccountType::HouseBadDebtExpense, request.money_config());
+  if (!debt.value || !expense.value)
   {
-    return R::fail(unit.error);
+    return R::fail(firstError(debt, expense));
   }
-  const OwnerId player     = request.player_id().value();
-  const AccountKey debt    = debtAccount(player, *unit.value);
-  const AccountKey expense = houseKey(AccountType::HouseBadDebtExpense, *unit.value);
-  return R::of(spec(JournalTemplate::DebtWrittenOff,
-                    meta,
-                    {
-                      .idempotencyKey = request.idempotency_key().value(),
-                      .reads          = {debt, expense},
-                      .planner =
-                        [debt, expense](const BalanceView& v) noexcept
-                      {
-                        const Amount owed = debtOf(v, debt);
-                        return owed == 0 ? Plan::rejected("no debt to write off") : Plan{.transfers = {move(expense, debt, owed)}};
-                      },
-                      .plannerInput = std::to_string(player),
-                    }));
+  return spec(
+    {
+      .template_id      = JournalTemplate::DebtWrittenOff,
+      .template_version = chart::version1(),
+      .reason_id        = UpdateBalanceReason::DebtWrittenOff,
+      .idempotency_key  = request.idempotency_key(),
+      .actor            = request.actor(),
+      .comment          = request.comment(),
+      .reads            = {*debt.value, *expense.value},
+      .planner_input    = std::to_string(request.player_id().value()),
+    },
+    [debt = *debt.value, expense = *expense.value](const BalanceView& v) noexcept
+    {
+      const Amount owed = debtOf(v, debt);
+      return owed == 0 ? rejected("no debt to write off") : moves({transferIfAny(expense, debt, owed)});
+    });
 }
 
 } // namespace debt
@@ -447,44 +481,42 @@ R writtenOff(const Meta& meta, const DebtWrittenOff& request) noexcept
 namespace funds
 {
 
-R confiscated(const Meta& meta, const FundsConfiscated& request) noexcept
+R confiscated(const FundsConfiscated& request) noexcept
 {
-  const Result<Funds> money = required(fundsOf(request.funds()), "funds");
-  if (!money.value)
-  {
-    return R::fail(money.error);
-  }
-  const OwnerId player                          = request.player_id().value();
-  const Unit unit                               = money.value->unit;
-  const std::optional<boxpp::Uuid>& transaction = request.transaction_id();
-  const std::optional<AccountKey> from          = [&]() noexcept -> std::optional<AccountKey>
+  const MoneyConfig money = moneyOf(request.funds());
+  const auto from         = [&request, &money]() noexcept -> Result<Account>
   {
     switch (request.from())
     {
       case ledger_api::ConfiscatedFrom::Available:
-        return playerKey(AccountType::PlayerAvailable, player, unit);
+        return available(request.player_id(), money);
       case ledger_api::ConfiscatedFrom::PendingWithdrawal:
-        return playerKey(AccountType::PlayerPendingWithdrawal, player, unit);
+        return pending(request.player_id(), money);
       case ledger_api::ConfiscatedFrom::Withheld:
-        return transaction ? std::optional<AccountKey>(playerKey(AccountType::PlayerWithheld, player, unit, transaction->value())) : std::nullopt;
+        if (request.transaction_id())
+        {
+          return playerAccount(AccountType::PlayerWithheld, request.player_id(), money, request.transaction_id()->value());
+        }
+        break;
       default:
-        return std::nullopt;
+        break;
     }
+    return Result<Account>::fail("a withheld confiscation names the withdrawal's transaction");
   }();
-  if (!from)
+  const auto confiscation = transfer(from, houseAccount(AccountType::HouseConfiscation, money), request.funds().amount().value());
+  if (!confiscation.value)
   {
-    return R::fail("a withheld confiscation names the withdrawal's transaction");
+    return R::fail(confiscation.error);
   }
-  if (money.value->unit != from->unit)
-  {
-    return R::fail("the confiscated funds must be in the account's money type and currency");
-  }
-  return R::of(spec(JournalTemplate::FundsConfiscated,
-                    meta,
-                    {
-                      .idempotencyKey = request.idempotency_key().value(),
-                      .transfers      = {move(*from, houseKey(AccountType::HouseConfiscation, from->unit), money.value->amount)},
-                    }));
+  return spec({
+    .template_id      = JournalTemplate::FundsConfiscated,
+    .template_version = chart::version1(),
+    .reason_id        = UpdateBalanceReason::FundsConfiscated,
+    .idempotency_key  = request.idempotency_key(),
+    .actor            = request.actor(),
+    .comment          = request.comment(),
+    .transfers        = {*confiscation.value},
+  });
 }
 
 } // namespace funds

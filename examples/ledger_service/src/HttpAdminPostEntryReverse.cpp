@@ -10,8 +10,7 @@ namespace
 {
 Receipt post(const EntryReversed& body) noexcept
 {
-  return ledger_service::answer(ledger_service::engine().reverse(
-    body.journal_entry_id().value(), body.reason_id(), ledger_service::kServiceName, body.actor().value(), body.comment().value()));
+  return ledger_service::answer(ledger_service::engine().reverse(body.journal_entry_id(), body.reason_id(), body.actor(), body.comment()));
 }
 } // namespace
 

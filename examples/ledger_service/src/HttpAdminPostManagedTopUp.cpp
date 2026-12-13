@@ -10,7 +10,7 @@ namespace
 {
 Receipt post(const ManagedToppedUp& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::managed::toppedUp(ledger_service::meta(ledger_api::UpdateBalanceReason::ManagedPlayerTopUp), body));
+  return ledger_service::answer(ledger::templates::managed::toppedUp(body));
 }
 } // namespace
 

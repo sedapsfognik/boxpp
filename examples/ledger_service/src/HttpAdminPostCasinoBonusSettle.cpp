@@ -10,8 +10,7 @@ namespace
 {
 Receipt post(const CasinoBonusSettled& body) noexcept
 {
-  const auto reason = body.completed() ? ledger_api::UpdateBalanceReason::CasinoBonusCompleted : ledger_api::UpdateBalanceReason::CasinoBonusForfeiture;
-  return ledger_service::answer(ledger::templates::casino::bonusSettled(ledger_service::meta(reason), body));
+  return ledger_service::answer(ledger::templates::casino::bonusSettled(body));
 }
 } // namespace
 

@@ -11,7 +11,7 @@ namespace
 {
 Receipt post(const PokerHandNetsSettled& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::poker::handNetsSettled(ledger_service::meta(body.reason_id()), body));
+  return ledger_service::answer(ledger::templates::poker::handNetsSettled(body));
 }
 } // namespace
 

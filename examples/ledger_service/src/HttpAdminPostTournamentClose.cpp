@@ -10,7 +10,7 @@ namespace
 {
 Receipt post(const TournamentClosed& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::tournament::closed(ledger_service::meta(ledger_api::UpdateBalanceReason::TournamentClosed), body));
+  return ledger_service::answer(ledger::templates::tournament::closed(body));
 }
 } // namespace
 

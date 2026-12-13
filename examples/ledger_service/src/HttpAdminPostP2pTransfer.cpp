@@ -11,7 +11,7 @@ namespace
 {
 Receipt post(const P2pTransferred& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::p2p::transferred(ledger_service::meta(ledger_api::UpdateBalanceReason::TransferMoneyP2P), body));
+  return ledger_service::answer(ledger::templates::p2p::transferred(body));
 }
 } // namespace
 

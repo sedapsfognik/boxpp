@@ -10,7 +10,7 @@ namespace
 {
 Receipt post(const DepositChargedBack& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::deposit::chargedBack(ledger_service::meta(ledger_api::UpdateBalanceReason::DepositChargedBack), body));
+  return ledger_service::answer(ledger::templates::deposit::chargedBack(body));
 }
 } // namespace
 

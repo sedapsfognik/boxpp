@@ -12,7 +12,7 @@ namespace
 {
 Receipt post(const DepositApproved& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::deposit::approved(ledger_service::meta(ledger_api::UpdateBalanceReason::DepositApproveByPp), body));
+  return ledger_service::answer(ledger::templates::deposit::approved(body));
 }
 } // namespace
 

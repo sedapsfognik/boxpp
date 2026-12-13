@@ -10,7 +10,7 @@ namespace
 {
 Receipt post(const WithdrawalWithheld& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::withdrawal::withheld(ledger_service::meta(body.reason_id()), body));
+  return ledger_service::answer(ledger::templates::withdrawal::withheld(body));
 }
 } // namespace
 

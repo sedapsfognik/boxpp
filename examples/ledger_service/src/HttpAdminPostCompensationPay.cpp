@@ -10,7 +10,7 @@ namespace
 {
 Receipt post(const CompensationPaid& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::compensation::paid(ledger_service::meta(body.reason_id()), body));
+  return ledger_service::answer(ledger::templates::compensation::paid(body));
 }
 } // namespace
 

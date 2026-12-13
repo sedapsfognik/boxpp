@@ -8,7 +8,10 @@
 
 BOXPP_RMQ(LedgerService, WithdrawalPaid, body)
 {
-  return ledger_service::published(
-    ledger_service::engine().post(ledger::templates::withdrawal::paid(ledger_service::meta(ledger_api::UpdateBalanceReason::WithdrawalApproveByPp), *body)),
-    body->transaction_id().value() + ":withdrawal_paid");
+  if (!body)
+  {
+    return boxpp::RmqResult<EntryPosted>::makeError("an empty WithdrawalPaid");
+  }
+  return ledger_service::published(ledger_service::engine().post(ledger::templates::withdrawal::paid(*body)),
+                                   body->transaction_id().value() + ":withdrawal_paid");
 }

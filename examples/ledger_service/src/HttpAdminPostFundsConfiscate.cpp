@@ -11,8 +11,7 @@ namespace
 {
 Receipt post(const FundsConfiscated& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::funds::confiscated(
-    ledger_service::meta(ledger_api::UpdateBalanceReason::FundsConfiscated, body.actor().value(), body.comment().value()), body));
+  return ledger_service::answer(ledger::templates::funds::confiscated(body));
 }
 } // namespace
 

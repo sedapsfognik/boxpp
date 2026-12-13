@@ -10,7 +10,7 @@ namespace
 {
 Receipt post(const PokerRestored& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::poker::restored(ledger_service::meta(ledger_api::UpdateBalanceReason::MaintenanceRestore), body));
+  return ledger_service::answer(ledger::templates::poker::restored(body));
 }
 } // namespace
 

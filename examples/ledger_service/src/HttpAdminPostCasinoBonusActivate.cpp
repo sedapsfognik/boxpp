@@ -10,12 +10,7 @@ namespace
 {
 Receipt post(const CasinoBonusActivated& body) noexcept
 {
-  const auto unit = ledger_service::unitOf(body.money_config()); // absent: the template refuses it
-  if (const auto err = unit ? ledger_service::sameUnit(*unit, body.cashout_cap()) : std::nullopt)
-  {
-    return ledger_service::refused(ledger::PostingResult::Invalid, *err);
-  }
-  return ledger_service::answer(ledger::templates::casino::bonusActivated(ledger_service::meta(ledger_api::UpdateBalanceReason::CasinoBonusActivated), body));
+  return ledger_service::answer(ledger::templates::casino::bonusActivated(body));
 }
 } // namespace
 

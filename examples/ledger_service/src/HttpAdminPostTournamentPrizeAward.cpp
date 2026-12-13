@@ -10,8 +10,7 @@ namespace
 {
 Receipt post(const TournamentPrizeAwarded& body) noexcept
 {
-  return ledger_service::answer(
-    ledger::templates::tournament::prizeAwarded(ledger_service::meta(ledger_api::UpdateBalanceReason::AwardTournamentPrizes), body));
+  return ledger_service::answer(ledger::templates::tournament::prizeAwarded(body));
 }
 } // namespace
 
