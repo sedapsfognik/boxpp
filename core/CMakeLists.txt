@@ -322,11 +322,28 @@ if(BOXPP_BUILD_TESTS)
         set(BOXPP_TESTS_EXTRA_SOURCES "")
     endif()
 
+    # The service runtime's dependency-free parts, unit-tested here too (core/tests/service/):
+    # ResourceNames (the spec ↔ settings resource-name check; NamedResources is a template),
+    # LogPreview (bodies in logs), WsEnvelope (the WebSocket message envelope), TgTextParsing and
+    # TgReplies (how a Telegram bot reads a message and what it answers), RmqDispatch (how a
+    # RabbitMQ queue picks a handler). Their sources are compiled into the tests; the tests include
+    # only those headers, never one that needs Pistache/AMQP/sqlpp.
+    set(BOXPP_SERVICE_SRC_DIR ${BOXPP_ROOT_DIR}/service/src/boxpp/service)
+    set(BOXPP_TESTS_SERVICE_SOURCES
+        ${BOXPP_SERVICE_SRC_DIR}/ResourceNames.cpp
+        ${BOXPP_SERVICE_SRC_DIR}/LogPreview.cpp
+        ${BOXPP_SERVICE_SRC_DIR}/ws/WsEnvelope.cpp
+        ${BOXPP_SERVICE_SRC_DIR}/telegram/TgTextParsing.cpp
+        ${BOXPP_SERVICE_SRC_DIR}/telegram/TgReplies.cpp
+        ${BOXPP_SERVICE_SRC_DIR}/rmq/RmqDispatch.cpp
+    )
+
     add_executable(boxpp_core_tests
         ${BOXPP_TEST_SOURCES}
         ${BOXPP_TESTS_GENERATED_VALIDATOR_SOURCES}
         ${BOXPP_TESTS_GENERATED_PROTO_SOURCES}
         ${BOXPP_TESTS_EXTRA_SOURCES}
+        ${BOXPP_TESTS_SERVICE_SOURCES}
     )
 
     add_dependencies(boxpp_core_tests 
@@ -342,12 +359,7 @@ if(BOXPP_BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/generated
     )
-    # The service runtime's dependency-free headers (boxpp/service/Resources.hpp:
-    # the spec ↔ settings resource-name check; LogPreview.hpp: bodies in logs;
-    # WsEnvelope.hpp: the WebSocket message envelope; TgText.hpp: how a Telegram bot
-    # reads a message; RmqDispatch.hpp: how a RabbitMQ queue picks a handler)
-    # are unit-tested here too; tests include only those, never a header that
-    # needs Pistache/AMQP/sqlpp.
+    # The service runtime's dependency-free headers (BOXPP_TESTS_SERVICE_SOURCES above).
     target_include_directories(boxpp_core_tests PRIVATE ${BOXPP_ROOT_DIR}/service/src)
 
     # Link boxpp core library - use force_load on Apple to include static registration objects
@@ -379,6 +391,7 @@ if(BOXPP_BUILD_TESTS)
         ${BOXPP_TEST_SOURCES}
         ${BOXPP_TESTS_GENERATED_PROTO_SOURCES}
         ${BOXPP_TESTS_EXTRA_SOURCES}
+        ${BOXPP_TESTS_SERVICE_SOURCES}
         PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
     boxpp_precompile_headers(boxpp_core_tests
         ${BOXPP_PCH_MODELS}

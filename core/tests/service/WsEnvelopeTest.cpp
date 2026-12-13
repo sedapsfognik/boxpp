@@ -1,4 +1,4 @@
-// boxpp/service/WsEnvelope.hpp — the {"type_id", "id", "data"} envelope of
+// boxpp/service/ws/WsEnvelope.hpp — the {"type_id", "id", "data"} envelope of
 // WebSocket messages, its replies and its errors.
 
 #include <string>

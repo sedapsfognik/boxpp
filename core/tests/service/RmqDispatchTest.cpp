@@ -1,4 +1,4 @@
-// boxpp/service/RmqDispatch.hpp — how a RabbitMQ queue picks the handler of a
+// boxpp/service/rmq/RmqDispatch.hpp — how a RabbitMQ queue picks the handler of a
 // message: the value of its family's field in the body, as JSON text.
 
 #include <boxpp/service/rmq/RmqDispatch.hpp>

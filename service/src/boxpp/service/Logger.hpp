@@ -3,7 +3,7 @@
 #include <memory>
 #include <string>
 
-// Forward declare spdlog::logger to avoid including spdlog headers
+// spdlog::logger is only named here, so a file that includes this header does not compile spdlog.
 namespace spdlog
 {
 class logger; // NOLINT(readability-identifier-naming): spdlog's own name
@@ -12,12 +12,9 @@ class logger; // NOLINT(readability-identifier-naming): spdlog's own name
 namespace boxpp
 {
 
-// Logger wrapper for spdlog with instance-based initialization
-// Usage:
-//   Logger logger(settings.logs_folder(), "my_service");
-//   Use spdlog::info(), spdlog::warn(), etc. for logging (logger registers
-//   itself as default)
-
+/// The service's spdlog logger: a rotating file in `logDirectory` (10 MB, 3 files) and the
+/// console. It registers itself as spdlog's default logger, so the service logs with
+/// spdlog::info(), spdlog::warn(), … BaseService makes one from its settings.
 class Logger
 {
 public:
@@ -28,8 +25,8 @@ public:
   Logger(const Logger&)            = delete;
   Logger& operator=(const Logger&) = delete;
 
-  Logger(Logger&&)            = default;
-  Logger& operator=(Logger&&) = default;
+  Logger(Logger&&) noexcept;
+  Logger& operator=(Logger&&) noexcept;
 
   bool isInitialized() const noexcept;
 

@@ -268,7 +268,7 @@ class TestGeneratedService(unittest.TestCase):
             "http/main/post/order": {"body": "json::Order", "responses": {200: "json::Receipt"}}}))}
         proto = gen.generate_endpoint_header(_spec(main), ops["http/main/post/orders"])
         self.assertIn('#include "generated/cpp/service/ProtobufBindings.hpp"', proto)
-        self.assertIn("#include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>", proto)
+        self.assertIn("#include <boxpp/service/http/HttpProtobufBody.hpp>", proto)
         json = gen.generate_endpoint_header(_spec(main), ops["http/main/post/order"])
         self.assertNotIn("ProtobufBindings.hpp", json)
         self.assertNotIn("protobuf", json.split("#define")[0])

@@ -100,7 +100,8 @@ public:
    * @param onMessage Callback for received messages
    * @param onError Callback for errors
    * @param autoAck Whether to automatically acknowledge messages
-   * @return Consumer tag (empty on failure)
+   * @return The queue's name (the broker's consumer tag is only logged, when it
+   *         replies); empty on failure
    */
   std::string consume(const std::string& queue, MessageCallback onMessage, ErrorCallback onError = nullptr, bool autoAck = false) noexcept;
 

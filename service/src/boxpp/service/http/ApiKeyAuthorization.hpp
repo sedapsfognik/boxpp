@@ -1,37 +1,16 @@
 #pragma once
 
-#include <optional>
 #include <string>
 
-#include <boxpp/service/http/HttpResponse.hpp>
+#include <boxpp/service/http/HttpRequest.hpp>
 #include <pistache/http.h>
-#include <spdlog/spdlog.h>
 
-// API Key authorization check macro.
-// Validates X-API-Key header (or X-Auth-Token) against the configured API key in settings;
-// `req` is the boxpp::HttpRequest of the route (its headers are read once per request).
-// 'self' must be in scope (it always is inside BOXPP route lambdas) so that
-// the log_401 HttpSettings flag can be checked.
-#define BOXPP_AUTHORIZE_API_KEY(req, res, authSettings)                                                                                                        \
-  do                                                                                                                                                           \
-  {                                                                                                                                                            \
-    const auto apiKeyHeader = [&req]()                                                                                                                         \
-    {                                                                                                                                                          \
-      const auto key = req.header("x-api-key");                                                                                                                \
-      return key ? key : req.header("x-auth-token");                                                                                                           \
-    }();                                                                                                                                                       \
-    if (!apiKeyHeader)                                                                                                                                         \
-    {                                                                                                                                                          \
-      if (boxpp::httpLog401Enabled(self))                                                                                                                      \
-        spdlog::warn("[http] 401 missing auth key: {} {}", req.methodName(), req.path());                                                                      \
-      boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "X-API-Key or X-Auth-Token header required");                                              \
-      return;                                                                                                                                                  \
-    }                                                                                                                                                          \
-    if (*apiKeyHeader != authSettings->api_key())                                                                                                              \
-    {                                                                                                                                                          \
-      if (boxpp::httpLog401Enabled(self))                                                                                                                      \
-        spdlog::warn("[http] 401 invalid API key: {} {}", req.methodName(), req.path());                                                                       \
-      boxpp::sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid API key");                                                                        \
-      return;                                                                                                                                                  \
-    }                                                                                                                                                          \
-  } while (0)
+namespace boxpp
+{
+
+/// The API key check of an endpoint with `auth: api_key` (BOXPP_AUTH_api_key, HttpAuthMacros.hpp):
+/// the X-API-Key header (or X-Auth-Token) must be the server's API key. True when it is; otherwise
+/// the 401 is sent (and logged when the server's log_401 is set) and false returned.
+bool authorizeApiKey(const HttpRequest& req, Pistache::Http::ResponseWriter& res, const std::string& apiKey) noexcept;
+
+} // namespace boxpp

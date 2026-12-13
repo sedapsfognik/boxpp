@@ -8,7 +8,29 @@
 namespace boxpp
 {
 
-// Static member definition
+namespace
+{
+
+/// The name of a signal that asks for a shutdown, for the log.
+const char* shutdownSignalName(const int signum) noexcept
+{
+  switch (signum)
+  {
+    case SIGTERM:
+      return "SIGTERM";
+    case SIGINT:
+      return "SIGINT";
+    case SIGHUP:
+      return "SIGHUP";
+    case SIGQUIT:
+      return "SIGQUIT";
+    default:
+      return "UNKNOWN";
+  }
+}
+
+} // namespace
+
 ServiceLifecycle* ServiceLifecycle::instance_ = nullptr;
 
 ServiceLifecycle::ServiceLifecycle(const std::string& crashDumpsFolder) noexcept : crashDumpsFolder_(crashDumpsFolder)
@@ -87,23 +109,7 @@ void ServiceLifecycle::installSignalHandlers() noexcept
 
 void ServiceLifecycle::signalHandler(int signum) noexcept
 {
-  const char* const signame = [signum]() -> const char*
-  {
-    switch (signum)
-    {
-      case SIGTERM:
-        return "SIGTERM";
-      case SIGINT:
-        return "SIGINT";
-      case SIGHUP:
-        return "SIGHUP";
-      case SIGQUIT:
-        return "SIGQUIT";
-    }
-    return "UNKNOWN";
-  }();
-
-  spdlog::warn("Received signal {} ({})", signum, signame);
+  spdlog::warn("Received signal {} ({})", signum, shutdownSignalName(signum));
   spdlog::warn("Requesting graceful shutdown...");
 
   if (instance_)

@@ -69,7 +69,7 @@ def generate_ws_endpoint_header(spec: Dict, op: Dict) -> str:
         f"// Spec: {op['key']} — message type {op['typeId']} on WebSocket server '{op['server']}' ({path})",
         "",
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
-        '#include <boxpp/service/ws/WsRoutes.hpp>',
+        '#include <boxpp/service/ws/WsRouteMacros.hpp>',
         '#include <boxpp/service/ws/WsResult.hpp>',
     ]
     if body_model:
@@ -124,7 +124,7 @@ def generate_rmq_endpoint_header(spec: Dict, op: Dict) -> str:
         f"// Spec: {op['key']} — the {body_model} message on queue '{op['queue']}' (connection '{op['connection']}')",
         "",
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
-        '#include <boxpp/service/rmq/RmqRoutes.hpp>',
+        '#include <boxpp/service/rmq/RmqRouteMacros.hpp>',
         '#include <boxpp/service/rmq/RmqResult.hpp>',
         f'#include "generated/cpp/models/{op["include"]}.hpp"',
         f'#include "generated/cpp/models/{op["include"]}Validator.hpp"',
@@ -178,7 +178,7 @@ def generate_rmq_endpoint_header(spec: Dict, op: Dict) -> str:
 
 
 def _rmq_queue_table(spec: Dict) -> str:
-    """The queues for BOXPP_BIND_REGISTERED_RMQ_ROUTES: connection, queue, field, bindings."""
+    """The queues for boxpp::bindRmqRoutes (RmqRouteBinding.hpp): connection, queue, field, bindings."""
     queues = rmq_queues(spec)
     rmq_operations(spec, queues=queues)  # fills each queue's messages and field
     rows = []
@@ -211,9 +211,8 @@ def generate_chron_endpoint_header(spec: Dict, op: Dict) -> str:
         + (", runOnStart" if op.get("runOnStart") else ""),
         "",
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
-        '#include <boxpp/service/chron/ChronRoutes.hpp>',
+        '#include <boxpp/service/chron/ChronRouteMacros.hpp>',
         '#include <boxpp/service/chron/ChronResult.hpp>',
-        '#include <boxpp/service/chron/ChronScheduler.hpp>',
         "",
         f"// Endpoint identifier for {op_id}",
         f"#define BOXPP_CURRENT_CHRON_ENDPOINT {op_id}",
@@ -254,7 +253,7 @@ def generate_tgbot_endpoint_header(spec: Dict, op: Dict) -> str:
     op_id = op["name"]
     includes = [
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
-        '#include <boxpp/service/telegram/TgBotRoutes.hpp>',
+        '#include <boxpp/service/telegram/TgRouteMacros.hpp>',
     ]
     # The macro parses the text into <Model> via <Model>Validator, outside the handler body.
     if op["model"]:
@@ -387,7 +386,7 @@ def generate_header(spec: Dict) -> str:
 
 {base_include_line}
 #include <boxpp/service/BaseService.hpp>
-#include <boxpp/service/Resources.hpp>
+#include <boxpp/service/DeclaredResources.hpp>
 #include \"generated/cpp/settings/Settings.hpp\"
 #include <memory>
 
@@ -442,25 +441,19 @@ def generate_impl(spec: Dict) -> str:
     resources = load_resources(spec, str(service_name))
     has_chron = any(isinstance(k, str) and k.startswith("chron/") for k in spec)
 
+    # Each setup*Routes() binds the routes its service's handler files registered
+    # (boxpp::registeredRoutes, RouteRegistry.hpp).
     extra_includes = ""
+    if resources["http"]:
+        extra_includes += '#include <boxpp/service/http/HttpRouteBinding.hpp>\n'
     if resources["rabbitmq"]:
-        extra_includes += '#include <boxpp/service/rmq/RmqRoutes.hpp>\n'
+        extra_includes += '#include <boxpp/service/rmq/RmqRouteBinding.hpp>\n'
     if resources["websocket"]:
-        extra_includes += '#include <boxpp/service/ws/WsRoutes.hpp>\n'
+        extra_includes += '#include <boxpp/service/ws/WsRouteBinding.hpp>\n'
     if has_chron:
-        extra_includes += '#include <boxpp/service/chron/ChronRoutes.hpp>\n'
+        extra_includes += '#include <boxpp/service/chron/ChronRouteBinding.hpp>\n'
     if resources["tgbot"]:
-        extra_includes += '#include <boxpp/service/telegram/TgBotRoutes.hpp>\n'
-
-    extra_context = ""
-    if resources["rabbitmq"]:
-        extra_context += f"BOXPP_RMQ_ROUTES_CONTEXT({service_name})\n"
-    if resources["websocket"]:
-        extra_context += f"BOXPP_WS_ROUTES_CONTEXT({service_name})\n"
-    if has_chron:
-        extra_context += f"BOXPP_CHRON_ROUTES_CONTEXT({service_name})\n"
-    if resources["tgbot"]:
-        extra_context += f"BOXPP_TG_ROUTES_CONTEXT({service_name})\n"
+        extra_includes += '#include <boxpp/service/telegram/TgRouteBinding.hpp>\n'
 
     declared = ",\n".join(f"      .{kind} = {_cpp_string_list(resources[kind])}" for kind in KINDS)
 
@@ -469,9 +462,8 @@ def generate_impl(spec: Dict) -> str:
         extra_setup += f"""
 void {service_name}::setupHttpRoutes() noexcept {{
   // Each endpoint is bound to the HTTP server its key names (`http/<server>/…`).
-  using namespace Pistache::Rest;
-  for (const auto& boxppServerName_ : declaredResources().http) {{
-    BOXPP_BIND_REGISTERED_HTTP_ROUTES({service_name}, getHttpServer(boxppServerName_).getRouter(), boxppServerName_);
+  for (const std::string& server : declaredResources().http) {{
+    boxpp::bindHttpRoutes(*this, boxpp::registeredRoutes<{service_name}, boxpp::HttpRoute>(), server);
   }}
 }}
 """
@@ -480,29 +472,29 @@ void {service_name}::setupHttpRoutes() noexcept {{
 void {service_name}::setupRmqRoutes() noexcept {{
   // One consumer per queue (rmq/<connection>/<queue>): declared, bound as its
   // spec says, dispatching each message by the queue's family field.
-  BOXPP_BIND_REGISTERED_RMQ_ROUTES({service_name}, (std::vector<boxpp::RmqQueueDef>{{
+  boxpp::bindRmqRoutes(*this, boxpp::registeredRoutes<{service_name}, boxpp::RmqRoute>(), std::vector<boxpp::RmqQueueDef>{{
 {_rmq_queue_table(spec)}
-  }}));
+  }});
 }}
 """
     if resources["websocket"]:
         extra_setup += f"""
 void {service_name}::setupWsRoutes() noexcept {{
   // Each handler is served on the WebSocket server its key names (`ws/<server>/…`).
-  BOXPP_BIND_REGISTERED_WS_ROUTES({service_name});
+  boxpp::bindWsRoutes(*this, boxpp::registeredRoutes<{service_name}, boxpp::WsRoute>());
 }}
 """
     if resources["tgbot"]:
         extra_setup += f"""
 void {service_name}::setupTgBotRoutes() noexcept {{
   // Each handler belongs to the bot its key names (`tgbot/<bot>/<Model>`).
-  BOXPP_BIND_REGISTERED_TG_ROUTES({service_name});
+  boxpp::bindTgRoutes(*this, boxpp::registeredRoutes<{service_name}, boxpp::TgRoute>());
 }}
 """
     if has_chron:
         extra_setup += f"""
 void {service_name}::setupChronRoutes() noexcept {{
-  BOXPP_BIND_REGISTERED_CHRON_ROUTES({service_name});
+  boxpp::bindChronRoutes(*this, boxpp::registeredRoutes<{service_name}, boxpp::ChronRoute>());
 }}
 """
 
@@ -512,8 +504,9 @@ void {service_name}::setupChronRoutes() noexcept {{
 #include "settings/BaseSettings.hpp"
 #include "settings/HttpSettings.hpp"
 
-#include <boxpp/service/http/HttpRoutes.hpp>
-#include <boxpp/service/http/HttpService.hpp>
+#include <boxpp/service/RouteRegistry.hpp>
+#include <string>
+#include <vector>
 {extra_includes}
 {service_name}::{service_name}(Settings::CPtr settings) noexcept
     : BaseService(std::move(settings), declaredResources()) {{}}
@@ -525,8 +518,7 @@ const boxpp::DeclaredResources& {service_name}::declaredResources() noexcept {{
   return declared;
 }}
 
-BOXPP_ROUTES_CONTEXT({service_name})
-{extra_context}{extra_setup}"""
+{extra_setup}"""
 
 
 def _model_include(spec: Dict, model: str, fallback_dir: str = "") -> str:
@@ -646,8 +638,10 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
 
     includes = [
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
-        '#include <boxpp/service/http/HttpRoutes.hpp>',
+        '#include <boxpp/service/http/HttpRouteMacros.hpp>',
         '#include <boxpp/service/http/HttpResponse.hpp>',
+        '#include <boxpp/service/http/HttpErrorJson.hpp>',
+        '#include <boxpp/service/ModelSerialization.hpp>',
         '#include <boxpp/adapters/http/PistacheHeaderReader.hpp>',
         '#include <boxpp/adapters/http/UrlParamsReader.hpp>',
         '#include <boxpp/adapters/http/PistacheFormDataReader.hpp>',
@@ -667,7 +661,7 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
             includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
             if field == "bodyModel" and operation.get("consumes") == "application/x-protobuf":
                 includes.append(f'#include "generated/cpp/models/{rel}.pb.h"')
-                includes.append('#include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>')
+                includes.append('#include <boxpp/service/http/HttpProtobufBody.hpp>')
     if uses_protobuf_operation(operation):
         # Protobuf only where the endpoint reads or writes it: the bindings bring
         # <google/protobuf/message.h> and the messages' .pb.h.
@@ -734,15 +728,15 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     header_content += f"\n// Request content type from consumes specification\n"
     header_content += f'#define BOXPP_ENDPOINT_{op_name}_REQUEST_MIME "{consumes}"\n'
     
-    # Add request body proto type if consuming protobuf, or NullProtoMessage for JSON-only endpoints
-    if consumes == "application/x-protobuf":
-        body_model = operation.get("bodyModel")
-        if body_model:
-            header_content += f"\n// Protobuf message type for request body\n"
-            header_content += f"#define BOXPP_ENDPOINT_{op_name}_REQUEST_PROTO {_GENERATED_NS}::service::{body_model}\n"
+    # How BOXPP_HTTP reads a `body`: the function, given the handler's model
+    body_model = operation.get("bodyModel")
+    if consumes == "application/x-protobuf" and body_model:
+        header_content += f"\n// The body is read as the protobuf message, then validated as the model\n"
+        header_content += (f"#define BOXPP_ENDPOINT_{op_name}_PARSE_BODY(Model) "
+                           f"boxpp::parseProtobufBody<Model, Model##Validator, {_GENERATED_NS}::service::{body_model}>\n")
     else:
-        header_content += f"\n// Request body type (NullProtoMessage = JSON-only endpoint)\n"
-        header_content += f"#define BOXPP_ENDPOINT_{op_name}_REQUEST_PROTO boxpp::NullProtoMessage\n"
+        header_content += f"\n// The body is read as JSON\n"
+        header_content += f"#define BOXPP_ENDPOINT_{op_name}_PARSE_BODY(Model) boxpp::parseJsonBody<Model, Model##Validator>\n"
 
     # Add path model type if endpoint uses path parameters
     path_model = operation.get("pathModel")

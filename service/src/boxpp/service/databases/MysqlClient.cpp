@@ -23,14 +23,14 @@ MysqlClient::~MysqlClient() noexcept
 
 std::shared_ptr<sqlpp::mysql::connection> MysqlClient::createConnection(std::string& error) noexcept
 {
-  const auto config      = std::make_shared<sqlpp::mysql::connection_config>();
-  config->host           = host_;
-  config->user           = user_;
-  config->password       = password_;
-  config->database       = database_;
-  config->port           = port_;
-  config->debug          = debugOn_;
-  config->auto_reconnect = false; // Disable deprecated MYSQL_OPT_RECONNECT
+  const std::shared_ptr<sqlpp::mysql::connection_config> config = std::make_shared<sqlpp::mysql::connection_config>();
+  config->host                                                  = host_;
+  config->user                                                  = user_;
+  config->password                                              = password_;
+  config->database                                              = database_;
+  config->port                                                  = port_;
+  config->debug                                                 = debugOn_;
+  config->auto_reconnect                                        = false; // Disable deprecated MYSQL_OPT_RECONNECT
 
   try // nothrow: sqlpp11
   {
@@ -57,16 +57,16 @@ bool MysqlClient::connect() noexcept
   for (std::uint64_t i = 0; i < poolSize_; ++i)
   {
     std::string error;
-    const auto conn = createConnection(error);
-    if (!conn)
+    const std::shared_ptr<sqlpp::mysql::connection> connection = createConnection(error);
+    if (!connection)
     {
       spdlog::error("Failed to create MySQL connection pool: {}", error);
       pool_.clear();
       availableConnections_.clear();
       return false;
     }
-    pool_.push_back(conn);
-    availableConnections_.push_back(conn);
+    pool_.push_back(connection);
+    availableConnections_.push_back(connection);
   }
 
   connected_ = true;
@@ -103,39 +103,39 @@ std::optional<MysqlConnectionGuard> MysqlClient::acquireConnection() noexcept
                         return !availableConnections_.empty() || !connected_;
                       });
 
-  auto* const last = lastOf(availableConnections_);
+  std::shared_ptr<sqlpp::mysql::connection>* const last = lastOf(availableConnections_);
   if (!connected_ || last == nullptr)
   {
     return std::nullopt;
   }
-  const auto conn = std::move(*last);
+  const std::shared_ptr<sqlpp::mysql::connection> connection = std::move(*last);
   availableConnections_.pop_back();
 
-  return MysqlConnectionGuard(conn,
-                              [this](auto c)
+  return MysqlConnectionGuard(connection,
+                              [this](std::shared_ptr<sqlpp::mysql::connection> released)
                               {
-                                releaseConnection(c);
+                                releaseConnection(std::move(released));
                               });
 }
 
-void MysqlClient::releaseConnection(const std::shared_ptr<sqlpp::mysql::connection> conn) noexcept
+void MysqlClient::releaseConnection(const std::shared_ptr<sqlpp::mysql::connection> connection) noexcept
 {
   const std::lock_guard<std::mutex> lock(poolMutex_);
-  availableConnections_.push_back(conn);
+  availableConnections_.push_back(connection);
   poolCondition_.notify_one();
 }
 
 bool MysqlClient::execute(const std::string& query) noexcept
 {
-  auto conn = acquireConnection();
-  if (!conn)
+  std::optional<MysqlConnectionGuard> connection = acquireConnection();
+  if (!connection)
   {
     spdlog::error("Cannot execute query: not connected to MySQL");
     return false;
   }
   try // nothrow: sqlpp11
   {
-    (*conn)->execute(query);
+    (*connection)->execute(query);
   }
   catch (const std::exception& e)
   {

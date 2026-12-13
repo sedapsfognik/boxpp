@@ -1,49 +1,31 @@
+#include <string>
+#include <utility>
+
 #include <boxpp/service/http/HttpResponse.hpp>
-#include <nlohmann/json.hpp>
-#include <spdlog/spdlog.h>
 
 namespace boxpp
 {
 
-// boxpp's error body, `json::Error` in a spec: {"error": "<message>", "code": "<machine code>"}, the
-// code only when there is one. Every error boxpp answers by itself (400 invalid input, 401, 404 no
-// route, 500) has this body, and so has every declared `<status>: json::Error`.
-std::string httpErrorJson(const std::string& error, const std::optional<std::string>& code) noexcept
+Pistache::Http::Code HttpResponse::code() const noexcept
 {
-  nlohmann::json json = {
-    {"error", error},
-  };
-  if (code)
-  {
-    json.emplace("code", *code);
-  }
-  // The message may quote a client's value: invalid UTF-8 is replaced, never thrown.
-  return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+  return code_;
 }
 
-void sendHttp(Pistache::Http::ResponseWriter& res, const Pistache::Http::Code code, const std::string& body, const std::string& mime) noexcept
+const std::string& HttpResponse::body() const noexcept
 {
-  try // nothrow: Pistache
-  {
-    if (mime.empty())
-    {
-      res.send(code);
-    }
-    else
-    {
-      res.send(code, body, Pistache::Http::Mime::MediaType::fromString(mime));
-    }
-  }
-  catch (const std::exception& e)
-  {
-    spdlog::error("[http] sending the {} response failed: {}", static_cast<std::int32_t>(code), e.what());
-  }
+  return body_;
 }
 
-// Sends one of boxpp's own errors as a JSON Error.
-void sendHttpError(Pistache::Http::ResponseWriter& res, const Pistache::Http::Code code, const std::string& message) noexcept
+const std::string& HttpResponse::mime() const noexcept
 {
-  sendHttp(res, code, httpErrorJson(message), "application/json");
+  return mime_;
+}
+
+HttpResponse::HttpResponse(const Pistache::Http::Code code, std::string body, std::string mime) noexcept
+  : code_(code)
+  , body_(std::move(body))
+  , mime_(std::move(mime))
+{
 }
 
 } // namespace boxpp

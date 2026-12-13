@@ -9,10 +9,10 @@
 
 #include <boxpp/model/IModelValidator.hpp>
 #include <boxpp/service/BaseService.hpp>
-#include <boxpp/service/chron/ChronRoutes.hpp>
-#include <boxpp/service/http/HttpRoutes.hpp>
-#include <boxpp/service/rmq/RmqRoutes.hpp>
-#include <boxpp/service/telegram/TgBotRoutes.hpp>
-#include <boxpp/service/ws/WsRoutes.hpp>
+#include <boxpp/service/chron/ChronRouteMacros.hpp>
+#include <boxpp/service/http/HttpRouteMacros.hpp>
+#include <boxpp/service/rmq/RmqRouteMacros.hpp>
+#include <boxpp/service/telegram/TgRouteMacros.hpp>
+#include <boxpp/service/ws/WsRouteMacros.hpp>
 #include <boxpp/validators/field/StringFieldValidator.hpp>
 #include <spdlog/spdlog.h>

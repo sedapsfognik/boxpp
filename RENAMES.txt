@@ -1,0 +1,21 @@
+# Include paths changed by the service-runtime restructuring (refactor/layout-service).
+# One line per old path: old -> new1, new2, …  (paths relative to service/src or core/tests).
+boxpp/service/Resources.hpp -> boxpp/service/DeclaredResources.hpp, boxpp/service/ResourceNames.hpp, boxpp/service/NamedResources.hpp
+boxpp/service/RouteCommon.hpp -> boxpp/service/RouteMacros.hpp, boxpp/service/RequestUuid.hpp, boxpp/service/DebugData.hpp, boxpp/service/ModelSerialization.hpp, boxpp/service/detail/JsonWriting.hpp
+boxpp/service/http/HttpRoutes.hpp -> boxpp/service/http/HttpRouteMacros.hpp, boxpp/service/http/HttpRoute.hpp, boxpp/service/http/HttpRouteBinding.hpp, boxpp/service/http/HttpHandlerCall.hpp, boxpp/service/http/HttpRequestValidation.hpp, boxpp/service/http/HttpProtobufBody.hpp, boxpp/service/http/HttpLogging.hpp, boxpp/service/http/HttpAuthMacros.hpp
+boxpp/service/http/HttpService.hpp -> boxpp/service/http/HttpServiceBase.hpp
+boxpp/service/http/HttpResponse.hpp -> boxpp/service/http/HttpResponse.hpp, boxpp/service/http/HttpErrorJson.hpp, boxpp/service/http/HttpSending.hpp
+boxpp/service/ws/WsRoutes.hpp -> boxpp/service/ws/WsRouteMacros.hpp, boxpp/service/ws/WsRoute.hpp, boxpp/service/ws/WsRouteBinding.hpp, boxpp/service/ws/WsHandlerCall.hpp
+boxpp/service/ws/WsEnvelope.hpp -> boxpp/service/ws/WsEnvelope.hpp, boxpp/service/ws/WsMessage.hpp, boxpp/service/ws/WsEnvelopeError.hpp
+boxpp/service/rmq/RmqRoutes.hpp -> boxpp/service/rmq/RmqRouteMacros.hpp, boxpp/service/rmq/RmqRoute.hpp, boxpp/service/rmq/RmqRouteBinding.hpp, boxpp/service/rmq/RmqHandlerCall.hpp
+boxpp/service/rmq/RmqDispatch.hpp -> boxpp/service/rmq/RmqDispatch.hpp, boxpp/service/rmq/RmqQueueDef.hpp, boxpp/service/rmq/RmqDiscriminator.hpp
+boxpp/service/rmq/RmqResult.hpp -> boxpp/service/rmq/RmqResult.hpp, boxpp/service/rmq/RmqAck.hpp
+boxpp/service/telegram/TgBotRoutes.hpp -> boxpp/service/telegram/TgRouteMacros.hpp, boxpp/service/telegram/TgRoute.hpp, boxpp/service/telegram/TgRouteBinding.hpp, boxpp/service/telegram/TgHandlerCall.hpp
+boxpp/service/telegram/TgText.hpp -> boxpp/service/telegram/TgText.hpp, boxpp/service/telegram/TgTextParsing.hpp, boxpp/service/telegram/TgMenu.hpp, boxpp/service/telegram/TgReplies.hpp
+boxpp/service/telegram/TgBotClient.hpp -> boxpp/service/telegram/TgBotClient.hpp, boxpp/service/telegram/TgMessage.hpp
+boxpp/service/chron/ChronRoutes.hpp -> boxpp/service/chron/ChronRouteMacros.hpp, boxpp/service/chron/ChronRoute.hpp, boxpp/service/chron/ChronRouteBinding.hpp, boxpp/service/chron/ChronHandlerCall.hpp
+boxpp/service/chron/ChronScheduler.hpp -> boxpp/service/chron/ChronScheduler.hpp, boxpp/service/chron/ChronSchedule.hpp
+boxpp/service/databases/MysqlClient.hpp -> boxpp/service/databases/MysqlClient.hpp, boxpp/service/databases/MysqlConnectionGuard.hpp
+boxpp/service/databases/PostgresClient.hpp -> boxpp/service/databases/PostgresClient.hpp, boxpp/service/databases/PostgresConnectionGuard.hpp
+core/tests/service/ResourcesTest.cpp -> core/tests/service/ResourceNamesTest.cpp, core/tests/service/NamedResourcesTest.cpp
+core/tests/service/TgTextTest.cpp -> core/tests/service/TgTextParsingTest.cpp, core/tests/service/TgRepliesTest.cpp

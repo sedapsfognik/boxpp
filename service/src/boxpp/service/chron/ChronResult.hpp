@@ -2,52 +2,37 @@
 
 #include <optional>
 #include <string>
-#include <utility>
 
 namespace boxpp
 {
 
 /**
- * @brief Result type returned by scheduled (chron) job handlers.
+ * @brief What a scheduled (chron) job handler (BOXPP_CHRON) returns.
  *
  * A job reports success with ChronResult::ok() or failure with
  * ChronResult::error("reason"). On error the scheduler logs the job name and
  * the reason; the job remains scheduled and will run again on its next tick.
  *
- * Analogous to WsResult<T>/RmqResult<T>, but chron jobs produce no response
- * model — they perform side effects (refresh caches, emit metrics, etc.).
+ * Analogous to WsResult<T> and RmqResult<T>, but a job produces no response
+ * model: it performs side effects (refresh caches, reconcile, …).
  */
 class ChronResult
 {
 public:
-  // Success — nothing to report.
-  static ChronResult ok() noexcept
-  {
-    return ChronResult();
-  }
+  /// Success: nothing to report.
+  static ChronResult ok() noexcept;
 
-  // Failure — the reason is logged by the scheduler.
-  static ChronResult error(std::string reason) noexcept
-  {
-    return ChronResult(std::move(reason));
-  }
+  /// Failure: the reason is logged by the scheduler.
+  static ChronResult error(std::string reason) noexcept;
 
-  bool isError() const noexcept
-  {
-    return error_.has_value();
-  }
+  bool isError() const noexcept;
 
-  const std::optional<std::string>& getError() const noexcept
-  {
-    return error_;
-  }
+  const std::optional<std::string>& getError() const noexcept;
 
 private:
-  ChronResult() = default;
+  ChronResult() noexcept;
 
-  explicit ChronResult(std::string reason) noexcept : error_(std::move(reason))
-  {
-  }
+  explicit ChronResult(std::string reason) noexcept;
 
   std::optional<std::string> error_;
 };

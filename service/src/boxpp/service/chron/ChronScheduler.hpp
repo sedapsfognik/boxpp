@@ -10,7 +10,7 @@
 //     running and the job stays scheduled. Jobs are noexcept (nothing throws).
 //   * Shutdown-safe → stop() joins the worker; an in-flight job finishes first.
 //
-// Schedules come in two flavours:
+// Schedules come in two flavours (ChronSchedule.hpp):
 //   * Interval ("every"): fixed std::chrono duration between runs.
 //   * Cron: standard 5-field expression (min hour day-of-month month
 //     day-of-week), evaluated in UTC at minute resolution.
@@ -25,57 +25,21 @@
 #include <vector>
 
 #include <boxpp/service/chron/ChronResult.hpp>
+#include <boxpp/service/chron/ChronSchedule.hpp>
+#include <boxpp/service/chron/detail/CronExpression.hpp>
 
 #include <condition_variable>
 
 namespace boxpp
 {
 
-/**
- * @brief How often a chron job runs.
- */
-struct ChronSchedule
-{
-  enum class Kind
-  {
-    Interval,
-    Cron
-  };
-
-  Kind kind                          = Kind::Interval;
-  std::chrono::milliseconds interval = std::chrono::milliseconds{0}; // Kind::Interval
-  std::string cron                   = {};                           // Kind::Cron (5 fields, UTC)
-  bool runOnStart                    = false;                        // fire once right after start()
-};
-
-/**
- * @brief Build a ChronSchedule from the values emitted by generated endpoint
- *        headers. Picks Cron when @p cron is a non-empty string, otherwise an
- *        Interval of @p everyMs milliseconds.
- */
-inline ChronSchedule makeChronSchedule(std::uint64_t everyMs, const char* cron, bool runOnStart) noexcept
-{
-  if (cron != nullptr && *cron != '\0')
-  {
-    return ChronSchedule{
-      .kind       = ChronSchedule::Kind::Cron,
-      .cron       = cron,
-      .runOnStart = runOnStart,
-    };
-  }
-  return ChronSchedule{
-    .kind       = ChronSchedule::Kind::Interval,
-    .interval   = std::chrono::milliseconds(static_cast<std::int64_t>(everyMs)),
-    .runOnStart = runOnStart,
-  };
-}
-
 class ChronScheduler
 {
 public:
+  /// A job: what runs on each tick.
   using JobFn = std::function<ChronResult()>;
 
-  ChronScheduler() = default;
+  ChronScheduler() noexcept;
   ~ChronScheduler() noexcept;
 
   ChronScheduler(const ChronScheduler&)            = delete;
@@ -98,48 +62,37 @@ public:
    */
   void stop() noexcept;
 
-  bool isRunning() const noexcept
-  {
-    return running_.load();
-  }
+  bool isRunning() const noexcept;
 
-  std::uint64_t jobCount() const noexcept
-  {
-    return jobs_.size();
-  }
+  std::uint64_t jobCount() const noexcept;
 
 private:
-  using SteadyTime = std::chrono::steady_clock::time_point;
-
   struct Job
   {
     std::string name;
     ChronSchedule schedule;
     JobFn fn;
 
-    // Parsed cron field bitsets (bit i set ⇒ value i allowed). Cron only.
-    std::uint64_t minutes     = 0; // 0..59
-    std::uint64_t hours       = 0; // 0..23
-    std::uint64_t daysOfMonth = 0; // 1..31
-    std::uint64_t months      = 0; // 1..12
-    std::uint64_t daysOfWeek  = 0; // 0..6 (Sun=0)
-    bool domRestricted        = false;
-    bool dowRestricted        = false;
+    detail::CronExpression cron{}; // the parsed schedule.cron (Kind::Cron only)
 
-    bool valid = true; // false ⇒ malformed cron, skip this job
-    SteadyTime nextRun{};
+    bool valid = true; // false: a malformed schedule, the job never runs
+    std::chrono::steady_clock::time_point nextRun{};
   };
 
+  /// The job, its schedule checked and its cron expression parsed (a problem logged and the job
+  /// not valid).
+  static Job makeJob(std::string name, ChronSchedule schedule, JobFn fn) noexcept;
+
   void run() noexcept;
-  void computeInitialRuns(SteadyTime now) noexcept;
-  SteadyTime computeNextRun(const Job& job, SteadyTime now) const noexcept;
+  void computeInitialRuns(std::chrono::steady_clock::time_point now) noexcept;
+  std::chrono::steady_clock::time_point computeNextRun(const Job& job, std::chrono::steady_clock::time_point now) const noexcept;
   void executeJob(const std::string& name, const JobFn& fn) noexcept;
 
   std::vector<Job> jobs_;
   std::atomic<bool> running_{false};
   std::thread thread_;
   std::mutex mutex_;
-  std::condition_variable cv_;
+  std::condition_variable wakeUp_;
 };
 
 } // namespace boxpp

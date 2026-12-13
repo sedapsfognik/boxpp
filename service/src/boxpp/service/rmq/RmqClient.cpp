@@ -59,8 +59,8 @@ bool RmqClient::connect() noexcept
       address << "/" << settings_->vhost();
     }
 
-    const AMQP::Address addr(address.str());
-    connection_ = std::make_unique<AMQP::TcpConnection>(handler_.get(), addr);
+    const AMQP::Address brokerAddress(address.str());
+    connection_ = std::make_unique<AMQP::TcpConnection>(handler_.get(), brokerAddress);
 
     // Create channel. The broker closes it on a channel-level error (a publish to
     // an exchange that doesn't exist, …); consumers on it stop. Never silently.
@@ -246,14 +246,14 @@ bool RmqClient::publish(const std::string& exchange, const std::string& routingK
 
   try // nothrow: AMQP-CPP
   {
-    AMQP::Envelope env(message.data(), message.size());
+    AMQP::Envelope envelope(message.data(), message.size());
 
     if (persistent)
     {
-      env.setDeliveryMode(2); // Persistent
+      envelope.setDeliveryMode(2); // persistent
     }
 
-    channel_->publish(exchange, routingKey, env);
+    channel_->publish(exchange, routingKey, envelope);
 
     spdlog::debug("Published message to exchange '{}' with routing key '{}'", exchange, routingKey);
     return true;
@@ -306,8 +306,7 @@ std::string RmqClient::consume(const std::string& queue, const MessageCallback o
         });
     }
 
-    // Note: consumer tag will be available in onSuccess callback
-    return queue; // Return queue name as identifier
+    return queue; // the broker's consumer tag comes later, in onSuccess
   }
   catch (const std::exception& e)
   {
