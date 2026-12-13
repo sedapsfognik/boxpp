@@ -1,5 +1,7 @@
 #include "scenario.h"
 
+#include <cstdint>
+
 #include <gtest/gtest.h>
 
 using namespace ledger;
@@ -12,14 +14,14 @@ TEST(Property, InvariantsHoldForRandomOperationStreams)
   {
     MemoryLedger m;
     test::Scenario s(m.ledger, seed);
-    auto stats  = s.run(600);
-    auto report = m.reconcile();
-    ASSERT_TRUE(report.clean()) << "seed " << seed << "\n" << test::describe(report);
-    EXPECT_GT(test::countOf(stats.results, PostingResult::Posted), 150) << "seed " << seed;
+    const auto stats  = s.run(600);
+    const auto report = m.reconcile();
+    ASSERT_TRUE(clean(report)) << "seed " << seed << "\n" << test::describe(report);
+    EXPECT_GT(test::countOf(stats.results, PostingResult::Posted), 150u) << "seed " << seed;
     // Reconciling again from the checkpoints finds nothing new and nothing wrong.
-    auto again = m.reconcile();
-    EXPECT_TRUE(again.clean());
-    EXPECT_EQ(again.postingsChecked, 0u);
+    const auto again = m.reconcile();
+    EXPECT_TRUE(clean(again));
+    EXPECT_EQ(again.postings_checked(), 0u);
   }
 }
 
@@ -27,9 +29,9 @@ TEST(Property, ScenarioExercisesEveryOutcome)
 {
   MemoryLedger m;
   test::Scenario s(m.ledger, 42);
-  auto stats = s.run(3000);
-  EXPECT_GT(test::countOf(stats.results, PostingResult::Posted), 0);
-  EXPECT_GT(test::countOf(stats.results, PostingResult::AlreadyPosted), 0);
-  EXPECT_GT(test::countOf(stats.results, PostingResult::InsufficientFunds), 0);
-  EXPECT_TRUE(m.reconcile().clean());
+  const auto stats = s.run(3000);
+  EXPECT_GT(test::countOf(stats.results, PostingResult::Posted), 0u);
+  EXPECT_GT(test::countOf(stats.results, PostingResult::AlreadyPosted), 0u);
+  EXPECT_GT(test::countOf(stats.results, PostingResult::InsufficientFunds), 0u);
+  EXPECT_TRUE(clean(m.reconcile()));
 }

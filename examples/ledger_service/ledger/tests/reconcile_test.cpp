@@ -1,19 +1,20 @@
 #include "test_support.h"
 
+#include <cstdint>
+#include <string>
+
 #include <gtest/gtest.h>
 
 using namespace ledger;
-using namespace ledger::chart;
-using ledger::test::kEur;
 using ledger::test::MemoryLedger;
 
 namespace
 {
-bool has(const ReconcileReport& r, const std::string& inv)
+bool has(const ReconcileReport& r, const std::string& inv) noexcept
 {
-  for (const auto& v : r.violations)
+  for (const auto& v : r.violations())
   {
-    if (v.invariant == inv)
+    if (v.invariant().value() == inv)
     {
       return true;
     }
@@ -27,23 +28,24 @@ TEST(Reconcile, CleanLedgerAndIncrementalCheckpoints)
   MemoryLedger m;
   m.fund(1, 100);
   m.fund(2, 50);
-  auto first = m.reconcile();
-  EXPECT_TRUE(first.clean()) << test::describe(first);
-  EXPECT_EQ(first.postingsChecked, 4u);
+  const auto first = m.reconcile();
+  EXPECT_TRUE(clean(first)) << test::describe(first);
+  EXPECT_EQ(first.postings_checked(), 4u);
 
   m.fund(1, 1);
-  auto second = m.reconcile();
-  EXPECT_TRUE(second.clean());
-  EXPECT_EQ(second.postingsChecked, 2u) << "only postings after the checkpoint";
+  const auto second = m.reconcile();
+  EXPECT_TRUE(clean(second));
+  EXPECT_EQ(second.postings_checked(), 2u) << "only postings after the checkpoint";
 }
 
 TEST(Reconcile, DetectsABalanceEditedBehindTheEnginesBack)
 {
   MemoryLedger m;
   m.fund(1, 100);
-  auto id = m.account(playerKey(AccountType::PlayerAvailable, 1, kEur))->id;
-  m.storage->tamperBalance(id, 1000);
-  auto r = m.reconcile();
+  const auto account = m.account(test::avail(1));
+  ASSERT_TRUE(account.has_value());
+  m.storage->tamperBalance(account->id(), 1000);
+  const auto r = m.reconcile();
   EXPECT_TRUE(has(r, "I2")) << test::describe(r);
   EXPECT_TRUE(has(r, "I9")) << "global sum no longer zero";
 }
@@ -54,12 +56,14 @@ TEST(Reconcile, ChecksOwnerExistence)
   m.fund(1, 100);
   m.fund(666, 1);
   Reconciler rec(*m.catalog, *m.storage);
-  ReconcileOptions opt;
-  opt.ownerExists = [](OwnerType, OwnerId id)
-  {
-    return id != 666;
-  };
-  auto r = rec.run(opt);
-  ASSERT_EQ(r.violations.size(), 1u) << test::describe(r);
-  EXPECT_EQ(test::itemAt(r.violations, 0).invariant, "I10");
+  const Reconciliation reconciliation(defaultReconcileOptions(),
+                                      [](OwnerType, const OwnerId& id) noexcept
+                                      {
+                                        return id.value() != 666;
+                                      });
+  const auto r = rec.run(reconciliation);
+  ASSERT_EQ(r.violations().size(), 1u) << test::describe(r);
+  const auto* const violation = test::modelAt(r.violations(), 0);
+  ASSERT_NE(violation, nullptr);
+  EXPECT_EQ(violation->invariant().value(), "I10");
 }
