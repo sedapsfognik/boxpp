@@ -30,13 +30,13 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | `spec/resources.py` | `resources:` of a service spec, and resolving names (`load_resources`, `resolve`, `accessor_name`). `sql_databases()` lists the SQL databases (`boxpp sql-databases`, for CMake) |
 | `spec/enums.py` | The one enum reader: `parse_enum_yaml`, `find_enum_spec` |
 | `common/` | `naming.py` (`pascal`, `camel`), `output.py` (`write_file`: atomic, only when changed; `banner`), `errors.py` (`SpecError`, the base of every spec error) |
-| `emit/models.py` | Model YAML → `<Model>.hpp`, `<Model>Validator.hpp` (the class and its templates), `<Model>Validator.cpp` (every other member, compiled once). Nested models by value, fields in the spec's order everywhere (`_unique_fields`), `==`/`!=`/`<` on every model, `M::Fields` with `create(const Fields&)` and `fields()`, `array<SomeEnum>` as a vector of the enum (`spec-dialect.md`, "Models"), and on a derived model `to<Ancestor>()` by value for every ancestor up the `type:` chain (`_generate_upcasts`; `spec-dialect.md`, "Derived models"). `<Model>Validator.hpp` includes `<Model>.hpp` first (it names `M::Fields`). An enum spec goes to `emit/enums.py` |
-| `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` (`run`); a number derives from `boxpp::StrongNumber` and lists its `lineage` (`core/src/boxpp/types/StrongNumber.hpp` holds the operators); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
-| `emit/enums.py`, `emit/js_enums.py` | Enum headers (`generate_enum_header`: `toString`, `fromString`, `fromInt`, `toInt`, `allValues<T>()` — every value in the spec's order), and `BoxppEnums.js` |
+| `emit/models.py` | Model YAML → five files: `<Model>.hpp` (the model, declared) and `<Model>.cpp` (its constructor, getters, `fields()`, operators); `<Model>Validator.hpp` (declared; its last line includes `<Model>Validator.tpp`, the template members: `create<Reader>(source)`, `write<Output>()`, a one-field model's `create(value)`) and `<Model>Validator.cpp` (every other member). `read(reader)` reads from an open `IDataReader`. Nested models by value, fields in the spec's order everywhere (`_unique_fields`), `==`/`!=`/`<` on every model, `M::Fields` with `create(Fields)` and `fields()`, `array<SomeEnum>` as a vector of the enum (`spec-dialect.md`, "Models"), and on a derived model `to<Ancestor>()` by value for every ancestor up the `type:` chain (`_generate_upcasts`; `spec-dialect.md`, "Derived models"). `<Model>Validator.hpp` includes `<Model>.hpp` first (it names `M::Fields`). An enum spec goes to `emit/enums.py` |
+| `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` / `.cpp` and its `std::hash`, `<Name>Hash.hpp` / `.cpp` (`run`; `--list` names them for CMake); a number derives from `boxpp::StrongNumber` and lists its `lineage` (`core/src/boxpp/types/StrongNumber.hpp` holds the operators); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
+| `emit/enums.py`, `emit/js_enums.py` | Enums: `<Name>.hpp` (the `enum class` alone), `<Name>Conversions.hpp` / `.cpp` (`toString`, `toStringStd`, `toInt`, and the specializations of boxpp's `fromString`, `fromInt`, `allValues` from `<boxpp/EnumConversions.hpp>`; every value in the spec's order), `<Name>Groups.hpp` / `.cpp` when the spec has `groups:`, `set_groups:` or `pot_type:`; `--list` names them for CMake. And `BoxppEnums.js` |
 | `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message, imported from the same folder or, for `requests/`, from the models root (shared models such as a `Funds`; `protoc` gets the root as a second `--proto_path`); an `integer_enum` `int32`, a `string_enum` `string` |
-| `emit/service.py` | The service class, one endpoint header per key, the route tables |
-| `emit/service_headers.py` | HTTP `headers:` → header validators; `list_models` names them for CMake |
-| `emit/cpp_client.py`, `emit/js_client.py` | Clients: one class per HTTP server, C++ and TypeScript |
+| `emit/service.py` | The service class (`<Service>.hpp` / `.cpp`), one endpoint header per key (`endpoints/`: its macros), and per HTTP endpoint its `Result` (`results/<Name>Result.hpp` / `.cpp`); `--list` names the files for CMake |
+| `emit/service_headers.py` | HTTP `headers:` → header validators (`.hpp` / `.cpp`); `list_models` names them for CMake |
+| `emit/cpp_client.py`, `emit/js_client.py` | Clients: one class per HTTP server, C++ (`<Service><Server>Client.hpp` / `.cpp`; `--list`) and TypeScript |
 | `emit/qml_models.py` | QML models (`<Model>.qml`, `qmldir`, `BoxppModels.js`). There is no QML client |
 | `emit/sql_tables.py` | `schema.sql` → sqlpp11 table headers (`db::<resource>::<Table>`), through sqlpp11's ddl2cpp |
 | `db.py` | A service's migrations: `new`, `snapshot`, `check` (`db/<resource>/`) |
@@ -49,20 +49,28 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   `boxpp_generate_protocol(NAMESPACE <ns> [SPEC_DIR] [GENERATED_DIR] [PROTOBUF AUTO|ON|OFF])`. It defines:
   - `service_protocol_{models,types,enums,settings,proto,client}_codegen`
   - per service: `<Name>_service_codegen` and `<Name>_headers_codegen`
-  - `<Name>_generated_code` (OBJECT: the router; links `service_protocol_validators`
-    and `boxpp::service`)
-  - `service_protocol_validators` (STATIC: every model, header model and protobuf
-    source, compiled once)
+  - `<Name>_generated_code` (OBJECT: the service class and its Results; links
+    `service_protocol_validators` and `boxpp::service`)
+  - `service_protocol_validators` (STATIC: every model, strong type, enum, header model
+    and protobuf source, compiled once)
+  - `service_protocol_client` (STATIC, not in `all`: the C++ clients; a client test links it)
 - `PROTOBUF AUTO` (the default) generates and compiles the models' protobuf
   messages only when an HTTP endpoint of one of the services has a `protobuf::`
   body or response (`boxpp uses-protobuf`, `spec/service.py` `uses_protobuf`);
   `ON` always does, `OFF` never. The protobuf targets exist either way. An endpoint
-  header includes `ProtobufBindings.hpp` and the protobuf reader only when that
-  endpoint uses protobuf.
-- `service_protocol_validators` is a unity build (8 generated validators to a
-  translation unit) with boxpp's precompiled model headers
-  (`cmake/BoxppPrecompiledHeaders.cmake`). So a generated `.cpp` declares nothing
-  at file scope but its class's members: no anonymous namespace, `static` or macro.
+  header includes a message's `.pb.h` and the protobuf reader or writer only when that
+  endpoint reads or writes protobuf.
+- Every generated `.cpp` is compiled, in a unity build (8 to a translation unit):
+  `service_protocol_validators` (with boxpp's precompiled model headers,
+  `cmake/BoxppPrecompiledHeaders.cmake`), `<Name>_generated_code` (the Results; the service
+  class on its own), `service_protocol_client`, core's test fixtures, the settings and the
+  Telegram models. So a generated `.cpp` declares nothing at file scope but its class's
+  members (or an enum's functions): no anonymous namespace, `static` or macro.
+- Which files a strong type, an enum, a service and a client make comes from the
+  generator itself, at configure time (`boxpp types|enums|service|cpp-client … --list`), so
+  CMake compiles every `.cpp`; the enum and type specs are configure dependencies. A model
+  always makes the same five files. boxpp's own types (`types --boxpp`) are compiled into
+  `boxpp_core`.
 - The service specs are configure dependencies: they are read at configure time
   (the HTTP header models, protobuf).
 - `GENERATED_DIR` must be a folder named `generated`: generated code includes its
@@ -117,16 +125,22 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   `noexcept`). A handler result the HTTP `Result` can't send
   (a null, refused or unwritable model) is boxpp's 500 with a generic Error, the detail
   logged. `test_nothrow_generated.py` runs `tools/boxpp-nothrow` on the C++ of the
-  fixtures, boxpp's types, the settings, the demo and the ledger.
+  fixtures, boxpp's types, the settings, the Telegram models, the demo and the ledger.
 - The emitted file names, class shapes and macro names are a contract
   (`BOXPP_ENDPOINT_<op>_*`, `BOXPP_WS_ENDPOINT_…`, `BOXPP_TG_ENDPOINT_…`,
   `BOXPP_CHRON_ENDPOINT_…`). Renaming
   them breaks consumers.
+- Emitted C++ follows `cpp-code.md` "Files" and "Readable at first sight" like hand-written
+  code: one class, enum or set of functions per file; no function body in a `.hpp` (a
+  template's members in a `.tpp` the `.hpp` includes last); no `enable_if` or other
+  template metaprogramming, no immediately-invoked lambda. A model's `kField` constants are
+  `static constexpr` data, so they stay in its header; their getters are defined in its `.cpp`.
 
 ## Changing a generator
 
 1. Change the generator, or the `boxpp_codegen` module that owns the rule.
    For a refactor, snapshot first: `python3 core/tests/tools/snapshot_generators.py <dir>`
+   (the demo and ledger protocols, the settings, the Telegram models, the fixtures)
    before and after, then `diff -r` — only intended differences may remain.
 2. Add a fixture under `core/tests/spec/` (models/, types/, enums/…) when the
    generated C++ changes.

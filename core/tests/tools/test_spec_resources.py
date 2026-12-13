@@ -142,12 +142,16 @@ class TestGeneratedService(unittest.TestCase):
 
     def test_typed_accessors(self):
         header = gen.generate_header(self.SPEC)
-        self.assertIn('boxpp::PostgresClient& ordersPostgres() const noexcept { return getPostgres("orders"); }', header)
-        self.assertIn('boxpp::RmqClient& partnersRmq() const noexcept { return getRmq("partners"); }', header)
-        self.assertIn('::HttpServiceBase& adminHttp() const noexcept { return getHttpServer("admin"); }', header)
-        self.assertIn('boxpp::TgBotClient& supportTgBot() const noexcept { return getTgBot("support"); }', header)
-        self.assertIn('boxpp::RedisClient& cacheRedis() const noexcept { return getRedis("cache"); }', header)
+        impl = gen.generate_impl(self.SPEC)
+        for cpp_type, accessor, call in (("boxpp::PostgresClient", "ordersPostgres", 'getPostgres("orders")'),
+                                         ("boxpp::RmqClient", "partnersRmq", 'getRmq("partners")'),
+                                         ("::HttpServiceBase", "adminHttp", 'getHttpServer("admin")'),
+                                         ("boxpp::TgBotClient", "supportTgBot", 'getTgBot("support")'),
+                                         ("boxpp::RedisClient", "cacheRedis", 'getRedis("cache")')):
+            self.assertIn(f"  {cpp_type}& {accessor}() const noexcept;\n", header)
+            self.assertIn(f"{cpp_type}& OrdersService::{accessor}() const noexcept\n{{\n  return {call};\n}}\n", impl)
         self.assertNotIn("#ifdef", header)
+        self.assertNotIn("return", header)   # the class, declared
 
     def test_route_setup_only_for_declared_kinds(self):
         header = gen.generate_header(_spec({"http": ["main"]}, **{"http/main/get/health": _HEALTH}))
@@ -261,16 +265,21 @@ class TestGeneratedService(unittest.TestCase):
         writes = _spec(main, **{"http/main/get/orders": {"responses": {200: "protobuf::Receipt"}}})
         self.assertTrue(svc.uses_protobuf(writes))
 
-    def test_protobuf_bindings_only_where_protobuf_is_used(self):
+    def test_protobuf_only_where_protobuf_is_used(self):
         main = {"http": ["main"]}
         ops = {op["key"]: op for op in svc.http_operations(_spec(main, **{
             "http/main/post/orders": {"body": "protobuf::Order", "responses": {204: "none"}},
+            "http/main/post/receipts": {"body": "json::Order", "responses": {200: "protobuf::Receipt"}},
             "http/main/post/order": {"body": "json::Order", "responses": {200: "json::Receipt"}}}))}
-        proto = gen.generate_endpoint_header(_spec(main), ops["http/main/post/orders"])
-        self.assertIn('#include "generated/cpp/service/ProtobufBindings.hpp"', proto)
-        self.assertIn("#include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>", proto)
+        reads = gen.generate_endpoint_header(_spec(main), ops["http/main/post/orders"])
+        self.assertIn('#include "generated/cpp/models/Order.pb.h"', reads)
+        self.assertIn("#include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>", reads)
+        writes = gen.generate_endpoint_header(_spec(main), ops["http/main/post/receipts"])
+        self.assertIn('#include "generated/cpp/models/Receipt.pb.h"', writes)
+        self.assertIn("#include <boxpp/adapters/protobuf/ProtobufMessageWriter.hpp>", writes)
+        self.assertIn('#include "generated/cpp/models/Receipt.pb.h"',
+                      gen.generate_result_impl(_spec(main), ops["http/main/post/receipts"]))
         json = gen.generate_endpoint_header(_spec(main), ops["http/main/post/order"])
-        self.assertNotIn("ProtobufBindings.hpp", json)
         self.assertNotIn("protobuf", json.split("#define")[0])
 
     def test_http_list_bodies_and_responses(self):
@@ -288,7 +297,7 @@ class TestGeneratedService(unittest.TestCase):
 
         header = gen.generate_endpoint_header(_spec(main), listed)
         self.assertIn("_REQUEST_ARRAY true", header)
-        self.assertIn("ok(const std::vector<Receipt>& body)", header)
+        self.assertIn("ok(const std::vector<Receipt>& body)", gen.generate_result_header(_spec(main), listed))
         self.assertIn("_REQUEST_ARRAY false", gen.generate_endpoint_header(_spec(main), single))
 
         for body, error in (("protobuf::array<Order>", "a list is JSON only"),
@@ -343,14 +352,17 @@ class TestGeneratedService(unittest.TestCase):
         gone = svc.http_operations(_spec(main, **{"http/main/delete/notes": {"responses": {204: "none"}}}))[0]
         self.assertTrue(gone["responses"][0]["none"])
 
-        result = gen.generate_result_class(op)
+        result = gen.generate_result_header(_spec(main), op)
         for line in ("class HttpMainGetNotesIdResult : public boxpp::HttpResponse",
                      "static HttpMainGetNotesIdResult ok(const Note& body)",
                      "static HttpMainGetNotesIdResult notFound(const std::string& error",
                      "static HttpMainGetNotesIdResult conflict(const Conflict& body)",
                      "boxpp adds 400, 401, 500 by itself"):
             self.assertIn(line, result)
-        self.assertIn("_RESULT HttpMainGetNotesIdResult", gen.generate_endpoint_header(_spec(main), op))
+        endpoint = gen.generate_endpoint_header(_spec(main), op)
+        self.assertIn("_RESULT HttpMainGetNotesIdResult", endpoint)
+        self.assertIn('#include "generated/cpp/service/OrdersService/results/HttpMainGetNotesIdResult.hpp"', endpoint)
+        self.assertNotIn("class ", endpoint)   # the Result is a file of its own
 
         for responses, error in (({}, "exactly one 2xx response"),
                                  ({200: "json::A", 201: "json::B"}, "exactly one 2xx response"),
@@ -371,18 +383,23 @@ class TestGeneratedService(unittest.TestCase):
         main = {"http": ["main"]}
         op = svc.http_operations(_spec(main, **{"http/main/get/notes/{id}": {
             "query": "NoteRef", "responses": {200: "json::Note", 404: "json::Error"}}}))[0]
-        result = gen.generate_result_class(op)
+        header = gen.generate_result_header(_spec(main), op)
+        result = header + gen.generate_result_impl(_spec(main), op)
         self.assertNotIn("throw", result)
         self.assertNotIn("logic_error", result)
-        for line in ("static HttpMainGetNotesIdResult ok(const Note& body) noexcept",
-                     "static HttpMainGetNotesIdResult ok(const std::shared_ptr<Note>& body) noexcept",
-                     "static HttpMainGetNotesIdResult ok(const NoteValidator::CreateResult& made) noexcept",
+        self.assertNotIn("return", header)   # declared in results/<Result>.hpp, defined in its .cpp
+        for line in ("static HttpMainGetNotesIdResult ok(const Note& body) noexcept;",
+                     "static HttpMainGetNotesIdResult ok(const std::shared_ptr<Note>& body) noexcept;",
+                     "static HttpMainGetNotesIdResult ok(const NoteValidator::CreateResult& made) noexcept;",
                      "static HttpMainGetNotesIdResult notFound(const std::string& error, "
-                     "const std::optional<std::string>& code = std::nullopt) noexcept",
-                     "HttpMainGetNotesIdResult(int status, std::string body, std::string mime) noexcept",
+                     "const std::optional<std::string>& code = std::nullopt) noexcept;",
+                     "HttpMainGetNotesIdResult(std::uint16_t status, std::string body, std::string mime) noexcept;",
+                     "HttpMainGetNotesIdResult HttpMainGetNotesIdResult::notFound(const std::string& error, "
+                     "const std::optional<std::string>& code) noexcept\n{",
                      'return unsendable("ok: no Note");',
                      'return unsendable("ok: " + made.error.value_or("no Note"));',
-                     'const auto written = boxpp::serializeModel<Note, NoteValidator>(body, "application/json");',
+                     'const boxpp::WriteResult<std::string> written = boxpp::serializeModel<Note, NoteValidator>(body, '
+                     '"application/json");',
                      'return unsendable("ok: " + written.error.value_or("Note not written"));',
                      'return HttpMainGetNotesIdResult(200, *written.data, "application/json");',
                      'spdlog::error("[http] 500 HttpMainGetNotesIdResult: {}", detail);',
@@ -390,7 +407,7 @@ class TestGeneratedService(unittest.TestCase):
                      '"application/json");'):
             self.assertIn(line, result)
         # unsendable() is private: only the constructors use it.
-        self.assertLess(result.index("unsendable(const std::string& detail)"), result.index("public:"))
+        self.assertLess(header.index("unsendable(const std::string& detail)"), header.index("public:"))
         header = gen.generate_endpoint_header(_spec(main), op)
         self.assertIn("#include <spdlog/spdlog.h>", header)
         self.assertNotIn("<stdexcept>", header)
@@ -398,7 +415,7 @@ class TestGeneratedService(unittest.TestCase):
         # A list is written element by element; one that fails is a 500 too.
         listed = svc.http_operations(_spec(main, **{"http/main/get/notes": {
             "responses": {200: "json::array<Note>"}}}))[0]
-        listed_result = gen.generate_result_class(listed)
+        listed_result = gen.generate_result_header(_spec(main), listed) + gen.generate_result_impl(_spec(main), listed)
         for line in ("static HttpMainGetNotesResult ok(const std::vector<Note>& body) noexcept",
                      "boxpp::serializeModel<std::vector<Note>, NoteValidator>(body, \"application/json\");",
                      "if (!written.ok() || !written.data)",
@@ -407,7 +424,8 @@ class TestGeneratedService(unittest.TestCase):
 
         # A Result without a model response has nothing it can't send.
         gone = svc.http_operations(_spec(main, **{"http/main/delete/notes": {"responses": {204: "none"}}}))[0]
-        self.assertNotIn("unsendable", gen.generate_result_class(gone))
+        self.assertNotIn("unsendable", gen.generate_result_header(_spec(main), gone) +
+                         gen.generate_result_impl(_spec(main), gone))
 
     def test_service_wide_responses(self):
         main = {"http": ["main"]}

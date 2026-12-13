@@ -3,7 +3,8 @@
 """The generated C++ follows the no-throw and no-crash policy (.claude/rules/cpp-code.md).
 
 Generates the C++ CMake generates for the core fixtures (core/tests/spec), boxpp's own types
-(spec/types), the runtime settings, and the demo and ledger protocols into a temporary folder,
+(spec/types), the runtime settings and Telegram models, and the demo and ledger protocols into a
+temporary folder,
 then runs `tools/boxpp-nothrow`'s check on it: no `throw`, no throwing library call, nothing
 undefined.
 
@@ -82,6 +83,7 @@ class TestGeneratedCodeIsSafe(unittest.TestCase):
             _protocol(_ROOT / "examples/demo_service/protocol/spec", out / "demo/generated", "demo")
             _protocol(_ROOT / "examples/ledger_service/protocol/spec", out / "ledger/generated", "ledger_api")
             _boxpp("models", *sorted((_ROOT / "service/settings").glob("*.yaml")), "-o", out / "settings")
+            _boxpp("models", *sorted((_ROOT / "service/telegram").glob("*.yaml")), "-o", out / "telegram")
             fixtures = _ROOT / "core/tests/spec"
             _boxpp("models", *sorted((fixtures / "models").glob("*.yaml")), "-o", out / "fixtures/models")
             _boxpp("enums", *sorted((fixtures / "enums").glob("*.yaml")), "-o", out / "fixtures/enums")
@@ -98,7 +100,7 @@ class TestGeneratedCodeIsSafe(unittest.TestCase):
         for rel in ("demo/generated/cpp/models", "demo/generated/cpp/service", "demo/generated/cpp/client",
                     "demo/generated/cpp/service/http_headers", "ledger/generated/cpp/models",
                     "ledger/generated/cpp/enums", "ledger/generated/cpp/types", "ledger/generated/cpp/service",
-                    "ledger/generated/cpp/client", "settings", "fixtures/models", "fixtures/enums",
+                    "ledger/generated/cpp/client", "settings", "telegram", "fixtures/models", "fixtures/enums",
                     "fixtures/types", "boxpp_types"):
             with self.subTest(folder=rel):
                 self.assertTrue(any((self.out / rel).rglob("*.hpp")), f"no C++ generated in {rel}")
@@ -108,8 +110,10 @@ class TestGeneratedCodeIsSafe(unittest.TestCase):
 
     def test_http_results_never_throw(self):
         endpoints = sorted(self.out.glob("*/generated/cpp/service/*/endpoints/Http*.hpp"))
+        results = sorted(self.out.glob("*/generated/cpp/service/*/results/*Result.?pp"))
         self.assertTrue(endpoints)
-        for header in endpoints:
+        self.assertTrue(results)
+        for header in endpoints + results:
             text = header.read_text(encoding="utf-8")
             with self.subTest(header=header.name):
                 self.assertNotIn("logic_error", text)

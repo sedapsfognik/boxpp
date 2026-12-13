@@ -1,37 +1,29 @@
-"""Enum headers: one `<Name>.hpp` per enum spec (the grammar is in spec/enums.py).
+"""C++ enums, from enum specs (the grammar is in spec/enums.py).
 
-    boxpp enums <enum.yaml>... -o <dir> [--namespace <ns>]
+    boxpp enums <enum.yaml>... -o <dir> [--namespace <ns>] [--list]
+
+Every enum gets three files, and a fourth pair when its spec groups values:
+
+    <Name>.hpp              the `enum class`, alone
+    <Name>Conversions.hpp   toString, toStringStd, toInt, and its specializations of boxpp's
+    <Name>Conversions.cpp   fromString<E>, fromInt<E>, allValues<E> (<boxpp/EnumConversions.hpp>)
+    <Name>Groups.hpp        the spec's `groups:` (is<Group>(value), get<Group>()),
+    <Name>Groups.cpp        `set_groups:` and `pot_type:` (only when the spec has one of them)
+
+fromString, fromInt and allValues are boxpp's templates; an enum generated in another namespace
+(`--namespace ledger_api`) names them there too (`using boxpp::fromInt;`), so
+`ledger_api::fromInt<Currency>(…)` and `boxpp::fromInt<Currency>(…)` are the same function.
+`--list` prints the files each spec makes, without writing them (CMake compiles the .cpp files).
 """
 
 import os
-import sys
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Tuple
 
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.common.errors import SpecError
 from boxpp_codegen.common.naming import camel
 from boxpp_codegen.spec.enums import parse_enum_yaml
-
-
-def library_from_int_hook(name: str, ns: str) -> str:
-    """Specialise boxpp::fromInt for an enum generated outside namespace boxpp.
-
-    boxpp::IntegerEnumFieldValidator<E> validates through boxpp::fromInt<E>;
-    the enum's own fromInt lives in the project namespace, so forward to it.
-    """
-    if ns == "boxpp":
-        return ""
-    return (
-        "\n// boxpp::IntegerEnumFieldValidator<" + name + "> validates through boxpp::fromInt.\n"
-        "namespace boxpp {\n"
-        "template<typename T> std::optional<T> fromInt(std::underlying_type_t<T> value) noexcept;\n"
-        "template<>\n"
-        f"inline std::optional<{ns}::{name}> fromInt<{ns}::{name}>(std::underlying_type_t<{ns}::{name}> value) noexcept {{\n"
-        f"  return {ns}::fromInt<{ns}::{name}>(value);\n"
-        "}\n"
-        "} // namespace boxpp\n"
-    )
 
 
 def underlying_type(name: str, numbers: List[int]) -> str:
@@ -45,212 +37,298 @@ def underlying_type(name: str, numbers: List[int]) -> str:
     raise SystemExit(f"Error: enum '{name}' has a value outside the 64-bit range")
 
 
-def generate_enum_header(source: str, name: str, description: str, values: List[Tuple[str, int]],
-                         groups, set_groups, pot_type, str_aliases,
-                         namespace: str = "boxpp") -> str:
-    # Build reverse alias map
-    alias_display = {}  # EnumName -> display string override for toStringStd
-    alias_entries = []  # (alias_str, EnumName) extra entries for fromString
-    for enum_name, aliases in str_aliases.items():
-        if aliases:
-            alias_display[enum_name] = aliases[0]
-            for a in aliases:
-                alias_entries.append((a, enum_name))
+class EnumSpec:
+    """One enum spec, read by spec/enums.py: what every file of the enum is made from."""
 
-    # Find the "zero / default" value name
-    default_val = values[0][0]
-    for vn, vi in values:
-        if vi == 0:
-            default_val = vn
-            break
+    def __init__(self, path: str, namespace: str):
+        (self.name, self.description, self.values, self.groups, self.set_groups, self.pot_type,
+         self.string_aliases) = parse_enum_yaml(path)
+        if not self.name:
+            raise SpecError(f"{path}: an enum spec has a `name:`")
+        if not self.values:
+            raise SpecError(f"{path}: an enum spec has `values:`")
+        self.source = Path(path).name
+        self.namespace = namespace
+        self.underlying = underlying_type(self.name, [number for _, number in self.values])
 
-    set_include = "\n#include <set>" if (groups or set_groups) else ""
-    underlying = underlying_type(name, [v for _, v in values])
-    ut = f"std::underlying_type_t<{name}>"
+    @property
+    def has_groups(self) -> bool:
+        return bool(self.groups or self.set_groups or self.pot_type)
 
-    # ═══════════════════════════════════════════════════════════════════════════
-    # FILE HEADER + ENUM DEFINITION
-    # ═══════════════════════════════════════════════════════════════════════════
-    out = f"""{banner("enums", source)}
+    @property
+    def qualified(self) -> str:
+        """The enum as boxpp's specializations name it: ns::Name."""
+        return f"{self.namespace}::{self.name}"
+
+    def file_names(self) -> List[str]:
+        names = [f"{self.name}.hpp", f"{self.name}Conversions.hpp", f"{self.name}Conversions.cpp"]
+        if self.has_groups:
+            names += [f"{self.name}Groups.hpp", f"{self.name}Groups.cpp"]
+        return names
+
+
+def _group_getter(group: str) -> str:
+    """isCashGameType -> getCashGameType: the group's values as numbers (only for an `is<Group>` name)."""
+    return "get" + group[2:] if group.startswith("is") and group[2:3].isupper() else ""
+
+
+def generate_enum_header(spec: EnumSpec) -> str:
+    """<Name>.hpp: the enum class, alone."""
+    values = "".join(f"  {value_name} = {number},\n" for value_name, number in spec.values)
+    return f"""{banner("enums", spec.source)}
 #pragma once
 
-#include <array>
-#include <string>
-#include <string_view>
+#include <cstdint>
+
+namespace {spec.namespace}
+{{
+
+/// {spec.description}
+enum class {spec.name} : {spec.underlying}
+{{
+{values}}};
+
+}} // namespace {spec.namespace}
+"""
+
+
+def generate_conversions_header(spec: EnumSpec) -> str:
+    """<Name>Conversions.hpp: the enum's own conversions, and its specializations of boxpp's."""
+    name, ns, qualified, underlying = spec.name, spec.namespace, spec.qualified, spec.underlying
+    shared_names = ""
+    if ns != "boxpp":
+        shared_names = f"""
+namespace {ns}
+{{
+
+// boxpp's templates, by this namespace too: {ns}::fromInt<{name}> is boxpp::fromInt<{name}>.
+using boxpp::allValues;
+using boxpp::fromInt;
+using boxpp::fromString;
+
+}} // namespace {ns}
+"""
+    return f"""{banner("enums", spec.source)}
+#pragma once
+
+#include "{name}.hpp"
+
+#include <boxpp/EnumConversions.hpp>
+
 #include <cstdint>
 #include <optional>
-#include <type_traits>{set_include}
+#include <string>
+#include <string_view>
+#include <vector>
 
-namespace {namespace} {{
+namespace {ns}
+{{
 
-/**
- * @brief {description}
- */
-enum class {name} : {underlying} {{
-"""
-    for value_name, value_int in values:
-        out += f"  {value_name} = {value_int},\n"
-    out += f"}}; // enum class {name}\n"
+/// The value's name in the spec, or std::nullopt for a number the enum doesn't have.
+std::optional<std::string_view> toString({name} value) noexcept;
+
+/// The value's name (its first string alias, when it has one), or "Invalid".
+std::string toStringStd({name} value) noexcept;
+
+/// The value's number.
+{underlying} toInt({name} value) noexcept;
+
+}} // namespace {ns}
+
+namespace boxpp
+{{
+
+template<>
+std::optional<{qualified}> fromString<{qualified}>(std::string_view text) noexcept;
+
+template<>
+std::optional<{qualified}> fromInt<{qualified}>({underlying} value) noexcept;
+
+template<>
+std::vector<{qualified}> allValues<{qualified}>() noexcept;
+
+}} // namespace boxpp
+{shared_names}"""
 
 
-    # ═══════════════════════════════════════════════════════════════════════════
-    # DECLARATIONS
-    # ═══════════════════════════════════════════════════════════════════════════
-    out += f"""
-// ─────────────────────────────────────────────────────────────────────────────
-// Declarations
-// ─────────────────────────────────────────────────────────────────────────────
+def generate_conversions_impl(spec: EnumSpec) -> str:
+    """<Name>Conversions.cpp: the conversions, as switches over the spec's values."""
+    name, ns, qualified, underlying = spec.name, spec.namespace, spec.qualified, spec.underlying
+    alias_display: Dict[str, str] = {}  # value name -> the name toStringStd gives it
+    alias_entries: List[Tuple[str, str]] = []  # (alias, value name): more names fromString reads
+    for value_name, aliases in spec.string_aliases.items():
+        if aliases:
+            alias_display[value_name] = aliases[0]
+            alias_entries += [(alias, value_name) for alias in aliases]
 
-// Conversion
-inline std::optional<std::string_view> toString({name} value) noexcept;
-inline std::string                     toStringStd({name} value) noexcept;
-inline {ut} toInt({name} value) noexcept;
-"""
-
-    # Template declarations (must stay in declarations)
-    out += f"""
-// Templates (must be declared before use)
-template<typename T> std::optional<T> fromString(std::string_view str) noexcept;
-template<typename T> std::optional<T> fromInt(std::underlying_type_t<T> value) noexcept;
-// Every value, in the spec's order (seeding a catalog table, checking a switch covers them all).
-template<typename T> constexpr auto allValues() noexcept;
-"""
-
-    # Group + set-group declarations
-    if groups:
-        out += "\n// Classifiers\n"
-        for fn_name in groups:
-            out += f"inline bool {fn_name}({name} value) noexcept;\n"
-            out += f"template<typename T, typename = std::enable_if_t<std::is_integral_v<T>>> inline bool {fn_name}(T value) noexcept;\n"
-            if fn_name.startswith('is') and fn_name[2:3].isupper():
-                getter_name = 'get' + fn_name[2:]
-                out += f"inline const std::set<{ut}>& {getter_name}() noexcept;\n"
-    if set_groups:
-        out += "\n// Set helpers\n"
-        for fn_name in set_groups:
-            camel_fn = camel(fn_name)
-            out += f"inline const std::set<{ut}>& {camel_fn}() noexcept;\n"
-    if pot_type:
-        out += f"\ninline std::string getPotTypeStr({name} value) noexcept;\n"
-
-    # ═══════════════════════════════════════════════════════════════════════════
-    # DEFINITIONS
-    # ═══════════════════════════════════════════════════════════════════════════
-    out += f"""
-// ─────────────────────────────────────────────────────────────────────────────
-// Definitions
-// ─────────────────────────────────────────────────────────────────────────────
-
-inline std::optional<std::string_view> toString({name} value) noexcept {{
-  switch (value) {{
-"""
-    for value_name, _ in values:
-        out += f'    case {name}::{value_name}: return "{value_name}";\n'
-    out += "    default: return std::nullopt;\n  }\n}\n"
-
-    out += f"\ninline std::string toStringStd({name} value) noexcept {{\n"
+    names = "".join(f'    case {name}::{value_name}:\n      return "{value_name}";\n' for value_name, _ in spec.values)
+    displayed = ""
     if alias_display:
-        out += "  switch (value) {\n"
-        for enum_name, alias_str in alias_display.items():
-            out += f'    case {name}::{enum_name}: return "{alias_str}";\n'
-        out += "    default: break;\n  }\n"
-    out += "  const auto sv{ toString(value) };\n"
-    out += '  return sv ? std::string{ *sv } : std::string{ "Invalid" };\n}\n'
+        cases = "".join(f'    case {name}::{value_name}:\n      return "{alias}";\n'
+                        for value_name, alias in alias_display.items())
+        displayed = f"  switch (value)\n  {{\n{cases}    default:\n      break;\n  }}\n"
+    read_names = "".join(f'  if (text == "{value_name}")\n  {{\n    return {qualified}::{value_name};\n  }}\n'
+                         for value_name, _ in spec.values)
+    read_names += "".join(f'  if (text == "{alias}")\n  {{\n    return {qualified}::{value_name};\n  }}\n'
+                          for alias, value_name in alias_entries)
+    numbers = "".join(f"    case {number}:\n      return {qualified}::{value_name};\n" for value_name, number in spec.values)
+    listed = "".join(f"    {qualified}::{value_name},\n" for value_name, _ in spec.values)
+    return f"""{banner("enums", spec.source)}
+#include "{name}Conversions.hpp"
 
-    out += f"""
-template<>
-inline std::optional<{name}> fromString<{name}>(std::string_view str) noexcept {{
-"""
-    for value_name, _ in values:
-        out += f'  if (str == "{value_name}") return {name}::{value_name};\n'
-    for alias_str, enum_name in alias_entries:
-        out += f'  if (str == "{alias_str}") return {name}::{enum_name};\n'
-    out += "  return std::nullopt;\n}\n"
+namespace {ns}
+{{
 
-    out += f"""
-template<>
-inline std::optional<{name}> fromInt<{name}>({ut} value) noexcept {{
-  switch (value) {{
-"""
-    for value_name, value_int in values:
-        out += f"    case {value_int}: return {name}::{value_name};\n"
-    out += "    default: return std::nullopt;\n  }\n}\n"
-
-    out += f"""
-inline {ut} toInt({name} value) noexcept {{
-  return static_cast<{ut}>(value);
+std::optional<std::string_view> toString({name} value) noexcept
+{{
+  switch (value)
+  {{
+{names}    default:
+      return std::nullopt;
+  }}
 }}
-"""
 
-    listed = "".join(f"    {name}::{value_name},\n" for value_name, _ in values)
-    out += f"""
+std::string toStringStd({name} value) noexcept
+{{
+{displayed}  const std::optional<std::string_view> text = toString(value);
+  return text ? std::string(*text) : std::string("Invalid");
+}}
+
+{underlying} toInt({name} value) noexcept
+{{
+  return static_cast<{underlying}>(value);
+}}
+
+}} // namespace {ns}
+
+namespace boxpp
+{{
+
 template<>
-constexpr auto allValues<{name}>() noexcept {{
-  return std::array<{name}, {len(values)}>{{
+std::optional<{qualified}> fromString<{qualified}>(std::string_view text) noexcept
+{{
+{read_names}  return std::nullopt;
+}}
+
+template<>
+std::optional<{qualified}> fromInt<{qualified}>({underlying} value) noexcept
+{{
+  switch (value)
+  {{
+{numbers}    default:
+      return std::nullopt;
+  }}
+}}
+
+template<>
+std::vector<{qualified}> allValues<{qualified}>() noexcept
+{{
+  return {{
 {listed}  }};
 }}
+
+}} // namespace boxpp
 """
 
-    # Group definitions
-    if groups:
-        out += "\n// Classifiers\n"
-        for fn_name, members in groups.items():
-            conditions = " ||\n         ".join(f"value == {name}::{m}" for m in members)
-            out += (
-                f"inline bool {fn_name}({name} value) noexcept {{\n"
-                f"  return {conditions};\n"
-                f"}}\n"
-                f"template<typename T, typename> inline bool {fn_name}(T value) noexcept {{\n"
-                f"  const auto e = fromInt<{name}>(static_cast<{ut}>(value));\n"
-                f"  return e.has_value() && {fn_name}(*e);\n"
-                f"}}\n"
-            )
-            if fn_name.startswith('is') and fn_name[2:3].isupper():
-                getter_name = 'get' + fn_name[2:]
-                members_init = ", ".join(f"toInt({name}::{m})" for m in members)
-                out += (
-                    f"inline const std::set<{ut}>& {getter_name}() noexcept {{\n"
-                    f"  static const std::set<{ut}> s{{ {members_init} }};\n"
-                    f"  return s;\n"
-                    f"}}\n"
-                )
 
-    # Set-group definitions
-    if set_groups:
-        out += "\n// Set helpers\n"
-        for fn_name, members in set_groups.items():
-            camel_fn = camel(fn_name)
-            members_init = ", ".join(f"toInt({name}::{m})" for m in members)
-            out += (
-                f"inline const std::set<{ut}>& {camel_fn}() noexcept {{\n"
-                f"  static const std::set<{ut}> s{{ {members_init} }};\n"
-                f"  return s;\n"
-                f"}}\n"
-            )
+def generate_groups_header(spec: EnumSpec) -> str:
+    """<Name>Groups.hpp: the spec's groups of values, declared."""
+    name, ns, underlying = spec.name, spec.namespace, spec.underlying
+    declarations: List[str] = []
+    for group, members in spec.groups.items():
+        declarations.append(f"/// Whether the value is one of: {', '.join(members)}.\n"
+                            f"bool {group}({name} value) noexcept;\n"
+                            f"/// The same for a raw number (false for a number the enum doesn't have).\n"
+                            f"bool {group}({underlying} value) noexcept;\n")
+        getter = _group_getter(group)
+        if getter:
+            declarations.append(f"/// The numbers of {group}'s values.\n"
+                                f"const std::set<{underlying}>& {getter}() noexcept;\n")
+    for group, members in spec.set_groups.items():
+        declarations.append(f"/// The numbers of: {', '.join(members)}.\n"
+                            f"const std::set<{underlying}>& {camel(group)}() noexcept;\n")
+    if spec.pot_type:
+        declarations.append(f"/// The pot type a value belongs to ({', '.join(spec.pot_type)}), or \"\".\n"
+                            f"std::string getPotTypeStr({name} value) noexcept;\n")
+    return f"""{banner("enums", spec.source)}
+#pragma once
 
-    # getPotTypeStr definition
-    if pot_type:
-        out += f"\ninline std::string getPotTypeStr({name} value) noexcept {{\n"
-        out += "  switch (value) {\n"
-        for pot_name, members in pot_type.items():
-            for m in members:
-                out += f"    case {name}::{m}:\n"
-            out += f'      return "{pot_name}";\n'
-        out += "    default: return {};\n  }\n}\n"
+#include "{name}.hpp"
 
-    out += f"\n}} // namespace {namespace}\n"
-    out += library_from_int_hook(name, namespace)
-    return out
+#include <cstdint>
+#include <set>
+#include <string>
+
+namespace {ns}
+{{
+
+{chr(10).join(declarations)}
+}} // namespace {ns}
+"""
 
 
-def run(spec: str, out_dir: str, namespace: str = "boxpp") -> None:
-    """Generate <Name>.hpp for one enum spec into out_dir."""
-    name, description, values, groups, set_groups, pot_type, str_aliases = parse_enum_yaml(str(spec))
-    if not name:
-        raise SpecError(f"{spec}: an enum spec has a `name:`")
-    if not values:
-        raise SpecError(f"{spec}: an enum spec has `values:`")
-    header_path = os.path.join(str(out_dir), f"{name}.hpp")
-    write_file(header_path, generate_enum_header(Path(spec).name, name, description, values, groups, set_groups,
-                                                 pot_type, str_aliases, namespace))
-    print(f"Generated: {header_path}")
+def generate_groups_impl(spec: EnumSpec) -> str:
+    """<Name>Groups.cpp: the groups, from the spec's lists."""
+    name, ns, underlying = spec.name, spec.namespace, spec.underlying
+    definitions: List[str] = []
+    for group, members in spec.groups.items():
+        conditions = " ||\n         ".join(f"value == {name}::{member}" for member in members)
+        definitions.append(f"bool {group}({name} value) noexcept\n{{\n  return {conditions};\n}}\n\n"
+                           f"bool {group}({underlying} value) noexcept\n{{\n"
+                           f"  const std::optional<{name}> known = fromInt<{name}>(value);\n"
+                           f"  return known.has_value() && {group}(*known);\n}}\n")
+        getter = _group_getter(group)
+        if getter:
+            numbers = ", ".join(f"toInt({name}::{member})" for member in members)
+            definitions.append(f"const std::set<{underlying}>& {getter}() noexcept\n{{\n"
+                               f"  static const std::set<{underlying}> numbers{{{numbers}}};\n"
+                               f"  return numbers;\n}}\n")
+    for group, members in spec.set_groups.items():
+        numbers = ", ".join(f"toInt({name}::{member})" for member in members)
+        definitions.append(f"const std::set<{underlying}>& {camel(group)}() noexcept\n{{\n"
+                           f"  static const std::set<{underlying}> numbers{{{numbers}}};\n"
+                           f"  return numbers;\n}}\n")
+    if spec.pot_type:
+        cases = "".join("".join(f"    case {name}::{member}:\n" for member in members) + f'      return "{pot}";\n'
+                        for pot, members in spec.pot_type.items())
+        definitions.append(f"std::string getPotTypeStr({name} value) noexcept\n{{\n  switch (value)\n  {{\n{cases}"
+                           f"    default:\n      return {{}};\n  }}\n}}\n")
+    return f"""{banner("enums", spec.source)}
+#include "{name}Groups.hpp"
+
+#include "{name}Conversions.hpp"
+
+#include <optional>
+
+namespace {ns}
+{{
+
+{chr(10).join(definitions)}
+}} // namespace {ns}
+"""
+
+
+def write_enum(spec_path: str, out_dir: str, namespace: str = "boxpp") -> None:
+    """Every file of one enum spec, into out_dir."""
+    spec = EnumSpec(str(spec_path), namespace)
+    contents = {
+        f"{spec.name}.hpp": generate_enum_header(spec),
+        f"{spec.name}Conversions.hpp": generate_conversions_header(spec),
+        f"{spec.name}Conversions.cpp": generate_conversions_impl(spec),
+    }
+    if spec.has_groups:
+        contents[f"{spec.name}Groups.hpp"] = generate_groups_header(spec)
+        contents[f"{spec.name}Groups.cpp"] = generate_groups_impl(spec)
+    for file_name in spec.file_names():
+        path = os.path.join(str(out_dir), file_name)
+        write_file(path, contents[file_name])
+        print(f"Generated: {path}")
+
+
+def run(spec: str, out_dir: str, namespace: str = "boxpp", list_only: bool = False) -> None:
+    """One enum spec into out_dir; list_only prints the files instead of writing them."""
+    if list_only:
+        for file_name in EnumSpec(str(spec), namespace).file_names():
+            print(os.path.join(str(out_dir), file_name))
+        return
+    write_enum(spec, out_dir, namespace)
