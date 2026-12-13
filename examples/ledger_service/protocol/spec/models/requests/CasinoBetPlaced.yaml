@@ -5,4 +5,4 @@ description: >
 properties:
   stake: Funds
   partial: optional<bool> # Take what there is, up to the stake (CasinoWageringBet)
-  # reason: CasinoBet or CasinoWageringBet
+  # reason_id: CasinoBet or CasinoWageringBet

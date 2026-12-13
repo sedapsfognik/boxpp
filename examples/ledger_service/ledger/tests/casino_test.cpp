@@ -1,7 +1,14 @@
 #include "ledger/templates/casino.h"
 
+#include "CasinoBetPlacedValidator.hpp"
+#include "CasinoBonusActivatedValidator.hpp"
+#include "CasinoDepositReservedValidator.hpp"
+#include "CasinoWinPaidValidator.hpp"
 #include "test_support.h"
 
+#include <cstdint>
+#include <optional>
+#include <string>
 #include <thread>
 
 #include <gtest/gtest.h>
@@ -36,56 +43,48 @@ AccountKey clearing()
   return houseKey(AccountType::CasinoAggregatorClearing, kEur, "slotegrator");
 }
 
-Funds eur(Amount amount)
+// A deposit's transaction uuid.
+const std::string kDeposit = "00000000-0000-4000-8000-000000000001";
+
+// EUR real money (money_type 1, currency 978) as a request's Funds.
+std::string eur(Amount amount)
 {
-  return Funds{
-    .unit   = kEur,
-    .amount = amount,
-  };
+  return R"({"money_type_id":1,"currency_id":978,"amount":)" + std::to_string(amount) + "}";
+}
+
+// A round's fields (CasinoRound): the player, the aggregator, the round and the callback id `tx`,
+// the bonus if any, and the reason.
+std::string roundFields(const std::string& tx, const std::optional<std::string>& bonus, std::uint32_t reason)
+{
+  return R"("player_id":)" + std::to_string(player) + R"(,"aggregator_id":"slotegrator","round_id":"round-)" + tx + R"(","aggregator_tx_id":")" + tx +
+         R"(","reason_id":)" + std::to_string(reason) + (bonus ? R"(,"bonus_id":")" + *bonus + R"(")" : std::string());
 }
 
 PostOutcome placeBet(MemoryLedger& m, Amount stake, const std::string& tx, std::optional<std::string> bonus = std::nullopt, bool partial = false)
 {
-  const BetArgs b{
-    .player         = player,
-    .aggregator     = "slotegrator",
-    .roundId        = "round-" + tx,
-    .aggregatorTxId = tx,
-    .stake          = eur(stake),
-    .bonusId        = std::move(bonus),
-    .partial        = partial,
-  };
-  return m.ledger.post(betPlaced(test::meta(), b));
+  // reason: CasinoBet (74), or CasinoWageringBet (94) for a partial bet
+  const auto bet = test::request<CasinoBetPlacedValidator>("{" + roundFields(tx, bonus, partial ? 94 : 74) + R"(,"stake":)" + eur(stake) +
+                                                           (partial ? R"(,"partial":true)" : "") + "}");
+  return m.ledger.post(betPlaced(test::meta(), bet));
 }
 
 PostOutcome payWin(MemoryLedger& m, Amount amount, const std::string& tx, std::optional<std::string> bonus = std::nullopt)
 {
-  const WinArgs w{
-    .player         = player,
-    .aggregator     = "slotegrator",
-    .roundId        = "round-" + tx,
-    .aggregatorTxId = tx,
-    .funds          = eur(amount),
-    .bonusId        = std::move(bonus),
-  };
-  return m.ledger.post(winPaid(test::meta(), w));
+  // reason: CasinoWin (75)
+  const auto win = test::request<CasinoWinPaidValidator>("{" + roundFields(tx, bonus, 75) + R"(,"funds":)" + eur(amount) + "}");
+  return m.ledger.post(winPaid(test::meta(), win));
 }
 
 // A live bonus whose principal is `deposit` (reserved from available, then activated).
 void activateWithDeposit(MemoryLedger& m, Amount deposit)
 {
-  ASSERT_EQ(m.ledger.post(depositReserved(test::meta(), player, "dep-1", eur(deposit))).result, PostingResult::Posted);
-  const ActivateArgs a{
-    .owner =
-      {
-        .player  = player,
-        .unit    = kEur,
-        .bonusId = kBonus,
-      },
-    .depositUuid = "dep-1",
-    .cashoutCap  = eur(10 * deposit),
-  };
-  const auto out = m.ledger.post(bonusActivated(test::meta(), a));
+  const auto reserve = test::request<CasinoDepositReservedValidator>(R"({"player_id":)" + std::to_string(player) + R"(,"deposit_id":")" + kDeposit +
+                                                                     R"(","funds":)" + eur(deposit) + "}");
+  ASSERT_EQ(m.ledger.post(depositReserved(test::meta(), reserve)).result, PostingResult::Posted);
+  const auto activate =
+    test::request<CasinoBonusActivatedValidator>(R"({"player_id":)" + std::to_string(player) + R"(,"bonus_id":")" + kBonus + R"(","deposit_id":")" + kDeposit +
+                                                 R"(","money_config":{"money_type_id":1,"currency_id":978},"cashout_cap":)" + eur(10 * deposit) + "}");
+  const auto out = m.ledger.post(bonusActivated(test::meta(), activate));
   ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
 }
 
@@ -161,12 +160,12 @@ TEST(Casino, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
   m.fund(player, 300);
   activateWithDeposit(m, 200); // deposit 200, available 100
   std::vector<std::thread> threads;
-  for (int t = 0; t < 8; ++t)
+  for (std::int32_t t = 0; t < 8; ++t)
   {
     threads.emplace_back(
-      [&, t]
+      [&, t]() noexcept
       {
-        for (int i = 0; i < 10; ++i)
+        for (std::int32_t i = 0; i < 10; ++i)
         {
           placeBet(m, 5, "c" + std::to_string(t) + "-" + std::to_string(i), kBonus);
         }

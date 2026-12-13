@@ -10,12 +10,7 @@ namespace
 {
 Receipt post(const PromoCredited& body) noexcept
 {
-  return ledger_service::answer(ledger_service::engine().post(ledger::templates::promo::credited(ledger_service::meta(body.reason()),
-                                                                                                 body.player_id().value(),
-                                                                                                 body.campaign_id().value(),
-                                                                                                 ledger_service::fundsOf(*body.funds()),
-                                                                                                 body.idempotency_key().value(),
-                                                                                                 ledger_service::textOf(body.table_id()))));
+  return ledger_service::answer(ledger::templates::promo::credited(ledger_service::meta(body.reason_id()), body));
 }
 } // namespace
 

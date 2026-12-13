@@ -10,11 +10,7 @@ namespace
 {
 Receipt post(const ManagedFlushed& body) noexcept
 {
-  return ledger_service::answer(
-    ledger_service::engine().post(ledger::templates::managed::flushed(ledger_service::meta(ledger_api::UpdateBalanceReason::ManagedPlayerFlushBalance),
-                                                                      body.player_id().value(),
-                                                                      ledger_service::unitOf(*body.money_config()),
-                                                                      body.idempotency_key().value())));
+  return ledger_service::answer(ledger::templates::managed::flushed(ledger_service::meta(ledger_api::UpdateBalanceReason::ManagedPlayerFlushBalance), body));
 }
 } // namespace
 

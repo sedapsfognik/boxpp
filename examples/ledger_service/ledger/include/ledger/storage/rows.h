@@ -7,7 +7,7 @@
 // error here; at a storage's edge it is a Corrupt failure (stored()), in the engine a refused
 // posting.
 
-#include "EntryLink.hpp"
+#include "JournalEntryLink.hpp"
 #include "ledger/core/errors.h"
 #include "ledger/core/types.h"
 #include "ledger/engine/storage.h"
@@ -24,26 +24,31 @@ namespace ledger::rows
 // --- Engine values → models ---------------------------------------------------------------------
 
 // An account with every field given (a new one: balance 0, seq 0, Open).
-Result<AccountRow::CPtr> account(AccountId id, const AccountKey& key, Amount balance, Seq seq, ledger_api::AccountStatus status) noexcept;
+Result<AccountData::CPtr> account(AccountId id, const AccountKey& key, Amount balance, Seq seq, ledger_api::AccountStatus status) noexcept;
 // The same account after a posting, or with another status.
-Result<AccountRow::CPtr> withBalance(const AccountRow& a, Amount balance, Seq seq) noexcept;
-Result<AccountRow::CPtr> withStatus(const AccountRow& a, ledger_api::AccountStatus status) noexcept;
+Result<AccountData::CPtr> withBalance(const AccountData& a, Amount balance, Seq seq) noexcept;
+Result<AccountData::CPtr> withStatus(const AccountData& a, ledger_api::AccountStatus status) noexcept;
 
 // The entry a spec posts (its links, transfers and postings are written apart).
-Result<NewEntry::CPtr> newEntry(const JournalEntrySpec& spec, const std::string& requestHash, std::optional<JournalEntryId> reverses) noexcept;
-Result<JournalEntryRow::CPtr> journalEntry(JournalEntryId id, const NewEntry& e) noexcept;
-Result<StoredEntry::CPtr> storedEntry(const JournalEntryRow& e,
-                                      const std::vector<EntryLink>& links,
-                                      const std::vector<TransferRow>& transfers,
-                                      const std::vector<PostingRow>& postings) noexcept;
-Result<EntryLink::CPtr> entryLink(const Link& l) noexcept;
+Result<NewJournalEntryData::CPtr>
+newJournalEntry(const JournalEntrySpec& spec, const std::string& requestHash, std::optional<JournalEntryId> reverses) noexcept;
+Result<JournalEntryHeaderData::CPtr> journalEntry(JournalEntryId id, const NewJournalEntryData& e) noexcept;
+Result<JournalEntryData::CPtr> storedJournalEntry(const JournalEntryHeaderData& e,
+                                                  const std::vector<JournalEntryLink>& links,
+                                                  const std::vector<TransferData>& transfers,
+                                                  const std::vector<PostingData>& postings) noexcept;
+Result<JournalEntryLink::CPtr> journalEntryLink(const Link& l) noexcept;
 
-Result<NewTransfer::CPtr> newTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<std::string>& groupRef) noexcept;
-Result<TransferRow::CPtr> transfer(TransferId id, const NewTransfer& t) noexcept;
-Result<PostingRow::CPtr> posting(JournalEntryId entry, TransferId transfer, AccountId account, Seq seq, Amount amount, Amount balanceAfter) noexcept;
+Result<NewTransferData::CPtr>
+newTransfer(JournalEntryId entry, AccountId from, AccountId to, Amount amount, const std::optional<ledger_api::GroupRef>& groupRef) noexcept;
+Result<TransferData::CPtr> transfer(TransferId id, const NewTransferData& t) noexcept;
+// One side of a transfer as the engine works it out, before its entry and transfer have ids; then
+// the posting it becomes once they have.
+Result<PostingLegData::CPtr> postingLeg(AccountId account, Seq seq, Amount amount, Amount balanceAfter) noexcept;
+Result<PostingData::CPtr> posting(const PostingLegData& leg, JournalEntryId entry, TransferId transfer) noexcept;
 
-Result<UnitSum::CPtr> unitSum(const Unit& unit, Amount sum) noexcept;
-Result<CheckpointRow::CPtr> checkpoint(AccountId account, Seq seq, Amount balance) noexcept;
+Result<UnitSumData::CPtr> unitSum(const Unit& unit, Amount sum) noexcept;
+Result<CheckpointData::CPtr> checkpoint(AccountId account, Seq seq, Amount balance) noexcept;
 
 // Every element, or the first error.
 template<class T, class R, class Fn>
@@ -76,29 +81,29 @@ Result<M> value(const Result<std::shared_ptr<const M>>& r) noexcept
 
 // --- Models → engine values ---------------------------------------------------------------------
 
-// What a model holding money_type and currency is measured in (Account, AccountRow, UnitSum, …).
+// What a model holding money_type and currency is measured in (Account, AccountData, UnitSumData, …).
 template<class M>
 Unit unitOf(const M& m) noexcept
 {
   return Unit{
-    .moneyType = m.money_type(),
-    .currency  = m.currency(),
+    .moneyType = m.money_type_id(),
+    .currency  = m.currency_id(),
   };
 }
 
-// What the engine and the templates name an account by (Account, AccountBalance, AccountRow).
+// What the engine and the templates name an account by (Account, AccountBalance, AccountData).
 template<class M>
 AccountKey key(const M& account) noexcept
 {
   return AccountKey{
-    .type  = account.account_type(),
+    .type  = account.type_id(),
     .owner = account.owner_id().value(),
     .unit  = unitOf(account),
     .ref   = account.ref().value(),
   };
 }
 
-Link link(const EntryLink& l) noexcept;
+Link link(const JournalEntryLink& l) noexcept;
 
 } // namespace ledger::rows
 

@@ -52,10 +52,10 @@ http/public/get/players/{player_id}/withdrawal_revision:
     503: json::Error # the database is down or busy
   authorization: api_key
 
-http/public/get/entries/{entry_id}:
+http/public/get/entries/{journal_entry_id}:
   summary: "One journal entry with its transfers and postings"
   operationId: handleGetEntry
-  query: EntryRef
+  query: JournalEntryRef
   responses:
     200: json::JournalEntry
     404: json::Error # No such entry

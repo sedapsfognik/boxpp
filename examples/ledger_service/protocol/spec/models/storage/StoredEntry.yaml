@@ -1,7 +1,0 @@
-name: StoredEntry
-type: JournalEntryRow
-description: A stored journal entry with everything it posted - its links, transfers and postings
-properties:
-  links: array<EntryLink>
-  transfers: array<TransferRow>
-  postings: array<PostingRow>

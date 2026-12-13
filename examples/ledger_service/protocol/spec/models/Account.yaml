@@ -5,6 +5,6 @@ description: >
   its kind in the chart, its owner and its ref. Every field is a number or an enum except the ref,
   which is an id (a provider's name, a table, a bonus). The same names as ledger_account's columns.
 properties:
-  account_type: AccountType
+  type_id: AccountType
   owner_id: OwnerId # The player's id for a player's account; 0 for the house and external counterparties
   ref: AccountRef # The account's ref; empty when its type takes none

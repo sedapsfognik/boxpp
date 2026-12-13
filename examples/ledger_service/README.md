@@ -74,10 +74,10 @@ are in `infra/local/main.tf`), except `GET /health`.
 ```sh
 curl -s -X POST localhost:9181/deposit/approve -H 'X-API-Key: secret-api-key-change-in-production' \
   -H 'Content-Type: application/json' \
-  -d '{"player_id":1,"funds":{"money_type":1,"currency":978,"amount":10000},"provider":1,"transaction_id":"5f0c…"}'
-# {"result":1,"entry_id":1,"balances":[
-#   {"money_type":1,"currency":978,"account_type":1,"owner_id":1,"ref":"","balance":10000,"status":1},
-#   {"money_type":1,"currency":978,"account_type":70,"owner_id":0,"ref":"Skrill","balance":-10000,…}]}
+  -d '{"player_id":1,"funds":{"money_type_id":1,"currency_id":978,"amount":10000},"provider":1,"transaction_id":"5f0c…"}'
+# {"result":1,"journal_entry_id":1,"balances":[
+#   {"money_type_id":1,"currency_id":978,"type_id":1,"owner_id":1,"ref":"","balance":10000,"status_id":1},
+#   {"money_type_id":1,"currency_id":978,"type_id":70,"owner_id":0,"ref":"Skrill","balance":-10000,…}]}
 
 curl -s localhost:9180/players/1/balances -H 'X-API-Key: public-api-key-change-in-production'
 curl -s localhost:9180/players/1/withdrawal_revision -H 'X-API-Key: public-api-key-change-in-production'

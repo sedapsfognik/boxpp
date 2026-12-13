@@ -1,3 +1,5 @@
+#include "PokerBoughtInValidator.hpp"
+#include "PromoCreditedValidator.hpp"
 #include "ledger/core/errors.h"
 #include "test_support.h"
 
@@ -96,14 +98,10 @@ TEST(Engine, NegativeAllowedOnlyWhereTheTypeSaysSo)
 {
   MemoryLedger m;
   // house_bonus_expense may go negative (it is the source of promo money).
-  auto out = m.ledger.post(templates::promo::credited(test::meta(),
-                                                      1,
-                                                      "welcome",
-                                                      Funds{
-                                                        .unit   = kEur,
-                                                        .amount = 50,
-                                                      },
-                                                      "p1"));
+  auto out = m.ledger.post(templates::promo::credited(
+    test::meta(),
+    test::request<PromoCreditedValidator>(R"({"player_id":1,"idempotency_key":"p1","reason_id":19,"campaign_id":"welcome","funds":)" +
+                                          test::fundsJson(kEur, 50) + "}")));
   ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
   EXPECT_EQ(m.balance(houseKey(AccountType::HouseBonusExpense, kEur, "welcome")), -50);
 }
@@ -132,7 +130,7 @@ TEST(Engine, CloseAfterRequiresZeroBalance)
   ASSERT_TRUE(transfer);
   transfer->amount = 10;
   ASSERT_EQ(m.ledger.post(spec).result, PostingResult::Posted);
-  EXPECT_FALSE(m.account(avail(1))->open);
+  EXPECT_EQ(test::statusOf(m.account(avail(1))), AccountStatus::Closed);
 }
 
 TEST(Engine, PlannerDecidesOnLockedBalances)
@@ -205,8 +203,8 @@ TEST(Engine, ReversalMirrorsOnceAndOnlyOnce)
   EXPECT_EQ(m.available(2), 0);
   const auto e = m.entry(rev.entryId);
   ASSERT_TRUE(e);
-  EXPECT_EQ(test::plain(e->reverses_entry_id()), out.entryId);
-  EXPECT_EQ(e->reason(), UpdateBalanceReason::ManualBalanceEdit);
+  EXPECT_EQ(test::plain(e->reverses_journal_entry_id()), out.entryId);
+  EXPECT_EQ(e->reason_id(), UpdateBalanceReason::ManualBalanceEdit);
 
   auto again = m.ledger.reverse(out.entryId, UpdateBalanceReason::ManualBalanceEdit, "test");
   EXPECT_EQ(again.result, PostingResult::AlreadyPosted);
@@ -276,17 +274,13 @@ TEST(Engine, BalancesOfOwner)
   MemoryLedger m;
   m.fund(1, 100);
   m.fund(1, 7, kUsd);
-  ASSERT_EQ(m.ledger
-              .post(templates::poker::boughtIn(test::meta(),
-                                               1,
-                                               "t1",
-                                               Funds{
-                                                 .unit   = kEur,
-                                                 .amount = 40,
-                                               },
-                                               "b"))
-              .result,
-            PostingResult::Posted);
+  ASSERT_EQ(
+    m.ledger
+      .post(templates::poker::boughtIn(test::meta(),
+                                       test::request<PokerBoughtInValidator>(R"({"player_id":1,"idempotency_key":"b","reason_id":12,"table_id":"t1","funds":)" +
+                                                                             test::fundsJson(kEur, 40) + "}")))
+      .result,
+    PostingResult::Posted);
   auto all = m.balancesOf(OwnerType::Player, 1);
   EXPECT_EQ(all.size(), 3u);
   auto eur = m.balancesOf(OwnerType::Player, 1, kEur);
@@ -403,13 +397,13 @@ TEST(Engine, WorksOnAnyCatalog)
                                                                      .from     = seat,
                                                                      .to       = bank,
                                                                      .amount   = 10,
-                                                                     .groupRef = "split-1",
+                                                                     .groupRef = test::groupRef("split-1"),
                                                                    },
                                                                    TransferSpec{
                                                                      .from     = bank,
                                                                      .to       = seat,
                                                                      .amount   = 20,
-                                                                     .groupRef = "split-2",
+                                                                     .groupRef = test::groupRef("split-2"),
                                                                    }},
                                                    }));
   ASSERT_EQ(settled.result, PostingResult::Posted) << settled.message;

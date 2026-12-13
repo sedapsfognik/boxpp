@@ -4,4 +4,4 @@ description: >
   A player operation whose reason the caller chooses (the platform's UpdateBalanceReason, checked
   against the template's allowed reasons).
 properties:
-  reason: UpdateBalanceReason
+  reason_id: UpdateBalanceReason

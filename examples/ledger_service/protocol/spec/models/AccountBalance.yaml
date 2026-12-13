@@ -3,4 +3,4 @@ type: Account
 description: One ledger account, its balance and whether it takes postings
 properties:
   balance: Cents # Minor units; negative only where the chart allows it (house and external accounts, debt)
-  status: AccountStatus
+  status_id: AccountStatus

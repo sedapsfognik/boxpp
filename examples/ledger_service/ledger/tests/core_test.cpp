@@ -1,3 +1,4 @@
+#include "BalanceAdjustedValidator.hpp"
 #include "ledger/core/validation.h"
 #include "test_support.h"
 
@@ -145,23 +146,14 @@ TEST(Validation, ChecksTemplatePolicy)
 
 TEST(Validation, ManualTemplatesNeedActorAndComment)
 {
-  auto c               = standardCatalog();
-  const auto anonymous = templates::balance::adjusted(test::meta(),
-                                                      1,
-                                                      Funds{
-                                                        .unit   = kEur,
-                                                        .amount = 10,
-                                                      },
-                                                      "k");
+  auto c = standardCatalog();
+  // The entry's actor and comment are the posting's (`meta`): without them it is refused.
+  const auto request   = test::request<BalanceAdjustedValidator>(R"({"player_id":1,"idempotency_key":"k","reason_id":2,"funds":)" + test::fundsJson(kEur, 10) +
+                                                               R"(,"actor":"admin:7","comment":"support ticket 42"})");
+  const auto anonymous = templates::balance::adjusted(test::meta(), request);
   ASSERT_TRUE(anonymous.ok());
   EXPECT_TRUE(validateSpec(*c, *anonymous.value));
-  const auto adjustment = templates::balance::adjusted(test::staff(),
-                                                       1,
-                                                       Funds{
-                                                         .unit   = kEur,
-                                                         .amount = 10,
-                                                       },
-                                                       "k");
+  const auto adjustment = templates::balance::adjusted(test::staff(), request);
   ASSERT_TRUE(adjustment.ok());
   EXPECT_FALSE(validateSpec(*c, *adjustment.value));
 }
@@ -209,6 +201,15 @@ TEST(Chart, SeedMigrationMatchesCatalog)
   std::stringstream file;
   file << in.rdbuf();
   EXPECT_EQ(file.str(), seedSql(*standardCatalog())) << "the chart's seed migration is out of date: regenerate it with ledger_seed_sql";
+}
+
+TEST(Chart, EnumCatalogMigrationMatchesTheEnums)
+{
+  std::ifstream in(std::string(LEDGER_MIGRATIONS_DIR) + "/20261212120001_enum_catalog_values.sql");
+  ASSERT_TRUE(in) << "enum catalog migration missing";
+  std::stringstream file;
+  file << in.rdbuf();
+  EXPECT_EQ(file.str(), enumCatalogSql()) << "the enum catalog migration is out of date: regenerate it with ledger_seed_sql --enums";
 }
 
 TEST(Chart, EveryAccountTypeHasNotes)

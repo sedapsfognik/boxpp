@@ -1,6 +1,6 @@
-name: EntryLink
+name: JournalEntryLink
 type: object
 description: A reference from a journal entry to something outside the ledger
 properties:
-  link_type: LinkType
+  type_id: LinkType
   ref: LinkRef

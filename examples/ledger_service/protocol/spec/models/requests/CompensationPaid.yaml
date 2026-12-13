@@ -4,4 +4,4 @@ description: >
   Money paid to make good a problem the house caused (MoralDamageRefund).
 properties:
   funds: Funds
-  # reason: Why - e.g. MoralDamageRefund
+  # reason_id: Why - e.g. MoralDamageRefund

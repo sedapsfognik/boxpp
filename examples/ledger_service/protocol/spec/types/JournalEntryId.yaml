@@ -1,4 +1,4 @@
-name: EntryId
+name: JournalEntryId
 type: u64
 description: A journal entry's id (the database's, so never 0)
 minimum: 1

@@ -6,6 +6,6 @@ description: >
   balances), NothingToPost (accepted, nothing moved, no entry), or a refusal with its error.
 properties:
   result: PostingResult
-  entry_id: optional<EntryId> # absent when there is no entry (NothingToPost, a refusal)
+  journal_entry_id: optional<JournalEntryId> # absent when there is no entry (NothingToPost, a refusal)
   balances: array<AccountBalance>
   error: optional<Refusal> # why the operation was refused; absent when it was accepted

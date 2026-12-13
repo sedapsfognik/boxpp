@@ -30,6 +30,10 @@ std::shared_ptr<Catalog> standardCatalog() noexcept;
 // The seed migration (db/ledger/migrations/…_standard_chart.sql) generated from the catalog; a
 // test keeps the file in sync.
 std::string seedSql(const Catalog& catalog) noexcept;
+// The rows of the journal's enum catalogs (ledger_account_status, ledger_journal_template,
+// ledger_reason, ledger_money_type, ledger_currency): every value of each YAML enum, its number and
+// its name. The migration 20261212120001_enum_catalog_values.sql is this text.
+std::string enumCatalogSql() noexcept;
 
 // Key helpers.
 AccountKey playerKey(AccountType type, OwnerId player, Unit unit, std::string ref = {}) noexcept;

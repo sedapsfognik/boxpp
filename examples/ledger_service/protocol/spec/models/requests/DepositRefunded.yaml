@@ -5,4 +5,4 @@ description: >
 properties:
   # DepositRefundedByPrmPersonMismatch, DepositRefundedByPrmNonVerifiedCard or
   # DepositRefundedByPrmNonVerifiedAccount
-  reason: UpdateBalanceReason
+  reason_id: UpdateBalanceReason

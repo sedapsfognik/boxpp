@@ -15,13 +15,7 @@ Receipt post(const CurrencyConverted& body) noexcept
     .reason       = ledger_api::UpdateBalanceReason::CurrencyConverted,
     .metadataJson = ledger_service::jsonObject({{"rate", body.rate()}}),
   };
-  const ledger::templates::currency::ConvertArgs conversion{
-    .player         = body.player_id().value(),
-    .from           = ledger_service::fundsOf(*body.from()),
-    .to             = ledger_service::fundsOf(*body.to()),
-    .idempotencyKey = body.idempotency_key().value(),
-  };
-  return ledger_service::answer(ledger::templates::currency::converted(meta, conversion));
+  return ledger_service::answer(ledger::templates::currency::converted(meta, body));
 }
 } // namespace
 

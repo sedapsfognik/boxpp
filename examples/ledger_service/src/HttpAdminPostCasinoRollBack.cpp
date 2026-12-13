@@ -19,18 +19,7 @@ Receipt post(const CasinoRolledBack& body) noexcept
   {
     return ledger_service::refused(ledger::PostingResult::PreconditionFailed, "rollback target not posted: " + legs.missing);
   }
-  const ledger::templates::casino::RollbackArgs rollback{
-    .player         = body.player_id().value(),
-    .unit           = ledger_service::unitOf(*body.money_config()),
-    .aggregator     = body.aggregator_id().value(),
-    .roundId        = body.round_id().value(),
-    .aggregatorTxId = body.aggregator_tx_id().value(),
-    .bonusId        = ledger_service::textOf(body.bonus_id()),
-    .targetTxIds    = ledger_service::textsOf(body.target_tx_ids()),
-    .targetEntries  = legs.entries,
-    .legs           = legs.legs,
-  };
-  return ledger_service::answer(ledger_service::engine().post(ledger::templates::casino::rolledBack(ledger_service::meta(body.reason()), rollback)));
+  return ledger_service::answer(ledger::templates::casino::rolledBack(ledger_service::meta(body.reason_id()), body, legs.legs, legs.entries));
 }
 } // namespace
 

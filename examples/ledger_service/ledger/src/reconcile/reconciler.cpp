@@ -87,7 +87,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       const AccountId id          = row->id().value();
       const Seq accountSeq        = row->seq().value();
       const Amount accountBalance = row->balance().value();
-      const bool accountOpen      = row->status() == ledger_api::AccountStatus::Open;
+      const AccountStatus status  = row->status_id();
       const AccountKey key        = rows::key(*row);
       after                       = id;
       keys.emplace(id, key);
@@ -159,7 +159,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       {
         add("I4", id, "negative running balance");
       }
-      if (!accountOpen && accountBalance != 0)
+      if (status == AccountStatus::Closed && accountBalance != 0)
       {
         add("I7", id, "closed account holds " + std::to_string(accountBalance));
       }
@@ -197,9 +197,9 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       {
         return stop(unreadable("a journal entry row is missing"), "reading journal entries");
       }
-      const StoredEntry& e     = *entry;
-      const JournalEntryId eid = e.id().value();
-      after                    = eid;
+      const JournalEntryData& e = *entry;
+      const JournalEntryId eid  = e.id().value();
+      after                     = eid;
       ++r.entriesChecked;
       std::map<Unit, __int128> sums;
       for (const auto& p : e.postings())
@@ -224,7 +224,7 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       {
         add("I1b", eid, "postings != 2 x transfers");
       }
-      std::map<TransferId, std::vector<const PostingRow*>> byTransfer;
+      std::map<TransferId, std::vector<const PostingData*>> byTransfer;
       for (const auto& p : e.postings())
       {
         byTransfer.try_emplace(p.transfer_id().value()).first->second.push_back(&p);
@@ -244,9 +244,9 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
           {
             return false;
           }
-          const bool firstIsDebit      = (*first)->amount().value() < 0;
-          const PostingRow* const from = firstIsDebit ? *first : *second;
-          const PostingRow* const to   = firstIsDebit ? *second : *first;
+          const bool firstIsDebit       = (*first)->amount().value() < 0;
+          const PostingData* const from = firstIsDebit ? *first : *second;
+          const PostingData* const to   = firstIsDebit ? *second : *first;
           return from->account_id().value() == fromId && to->account_id().value() == toId && amount > 0 && from->amount().value() == -amount &&
                  to->amount().value() == amount;
         }();

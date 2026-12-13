@@ -7,4 +7,4 @@ properties:
   hand_id: RefId
   rake: FundsOrZero # The hand's rake, to the house
   players: array<HandPlayer> # Everyone with a result or a participation in the hand
-  reason: UpdateBalanceReason # WinLoss or ShowdownWinLoss (the hand's; a finalization is a player's left_table)
+  reason_id: UpdateBalanceReason # WinLoss or ShowdownWinLoss (the hand's; a finalization is a player's left_table)

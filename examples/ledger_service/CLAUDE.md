@@ -31,7 +31,7 @@ examples/ledger_service/scripts/story.sh                                    # th
 
 | Port | What |
 | --- | --- |
-| 9180 | HTTP `public`: `/health`, `/players/{player_id}/balances`, `/entries/{entry_id}` (`X-API-Key`) |
+| 9180 | HTTP `public`: `/health`, `/players/{player_id}/balances`, `/entries/{journal_entry_id}` (`X-API-Key`) |
 | 9181 | HTTP `admin`: every posting, one endpoint per operation (`X-API-Key`) |
 
 Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
@@ -87,20 +87,21 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   on other entries (a rollback's targets) declares them in `actsOn`, and the engine refuses, under
   the locks, a target that was reversed or already acted on.
 - **The storage hands out validated models, never raw values.** `ledger/engine/storage.h` returns
-  the protocol's storage models (`protocol/spec/models/storage/`: `AccountRow`, `StoredEntry`,
-  `TransferRow`, `PostingRow`, …) and takes them for what it writes. There is no hand-written row
+  the protocol's storage models (`protocol/spec/models/storage/`, every one named `…Data`:
+  `AccountData`, `JournalEntryData`, `TransferData`, `PostingData`, …) and takes them for what it writes. There is no hand-written row
   struct: the PostgreSQL storage reads a row into its model with boxpp's row reader, the in-memory
   storage keeps the models themselves, and `ledger/storage/rows.h` is the one place an engine value
   becomes a model field and back. A stored row that breaks its model is a `Corrupt` storage
   failure. The storage is hand-written (no storage spec).
 - **One name per concept, database and protocol alike.** A column has its model field's name, so a
-  row reads into its model with no mapping. A reference to another row is `<thing>_id`
-  (`account_id`, `entry_id`, `reverses_entry_id`, `owner_id`); an enum field is named for what it
-  says (`account_type`, `link_type`, `journal_template`, `reason`, `status`), never a bare `type`
-  and never `_id`; an enum is stored as its number. The same holds for every request, event and answer:
-  `player_id`, `table_id`, `waitlist_entry_id` (a poker waitlist entry) apart from `entry_id` (a
-  journal entry), `aggregator_tx_id`, `transaction_id`. Choose the name a reader understands without
-  context; when a new column or field comes, it takes the existing name of its concept.
+  row reads into its model with no mapping. A column or field that references another row or a
+  catalog row is `<what>_id`, named from its own table's point of view: `ledger_account.type_id`
+  (not `account_type_id`), `template_id`, `reason_id`, `status_id`, `money_type_id`, `currency_id`,
+  `journal_entry_id`. Every enum the journal stores has a catalog table seeded from its YAML
+  (`ledger_seed_sql --enums`), and its column is a foreign key to it: no value list in SQL. A journal
+  entry is always "journal entry" (`JournalEntryId`, `journal_entry_id`, `JournalEntryHeader`), never
+  a bare "entry", which also names a poker `waitlist_entry_id`. References in requests, events and
+  answers follow the same rule: `player_id`, `table_id`, `aggregator_tx_id`, `transaction_id`.
 - **Postings go through templates** (`ledger/src/templates/`), never ad-hoc `JournalEntrySpec`s in a
   handler, and never SQL against the journal tables: they are append-only, and the reconciler
   reports anything that writes around the engine.

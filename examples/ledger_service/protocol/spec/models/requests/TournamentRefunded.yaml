@@ -5,5 +5,5 @@ description: >
 properties:
   buy_in: FundsOrZero
   fee: FundsOrZero
-  reason: UpdateBalanceReason # TournamentLogicErrorRestore or MaintenanceRestore
+  reason_id: UpdateBalanceReason # TournamentLogicErrorRestore or MaintenanceRestore
   chip_config: MoneyConfig # The tournament chips to burn (TournamentChips and their currency)

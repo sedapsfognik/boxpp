@@ -45,6 +45,15 @@ class TestRules(unittest.TestCase):
         self.assertFlags("const auto& m = std::get<WsMessage>(parsed);", "std::get<Type>")
         self.assertClean("const auto& first = std::get<0>(pair);")
 
+    def test_one_spelling_per_operator(self):
+        self.assertFlags("bool f(bool a, bool b) { return a and b; }", "alternative operator token")
+        self.assertFlags("bool f(bool a) { return not a; }", "alternative operator token")
+        self.assertFlags("int f(int a, int b) { return a bitand b; }", "alternative operator token")
+        self.assertClean("bool f(bool a, bool b) { return a && !b; }")
+        self.assertClean("// a and b, or not\nint x = 0;")
+        self.assertClean("const char* s = \"this and that\";")
+        self.assertClean("int notFound = 0;")
+
     def test_at_is_allowed(self):
         # Bounds-checked: a miss throws std::out_of_range, which a noexcept function turns
         # into an immediate stop. Defined, never undefined behaviour.

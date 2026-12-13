@@ -7,4 +7,4 @@ description: >
   welcome v2 bonus/context withdrawal_revision).
 properties:
   player_id: PlayerId
-  revision: optional<EntryId> # The latest withdrawal_request entry's id; absent if none
+  revision: optional<JournalEntryId> # The latest withdrawal_request entry's id; absent if none

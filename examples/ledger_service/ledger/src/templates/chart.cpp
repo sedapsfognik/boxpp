@@ -1,5 +1,7 @@
 #include "ledger/templates/chart.h"
 
+#include "generated/cpp/enums/AccountStatus.hpp"
+
 #include <map>
 #include <sstream>
 
@@ -366,6 +368,44 @@ std::shared_ptr<Catalog> standardCatalog() noexcept
     .targetUnit = rakePointsUnit,
   });
   return c;
+}
+
+namespace
+{
+
+// One catalog table's rows: every value of the enum, in the spec's order.
+template<class E>
+void enumRows(std::ostringstream& o, const char* table) noexcept
+{
+  for (const auto value : ledger_api::allValues<E>())
+  {
+    o << "INSERT INTO " << table << " (id, code) VALUES (" << std::to_string(ledger_api::toInt(value)) << ", " << sqlString(ledger_api::toStringStd(value))
+      << ");\n";
+  }
+  o << "\n";
+}
+
+} // namespace
+
+std::string enumCatalogSql() noexcept
+{
+  std::ostringstream o;
+  o << "-- Generated from the YAML enums (protocol/spec/enums) by ledger::chart::enumCatalogSql()\n"
+       "-- (ledger/src/templates/chart.cpp). Do not edit by hand: a test fails when this file and the enums\n"
+       "-- differ. Regenerate with ledger_seed_sql --enums.\n\n"
+       "-- migrate:up\n";
+  enumRows<ledger_api::AccountStatus>(o, "ledger_account_status");
+  enumRows<ledger_api::JournalTemplate>(o, "ledger_journal_template");
+  enumRows<ledger_api::UpdateBalanceReason>(o, "ledger_reason");
+  enumRows<ledger_api::MoneyType>(o, "ledger_money_type");
+  enumRows<ledger_api::Currency>(o, "ledger_currency");
+  o << "-- migrate:down\n"
+       "DELETE FROM ledger_currency;\n"
+       "DELETE FROM ledger_money_type;\n"
+       "DELETE FROM ledger_reason;\n"
+       "DELETE FROM ledger_journal_template;\n"
+       "DELETE FROM ledger_account_status;\n";
+  return o.str();
 }
 
 std::string seedSql(const Catalog& c) noexcept

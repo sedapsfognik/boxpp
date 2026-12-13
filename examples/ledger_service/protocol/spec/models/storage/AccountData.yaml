@@ -1,4 +1,4 @@
-name: AccountRow
+name: AccountData
 type: AccountBalance
 description: A ledger account as stored - what identifies it, its balance and status, its row id and version
 properties:

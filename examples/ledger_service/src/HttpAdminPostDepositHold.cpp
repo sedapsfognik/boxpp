@@ -10,15 +10,7 @@ namespace
 {
 Receipt post(const DepositHeld& body) noexcept
 {
-  const ledger::templates::deposit::Args deposit{
-    .player          = body.player_id().value(),
-    .funds           = ledger_service::fundsOf(*body.funds()),
-    .provider        = ledger_service::providerRef(body.provider()),
-    .transactionUuid = body.transaction_id().value(),
-    .providerTxId    = ledger_service::textOf(body.provider_tx_id()),
-    .state           = "deposit_held",
-  };
-  return ledger_service::answer(ledger::templates::deposit::held(ledger_service::meta(ledger_api::UpdateBalanceReason::DepositHeld), deposit));
+  return ledger_service::answer(ledger::templates::deposit::held(ledger_service::meta(ledger_api::UpdateBalanceReason::DepositHeld), body));
 }
 } // namespace
 

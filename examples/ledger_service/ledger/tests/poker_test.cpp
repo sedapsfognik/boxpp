@@ -1,5 +1,10 @@
 #include "ledger/templates/poker.h"
 
+#include "PokerBoughtInValidator.hpp"
+#include "PokerCashedOutValidator.hpp"
+#include "PokerRestoredValidator.hpp"
+#include "PokerWaitlistReservedValidator.hpp"
+#include "PokerWaitlistReturnedValidator.hpp"
 #include "test_support.h"
 
 #include <random>
@@ -25,15 +30,19 @@ AccountKey inPlay(OwnerId p, const std::string& table = "t1")
 void seat(MemoryLedger& m, OwnerId p, Amount chips, const std::string& table = "t1")
 {
   m.fund(p, chips);
-  auto out = m.ledger.post(boughtIn(test::meta(),
-                                    p,
-                                    table,
-                                    Funds{
-                                      .unit   = kEur,
-                                      .amount = chips,
-                                    },
-                                    "buyin:" + table + ":" + std::to_string(p)));
+  const std::string player = std::to_string(p);
+  const std::string json   = R"({"player_id":)" + player + R"(,"idempotency_key":"buyin:)" + table + ":" + player + R"(","reason_id":12,"table_id":")" + table +
+                           R"(","funds":{"money_type_id":1,"currency_id":978,"amount":)" + std::to_string(chips) + "}}";
+  auto out = m.ledger.post(boughtIn(test::meta(), test::request<PokerBoughtInValidator>(json)));
   ASSERT_EQ(out.result, PostingResult::Posted) << out.message;
+}
+
+// The restore of `p`'s chips at table `table` (EUR) in restore run `run`.
+PokerRestored restoreOf(OwnerId p, const std::string& table, const std::string& run)
+{
+  return test::request<PokerRestoredValidator>(R"({"player_id":)" + std::to_string(p) +
+                                               R"(,"money_config":{"money_type_id":1,"currency_id":978},"kind":1,"ref":")" + table + R"(","restore_run_id":")" +
+                                               run + R"("})");
 }
 
 HandSettlementArgs docExample()
@@ -266,9 +275,15 @@ TEST(Poker, CashGameRoundTrip)
   EXPECT_EQ(m.entriesByLink(Link{LinkType::GameRound, "h1"}).size(), 1u);
   EXPECT_EQ(m.ledger.post(*spec.value).result, PostingResult::AlreadyPosted) << "a resent hand result posts nothing";
 
-  ASSERT_EQ(m.ledger.post(cashedOut(test::meta(), carol, kEur, "t1", "co:C")).result, PostingResult::Posted);
+  ASSERT_EQ(
+    m.ledger
+      .post(cashedOut(test::meta(),
+                      test::request<PokerCashedOutValidator>(
+                        R"({"player_id":3,"idempotency_key":"co:C","reason_id":15,"table_id":"t1","money_config":{"money_type_id":1,"currency_id":978}})")))
+      .result,
+    PostingResult::Posted);
   EXPECT_EQ(m.available(carol), 177);
-  EXPECT_FALSE(m.account(inPlay(carol))->open);
+  EXPECT_EQ(test::statusOf(m.account(inPlay(carol))), AccountStatus::Closed);
   auto report = m.reconcile();
   EXPECT_TRUE(report.clean()) << test::describe(report);
 }
@@ -297,27 +312,23 @@ TEST(Poker, WaitlistToSeatAndRestore)
 {
   MemoryLedger m;
   m.fund(alice, 100);
-  ASSERT_EQ(m.ledger
-              .post(waitlistReserved(test::meta(),
-                                     alice,
-                                     "w1",
-                                     Funds{
-                                       .unit   = kEur,
-                                       .amount = 60,
-                                     },
-                                     "wr"))
-              .result,
-            PostingResult::Posted);
+  ASSERT_EQ(
+    m.ledger
+      .post(waitlistReserved(test::meta(),
+                             test::request<PokerWaitlistReservedValidator>(
+                               R"({"player_id":1,"idempotency_key":"wr","waitlist_entry_id":"w1","funds":{"money_type_id":1,"currency_id":978,"amount":60}})")))
+      .result,
+    PostingResult::Posted);
   EXPECT_EQ(m.available(alice), 40);
   ASSERT_EQ(m.ledger.post(boughtIn(test::meta(), alice, kEur, "w1", "t9", "seat")).result, PostingResult::Posted);
   EXPECT_EQ(m.balance(inPlay(alice, "t9")), 60);
-  EXPECT_FALSE(m.account(playerKey(AccountType::PlayerInWaitlist, alice, kEur, "w1"))->open);
+  EXPECT_EQ(test::statusOf(m.account(playerKey(AccountType::PlayerInWaitlist, alice, kEur, "w1"))), AccountStatus::Closed);
 
   // Game server crash: the API restart returns hanging chips, once per restore run.
-  ASSERT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(alice, "t9"), "run-1")).result, PostingResult::Posted);
+  ASSERT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), restoreOf(alice, "t9", "run-1"))).result, PostingResult::Posted);
   EXPECT_EQ(m.available(alice), 100);
-  EXPECT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(alice, "t9"), "run-1")).result, PostingResult::AlreadyPosted);
-  EXPECT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), inPlay(alice, "t9"), "run-2")).result,
+  EXPECT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), restoreOf(alice, "t9", "run-1"))).result, PostingResult::AlreadyPosted);
+  EXPECT_EQ(m.ledger.post(restored(test::meta(UpdateBalanceReason::MaintenanceRestore), restoreOf(alice, "t9", "run-2"))).result,
             PostingResult::PreconditionFailed)
     << "already closed";
 }
@@ -326,17 +337,19 @@ TEST(Poker, WaitlistReturn)
 {
   MemoryLedger m;
   m.fund(alice, 100);
-  ASSERT_EQ(m.ledger
-              .post(waitlistReserved(test::meta(),
-                                     alice,
-                                     "w2",
-                                     Funds{
-                                       .unit   = kEur,
-                                       .amount = 30,
-                                     },
-                                     "wr"))
-              .result,
-            PostingResult::Posted);
-  ASSERT_EQ(m.ledger.post(waitlistReturned(test::meta(), alice, kEur, "w2", "wret")).result, PostingResult::Posted);
+  ASSERT_EQ(
+    m.ledger
+      .post(waitlistReserved(test::meta(),
+                             test::request<PokerWaitlistReservedValidator>(
+                               R"({"player_id":1,"idempotency_key":"wr","waitlist_entry_id":"w2","funds":{"money_type_id":1,"currency_id":978,"amount":30}})")))
+      .result,
+    PostingResult::Posted);
+  ASSERT_EQ(
+    m.ledger
+      .post(waitlistReturned(test::meta(),
+                             test::request<PokerWaitlistReturnedValidator>(
+                               R"({"player_id":1,"idempotency_key":"wret","money_config":{"money_type_id":1,"currency_id":978},"waitlist_entry_id":"w2"})")))
+      .result,
+    PostingResult::Posted);
   EXPECT_EQ(m.available(alice), 100);
 }

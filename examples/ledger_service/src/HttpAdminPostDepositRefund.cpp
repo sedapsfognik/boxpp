@@ -10,19 +10,7 @@ namespace
 {
 Receipt post(const DepositRefunded& body) noexcept
 {
-  const ledger::templates::deposit::Args deposit{
-    .player = body.player_id().value(),
-    .funds =
-      {
-        .unit   = ledger_service::unitOf(*body.money_config()),
-        .amount = 0,
-      },
-    .provider        = ledger_service::providerRef(body.provider()),
-    .transactionUuid = body.transaction_id().value(),
-    .providerTxId    = ledger_service::textOf(body.provider_tx_id()),
-    .state           = "deposit_refunded",
-  };
-  return ledger_service::answer(ledger_service::engine().post(ledger::templates::deposit::refunded(ledger_service::meta(body.reason()), deposit)));
+  return ledger_service::answer(ledger::templates::deposit::refunded(ledger_service::meta(body.reason_id()), body));
 }
 } // namespace
 

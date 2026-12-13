@@ -10,13 +10,7 @@ namespace
 {
 Receipt post(const CasinoBonusWinHeld& body) noexcept
 {
-  const ledger::templates::casino::Owner owner{
-    .player  = body.player_id().value(),
-    .unit    = ledger_service::unitOf(*body.funds()),
-    .bonusId = body.bonus_id().value(),
-  };
-  return ledger_service::answer(ledger::templates::casino::bonusWinHeld(
-    ledger_service::meta(body.reason()), owner, ledger_service::fundsOf(*body.funds()), body.idempotency_key().value()));
+  return ledger_service::answer(ledger::templates::casino::bonusWinHeld(ledger_service::meta(body.reason_id()), body));
 }
 } // namespace
 

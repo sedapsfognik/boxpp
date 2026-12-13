@@ -5,6 +5,7 @@
 // enum generated from the service's spec (protocol/spec/enums/*.yaml): the YAML is the definition,
 // the code uses the generated enum, and raw numbers become enums only at the storage boundary.
 
+#include "generated/cpp/enums/AccountStatus.hpp"
 #include "generated/cpp/enums/AccountType.hpp"
 #include "generated/cpp/enums/Currency.hpp"
 #include "generated/cpp/enums/JournalTemplate.hpp"
@@ -14,6 +15,7 @@
 #include "generated/cpp/enums/PostingResult.hpp"
 #include "generated/cpp/enums/RefType.hpp"
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
+#include "types/GroupRef.hpp"
 
 #include <compare>
 #include <cstdint>
@@ -30,6 +32,7 @@ namespace ledger
 
 // The spec's enums, by the names the ledger uses
 using AccountType         = ledger_api::AccountType;         // the chart of accounts (player_available, house_rake, ...)
+using AccountStatus       = ledger_api::AccountStatus;       // whether an account takes postings (open, closed)
 using JournalTemplate     = ledger_api::JournalTemplate;     // the posting rule (deposit_approve, hand_settlement, ...)
 using OwnerType           = ledger_api::OwnerType;           // player, house, external, pool
 using RefType             = ledger_api::RefType;             // what an account's ref names (game session, bonus, shard, ...)
@@ -108,8 +111,8 @@ struct TransferSpec
 {
   AccountKey from;
   AccountKey to;
-  Amount amount                       = 0;            // > 0; postings are derived: from −amount, to +amount
-  std::optional<std::string> groupRef = std::nullopt; // template-defined sub-group (poker: pot index)
+  Amount amount                                = 0;            // > 0; postings are derived: from −amount, to +amount
+  std::optional<ledger_api::GroupRef> groupRef = std::nullopt; // template-defined sub-group (poker: pot index)
 };
 
 // A reference from a journal entry to something outside the ledger.
@@ -129,11 +132,11 @@ struct TemplateRef
 
 struct AccountState
 {
-  AccountId id   = 0;
-  Amount balance = 0;
-  Seq seq        = 0;
-  bool open      = true;
-  bool exists    = false; // false when the account was created by this very entry
+  AccountId id         = 0;
+  Amount balance       = 0;
+  Seq seq              = 0;
+  AccountStatus status = AccountStatus::Open;
+  bool exists          = false; // false when the account was created by this very entry
 };
 
 // Read access to the locked accounts while a planner runs.
@@ -144,7 +147,8 @@ public:
   // Balance of a locked account. A key the spec didn't declare (transfers, reads or closeAfter)
   // isn't locked: it reads 0 and the engine refuses the entry as Invalid.
   virtual Amount balance(const AccountKey& key) const noexcept = 0;
-  virtual bool isOpen(const AccountKey& key) const noexcept    = 0;
+  // Status of a locked account (Closed for a key the spec didn't declare, refused as above).
+  virtual AccountStatus status(const AccountKey& key) const noexcept = 0;
 };
 
 // What a planner adds to the journal entry, decided on locked balances.
@@ -187,10 +191,10 @@ struct PostedTransfer
   TransferId id = 0;
   AccountKey from;
   AccountKey to;
-  AccountId fromId                    = 0;
-  AccountId toId                      = 0;
-  Amount amount                       = 0;
-  std::optional<std::string> groupRef = std::nullopt;
+  AccountId fromId                             = 0;
+  AccountId toId                               = 0;
+  Amount amount                                = 0;
+  std::optional<ledger_api::GroupRef> groupRef = std::nullopt;
 };
 
 struct PostOutcome

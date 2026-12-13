@@ -22,6 +22,8 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/fatal.hpp>
 #include <boxpp/safe.hpp>
 #include <gtest/gtest.h>
 
@@ -43,6 +45,52 @@
 
 namespace ledger::test
 {
+
+// A request model from its JSON, exactly as a client sends it: request<BalanceAdjustedValidator>(
+// R"({"player_id":1,…})"). The templates take request models, so a test states its input on the
+// wire. JSON the model refuses is a bug in the test: it stops at once, with the reason.
+template<class Validator>
+auto request(const std::string& json) noexcept
+{
+  const auto made = Validator::template create<boxpp::NlohmannJsonReader>(json);
+  if (!made.model)
+  {
+    boxpp::fatal("test request refused: " + made.error.value_or("?") + " in " + json);
+  }
+  return *made.model;
+}
+
+// A request's money in JSON: a MoneyConfig of `unit`, and Funds (any amount type: Funds,
+// FundsOrZero, FundsChange, SignedFunds) of `amount` in it.
+inline std::string moneyJson(const Unit& unit)
+{
+  return R"({"money_type_id":)" + std::to_string(ledger_api::toInt(unit.moneyType)) + R"(,"currency_id":)" + std::to_string(ledger_api::toInt(unit.currency)) +
+         "}";
+}
+
+inline std::string fundsJson(const Unit& unit, const Amount amount)
+{
+  return R"({"money_type_id":)" + std::to_string(ledger_api::toInt(unit.moneyType)) + R"(,"currency_id":)" + std::to_string(ledger_api::toInt(unit.currency)) +
+         R"(,"amount":)" + std::to_string(amount) + "}";
+}
+
+// A uuid (a payment's transaction_id, a casino deposit_id) numbered `n`: the same n, the same uuid.
+inline std::string uuid(const std::uint64_t n)
+{
+  const std::string digits = std::to_string(n);
+  return "00000000-0000-4000-8000-" + std::string(digits.size() < 12 ? 12 - digits.size() : 0, '0') + digits;
+}
+
+// A transfer's group ref; text its type refuses is a bug in the test: it stops at once.
+inline ledger_api::GroupRef groupRef(const std::string& text)
+{
+  const auto made = ledger_api::GroupRef::create(text);
+  if (!made.value)
+  {
+    boxpp::fatal("test group ref refused: " + made.error.value_or("?") + " in " + text);
+  }
+  return *made.value;
+}
 
 // Checked access in tests (no subscript, .at() or front(): the no-crash policy covers tests too).
 // Element `index`, or a failed expectation and a default value when there is none.
@@ -72,16 +120,16 @@ std::optional<typename T::value_type> plain(const std::optional<T>& v)
 }
 
 // A stored entry's template and version.
-inline TemplateRef templOf(const StoredEntry& e)
+inline TemplateRef templOf(const JournalEntryData& e)
 {
   return TemplateRef{
-    .id      = e.journal_template(),
+    .id      = e.template_id(),
     .version = e.template_version().value(),
   };
 }
 
 // A stored entry's id, or a failed expectation and 0 when there is no entry.
-inline JournalEntryId idOf(const StoredEntry::CPtr& e)
+inline JournalEntryId idOf(const JournalEntryData::CPtr& e)
 {
   EXPECT_TRUE(e != nullptr) << "no entry";
   return e ? e->id().value() : 0;
@@ -102,6 +150,12 @@ typename Map::mapped_type countOf(const Map& m, const typename Map::key_type& ke
 {
   const auto* const value = boxpp::valueAt(m, key);
   return value ? *value : typename Map::mapped_type{};
+}
+
+// An account's status, nullopt when there is no such account.
+inline std::optional<AccountStatus> statusOf(const std::optional<AccountBalance>& account)
+{
+  return account ? std::optional<AccountStatus>(account->status) : std::nullopt;
 }
 
 // A catalog's first error, for a failure message.
@@ -165,12 +219,12 @@ struct Reads
     return read(ledger.account(key));
   }
 
-  StoredEntry::CPtr entry(JournalEntryId id) const
+  JournalEntryData::CPtr entry(JournalEntryId id) const
   {
     return read(ledger.entry(id));
   }
 
-  std::vector<StoredEntry::CPtr> entriesByLink(const Link& link) const
+  std::vector<JournalEntryData::CPtr> entriesByLink(const Link& link) const
   {
     return read(ledger.entriesByLink(link));
   }
@@ -207,12 +261,12 @@ struct MemoryLedger
     return Reads{ledger}.account(key);
   }
 
-  StoredEntry::CPtr entry(JournalEntryId id) const
+  JournalEntryData::CPtr entry(JournalEntryId id) const
   {
     return Reads{ledger}.entry(id);
   }
 
-  std::vector<StoredEntry::CPtr> entriesByLink(const Link& link) const
+  std::vector<JournalEntryData::CPtr> entriesByLink(const Link& link) const
   {
     return Reads{ledger}.entriesByLink(link);
   }
@@ -232,8 +286,8 @@ struct MemoryLedger
   {
     const auto out = ledger.post(templates::balance::opened(meta(),
                                                             chart::playerKey(AccountType::PlayerAvailable, p, u),
-                                                            Funds{
-                                                              .unit   = chart::playerKey(AccountType::PlayerAvailable, p, u).unit,
+                                                            ledger::Funds{
+                                                              .unit   = u,
                                                               .amount = amount,
                                                             },
                                                             "fund:" + std::to_string(p) + ":" + std::to_string(++fundSeq_)));

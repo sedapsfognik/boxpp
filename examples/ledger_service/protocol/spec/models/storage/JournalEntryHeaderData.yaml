@@ -1,5 +1,5 @@
-name: JournalEntryRow
-type: NewEntry
+name: JournalEntryHeaderData
+type: NewJournalEntryData
 description: A journal entry as stored, without its links, transfers and postings
 properties:
-  id: EntryId
+  id: JournalEntryId

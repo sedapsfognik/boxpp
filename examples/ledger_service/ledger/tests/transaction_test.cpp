@@ -2,6 +2,17 @@
 // posting lands exactly once; and what a posting depends on is checked inside its transaction
 // (a rollback can't return a stake twice). See CLAUDE.md, "One posting, one transaction".
 
+#include "CasinoBetPlacedValidator.hpp"
+#include "CasinoBonusActivatedValidator.hpp"
+#include "CasinoBonusSettledValidator.hpp"
+#include "CasinoDepositReservedValidator.hpp"
+#include "CasinoRolledBackValidator.hpp"
+#include "DepositApprovedValidator.hpp"
+#include "PokerBoughtInValidator.hpp"
+#include "PokerCashedOutValidator.hpp"
+#include "PokerHandNetsSettledValidator.hpp"
+#include "PokerWaitlistReservedValidator.hpp"
+#include "WithdrawalRequestedValidator.hpp"
 #include "test_support.h"
 
 #include <functional>
@@ -40,14 +51,14 @@ public:
     return failing() ? StorageResult<AccountId>::fail(failure()) : inner_->resolveAccount(key);
   }
 
-  StorageResult<std::vector<AccountRow::CPtr>> lockAccounts(const std::vector<AccountId>& ids) noexcept override
+  StorageResult<std::vector<AccountData::CPtr>> lockAccounts(const std::vector<AccountId>& ids) noexcept override
   {
-    return failing() ? StorageResult<std::vector<AccountRow::CPtr>>::fail(failure()) : inner_->lockAccounts(ids);
+    return failing() ? StorageResult<std::vector<AccountData::CPtr>>::fail(failure()) : inner_->lockAccounts(ids);
   }
 
-  StorageResult<JournalEntryRow::CPtr> findByIdempotencyKey(const std::string& key) noexcept override
+  StorageResult<JournalEntryHeaderData::CPtr> findByIdempotencyKey(const std::string& key) noexcept override
   {
-    return failing() ? StorageResult<JournalEntryRow::CPtr>::fail(failure()) : inner_->findByIdempotencyKey(key);
+    return failing() ? StorageResult<JournalEntryHeaderData::CPtr>::fail(failure()) : inner_->findByIdempotencyKey(key);
   }
 
   StorageResult<std::optional<JournalEntryId>> findReversalOf(JournalEntryId id) noexcept override
@@ -60,7 +71,7 @@ public:
     return failing() ? StorageResult<std::vector<JournalEntryId>>::fail(failure()) : inner_->entriesWithLink(link);
   }
 
-  StorageResult<JournalEntryId> insertEntry(const NewEntry& entry) noexcept override
+  StorageResult<JournalEntryId> insertEntry(const NewJournalEntryData& entry) noexcept override
   {
     return failing() ? StorageResult<JournalEntryId>::fail(failure()) : inner_->insertEntry(entry);
   }
@@ -70,12 +81,12 @@ public:
     return failing() ? StorageStatus(failure()) : inner_->insertLinks(entry, links);
   }
 
-  StorageResult<TransferId> insertTransfer(const NewTransfer& transfer) noexcept override
+  StorageResult<TransferId> insertTransfer(const NewTransferData& transfer) noexcept override
   {
     return failing() ? StorageResult<TransferId>::fail(failure()) : inner_->insertTransfer(transfer);
   }
 
-  StorageStatus insertPostings(const std::vector<PostingRow::CPtr>& postings) noexcept override
+  StorageStatus insertPostings(const std::vector<PostingData::CPtr>& postings) noexcept override
   {
     return failing() ? StorageStatus(failure()) : inner_->insertPostings(postings);
   }
@@ -90,14 +101,14 @@ public:
     return failing() ? StorageStatus(failure()) : inner_->closeAccount(id);
   }
 
-  StorageResult<StoredEntry::CPtr> loadEntry(JournalEntryId id) noexcept override
+  StorageResult<JournalEntryData::CPtr> loadEntry(JournalEntryId id) noexcept override
   {
-    return failing() ? StorageResult<StoredEntry::CPtr>::fail(failure()) : inner_->loadEntry(id);
+    return failing() ? StorageResult<JournalEntryData::CPtr>::fail(failure()) : inner_->loadEntry(id);
   }
 
-  StorageResult<AccountRow::CPtr> loadAccount(AccountId id) noexcept override
+  StorageResult<AccountData::CPtr> loadAccount(AccountId id) noexcept override
   {
-    return failing() ? StorageResult<AccountRow::CPtr>::fail(failure()) : inner_->loadAccount(id);
+    return failing() ? StorageResult<AccountData::CPtr>::fail(failure()) : inner_->loadAccount(id);
   }
 
   // A failed commit leaves nothing behind: the in-memory transaction rolls back when dropped.
@@ -162,22 +173,22 @@ public:
     return StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<FaultyTx>(std::move(tx.value), calls_, failAt, fault_));
   }
 
-  StorageResult<AccountRow::CPtr> findAccount(const AccountKey& key) noexcept override
+  StorageResult<AccountData::CPtr> findAccount(const AccountKey& key) noexcept override
   {
     return inner_->findAccount(key);
   }
 
-  StorageResult<AccountRow::CPtr> account(AccountId id) noexcept override
+  StorageResult<AccountData::CPtr> account(AccountId id) noexcept override
   {
     return inner_->account(id);
   }
 
-  StorageResult<std::vector<AccountRow::CPtr>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept override
+  StorageResult<std::vector<AccountData::CPtr>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept override
   {
     return inner_->accountsOfOwner(owner, types);
   }
 
-  StorageResult<StoredEntry::CPtr> entry(JournalEntryId id) noexcept override
+  StorageResult<JournalEntryData::CPtr> entry(JournalEntryId id) noexcept override
   {
     return inner_->entry(id);
   }
@@ -187,7 +198,7 @@ public:
     return inner_->entriesByLink(link);
   }
 
-  StorageResult<std::vector<TransferRow::CPtr>> transfersOf(AccountId account, std::uint64_t limit) noexcept override
+  StorageResult<std::vector<TransferData::CPtr>> transfersOf(AccountId account, std::uint64_t limit) noexcept override
   {
     return inner_->transfersOf(account, limit);
   }
@@ -197,37 +208,37 @@ public:
     return inner_->latestEntryOf(accounts, templ);
   }
 
-  StorageResult<std::vector<AccountRow::CPtr>> accountsAfter(AccountId afterId, std::uint64_t limit) noexcept override
+  StorageResult<std::vector<AccountData::CPtr>> accountsAfter(AccountId afterId, std::uint64_t limit) noexcept override
   {
     return inner_->accountsAfter(afterId, limit);
   }
 
-  StorageResult<std::vector<PostingRow::CPtr>> postingsOf(AccountId account, Seq afterSeq) noexcept override
+  StorageResult<std::vector<PostingData::CPtr>> postingsOf(AccountId account, Seq afterSeq) noexcept override
   {
     return inner_->postingsOf(account, afterSeq);
   }
 
-  StorageResult<std::vector<StoredEntry::CPtr>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept override
+  StorageResult<std::vector<JournalEntryData::CPtr>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept override
   {
     return inner_->entriesAfter(afterId, limit);
   }
 
-  StorageResult<std::vector<UnitSum::CPtr>> balanceSumsByUnit() noexcept override
+  StorageResult<std::vector<UnitSumData::CPtr>> balanceSumsByUnit() noexcept override
   {
     return inner_->balanceSumsByUnit();
   }
 
-  StorageResult<std::vector<UnitSum::CPtr>> balanceSumsOfType(AccountType type) noexcept override
+  StorageResult<std::vector<UnitSumData::CPtr>> balanceSumsOfType(AccountType type) noexcept override
   {
     return inner_->balanceSumsOfType(type);
   }
 
-  StorageResult<CheckpointRow::CPtr> checkpoint(AccountId account) noexcept override
+  StorageResult<CheckpointData::CPtr> checkpoint(AccountId account) noexcept override
   {
     return inner_->checkpoint(account);
   }
 
-  StorageStatus saveCheckpoint(const CheckpointRow& checkpoint) noexcept override
+  StorageStatus saveCheckpoint(const CheckpointData& checkpoint) noexcept override
   {
     return inner_->saveCheckpoint(checkpoint);
   }
@@ -240,11 +251,11 @@ private:
 };
 
 // Everything the ledger holds, to compare before and after a failed posting.
-using Snapshot = std::tuple<std::map<AccountKey, std::tuple<Amount, Seq, bool>>, std::uint64_t>;
+using Snapshot = std::tuple<std::map<AccountKey, std::tuple<Amount, Seq, AccountStatus>>, std::uint64_t>;
 
 Snapshot snapshot(StorageReader& s)
 {
-  std::map<AccountKey, std::tuple<Amount, Seq, bool>> accounts;
+  std::map<AccountKey, std::tuple<Amount, Seq, AccountStatus>> accounts;
   const auto all = s.accountsAfter(0, 100000);
   EXPECT_TRUE(all.ok());
   for (const auto& a : all.value)
@@ -252,7 +263,7 @@ Snapshot snapshot(StorageReader& s)
     EXPECT_TRUE(a) << "a missing account row";
     if (a)
     {
-      accounts.insert_or_assign(ledger::rows::key(*a), std::make_tuple(a->balance().value(), a->seq().value(), a->status() == ledger_api::AccountStatus::Open));
+      accounts.insert_or_assign(ledger::rows::key(*a), std::make_tuple(a->balance().value(), a->seq().value(), a->status_id()));
     }
   }
   const auto entries = s.entriesAfter(0, 100000);
@@ -263,232 +274,152 @@ Snapshot snapshot(StorageReader& s)
 const OwnerId kCarol = 7;
 const OwnerId kDave  = 8;
 
+// The payments' transaction uuids: Carol's and Dave's deposits (Dave's also qualifies for his
+// bonus), Carol's withdrawal.
+const std::string kDep1 = test::uuid(1);
+const std::string kDep2 = test::uuid(2);
+const std::string kWd1  = test::uuid(11);
+
 // A story through every kind of posting, each step a spec built on the ledger as the steps before
 // left it. One step: a name and the spec (a template's result).
 using Step = std::pair<std::string, std::function<Result<JournalEntrySpec>(const MemoryLedger&)>>;
 
-Result<JournalEntrySpec> ok(JournalEntrySpec s)
+// A request of type V from its JSON.
+template<class V>
+auto req(const std::string& json)
 {
-  return Result<JournalEntrySpec>::of(std::move(s));
+  return test::request<V>(json);
+}
+
+// EUR money in a request: Funds of `amount`, and the MoneyConfig.
+std::string eur(const Amount amount)
+{
+  return test::fundsJson(kEur, amount);
+}
+
+const std::string kEurConfig = test::moneyJson(kEur);
+
+// Dave's casino round: callback `tx` of round `roundId` at aggregator "agg".
+std::string daveRound(const std::string& roundId, const std::string& tx, UpdateBalanceReason why)
+{
+  return R"({"player_id":)" + std::to_string(kDave) + R"(,"aggregator_id":"agg","round_id":")" + roundId + R"(","aggregator_tx_id":")" + tx +
+         R"(","reason_id":)" + std::to_string(ledger_api::toInt(why));
+}
+
+// The rollback of Dave's 300 stake `target` by callback `tx` of round `roundId`: its leg and its
+// entry, as the handler looks them up.
+Result<JournalEntrySpec>
+rollbackOf(const MemoryLedger& m, const templates::Meta& meta, const std::string& roundId, const std::string& tx, const std::string& target)
+{
+  const auto entries = m.entriesByLink(Link{
+    .type = LinkType::AggregatorTx,
+    .ref  = target,
+  });
+  return casino::rolledBack(meta,
+                            req<CasinoRolledBackValidator>(daveRound(roundId, tx, UpdateBalanceReason::CasinoRollback) + R"(,"money_config":)" + kEurConfig +
+                                                           R"(,"target_tx_ids":[")" + target + R"("]})"),
+                            {{
+                              .account  = AccountType::PlayerAvailable,
+                              .toPlayer = -300,
+                            }},
+                            {test::idOf(test::itemAt(entries, 0))});
 }
 
 std::vector<Step> story()
 {
-  using namespace templates::casino;
   const auto meta = test::meta();
   return {
     {"deposit",
      [=](const MemoryLedger&)
      {
        return deposit::approved(meta,
-                                {
-                                  .player = kCarol,
-                                  .funds =
-                                    Funds{
-                                      .unit   = kEur,
-                                      .amount = 10000,
-                                    },
-                                  .provider        = "Skrill",
-                                  .transactionUuid = "dep-1",
-                                });
+                                req<DepositApprovedValidator>(R"({"player_id":)" + std::to_string(kCarol) + R"(,"funds":)" + eur(10000) +
+                                                              R"(,"provider":1,"transaction_id":")" + kDep1 + R"("})"));
      }},
     {"deposit Dave",
      [=](const MemoryLedger&)
      {
        return deposit::approved(meta,
-                                {
-                                  .player = kDave,
-                                  .funds =
-                                    Funds{
-                                      .unit   = kEur,
-                                      .amount = 10000,
-                                    },
-                                  .provider        = "Skrill",
-                                  .transactionUuid = "dep-2",
-                                });
+                                req<DepositApprovedValidator>(R"({"player_id":)" + std::to_string(kDave) + R"(,"funds":)" + eur(10000) +
+                                                              R"(,"provider":1,"transaction_id":")" + kDep2 + R"("})"));
      }},
     {"waitlist",
      [=](const MemoryLedger&)
      {
-       return ok(poker::waitlistReserved(meta,
-                                         kCarol,
-                                         "e1",
-                                         Funds{
-                                           .unit   = kEur,
-                                           .amount = 5000,
-                                         },
-                                         "wl1"));
+       return poker::waitlistReserved(meta,
+                                      req<PokerWaitlistReservedValidator>(R"({"player_id":)" + std::to_string(kCarol) +
+                                                                          R"(,"idempotency_key":"wl1","waitlist_entry_id":"e1","funds":)" + eur(5000) + "}"));
      }},
     {"seat",
      [=](const MemoryLedger&)
      {
-       return ok(poker::boughtIn(meta,
-                                 {
-                                   .player = kCarol,
-                                   .funds =
-                                     Funds{
-                                       .unit   = kEur,
-                                       .amount = 4000,
-                                     },
-                                   .entryId        = "e1",
-                                   .tableId        = "t1",
-                                   .idempotencyKey = "seat1",
-                                 }));
+       return poker::boughtIn(meta,
+                              req<PokerBoughtInValidator>(R"({"player_id":)" + std::to_string(kCarol) +
+                                                          R"(,"idempotency_key":"seat1","reason_id":12,"table_id":"t1","funds":)" + eur(4000) +
+                                                          R"(,"waitlist_entry_id":"e1"})"));
      }},
     {"buy-in Dave",
      [=](const MemoryLedger&)
      {
-       return ok(poker::boughtIn(meta,
-                                 kDave,
-                                 "t1",
-                                 Funds{
-                                   .unit   = kEur,
-                                   .amount = 4000,
-                                 },
-                                 "bi2"));
+       return poker::boughtIn(meta,
+                              req<PokerBoughtInValidator>(R"({"player_id":)" + std::to_string(kDave) +
+                                                          R"(,"idempotency_key":"bi2","reason_id":12,"table_id":"t1","funds":)" + eur(4000) + "}"));
      }},
     {"hand",
      [=](const MemoryLedger&)
      {
-       return poker::handNetsSettled(meta,
-                                     {
-                                       .tableId = "t1",
-                                       .handId  = "h1",
-                                       .rake =
-                                         Funds{
-                                           .unit   = kEur,
-                                           .amount = 50,
-                                         },
-                                       .players =
-                                         {
-                                           {
-                                             .player = kCarol,
-                                             .net =
-                                               Funds{
-                                                 .unit   = kEur,
-                                                 .amount = 1450,
-                                               },
-                                             .participation = 1,
-                                           },
-                                           {
-                                             .player = kDave,
-                                             .net =
-                                               Funds{
-                                                 .unit   = kEur,
-                                                 .amount = -1500,
-                                               },
-                                             .participation = 1,
-                                           },
-                                         },
-                                     });
+       return poker::handNetsSettled(
+         meta,
+         req<PokerHandNetsSettledValidator>(R"({"table_id":"t1","hand_id":"h1","rake":)" + eur(50) + R"(,"players":[{"player_id":)" + std::to_string(kCarol) +
+                                            R"(,"net":)" + eur(1450) + R"(,"participation":1,"left_table":false},{"player_id":)" + std::to_string(kDave) +
+                                            R"(,"net":)" + eur(-1500) + R"(,"participation":1,"left_table":false}],"reason_id":16})"));
      }},
     {"cashout",
      [=](const MemoryLedger&)
      {
-       return ok(poker::cashedOut(meta, kCarol, kEur, "t1", "co1"));
+       return poker::cashedOut(meta,
+                               req<PokerCashedOutValidator>(R"({"player_id":)" + std::to_string(kCarol) +
+                                                            R"(,"idempotency_key":"co1","reason_id":15,"table_id":"t1","money_config":)" + kEurConfig + "}"));
      }},
     {"bet",
      [=](const MemoryLedger&)
      {
-       return casino::betPlaced(meta,
-                                {
-                                  .player         = kDave,
-                                  .aggregator     = "agg",
-                                  .roundId        = "r1",
-                                  .aggregatorTxId = "b1",
-                                  .stake =
-                                    Funds{
-                                      .unit   = kEur,
-                                      .amount = 300,
-                                    },
-                                });
+       return casino::betPlaced(meta, req<CasinoBetPlacedValidator>(daveRound("r1", "b1", UpdateBalanceReason::CasinoBet) + R"(,"stake":)" + eur(300) + "}"));
      }},
     {"rollback",
      [=](const MemoryLedger& m)
      {
-       const auto entries = m.entriesByLink(Link{
-         .type = LinkType::AggregatorTx,
-         .ref  = "b1",
-       });
-       return ok(casino::rolledBack(meta,
-                                    {
-                                      .player         = kDave,
-                                      .unit           = kEur,
-                                      .aggregator     = "agg",
-                                      .roundId        = "r1",
-                                      .aggregatorTxId = "rb1",
-                                      .targetTxIds    = {"b1"},
-                                      .targetEntries  = {test::idOf(test::itemAt(entries, 0))},
-                                      .legs           = {{
-                                                  .account  = AccountType::PlayerAvailable,
-                                                  .toPlayer = -300,
-                                      }},
-                                    }));
+       return rollbackOf(m, meta, "r1", "rb1", "b1");
      }},
     {"reserve",
      [=](const MemoryLedger&)
      {
-       return ok(casino::depositReserved(meta,
-                                         kDave,
-                                         "dep-2",
-                                         Funds{
-                                           .unit   = kEur,
-                                           .amount = 2000,
-                                         }));
+       return casino::depositReserved(
+         meta,
+         req<CasinoDepositReservedValidator>(R"({"player_id":)" + std::to_string(kDave) + R"(,"deposit_id":")" + kDep2 + R"(","funds":)" + eur(2000) + "}"));
      }},
     {"activate",
      [=](const MemoryLedger&)
      {
        return casino::bonusActivated(meta,
-                                     {
-                                       .owner =
-                                         {
-                                           .player  = kDave,
-                                           .unit    = kEur,
-                                           .bonusId = "bonus-1",
-                                         },
-                                       .depositUuid = "dep-2",
-                                       .cashoutCap =
-                                         Funds{
-                                           .unit   = kEur,
-                                           .amount = 10000,
-                                         },
-                                     });
+                                     req<CasinoBonusActivatedValidator>(R"({"player_id":)" + std::to_string(kDave) + R"(,"bonus_id":"bonus-1","deposit_id":")" +
+                                                                        kDep2 + R"(","money_config":)" + kEurConfig + R"(,"cashout_cap":)" + eur(10000) + "}"));
      }},
     {"settle",
      [=](const MemoryLedger&)
      {
-       return casino::bonusSettled(meta,
-                                   {
-                                     .owner =
-                                       {
-                                         .player  = kDave,
-                                         .unit    = kEur,
-                                         .bonusId = "bonus-1",
-                                       },
-                                     .campaign   = "welcome",
-                                     .externalId = "bonus-1",
-                                     .bonusBalance =
-                                       Funds{
-                                         .unit   = kEur,
-                                         .amount = 500,
-                                       },
-                                   });
+       return casino::bonusSettled(
+         meta,
+         req<CasinoBonusSettledValidator>(R"({"player_id":)" + std::to_string(kDave) +
+                                          R"(,"bonus_id":"bonus-1","campaign_id":"welcome","settlement_id":"bonus-1","bonus_balance":)" + eur(500) +
+                                          R"(,"completed":true})"));
      }},
     {"withdraw",
      [=](const MemoryLedger&)
      {
        return withdrawal::requested(meta,
-                                    {
-                                      .player = kCarol,
-                                      .funds =
-                                        Funds{
-                                          .unit   = kEur,
-                                          .amount = 1000,
-                                        },
-                                      .provider        = "Skrill",
-                                      .transactionUuid = "wd-1",
-                                    });
+                                    req<WithdrawalRequestedValidator>(R"({"player_id":)" + std::to_string(kCarol) + R"(,"funds":)" + eur(1000) +
+                                                                      R"(,"provider":1,"transaction_id":")" + kWd1 + R"("})"));
      }},
   };
 }
@@ -556,40 +487,14 @@ namespace
 {
 PostOutcome stake(MemoryLedger& m, const std::string& tx)
 {
-  return m.ledger.post(casino::betPlaced(test::meta(UpdateBalanceReason::CasinoBet),
-                                         {
-                                           .player         = kDave,
-                                           .aggregator     = "agg",
-                                           .roundId        = "r-" + tx,
-                                           .aggregatorTxId = tx,
-                                           .stake =
-                                             Funds{
-                                               .unit   = kEur,
-                                               .amount = 300,
-                                             },
-                                         }));
+  return m.ledger.post(
+    casino::betPlaced(test::meta(UpdateBalanceReason::CasinoBet),
+                      req<CasinoBetPlacedValidator>(daveRound("r-" + tx, tx, UpdateBalanceReason::CasinoBet) + R"(,"stake":)" + eur(300) + "}")));
 }
 
 PostOutcome rollBack(MemoryLedger& m, const std::string& tx, const std::string& target)
 {
-  const auto entries = m.entriesByLink(Link{
-    .type = LinkType::AggregatorTx,
-    .ref  = target,
-  });
-  return m.ledger.post(casino::rolledBack(test::meta(UpdateBalanceReason::CasinoRollback),
-                                          {
-                                            .player         = kDave,
-                                            .unit           = kEur,
-                                            .aggregator     = "agg",
-                                            .roundId        = "r-" + target,
-                                            .aggregatorTxId = tx,
-                                            .targetTxIds    = {target},
-                                            .targetEntries  = {test::idOf(test::itemAt(entries, 0))},
-                                            .legs           = {{
-                                                        .account  = AccountType::PlayerAvailable,
-                                                        .toPlayer = -300,
-                                            }},
-                                          }));
+  return m.ledger.post(rollbackOf(m, test::meta(UpdateBalanceReason::CasinoRollback), "r-" + target, tx, target));
 }
 } // namespace
 

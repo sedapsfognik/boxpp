@@ -9,4 +9,4 @@ properties:
   table_id: RefId # The table (the game session the chips sit on)
   funds: Funds
   waitlist_entry_id: optional<RefId> # Seats the player from this waitlist entry
-  # reason: BuyIn, Rebuy or AutoRebuy
+  # reason_id: BuyIn, Rebuy or AutoRebuy

@@ -1,0 +1,10 @@
+name: PostingLegData
+type: object
+description: >
+  One side of a transfer, on one account, as the engine works it out under the locks - before the
+  journal entry and the transfer it belongs to have their ids
+properties:
+  account_id: AccountId
+  seq: Seq # the account's version after this posting
+  amount: NonZeroCents # signed - credit positive, debit negative
+  balance_after: Cents

@@ -1,5 +1,5 @@
-name: NewEntry
-type: EntryHeader
+name: NewJournalEntryData
+type: JournalEntryHeader
 description: A journal entry as the engine writes it, without its links, transfers and postings (the database adds its id)
 properties:
   request_hash: RequestHash

@@ -9,4 +9,4 @@ properties:
   buy_in: FundsOrZero # To the prize pool (0 for a freeroll)
   fee: FundsOrZero # To the house (the platform's tournament rake)
   chips: FundsOrZero # Starting chips (0 - issued later)
-  reason: UpdateBalanceReason # BuyIn, Rebuy or AutoRebuy
+  reason_id: UpdateBalanceReason # BuyIn, Rebuy or AutoRebuy

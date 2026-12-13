@@ -2,6 +2,6 @@ name: EntryPosted
 type: object
 description: What the ledger publishes after posting a payment event
 properties:
-  entry_id: optional<EntryId> # absent when nothing was posted
+  journal_entry_id: optional<JournalEntryId> # absent when nothing was posted
   result: PostingResult
   idempotency_key: IdempotencyKey

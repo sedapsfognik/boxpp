@@ -6,4 +6,4 @@ properties:
   campaign_id: RefId # Whose budget pays it (house_bonus_expense per campaign)
   funds: Funds
   table_id: optional<RefId> # Paid to the player's chips at this table instead of available
-  # reason: Why - e.g. ReferralBonus, DailyBonus, DepositBonus, KickStarterBonus
+  # reason_id: Why - e.g. ReferralBonus, DailyBonus, DepositBonus, KickStarterBonus

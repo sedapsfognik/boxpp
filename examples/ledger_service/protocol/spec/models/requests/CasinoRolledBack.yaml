@@ -5,4 +5,4 @@ description: >
 properties:
   money_config: MoneyConfig
   target_tx_ids: array<RefId> # The callback ids rolled back (each must have been posted)
-  # reason: CasinoRollback, or CasinoRefund of one bet
+  # reason_id: CasinoRollback, or CasinoRefund of one bet

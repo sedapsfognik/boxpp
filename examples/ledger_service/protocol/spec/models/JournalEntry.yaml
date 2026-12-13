@@ -1,10 +1,10 @@
 name: JournalEntry
-type: EntryHeader
+type: JournalEntryHeader
 description: >
   One business event, as the ledger stored it: what template posted it, why,
   and every transfer and posting. Entries never change; a mistake is corrected
   by a reversal (a new entry), never by editing this one.
 properties:
-  id: EntryId
+  id: JournalEntryId
   transfers: array<TransferLine>
   postings: array<PostingLine>

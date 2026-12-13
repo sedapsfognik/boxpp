@@ -24,6 +24,10 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   `create()`, which validates. Operands are a primitive number or a strong type
   of the same line (ancestors and descendants, never siblings). Overflow behaves
   as the primitive's: the caller checks untrusted values.
+- **A model a storage holds or returns ends in `Data`** (decided 2026-12-13): `AccountData`,
+  `JournalEntryData`, `TransferData`, in `models/storage/`. A PostgreSQL row and a Redis value
+  alike, so a reader tells stored data from triggers (requests, events) and answers at a glance.
+  Never `Row`: not every storage is a table.
 - **Derivation only narrows.** Derived types and models may tighten limits and
   patterns, never widen them. The only way back to a parent model is
   `XxxValidator::toParent(model)`.

@@ -1,0 +1,7 @@
+name: JournalEntryData
+type: JournalEntryHeaderData
+description: A stored journal entry with everything it posted - its links, transfers and postings
+properties:
+  links: array<JournalEntryLink>
+  transfers: array<TransferData>
+  postings: array<PostingData>

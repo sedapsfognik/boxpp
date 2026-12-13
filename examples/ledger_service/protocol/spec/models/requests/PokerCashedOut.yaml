@@ -6,4 +6,4 @@ properties:
   table_id: RefId # The table (the game session the chips sit on)
   money_config: MoneyConfig # The table's chips (money type and currency)
   funds: optional<Funds> # Absent - every chip
-  # reason: Cashout, or LogicErrorRestore for a game-server logic error
+  # reason_id: Cashout, or LogicErrorRestore for a game-server logic error

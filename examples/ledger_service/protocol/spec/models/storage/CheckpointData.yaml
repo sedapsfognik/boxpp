@@ -1,4 +1,4 @@
-name: CheckpointRow
+name: CheckpointData
 type: object
 description: How far reconciliation verified an account
 properties:

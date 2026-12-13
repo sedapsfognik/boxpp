@@ -1,11 +1,25 @@
-// Prints the seed migration generated from the standard catalog.
-//   ./ledger_seed_sql > ../db/ledger/migrations/20261205100001_standard_chart.sql
+// Prints a generated migration:
+//   ./ledger_seed_sql         > ../db/ledger/migrations/20261205100001_standard_chart.sql   (the chart)
+//   ./ledger_seed_sql --enums > ../db/ledger/migrations/20261212120001_enum_catalog_values.sql
 #include "ledger/templates/chart.h"
 
+#include <cstdint>
 #include <iostream>
+#include <span>
 
-int main()
+#include <boxpp/safe.hpp>
+
+#include <string_view>
+
+int main(int argc, char** argv)
 {
+  const std::span<char*> args(argv, static_cast<std::uint64_t>(argc < 0 ? 0 : argc)); // main's C signature, as a checked span
+  const auto* const option = boxpp::elementAt(args, 1);
+  if (option && std::string_view(*option) == "--enums")
+  {
+    std::cout << ledger::chart::enumCatalogSql();
+    return 0;
+  }
   const auto catalog = ledger::chart::standardCatalog();
   for (const auto& error : catalog->errors())
   {

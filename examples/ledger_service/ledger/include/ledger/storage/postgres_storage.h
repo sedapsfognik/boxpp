@@ -48,20 +48,20 @@ public:
   // returned object never commits or rolls back.
   static std::unique_ptr<StorageTx> join(sqlpp::postgresql::connection& callerConnection) noexcept;
 
-  StorageResult<AccountRow::CPtr> findAccount(const AccountKey& key) noexcept override;
-  StorageResult<AccountRow::CPtr> account(AccountId id) noexcept override;
-  StorageResult<std::vector<AccountRow::CPtr>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept override;
-  StorageResult<StoredEntry::CPtr> entry(JournalEntryId id) noexcept override;
+  StorageResult<AccountData::CPtr> findAccount(const AccountKey& key) noexcept override;
+  StorageResult<AccountData::CPtr> account(AccountId id) noexcept override;
+  StorageResult<std::vector<AccountData::CPtr>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept override;
+  StorageResult<JournalEntryData::CPtr> entry(JournalEntryId id) noexcept override;
   StorageResult<std::vector<JournalEntryId>> entriesByLink(const Link& link) noexcept override;
-  StorageResult<std::vector<TransferRow::CPtr>> transfersOf(AccountId account, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<TransferData::CPtr>> transfersOf(AccountId account, std::uint64_t limit) noexcept override;
   StorageResult<std::optional<JournalEntryId>> latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) noexcept override;
-  StorageResult<std::vector<AccountRow::CPtr>> accountsAfter(AccountId afterId, std::uint64_t limit) noexcept override;
-  StorageResult<std::vector<PostingRow::CPtr>> postingsOf(AccountId account, Seq afterSeq) noexcept override;
-  StorageResult<std::vector<StoredEntry::CPtr>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept override;
-  StorageResult<std::vector<UnitSum::CPtr>> balanceSumsByUnit() noexcept override;
-  StorageResult<std::vector<UnitSum::CPtr>> balanceSumsOfType(AccountType type) noexcept override;
-  StorageResult<CheckpointRow::CPtr> checkpoint(AccountId account) noexcept override;
-  StorageStatus saveCheckpoint(const CheckpointRow& checkpoint) noexcept override;
+  StorageResult<std::vector<AccountData::CPtr>> accountsAfter(AccountId afterId, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<PostingData::CPtr>> postingsOf(AccountId account, Seq afterSeq) noexcept override;
+  StorageResult<std::vector<JournalEntryData::CPtr>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<UnitSumData::CPtr>> balanceSumsByUnit() noexcept override;
+  StorageResult<std::vector<UnitSumData::CPtr>> balanceSumsOfType(AccountType type) noexcept override;
+  StorageResult<CheckpointData::CPtr> checkpoint(AccountId account) noexcept override;
+  StorageStatus saveCheckpoint(const CheckpointData& checkpoint) noexcept override;
 
   // Compares the seeded catalog tables with the C++ catalog. Returns the differences (empty = in
   // sync). Call at startup and refuse to post if they differ (Appendix B, B1).

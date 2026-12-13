@@ -13,7 +13,6 @@ namespace ledger
 inline constexpr std::uint64_t kMaxIdempotencyKey = 128;
 inline constexpr std::uint64_t kMaxAccountRef     = 64;
 inline constexpr std::uint64_t kMaxLinkRef        = 128;
-inline constexpr std::uint64_t kMaxGroupRef       = 32;
 inline constexpr std::uint64_t kMaxService        = 32;
 inline constexpr std::uint64_t kMaxActor          = 64;
 inline constexpr std::uint64_t kMaxComment        = 1024;

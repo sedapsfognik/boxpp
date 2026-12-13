@@ -35,10 +35,6 @@ std::optional<std::string> validateTransfer(const Catalog& catalog, const Templa
   {
     return "account ref too long";
   }
-  if (t.groupRef && (t.groupRef->empty() || t.groupRef->size() > kMaxGroupRef))
-  {
-    return "invalid group ref";
-  }
   auto flow = reversal ? std::make_pair(t.to.type, t.from.type) : std::make_pair(t.from.type, t.to.type);
   if (!templ.flows.count(flow))
   {
@@ -204,7 +200,7 @@ std::string requestHash(const JournalEntrySpec& spec) noexcept
     f.key(t.from);
     f.key(t.to);
     f.u64(static_cast<std::uint64_t>(t.amount));
-    f.optStr(t.groupRef);
+    f.optStr(t.groupRef ? std::optional<std::string>(t.groupRef->value()) : std::nullopt);
   }
   f.u64(spec.reads.size());
   for (const auto& k : spec.reads)

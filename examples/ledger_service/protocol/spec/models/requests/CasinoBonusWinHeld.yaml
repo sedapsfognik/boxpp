@@ -5,4 +5,4 @@ description: >
 properties:
   bonus_id: RefId # The casino bonus (its uuid)
   funds: Funds
-  # reason: The win's reason (WinLoss, ShowdownWinLoss, AwardTournamentPrizes, ...)
+  # reason_id: The win's reason (WinLoss, ShowdownWinLoss, AwardTournamentPrizes, ...)

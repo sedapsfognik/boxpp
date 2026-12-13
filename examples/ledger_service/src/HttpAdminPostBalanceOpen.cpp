@@ -1,6 +1,5 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostBalanceOpen.hpp"
 
-#include "ledger/templates/chart.h"
 #include "ledger/templates/other.h"
 #include "src/Ledger.hpp"
 
@@ -11,9 +10,7 @@ namespace
 {
 Receipt post(const BalanceOpened& body) noexcept
 {
-  const auto account = ledger::chart::playerKey(ledger::AccountType::PlayerAvailable, body.player_id().value(), ledger_service::unitOf(*body.funds()));
-  return ledger_service::answer(
-    ledger::templates::balance::opened(ledger_service::meta(body.reason()), account, ledger_service::fundsOf(*body.funds()), body.idempotency_key().value()));
+  return ledger_service::answer(ledger::templates::balance::opened(ledger_service::meta(body.reason_id()), body));
 }
 } // namespace
 

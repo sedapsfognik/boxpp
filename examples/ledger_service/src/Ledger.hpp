@@ -23,14 +23,15 @@
 #include "generated/cpp/types/Actor.hpp"
 #include "generated/cpp/types/Cents.hpp"
 #include "generated/cpp/types/Comment.hpp"
-#include "generated/cpp/types/EntryId.hpp"
 #include "generated/cpp/types/IdempotencyKey.hpp"
+#include "generated/cpp/types/JournalEntryId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "generated/cpp/types/RefId.hpp"
 #include "generated/cpp/types/Refusal.hpp"
 #include "ledger/engine/ledger.h"
 #include "ledger/templates/casino.h"
 #include "ledger/templates/common.h"
+#include "ledger/templates/requests.h"
 
 #include <memory>
 #include <optional>
@@ -60,62 +61,17 @@ void stop() noexcept;
 // Invalid and every read Failed, so nothing here throws.
 ledger::Ledger& engine() noexcept;
 
-// The ledger's unit of a MoneyConfig or of any Funds: its money type and currency, always both.
-template<class M>
-ledger::Unit unitOf(const M& m) noexcept
-{
-  return ledger::Unit{
-    .moneyType = m.money_type(),
-    .currency  = m.currency(),
-  };
-}
+// What a template reads out of a request (ledger/templates/requests.h), for the handlers that still
+// convert by hand.
+using ledger::templates::centsOf;
+using ledger::templates::fundsOf;
+using ledger::templates::textOf;
+using ledger::templates::textsOf;
+using ledger::templates::unitOf;
 
-// The cents of any Funds.
-template<class F>
-ledger::Amount centsOf(const F& f) noexcept
-{
-  return f.amount().value();
-}
-
-// Any API Funds as the ledger's.
-template<class F>
-ledger::Funds fundsOf(const F& f) noexcept
-{
-  return ledger::Funds{
-    .unit   = unitOf(f),
-    .amount = centsOf(f),
-  };
-}
-
-// An optional API Funds (a null pointer) as the ledger's.
-template<class F>
-std::optional<ledger::Funds> fundsOf(const std::shared_ptr<const F>& f) noexcept
-{
-  return f ? std::optional<ledger::Funds>(fundsOf(*f)) : std::nullopt;
-}
-
-// An optional id or text of the API (RefId, uuid, Actor, Comment) as the templates' string.
-template<class T>
-std::optional<std::string> textOf(const std::optional<T>& v) noexcept
-{
-  return v ? std::optional<std::string>(v->value()) : std::nullopt;
-}
-
-// Ids or texts of the API (RefId, …) as the templates' strings.
-template<class T>
-std::vector<std::string> textsOf(const std::vector<T>& values) noexcept
-{
-  std::vector<std::string> out;
-  out.reserve(values.size());
-  for (const auto& v : values)
-  {
-    out.push_back(v.value());
-  }
-  return out;
-}
-
-// A ledger entry id as the API's: absent for 0 (no entry). The database assigns ids from 1.
-std::optional<ledger_api::EntryId> entryIdOf(ledger::JournalEntryId id) noexcept;
+// A ledger journal entry id as the API's: absent for 0 (no journal entry). The database assigns ids
+// from 1.
+std::optional<ledger_api::JournalEntryId> journalEntryIdOf(ledger::JournalEntryId id) noexcept;
 
 // A ledger amount as the API's Cents (balances, posting lines). nullopt only beyond ±10^18,
 // which no balance reaches.
@@ -130,8 +86,6 @@ std::optional<std::string> sameUnit(const ledger::Unit& unit, const std::shared_
   return same ? std::nullopt : std::optional<std::string>("every amount of the request must be in the same money type and currency (" + unit.toString() + ")");
 }
 
-// A provider's clearing account ref: its name ("Skrill").
-std::string providerRef(ledger_api::PaymentProvider provider) noexcept;
 // The API's view of a ledger account key: its unit (money type and currency), type, owner and ref.
 // nullptr only if the model refuses it (a ref longer than an AccountRef).
 std::shared_ptr<Account> accountOf(const ledger::AccountKey& key) noexcept;
