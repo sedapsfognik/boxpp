@@ -47,7 +47,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   never defines its own enum or numeric constant for them. A new account type or template is a YAML
   value first, then the chart's description of it (`ledger/src/templates/chart.cpp`).
 - **Nothing in the ledger throws.** Templates that can refuse return `Result<JournalEntrySpec>`,
-  postings a `PostOutcome`, reads a `ReadResult`, the storage a `StorageResult`; sqlpp11's
+  postings a `PostingOutcome`, reads a `ReadResult`, the storage a `StorageResult`; sqlpp11's
   exceptions are caught in `postgres_storage.cpp` (`guarded()`, `try // nothrow: sqlpp11`) and,
   in the tests, where they connect. Every ledger function is `noexcept`, and nothing is undefined
   behaviour: checked access (`<boxpp/safe.hpp>`), overflow-checked sums. The repository's C++
@@ -60,8 +60,8 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   `CentsOrZero`, `SignedFunds` with any `Cents`, `FundsChange` with `NonZeroCents`: signed, never 0),
   and a kind of money without an amount is a `MoneyConfig` (`money_type`, `currency`). No request,
   event or answer carries a bare `Currency`, `MoneyType` or amount field. A request with several
-  amounts carries each as its own `Funds`; the handler refuses (400) amounts in different units
-  (`ledger_service::sameUnit`). In the ledger a `Unit` is the same pair, both fields mandatory.
+  amounts carries each as its own `Funds`; its template refuses (Invalid) amounts in different
+  units. The ledger's kind of money is the same `MoneyConfig`; there is no other unit type.
 - **One name per event.** An operation (`JournalTemplate`) is area + subject + verb in the past
   (`CasinoBonusActivated`); its request carries the same name; its endpoint is the same words in
   the present as a path (`/casino/bonus/activate`); its ledger function is the words after the area
@@ -72,7 +72,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   its own fields: `PlayerOperation` (player_id + idempotency key), `PlayerOperationWithReason`,
   `TournamentSeat`, `CasinoRound`, `CasinoBonus`, `PaymentHold` (in `models/requests/`) and
   `Payment` (also the root of the RabbitMQ payment events, which are the HTTP requests too). A value used in several places is a type, never repeated
-  constraints: `RefId`, `IdempotencyKey`, `Actor`, `Comment`, `PlayerId`, `EntryId`.
+  constraints: `RefId`, `IdempotencyKey`, `Actor`, `Comment`, `PlayerId`, `JournalEntryId`.
 - **Narrow everywhere, at the source.** Every model field has the strictest type that fits its
   meaning (a type from `spec/types`, an enum, a `const:`), never a bare `u64` or `string`: the
   stricter the types, the fewer the bugs and the shorter the code. A constraint goes on the model
@@ -84,15 +84,28 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 - **One posting, one transaction.** A handler posts one entry; the engine runs it in one database
   transaction (accounts locked, idempotency and the template's checks under the locks). Anything a
   posting depends on is checked inside that transaction, never read before it: an entry that acts
-  on other entries (a rollback's targets) declares them in `actsOn`, and the engine refuses, under
+  on other entries (a rollback's targets) declares them in `acts_on`, and the engine refuses, under
   the locks, a target that was reversed or already acted on.
+- **Everything the ledger passes is a generated model or strong type** (`ledger/core/types.h` names
+  them). A template takes only its operation's validated request (`deposit::approved(const
+  DepositApproved&)`): the reason, actor and comment come from the request (the operation's own
+  reason where it has none), the posting service from the engine's `LedgerOptions`. The engine
+  answers a `PostingOutcome` (a `Receipt`, plus the transfers it posted and the accounts it closed)
+  and its reads return `…Data` models by value. A model is built from its fields
+  (`XValidator::create({.field = …})`, `M::Fields`), a changed one from `m.fields()`, and the only way
+  to an ancestor is `XValidator::toAncestor(m)`: a Receipt is `PostingOutcomeValidator::toReceipt`,
+  a balance `AccountDataValidator::toAccountBalance`, never field-by-field copies. No hand-written
+  data struct a model could be; what a model can't hold (a planner, a callback) rides in a thin
+  class deriving from it (`JournalEntrySpec`, `Reconciliation`). A model built only from valid parts
+  is `certain(...)` (its refusal is a bug, `boxpp::fatal`); one from input is `made(...)`, a
+  `Result`.
 - **The storage hands out validated models, never raw values.** `ledger/engine/storage.h` returns
   the protocol's storage models (`protocol/spec/models/storage/`, every one named `…Data`:
-  `AccountData`, `JournalEntryData`, `TransferData`, `PostingData`, …) and takes them for what it writes. There is no hand-written row
-  struct: the PostgreSQL storage reads a row into its model with boxpp's row reader, the in-memory
-  storage keeps the models themselves, and `ledger/storage/rows.h` is the one place an engine value
-  becomes a model field and back. A stored row that breaks its model is a `Corrupt` storage
-  failure. The storage is hand-written (no storage spec).
+  `AccountData`, `JournalEntryData`, `TransferData`, `PostingData`, …) and takes them for what it
+  writes. There is no hand-written row struct and nothing converts between the engine and a
+  storage: the PostgreSQL storage reads a row into its model with boxpp's row reader, the in-memory
+  storage keeps the models themselves. A stored row that breaks its model is a `Corrupt` storage
+  failure (`ledger/storage/rows.h`, `stored()`). The storage is hand-written (no storage spec).
 - **One name per concept, database and protocol alike.** A column has its model field's name, so a
   row reads into its model with no mapping. A column or field that references another row or a
   catalog row is `<what>_id`, named from its own table's point of view: `ledger_account.type_id`
@@ -112,6 +125,8 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 - **The seed migration is generated** from the chart (`ledger_seed_sql`); `core_test` fails when
   they differ.
 - Every posting endpoint takes a list (`array<Model>`) and answers a list of Receipts: the handler
-  is `ledger_service::each(items, post)` over a per-item `post` that answers through
-  `ledger_service::answer()` / `refused()`, so every outcome becomes the same Receipt. RabbitMQ
-  handlers answer through `published()`.
+  is `ledger_service::each(items, post)` over a per-item `post` that is one line,
+  `return ledger_service::answer(ledger::templates::<area>::<fn>(body));`, so every outcome becomes
+  the same Receipt (`refused()` for what the handler refuses itself). RabbitMQ handlers answer
+  through `published()`. `src/Ledger.cpp` is glue only: the engine's start, outcomes as answers, and
+  reads as the API's models through `toAncestor`.

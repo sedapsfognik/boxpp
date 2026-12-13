@@ -13,12 +13,12 @@ schema snapshot).
 
 | Path | Contents |
 | --- | --- |
-| `include/ledger/core` | Value types, catalog (owner/ref/link types, account types, templates), validation, request hash, errors. Pure. |
+| `include/ledger/core` | The vocabulary (`types.h`: the protocol's models and strong types by the ledger's names), catalog (owner/ref/link types, account types, templates), validation, request hash, errors. Pure. |
 | `include/ledger/engine` | `Ledger` (post, postInTransaction, reverse, closeAccount, reads) and the storage port. |
 | `include/ledger/storage` | `MemoryStorage` (tests, the oracle) and `pg::PostgresStorage` (sqlpp11). |
-| `include/ledger/templates` | The standard chart (`chart.h`) and template modules: `payments` (namespaces `deposit`, `withdrawal`, `funds`, `debt`), `poker`, `casino`, `other` (`tournament`, `promo`, `compensation`, `payroll`, `p2p`, `managed`, `balance`, `currency`). Each function builds the entry of the operation it is named after: `deposit::approved` for `DepositApproved`. The only code that knows about tables, hands, rounds or providers. |
+| `include/ledger/templates` | The standard chart (`chart.h`) and template modules: `payments` (namespaces `deposit`, `withdrawal`, `funds`, `debt`), `poker`, `casino`, `other` (`tournament`, `promo`, `compensation`, `payroll`, `p2p`, `managed`, `balance`, `currency`). Each function takes only the validated request of the operation it is named after and builds its journal entry: `deposit::approved(const DepositApproved&)`. The only code that knows about tables, hands, rounds or providers. |
 | `include/ledger/reconcile` | Incremental invariant checks I1–I11 with checkpoints (I11: the catalog's balance links, e.g. rake points = rake × 10⁶). |
-| `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests; `compat_test.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). |
+| `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests; `compat_test.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). `test_support.h` builds requests from JSON and any other model from its fields, and holds the fixtures (in-memory ledger, PostgreSQL test database); `scenario.h` is the random operation stream over every template. |
 | `tools/seed_sql.cpp` | Prints the chart's seed migration. |
 
 The schema is the service's: `../db/ledger/migrations` (dbmate) and its snapshot `../db/ledger/schema.sql`.
@@ -52,10 +52,21 @@ new account type is a YAML value first, then its description in the chart.
 Once a migration has run anywhere that matters, it is never edited: a chart change is a new
 migration, and the seed test then compares against the chart as of that migration.
 
+## Models in, models out
+
+Every value the library takes and gives is a generated model or strong type of the service's
+protocol (`../protocol/spec`): a template takes its operation's request and builds a
+`JournalEntryDraft` (with a planner, a `JournalEntrySpec`); the engine answers a `PostingOutcome`,
+whose ancestor is the API's `Receipt`; the storage takes and returns `…Data` models
+(`AccountData`, `JournalEntryData`, …), and the engine's reads hand them out by value. A model is
+built from its `Fields` (`XValidator::create({.field = …})`), changed through `fields()`, and
+narrowed back to an ancestor only with `XValidator::toAncestor()` (`AccountDataValidator::toAccount`).
+`LedgerOptions` names the service the engine writes on every journal entry.
+
 ## How a posting works
 
 Nothing in the library throws (boxpp's error model): a template that can refuse returns
-`Result<JournalEntrySpec>`, a posting a `PostOutcome`, a read a `ReadResult`, the storage a
+`Result<JournalEntrySpec>`, a posting a `PostingOutcome`, a read a `ReadResult`, the storage a
 `StorageResult` with a `StorageFault`. sqlpp11's exceptions are caught in `postgres_storage.cpp`.
 
 `Ledger::post(spec)`: validate against the catalog → resolve/lazily create every declared
@@ -69,12 +80,12 @@ transaction. A database that fails, or stays busy through every retry, is
 
 Templates that decide amounts under the lock use a **planner**: a function of the locked balances
 that adds transfers (deposit repaying debt, a casino stake's split between the bonus deposit,
-available and held winnings, a bonus settlement, drains on cashout). The planner's parameters go into `plannerInput`, which is part of
+available and held winnings, a bonus settlement, drains on cashout). The planner's parameters go into `planner_input`, which is part of
 the request hash.
 
 When a planner leaves nothing to move (a lost casino round, a late bonus settle with no allowance
-left, an empty flush), the outcome is `PostResult::NothingToPost` and no entry is written; accounts
-the spec closes are closed if they are already empty (a tournament whose prizes emptied its pool),
+left, an empty flush), the outcome is `PostingResult::NothingToPost` and no entry is written; accounts
+the draft closes are closed if they are already empty (a tournament whose prizes emptied its pool),
 and only then does the call commit. A spec without a planner and without transfers is `Invalid`.
 
 ## PostgreSQL

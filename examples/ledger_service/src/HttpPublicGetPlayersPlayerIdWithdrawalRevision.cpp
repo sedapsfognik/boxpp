@@ -8,9 +8,5 @@
 BOXPP_HTTP(LedgerService, PlayerRef, query)
 {
   const auto read = ledger_service::withdrawalRevision(query->player_id());
-  if (read.unavailable)
-  {
-    return Result::serviceUnavailable(*read.unavailable);
-  }
-  return Result::ok(read.model);
+  return read.model ? Result::ok(*read.model) : Result::serviceUnavailable(read.unavailable);
 }
