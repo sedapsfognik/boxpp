@@ -19,7 +19,7 @@
 
 BOXPP_CHRON(DemoService)
 {
-  const auto count = demo::storage::increment(*this, "demo:heartbeats");
+  const demo::storage::Counted count = demo::storage::increment(*this, "demo:heartbeats");
   if (count.error)
   {
     return boxpp::ChronResult::error(*count.error);

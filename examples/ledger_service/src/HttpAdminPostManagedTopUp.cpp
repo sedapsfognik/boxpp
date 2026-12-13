@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostManagedTopUp.hpp"
 
 #include "ledger/templates/other/OtherTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /managed/top_up on the `admin` server - top up a house-managed player.
 // ManagedPlayerTopUp: house_managed_float → available.
@@ -16,5 +17,5 @@ Receipt post(const ManagedToppedUp& body) noexcept
 
 BOXPP_HTTP(LedgerService, ManagedToppedUp, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

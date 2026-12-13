@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoDepositRelease.hpp"
 
 #include "ledger/templates/casino/CasinoTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /casino/deposit/release on the `admin` server - release a deposit reservation no bonus took.
 // CasinoDepositReleased: player_bonus_deposit(deposit) → available, closed.
@@ -16,5 +17,5 @@ Receipt post(const CasinoDepositReleased& body) noexcept
 
 BOXPP_HTTP(LedgerService, CasinoDepositReleased, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

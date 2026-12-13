@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCompensationPay.hpp"
 
 #include "ledger/templates/other/OtherTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /compensation/pay on the `admin` server - compensation: the house makes good a problem it caused.
 // Compensation: house_compensation_expense → available.
@@ -16,5 +17,5 @@ Receipt post(const CompensationPaid& body) noexcept
 
 BOXPP_HTTP(LedgerService, CompensationPaid, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

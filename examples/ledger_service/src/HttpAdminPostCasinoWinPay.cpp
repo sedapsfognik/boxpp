@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoWinPay.hpp"
 
 #include "ledger/templates/casino/CasinoTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /casino/win/pay on the `admin` server - a casino win or refund: the aggregator → the player.
 // CasinoWin and CasinoRefund: casino_aggregator_clearing → available (or a bonus's held winnings).
@@ -16,5 +17,5 @@ Receipt post(const CasinoWinPaid& body) noexcept
 
 BOXPP_HTTP(LedgerService, CasinoWinPaid, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

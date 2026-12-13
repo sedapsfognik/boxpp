@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentCashOut.hpp"
 
 #include "ledger/templates/other/OtherTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /tournament/cash_out on the `admin` server - the player leaves the tournament table: their chips are burned.
 // TournamentCashout: player_in_play(session) → tournament_chip_issuer(t), closed.
@@ -16,5 +17,5 @@ Receipt post(const TournamentCashedOut& body) noexcept
 
 BOXPP_HTTP(LedgerService, TournamentCashedOut, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

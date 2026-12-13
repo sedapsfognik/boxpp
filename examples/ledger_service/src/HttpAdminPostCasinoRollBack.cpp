@@ -1,7 +1,10 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoRollBack.hpp"
 
 #include "ledger/templates/casino/CasinoTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/CasinoLegs.hpp"
+#include "src/glue/LedgerReads.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /casino/roll_back on the `admin` server - roll back earlier callbacks of a round.
 // CasinoRollback (and CasinoRefund of a named bet): the targets' money back the other way.
@@ -10,7 +13,7 @@ namespace
 {
 Receipt post(const CasinoRolledBack& body) noexcept
 {
-  const auto legs = ledger_service::casinoLegs(body.target_tx_ids());
+  const ledger_service::CasinoLegs legs = ledger_service::casinoLegs(body.target_tx_ids());
   if (legs.unavailable)
   {
     return ledger_service::refused(ledger::PostingResult::Unavailable, *legs.unavailable);
@@ -25,5 +28,5 @@ Receipt post(const CasinoRolledBack& body) noexcept
 
 BOXPP_HTTP(LedgerService, CasinoRolledBack, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

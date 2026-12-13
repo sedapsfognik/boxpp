@@ -1,6 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostEntryReverse.hpp"
 
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/LedgerLifetime.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /entry/reverse on the `admin` server: posts the mirror image of an entry. Entries are never
 // edited or deleted; a reversal is the correction. At most once per entry (a repeat answers
@@ -16,5 +18,5 @@ Receipt post(const EntryReversed& body) noexcept
 
 BOXPP_HTTP(LedgerService, EntryReversed, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentClose.hpp"
 
 #include "ledger/templates/other/OtherTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /tournament/close on the `admin` server - the tournament is over: what is left in the pool → the house.
 // TournamentPoolClose: the pool's rest → house_fee_income; pool and issuer closed.
@@ -16,5 +17,5 @@ Receipt post(const TournamentClosed& body) noexcept
 
 BOXPP_HTTP(LedgerService, TournamentClosed, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

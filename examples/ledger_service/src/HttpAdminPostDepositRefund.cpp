@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDepositRefund.hpp"
 
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /deposit/refund on the `admin` server: DepositRefunded. PRM refunded a held deposit to the
 // payer: the whole hold goes back to the provider; the hold closes. The body says why (80-82).
@@ -16,5 +17,5 @@ Receipt post(const DepositRefunded& body) noexcept
 
 BOXPP_HTTP(LedgerService, DepositRefunded, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

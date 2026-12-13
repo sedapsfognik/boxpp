@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoBonusSettle.hpp"
 
 #include "ledger/templates/casino/CasinoTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /casino/bonus/settle on the `admin` server - settle a casino bonus: completed or cancelled.
 // CasinoBonusCompleted (completed) or CasinoBonusForfeiture (cancelled).
@@ -16,5 +17,5 @@ Receipt post(const CasinoBonusSettled& body) noexcept
 
 BOXPP_HTTP(LedgerService, CasinoBonusSettled, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

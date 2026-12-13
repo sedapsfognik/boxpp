@@ -3,10 +3,12 @@
 #include "generated/cpp/settings/SettingsValidator.hpp"
 #include "settings/BaseSettings.hpp"
 
+#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <span>
+#include <string>
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
@@ -21,9 +23,9 @@
 
 int main(int argc, char** argv)
 {
-  const std::span<char* const> args(argv, argc > 0 ? static_cast<std::size_t>(argc) : 0);
-  const auto* const program = boxpp::firstOf(args);
-  const auto* const path    = boxpp::elementAt(args, 1);
+  const std::span<char* const> args(argv, argc > 0 ? static_cast<std::uint64_t>(argc) : 0);
+  char* const* const program = boxpp::firstOf(args);
+  char* const* const path    = boxpp::elementAt(args, 1);
   if (args.size() != 2 || path == nullptr || *path == nullptr)
   {
     std::cerr << "Usage: " << (program != nullptr && *program != nullptr ? *program : "service") << " <settings.json>" << std::endl;
@@ -40,14 +42,14 @@ int main(int argc, char** argv)
 
   const std::string settingsJson((std::istreambuf_iterator<char>(settingsFile)), std::istreambuf_iterator<char>());
 
-  const auto [settings, readError] = SettingsValidator::create<boxpp::NlohmannJsonReader>(settingsJson);
-  if (readError)
+  const boxpp::CreateResult<Settings> settings = SettingsValidator::create<boxpp::NlohmannJsonReader>(settingsJson);
+  if (settings.error)
   {
-    std::cerr << "Error parsing settings: " << *readError << std::endl;
+    std::cerr << "Error parsing settings: " << *settings.error << std::endl;
     return 1;
   }
 
-  const auto service = std::make_unique<DemoService>(settings);
+  const auto service = std::make_unique<DemoService>(settings.model);
 
   if (!service->boxpp::BaseService::start())
   {

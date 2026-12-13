@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentBuyIn.hpp"
 
 #include "ledger/templates/other/OtherTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /tournament/buy_in on the `admin` server - register, rebuy or add-on: buy-in → the pool, fee → the house, chips issued.
 // BuyIn, Rebuy, AutoRebuy: the pool, the fee and the chips in one entry.
@@ -16,5 +17,5 @@ Receipt post(const TournamentBoughtIn& body) noexcept
 
 BOXPP_HTTP(LedgerService, TournamentBoughtIn, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

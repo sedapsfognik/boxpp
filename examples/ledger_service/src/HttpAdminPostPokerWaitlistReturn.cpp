@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerWaitlistReturn.hpp"
 
 #include "ledger/templates/poker/PokerTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /poker/waitlist/return on the `admin` server - leave a waitlist: the whole entry → available.
 // WaitlistReturn: the whole entry back to available; the entry closes.
@@ -16,5 +17,5 @@ Receipt post(const PokerWaitlistReturned& body) noexcept
 
 BOXPP_HTTP(LedgerService, PokerWaitlistReturned, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDepositApprove.hpp"
 
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /deposit/approve on the `admin` server: DepositApproved. The provider approved a deposit; the
 // money comes from the provider's clearing account to the player, repaying any debt first. The
@@ -18,5 +19,5 @@ Receipt post(const DepositApproved& body) noexcept
 
 BOXPP_HTTP(LedgerService, DepositApproved, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

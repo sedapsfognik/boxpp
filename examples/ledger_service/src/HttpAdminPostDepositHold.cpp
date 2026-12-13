@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDepositHold.hpp"
 
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /deposit/hold on the `admin` server: DepositHeld. The deposit waits in the player's deposit
 // hold for PRM review.
@@ -16,5 +17,5 @@ Receipt post(const DepositHeld& body) noexcept
 
 BOXPP_HTTP(LedgerService, DepositHeld, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentRefund.hpp"
 
 #include "ledger/templates/other/OtherTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /tournament/refund on the `admin` server - buy-in and fee back, chips burned.
 // TournamentLogicErrorRestore and the tournament part of MaintenanceRestore.
@@ -16,5 +17,5 @@ Receipt post(const TournamentRefunded& body) noexcept
 
 BOXPP_HTTP(LedgerService, TournamentRefunded, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

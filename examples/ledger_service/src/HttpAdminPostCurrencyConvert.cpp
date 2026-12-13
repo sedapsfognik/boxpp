@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCurrencyConvert.hpp"
 
 #include "ledger/templates/other/OtherTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /currency/convert on the `admin` server - convert a player's money between currencies.
 // CurrencyConverted: available(from) → house_fx_position(from); house_fx_position(to) → available(to).
@@ -16,5 +17,5 @@ Receipt post(const CurrencyConverted& body) noexcept
 
 BOXPP_HTTP(LedgerService, CurrencyConverted, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoDepositReserve.hpp"
 
 #include "ledger/templates/casino/CasinoTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /casino/deposit/reserve on the `admin` server - reserve a qualifying deposit for a casino bonus.
 // CasinoDepositReserved: available → player_bonus_deposit(deposit).
@@ -16,5 +17,5 @@ Receipt post(const CasinoDepositReserved& body) noexcept
 
 BOXPP_HTTP(LedgerService, CasinoDepositReserved, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

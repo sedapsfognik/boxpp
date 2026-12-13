@@ -1,0 +1,22 @@
+#pragma once
+
+#include "ledger/core/Catalog.hpp"
+#include "ledger/engine/Ledger.hpp"
+#include "ledger/engine/Storage.hpp"
+
+#include <memory>
+
+namespace ledger_service
+{
+
+// The engine and what it runs on, for the service's lifetime: built by start() in onInit(), dropped
+// by stop() in onShutdown() (src/glue/LedgerLifetime.hpp).
+struct RunningLedger
+{
+  std::shared_ptr<const ledger::Catalog> catalog = nullptr;
+  // The `ledger` PostgreSQL database, behind the engine's storage interface.
+  std::shared_ptr<ledger::Storage> storage = nullptr;
+  std::unique_ptr<ledger::Ledger> ledger   = nullptr;
+};
+
+} // namespace ledger_service

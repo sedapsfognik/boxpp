@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPayrollPay.hpp"
 
 #include "ledger/templates/other/OtherTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /payroll/pay on the `admin` server - pay (or take back) money for work.
 // Payroll: house_payroll_expense ↔ available.
@@ -16,5 +17,5 @@ Receipt post(const PayrollPaid& body) noexcept
 
 BOXPP_HTTP(LedgerService, PayrollPaid, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

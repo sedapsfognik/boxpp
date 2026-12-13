@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerBuyIn.hpp"
 
 #include "ledger/templates/poker/PokerTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /poker/buy_in on the `admin` server - PokerBoughtIn: chips onto a table, from available or (with an entry) from a waitlist entry.
 // BuyIn, Rebuy, AutoRebuy: available or the entry → player_in_play(table); seating closes the entry.
@@ -16,5 +17,5 @@ Receipt post(const PokerBoughtIn& body) noexcept
 
 BOXPP_HTTP(LedgerService, PokerBoughtIn, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }

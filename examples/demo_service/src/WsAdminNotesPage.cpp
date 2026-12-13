@@ -2,8 +2,6 @@
 
 #include "src/storage/NotesStorage.hpp"
 
-using boxpp::WsResult;
-
 // WebSocket server `admin` (ws://host:9003/admin), message NotesPage — an
 // AdminMessage with `type_id: const 1`. The admin family numbers its messages
 // on its own, so 1 here is not the public server's Echo. Clients send
@@ -11,10 +9,10 @@ using boxpp::WsResult;
 
 BOXPP_WS(DemoService, NotesPage, body)
 {
-  auto notes = demo::storage::latestNotes(*this, body->limit());
+  boxpp::CreateResult<NoteList> notes = demo::storage::latestNotes(*this, body->limit());
   if (!notes.model)
   {
-    return WsResult<NoteList>::makeError(notes.error.value_or("database error"), 500);
+    return boxpp::WsResult<NoteList>::makeError(notes.error.value_or("database error"), 500);
   }
-  return WsResult<NoteList>(std::move(notes.model));
+  return boxpp::WsResult<NoteList>(std::move(notes.model));
 }

@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDepositRelease.hpp"
 
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /deposit/release on the `admin` server: DepositReleased. PRM cleared a held deposit: the whole
 // hold repays the player's debt first, the rest becomes available; the hold closes.
@@ -16,5 +17,5 @@ Receipt post(const DepositReleased& body) noexcept
 
 BOXPP_HTTP(LedgerService, DepositReleased, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::each(items, post));
 }
