@@ -1,0 +1,6 @@
+name: LedgerOptions
+type: object
+description: How the posting engine runs
+properties:
+  service: ServiceName # the posting service the engine writes on every entry it posts
+  max_retries: u32 # deadlock and lock-wait retries in post()

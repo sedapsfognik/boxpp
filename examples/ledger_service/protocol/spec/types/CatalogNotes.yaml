@@ -1,0 +1,4 @@
+name: CatalogNotes
+type: string
+description: What a chart catalog row is for, in words for the people who read the chart
+maxLength: 1024

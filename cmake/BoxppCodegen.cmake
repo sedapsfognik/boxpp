@@ -659,13 +659,24 @@ function(boxpp_generate_protocol)
     endforeach()
     set_source_files_properties(${SETTINGS_VALIDATOR_SOURCES} PROPERTIES GENERATED TRUE)
 
+    # Models include the models they nest by file name, so every models/ subfolder
+    # (core/, storage/, requests/, …) is an include directory of its generated code.
+    file(GLOB _model_subdirs LIST_DIRECTORIES true "${MODELS_SPEC_DIR}/*")
+    set(_MODEL_SUBDIR_INCLUDES "")
+    foreach(_sub IN LISTS _model_subdirs)
+        get_filename_component(_sub_name "${_sub}" NAME)
+        if(IS_DIRECTORY "${_sub}" AND NOT _sub_name STREQUAL "http_headers")
+            list(APPEND _MODEL_SUBDIR_INCLUDES "${MODELS_GENERATED_DIR}/${_sub_name}")
+        endif()
+    endforeach()
+
     # Shared include directory list for all generated code targets
     set(_PROTOCOL_INCLUDE_DIRS
         ${PROTOCOL_ROOT}
         ${GENERATED_DIR}
         ${GENERATED_DIR}/cpp
         ${MODELS_GENERATED_DIR}
-        ${MODELS_GENERATED_DIR}/requests
+        ${_MODEL_SUBDIR_INCLUDES}
         ${ENUMS_GENERATED_DIR}
         ${SERVICE_GENERATED_DIR}
         ${ALL_SERVICE_INCLUDE_DIRS}
@@ -826,3 +837,4 @@ function(boxpp_generate_sql_tables)
         target_include_directories(${ARG_TARGET} PUBLIC "${_gen_root}")
     endif()
 endfunction()
+

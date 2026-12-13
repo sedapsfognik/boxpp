@@ -18,9 +18,19 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   `uint64_t`: no implicit or explicit conversion in either direction.
   Behaviour goes in free functions, never in a hand-written class (`cpp.class`
   is rejected).
+- **A number has its root primitive's arithmetic, and every result is that
+  primitive** (decided 2026-12-12): `+ - * / %`, unary `+ -` and the comparisons
+  (`<boxpp/types/strong_number.hpp>`). The way back to the strong type is
+  `create()`, which validates. Operands are a primitive number or a strong type
+  of the same line (ancestors and descendants, never siblings). Overflow behaves
+  as the primitive's: the caller checks untrusted values.
+- **A model a storage holds or returns ends in `Data`** (decided 2026-12-13): `AccountData`,
+  `JournalEntryData`, `TransferData`, in `models/storage/`. A PostgreSQL row and a Redis value
+  alike, so a reader tells stored data from triggers (requests, events) and answers at a glance.
+  Never `Row`: not every storage is a table.
 - **Derivation only narrows.** Derived types and models may tighten limits and
-  patterns, never widen them. The only way back to a parent model is
-  `XxxValidator::toParent(model)`.
+  patterns, never widen them. The only way back to an ancestor model is
+  `XxxValidator::to<Ancestor>(model)`, by value, for every ancestor.
 - **Resources are declared by name and always required.** There is no optional
   resource and no `optional: true` flag. "Optional" in boxpp means only `optional<T>`.
 - **One driver per database.** Don't offer "PostgreSQL or MySQL" variants of
@@ -81,7 +91,9 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   - `i8`…`i64`, `u8`…`u64`, `f32`, `f64`, `bool`, `string`, `json`
   - a model or enum by PascalCase name
   - a derived type
-  - `array<T>`, which nests with `optional<…>`
+  - `array<T>`, which nests with `optional<…>`; `array<SomeEnum>` is a `std::vector` of the enum,
+    each element read and written like a scalar field of that enum (an `integer_enum` a number, a
+    `string_enum` its name), an unknown one an error naming its index
 - Constraints: `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, and for
   integers `except: [..]` (values the range allows but the field doesn't, e.g.
   `except: [0]`; each must lie in the range). Patterns use Boost.Regex.
@@ -90,6 +102,25 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   plus `<Model>Validator.hpp`, the only way to build one
   (`create(...)` → `CreateResult`, `write<T>()` → `WriteResult`). A model instance
   is valid by construction.
+- A model holds the models it nests **by value**: a required one is a plain member
+  (`const Address& home()`, never null, so reading fails when it is missing), an optional or
+  nullable one a `std::optional` (`const std::optional<Address>&`), an array a `std::vector`.
+  So no model may contain itself, directly or through others (`A` → `B` → `optional<A>`):
+  generation fails (`check_nesting`, `spec/models.py`); arrays don't count. Whole models still
+  travel as `Ptr`/`CPtr` (`std::shared_ptr`), the way validators hand them out.
+- `create(...)` and the constructor take every field in the flattened spec's order (a derived
+  model: its parents' fields first, then its own).
+- Every model has `struct M::Fields`: its fields in the same order, named as in the spec, with the
+  model's member types. A required field has no default (a required strong type or model left out
+  doesn't compile); an optional one is `std::nullopt`, an array empty. `create(const M::Fields&)`
+  validates like `create(...)`, so business code names what it means
+  (`create({.reason_id = …, .close_after = {hold}})`, C++20; member order in C++17), and
+  `fields()` returns a copy of a model's values, to derive a changed one. A braced list always
+  means `Fields`: a one-field model's `create(value)` is a template for that reason. So no field
+  may be named `fields` (`spec/models.py` refuses it).
+- Every model has `==`, `!=` and `<`, lexicographic over its fields in the spec's order
+  (`std::tie`), so it can key a `std::map`. Every field type compares: a `json` field is its text,
+  and an `f32`/`f64` is never NaN (`DoubleFieldValidator` refuses it).
 
 ## Derived types (`spec/types/`)
 
@@ -102,7 +133,9 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   duplicate, a primitive's name or a cycle fails generation.
 - Each type is one of two kinds:
   - **strong** (the default): a generated class with `create()` → `ValueResult`,
-    `value()`, comparisons and `std::hash`, and no conversions.
+    `value()`, comparisons and `std::hash`, and no conversions. A number also
+    derives from `boxpp::StrongNumber` and lists its `lineage` (itself and its
+    strong ancestors), which gives it its root's arithmetic.
   - **representation**: `cpp.type`, `cpp.from`, `cpp.to`, `cpp.include` map it
     to an existing C++ type (`std::chrono::…`). It must derive from a primitive.
 
@@ -110,6 +143,10 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 
 - `type: <ParentModel>` inherits every field. Parent fields come first, then the
   child's own. The spec may omit `properties:`.
+- A derived model's validator has `static Ancestor toAncestor(const Model&) noexcept` for every
+  ancestor up the chain (parent, grandparent, …, the root model): the ancestor by value, built
+  through the ancestor's validator from the model's values for its fields. A valid model is a
+  valid ancestor, so a failure is a programming error (`boxpp::fatal`).
 - Protobuf field numbers: the root model's fields get 1…99, and each derivation
   level starts at `level*100+1`. `protoNumber:` pins a number.
 - `const: <value>` fixes a required integer or string field, within the field's

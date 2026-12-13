@@ -10,20 +10,7 @@ namespace
 {
 Receipt post(const PokerBoughtIn& body) noexcept
 {
-  const auto meta = ledger_service::meta(body.reason());
-  if (const auto& entry = body.entry())
-  {
-    const ledger::templates::poker::SeatArgs seat{
-      .player         = body.player().value(),
-      .funds          = ledger_service::fundsOf(*body.funds()),
-      .entryId        = entry->value(),
-      .tableId        = body.table().value(),
-      .idempotencyKey = body.idempotency_key().value(),
-    };
-    return ledger_service::answer(ledger_service::engine().post(ledger::templates::poker::boughtIn(meta, seat)));
-  }
-  return ledger_service::answer(ledger_service::engine().post(ledger::templates::poker::boughtIn(
-    meta, body.player().value(), body.table().value(), ledger_service::fundsOf(*body.funds()), body.idempotency_key().value())));
+  return ledger_service::answer(ledger::templates::poker::boughtIn(body));
 }
 } // namespace
 

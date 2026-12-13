@@ -48,6 +48,8 @@ RULES: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"\bstd::regex\b"), "std::regex: use Boost.Regex (and catch it at the boundary)"),
     (re.compile(r"\bboost::lexical_cast\b"), "boost::lexical_cast: use std::from_chars / std::to_chars"),
     (re.compile(r"\bstd::rethrow_exception\b|\bstd::throw_with_nested\b"), "rethrow: never rethrow"),
+    (re.compile(r"\b(?:and|or|not|bitand|bitor|xor|compl|and_eq|or_eq|xor_eq|not_eq)\b"),
+     "alternative operator token: write &&, ||, !, &, |, ^, ~, &=, |=, ^=, != (one spelling per operator)"),
 ]
 
 

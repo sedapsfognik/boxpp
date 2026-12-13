@@ -4,4 +4,4 @@ description: >
   A withdrawal that goes back to the player's available balance - cancelled by the player or by
   staff, or declined - and why.
 properties:
-  reason: UpdateBalanceReason # e.g. WithdrawalCancelByPlayer, WithdrawalWebhookDeclineByPp, WithdrawalCancelByPrm
+  reason_id: UpdateBalanceReason # e.g. WithdrawalCancelByPlayer, WithdrawalWebhookDeclineByPp, WithdrawalCancelByPrm

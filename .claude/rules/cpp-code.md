@@ -55,6 +55,12 @@ code the generators emit. They are decided; don't propose the alternatives again
 - Mutable state is the exception and must be obvious: an accumulator in a loop, a builder that is
   filled and then returned, an output being assembled. Even then, initialise it in its declaration.
 
+## One spelling per operator
+
+- `&&`, `||`, `!` (and `&`, `|`, `^`, `~`, `!=` …), never the alternative tokens `and`, `or`, `not`,
+  `bitand`, `xor`, `not_eq`. `tools/boxpp-nothrow` refuses them in our code and in generated code,
+  so the build fails on one (a compiler flag can't do it: sqlpp11's headers use `not`).
+
 ## Formatting is clang-format's
 
 - `.clang-format` at the repository root is the style (clang-format 21). Run `tools/boxpp-format`
@@ -63,9 +69,9 @@ code the generators emit. They are decided; don't propose the alternatives again
 - **A designated initialiser with more than one member ends with a trailing comma**, so
   clang-format puts each member on its own line:
   ```cpp
-  const Unit unit{
-    .moneyType = MoneyType::RealMoney,
-    .currency  = Currency::EUR,
+  const MoneyConfig::Fields moneyConfig{
+    .money_type_id = MoneyType::RealMoney,
+    .currency_id   = Currency::EUR,
   };
   ```
 - Every `if`, `else`, `for` and `while` body is a braced block, one line or not (`InsertBraces`

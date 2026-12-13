@@ -2,17 +2,43 @@
 
 // A random but reproducible stream of business operations through the templates. Used by the
 // property tests (invariants hold after any sequence) and by the differential test (PostgreSQL storage
-// produces exactly the same balances as the in-memory oracle).
+// produces exactly the same balances as the in-memory oracle). Every operation is a request model,
+// as a client sends it, through its template; the hand settlement, which has no endpoint, is built
+// from its model.
 
+#include "CasinoBetPlacedValidator.hpp"
+#include "CasinoBonusActivatedValidator.hpp"
+#include "CasinoDepositReservedValidator.hpp"
+#include "CasinoWinPaidValidator.hpp"
+#include "DepositApprovedValidator.hpp"
+#include "DepositChargedBackValidator.hpp"
+#include "DepositExtrasValidator.hpp"
+#include "HandSettlementValidator.hpp"
+#include "P2pTransferredValidator.hpp"
+#include "PokerBoughtInValidator.hpp"
+#include "PokerCashedOutValidator.hpp"
+#include "PotContributionValidator.hpp"
+#include "PotValidator.hpp"
+#include "PotWinnerValidator.hpp"
+#include "PromoCreditedValidator.hpp"
+#include "WithdrawalPaidValidator.hpp"
+#include "WithdrawalRequestedValidator.hpp"
+#include "WithdrawalReturnedValidator.hpp"
+#include "WithdrawalWithheldValidator.hpp"
 #include "ledger/templates/casino.h"
 #include "ledger/templates/other.h"
 #include "ledger/templates/payments.h"
 #include "ledger/templates/poker.h"
 #include "test_support.h"
 
+#include <cstdint>
+#include <iterator>
 #include <map>
+#include <optional>
 #include <random>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ledger::test
@@ -20,23 +46,26 @@ namespace ledger::test
 
 struct ScenarioStats
 {
-  std::map<PostingResult, int> results;
-  int steps = 0;
+  std::map<PostingResult, std::uint64_t> results = {};
+  std::uint64_t steps                            = 0;
 };
 
 class Scenario
 {
 public:
-  Scenario(Ledger& ledger, std::uint32_t seed, int players = 8) : ledger_(ledger), rng_(seed), players_(players)
+  Scenario(Ledger& ledger, const std::uint32_t seed, const std::uint32_t players = 8) noexcept
+    : ledger_(ledger)
+    , rng_(seed)
+    , players_(players == 0 ? 1 : players)
   {
   }
 
-  ScenarioStats run(int steps)
+  ScenarioStats run(const std::uint64_t steps) noexcept
   {
     ScenarioStats st;
-    for (int i = 0; i < steps; ++i)
+    for (std::uint64_t i = 0; i < steps; ++i)
     {
-      PostingResult r = step(i);
+      const PostingResult r = step(i);
       st.results.try_emplace(r, 0).first->second++;
       st.steps++;
     }
@@ -46,91 +75,164 @@ public:
 private:
   // A random element, or nullptr when there is none (no draw then).
   template<class Container>
-  const typename Container::value_type* pick(const Container& c)
+  const typename Container::value_type* pick(const Container& c) noexcept
   {
     return c.empty() ? nullptr : boxpp::elementAt(c, rng_() % c.size());
   }
 
-  OwnerId player()
+  std::uint64_t player() noexcept
   {
     return rng_() % players_ + 1;
   }
 
-  Amount amount(Amount max)
+  Amount amount(const std::uint64_t max) noexcept
   {
     return static_cast<Amount>(rng_() % max) + 1;
   }
 
-  Unit unit()
+  MoneyConfig randomMoneyConfig() noexcept
   {
     return rng_() % 4 == 0 ? kUsd : kEur;
   }
 
-  std::string id(const char* p, int i)
+  static std::string id(const char* p, const std::uint64_t i) noexcept
   {
     return std::string(p) + std::to_string(i);
   }
 
-  PostingResult post(const Result<JournalEntrySpec>& s)
+  PostingResult post(const Result<JournalEntrySpec>& s) noexcept
   {
-    return s.ok() ? post(*s.value) : PostingResult::Invalid;
-  }
-
-  PostingResult post(const JournalEntrySpec& s)
-  {
-    auto out = ledger_.post(s);
-    if (out.result == PostingResult::Posted)
+    if (!s.value)
     {
-      posted_.push_back(out.entryId);
+      return PostingResult::Invalid;
+    }
+    const auto out = ledger_.post(*s.value);
+    if (out.result() == PostingResult::Posted && out.journal_entry_id())
+    {
+      posted_.push_back(*out.journal_entry_id());
       if (rng_() % 8 == 0)
       {
-        replay_.push_back(s);
+        replay_.push_back(*s.value);
       }
     }
-    return out.result;
+    return out.result();
   }
 
-  PostingResult step(int i)
+  // A request of type V from its JSON fields (without the braces).
+  template<class V>
+  static ModelOf<V> req(const std::string& fields) noexcept
+  {
+    return request<V>("{" + fields + "}");
+  }
+
+  static std::string text(const char* name, const std::string& value) noexcept
+  {
+    return std::string("\"") + name + "\":\"" + value + "\"";
+  }
+
+  static std::string number(const char* name, const std::uint64_t value) noexcept
+  {
+    return std::string("\"") + name + "\":" + std::to_string(value);
+  }
+
+  static std::string fundsField(const char* name, const MoneyConfig& moneyConfig, const Amount amount) noexcept
+  {
+    return std::string("\"") + name + "\":" + fundsJson(moneyConfig, amount);
+  }
+
+  // A payment's fields (Payment): what a withdrawal's every step names, whatever its request.
+  static std::string payment(const std::uint64_t player,
+                             const MoneyConfig& moneyConfig,
+                             const Amount amount,
+                             const ledger_api::PaymentProvider provider,
+                             const std::string& transactionId) noexcept
+  {
+    return number("player_id", player) + "," + fundsField("funds", moneyConfig, amount) + "," + number("provider", ledger_api::toInt(provider)) + "," +
+           text("transaction_id", transactionId);
+  }
+
+  // The fields every player operation starts with (PlayerOperationWithReason).
+  static std::string operation(const std::uint64_t player, const std::string& key, const UpdateBalanceReason reason) noexcept
+  {
+    return number("player_id", player) + "," + text("idempotency_key", key) + "," + number("reason_id", ledger_api::toInt(reason));
+  }
+
+  // A casino round's fields (CasinoRound).
+  std::string casinoRound(const std::uint64_t player, const std::string& roundId, const std::string& txId, const UpdateBalanceReason reason) const noexcept
+  {
+    const auto bonus = bonusOf(player);
+    return number("player_id", player) + "," + text("aggregator_id", "slotegrator") + "," + text("round_id", roundId) + "," + text("aggregator_tx_id", txId) +
+           (bonus ? "," + text("bonus_id", *bonus) : std::string()) + "," + number("reason_id", ledger_api::toInt(reason));
+  }
+
+  // A hand between seated players `a` and `b` at `table`: one pot, `b` wins it.
+  PostingResult hand(const std::string& table, const std::string& handId, const std::uint64_t a, const std::uint64_t b) noexcept
+  {
+    const Amount ca   = amount(30);
+    const Amount cb   = amount(30);
+    const Amount rake = (ca + cb) / 20;
+    // The hand with the per-player results the game server reports.
+    const auto settlement = [&](const std::vector<PlayerNet>& reported) noexcept
+    {
+      return make<HandSettlementValidator>({
+        .table_id      = strong<ledger_api::RefId>(table),
+        .hand_id       = strong<ledger_api::RefId>(handId),
+        .money_config  = kEur,
+        .pots          = {make<PotValidator>({
+                   .rake          = strong<ledger_api::CentsOrZero>(rake),
+                   .contributions = {make<PotContributionValidator>({
+                                       .player_id = strong<PlayerId>(a),
+                                       .amount    = strong<PositiveCents>(ca),
+                            }),
+                                     make<PotContributionValidator>({
+                                       .player_id = strong<PlayerId>(b),
+                                       .amount    = strong<PositiveCents>(cb),
+                            })},
+                   .winners       = {make<PotWinnerValidator>({
+                           .player_id = strong<PlayerId>(b),
+                           .share     = strong<ledger_api::PotShare>(1),
+          })},
+        })},
+        .reported_nets = reported,
+        .reported_rake = strong<ledger_api::CentsOrZero>(rake),
+        .rake_shards   = 16,
+        .reason_id     = UpdateBalanceReason::WinLoss,
+      });
+    };
+    const auto allocation = templates::poker::allocateHand(settlement({}));
+    if (!allocation.value)
+    {
+      return PostingResult::Invalid;
+    }
+    return post(templates::poker::handSettled(settlement(allocation.value->nets())));
+  }
+
+  PostingResult step(const std::uint64_t i) noexcept
   {
     using namespace templates;
-    const auto m = meta();
+    // Every draw is its own statement, in the order the old argument structs drew them: the order of
+    // a `+` chain's operands is unspecified.
     switch (rng_() % 16)
     {
       case 0:
       case 1:
       {
-        const Unit u = unit();
-        const deposit::Args d{
-          .player = player(),
-          .funds =
-            Funds{
-              .unit   = u,
-              .amount = amount(500),
-            },
-          .provider         = rng_() % 2 ? "pp-a" : "pp-b",
-          .transactionUuid  = id("dep", i),
-          .houseAbsorbedFee = rng_() % 3 == 0 ? std::optional<Funds>(Funds{
-                                                  .unit   = u,
-                                                  .amount = amount(5),
-                                                })
-                                              : std::nullopt,
-        };
-        return post(deposit::approved(m, d));
+        const MoneyConfig moneyConfig   = randomMoneyConfig();
+        const std::uint64_t p           = player();
+        const Amount a                  = amount(500);
+        const auto provider             = rng_() % 2 ? ledger_api::PaymentProvider::Skrill : ledger_api::PaymentProvider::MuchBetter;
+        const std::optional<Amount> fee = rng_() % 3 == 0 ? std::optional<Amount>(amount(5)) : std::nullopt;
+        const auto extras = fee ? std::optional<DepositExtras>(make<DepositExtrasValidator>({.house_absorbed_fee = funds(moneyConfig, *fee)})) : std::nullopt;
+        return post(deposit::approved(req<DepositApprovedValidator>(payment(p, moneyConfig, a, provider, uuid(1000000 + i))), extras));
       }
       case 2:
       {
-        const withdrawal::Args w{
-          .player = player(),
-          .funds =
-            Funds{
-              .unit   = unit(),
-              .amount = amount(200),
-            },
-          .provider        = "pp-a",
-          .transactionUuid = id("wd", i),
-        };
+        const std::uint64_t p         = player();
+        const MoneyConfig moneyConfig = randomMoneyConfig();
+        const Amount a                = amount(200);
+        const std::string w{payment(p, moneyConfig, a, ledger_api::PaymentProvider::Skrill, uuid(2000000 + i))};
         pendingWithdrawals_.push_back(w);
-        return post(withdrawal::requested(m, w));
+        return post(withdrawal::requested(req<WithdrawalRequestedValidator>(w)));
       }
       case 3:
       {
@@ -139,63 +241,51 @@ private:
         {
           return PostingResult::Invalid;
         }
-        const auto w = *picked;
+        const std::string w = *picked;
         switch (rng_() % 3)
         {
           case 0:
-            return post(withdrawal::paid(m, w));
+            return post(withdrawal::paid(req<WithdrawalPaidValidator>(w)));
           case 1:
-            return post(withdrawal::returned(m, w));
+            return post(withdrawal::returned(
+              req<WithdrawalReturnedValidator>(w + "," + number("reason_id", ledger_api::toInt(UpdateBalanceReason::WithdrawalCancelByPlayer)))));
           default:
-            return post(withdrawal::withheld(m, w));
+            return post(withdrawal::withheld(
+              req<WithdrawalWithheldValidator>(w + "," + number("reason_id", ledger_api::toInt(UpdateBalanceReason::WithdrawalDeclineByPrm)))));
         }
       }
       case 4:
       {
-        const deposit::ChargebackArgs c{
-          .player = player(),
-          .funds =
-            Funds{
-              .unit   = unit(),
-              .amount = amount(100),
-            },
-          .provider        = "pp-b",
-          .transactionUuid = id("cb", i),
-          .providerStatus  = "cb",
-        };
-        return post(deposit::chargedBack(m, c));
+        const std::uint64_t p         = player();
+        const MoneyConfig moneyConfig = randomMoneyConfig();
+        const Amount a                = amount(100);
+        return post(deposit::chargedBack(req<DepositChargedBackValidator>(
+          payment(p, moneyConfig, a, ledger_api::PaymentProvider::MuchBetter, uuid(3000000 + i)) + "," + text("provider_status", "cb"))));
       }
       case 5:
-        return post(p2p::transferred(m,
-                                     player(),
-                                     player(),
-                                     Funds{
-                                       .unit   = unit(),
-                                       .amount = amount(100),
-                                     },
-                                     id("p2p", i)));
+      {
+        const std::uint64_t from      = player();
+        const std::uint64_t to        = player();
+        const MoneyConfig moneyConfig = randomMoneyConfig();
+        const Amount a                = amount(100);
+        return post(p2p::transferred(req<P2pTransferredValidator>(number("from_player_id", from) + "," + number("to_player_id", to) + "," +
+                                                                  fundsField("funds", moneyConfig, a) + "," + text("idempotency_key", id("p2p", i)))));
+      }
       case 6:
-        return post(promo::credited(m,
-                                    player(),
-                                    "camp",
-                                    Funds{
-                                      .unit   = unit(),
-                                      .amount = amount(50),
-                                    },
-                                    id("promo", i)));
+      {
+        const std::uint64_t p         = player();
+        const MoneyConfig moneyConfig = randomMoneyConfig();
+        const Amount a                = amount(50);
+        return post(promo::credited(req<PromoCreditedValidator>(operation(p, id("promo", i), UpdateBalanceReason::ReferralBonus) + "," +
+                                                                text("campaign_id", "camp") + "," + fundsField("funds", moneyConfig, a))));
+      }
       case 7:
       {
-        OwnerId p         = player();
-        std::string table = "tbl" + std::to_string(rng_() % 3);
-        Amount chips      = amount(200);
-        auto r            = post(poker::boughtIn(m,
-                                      p,
-                                      table,
-                                      Funds{
-                                                   .unit   = kEur,
-                                                   .amount = chips,
-                                      },
-                                      id("bi", i)));
+        const std::uint64_t p   = player();
+        const std::string table = "tbl" + std::to_string(rng_() % 3);
+        const Amount chips      = amount(200);
+        const auto r = post(poker::boughtIn(req<PokerBoughtInValidator>(operation(p, id("bi", i), UpdateBalanceReason::Rebuy) + "," + text("table_id", table) +
+                                                                        "," + fundsField("funds", kEur, chips))));
         if (r == PostingResult::Posted)
         {
           tables_.insert({p, table});
@@ -205,8 +295,8 @@ private:
       case 8:
       {
         // A hand between two seated players at the same table.
-        std::vector<OwnerId> seated;
-        std::string table = "tbl" + std::to_string(rng_() % 3);
+        std::vector<std::uint64_t> seated;
+        const std::string table = "tbl" + std::to_string(rng_() % 3);
         for (const auto& [p, t] : tables_)
         {
           if (t == table)
@@ -224,20 +314,7 @@ private:
         {
           return PostingResult::Invalid;
         }
-        const OwnerId a = *pickedA;
-        const OwnerId b = *pickedB;
-        Amount ca = amount(30), cb = amount(30);
-        Amount rake = (ca + cb) / 20;
-        poker::HandSettlementArgs h;
-        h.tableId      = table;
-        h.handId       = id("hand", i);
-        h.unit         = kEur;
-        h.pots         = {poker::Pot{rake, {{a, ca}, {b, cb}}, {{b, 1}}}};
-        auto alloc     = poker::allocateHand(h);
-        h.reportedNet  = alloc.value->net;
-        h.reportedRake = rake;
-        auto spec      = poker::handSettled(m, h);
-        return post(*spec.value);
+        return hand(table, id("hand", i), *pickedA, *pickedB);
       }
       case 9:
       {
@@ -245,42 +322,28 @@ private:
         {
           return PostingResult::Invalid;
         }
-        auto it = std::next(tables_.begin(), rng_() % tables_.size());
-        auto r  = post(poker::cashedOut(m, it->first, kEur, it->second, id("co", i)));
+        const auto it = std::next(tables_.begin(), static_cast<std::int64_t>(rng_() % tables_.size()));
+        const auto r  = post(poker::cashedOut(req<PokerCashedOutValidator>(operation(it->first, id("co", i), UpdateBalanceReason::Cashout) + "," +
+                                                                          text("table_id", it->second) + ",\"money_config\":" + moneyJson(kEur))));
         tables_.erase(it);
         return r;
       }
       case 10:
       {
-        OwnerId p           = player();
-        std::string b       = id("bonus", i);
-        std::string d       = id("deposit", i);
-        const auto reserved = post(casino::depositReserved(m,
-                                                           p,
-                                                           d,
-                                                           Funds{
-                                                             .unit   = kEur,
-                                                             .amount = amount(20),
-                                                           }));
+        const std::uint64_t p = player();
+        const std::string b   = id("bonus", i);
+        const std::string d   = uuid(4000000 + i);
+        const Amount reserve  = amount(20);
+        const auto reserved   = post(casino::depositReserved(
+          req<CasinoDepositReservedValidator>(number("player_id", p) + "," + text("deposit_id", d) + "," + fundsField("funds", kEur, reserve))));
         if (reserved != PostingResult::Posted)
         {
           return reserved;
         }
-        const casino::ActivateArgs a{
-          .owner =
-            {
-              .player  = p,
-              .unit    = kEur,
-              .bonusId = b,
-            },
-          .depositUuid = d,
-          .cashoutCap =
-            Funds{
-              .unit   = kEur,
-              .amount = amount(100),
-            },
-        };
-        const auto activated = post(casino::bonusActivated(m, a));
+        const Amount cap = amount(100);
+        const auto activated =
+          post(casino::bonusActivated(req<CasinoBonusActivatedValidator>(number("player_id", p) + "," + text("bonus_id", b) + "," + text("deposit_id", d) +
+                                                                         ",\"money_config\":" + moneyJson(kEur) + "," + fundsField("cashout_cap", kEur, cap))));
         if (activated == PostingResult::Posted)
         {
           bonuses_.push_back({p, b});
@@ -290,42 +353,23 @@ private:
       case 11:
       case 12:
       {
-        const OwnerId p = player();
-        const casino::BetArgs bet{
-          .player         = p,
-          .aggregator     = "slotegrator",
-          .roundId        = id("round", i),
-          .aggregatorTxId = id("bet", i),
-          .stake =
-            Funds{
-              .unit   = kEur,
-              .amount = amount(40),
-            },
-          .bonusId = bonusOf(p),
-        };
-        const auto out = ledger_.post(casino::betPlaced(m, bet));
-        if (out.result == PostingResult::Posted)
+        // Not replayed: a bet is posted straight, as the old stream did.
+        const std::uint64_t p = player();
+        const Amount a        = amount(40);
+        const auto out        = ledger_.post(casino::betPlaced(
+          req<CasinoBetPlacedValidator>(casinoRound(p, id("round", i), id("bet", i), UpdateBalanceReason::CasinoBet) + "," + fundsField("stake", kEur, a))));
+        if (out.result() == PostingResult::Posted && out.journal_entry_id())
         {
-          posted_.push_back(out.entryId);
+          posted_.push_back(*out.journal_entry_id());
         }
-        return out.result;
+        return out.result();
       }
       case 13:
       {
-        const OwnerId p = player();
-        const casino::WinArgs w{
-          .player         = p,
-          .aggregator     = "slotegrator",
-          .roundId        = id("round", i),
-          .aggregatorTxId = id("win", i),
-          .funds =
-            Funds{
-              .unit   = kEur,
-              .amount = amount(30),
-            },
-          .bonusId = bonusOf(p),
-        };
-        return post(casino::winPaid(m, w));
+        const std::uint64_t p = player();
+        const Amount a        = amount(30);
+        return post(casino::winPaid(
+          req<CasinoWinPaidValidator>(casinoRound(p, id("round", i), id("win", i), UpdateBalanceReason::CasinoWin) + "," + fundsField("funds", kEur, a))));
       }
       case 14:
       {
@@ -334,7 +378,7 @@ private:
         {
           return PostingResult::Invalid;
         }
-        return ledger_.reverse(*target, UpdateBalanceReason::ManualBalanceEdit, "test").result;
+        return ledger_.reverse(*target, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test")).result();
       }
       default:
       {
@@ -343,7 +387,7 @@ private:
         {
           return PostingResult::Invalid;
         }
-        const auto r = ledger_.post(*replayed).result;
+        const auto r = ledger_.post(*replayed).result();
         EXPECT_EQ(r, PostingResult::AlreadyPosted) << "replay was not idempotent";
         return r;
       }
@@ -351,7 +395,7 @@ private:
   }
 
   // The live bonus of a player, if the scenario activated one.
-  std::optional<std::string> bonusOf(OwnerId player) const
+  std::optional<std::string> bonusOf(const std::uint64_t player) const noexcept
   {
     for (const auto& [p, b] : bonuses_)
     {
@@ -365,12 +409,12 @@ private:
 
   Ledger& ledger_;
   std::mt19937 rng_;
-  int players_;
+  std::uint32_t players_;
   std::vector<JournalEntryId> posted_;
   std::vector<JournalEntrySpec> replay_;
-  std::vector<templates::withdrawal::Args> pendingWithdrawals_;
-  std::set<std::pair<OwnerId, std::string>> tables_;
-  std::vector<std::pair<OwnerId, std::string>> bonuses_;
+  std::vector<std::string> pendingWithdrawals_; // each requested withdrawal's payment fields (Payment), whatever request takes them
+  std::set<std::pair<std::uint64_t, std::string>> tables_;
+  std::vector<std::pair<std::uint64_t, std::string>> bonuses_;
 };
 
 } // namespace ledger::test

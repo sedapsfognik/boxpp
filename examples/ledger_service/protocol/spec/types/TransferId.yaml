@@ -1,0 +1,4 @@
+name: TransferId
+type: u64
+description: A transfer's row id (the database's, never 0)
+minimum: 1

@@ -10,21 +10,7 @@ namespace
 {
 Receipt post(const CasinoBonusSettled& body) noexcept
 {
-  const ledger::templates::casino::SettleArgs settle{
-    .owner =
-      {
-        .player  = body.player().value(),
-        .unit    = ledger_service::unitOf(*body.bonus_balance()),
-        .bonusId = body.bonus().value(),
-      },
-    .campaign     = body.campaign().value(),
-    .externalId   = body.external_id().value(),
-    .bonusBalance = ledger_service::fundsOf(*body.bonus_balance()),
-    .completed    = body.completed(),
-    .cashoutCap   = ledger_service::fundsOf(body.cashout_cap()),
-  };
-  const auto reason = body.completed() ? ledger_api::UpdateBalanceReason::CasinoBonusCompleted : ledger_api::UpdateBalanceReason::CasinoBonusForfeiture;
-  return ledger_service::answer(ledger::templates::casino::bonusSettled(ledger_service::meta(reason), settle));
+  return ledger_service::answer(ledger::templates::casino::bonusSettled(body));
 }
 } // namespace
 

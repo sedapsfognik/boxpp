@@ -5,9 +5,11 @@ description: >
   timeout: the transaction is dead and is retried as a whole; Duplicate - a unique key (an
   idempotency key, a reversal) was inserted concurrently; ConcurrencyViolation - an account changed
   under its lock, so something wrote around the engine; Failed - anything else (the database is down,
-  a row the engine expects is missing, a value the enums don't know).
+  a row the engine expects is missing); Corrupt - a stored row breaks its model (an unknown enum value,
+  an amount or a ref outside its type), so it never leaves the storage.
 values:
   - Failed: 1
   - Retryable: 2
   - Duplicate: 3
   - ConcurrencyViolation: 4
+  - Corrupt: 5

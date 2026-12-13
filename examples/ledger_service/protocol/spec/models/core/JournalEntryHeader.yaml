@@ -1,0 +1,10 @@
+name: JournalEntryHeader
+type: JournalTemplateRef
+description: What a journal entry is - its posting rule, why, who posted it - without its transfers
+properties:
+  reason_id: UpdateBalanceReason
+  service: ServiceName # the service that posted it
+  idempotency_key: optional<IdempotencyKey>
+  reverses_journal_entry_id: optional<JournalEntryId> # the entry this one reverses
+  actor: optional<Actor>
+  comment: optional<Comment>

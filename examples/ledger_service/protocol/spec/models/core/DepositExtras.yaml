@@ -1,0 +1,10 @@
+name: DepositExtras
+type: object
+description: >
+  What a deposit entry can carry that no request does: the platform's state row (linked as
+  PaymentTransactionState), the money-moving state of the key when it isn't the operation's own,
+  and the fee the house pays the provider (approved only, in the funds' money config)
+properties:
+  state_row_id: optional<RefId>
+  state: optional<CatalogCode> # absent - the operation's own (deposit_approved, deposit_held, ...)
+  house_absorbed_fee: optional<Funds>

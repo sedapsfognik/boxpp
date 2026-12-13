@@ -1,0 +1,7 @@
+name: Violation
+type: object
+description: One broken invariant reconciliation found
+properties:
+  invariant: InvariantCode
+  subject: u64 # the account id or the journal entry id it is about
+  message: Message

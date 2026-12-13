@@ -2,9 +2,26 @@
 
 // Tournaments (§4.4), promotions and transfers (§4.6), operational templates (§4.7). Each function
 // builds the entry of the operation it is named after (tournament::boughtIn for TournamentBoughtIn,
-// the endpoint /tournament/buy_in).
+// the endpoint /tournament/buy_in) from that operation's validated request alone: the reason, actor
+// and comment come from the request when it has them, otherwise the operation's own reason.
 
+#include "BalanceAdjusted.hpp"
+#include "BalanceOpened.hpp"
+#include "CompensationPaid.hpp"
+#include "CurrencyConverted.hpp"
+#include "ManagedFlushed.hpp"
+#include "ManagedToppedUp.hpp"
+#include "P2pTransferred.hpp"
+#include "PayrollPaid.hpp"
+#include "PromoCredited.hpp"
+#include "TournamentBoughtIn.hpp"
+#include "TournamentCashedOut.hpp"
+#include "TournamentClosed.hpp"
+#include "TournamentPrizeAwarded.hpp"
+#include "TournamentRefunded.hpp"
 #include "ledger/templates/common.h"
+
+#include <optional>
 
 namespace ledger::templates
 {
@@ -13,119 +30,85 @@ namespace tournament
 {
 
 // A tournament holds real money in tournament_pool(t) and the house's fee in house_fee_income, and
-// issues its chips from tournament_chip_issuer(t) in the chip unit to player_in_play(session): the
-// session is the game-session ref the chips sit on (the table id the game server uses).
+// issues its chips from tournament_chip_issuer(t) in the chips' money config to
+// player_in_play(session): the session is the game-session ref the chips sit on (the table id the
+// game server uses).
 
-struct BuyInArgs
-{
-  OwnerId player = 0;
-  std::string tournamentId;
-  std::optional<std::string> entryId = std::nullopt; // pays from this waitlist entry (closed; the rest back to available)
-  Funds buyIn;                                       // → tournament_pool(t); may be 0 (a freeroll)
-  Funds fee;                                         // → house_fee_income (the platform calls it rake), in the buy-in's unit
-  std::string session;
-  Funds chips;                     // the chips issued, in the chip unit; 0: none issued now
-  std::string idempotencyKey = {}; // empty: the template's own key
-};
+// Register, rebuy or add-on (the request's reason): the buy-in → tournament_pool(t) (0 for a
+// freeroll), the fee → house_fee_income in the buy-in's money config, the chips (0: none issued now) issued
+// to the session. With `waitlist_entry_id` the entry pays first and closes; the rest goes back to
+// available.
+Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept;
 
-// Register, rebuy or add-on.
-Result<JournalEntrySpec> boughtIn(const Meta& meta, const BuyInArgs& a) noexcept;
+// The player leaves the tournament table (TournamentCashout): every chip they hold there (in
+// `money_config`, the chips' money config) is burned and the account closed.
+Result<JournalEntrySpec> cashedOut(const TournamentCashedOut& request) noexcept;
 
-// The player leaves the tournament table: every chip they hold there is burned and the account closed.
-JournalEntrySpec
-cashedOut(const Meta& meta, OwnerId player, Unit chipUnit, const std::string& tournamentId, const std::string& session, std::string idempotencyKey) noexcept;
+// Restore or logic error (the request's reason): buy-in and fee (in the buy-in's money config) back to the
+// player, their chips (`chip_config`) burned.
+Result<JournalEntrySpec> refunded(const TournamentRefunded& request) noexcept;
 
-// Restore or logic error: buy-in and fee back to the player, their chips burned.
-struct RefundArgs
-{
-  OwnerId player = 0;
-  std::string tournamentId;
-  Funds buyIn;
-  Funds fee; // in the buy-in's unit
-  Unit chipUnit;
-  std::string session;
-  std::string idempotencyKey = {}; // empty: the template's own key
-};
+// A prize from the pool (AwardTournamentPrizes); the house covers what the pool lacks (overlay) in
+// the same entry. `prize_id` names the prize in its idempotency key, so a player may win several
+// (knockouts, re-entries).
+Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noexcept;
 
-Result<JournalEntrySpec> refunded(const Meta& meta, const RefundArgs& a) noexcept;
-
-// A prize from the pool; the house covers what the pool lacks (overlay) in the same entry. `place`
-// names the prize in its idempotency key, so a player may win several (knockouts, re-entries).
-struct PrizeArgs
-{
-  OwnerId player = 0;
-  std::string tournamentId;
-  std::string place;
-  Funds funds;
-};
-
-JournalEntrySpec prizeAwarded(const Meta& meta, const PrizeArgs& a) noexcept;
-
-// The tournament is over: what is left in the pool goes to the house, the pool and the chip issuer
-// close (every chip must have been burned).
-JournalEntrySpec closed(const Meta& meta, Unit unit, Unit chipUnit, const std::string& tournamentId) noexcept;
+// The tournament is over (TournamentClosed): what is left in the pool goes to the house, the pool
+// and the chip issuer close (every chip must have been burned).
+Result<JournalEntrySpec> closed(const TournamentClosed& request) noexcept;
 } // namespace tournament
 
 namespace promo
 {
-// A promotional credit to available, or to the player's chips at a table (`tableId`).
-JournalEntrySpec credited(const Meta& meta,
-                          OwnerId player,
-                          const std::string& campaign,
-                          const Funds& funds,
-                          std::string idempotencyKey,
-                          const std::optional<std::string>& tableId = std::nullopt) noexcept;
+// A promotional credit to available, or to the player's chips at a table (`table_id`).
+Result<JournalEntrySpec> credited(const PromoCredited& request) noexcept;
 } // namespace promo
 
 namespace compensation
 {
-JournalEntrySpec paid(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey) noexcept;
+Result<JournalEntrySpec> paid(const CompensationPaid& request) noexcept;
 } // namespace compensation
 
 namespace payroll
 {
 // A positive amount is paid to the player, a negative one taken back.
-Result<JournalEntrySpec> paid(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string idempotencyKey) noexcept;
+Result<JournalEntrySpec> paid(const PayrollPaid& request) noexcept;
 } // namespace payroll
 
 namespace p2p
 {
-// One entry: sender → receiver (today two unrelated audit rows).
-JournalEntrySpec transferred(const Meta& meta, OwnerId sender, OwnerId receiver, const Funds& funds, std::string idempotencyKey) noexcept;
+// One entry: sender → receiver (TransferMoneyP2P; today two unrelated audit rows).
+Result<JournalEntrySpec> transferred(const P2pTransferred& request) noexcept;
 } // namespace p2p
 
 namespace managed
 {
-JournalEntrySpec toppedUp(const Meta& meta, OwnerId player, const Funds& funds, std::string idempotencyKey) noexcept;
-// Takes all of a managed player's available money back, read under the lock.
-JournalEntrySpec flushed(const Meta& meta, OwnerId player, Unit unit, std::string idempotencyKey) noexcept;
+// ManagedPlayerTopUp: house_managed_float → available.
+Result<JournalEntrySpec> toppedUp(const ManagedToppedUp& request) noexcept;
+// ManagedPlayerFlushBalance: all of a managed player's available money back, read under the lock.
+Result<JournalEntrySpec> flushed(const ManagedFlushed& request) noexcept;
 } // namespace managed
 
 namespace balance
 {
-// Staff edit of player_available. A positive amount credits, a negative one debits. Actor and
-// comment required.
-Result<JournalEntrySpec> adjusted(const Meta& meta, OwnerId player, const Funds& signedFunds, std::string idempotencyKey) noexcept;
-// Cut-over: opening balance of any player bucket from house_opening_balance, in the account's unit.
-Result<JournalEntrySpec> opened(const Meta& meta, const AccountKey& account, const Funds& funds) noexcept;
-// The same with the caller's key: balances that arrive more than once per account (a starting grant,
-// then a presaved balance).
-Result<JournalEntrySpec> opened(const Meta& meta, const AccountKey& account, const Funds& funds, std::string idempotencyKey) noexcept;
+// Staff edit of player_available. A positive amount credits, a negative one debits. The request's
+// actor and comment go on the entry.
+Result<JournalEntrySpec> adjusted(const BalanceAdjusted& request) noexcept;
+// Cut-over: the player's opening available balance from house_opening_balance, with the caller's
+// key: balances that arrive more than once per account (a starting grant, then a presaved balance).
+Result<JournalEntrySpec> opened(const BalanceOpened& request) noexcept;
+// Opening balance of any account, in its own money (the tests' and the cut-over's own funding; no
+// endpoint opens a bucket other than available): `amount` from house_opening_balance, keyed
+// "opening:" + toText(openedAccount) unless the caller gives a key.
+Result<JournalEntrySpec>
+opened(const Account& openedAccount, const PositiveCents& amount, UpdateBalanceReason reason, const std::optional<IdempotencyKey>& key = std::nullopt) noexcept;
 } // namespace balance
 
 namespace currency
 {
-// A player's money from one currency to another: two balanced halves through house_fx_position (one per
-// currency). The rate is the caller's, kept in the entry's metadata.
-struct ConvertArgs
-{
-  OwnerId player = 0;
-  Funds from;
-  Funds to;
-  std::string idempotencyKey = {}; // empty: the template's own key
-};
-
-Result<JournalEntrySpec> converted(const Meta& meta, const ConvertArgs& a) noexcept;
+// A player's money from one currency to another (CurrencyConverted): two balanced halves through
+// house_fx_position (one per currency). The caller's rate is kept in the entry's metadata.
+Result<JournalEntrySpec> converted(const CurrencyConverted& request) noexcept;
 } // namespace currency
 
 } // namespace ledger::templates

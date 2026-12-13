@@ -1,0 +1,5 @@
+name: JournalEntryRef
+type: object
+description: Path parameters of GET /entries/{journal_entry_id}
+properties:
+  journal_entry_id: JournalEntryId

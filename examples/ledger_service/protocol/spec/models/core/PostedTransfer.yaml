@@ -1,0 +1,7 @@
+name: PostedTransfer
+type: TransferLine
+description: A transfer the engine posted, with the row ids it got
+properties:
+  id: TransferId
+  from_account_id: AccountId
+  to_account_id: AccountId

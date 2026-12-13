@@ -1,0 +1,8 @@
+name: HandEdge
+type: object
+description: One movement of a settled hand - from a player to a winner, or (no winner) to the house as rake
+properties:
+  from_player_id: PlayerId
+  to_player_id: optional<PlayerId> # absent - the house rake
+  amount: PositiveCents
+  pot: u32 # index of the pot, main pot 0

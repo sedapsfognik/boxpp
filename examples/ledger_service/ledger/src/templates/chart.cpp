@@ -1,7 +1,22 @@
 #include "ledger/templates/chart.h"
 
-#include <map>
+#include "AccountFlowValidator.hpp"
+#include "AccountTypeDefValidator.hpp"
+#include "BalanceLinkDefValidator.hpp"
+#include "JournalTemplateRefValidator.hpp"
+#include "LinkTypeDefValidator.hpp"
+#include "MoneyConfigValidator.hpp"
+#include "OwnerTypeDefValidator.hpp"
+#include "RefTypeDefValidator.hpp"
+#include "TemplateDefValidator.hpp"
+#include "generated/cpp/enums/AccountStatus.hpp"
+#include "generated/cpp/types/CatalogCode.hpp"
+#include "generated/cpp/types/CatalogNotes.hpp"
+
 #include <sstream>
+#include <utility>
+
+#include <initializer_list>
 
 namespace ledger::chart
 {
@@ -9,19 +24,76 @@ namespace ledger::chart
 namespace
 {
 
+using ledger_api::CatalogCode;
+using ledger_api::CatalogNotes;
+
+// A chart code ("player_available") as its type; the error names the code.
+Result<CatalogCode> codeOf(const char* code) noexcept
+{
+  const auto typed = made(CatalogCode::create(code));
+  return typed.value ? typed : Result<CatalogCode>::fail(std::string(code) + ": " + typed.error);
+}
+
+Result<OwnerTypeDef> ownerType(const OwnerType id, const char* code, const bool hasOwnerId) noexcept
+{
+  const auto c = codeOf(code);
+  if (!c.value)
+  {
+    return Result<OwnerTypeDef>::fail(c.error);
+  }
+  return made(OwnerTypeDefValidator::create({
+    .id           = id,
+    .code         = *c.value,
+    .has_owner_id = hasOwnerId,
+  }));
+}
+
+Result<RefTypeDef> refType(const RefType id, const char* code) noexcept
+{
+  const auto c = codeOf(code);
+  if (!c.value)
+  {
+    return Result<RefTypeDef>::fail(c.error);
+  }
+  return made(RefTypeDefValidator::create({
+    .id   = id,
+    .code = *c.value,
+  }));
+}
+
+Result<LinkTypeDef> linkType(const LinkType id, const char* code) noexcept
+{
+  const auto c = codeOf(code);
+  if (!c.value)
+  {
+    return Result<LinkTypeDef>::fail(c.error);
+  }
+  return made(LinkTypeDefValidator::create({
+    .id   = id,
+    .code = *c.value,
+  }));
+}
+
 void accountTypes(Catalog& c) noexcept
 {
   using enum AccountType;
-  const auto add = [&](AccountType id, const char* code, OwnerType o, std::optional<RefType> r, bool neg, const char* notes)
+  const auto add = [&c](AccountType id, const char* code, OwnerType o, std::optional<RefType> r, bool neg, const char* notes) noexcept
   {
-    c.addAccountType(AccountTypeDef{
-      .id            = id,
-      .code          = code,
-      .ownerType     = o,
-      .refType       = r,
-      .allowNegative = neg,
-      .notes         = notes,
-    });
+    const auto typeCode = codeOf(code);
+    const auto words    = made(CatalogNotes::create(notes));
+    if (!typeCode.value || !words.value)
+    {
+      c.addAccountType(Result<AccountTypeDef>::fail(typeCode.value ? std::string(code) + ": " + words.error : typeCode.error));
+      return;
+    }
+    c.addAccountType(made(AccountTypeDefValidator::create({
+      .id             = id,
+      .code           = *typeCode.value,
+      .owner_type_id  = o,
+      .ref_type_id    = r,
+      .allow_negative = neg,
+      .notes          = *words.value,
+    })));
   };
 
   // Player money
@@ -82,34 +154,34 @@ void accountTypes(Catalog& c) noexcept
       OwnerType::Player,
       RefType::Bonus,
       false,
-      "What a casino bonus may still pay into real money: its cash-out cap minus what it delivered (ALLOWANCE unit). "
+      "What a casino bonus may still pay into real money: its cash-out cap minus what it delivered (money type Allowance). "
       "Closed when the bonus is cancelled.");
   add(BonusControlSource,
       "bonus_control_source",
       OwnerType::House,
       std::nullopt,
       true,
-      "Counterpart of bonus allowances and live-bonus slots (ALLOWANCE and SLOT units).");
+      "Counterpart of bonus allowances and live-bonus slots (money types Allowance and BonusSlot).");
   add(BonusLiveSlot,
       "bonus_live_slot",
       OwnerType::Player,
       std::nullopt,
       false,
-      "1 while the player has a live casino bonus in the currency (SLOT unit): one at a time per currency.");
-  add(BonusLive, "bonus_live", OwnerType::Player, RefType::Bonus, false, "1 while this casino bonus is live (SLOT unit); closed when it settles.");
+      "1 while the player has a live casino bonus in the currency (money type BonusSlot): one at a time per currency.");
+  add(BonusLive, "bonus_live", OwnerType::Player, RefType::Bonus, false, "1 while this casino bonus is live (money type BonusSlot); closed when it settles.");
   add(PlayerRakePoints,
       "player_rake_points",
       OwnerType::Player,
       std::nullopt,
       false,
-      "The player's participation rake, exact (RAKE_POINTS unit: millionths of a minor unit). A counter, not money: the rake itself "
+      "The player's participation rake, exact (a RakePoints money type: millionths of a minor unit). A counter, not money: the rake itself "
       "is in house_rake. Only grows; rakeback, deposit and referral bonuses read it and pay money rounded once.");
   add(HouseRakePointsIssuer,
       "house_rake_points_issuer",
       OwnerType::House,
       RefType::Shard,
       true,
-      "Counterpart of rake attribution (RAKE_POINTS unit): minus every point issued, i.e. minus house_rake x 1,000,000. Sharded.");
+      "Counterpart of rake attribution (a RakePoints money type): minus every point issued, i.e. minus house_rake x 1,000,000. Sharded.");
 
   // Tournaments
   add(TournamentPool,
@@ -123,7 +195,7 @@ void accountTypes(Catalog& c) noexcept
       OwnerType::Pool,
       RefType::Competition,
       true,
-      "Issues a tournament's chips (TournamentChips unit): minus the chips in play. Must be 0 when the tournament closes.");
+      "Issues a tournament's chips (money type TournamentChips): minus the chips in play. Must be 0 when the tournament closes.");
 
   // House income
   add(HouseRake,
@@ -170,7 +242,12 @@ void accountTypes(Catalog& c) noexcept
       true,
       "Money in transit with a casino aggregator (net casino result, GGR).");
   add(TaxPayable, "tax_payable", OwnerType::External, RefType::Country, false, "Country tax we withhold from players and owe to a tax authority.");
-  add(HouseFxPosition, "house_fx_position", OwnerType::House, std::nullopt, true, "Open currency exposure from conversions, one per currency (the unit).");
+  add(HouseFxPosition,
+      "house_fx_position",
+      OwnerType::House,
+      std::nullopt,
+      true,
+      "Open currency exposure from conversions, one per currency (its money config).");
   add(HouseManualAdjustment,
       "house_manual_adjustment",
       OwnerType::House,
@@ -188,15 +265,33 @@ void accountTypes(Catalog& c) noexcept
 void templates(Catalog& c) noexcept
 {
   using enum AccountType;
-  using F        = std::set<std::pair<AccountType, AccountType>>;
-  const auto add = [&](JournalTemplate id, const char* code, F flows, bool requiresActor = false)
+  using F        = std::initializer_list<std::pair<AccountType, AccountType>>;
+  const auto add = [&c](JournalTemplate id, const char* code, F flows, bool requiresActor = false) noexcept
   {
-    c.addTemplate(TemplateDef{
-      .ref           = v1(id),
-      .code          = code,
-      .flows         = std::move(flows),
-      .requiresActor = requiresActor,
-    });
+    const auto templateCode = codeOf(code);
+    if (!templateCode.value)
+    {
+      c.addTemplate(Result<TemplateDef>::fail(templateCode.error));
+      return;
+    }
+    std::vector<AccountFlow> allowed;
+    allowed.reserve(flows.size());
+    for (const auto& [from, to] : flows)
+    {
+      allowed.push_back(certain(AccountFlowValidator::create({
+                                  .from_type_id = from,
+                                  .to_type_id   = to,
+                                }),
+                                "a flow"));
+    }
+    c.addTemplate(made(TemplateDefValidator::create({
+      .template_id      = id,
+      .template_version = version1(),
+      .code             = *templateCode.value,
+      .flows            = std::move(allowed),
+      .requires_actor   = requiresActor,
+      .enabled          = true,
+    })));
   };
 
   // payments
@@ -329,43 +424,108 @@ std::string sqlString(const std::string& s) noexcept
 std::shared_ptr<Catalog> standardCatalog() noexcept
 {
   const auto c = std::make_shared<Catalog>();
-  c->addOwnerType({OwnerType::Player, "player", true});
-  c->addOwnerType({OwnerType::House, "house", false});
-  c->addOwnerType({OwnerType::External, "external", false});
-  c->addOwnerType({OwnerType::Pool, "pool", false});
+  c->addOwnerType(ownerType(OwnerType::Player, "player", true));
+  c->addOwnerType(ownerType(OwnerType::House, "house", false));
+  c->addOwnerType(ownerType(OwnerType::External, "external", false));
+  c->addOwnerType(ownerType(OwnerType::Pool, "pool", false));
 
-  c->addRefType({RefType::GameSession, "game_session"});
-  c->addRefType({RefType::QueueEntry, "queue_entry"});
-  c->addRefType({RefType::Competition, "competition"});
-  c->addRefType({RefType::Counterparty, "counterparty"});
-  c->addRefType({RefType::Campaign, "campaign"});
-  c->addRefType({RefType::Bonus, "bonus"});
-  c->addRefType({RefType::Shard, "shard"});
-  c->addRefType({RefType::PaymentTransaction, "payment_transaction"});
-  c->addRefType({RefType::Country, "country"});
+  c->addRefType(refType(RefType::GameSession, "game_session"));
+  c->addRefType(refType(RefType::QueueEntry, "queue_entry"));
+  c->addRefType(refType(RefType::Competition, "competition"));
+  c->addRefType(refType(RefType::Counterparty, "counterparty"));
+  c->addRefType(refType(RefType::Campaign, "campaign"));
+  c->addRefType(refType(RefType::Bonus, "bonus"));
+  c->addRefType(refType(RefType::Shard, "shard"));
+  c->addRefType(refType(RefType::PaymentTransaction, "payment_transaction"));
+  c->addRefType(refType(RefType::Country, "country"));
 
-  c->addLinkType({LinkType::PaymentTransaction, "payment_transaction"});
-  c->addLinkType({LinkType::PaymentTransactionState, "payment_transaction_state"});
-  c->addLinkType({LinkType::GameSession, "game_session"});
-  c->addLinkType({LinkType::GameRound, "game_round"});
-  c->addLinkType({LinkType::Competition, "competition"});
-  c->addLinkType({LinkType::AggregatorTx, "aggregator_tx"});
-  c->addLinkType({LinkType::ProviderTx, "provider_tx"});
-  c->addLinkType({LinkType::Bonus, "bonus"});
-  c->addLinkType({LinkType::RestoreRun, "restore_run"});
-  c->addLinkType({LinkType::Campaign, "campaign"});
-  c->addLinkType({LinkType::JournalEntry, "journal_entry"});
+  c->addLinkType(linkType(LinkType::PaymentTransaction, "payment_transaction"));
+  c->addLinkType(linkType(LinkType::PaymentTransactionState, "payment_transaction_state"));
+  c->addLinkType(linkType(LinkType::GameSession, "game_session"));
+  c->addLinkType(linkType(LinkType::GameRound, "game_round"));
+  c->addLinkType(linkType(LinkType::Competition, "competition"));
+  c->addLinkType(linkType(LinkType::AggregatorTx, "aggregator_tx"));
+  c->addLinkType(linkType(LinkType::ProviderTx, "provider_tx"));
+  c->addLinkType(linkType(LinkType::Bonus, "bonus"));
+  c->addLinkType(linkType(LinkType::RestoreRun, "restore_run"));
+  c->addLinkType(linkType(LinkType::Campaign, "campaign"));
+  c->addLinkType(linkType(LinkType::JournalEntry, "journal_entry"));
 
   accountTypes(*c);
   templates(*c);
-  c->addBalanceLink({
-    .name       = "rake_points",
-    .source     = AccountType::HouseRake,
-    .target     = AccountType::HouseRakePointsIssuer,
-    .ratio      = kRakePointsPerMinor,
-    .targetUnit = rakePointsUnit,
-  });
+  c->addBalanceLink(
+    []() noexcept
+    {
+      const auto name  = codeOf("rake_points");
+      const auto ratio = made(PositiveCents::create(kRakePointsPerMinor));
+      if (!name.value || !ratio.value)
+      {
+        return Result<BalanceLinkDef>::fail(name.value ? ratio.error : name.error);
+      }
+      return made(BalanceLinkDefValidator::create({
+        .name           = *name.value,
+        .source_type_id = AccountType::HouseRake,
+        .target_type_id = AccountType::HouseRakePointsIssuer,
+        .ratio          = *ratio.value,
+      }));
+    }(),
+    rakePointsMoneyConfig);
   return c;
+}
+
+namespace
+{
+
+// One catalog table's rows: every value of the enum, in the spec's order.
+template<class E>
+void enumRows(std::ostringstream& o, const char* table) noexcept
+{
+  for (const auto value : ledger_api::allValues<E>())
+  {
+    o << "INSERT INTO " << table << " (id, code) VALUES (" << std::to_string(ledger_api::toInt(value)) << ", " << sqlString(ledger_api::toStringStd(value))
+      << ");\n";
+  }
+  o << "\n";
+}
+
+} // namespace
+
+std::string enumCatalogSql() noexcept
+{
+  std::ostringstream o;
+  o << "-- Generated from the YAML enums (protocol/spec/enums) by ledger::chart::enumCatalogSql()\n"
+       "-- (ledger/src/templates/chart.cpp). Do not edit by hand: a test fails when this file and the enums\n"
+       "-- differ. Regenerate with ledger_seed_sql --enums.\n\n"
+       "-- migrate:up\n";
+  enumRows<ledger_api::AccountStatus>(o, "ledger_account_status");
+  enumRows<ledger_api::JournalTemplate>(o, "ledger_journal_template");
+  enumRows<ledger_api::UpdateBalanceReason>(o, "ledger_reason");
+  enumRows<ledger_api::MoneyType>(o, "ledger_money_type");
+  enumRows<ledger_api::Currency>(o, "ledger_currency");
+  o << "-- migrate:down\n"
+       "DELETE FROM ledger_currency;\n"
+       "DELETE FROM ledger_money_type;\n"
+       "DELETE FROM ledger_reason;\n"
+       "DELETE FROM ledger_journal_template;\n"
+       "DELETE FROM ledger_account_status;\n";
+  return o.str();
+}
+
+std::string chartNotesSql(const Catalog& c) noexcept
+{
+  std::ostringstream o;
+  o << "-- Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp) by\n"
+       "-- ledger::chart::chartNotesSql(). Do not edit by hand: a test fails when this file and the C++ catalog\n"
+       "-- differ. Regenerate with ledger_seed_sql --notes. Brings every account type's notes to the chart's\n"
+       "-- words, in a database seeded with older ones (20261205100001 seeds the current words).\n\n"
+       "-- migrate:up\n";
+  for (const auto& [id, d] : c.accountTypes())
+  {
+    o << "UPDATE ledger_account_type SET notes = " << sqlString(d.notes().value()) << " WHERE id = " << std::to_string(ledger_api::toInt(id)) << ";\n";
+  }
+  o << "\n-- migrate:down\n"
+       "-- The notes are documentation: rolling back keeps the current words.\n";
+  return o.str();
 }
 
 std::string seedSql(const Catalog& c) noexcept
@@ -376,26 +536,26 @@ std::string seedSql(const Catalog& c) noexcept
        "-- migrate:up\n";
   for (const auto& [id, d] : c.ownerTypes())
   {
-    o << "INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ", "
-      << (d.hasOwnerId ? "TRUE" : "FALSE") << ");\n";
+    o << "INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code().value())
+      << ", " << (d.has_owner_id() ? "TRUE" : "FALSE") << ");\n";
   }
   o << "\n";
   for (const auto& [id, d] : c.refTypes())
   {
-    o << "INSERT INTO ledger_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ");\n";
+    o << "INSERT INTO ledger_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code().value()) << ");\n";
   }
   o << "\n";
   for (const auto& [id, d] : c.linkTypes())
   {
-    o << "INSERT INTO ledger_link_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ");\n";
+    o << "INSERT INTO ledger_link_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code().value()) << ");\n";
   }
   o << "\n";
   for (const auto& [id, d] : c.accountTypes())
   {
     o << "INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (" << std::to_string(ledger_api::toInt(id))
-      << ", " << sqlString(d.code) << ", " << std::to_string(ledger_api::toInt(d.ownerType)) << ", "
-      << (d.refType ? std::to_string(ledger_api::toInt(*d.refType)) : std::string("NULL")) << ", " << (d.allowNegative ? "TRUE" : "FALSE") << ", "
-      << sqlString(d.notes) << ");\n";
+      << ", " << sqlString(d.code().value()) << ", " << std::to_string(ledger_api::toInt(d.owner_type_id())) << ", "
+      << (d.ref_type_id() ? std::to_string(ledger_api::toInt(*d.ref_type_id())) : std::string("NULL")) << ", " << (d.allow_negative() ? "TRUE" : "FALSE")
+      << ", " << sqlString(d.notes().value()) << ");\n";
   }
   o << "\n-- migrate:down\n"
        "DELETE FROM ledger_account_type;\n"
@@ -405,11 +565,11 @@ std::string seedSql(const Catalog& c) noexcept
   return o.str();
 }
 
-std::optional<Unit> rakePointsUnit(const Unit& rake) noexcept
+std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rakedMoneyConfig) noexcept
 {
-  const auto points = [&]() -> std::optional<MoneyType>
+  const auto points = [&rakedMoneyConfig]() noexcept -> std::optional<MoneyType>
   {
-    switch (rake.moneyType)
+    switch (rakedMoneyConfig.money_type_id())
     {
       case MoneyType::RealMoney:
         return MoneyType::RakePointsRealMoney;
@@ -422,42 +582,37 @@ std::optional<Unit> rakePointsUnit(const Unit& rake) noexcept
       case MoneyType::Token:
         return MoneyType::RakePointsToken;
       default:
-        return std::nullopt; // the ledger's own units are never raked
+        return std::nullopt; // the ledger's own money types are never raked
     }
   }();
-  return points ? std::optional<Unit>(Unit{
-                    .moneyType = *points,
-                    .currency  = rake.currency,
-                  })
-                : std::nullopt;
+  if (!points)
+  {
+    return std::nullopt;
+  }
+  return certain(MoneyConfigValidator::create({
+                   .money_type_id = *points,
+                   .currency_id   = rakedMoneyConfig.currency_id(),
+                 }),
+                 "a rake points money config");
 }
 
-TemplateRef v1(JournalTemplate id) noexcept
+TemplateVersion version1() noexcept
 {
-  return TemplateRef{
-    .id      = id,
-    .version = 1,
-  };
+  const auto one = TemplateVersion::create(1);
+  if (!one.value)
+  {
+    boxpp::fatal("template version 1: " + one.error.value_or("invalid"));
+  }
+  return *one.value;
 }
 
-AccountKey playerKey(AccountType type, OwnerId player, Unit unit, std::string ref) noexcept
+JournalTemplateRef v1(const JournalTemplate id) noexcept
 {
-  return AccountKey{
-    .type  = type,
-    .owner = player,
-    .unit  = unit,
-    .ref   = std::move(ref),
-  };
-}
-
-AccountKey houseKey(AccountType type, Unit unit, std::string ref) noexcept
-{
-  return AccountKey{
-    .type  = type,
-    .owner = 0,
-    .unit  = unit,
-    .ref   = std::move(ref),
-  };
+  return certain(JournalTemplateRefValidator::create({
+                   .template_id      = id,
+                   .template_version = version1(),
+                 }),
+                 "a template ref");
 }
 
 } // namespace ledger::chart

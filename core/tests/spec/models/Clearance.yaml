@@ -1,0 +1,11 @@
+name: Clearance
+type: object
+description: >
+  Arrays of enums, a string_enum and an integer_enum, each element read and written like a scalar
+  field of that enum (test_enum_arrays_json); a required strong type, so Clearance::Fields needs it
+  (test_fields)
+properties:
+  user_id: UserId                        # required strong type: no default in Fields
+  roles: array<UserRole>                 # string_enum elements: their names
+  statuses: optional<array<UserStatus>>  # integer_enum elements: their numbers
+  note: optional<string>

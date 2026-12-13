@@ -44,24 +44,24 @@ abbreviations:
 | 9, 27, 31, 32, 43, 45, 55, 92 | withdrawal cancels and declines | `POST /withdrawal/return` | WithdrawalReturned (7) | PW → A. The caller sends the total today's code returns: amount + fee + tax for a cancel, the amount only for #27 and #31. |
 | 10 | WaitlistReserve | `POST /poker/waitlist/reserve` | PokerWaitlistReserved (20) | A → W(e). |
 | 11 | WaitlistReturn | `POST /poker/waitlist/return` | PokerWaitlistReturned (21) | All of W(e) → A, and W(e) closes. |
-| 12 | BuyIn | `POST /poker/buy_in` with `entry` (cash, seating); `POST /tournament/buy_in` (tournament, spin) | PokerBoughtIn (22) / TournamentBoughtIn (34) | W(e) → P(t). The rejoin adjustment W ↔ A is in the same entry. Tournament: see below. |
+| 12 | BuyIn | `POST /poker/buy_in` with `waitlist_entry_id` (cash, seating); `POST /tournament/buy_in` (tournament, spin) | PokerBoughtIn (22) / TournamentBoughtIn (34) | W(e) → P(t). The rejoin adjustment W ↔ A is in the same entry. Tournament: see below. |
 | 13, 14 | Rebuy, AutoRebuy | `POST /poker/buy_in`; `POST /tournament/buy_in` | PokerBoughtIn (22) / TournamentBoughtIn (34) | A → P(t). The caller posts the amount after its limits. A tournament rebuy or add-on pays the pool and the fee and gets its chips, like the registration. |
 | 15 | Cashout | `POST /poker/cash_out` | PokerCashedOut (24) | All of P(t) → A (closes it), or part of it (`amount`). |
 | 16, 17, 24, 25 | WinLoss, ShowdownWinLoss (+ Finalization) | `POST /poker/hand_nets/settle` | PokerHandNetsSettled (27) | One entry per hand. Losers' chips → winners, then the hand's `rake` → house_rake. Each player's `participation` rake → their rake points, exactly (see below). A player with `left_table` closes P(t) if the hand empties it. PokerHandSettled (23) replaces it once the game server sends each hand's transfers and rake. |
-| 18 | Rakeback | `POST /poker/rakeback/pay` | PokerRakebackPaid (26) | house_rakeback_expense → A (spin) or P(t) (`table`). |
+| 18 | Rakeback | `POST /poker/rakeback/pay` | PokerRakebackPaid (26) | house_rakeback_expense → A (spin) or P(t) (`table_id`). |
 | 19, 26, 49–51, 56–59, 62, 63, 65, 66, 69, 95 | bonuses and prizes | `POST /promo/credit` | PromoCredited (50) | house_bonus_expense(campaign) → A. |
-| 29, 67 | DepositBonus, KickStarterBonus | `POST /promo/credit` with `table` | PromoCredited (50) | house_bonus_expense(campaign) → P(t). |
+| 29, 67 | DepositBonus, KickStarterBonus | `POST /promo/credit` with `table_id` | PromoCredited (50) | house_bonus_expense(campaign) → P(t). |
 | 20 | TournamentCashout | `POST /tournament/cash_out` | TournamentCashedOut (37) | Every chip at the session → the issuer, and the account closes. |
 | 21 | CalculateTournamentPrize | — | — | No money moves today; nothing is posted. |
 | 22, 23 | TournamentLogicErrorRestore, TournamentMaintenanceRestore | `POST /tournament/refund` | TournamentRefunded (31) | pool → A (buy-in), house_fee_income → A (fee), chips burned. |
-| 28 | AwardTournamentPrizes | `POST /tournament/prize/award` | TournamentPrizeAwarded (33) | pool → A. house_overlay_expense covers what the pool lacks. One prize per `place`, so a player can win several. |
+| 28 | AwardTournamentPrizes | `POST /tournament/prize/award` | TournamentPrizeAwarded (33) | pool → A. house_overlay_expense covers what the pool lacks. One prize per `prize_id`, so a player can win several. |
 | 41 | WithdrawalRequestByPlayer | `POST /withdrawal/request` | WithdrawalRequested (5) | A → PW of amount + fee + tax. A confirmed historical-bonus forfeiture goes A → house_bonus_forfeit in the same entry. |
 | 44 | WithdrawalApproveByPp | `POST /withdrawal/pay`, RabbitMQ `WithdrawalPaid` | WithdrawalPaid (6) | PW → provider, plus the house's fee. |
 | 48, 52 | TransferMoneyP2P, ReceiveMoneyP2P | `POST /p2p/transfer` | P2pTransferred (53) | A → A, one entry (today: two audit rows). |
 | 60, 70–73 | VolunteerSalary, Volunteer/Employee sessions and prizes | `POST /payroll/pay` | PayrollPaid (52) | house_payroll_expense ↔ A, signed by the amount (`FundsChange`). The ledger spells #60 VolunteerSalary; the platform's enum keeps VolounteerSalary. |
 | 61 | MoralDamageRefund | `POST /compensation/pay` | CompensationPaid (51) | house_compensation_expense → A. |
 | 68 | ShowdownBonuses | — | — | A pseudo-reason. Its KickStarter (#67) is a credit to the table. |
-| 74, 94 | CasinoBet, CasinoWageringBet | `POST /casino/bet/place` (`partial` for #94, `bonus` when a bonus owns the round) | CasinoBetPlaced (41) | A → aggregator. With a bonus: its deposit, then available, then held winnings. |
+| 74, 94 | CasinoBet, CasinoWageringBet | `POST /casino/bet/place` (`partial` for #94, `bonus_id` when a bonus owns the round) | CasinoBetPlaced (41) | A → aggregator. With a bonus: its deposit, then available, then held winnings. |
 | 75 | CasinoWin | `POST /casino/win/pay` | CasinoWinPaid (42) | aggregator → A. With a bonus: held while it is live, paid within the allowance after completion, forfeited after a cancel. A win of 0 → `NothingToPost`. |
 | 76 | CasinoRefund | `POST /casino/win/pay` (no bet named) or `POST /casino/roll_back` (one target) | CasinoWinPaid (42) / CasinoRolledBack (44) | aggregator → A, or the named bet's money back where it came from. |
 | 77 | CasinoRollback | `POST /casino/roll_back` | CasinoRolledBack (44) | Stakes back and wins back, in one entry. More than A holds → `player_debt`. |
@@ -86,7 +86,7 @@ and the rules stay in casino_service. The ledger holds four things:
 - **`player_bonus_winnings`**: real winnings held while the bonus is live (casino wins, poker and
   tournament wins via `POST /casino/bonus/win/hold`).
 - **`bonus_allowance`**: what the bonus may still pay into real money. It is the cap minus what it
-  delivered, in a non-cash unit, and it replaces `cashout_limit`/`delivered`.
+  delivered, in a non-cash money type, and it replaces `cashout_limit`/`delivered`.
 - **`bonus_live`** and **`bonus_live_slot`**: one live bonus per player across currencies. They
   replace `active_slot`.
 
@@ -95,9 +95,9 @@ and the rules stay in casino_service. The ledger holds four things:
 | A, B: reserve D at approval or before activation | `POST /casino/deposit/reserve` |
 | C: release | `POST /casino/deposit/release` (refused once a bonus took it) |
 | D: activate (fixed: a cap of 5×D; freespin: no cap, frozen at settle) | `POST /casino/bonus/activate` |
-| E: owned stake (74/94) | `POST /casino/bet/place` with `bonus` |
-| F: owned win (75) | `POST /casino/win/pay` with `bonus` |
-| G, H: owned refund and rollback (76/77) | `POST /casino/roll_back` with `bonus` |
+| E: owned stake (74/94) | `POST /casino/bet/place` with `bonus_id` |
+| F: owned win (75) | `POST /casino/win/pay` with `bonus_id` |
+| G, H: owned refund and rollback (76/77) | `POST /casino/roll_back` with `bonus_id` |
 | I: settle, completed or cancelled, and late settles | `POST /casino/bonus/settle` |
 | J, K: poker and tournament wins held | `POST /casino/bonus/win/hold` (after the hand or prize posting) |
 | M: withdrawal with a quoted historical forfeiture | `POST /withdrawal/request` with `bonus_forfeiture` |
@@ -105,7 +105,7 @@ and the rules stay in casino_service. The ledger holds four things:
 
 Quotes are not in the ledger: their binding and expiry stay in account_service. The first casino
 bonus design (bonus money and wagering in the ledger: operations 40 and 43, the accounts
-`player_bonus_locked` and `bonus_wager_*`, the `Wager` unit) is retired.
+`player_bonus_locked` and `bonus_wager_*`, the `Wager` money type) is retired.
 
 ## Participation rake (rake points)
 
@@ -113,14 +113,15 @@ The game server's participation rake is each player's share of the hand's rake, 
 (`contribution / pot × potRake`); the pots' rake itself is whole cents. Rakeback, deposit and
 referral bonuses are built on the exact shares, so the ledger keeps them exactly, without floats:
 
-- `POST /poker/hand_nets/settle` carries the hand's `rake` (cents, to `house_rake`) and each player's
+- `POST /poker/hand_nets/settle` carries its `idempotency_key` (the game server's, `hand:{table_id}:{hand_id}`
+  as the ledger keyed hands before), the hand's `rake` (cents, to `house_rake`) and each player's
   `participation` in points: `llround(rakeDouble × 1,000,000)`.
 - The hand issues exactly `rake × 1,000,000` points from `house_rake_points_issuer` to each
-  `player_rake_points`, split by the participations with largest remainder. The points unit is the
+  `player_rake_points`, split by the participations with largest remainder. The points' money type is the
   money type's `RakePoints*` (1003 for real-money rake, 1004 for play money), per currency.
 - A bonus reads the player's points (`GET /players/{p}/balances`) and pays money rounded once:
   `floor(points × rate / 1,000,000) − already paid`, so the fraction carries to the next payout.
-- Reconciliation (I11) checks that the points issued equal `house_rake × 1,000,000` per unit.
+- Reconciliation (I11) checks that the points issued equal `house_rake × 1,000,000` per money config.
 
 Today account_service truncates each hand's participation rake to whole cents in
 `total_participation_rake` and keeps the fractions only in `interim_*` doubles.

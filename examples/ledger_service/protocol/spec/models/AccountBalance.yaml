@@ -1,7 +1,6 @@
 name: AccountBalance
-type: object
-description: One ledger account and its balance
+type: Account
+description: One ledger account, its balance and whether it takes postings
 properties:
-  account: Account
   balance: Cents # Minor units; negative only where the chart allows it (house and external accounts, debt)
-  open: bool
+  status_id: AccountStatus

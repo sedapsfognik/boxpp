@@ -4,8 +4,8 @@ description: >
   Money between a player and a payment provider. The provider's transaction (and its state) is
   the idempotency key: the same webhook or event again returns the first entry.
 properties:
-  player: PlayerId
+  player_id: PlayerId
   funds: Funds
   provider: PaymentProvider # Whose clearing account the money comes from or goes to
-  transaction: uuid # The payment's transaction uuid
-  provider_tx: optional<RefId> # The provider's own transaction id, when known; linked to the entry (ProviderTx)
+  transaction_id: uuid # The payment's transaction uuid
+  provider_tx_id: optional<RefId> # The provider's own transaction id, when known; linked to the entry (ProviderTx)

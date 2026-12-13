@@ -136,12 +136,28 @@ def find_spec_root(path: Path) -> Path:
     return Path(path).resolve().parent
 
 
+_INDEX_CACHE: Dict[Tuple, Dict[str, Path]] = {}
+
+
 def index_models(spec_root: Path, registry: Optional[TypeRegistry] = None) -> Dict[str, Path]:
-    """Model name → spec file, for every object or derived model under spec_root."""
+    """Model name → spec file, for every object or derived model under spec_root.
+
+    One `boxpp models` call indexes the same folder for every spec it generates, so the result is
+    kept for as long as no file under it changes (the key holds every file's size and mtime)."""
+    files = [p for p in sorted(spec_root.rglob("*.yaml")) if "generated" not in p.parts]
+    stats = []
+    for p in files:
+        st = p.stat()
+        stats.append((str(p), st.st_mtime_ns, st.st_size))
+    key = (str(spec_root), registry is None, tuple(stats))
+    if key not in _INDEX_CACHE:
+        _INDEX_CACHE[key] = _index_models(files, registry)
+    return dict(_INDEX_CACHE[key])
+
+
+def _index_models(files: List[Path], registry: Optional[TypeRegistry]) -> Dict[str, Path]:
     index: Dict[str, Path] = {}
-    for p in sorted(spec_root.rglob("*.yaml")):
-        if "generated" in p.parts:
-            continue
+    for p in files:
         try:
             data = load_spec(p)
         except Exception:  # noqa: BLE001 — not every YAML under spec/ is ours to judge
@@ -190,6 +206,8 @@ def _base_narrows(parent: str, child: str, registry: TypeRegistry) -> bool:
 
 
 UNIQUE_OVERRIDE = "override"
+# Every generated model has fields() (its values as a Fields struct), so no field takes the name.
+RESERVED_FIELD = "fields"
 
 
 def const_kind(props: Dict) -> Optional[str]:
@@ -237,7 +255,10 @@ def _check_const(name: str, value, props: Dict, where: str) -> None:
 
 
 def _check_own_field(name: str, props: Dict, where: str) -> None:
-    """`unique:` / `const:` on a field a model declares itself."""
+    """`unique:` / `const:` on a field a model declares itself, and its name."""
+    if name == RESERVED_FIELD:
+        raise ModelSpecError(f"{where}: a field can't be named '{name}': every model has {name}() (a copy of "
+                             f"its values, as its Fields struct); rename the field")
     if "unique" in props:
         if props["unique"] != UNIQUE_OVERRIDE:
             raise ModelSpecError(f"{where}: field '{name}' `unique:` can only be `override` — every derived "
@@ -379,3 +400,55 @@ def _number_own(props: Dict[str, Dict], own: List[str], level: int, where: str) 
         props[fname]["protoNumber"] = n
         taken.add(n)
         n += 1
+
+
+# ----------------------------------------------------------------------------
+# Nesting
+# ----------------------------------------------------------------------------
+
+
+def check_nesting(path: Path, registry: TypeRegistry, index: Optional[Dict[str, Path]] = None) -> None:
+    """A model holds the models it nests by value, so it can't nest itself, directly or through
+    other models (`A` has a `B` that has an `optional<A>`): that value would be infinitely large.
+    Arrays don't count here (`array<A>` in `A` is a vector, which may be empty)."""
+    path = Path(path).resolve()
+    start = flatten_model(path, registry, index)
+    if index is None:
+        if not any(_nested_models(start.data)):
+            return
+        index = index_models(find_spec_root(path), registry)
+    flats: Dict[str, FlatModel] = {start.name: start}
+
+    def nested(name: str) -> List[Tuple[str, str]]:
+        if name not in flats:
+            spec = index.get(name)
+            if spec is None:
+                return []
+            flats[name] = flatten_model(spec, registry, index)
+        return [(f, m) for f, m in _nested_models(flats[name].data) if m in index or m == start.name]
+
+    def visit(name: str, trail: List[str], seen: set) -> None:
+        for fname, model in nested(name):
+            step = trail + [f"{name}.{fname} ({model})"]
+            if model == start.name:
+                raise ModelSpecError(
+                    f"{path}: model '{start.name}' nests itself by value: {' → '.join(step)}. A model holds "
+                    f"the models it nests as values, so it can't contain itself, not even as optional<…>; "
+                    f"refer to it by its id instead")
+            if model not in seen:
+                seen.add(model)
+                visit(model, step, seen)
+
+    visit(start.name, [], {start.name})
+
+
+def _nested_models(flat: Dict) -> List[Tuple[str, str]]:
+    """(field, model) for each field of a flattened spec whose type is a model name, not an array.
+    A PascalCase name that is an enum or a type is filtered out by the caller (it is not in the
+    model index)."""
+    out: List[Tuple[str, str]] = []
+    for fname, props in (flat.get("properties") or {}).items():
+        _, array, base = parse_field_type(str((props or {}).get("type", "string")))
+        if not array and base[:1].isupper():
+            out.append((str(fname), base))
+    return out

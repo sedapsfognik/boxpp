@@ -54,9 +54,9 @@ void addEntries(Registry& registry, const Settings::CPtr& owner, const std::opti
 BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared) noexcept
   : settings_(std::move(settings))
   , declared_(std::move(declared))
-  , logger_(settings_->base()->logs_folder(), settings_->base()->service_name())
-  , lifecycle_(settings_->base()->crash_dumps_folder())
-  , serviceName_(settings_->base()->service_name())
+  , logger_(settings_->base().logs_folder(), settings_->base().service_name())
+  , lifecycle_(settings_->base().crash_dumps_folder())
+  , serviceName_(settings_->base().service_name())
   , http_("http")
   , mysql_("mysql")
   , postgres_("postgres")
@@ -108,11 +108,11 @@ bool BaseService::collectResources() noexcept
 
 void BaseService::logSettings() const noexcept
 {
-  const auto base = settings_->base();
+  const BaseSettings& base = settings_->base();
   spdlog::info("Settings loaded successfully:");
-  spdlog::info("  Service Name: {}", base->service_name());
-  spdlog::info("  Crash Dumps:  {}", base->crash_dumps_folder());
-  spdlog::info("  Logs Folder:  {}", base->logs_folder());
+  spdlog::info("  Service Name: {}", base.service_name());
+  spdlog::info("  Crash Dumps:  {}", base.crash_dumps_folder());
+  spdlog::info("  Logs Folder:  {}", base.logs_folder());
 
   for (const auto& e : http_)
   {

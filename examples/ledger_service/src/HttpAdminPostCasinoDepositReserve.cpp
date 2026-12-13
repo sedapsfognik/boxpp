@@ -10,11 +10,7 @@ namespace
 {
 Receipt post(const CasinoDepositReserved& body) noexcept
 {
-  return ledger_service::answer(
-    ledger_service::engine().post(ledger::templates::casino::depositReserved(ledger_service::meta(ledger_api::UpdateBalanceReason::CasinoDepositReserved),
-                                                                             body.player().value(),
-                                                                             body.deposit().value(),
-                                                                             ledger_service::fundsOf(*body.funds()))));
+  return ledger_service::answer(ledger::templates::casino::depositReserved(body));
 }
 } // namespace
 

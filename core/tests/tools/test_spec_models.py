@@ -6,6 +6,7 @@
 """
 
 import os
+import re
 import sys
 import tempfile
 import textwrap
@@ -14,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "tools"))
 
-from boxpp_codegen.spec.models import ModelSpecError, flatten_model, is_derived_model, load_spec  # noqa: E402
+from boxpp_codegen.spec.models import ModelSpecError, check_nesting, flatten_model, is_derived_model, load_spec  # noqa: E402
 from boxpp_codegen.spec.types import load_registry  # noqa: E402
 
 _MODELS = Path(__file__).resolve().parent.parent / "spec" / "models"
@@ -59,6 +60,10 @@ class _Spec:
     def flatten(self, model_file):
         path = self.root / "models" / model_file
         return flatten_model(path, load_registry(str(path)))
+
+    def check_nesting(self, model_file):
+        path = self.root / "models" / model_file
+        check_nesting(path, load_registry(str(path)))
 
     def __enter__(self):
         return self
@@ -331,6 +336,48 @@ class TestShortForm(unittest.TestCase):
                 with _Spec({"Pet.yaml": spec_text}) as spec:
                     with self.assertRaisesRegex(ModelSpecError, "field 'id'"):
                         spec.flatten("Pet.yaml")
+
+
+class TestNesting(unittest.TestCase):
+    """A model holds the models it nests by value: it can't contain itself, directly or through others."""
+
+    def test_a_model_nesting_itself_is_an_error(self):
+        for field in ("next: Node\n", "next: optional<Node>\n", "next:\n    type: Node\n    nullable: true\n"):
+            with self.subTest(field=field):
+                node = "name: Node\ntype: object\nproperties:\n  id: u64\n  " + field
+                with _Spec({"Node.yaml": node}) as spec:
+                    with self.assertRaisesRegex(ModelSpecError, r"model 'Node' nests itself by value: Node\.next \(Node\)"):
+                        spec.check_nesting("Node.yaml")
+
+    def test_a_cycle_through_other_models_is_an_error(self):
+        models = {
+            "A.yaml": "name: A\ntype: object\nproperties:\n  b: B\n",
+            "B.yaml": "name: B\ntype: object\nproperties:\n  c: optional<C>\n",
+            "C.yaml": "name: C\ntype: object\nproperties:\n  a: optional<A>\n",
+        }
+        with _Spec(models) as spec:
+            for name, path in (("A", "A.b (B) → B.c (C) → C.a (A)"), ("B", "B.c (C) → C.a (A) → A.b (B)")):
+                with self.subTest(model=name):
+                    with self.assertRaisesRegex(ModelSpecError, f"model '{name}' nests itself by value: {re.escape(path)}"):
+                        spec.check_nesting(f"{name}.yaml")
+
+    def test_an_inherited_field_counts(self):
+        models = {
+            "Base.yaml": "name: Base\ntype: object\nproperties:\n  child: optional<Child>\n",
+            "Child.yaml": "name: Child\ntype: Base\nproperties:\n  extra: string\n",
+        }
+        with _Spec(models) as spec:
+            with self.assertRaisesRegex(ModelSpecError, r"model 'Child' nests itself by value: Child\.child \(Child\)"):
+                spec.check_nesting("Child.yaml")
+
+    def test_arrays_enums_types_and_shared_models_are_fine(self):
+        models = {
+            "Tree.yaml": "name: Tree\ntype: object\nproperties:\n  children: array<Tree>\n  leaf: optional<Leaf>\n"
+                         "  other: Leaf\n  id: NodeId\n",
+            "Leaf.yaml": "name: Leaf\ntype: object\nproperties:\n  text: string\n",
+        }
+        with _Spec(models, types={"NodeId.yaml": "name: NodeId\ntype: u64\n"}) as spec:
+            spec.check_nesting("Tree.yaml")  # no error: an array may be empty, Leaf twice is no cycle
 
 
 if __name__ == "__main__":

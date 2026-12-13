@@ -1,0 +1,6 @@
+name: PlayerNet
+type: object
+description: One player's result of a hand, after rake (negative - lost)
+properties:
+  player_id: PlayerId
+  net: Cents

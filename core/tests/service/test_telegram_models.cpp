@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
 #include <boxpp/model/nested_json.hpp>
@@ -49,19 +50,19 @@ TEST(TelegramModelsTest, UpdatesKeepWhatTheClientReads)
 
   const auto& first = *firstPtr;
   EXPECT_EQ(first.update_id(), 900000001);
-  ASSERT_TRUE(first.message());
-  EXPECT_EQ(first.message()->chat()->id(), -1001234567890);
-  ASSERT_TRUE(first.message()->from());
+  ASSERT_TRUE(first.message().has_value());
+  EXPECT_EQ(first.message()->chat().id(), -1001234567890);
+  ASSERT_TRUE(first.message()->from().has_value());
   EXPECT_EQ(first.message()->from()->id(), 4242);
   EXPECT_EQ(first.message()->from()->username().value_or(""), "ann");
   EXPECT_EQ(first.message()->text().value_or(""), "/start@demo_bot hello");
 
-  EXPECT_FALSE(edited->message()); // an edited message: only the offset moves
+  EXPECT_FALSE(edited->message().has_value()); // an edited message: only the offset moves
 
   const auto& photo = *photoPtr;
-  ASSERT_TRUE(photo.message());
+  ASSERT_TRUE(photo.message().has_value());
   EXPECT_FALSE(photo.message()->text().has_value());
-  EXPECT_FALSE(photo.message()->from());
+  EXPECT_FALSE(photo.message()->from().has_value());
 }
 
 TEST(TelegramModelsTest, AnErrorAnswerCarriesItsDescription)
@@ -70,7 +71,7 @@ TEST(TelegramModelsTest, AnErrorAnswerCarriesItsDescription)
     TelegramMeValidator::create<boxpp::NlohmannJsonReader>(std::string(R"({"ok": false, "error_code": 401, "description": "Unauthorized"})"));
   ASSERT_TRUE(me) << error.value_or("");
   EXPECT_FALSE(me->ok());
-  EXPECT_FALSE(me->result());
+  EXPECT_FALSE(me->result().has_value());
   EXPECT_EQ(me->description().value_or(""), "Unauthorized");
 }
 
@@ -101,7 +102,7 @@ TEST(TelegramModelsTest, RequestsAreWrittenAsTheBotApiTakesThem)
 
   const auto [start, startError] = TelegramBotCommandValidator::create("start", "Say hello");
   ASSERT_TRUE(start) << startError.value_or("");
-  const auto [menu, menuError] = TelegramSetMyCommandsValidator::create({*start});
+  const auto [menu, menuError] = TelegramSetMyCommandsValidator::create(std::vector<TelegramBotCommand>{*start});
   ASSERT_TRUE(menu) << menuError.value_or("");
   const auto menuJson = boxpp::writeNestedJson(
     [&menu](boxpp::IDataWriter& writer)

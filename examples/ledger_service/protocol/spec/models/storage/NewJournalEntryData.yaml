@@ -1,0 +1,6 @@
+name: NewJournalEntryData
+type: JournalEntryHeader
+description: A journal entry as the engine writes it, without its links, transfers and postings (the database adds its id)
+properties:
+  request_hash: RequestHash
+  metadata: optional<string> # JSON the template keeps on the entry

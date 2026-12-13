@@ -1,0 +1,7 @@
+name: Plan
+type: object
+description: What a template's planner adds to a journal entry, decided on the locked balances
+properties:
+  transfers: array<TransferLine>
+  close_after: array<Account> # closed after posting; must end at balance 0
+  reject: optional<Refusal> # set - the entry is refused (PreconditionFailed) with this reason

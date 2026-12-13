@@ -145,6 +145,115 @@ TEST(DerivedTypesTest, ComparisonAndHashWithinOneType)
 }
 
 // =============================================================================
+// Numbers have their root primitive's arithmetic; every result is that primitive
+// =============================================================================
+
+namespace
+{
+
+template<typename A, typename B, typename = void>
+struct Adds : std::false_type
+{
+};
+
+template<typename A, typename B>
+struct Adds<A, B, std::void_t<decltype(std::declval<const A&>() + std::declval<const B&>())>> : std::true_type
+{
+};
+
+template<typename A, typename B, typename = void>
+struct Compares : std::false_type
+{
+};
+
+template<typename A, typename B>
+struct Compares<A, B, std::void_t<decltype(std::declval<const A&>() < std::declval<const B&>())>> : std::true_type
+{
+};
+
+template<typename A, typename B, typename = void>
+struct Divides : std::false_type
+{
+};
+
+template<typename A, typename B>
+struct Divides<A, B, std::void_t<decltype(std::declval<const A&>() % std::declval<const B&>())>> : std::true_type
+{
+};
+
+template<typename T, typename V>
+T made(V value)
+{
+  const auto created = T::create(value);
+  EXPECT_TRUE(created.value.has_value()) << created.error.value_or("");
+  return created.value.value_or(boxpp::detail::StrongTypeAccess::placeholder<T>());
+}
+
+} // namespace
+
+// The results are the root primitive, never the strong type.
+static_assert(std::is_same_v<decltype(std::declval<boxpp::Delta>() + std::declval<boxpp::Delta>()), int32_t>);
+static_assert(std::is_same_v<decltype(std::declval<boxpp::OddDelta>() - std::declval<boxpp::Delta>()), int32_t>);
+static_assert(std::is_same_v<decltype(std::declval<boxpp::Delta>() * 2), int32_t>);
+static_assert(std::is_same_v<decltype(-std::declval<boxpp::Delta>()), int32_t>);
+static_assert(std::is_same_v<decltype(std::declval<boxpp::Percent>() * 0.5), double>);
+static_assert(std::is_same_v<decltype(std::declval<boxpp::UserId>() + 1), uint64_t>);
+// One line only: a type meets its ancestors and descendants, never a sibling.
+static_assert(Adds<boxpp::UserId, boxpp::Id>::value && Adds<boxpp::Id, boxpp::UserId>::value);
+static_assert(!Adds<boxpp::UserId, boxpp::OrderId>::value);
+static_assert(!Compares<boxpp::UserId, boxpp::OrderId>::value);
+static_assert(!Adds<boxpp::Delta, boxpp::Percent>::value);
+// A float never goes into an integer, a bool is not a number, and % needs an integer root.
+static_assert(!Adds<boxpp::Delta, double>::value);
+static_assert(!Adds<boxpp::Delta, bool>::value);
+static_assert(Divides<boxpp::Delta, int32_t>::value);
+static_assert(!Divides<boxpp::Percent, double>::value);
+// Text and representations have no arithmetic.
+static_assert(!Adds<boxpp::SessionId, boxpp::SessionId>::value);
+static_assert(!Adds<boxpp::TurnTimeout, boxpp::TurnTimeout>::value);
+// Still no conversion: arithmetic is the only way to a number, create() the only way back.
+static_assert(!std::is_convertible_v<boxpp::Delta, int32_t>);
+
+TEST(DerivedTypesTest, NumbersComputeLikeTheirRoot)
+{
+  const auto five  = made<boxpp::Delta>(5);
+  const auto three = made<boxpp::OddDelta>(3);
+  EXPECT_EQ(five + three, 8);
+  EXPECT_EQ(three - five, -2);
+  EXPECT_EQ(five * three, 15);
+  EXPECT_EQ(five / 2, 2);
+  EXPECT_EQ(five % three, 2);
+  EXPECT_EQ(-five, -5);
+  EXPECT_EQ(+five, 5);
+  EXPECT_EQ(10 - five, 5);
+  EXPECT_DOUBLE_EQ(made<boxpp::Percent>(50.0) * 0.5, 25.0);
+}
+
+TEST(DerivedTypesTest, NumbersCompareAcrossTheirLine)
+{
+  const auto five  = made<boxpp::Delta>(5);
+  const auto three = made<boxpp::OddDelta>(3);
+  EXPECT_TRUE(three < five);
+  EXPECT_TRUE(five > three);
+  EXPECT_TRUE(three <= three);
+  EXPECT_TRUE(five >= 5);
+  EXPECT_TRUE(five == 5);
+  EXPECT_TRUE(5 == five);
+  EXPECT_TRUE(three != five);
+  EXPECT_TRUE(made<boxpp::UserId>(7) == made<boxpp::Id>(7));
+}
+
+TEST(DerivedTypesTest, AResultIsTypedAgainOnlyThroughCreate)
+{
+  const auto three = made<boxpp::OddDelta>(3);
+  // 3 - 5 is -2, which OddDelta excludes: the result is a number, and create() checks it.
+  EXPECT_FALSE(boxpp::OddDelta::create(three - made<boxpp::Delta>(5)).ok());
+  const auto next = boxpp::OddDelta::create(three + 4);
+  ASSERT_TRUE(next.value.has_value());
+  EXPECT_EQ(next.value->value(), 7);
+}
+
+// =============================================================================
 // boxpp::Uuid
 // =============================================================================
 

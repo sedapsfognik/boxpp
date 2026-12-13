@@ -11,10 +11,7 @@ namespace
 {
 Receipt post(const BalanceAdjusted& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::balance::adjusted(ledger_service::meta(body.reason(), body.actor().value(), body.comment().value()),
-                                                                     body.player().value(),
-                                                                     ledger_service::fundsOf(*body.funds()),
-                                                                     body.idempotency_key().value()));
+  return ledger_service::answer(ledger::templates::balance::adjusted(body));
 }
 } // namespace
 

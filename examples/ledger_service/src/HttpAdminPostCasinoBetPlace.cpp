@@ -10,16 +10,7 @@ namespace
 {
 Receipt post(const CasinoBetPlaced& body) noexcept
 {
-  const ledger::templates::casino::BetArgs bet{
-    .player         = body.player().value(),
-    .aggregator     = body.aggregator().value(),
-    .roundId        = body.round().value(),
-    .aggregatorTxId = body.tx().value(),
-    .stake          = ledger_service::fundsOf(*body.stake()),
-    .bonusId        = ledger_service::textOf(body.bonus()),
-    .partial        = body.partial().value_or(false),
-  };
-  return ledger_service::answer(ledger::templates::casino::betPlaced(ledger_service::meta(body.reason()), bet));
+  return ledger_service::answer(ledger::templates::casino::betPlaced(body));
 }
 } // namespace
 

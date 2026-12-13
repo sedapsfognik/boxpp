@@ -11,12 +11,7 @@ namespace
 {
 Receipt post(const P2pTransferred& body) noexcept
 {
-  return ledger_service::answer(
-    ledger_service::engine().post(ledger::templates::p2p::transferred(ledger_service::meta(ledger_api::UpdateBalanceReason::TransferMoneyP2P),
-                                                                      body.from_player().value(),
-                                                                      body.to_player().value(),
-                                                                      ledger_service::fundsOf(*body.funds()),
-                                                                      body.idempotency_key().value())));
+  return ledger_service::answer(ledger::templates::p2p::transferred(body));
 }
 } // namespace
 

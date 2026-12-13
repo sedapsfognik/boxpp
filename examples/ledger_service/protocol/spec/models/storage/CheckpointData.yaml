@@ -1,0 +1,7 @@
+name: CheckpointData
+type: object
+description: How far reconciliation verified an account
+properties:
+  account_id: AccountId
+  verified_seq: Seq
+  verified_balance: Cents

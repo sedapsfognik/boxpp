@@ -135,8 +135,7 @@ TEST(ProtobufAdapterTest, NestedModelsAreMessages)
   boxpp::ProtobufMessageReader reader(profile);
   const auto result = UserProfileValidator::create(reader);
   ASSERT_TRUE(result.ok()) << result.error.value_or("");
-  ASSERT_TRUE(result.model->address());
-  EXPECT_EQ(result.model->address()->city(), "Springfield");
+  EXPECT_EQ(result.model->address().city(), "Springfield");
   ASSERT_TRUE(result.model->previousAddresses().has_value());
   ASSERT_EQ(result.model->previousAddresses()->size(), 1u);
   const auto* const previous = boxpp::firstOf(*result.model->previousAddresses());

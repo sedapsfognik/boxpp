@@ -1,0 +1,12 @@
+name: HandSettlement
+type: object
+description: A hand settled pot by pot, with the game server's own results to check against
+properties:
+  table_id: RefId
+  hand_id: RefId
+  money_config: MoneyConfig
+  pots: array<Pot> # main pot first
+  reported_nets: array<PlayerNet> # the game server's per-player result; must match
+  reported_rake: CentsOrZero
+  rake_shards: u32
+  reason_id: UpdateBalanceReason # WinLoss or ShowdownWinLoss (the hand's)

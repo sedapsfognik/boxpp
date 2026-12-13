@@ -192,9 +192,9 @@ bool TgBotClient::start() noexcept
     spdlog::error("[tgbot] getMe failed: {}", whyNot(descriptionOf(answer), error, me));
     return false;
   }
-  const auto bot = answer->result();
-  username_      = bot->username().value_or(std::string{});
-  spdlog::info("[tgbot] connected as @{} (id={})", username_, bot->id());
+  const TelegramUser& bot = *answer->result();
+  username_               = bot.username().value_or(std::string{});
+  spdlog::info("[tgbot] connected as @{} (id={})", username_, bot.id());
 
   publishMenu();
   pollThread_ = std::thread(
@@ -249,7 +249,7 @@ void TgBotClient::pollLoop() noexcept
     {
       offset_ = update.update_id() + 1; // acknowledge by advancing the cursor
 
-      const auto message = update.message();
+      const auto& message = update.message();
       if (!message)
       {
         continue; // ignore edited messages, callbacks, etc. for now
@@ -261,10 +261,10 @@ void TgBotClient::pollLoop() noexcept
       {
         continue; // "/cmd@other_bot" in a group: not ours to answer
       }
-      const auto from = message->from();
+      const auto& from = message->from();
       const TgMessage msg{
         .updateId = update.update_id(),
-        .chatId   = message->chat()->id(),
+        .chatId   = message->chat().id(),
         .fromId   = from ? from->id() : std::int64_t{0},
         .fromUser = from ? from->username().value_or(from->first_name().value_or(std::string{})) : std::string{},
         .text     = text,

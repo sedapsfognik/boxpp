@@ -1,0 +1,6 @@
+name: AccountData
+type: AccountBalance
+description: A ledger account as stored - what identifies it, its balance and status, its row id and version
+properties:
+  id: AccountId
+  seq: Seq # one more per posting, contiguous from 1 (0 before the first)

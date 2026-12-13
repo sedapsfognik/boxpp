@@ -1,0 +1,5 @@
+name: MoneyConfigSumData
+type: MoneyConfig
+description: The sum of the balances held in one money config (money type and currency)
+properties:
+  sum: Cents

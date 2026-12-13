@@ -10,12 +10,7 @@ namespace
 {
 Receipt post(const PokerWaitlistReturned& body) noexcept
 {
-  return ledger_service::answer(
-    ledger_service::engine().post(ledger::templates::poker::waitlistReturned(ledger_service::meta(ledger_api::UpdateBalanceReason::WaitlistReturn),
-                                                                             body.player().value(),
-                                                                             ledger_service::unitOf(*body.money_config()),
-                                                                             body.entry().value(),
-                                                                             body.idempotency_key().value())));
+  return ledger_service::answer(ledger::templates::poker::waitlistReturned(body));
 }
 } // namespace
 

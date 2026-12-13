@@ -74,6 +74,7 @@ def generate_enum_header(source: str, name: str, description: str, values: List[
     out = f"""{banner("enums", source)}
 #pragma once
 
+#include <array>
 #include <string>
 #include <string_view>
 #include <cstdint>
@@ -111,6 +112,8 @@ inline {ut} toInt({name} value) noexcept;
 // Templates (must be declared before use)
 template<typename T> std::optional<T> fromString(std::string_view str) noexcept;
 template<typename T> std::optional<T> fromInt(std::underlying_type_t<T> value) noexcept;
+// Every value, in the spec's order (seeding a catalog table, checking a switch covers them all).
+template<typename T> constexpr auto allValues() noexcept;
 """
 
     # Group + set-group declarations
@@ -176,6 +179,15 @@ inline std::optional<{name}> fromInt<{name}>({ut} value) noexcept {{
     out += f"""
 inline {ut} toInt({name} value) noexcept {{
   return static_cast<{ut}>(value);
+}}
+"""
+
+    listed = "".join(f"    {name}::{value_name},\n" for value_name, _ in values)
+    out += f"""
+template<>
+constexpr auto allValues<{name}>() noexcept {{
+  return std::array<{name}, {len(values)}>{{
+{listed}  }};
 }}
 """
 

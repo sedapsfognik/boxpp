@@ -19,7 +19,7 @@ from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.common.naming import camel as camel_case
 from boxpp_codegen.spec.external import ExternalTypeInfo
 from boxpp_codegen.spec.types import TypeRegistry, TypeSpecError, load_registry_or_exit, resolve_field_constraints
-from boxpp_codegen.spec.models import ModelSpecError, flatten_model, is_derived_model, load_spec
+from boxpp_codegen.spec.models import ModelSpecError, check_nesting, flatten_model, is_derived_model, load_spec
 from boxpp_codegen.spec.enums import find_enum_spec, parse_enum_yaml
 from boxpp_codegen.emit.enums import generate_enum_header
 
@@ -31,10 +31,10 @@ _GENERATED_NS = "boxpp"
 # legacy `type: external` specs), loaded in run() for the spec being generated.
 _type_registry: TypeRegistry = TypeRegistry()
 
-# Set while generating a derived model (spec `type: <ParentModel>`): the parent's
-# name and its resolved definition, for the explicit upcast toParent(model).
-_derivation_parent: Optional[str] = None
-_derivation_parent_def: Optional["ModelDef"] = None
+# Set while generating a derived model (spec `type: <ParentModel>`): every ancestor up the
+# `type:` chain (parent first, then grandparent, …, the root model), each with its resolved
+# definition, for the explicit upcasts to<Ancestor>(model).
+_derivation_ancestors: List[Tuple[str, "ModelDef"]] = []
 
 # The spec file being generated, named in every file's banner.
 _source: str = ""
@@ -311,6 +311,17 @@ def _resolve_field_refs(field: FieldConstraint, schema_path: str) -> None:
         field.type = t.root
         return
 
+    if field.is_custom_type and field.is_array:
+        # array<SomeEnum>: a vector of the enum, each element read and written like a scalar
+        # field of that enum; anything else is an array of models.
+        enum = find_enum_spec(field.element_type, schema_path)
+        if enum:
+            field.enum_ref = field.element_type
+            field.type, field.enum_values = enum
+            field.element_type = field.type
+            field.is_custom_type = False
+        return
+
     if field.is_custom_type and not field.is_array:
         enum = find_enum_spec(field.type, schema_path)
         if enum:
@@ -416,7 +427,17 @@ _SCALARS = {
 def _is_scalar_type(type_name: str) -> bool:
     return type_name in _SCALARS
 
+_ENUM_KINDS = {"integer_enum", "string_enum"}
+
+
+def _is_enum_array(field: FieldConstraint) -> bool:
+    """`array<SomeEnum>`: a std::vector of the enum."""
+    return field.is_array and field.type in _ENUM_KINDS and bool(field.enum_ref)
+
+
 def _get_array_element_type(field: FieldConstraint) -> str:
+    if _is_enum_array(field):
+        return f"{_GENERATED_NS}::{field.enum_ref}"
     if field.is_external_type and field.external_type_info:
         return field.external_type_info.gen_type
     if not field.element_type:
@@ -432,8 +453,8 @@ def _get_base_field_type(field: FieldConstraint) -> str:
     if field.is_external_type and field.external_type_info:
         return field.external_type_info.gen_type
     if field.is_custom_type:
-        # Store custom types as shared_ptr for required fields
-        return f"std::shared_ptr<{field.type}>"
+        # A nested model is held by value (a model is a value; never null by construction)
+        return field.type
     if field.type == "integer_enum" and field.enum_ref:
         return f"{_GENERATED_NS}::{field.enum_ref}"
     if field.type == "string_enum" and field.enum_ref:
@@ -441,17 +462,54 @@ def _get_base_field_type(field: FieldConstraint) -> str:
     return _get_primitive_type_name(field.type)
 
 
+def _is_nested_model(field: FieldConstraint) -> bool:
+    """A field whose type is another model (not an array of them)."""
+    return field.is_custom_type and not field.is_array
+
+
+def _holds_optional(field: FieldConstraint) -> bool:
+    """The member is a std::optional: an optional field, or a nullable nested model (null is
+    absent). A required nullable primitive keeps its plain type (null reads as its default)."""
+    return not field.is_required or (_is_nested_model(field) and field.is_nullable)
+
+
 def _get_member_type(field: FieldConstraint) -> str:
     base = _get_base_field_type(field)
-    if not field.is_required:
-        # Nested objects (custom, non-array) are stored as shared_ptr, whose null
-        # state already encodes "absent". Wrapping them in std::optional would
-        # needlessly change the accessor API (CPtr) and break callers, so only
-        # scalars and arrays are wrapped.
-        if field.is_custom_type and not field.is_array:
-            return base
-        return f"std::optional<{base}>"
-    return base
+    return f"std::optional<{base}>" if _holds_optional(field) else base
+
+
+def _unique_fields(defn: "ModelDef") -> List[FieldConstraint]:
+    """The model's fields in the flattened spec's order (parents' first), each once: the order
+    of the members, the constructor, create(...) and the comparisons."""
+    out: List[FieldConstraint] = []
+    seen: set = set()
+    for f in defn.fields:
+        if f.field_name not in seen:
+            seen.add(f.field_name)
+            out.append(f)
+    return out
+
+
+def _is_float_array(f: FieldConstraint) -> bool:
+    """An array of f32/f64 (not of a strong type: its create() already refuses NaN)."""
+    return f.is_array and not f.strong_type and _get_array_element_type(f) in {"double", "float"}
+
+
+def _create_param(f: FieldConstraint) -> str:
+    """One parameter of create(...) / createFromMemory(...): a required scalar by value, the
+    rest by const reference."""
+    base = _get_base_field_type(f)
+    if _is_scalar_type(base) and not _holds_optional(f):
+        return f"{base} {f.field_name}"
+    return f"const {_get_member_type(f)}& {f.field_name}"
+
+
+def _create_params(defn: "ModelDef") -> str:
+    return ", ".join(_create_param(f) for f in _unique_fields(defn))
+
+
+def _param_names(defn: "ModelDef") -> List[str]:
+    return [f.field_name for f in _unique_fields(defn)]
 
 
 def _get_reader_method_for_cpp_type(cpp_type: str) -> str:
@@ -809,18 +867,8 @@ def _generate_constructor_body(defn: ModelDef) -> str:
 
 
 def _create_param_fields(defn: ModelDef) -> List[FieldConstraint]:
-    """Fields in the order of the static create(...) parameters (see _generate_static_create_decls)."""
-    out: List[FieldConstraint] = []
-    seen: set = set()
-    for group in ("scalar", "nested", "array"):
-        for f in defn.fields:
-            if (group, f.field_name) in seen:
-                continue
-            seen.add((group, f.field_name))
-            kind = "array" if f.is_array else ("nested" if f.is_custom_type else "scalar")
-            if kind == group:
-                out.append(f)
-    return out
+    """Fields in the order of the static create(...) parameters: the spec's order."""
+    return _unique_fields(defn)
 
 
 def _upcast_value(expr: str, df: FieldConstraint, bf: FieldConstraint) -> str:
@@ -837,15 +885,11 @@ def _upcast_value(expr: str, df: FieldConstraint, bf: FieldConstraint) -> str:
 def _upcast_arg(df: FieldConstraint, bf: FieldConstraint) -> str:
     """The parent's create() argument for one field, from `model`."""
     getter = f"model.{df.field_name}()"
-    if bf.is_custom_type and not bf.is_array and not bf.is_external_type and df.type == bf.type:
-        # A nested model: the getter hands out a shared_ptr<const T>, create() takes a shared_ptr<T>.
-        # Models are values, so the parent gets its own copy (null stays null for an optional one).
-        return f"({getter} ? std::make_shared<{bf.type}>(*{getter}) : std::shared_ptr<{bf.type}>())"
     needs_conversion = _upcast_value("x", df, bf) != "x"
     if not needs_conversion:
-        if bf.is_custom_type or df.is_required == bf.is_required:
+        if _get_member_type(df) == _get_member_type(bf):
             return getter
-        return f"{_get_member_type(bf)}({getter})"  # required → optional
+        return f"{_get_member_type(bf)}({getter})"  # required → optional (or nullable nested model)
     elem_type = _get_array_element_type(bf) if bf.is_array else _get_base_field_type(bf)
     if bf.is_array:
         conv = _upcast_value("e", df, bf)
@@ -863,24 +907,34 @@ def _upcast_arg(df: FieldConstraint, bf: FieldConstraint) -> str:
             f": std::optional<{elem_type}>())")
 
 
-def _generate_upcast(defn: ModelDef) -> Tuple[str, str]:
-    """(declaration, definition) of `static std::shared_ptr<Parent> toParent(const Model&)`."""
-    if not _derivation_parent or _derivation_parent_def is None:
-        return "", ""
-    parent = _derivation_parent
+def _generate_upcast(defn: ModelDef, ancestor: str, ancestor_def: ModelDef) -> Tuple[str, str]:
+    """(declaration, definition) of `static Ancestor toAncestor(const Model&)`: the ancestor, by
+    value, built through its validator from this model's values for the ancestor's fields."""
     model = defn.object_name
     validator = f"{model}Validator"
     by_name = {f.field_name: f for f in defn.fields + defn.consts}
     consts = {c.field_name for c in defn.consts if _const_is_string(c)}
     args = [f"std::string(model.{bf.field_name}())" if bf.field_name in consts else _upcast_arg(by_name[bf.field_name], bf)
-            for bf in _create_param_fields(_derivation_parent_def)]
-    decl = (f"    /// The {parent} this {model} derives from (spec `type: {parent}`). Every {model} is a\n"
-            f"    /// valid {parent}, so this always succeeds; it is the only conversion between them.\n"
-            f"    static std::shared_ptr<{parent}> to{parent}(const {model}& model) noexcept;\n\n")
-    body = ",\n        ".join(args)
-    definition = (f"inline std::shared_ptr<{parent}> {validator}::to{parent}(const {model}& model) noexcept\n{{\n"
-                  f"    return {parent}Validator::create(\n        {body}).model;\n}}\n\n")
+            for bf in _create_param_fields(ancestor_def)]
+    decl = (f"    /// The {ancestor} this {model} derives from (spec `type:` chain), by value. Every {model} is\n"
+            f"    /// a valid {ancestor}, so this always succeeds; it is the only conversion between them.\n"
+            f"    static {ancestor} to{ancestor}(const {model}& model) noexcept;\n\n")
+    body = "".join(f"\n        {a}," for a in args)
+    definition = (f"inline {ancestor} {validator}::to{ancestor}(const {model}& model) noexcept\n{{\n"
+                  f"    const auto result = {ancestor}Validator::create({ancestor}::Fields{{{body}\n    }});\n"
+                  f"    if (result.model) {{\n"
+                  f"        return *result.model;\n"
+                  f"    }}\n"
+                  f"    boxpp::fatal(\"{validator}::to{ancestor}: a valid {model} is not a valid {ancestor}: \" +\n"
+                  f"                 result.error.value_or(\"no model\"));\n"
+                  f"}}\n\n")
     return decl, definition
+
+
+def _generate_upcasts(defn: ModelDef) -> Tuple[str, str]:
+    """to<Ancestor>() for every ancestor up the `type:` chain, parent first."""
+    pairs = [_generate_upcast(defn, name, ancestor_def) for name, ancestor_def in _derivation_ancestors]
+    return "".join(d for d, _ in pairs), "".join(d for _, d in pairs)
 
 
 def _generate_header(defn: ModelDef) -> Tuple[str, str]:
@@ -929,6 +983,8 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
         # Nested models and arrays are written as JSON text (boxpp::writeNestedJson,
         # boxpp::JsonArrayText): the JSON library stays in boxpp's core.
         impl_includes.append("#include <boxpp/model/nested_json.hpp>\n")
+    if any(_is_float_array(f) for f in defn.fields):
+        impl_includes.append("#include <cmath>\n")
 
     # Add nested validator includes for dependencies (non-array custom types)
     if nested_deps:
@@ -951,9 +1007,10 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     for ext_inc in _collect_external_type_includes(defn):
         out.append(f"#include {ext_inc}\n")
 
-    # Derived model: the parent's validator (for the upcast)
-    if _derivation_parent:
-        out.append(f"#include \"{_derivation_parent}Validator.hpp\"\n")
+    # Derived model: every ancestor's validator (for the upcasts)
+    for ancestor, _ in _derivation_ancestors:
+        out.append(f"#include \"{ancestor}Validator.hpp\"\n")
+    if _derivation_ancestors:
         out.append("#include <vector>\n")
     
     out.append("#include <cstdint>\n")
@@ -966,8 +1023,8 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     out.append("#include <type_traits>\n")
     out.append("\n")
     
-    # Forward declare the model class
-    out.append(f"class {model_name};\n\n")
+    # The model, complete: create(const {model_name}::Fields&) names its Fields
+    out.append(f"#include \"{model_name}.hpp\"\n\n")
     
     out.append(f"class {class_name} : public boxpp::ObjectValidatorBase, public boxpp::IModelValidator<{model_name}> {{\n")
     
@@ -999,7 +1056,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     # Static write(model, writer) — declaration only
     out.append(f"    static boxpp::WriteResult<> write(const {model_name}& model, boxpp::IDataWriter& writer) noexcept;\n\n")
 
-    upcast_decl, upcast_def = _generate_upcast(defn)
+    upcast_decl, upcast_def = _generate_upcasts(defn)
     if upcast_decl:
         out.append(upcast_decl)
 
@@ -1052,14 +1109,18 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     out.append(f"    return {{ std::nullopt, base.id, std::move(output) }};\n")
     out.append(f"}}\n\n")
 
-    out.append(f"#include \"{model_name}.hpp\"\n")
+    out.append(_generate_single_field_create_def(defn))
 
     impl = []
     impl.append(f"{banner('models', _source)}\n")
     impl.append(f"#include \"{class_name}.hpp\"\n")
     impl.extend(impl_includes)
+    if upcast_def:
+        impl.append("#include <boxpp/fatal.hpp>\n")
     impl.append("\n")
     impl.append(_generate_static_create_def(defn))
+    impl.append("\n")
+    impl.append(_generate_fields_create_def(defn))
     impl.append("\n")
 
     impl.append(f"inline boxpp::WriteResult<> {class_name}::write(const {model_name}& model, boxpp::IDataWriter& writer) noexcept\n")
@@ -1096,173 +1157,75 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     return "".join(out), impl_text
 
 
+def _single_field(defn: ModelDef) -> Optional[FieldConstraint]:
+    fields = _unique_fields(defn)
+    return fields[0] if len(fields) == 1 else None
+
+
 def _generate_static_create_decls(defn: ModelDef) -> str:
-    """Generate static create method declarations."""
-    model_name = defn.object_name
-    class_name = f"{model_name}Validator"
-    
-    out = []
-    
-    # Static create from params - primitives first, then nested objects
-    seen = set()
-    parts: List[str] = []
-    param_names = []
-    # First add primitive fields
-    for f in defn.fields:
-        if f.field_name in seen:
-            continue
-        seen.add(f.field_name)
-        if f.is_array or f.is_custom_type:
-            continue
-        member_type = _get_member_type(f)
-        param_names.append(f.field_name)
-        if parts:
-            parts.append(", ")
-        base = _get_base_field_type(f)
-        if _is_scalar_type(base) and f.is_required:
-            parts.append(f"{base} {f.field_name}")
-        else:
-            parts.append(f"const {member_type}& {f.field_name}")
-    # Then add nested object parameters
-    seen_nested = set()
-    for f in defn.fields:
-        if f.field_name in seen_nested:
-            continue
-        seen_nested.add(f.field_name)
-        if f.is_custom_type and not f.is_array:
-            nested_type = f.type.replace("optional<", "").rstrip(">") if not f.is_required else f.type
-            param_names.append(f.field_name)
-            if parts:
-                parts.append(", ")
-            parts.append(f"std::shared_ptr<{nested_type}> {f.field_name}")
-    # Then add array parameters
-    seen_arr = set()
-    for f in defn.fields:
-        if f.field_name in seen_arr:
-            continue
-        seen_arr.add(f.field_name)
-        if not f.is_array:
-            continue
-        member_type = _get_member_type(f)
-        param_names.append(f.field_name)
-        if parts:
-            parts.append(", ")
-        parts.append(f"const {member_type}& {f.field_name}")
-    
-    params = "".join(parts) if parts else ""
-    
-    # Static create from direct params — declaration only
-    out.append(f"    static CreateResult create({params}) noexcept;\n")
-    
-    return "".join(out)
+    """create(fields…), one parameter per field in the spec's order, and create(const Fields&).
+
+    A braced list always means Fields: create(fields…) takes one argument per field, so with two
+    or more it can't take a braced list, and with none it takes no argument. With exactly one it
+    is a template (a braced list deduces nothing), which takes anything that converts to the field."""
+    model = defn.object_name
+    example = f".{_unique_fields(defn)[0].field_name} = …" if _unique_fields(defn) else ""
+    fields_create = (f"    /// The fields by name: `create({{{example}}})` (C++20), `create({{…}})` in member order\n"
+                     f"    /// (C++17). Validates like create(fields…).\n"
+                     f"    static CreateResult create(const {model}::Fields& fields) noexcept;\n")
+    single = _single_field(defn)
+    if single is None:
+        return f"    static CreateResult create({_create_params(defn)}) noexcept;\n" + fields_create
+    return (f"    /// One field: a template, so that a braced list goes to create(const Fields&).\n"
+            f"    template <typename Value, typename = std::enable_if_t<std::is_convertible_v<Value&&, "
+            f"{_get_member_type(single)}>>>\n"
+            f"    static CreateResult create(Value&& {single.field_name}) noexcept;\n" + fields_create)
+
+
+def _generate_single_field_create_def(defn: ModelDef) -> str:
+    """The template create(value) of a model with one field, defined in the header."""
+    single = _single_field(defn)
+    if single is None:
+        return ""
+    class_name = f"{defn.object_name}Validator"
+    return (f"template <typename Value, typename>\n"
+            f"inline {class_name}::CreateResult {class_name}::create(Value&& {single.field_name}) noexcept\n"
+            f"{{\n"
+            f"    {class_name} validator;\n"
+            f"    return validator.createFromMemory(std::forward<Value>({single.field_name}));\n"
+            f"}}\n\n")
 
 
 def _generate_static_create_def(defn: ModelDef) -> str:
-    """Generate out-of-class definition for static create(params) method."""
-    model_name = defn.object_name
-    class_name = f"{model_name}Validator"
-
-    seen = set()
-    parts: List[str] = []
-    param_names = []
-    for f in defn.fields:
-        if f.field_name in seen:
-            continue
-        seen.add(f.field_name)
-        if f.is_array or f.is_custom_type:
-            continue
-        member_type = _get_member_type(f)
-        param_names.append(f.field_name)
-        if parts:
-            parts.append(", ")
-        base = _get_base_field_type(f)
-        if _is_scalar_type(base) and f.is_required:
-            parts.append(f"{base} {f.field_name}")
-        else:
-            parts.append(f"const {member_type}& {f.field_name}")
-    seen_nested = set()
-    for f in defn.fields:
-        if f.field_name in seen_nested:
-            continue
-        seen_nested.add(f.field_name)
-        if f.is_custom_type and not f.is_array:
-            nested_type = f.type.replace("optional<", "").rstrip(">") if not f.is_required else f.type
-            param_names.append(f.field_name)
-            if parts:
-                parts.append(", ")
-            parts.append(f"std::shared_ptr<{nested_type}> {f.field_name}")
-    seen_arr = set()
-    for f in defn.fields:
-        if f.field_name in seen_arr:
-            continue
-        seen_arr.add(f.field_name)
-        if not f.is_array:
-            continue
-        member_type = _get_member_type(f)
-        param_names.append(f.field_name)
-        if parts:
-            parts.append(", ")
-        parts.append(f"const {member_type}& {f.field_name}")
-
-    params = "".join(parts) if parts else ""
-
+    """Out-of-class definition of the static create(fields…) (in the header for one field)."""
+    if _single_field(defn) is not None:
+        return ""
+    class_name = f"{defn.object_name}Validator"
     out = []
-    out.append(f"inline {class_name}::CreateResult {class_name}::create({params}) noexcept\n")
+    out.append(f"inline {class_name}::CreateResult {class_name}::create({_create_params(defn)}) noexcept\n")
     out.append(f"{{\n")
     out.append(f"    {class_name} validator;\n")
-    if param_names:
-        out.append(f"    return validator.createFromMemory({', '.join(param_names)});\n")
-    else:
-        out.append(f"    return validator.createFromMemory();\n")
+    out.append(f"    return validator.createFromMemory({', '.join(_param_names(defn))});\n")
     out.append(f"}}\n")
     return "".join(out)
 
 
+def _generate_fields_create_def(defn: ModelDef) -> str:
+    """create(const Fields&): the fields, in the spec's order, to createFromMemory."""
+    class_name = f"{defn.object_name}Validator"
+    names = _param_names(defn)
+    param = f"const {defn.object_name}::Fields& {'fields' if names else '/*fields*/'}"
+    args = ", ".join(f"fields.{n}" for n in names)
+    return (f"inline {class_name}::CreateResult {class_name}::create({param}) noexcept\n"
+            f"{{\n"
+            f"    {class_name} validator;\n"
+            f"    return validator.createFromMemory({args});\n"
+            f"}}\n")
+
+
 def _generate_create_from_params_decl(defn: ModelDef) -> str:
     """Generate declaration for createFromMemory(params...) method."""
-    seen = set()
-    parts: List[str] = []
-    # First add primitive fields
-    for f in defn.fields:
-        if f.field_name in seen:
-            continue
-        seen.add(f.field_name)
-        if f.is_array or f.is_custom_type:
-            continue
-        member_type = _get_member_type(f)
-        if parts:
-            parts.append(", ")
-        base = _get_base_field_type(f)
-        if _is_scalar_type(base) and f.is_required:
-            parts.append(f"{base} {f.field_name}")
-        else:
-            parts.append(f"const {member_type}& {f.field_name}")
-    # Then add nested object parameters
-    seen_nested = set()
-    for f in defn.fields:
-        if f.field_name in seen_nested:
-            continue
-        seen_nested.add(f.field_name)
-        if f.is_custom_type and not f.is_array:
-            nested_type = f.type.replace("optional<", "").rstrip(">") if not f.is_required else f.type
-            if parts:
-                parts.append(", ")
-            parts.append(f"std::shared_ptr<{nested_type}> {f.field_name}")
-    # Then add array parameters
-    seen_arr = set()
-    for f in defn.fields:
-        if f.field_name in seen_arr:
-            continue
-        seen_arr.add(f.field_name)
-        if not f.is_array:
-            continue
-        member_type = _get_member_type(f)
-        if parts:
-            parts.append(", ")
-        parts.append(f"const {member_type}& {f.field_name}")
-    if not parts:
-        return "    CreateResult createFromMemory() noexcept;\n"
-    return "    CreateResult createFromMemory(" + "".join(parts) + ") noexcept;\n"
+    return f"    CreateResult createFromMemory({_create_params(defn)}) noexcept;\n"
 
 
 def _collect_custom_type_dependencies(defn: ModelDef) -> List[str]:
@@ -1316,6 +1279,67 @@ def _enum_from_raw(f: FieldConstraint, enum_type: str, raw: str, target: str) ->
     return lines
 
 
+def _enum_array_from_reader(f: FieldConstraint, var: str) -> List[str]:
+    """C++ lines: an `array<SomeEnum>` field read element by element into `var`, each element as
+    a scalar field of the enum is (an integer_enum a number, a string_enum its name). An element
+    that isn't one of the enum's values is an error naming its index. A required array must be
+    there; an optional one is std::nullopt when the field is absent."""
+    enum_type = f"{_GENERATED_NS}::{f.enum_ref}"
+    at = f"\"[{f.field_name}][\" + std::to_string(i) + \"]"
+    if f.type == "integer_enum":
+        underlying = f"std::underlying_type_t<{enum_type}>"
+        raw_type, read = "int64_t", "getInt64Field"
+        convert = [f"const std::optional<{enum_type}> v =",
+                   f"    static_cast<int64_t>(static_cast<{underlying}>(*raw)) == *raw",
+                   f"        ? {_GENERATED_NS}::fromInt<{enum_type}>(static_cast<{underlying}>(*raw))",
+                   f"        : std::optional<{enum_type}>{{}};"]
+        shown = "std::to_string(*raw)"
+    else:
+        raw_type, read = "std::string", "getStringField"
+        convert = [f"const auto v = {_GENERATED_NS}::fromString<{enum_type}>(*raw);"]
+        shown = "*raw"
+
+    def loop(target: str, indent: str) -> List[str]:
+        body = [f"for (std::uint64_t i = 0; i < arrSize; ++i) {{",
+                f"    const auto elemReader = reader.getArrayFieldElement(\"{f.field_name}\", i);",
+                "    if (!elemReader) {",
+                f"        errors.add({at} could not be read\");",
+                "        continue;",
+                "    }",
+                f"    std::optional<{raw_type}> raw;",
+                f"    if (const auto readErr = elemReader->{read}(\"value\", raw); readErr.has_value()) {{",
+                f"        errors.add({at} \" + *readErr);",
+                "        continue;",
+                "    }",
+                "    if (!raw.has_value()) {",
+                f"        errors.add({at} is required\");",
+                "        continue;",
+                "    }"]
+        body += [f"    {line}" for line in convert]
+        body += ["    if (v.has_value()) {",
+                 f"        {target}.push_back(*v);",
+                 "    } else {",
+                 f"        errors.add({at} has invalid enum value: \" + {shown});",
+                 "    }",
+                 "}"]
+        return [f"{indent}{line}\n" for line in body]
+
+    lines = [f"    {_get_member_type(f)} {var};\n", "    {\n", "        std::uint64_t arrSize = 0;\n"]
+    if f.is_required:
+        lines.append(f"        if (const auto sizeErr = reader.getArrayFieldSize(\"{f.field_name}\", arrSize); sizeErr.has_value()) {{\n")
+        lines.append("            errors.add(*sizeErr);\n")
+        lines.append("        }\n")
+        lines.extend(loop(var, "        "))
+    else:
+        lines.append(f"        if (!reader.getArrayFieldSize(\"{f.field_name}\", arrSize).has_value()) {{\n")
+        lines.append(f"            std::vector<{enum_type}> elements;\n")
+        lines.extend(loop("elements", "            "))
+        lines.append(f"            {var} = std::move(elements);\n")
+        lines.append("        }\n")
+    lines.append("    }\n")
+    return lines
+
+
 def _collect_enum_dependencies(defn: ModelDef) -> List[str]:
     """The enum types the model's fields use (found by find_enum_spec)."""
     return sorted({f.enum_ref for f in defn.fields if f.type in {"integer_enum", "string_enum"} and f.enum_ref})
@@ -1334,15 +1358,14 @@ def _collect_external_type_includes(defn: ModelDef) -> List[str]:
     return sorted(includes)
 
 def _generate_field_members(defn: ModelDef) -> str:
-    seen = set()
     lines: List[str] = []
-    for f in defn.fields:
-        if f.field_name in seen:
-            continue
-        seen.add(f.field_name)
+    for f in _unique_fields(defn):
         if f.strong_type and f.is_required and not f.is_array:
             # Strong types have no default constructor; the model's constructor sets every member.
             lines.append(f"    {_get_member_type(f)} {f.field_name}_{{boxpp::detail::StrongTypeAccess::placeholder<{f.strong_type}>()}};\n")
+        elif _is_nested_model(f) and not _holds_optional(f):
+            # A model has no default constructor either; the model's constructor sets it.
+            lines.append(f"    {_get_member_type(f)} {f.field_name}_;\n")
         else:
             lines.append(f"    {_get_member_type(f)} {f.field_name}_{{}};\n")
     return "".join(lines)
@@ -1359,18 +1382,18 @@ def _generate_getter_declarations(defn: ModelDef) -> str:
     return "".join(lines)
 
 
+def _getter_return_type(f: FieldConstraint) -> str:
+    """A scalar by value, anything else (a nested model, an optional, a vector, a string) by
+    const reference."""
+    if _holds_optional(f):
+        return f"const {_get_member_type(f)}&"
+    base = _get_base_field_type(f)
+    return base if _is_scalar_type(base) else f"const {base}&"
+
+
 def _generate_getter_declaration(f: FieldConstraint) -> str:
     """Generate getter declaration (without body) for class definition."""
-    # Nested objects (custom, non-array) always expose a CPtr accessor; a null
-    # pointer encodes "absent", so optional nested objects share the same API.
-    if f.is_custom_type and not f.is_array:
-        return f"    {f.type}::CPtr {f.field_name}() const noexcept;\n"
-    if not f.is_required:
-        return f"    const {_get_member_type(f)}& {f.field_name}() const noexcept;\n"
-    base = _get_base_field_type(f)
-    if _is_scalar_type(base):
-        return f"    {base} {f.field_name}() const noexcept;\n"
-    return f"    const {base}& {f.field_name}() const noexcept;\n"
+    return f"    {_getter_return_type(f)} {f.field_name}() const noexcept;\n"
 
 
 def _generate_getter_implementations(defn: ModelDef) -> str:
@@ -1388,17 +1411,64 @@ def _generate_getter_implementations(defn: ModelDef) -> str:
 
 def _generate_getter_implementation(class_name: str, f: FieldConstraint) -> str:
     """Generate inline getter implementation."""
-    member_name = f"{f.field_name}_"
-    # Nested objects (custom, non-array) always expose a CPtr accessor.
-    if f.is_custom_type and not f.is_array:
-        return f"inline {f.type}::CPtr {class_name}::{f.field_name}() const noexcept {{ return {member_name}; }}\n"
-    if not f.is_required:
-        return_type = f"const {_get_member_type(f)}&"
-        return f"inline {return_type} {class_name}::{f.field_name}() const noexcept {{ return {member_name}; }}\n"
-    base = _get_base_field_type(f)
-    if _is_scalar_type(base):
-        return f"inline {base} {class_name}::{f.field_name}() const noexcept {{ return {member_name}; }}\n"
-    return f"inline const {base}& {class_name}::{f.field_name}() const noexcept {{ return {member_name}; }}\n"
+    return f"inline {_getter_return_type(f)} {class_name}::{f.field_name}() const noexcept {{ return {f.field_name}_; }}\n"
+
+
+def _fields_member(f: FieldConstraint) -> str:
+    """One member of M::Fields: the model's member type, named like the spec field. A std::optional
+    starts as std::nullopt and an array empty; a required field has no default, so leaving out a
+    required strong type or model doesn't compile."""
+    member_type = _get_member_type(f)
+    if _holds_optional(f):
+        return f"        {member_type} {f.field_name} = std::nullopt;\n"
+    if f.is_array:
+        return f"        {member_type} {f.field_name} = {{}};\n"
+    return f"        {member_type} {f.field_name};\n"
+
+
+def _generate_fields_decl(defn: ModelDef) -> str:
+    """`struct M::Fields` (every field, in the spec's order, by name) and `fields()`."""
+    cls = defn.object_name
+    validator = f"{cls}Validator"
+    members = "".join(_fields_member(f) for f in _unique_fields(defn))
+    return (f"    /// Every field of a {cls}, in the spec's order, named as in the spec: what\n"
+            f"    /// {validator}::create(const Fields&) validates (C++20: `create({{.name = …}})`, only the\n"
+            f"    /// fields that mean something) and fields() returns. A required field has no default; an\n"
+            f"    /// optional one is std::nullopt, an array empty.\n"
+            f"    struct Fields {{\n{members}    }};\n\n"
+            f"    /// This {cls}'s values, to derive a changed one: `auto f = m.fields(); f.x = …; "
+            f"{validator}::create(f)`.\n"
+            f"    Fields fields() const noexcept;\n\n")
+
+
+def _generate_fields_impl(defn: ModelDef) -> str:
+    cls = defn.object_name
+    values = ", ".join(f"{f.field_name}_" for f in _unique_fields(defn))
+    return f"inline {cls}::Fields {cls}::fields() const noexcept {{ return Fields{{{values}}}; }}\n"
+
+
+def _generate_comparison_decls(defn: ModelDef) -> str:
+    cls = defn.object_name
+    return (f"    /// Field by field, in the spec's order: equal when every field is; ordered lexicographically,\n"
+            f"    /// so a {cls} can key a std::map.\n"
+            f"    bool operator==(const {cls}& other) const noexcept;\n"
+            f"    bool operator!=(const {cls}& other) const noexcept;\n"
+            f"    bool operator<(const {cls}& other) const noexcept;\n")
+
+
+def _generate_comparison_impls(defn: ModelDef) -> str:
+    cls = defn.object_name
+    fields = _unique_fields(defn)
+    if not fields:
+        return (f"inline bool {cls}::operator==(const {cls}& /*other*/) const noexcept {{ return true; }}\n"
+                f"inline bool {cls}::operator!=(const {cls}& /*other*/) const noexcept {{ return false; }}\n"
+                f"inline bool {cls}::operator<(const {cls}& /*other*/) const noexcept {{ return false; }}\n")
+    mine = ", ".join(f"{f.field_name}_" for f in fields)
+    theirs = ", ".join(f"other.{f.field_name}_" for f in fields)
+    return (f"inline bool {cls}::operator==(const {cls}& other) const noexcept {{ return std::tie({mine}) == std::tie({theirs}); }}\n"
+            f"inline bool {cls}::operator!=(const {cls}& other) const noexcept {{ return !(std::tie({mine}) == std::tie({theirs})); }}\n"
+            f"inline bool {cls}::operator<(const {cls}& other) const noexcept {{ return std::tie({mine}) < std::tie({theirs}); }}\n")
+
 
 def _generate_object_header(defn: ModelDef) -> str:
     """Generate immutable model class with private constructor.
@@ -1429,6 +1499,7 @@ def _generate_object_header(defn: ModelDef) -> str:
     out.append("#include <string>\n")
     out.append("#include <vector>\n")
     out.append("#include <cstdint>\n")
+    out.append("#include <tuple>\n")
     out.append("#include <utility>\n")
     if any(_const_is_string(c) for c in defn.consts):
         out.append("#include <string_view>\n")
@@ -1470,7 +1541,10 @@ def _generate_object_header(defn: ModelDef) -> str:
         out.append(f"    static constexpr {cpp} {c.field_name}() noexcept {{ return {_const_name(c)}; }}\n")
     if defn.consts:
         out.append("\n")
+    out.append(_generate_fields_decl(defn))
     out.append(getters)
+    out.append("\n")
+    out.append(_generate_comparison_decls(defn))
     out.append("\n")
     out.append(_generate_private_ctor_decl(defn))
     out.append("\n")
@@ -1480,167 +1554,44 @@ def _generate_object_header(defn: ModelDef) -> str:
     out.append(private_ctor_def)
     out.append("\n")
     out.append(getter_impls)
-    
+    out.append(_generate_fields_impl(defn))
+    out.append(_generate_comparison_impls(defn))
+
     return "".join(out)
+
+
+def _ctor_params(defn: ModelDef) -> str:
+    """The constructor's parameters: every field by value (moved into its member), in the spec's order."""
+    return ", ".join(f"{_get_member_type(f)} {f.field_name}" for f in _unique_fields(defn))
 
 
 def _generate_private_ctor_decl(defn: ModelDef) -> str:
     """The constructor's declaration: public, but it takes the private ConstructKey, so only the
     validator (a friend) can call it, through std::make_shared."""
     class_name = defn.object_name
-    seen = set()
-    parts: List[str] = []
-    # First add primitive fields
-    for f in defn.fields:
-        if f.field_name in seen:
-            continue
-        seen.add(f.field_name)
-        if f.is_array or f.is_custom_type:
-            continue
-        member_type = _get_member_type(f)
-        if parts:
-            parts.append(", ")
-        parts.append(f"{member_type} {f.field_name}")
-    # Then add nested object fields (non-array custom types)
-    seen_nested = set()
-    for f in defn.fields:
-        if f.field_name in seen_nested:
-            continue
-        seen_nested.add(f.field_name)
-        if f.is_custom_type and not f.is_array:
-            nested_type = f.type.replace("optional<", "").rstrip(">") if not f.is_required else f.type
-            if parts:
-                parts.append(", ")
-            parts.append(f"std::shared_ptr<{nested_type}> {f.field_name}")
-    # Then add array fields
-    seen_arr = set()
-    for f in defn.fields:
-        if f.field_name in seen_arr:
-            continue
-        seen_arr.add(f.field_name)
-        if not f.is_array:
-            continue
-        member_type = _get_member_type(f)
-        if parts:
-            parts.append(", ")
-        parts.append(f"{member_type} {f.field_name}")
-    if not parts:
+    params = _ctor_params(defn)
+    if not params:
         return f"    explicit {class_name}(ConstructKey) noexcept {{}}\n"
-    return f"    {class_name}(ConstructKey, " + "".join(parts) + ") noexcept;\n"
+    return f"    {class_name}(ConstructKey, {params}) noexcept;\n"
 
 
 def _generate_private_ctor(defn: ModelDef) -> str:
     """Generate private constructor definition."""
     class_name = defn.object_name
-    seen = set()
-    params_parts: List[str] = []
-    # First add primitive fields
-    for f in defn.fields:
-        if f.field_name in seen:
-            continue
-        seen.add(f.field_name)
-        if f.is_array or f.is_custom_type:
-            continue
-        member_type = _get_member_type(f)
-        if params_parts:
-            params_parts.append(", ")
-        params_parts.append(f"{member_type} {f.field_name}")
-    # Then add nested object fields (non-array custom types)
-    seen_nested = set()
-    for f in defn.fields:
-        if f.field_name in seen_nested:
-            continue
-        seen_nested.add(f.field_name)
-        if f.is_custom_type and not f.is_array:
-            nested_type = f.type.replace("optional<", "").rstrip(">") if not f.is_required else f.type
-            if params_parts:
-                params_parts.append(", ")
-            params_parts.append(f"std::shared_ptr<{nested_type}> {f.field_name}")
-    # Then add array fields
-    seen_arr = set()
-    for f in defn.fields:
-        if f.field_name in seen_arr:
-            continue
-        seen_arr.add(f.field_name)
-        if not f.is_array:
-            continue
-        member_type = _get_member_type(f)
-        if params_parts:
-            params_parts.append(", ")
-        params_parts.append(f"{member_type} {f.field_name}")
-    
-    if not params_parts:
+    params = _ctor_params(defn)
+    if not params:
         return ""
-    
-    params = "".join(params_parts)
-    lines = []
-    lines.append(f"inline {class_name}::{class_name}(ConstructKey, {params}) noexcept\n")
-    
-    # Member initializers in the members' declaration order (the spec's field order), which is
-    # the order C++ initializes them in; the parameters keep their grouped order.
-    initializers = []
-    seen_init = set()
-    for f in defn.fields:
-        if f.field_name in seen_init:
-            continue
-        seen_init.add(f.field_name)
-        initializers.append(f"{f.field_name}_(std::move({f.field_name}))")
-
-    if initializers:
-        lines.append("    : " + ", ".join(initializers) + " {\n")
-    else:
-        lines.append("{\n")
-    lines.append("}\n\n")
-    return "".join(lines)
+    initializers = ", ".join(f"{f.field_name}_(std::move({f.field_name}))" for f in _unique_fields(defn))
+    return (f"inline {class_name}::{class_name}(ConstructKey, {params}) noexcept\n"
+            f"    : {initializers} {{\n"
+            "}\n\n")
 
 
 def _generate_create_from_params_impl(defn: ModelDef) -> str:
     model_name = defn.object_name
     validator_name = f"{model_name}Validator"
-
-    seen: set = set()
-    params_parts = []
-    param_names = []
-    for f in defn.fields:
-        if f.field_name in seen:
-            continue
-        seen.add(f.field_name)
-        if f.is_array or f.is_custom_type:
-            continue
-        member_type = _get_member_type(f)
-        param_names.append(f.field_name)
-        if params_parts:
-            params_parts.append(", ")
-        base = _get_base_field_type(f)
-        if _is_scalar_type(base) and f.is_required:
-            params_parts.append(f"{base} {f.field_name}")
-        else:
-            params_parts.append(f"const {member_type}& {f.field_name}")
-    seen_nested: set = set()
-    for f in defn.fields:
-        if f.field_name in seen_nested:
-            continue
-        seen_nested.add(f.field_name)
-        if f.is_custom_type and not f.is_array:
-            nested_type = f.type.replace("optional<", "").rstrip(">") if not f.is_required else f.type
-            param_names.append(f.field_name)
-            if params_parts:
-                params_parts.append(", ")
-            params_parts.append(f"std::shared_ptr<{nested_type}> {f.field_name}")
-    seen_arr: set = set()
-    for f in defn.fields:
-        if f.field_name in seen_arr:
-            continue
-        seen_arr.add(f.field_name)
-        if not f.is_array:
-            continue
-        member_type = _get_member_type(f)
-        param_names.append(f.field_name)
-        if params_parts:
-            params_parts.append(", ")
-        params_parts.append(f"const {member_type}& {f.field_name}")
-
-    params = "".join(params_parts) if params_parts else ""
+    params = _create_params(defn)
+    param_names = _param_names(defn)
 
     lines = []
     lines.append(f"inline {validator_name}::CreateResult {validator_name}::createFromMemory({params}) noexcept {{\n")
@@ -1685,6 +1636,31 @@ def _generate_create_from_params_impl(defn: ModelDef) -> str:
                 lines.append(f"        for (const auto& element : {container}) {{\n")
                 lines.append(f"            if (const auto r = {f.strong_type}::create(element.value()); r.error) {{\n")
                 lines.append(f"                errors.add(\"[{f.field_name}][\" + std::to_string(i) + \"] \" + *r.error);\n")
+                lines.append("            }\n")
+                lines.append("            ++i;\n")
+                lines.append("        }\n")
+                lines.append("    }\n")
+            elif _is_float_array(f):
+                # No NaN element: a model compares and orders field by field (see DoubleFieldValidator).
+                container = f.field_name if f.is_required else f"*{f.field_name}"
+                lines.append(f"    if ({f.field_name}.has_value()) {{\n" if not f.is_required else "    {\n")
+                lines.append("        std::uint64_t i = 0;\n")
+                lines.append(f"        for (const auto element : {container}) {{\n")
+                lines.append("            if (std::isnan(element)) {\n")
+                lines.append(f"                errors.add(\"[{f.field_name}][\" + std::to_string(i) + \"] is not a number (NaN)\");\n")
+                lines.append("            }\n")
+                lines.append("            ++i;\n")
+                lines.append("        }\n")
+                lines.append("    }\n")
+            elif _is_enum_array(f):
+                # Every element is one of the enum's values (a cast can make any other).
+                container = f.field_name if f.is_required else f"*{f.field_name}"
+                lines.append(f"    if ({f.field_name}.has_value()) {{\n" if not f.is_required else "    {\n")
+                lines.append("        std::uint64_t i = 0;\n")
+                lines.append(f"        for (const auto element : {container}) {{\n")
+                lines.append(f"            if (!{_GENERATED_NS}::toString(element).has_value()) {{\n")
+                lines.append(f"                errors.add(\"[{f.field_name}][\" + std::to_string(i) + \"] has invalid enum value: \" + "
+                             f"std::to_string(static_cast<std::int64_t>({_GENERATED_NS}::toInt(element))));\n")
                 lines.append("            }\n")
                 lines.append("            ++i;\n")
                 lines.append("        }\n")
@@ -1760,7 +1736,8 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
     validator_name = f"{model_name}Validator"
 
     lines = []
-    lines.append(f"inline {validator_name}::CreateResult {validator_name}::createFromReader(boxpp::IDataReader& reader) noexcept {{\n")
+    reader_param = "boxpp::IDataReader& reader" if (defn.fields or defn.consts) else "boxpp::IDataReader& /*reader*/"
+    lines.append(f"inline {validator_name}::CreateResult {validator_name}::createFromReader({reader_param}) noexcept {{\n")
     lines.append("    boxpp::ErrorList errors;\n\n")
     for c in defn.consts:
         camel = camel_case(c.field_name)
@@ -1774,9 +1751,9 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
         lines.append(f"    }}\n\n")
 
     seen: set = set()
-    primitive_vars = []
-    nested_vars = []
-    array_vars = []
+    arg_vars = []        # createFromMemory's arguments, in the spec's order
+    nested_vars = []     # nested models, read into a std::optional
+    required_nested = []  # …that the model holds as a plain value: passed as *var after a check
 
     for f in defn.fields:
         if f.field_name in seen:
@@ -1784,10 +1761,10 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
         seen.add(f.field_name)
 
         camel = camel_case(f.field_name)
+        arg_vars.append(camel)
 
         # ── Arrays ────────────────────────────────────────────────────────
         if f.is_array:
-            array_vars.append(camel)
             elem_type = _get_array_element_type(f)
             member_type = _get_member_type(f)
             if f.is_custom_type:
@@ -1824,6 +1801,8 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                     lines.append(f"            }}\n")
                     lines.append(f"        }}\n")
                     lines.append(f"    }}\n")
+            elif _is_enum_array(f):
+                lines.extend(_enum_array_from_reader(f, camel))
             else:
                 if f.is_external_type and f.external_type_info:
                     ext = f.external_type_info
@@ -1894,26 +1873,35 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                         lines.append(f"    }}\n")
             continue
 
-        # ── Nested object ──────────────────────────────────────────────────
+        # ── Nested model ───────────────────────────────────────────────────
         if f.is_custom_type:
             nested_type = f.type
             nested_validator = f"{nested_type}Validator"
             nested_vars.append(camel)
-            lines.append(f"    std::shared_ptr<{nested_type}> {camel};\n")
+            if not _holds_optional(f):
+                required_nested.append(camel)
+            lines.append(f"    std::optional<{nested_type}> {camel};\n")
             lines.append(f"    if (const auto nestedReader = reader.getNestedObjectField(\"{f.field_name}\")) {{\n")
             lines.append(f"        const auto [nestedObj, nestedErr] = {nested_validator}::template create<boxpp::IDataReader>(*nestedReader);\n")
-            lines.append(f"        if (nestedObj) {{\n")
-            lines.append(f"            {camel} = std::const_pointer_cast<{nested_type}>(nestedObj);\n")
-            lines.append(f"        }}\n")
             lines.append(f"        if (nestedErr.has_value()) {{\n")
             lines.append(f"            errors.add(*nestedErr);\n")
+            lines.append(f"        }} else if (nestedObj) {{\n")
+            lines.append(f"            {camel} = *nestedObj;\n")
+            lines.append(f"        }} else {{\n")
+            lines.append(f"            errors.add(\"[{f.field_name}] could not be read\");\n")
             lines.append(f"        }}\n")
-            lines.append(f"    }}\n")
+            if f.is_required and not f.is_nullable:
+                lines.append(f"    }} else {{\n")
+                lines.append(f"        errors.add(\"[{f.field_name}] is required\");\n")
+            elif f.is_required:
+                # Required and nullable: it may be null, but it must be there.
+                lines.append(f"    }} else if (reader.isNullField(\"{f.field_name}\").has_value()) {{\n")
+                lines.append(f"        errors.add(\"[{f.field_name}] is required\");\n")
+            lines.append(f"    }}\n\n")
             continue
 
         # ── Primitive / enum / external ────────────────────────────────────
         member_type = _get_member_type(f)
-        primitive_vars.append(camel)
 
         if f.type in {"integer_enum", "string_enum"} and f.enum_ref:
             enum_type = f"{_GENERATED_NS}::{f.enum_ref}"
@@ -2015,11 +2003,13 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
 
         lines.append("\n")
 
-    all_vars = primitive_vars + nested_vars + array_vars
-    if all_vars:
-        lines.append(f"    const auto [model, memErr] = createFromMemory({', '.join(f'std::move({v})' for v in all_vars)});\n")
-    else:
-        lines.append(f"    const auto [model, memErr] = createFromMemory();\n")
+    for v in required_nested:
+        # Absent or unreadable: its error is already in `errors`.
+        lines.append(f"    if (!{v}.has_value()) {{\n")
+        lines.append("        return {nullptr, errors.str()};\n")
+        lines.append("    }\n")
+    args = [f"*{v}" if v in required_nested else v for v in arg_vars]
+    lines.append(f"    const auto [model, memErr] = createFromMemory({', '.join(args)});\n")
     lines.append("    if (memErr.has_value()) {\n")
     lines.append("        errors.add(*memErr);\n")
     lines.append("    }\n")
@@ -2115,8 +2105,12 @@ def _generate_write_impl(defn: ModelDef) -> str:
             continue
         fld = f.field_name
         # Derived/external element types travel as their wire value.
+        # An integer_enum element is written as its number (JsonArrayText::add), a string_enum one
+        # as its name.
         elem_expr = (f.external_type_info.unwrap.replace("{value}", "elem")
                      if f.is_external_type and f.external_type_info else "elem")
+        if _is_enum_array(f) and f.type == "string_enum":
+            elem_expr = f"std::string({_GENERATED_NS}::toString(elem).value_or(\"\"))"
         if f.is_required:
             lines.append(f"    {{\n")
             lines.append(f"        boxpp::JsonArrayText arr;\n")
@@ -2148,26 +2142,22 @@ def _generate_write_impl(defn: ModelDef) -> str:
         obj_type = f.type
         obj_validator = f"{obj_type}Validator"
         fld = f.field_name
-        if f.is_required:
-            lines.append(f"    if (model.{fld}()) {{\n")
-            lines.append(f"        const auto nestedResult = boxpp::writeNestedJson([&model](boxpp::IDataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{fld}(), nestedWriter); }});\n")
-            lines.append(f"        if (nestedResult.error.has_value()) return {{ *nestedResult.error }};\n")
-            lines.append(f"        if (!nestedResult.data.has_value()) return {{ std::string(\"[{fld}] no JSON written\") }};\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", *nestedResult.data)) {{\n")
-            lines.append(f"            errors.add(*err);\n")
-            lines.append(f"        }}\n")
-            lines.append(f"    }}\n")
+        if not _holds_optional(f):
+            lines.append(f"    {{\n")
+            lines.append(f"        const auto nestedResult = boxpp::writeNestedJson([&model](boxpp::IDataWriter& nestedWriter) {{ return {obj_validator}::write(model.{fld}(), nestedWriter); }});\n")
         else:
-            # Optional nested object: a null CPtr encodes "absent" (same accessor
-            # API as the required case), so test the pointer directly.
-            lines.append(f"    if (model.{fld}()) {{\n")
+            lines.append(f"    if (model.{fld}().has_value()) {{\n")
             lines.append(f"        const auto nestedResult = boxpp::writeNestedJson([&model](boxpp::IDataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{fld}(), nestedWriter); }});\n")
-            lines.append(f"        if (nestedResult.error.has_value()) return {{ *nestedResult.error }};\n")
-            lines.append(f"        if (!nestedResult.data.has_value()) return {{ std::string(\"[{fld}] no JSON written\") }};\n")
-            lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", *nestedResult.data)) {{\n")
-            lines.append(f"            errors.add(*err);\n")
-            lines.append(f"        }}\n")
-            lines.append(f"    }}\n")
+        lines.append(f"        if (nestedResult.error.has_value()) return {{ *nestedResult.error }};\n")
+        lines.append(f"        if (!nestedResult.data.has_value()) return {{ std::string(\"[{fld}] no JSON written\") }};\n")
+        lines.append(f"        if (const auto err = writer.setRawJsonField(\"{fld}\", *nestedResult.data)) {{\n")
+        lines.append(f"            errors.add(*err);\n")
+        lines.append(f"        }}\n")
+        if f.is_required and f.is_nullable:
+            # Required and nullable: a null one is written as null, so reading it back finds it.
+            lines.append(f"    }} else if (const auto err = writer.setRawJsonField(\"{fld}\", \"null\")) {{\n")
+            lines.append(f"        errors.add(*err);\n")
+        lines.append(f"    }}\n")
 
     lines.append("\n")
     if has_writable_fields:
@@ -2180,9 +2170,9 @@ def _generate_write_impl(defn: ModelDef) -> str:
 
 
 def _generate_from_file(schema_path: str, out_dir: str) -> None:
-    global _derivation_parent, _derivation_parent_def, _source
+    global _derivation_ancestors, _source
     _source = os.path.basename(schema_path)
-    _derivation_parent, _derivation_parent_def = None, None
+    _derivation_ancestors = []
     print(f"Parsing schema definition from: {schema_path}")
 
     data = load_spec(schema_path)
@@ -2206,19 +2196,24 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
         # A derived model (`type: <ParentModel>`) is generated from its flattened
         # spec: every inherited field plus its own (see boxpp_codegen/spec/models.py).
         flat = flatten_model(schema_path, _type_registry)
-        parent_flat = flatten_model(flat.parent_path, _type_registry)
         print(f"Derived model: {' -> '.join(flat.chain)}")
         data = flat.data
-        parent_def = _model_from_spec(parent_flat.data)
-        for f in parent_def.fields:
-            _resolve_field_refs(f, str(flat.parent_path))
-        _split_consts(parent_def)
-        _derivation_parent, _derivation_parent_def = flat.parent, parent_def
+        # Every ancestor up the chain, parent first: each gets a to<Ancestor>() upcast.
+        step = flat
+        while step.parent is not None and step.parent_path is not None:
+            ancestor_flat = flatten_model(step.parent_path, _type_registry)
+            ancestor_def = _model_from_spec(ancestor_flat.data)
+            for f in ancestor_def.fields:
+                _resolve_field_refs(f, str(step.parent_path))
+            _split_consts(ancestor_def)
+            _derivation_ancestors.append((step.parent, ancestor_def))
+            step = ancestor_flat
     elif schema_type == "object":
         flatten_model(schema_path, _type_registry)  # the model rules (`unique:`, `const:`, …)
     else:
         print(f"Skipping {schema_path}: type is '{schema_type}', not 'object'. No model generated.")
         return
+    check_nesting(schema_path, _type_registry)  # nested models are values: no model contains itself
 
     obj = _model_from_spec(data)
     print(f"\nGenerating validator for type: {obj.object_name} ({len(obj.fields)} fields)")

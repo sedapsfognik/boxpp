@@ -1,0 +1,82 @@
+#include "PokerShared.h"
+#include "ledger/templates/chart.h"
+#include "ledger/templates/poker.h"
+
+#include <algorithm>
+#include <string>
+
+namespace ledger::templates::poker
+{
+
+namespace
+{
+
+// A buy-in, rebuy or auto-rebuy: available → player_in_play(table).
+Result<JournalEntrySpec> boughtInFromAvailable(const PokerBoughtIn& request) noexcept
+{
+  const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
+  const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
+  const Account inPlayAccount    = playerInPlayAccount(request.player_id(), moneyConfig, request.table_id());
+  return spec({
+    .template_id      = JournalTemplate::PokerBoughtIn,
+    .template_version = chart::version1(),
+    .reason_id        = request.reason_id(),
+    .idempotency_key  = request.idempotency_key(),
+    .links            = {gameSessionLink(request.table_id())},
+    .transfers        = {transfer(availableAccount, inPlayAccount, request.funds().amount())},
+  });
+}
+
+// Seats a waitlisted player with `funds` chips (the table-rejoin rule may make it differ from what
+// the entry holds): the entry pays it, what the entry holds above it goes back to available, what it
+// lacks comes from available. Closes the entry.
+Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, const RefId& waitlistEntryId) noexcept
+{
+  const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
+  const Account waitlistAccount  = playerInWaitlistAccount(request.player_id(), moneyConfig, waitlistEntryId);
+  const Account inPlayAccount    = playerInPlayAccount(request.player_id(), moneyConfig, request.table_id());
+  const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
+  const PositiveCents chips      = request.funds().amount();
+  return spec(
+    {
+      .template_id      = JournalTemplate::PokerBoughtIn,
+      .template_version = chart::version1(),
+      .reason_id        = request.reason_id(),
+      .idempotency_key  = request.idempotency_key(),
+      .links            = {gameSessionLink(request.table_id())},
+      .reads            = {waitlistAccount, inPlayAccount, availableAccount},
+      .planner_input    = std::to_string(chips.value()),
+      .close_after      = {waitlistAccount},
+    },
+    [chips, waitlistAccount, inPlayAccount, availableAccount](const BalanceView& v) noexcept
+    {
+      if (v.status(waitlistAccount) != AccountStatus::Open)
+      {
+        return rejected("waitlist entry: already closed");
+      }
+      const Amount held = v.balance(waitlistAccount);
+      const Amount used = std::min(held, +chips); // +chips: the chips as an Amount
+      return moves({transferIfAny(waitlistAccount, inPlayAccount, used),
+                    transferIfAny(waitlistAccount, availableAccount, held - used),
+                    transferIfAny(availableAccount, inPlayAccount, chips - used)});
+    });
+}
+
+} // namespace
+
+Result<JournalEntrySpec> boughtIn(const PokerBoughtIn& request) noexcept
+{
+  const auto& waitlistEntryId = request.waitlist_entry_id();
+  return waitlistEntryId ? boughtInFromWaitlist(request, *waitlistEntryId) : boughtInFromAvailable(request);
+}
+
+Result<JournalEntrySpec> boughtIn(
+  const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& waitlistEntryId, const RefId& tableId, const IdempotencyKey& idempotencyKey) noexcept
+{
+  const Account waitlistAccount = playerInWaitlistAccount(playerId, moneyConfig, waitlistEntryId);
+  const Account inPlayAccount   = playerInPlayAccount(playerId, moneyConfig, tableId);
+  return drainAndClose(
+    JournalTemplate::PokerBoughtIn, UpdateBalanceReason::BuyIn, idempotencyKey, {gameSessionLink(tableId)}, waitlistAccount, inPlayAccount, "waitlist entry");
+}
+
+} // namespace ledger::templates::poker

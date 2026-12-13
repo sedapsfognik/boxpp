@@ -68,15 +68,16 @@ are in `infra/local/main.tf`), except `GET /health`.
 | `PaymentProvider`, `UpdateBalanceReason`, `MoneyType` | The platform's own numbers |
 | `AccountType`, `JournalTemplate`, `OwnerType`, `RefType`, `LinkType` | The ledger's chart: defined here, used by the ledger library through the generated enums |
 | `PostingResult` | Posted 1, AlreadyPosted 2, NothingToPost 3; the rest are refusals. Each item's Receipt carries one |
-| `MoneyType` non-cash units | Allowance 1001, BonusSlot 1002, RakePoints* 1003–1007 (participation rake, 10⁶ points per minor unit) |
+| `AccountStatus` | Open 1, Closed 2: whether an account takes postings (its `status` in a balance) |
+| `MoneyType` non-cash money types | Allowance 1001, BonusSlot 1002, RakePoints* 1003–1007 (participation rake, 10⁶ points per minor unit) |
 
 ```sh
 curl -s -X POST localhost:9181/deposit/approve -H 'X-API-Key: secret-api-key-change-in-production' \
   -H 'Content-Type: application/json' \
-  -d '{"player":1,"funds":{"money_type":1,"currency":978,"amount":10000},"provider":1,"transaction":"5f0c…"}'
-# {"result":1,"entry":1,"balances":[
-#   {"account":{"type":1,"owner":1,"money_config":{"money_type":1,"currency":978},"ref":""},"balance":10000,"open":true},
-#   {"account":{"type":70,"owner":0,"money_config":{"money_type":1,"currency":978},"ref":"Skrill"},"balance":-10000,…}]}
+  -d '{"player_id":1,"funds":{"money_type_id":1,"currency_id":978,"amount":10000},"provider":1,"transaction_id":"5f0c…"}'
+# {"result":1,"journal_entry_id":1,"balances":[
+#   {"money_type_id":1,"currency_id":978,"type_id":1,"owner_id":1,"ref":"","balance":10000,"status_id":1},
+#   {"money_type_id":1,"currency_id":978,"type_id":70,"owner_id":0,"ref":"Skrill","balance":-10000,…}]}
 
 curl -s localhost:9180/players/1/balances -H 'X-API-Key: public-api-key-change-in-production'
 curl -s localhost:9180/players/1/withdrawal_revision -H 'X-API-Key: public-api-key-change-in-production'
@@ -123,8 +124,8 @@ posted on its own, and its `Receipt` says what happened — `Posted`, `AlreadyPo
 (`InsufficientFunds`, `AccountClosed`, `PreconditionFailed`, `IdempotencyConflict`, `Invalid`,
 `Unavailable`: nothing posted for that item; retrying it is safe) with its `error`. A body that
 isn't a list of valid operations is a 400 for the whole request, and nothing is posted. Handlers hold no try/catch and no validation: the body is already a
-valid model, nothing in the ledger throws (every outcome is a value), and the macros declare the
-handlers `noexcept`.
+valid model, nothing in the ledger throws (every outcome is a value), and each handler is one line,
+the operation's template posted and answered (`answer(deposit::approved(body))`).
 
 ## Changing it
 

@@ -10,13 +10,7 @@ namespace
 {
 Receipt post(const TournamentCashedOut& body) noexcept
 {
-  return ledger_service::answer(
-    ledger_service::engine().post(ledger::templates::tournament::cashedOut(ledger_service::meta(ledger_api::UpdateBalanceReason::TournamentCashout),
-                                                                           body.player().value(),
-                                                                           ledger_service::unitOf(*body.money_config()),
-                                                                           body.tournament().value(),
-                                                                           body.session().value(),
-                                                                           body.idempotency_key().value())));
+  return ledger_service::answer(ledger::templates::tournament::cashedOut(body));
 }
 } // namespace
 

@@ -1,0 +1,7 @@
+name: HandAllocation
+type: object
+description: How a hand's pots move money - every edge, each player's net and the total rake
+properties:
+  edges: array<HandEdge>
+  nets: array<PlayerNet>
+  rake: CentsOrZero

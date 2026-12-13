@@ -1,0 +1,3 @@
+name: Seq
+type: u64
+description: An account's version - one more per posting, contiguous from 1 (0 before the first)

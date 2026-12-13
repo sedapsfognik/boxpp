@@ -80,9 +80,8 @@ TEST(MessageFamiliesTest, UpcastToTheFamilyCarriesTheConst)
 {
   const auto [join, err] = fromJson<JoinTableValidator>({{"seat", 3}});
   ASSERT_TRUE(join) << err.value_or("");
-  const auto base = JoinTableValidator::toTableMessage(*join);
-  ASSERT_TRUE(base);
-  EXPECT_EQ(base->type_id(), 1u);
+  const TableMessage base = JoinTableValidator::toTableMessage(*join);
+  EXPECT_EQ(base.type_id(), 1u);
 }
 
 TEST(MessageFamiliesTest, AStringConst)
@@ -100,7 +99,6 @@ TEST(MessageFamiliesTest, AStringConst)
   ASSERT_FALSE(written.error.has_value()) << *written.error;
   EXPECT_EQ(*written.data, (nlohmann::json{{"command", "greet"}, {"name", "Ann"}}));
 
-  const auto base = GreetValidator::toBotCommand(*greet);
-  ASSERT_TRUE(base);
-  EXPECT_EQ(base->command(), "greet");
+  const BotCommand base = GreetValidator::toBotCommand(*greet);
+  EXPECT_EQ(base.command(), "greet");
 }

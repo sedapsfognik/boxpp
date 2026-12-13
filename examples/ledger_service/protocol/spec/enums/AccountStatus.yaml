@@ -1,0 +1,6 @@
+name: AccountStatus
+type: integer_enum
+description: Whether a ledger account takes postings (stored as its number)
+values:
+  - Open: 1
+  - Closed: 2

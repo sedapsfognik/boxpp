@@ -1,5 +1,7 @@
 #include "ledger/core/validation.h"
 
+#include "JournalEntryDraftValidator.hpp"
+
 #include <set>
 
 #include <boxpp/safe.hpp>
@@ -9,125 +11,106 @@
 namespace ledger
 {
 
-std::optional<std::string> validateTransfer(const Catalog& catalog, const TemplateDef& templ, const TransferSpec& t, bool reversal) noexcept
+namespace
 {
-  if (t.amount <= 0)
-  {
-    return "transfer amount must be > 0";
-  }
-  if (t.from == t.to)
+bool sameMoneyConfig(const Account& fromAccount, const Account& toAccount) noexcept
+{
+  return fromAccount.money_type_id() == toAccount.money_type_id() && fromAccount.currency_id() == toAccount.currency_id();
+}
+
+std::string typeCode(const Catalog& catalog, const AccountType type) noexcept
+{
+  const auto* const def = catalog.accountType(type);
+  return def ? def->code().value() : ledger_api::toStringStd(type);
+}
+} // namespace
+
+std::optional<std::string> validateTransfer(const Catalog& catalog, const TemplateDef& templ, const TransferLine& t, const bool reversal) noexcept
+{
+  if (t.from() == t.to())
   {
     return "transfer from and to are the same ledger account";
   }
-  if (t.from.unit != t.to.unit)
+  if (!sameMoneyConfig(t.from(), t.to()))
   {
-    return "transfer crosses units (" + t.from.toString() + " -> " + t.to.toString() + ")";
+    return "transfer crosses money configs (" + toText(t.from()) + " -> " + toText(t.to()) + ")";
   }
-  if (auto e = catalog.checkKeyShape(t.from))
+  if (const auto e = catalog.checkAccountShape(t.from()))
   {
     return "from: " + *e;
   }
-  if (auto e = catalog.checkKeyShape(t.to))
+  if (const auto e = catalog.checkAccountShape(t.to()))
   {
     return "to: " + *e;
   }
-  if (t.from.ref.size() > kMaxAccountRef || t.to.ref.size() > kMaxAccountRef)
+  const AccountType from = reversal ? t.to().type_id() : t.from().type_id();
+  const AccountType to   = reversal ? t.from().type_id() : t.to().type_id();
+  if (!allowsFlow(templ, from, to))
   {
-    return "account ref too long";
-  }
-  if (t.groupRef && (t.groupRef->empty() || t.groupRef->size() > kMaxGroupRef))
-  {
-    return "invalid group ref";
-  }
-  auto flow = reversal ? std::make_pair(t.to.type, t.from.type) : std::make_pair(t.from.type, t.to.type);
-  if (!templ.flows.count(flow))
-  {
-    const auto* const from = catalog.accountType(t.from.type);
-    const auto* const to   = catalog.accountType(t.to.type);
-    return "template " + templ.code + " does not allow " + (from ? from->code : ledger_api::toStringStd(t.from.type)) + " -> " +
-           (to ? to->code : ledger_api::toStringStd(t.to.type));
+    return "template " + templ.code().value() + " does not allow " + typeCode(catalog, t.from().type_id()) + " -> " + typeCode(catalog, t.to().type_id());
   }
   return std::nullopt;
 }
 
-std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEntrySpec& spec, bool reversal) noexcept
+std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEntrySpec& spec, const ServiceName& service, const bool reversal) noexcept
 {
-  const auto* templ = catalog.templ(spec.templ);
+  const auto* const templ = catalog.templ(JournalEntryDraftValidator::toJournalTemplateRef(spec));
   if (!templ)
   {
-    return "unknown template " + ledger_api::toStringStd(spec.templ.id) + " v" + std::to_string(spec.templ.version);
+    return "unknown template " + ledger_api::toStringStd(spec.template_id()) + " v" + std::to_string(spec.template_version().value());
   }
-  if (!templ->enabled)
+  const std::string code = templ->code().value();
+  if (!templ->enabled())
   {
-    return "template " + templ->code + " is disabled";
+    return "template " + code + " is disabled";
   }
-  if (!reversal && !templ->reasons.empty() && !templ->reasons.count(spec.reason))
+  if (!reversal && !allowsReason(*templ, spec.reason_id()))
   {
-    return "reason " + ledger_api::toStringStd(spec.reason) + " not allowed for template " + templ->code;
+    return "reason " + ledger_api::toStringStd(spec.reason_id()) + " not allowed for template " + code;
   }
-  if (spec.service.empty() || spec.service.size() > kMaxService)
+  if (!allowsService(*templ, service))
   {
-    return "invalid service";
+    return "service " + service.value() + " may not post template " + code;
   }
-  if (!templ->services.empty() && !templ->services.count(spec.service))
+  if (templ->requires_actor() && (!spec.actor() || !spec.comment()))
   {
-    return "service " + spec.service + " may not post template " + templ->code;
+    return "template " + code + " requires an actor and a comment";
   }
-  if (templ->requiresActor && (!spec.actor || spec.actor->empty() || !spec.comment || spec.comment->empty()))
+  std::set<JournalEntryLink> seen;
+  for (const auto& link : spec.links())
   {
-    return "template " + templ->code + " requires an actor and a comment";
-  }
-  if (spec.actor && spec.actor->size() > kMaxActor)
-  {
-    return "actor too long";
-  }
-  if (spec.comment && spec.comment->size() > kMaxComment)
-  {
-    return "comment too long";
-  }
-  if (spec.idempotencyKey && (spec.idempotencyKey->empty() || spec.idempotencyKey->size() > kMaxIdempotencyKey))
-  {
-    return "invalid idempotency key";
-  }
-  std::set<Link> seen;
-  for (const auto& link : spec.links)
-  {
-    if (!catalog.linkType(link.type))
+    if (!catalog.linkType(link.type_id()))
     {
-      return "unknown link type " + std::to_string(ledger_api::toInt(link.type));
-    }
-    if (link.ref.empty() || link.ref.size() > kMaxLinkRef)
-    {
-      return "invalid link ref";
+      return "unknown link type " + std::to_string(ledger_api::toInt(link.type_id()));
     }
     if (!seen.insert(link).second)
     {
       return "duplicate link";
     }
   }
-  if (spec.transfers.empty() && !spec.planner)
+  if (spec.transfers().empty() && !spec.planner)
   {
     return "journal entry has no transfers";
   }
-  for (const auto& t : spec.transfers)
+  for (const auto& t : spec.transfers())
   {
-    if (auto e = validateTransfer(catalog, *templ, t, reversal))
+    if (const auto e = validateTransfer(catalog, *templ, t, reversal))
     {
       return e;
     }
   }
-  for (const auto& k : spec.reads)
+  for (const auto& account : spec.reads())
   {
-    if (auto e = catalog.checkKeyShape(k))
+    if (const auto e = catalog.checkAccountShape(account))
     {
       return "read: " + *e;
     }
   }
-  for (const auto& k : spec.closeAfter)
+  for (const auto& account : spec.close_after())
   {
-    if (auto e = catalog.checkKeyShape(k))
+    if (const auto e = catalog.checkAccountShape(account))
     {
-      return "closeAfter: " + *e;
+      return "close_after: " + *e;
     }
   }
   return std::nullopt;
@@ -135,20 +118,20 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
 
 namespace
 {
-// FNV-1a 64. Not cryptographic; it only has to tell two different requests apart.
-struct Fnv
+// FNV-1a 64. Not cryptographic; it only has to tell two different requests apart. The bytes it
+// reads, in this order, are those of the hashes already stored: keep them.
+class Fnv
 {
-  std::uint64_t h = 1469598103934665603ULL;
-
-  void byte(std::uint8_t b) noexcept
+public:
+  void byte(const std::uint8_t b) noexcept
   {
-    h ^= b;
-    h *= 1099511628211ULL;
+    hash_ ^= b;
+    hash_ *= 1099511628211ULL;
   }
 
   // Least significant byte first: the bytes of the value in memory on the little-endian machines
   // the hashes were first computed on, so a stored request hash keeps matching.
-  void u64(std::uint64_t v) noexcept
+  void u64(const std::uint64_t v) noexcept
   {
     for (std::uint32_t shift = 0; shift < 64; shift += 8)
     {
@@ -167,71 +150,80 @@ struct Fnv
 
   void optStr(const std::optional<std::string>& s) noexcept
   {
-    u64(s.has_value());
+    u64(s.has_value() ? 1 : 0);
     if (s)
     {
       str(*s);
     }
   }
 
-  void key(const AccountKey& k) noexcept
+  void account(const Account& hashedAccount) noexcept
   {
-    u64(ledger_api::toInt(k.type));
-    u64(k.owner);
-    u64(ledger_api::toInt(k.unit.moneyType));
-    u64(ledger_api::toInt(k.unit.currency));
-    str(k.ref);
+    u64(ledger_api::toInt(hashedAccount.type_id()));
+    u64(hashedAccount.owner_id().value());
+    u64(ledger_api::toInt(hashedAccount.money_type_id()));
+    u64(ledger_api::toInt(hashedAccount.currency_id()));
+    str(hashedAccount.ref().value());
   }
+
+  // 16 lowercase hex digits, most significant first.
+  std::string hex() const noexcept
+  {
+    constexpr std::string_view kDigits = "0123456789abcdef";
+    std::string out;
+    out.reserve(16);
+    for (std::int32_t shift = 60; shift >= 0; shift -= 4)
+    {
+      out.push_back(boxpp::charAt(kDigits, (hash_ >> shift) & 0xF));
+    }
+    return out;
+  }
+
+private:
+  std::uint64_t hash_ = 1469598103934665603ULL;
 };
 } // namespace
 
-std::string requestHash(const JournalEntrySpec& spec) noexcept
+std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service) noexcept
 {
   Fnv f;
-  f.u64(ledger_api::toInt(spec.templ.id));
-  f.u64(spec.templ.version);
-  f.u64(ledger_api::toInt(spec.reason));
-  f.str(spec.service);
-  f.u64(spec.links.size());
-  for (const auto& l : std::set<Link>(spec.links.begin(), spec.links.end()))
+  f.u64(ledger_api::toInt(spec.template_id()));
+  f.u64(spec.template_version().value());
+  f.u64(ledger_api::toInt(spec.reason_id()));
+  f.str(service.value());
+  f.u64(spec.links().size());
+  for (const auto& l : std::set<JournalEntryLink>(spec.links().begin(), spec.links().end()))
   {
-    f.u64(ledger_api::toInt(l.type));
-    f.str(l.ref);
+    f.u64(ledger_api::toInt(l.type_id()));
+    f.str(l.ref().value());
   }
-  f.u64(spec.transfers.size());
-  for (const auto& t : spec.transfers)
+  f.u64(spec.transfers().size());
+  for (const auto& t : spec.transfers())
   {
-    f.key(t.from);
-    f.key(t.to);
-    f.u64(static_cast<std::uint64_t>(t.amount));
-    f.optStr(t.groupRef);
+    f.account(t.from());
+    f.account(t.to());
+    f.u64(static_cast<std::uint64_t>(t.amount().value()));
+    f.optStr(t.group_ref() ? std::optional<std::string>(t.group_ref()->value()) : std::nullopt);
   }
-  f.u64(spec.reads.size());
-  for (const auto& k : spec.reads)
+  f.u64(spec.reads().size());
+  for (const auto& account : spec.reads())
   {
-    f.key(k);
+    f.account(account);
   }
-  f.u64(spec.actsOn.size());
-  for (const auto id : spec.actsOn)
+  f.u64(spec.acts_on().size());
+  for (const auto& id : spec.acts_on())
   {
-    f.u64(id);
+    f.u64(id.value());
   }
-  f.u64(spec.closeAfter.size());
-  for (const auto& k : spec.closeAfter)
+  f.u64(spec.close_after().size());
+  for (const auto& account : spec.close_after())
   {
-    f.key(k);
+    f.account(account);
   }
   f.u64(spec.planner ? 1 : 0);
-  f.str(spec.plannerInput);
-  // 16 lowercase hex digits, most significant first.
-  constexpr std::string_view kDigits = "0123456789abcdef";
-  std::string out;
-  out.reserve(16);
-  for (std::int32_t shift = 60; shift >= 0; shift -= 4)
-  {
-    out.push_back(boxpp::charAt(kDigits, (f.h >> shift) & 0xF));
-  }
-  return out;
+  // An absent planner input hashes as the empty one did.
+  f.str(spec.planner_input().value_or(std::string()));
+  return f.hex();
 }
 
 } // namespace ledger

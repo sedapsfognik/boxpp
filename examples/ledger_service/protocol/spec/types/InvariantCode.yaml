@@ -1,0 +1,4 @@
+name: InvariantCode
+type: string
+description: A reconciliation invariant (I1, I1b, I2, ...), as the ledger's README numbers them
+pattern: "^I[0-9]+[a-z]?$"

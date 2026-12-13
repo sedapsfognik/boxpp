@@ -4,7 +4,7 @@
 # Built as part of examples/ledger_service (add_subdirectory(ledger)): its
 # PostgreSQL storage uses boxpp's sqlpp11 stack and the tables generated from
 # the service's schema snapshot (db/ledger/schema.sql).
-#   ledger_core      engine, catalog, templates, reconciliation, in-memory storage (no I/O)
+#   ledger_core      engine, catalog, templates, reconciliation, in-memory storage, storage models (no I/O)
 #   ledger_postgres  the PostgreSQL storage (sqlpp11)
 #   ledger_seed_sql  prints the chart's seed migration
 #   ledger_tests     GTest: unit, template, property, differential and PostgreSQL tests
@@ -13,24 +13,25 @@
 set(LEDGER_DB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../db")
 
 # --- ledger_core: generic engine, in-memory storage, templates, reconciliation (no I/O deps) ----
+# One .cpp per journal template, named like its JournalTemplate, in a folder per module
+# (src/templates/<module>/<JournalTemplate>.cpp, plus the module's <Module>Shared.cpp).
+file(GLOB LEDGER_TEMPLATE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/templates/*/*.cpp)
 add_library(ledger_core STATIC
+  ${LEDGER_TEMPLATE_SOURCES}
   src/core/types.cpp
   src/core/catalog.cpp
   src/core/validation.cpp
   src/engine/ledger.cpp
   src/storage/memory_storage.cpp
   src/templates/chart.cpp
+  src/templates/accounts.cpp
   src/templates/common.cpp
-  src/templates/payments.cpp
-  src/templates/poker.cpp
-  src/templates/casino.cpp
-  src/templates/other.cpp
   src/reconcile/reconciler.cpp
 )
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-# boxpp's checked access (<boxpp/safe.hpp>, header-only, the standard library only): the library
-# links nothing of boxpp.
-target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/include)
+# The storage hands out the protocol's validated models (protocol/spec/models/storage), so the library
+# links the generated validators (and, through them, boxpp core: <boxpp/safe.hpp> too).
+target_link_libraries(ledger_core PUBLIC service_protocol_validators)
 target_compile_features(ledger_core PUBLIC cxx_std_20)
 # The enums are the spec's (protocol/spec/enums/*.yaml): #include "generated/cpp/enums/AccountType.hpp"
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../protocol)

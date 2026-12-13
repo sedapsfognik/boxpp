@@ -1,0 +1,4 @@
+name: PotShare
+type: u32
+description: A winner's relative share of a pot
+minimum: 1

@@ -203,6 +203,10 @@ properties:
   status:
     type: optional<UserStatus>
 
+  # Nested model (held by value; optional<Address> may be absent)
+  address:
+    type: Address
+
   # Array of primitives
   tags:
     type: optional<array<string>>
@@ -250,6 +254,17 @@ The C++ (other languages to come) class generated from a model spec. These class
 // generated/cpp/models/UserProfile.hpp (auto-generated, do not edit)
 class UserProfile {
 public:
+    // Every field by name, in the spec's order, with the getters' types: what
+    // UserProfileValidator::create(const Fields&) takes. A required field has no default;
+    // an optional one is std::nullopt, an array empty.
+    struct Fields {
+        int64_t userId;
+        std::optional<double> rating = std::nullopt;
+        std::string email;
+        // ... every field
+    };
+    Fields fields() const noexcept;           // a copy of the values, to derive a changed model
+
     // Const getters only - no setters, immutable by design
     int64_t userId() const;
     const std::optional<double>& rating() const;
@@ -260,22 +275,29 @@ public:
     const std::optional<std::string>& nickname() const;
     UserRole role() const;
     const std::optional<UserStatus>& status() const;
+    const Address& address() const;          // a nested model is a value, never null
     const std::optional<std::vector<std::string>>& tags() const;
     const std::optional<std::vector<Address>>& addresses() const;
-    const std::optional<nlohmann::json>& metadata() const;
+    const std::optional<std::string>& metadata() const;   // json: the raw JSON text
+
+    // Field by field, in the spec's order: a model compares, orders and keys a std::map
+    bool operator==(const UserProfile& other) const noexcept;
+    bool operator!=(const UserProfile& other) const noexcept;
+    bool operator<(const UserProfile& other) const noexcept;
 
     // Public, but it takes a key only UserProfileValidator can name (a passkey):
     // the validator is still the only way to build one, with std::make_shared.
-    UserProfile(ConstructKey, /* ... */) noexcept;
+    UserProfile(ConstructKey, /* every field, in the spec's order */) noexcept;
 
 private:
     friend class UserProfileValidator;
     struct ConstructKey { explicit ConstructKey() = default; };
 
-    // All fields are const - truly immutable
-    const int64_t userId_;
-    const std::optional<double> rating_;
-    const std::string email_;
+    // No setters: nothing changes a model after its validator built it
+    int64_t userId_;
+    std::optional<double> rating_;
+    std::string email_;
+    Address address_;                         // optional<Address> / nullable: std::optional<Address>
     // ... etc
 };
 ```
@@ -294,18 +316,28 @@ Model objects are **immutable** and can only be created through their validators
 
 #### From Values You Have
 
-When you have the data directly (e.g., from business logic), use the typed `create()` method:
+When you have the data directly (e.g., from business logic), use the typed `create()` method. It
+takes every field in the spec's order (a derived model: its parents' fields first, then its own),
+a nested model as a value (`const Address&`, `std::optional<Address>` when optional or nullable):
 
 ```cpp
 #include "generated/cpp/models/UserProfile.hpp"
 
 // All validation happens here - if it succeeds, the object is guaranteed valid
 auto [user, error] = UserProfileValidator::create(
-    42,                  // userId (required int64)
-    "alice@example.com", // email (required string)
-    "alice",             // username (required string)
-    true,                // isActive (required bool)
-    "Admin"              // role (required string enum)
+    42,                  // userId
+    std::nullopt,        // rating
+    "alice@example.com", // email
+    "alice",             // username
+    std::nullopt,        // age
+    true,                // isActive
+    std::nullopt,        // nickname
+    UserRole::Admin,     // role
+    std::nullopt,        // status
+    *home,               // address: an Address its own validator built
+    std::nullopt,        // tags
+    std::nullopt,        // addresses
+    std::nullopt         // metadata
 );
 
 if (error) {
@@ -316,6 +348,35 @@ if (error) {
     std::cout << user->username() << std::endl;
 }
 ```
+
+`create(const Fields&)` takes the same fields **by name**: with designated initialisers (C++20)
+you write only what the model means, in the spec's order, and the optional fields you leave out
+are `std::nullopt` (an array is empty). A required strong type or nested model you leave out
+doesn't compile. It validates exactly like the positional `create()`:
+
+```cpp
+const auto [user, error] = UserProfileValidator::create({
+    .userId   = 42,
+    .email    = "alice@example.com",
+    .username = "alice",
+    .isActive = true,
+    .role     = UserRole::Admin,
+    .address  = *home,
+});
+```
+
+C++17 code (boxpp's core) writes the same braces in member order (`create({42, std::nullopt,
+"alice@example.com", …})`). A braced list always means `Fields`, also for a model with one field
+(`create(value)` still takes that one value) or none (`create({})`). `fields()` goes the other way,
+so code derives a changed model from one it has:
+
+```cpp
+auto changed    = user->fields();
+changed.isActive = false;
+const auto [inactive, err] = UserProfileValidator::create(changed);   // validated again
+```
+
+A field can't be named `fields` (the generator refuses it): every model has `fields()`.
 
 #### From Any Readable Source
 
@@ -765,7 +826,8 @@ generator error). It is for integer types only.
 
 ### Floating-Point Types
 
-`f32` and `f64` (single / double precision). Support `minimum` / `maximum`.
+`f32` and `f64` (single / double precision). Support `minimum` / `maximum`. NaN is never a valid
+value (a model compares field by field, and NaN equals nothing); infinities are.
 
 ```yaml
 properties:
@@ -865,9 +927,18 @@ you compose models from other models.
 properties:
   shipping_address:
     type: Address                  # nested model
+  billing_address:
+    type: optional<Address>        # may be absent
   line_items:
     type: array<LineItem>          # array of nested models
 ```
+
+A model holds the models it nests **by value**: `const Address& shipping_address()` (never null,
+so a required one must be in the input), `const std::optional<Address>& billing_address()` for an
+optional or nullable one, `std::vector<LineItem>` for an array. So a model can't contain itself,
+directly or through other models (`A` has a `B` that has an `optional<A>`): the generator refuses
+that; refer to the other one by its id. Every model has `==`, `!=` and `<` over its fields in the
+spec's order, so it can key a `std::map` and be compared in tests.
 
 ### Optional
 
@@ -898,7 +969,14 @@ properties:
     type: array<Order>                       # array of a nested model
   line_items:
     type: optional<array<LineItem>>          # optional array of a nested model
+  reasons:
+    type: array<UpdateBalanceReason>         # array of an enum: std::vector<UpdateBalanceReason>
 ```
+
+An array of enums is a `std::vector` of the enum, each element read and written like a scalar
+field of that enum: an `integer_enum` as its number, a `string_enum` as its name
+(`"roles": ["Admin", "User"]`). An element the enum doesn't have is an error naming its index
+(`[roles][1] has invalid enum value: Root`).
 
 ### Derived Types
 
@@ -957,6 +1035,24 @@ to its parent `id`, not to a `TableId` that is also a `u64`. A function that
 takes a `NoteId` can only be given a `NoteId`. `==`, `!=`, `<` and `std::hash`
 work within one type. Model getters return the strong type
 (`const demo::NoteId& id() const`) and `XxxValidator::create(...)` takes it.
+
+**A number has its root primitive's arithmetic** (a type whose chain ends at an
+integer or floating-point primitive, with no `cpp:` representation on the way):
+`+ - * / %` (`%` for integers), unary `+ -` and the six comparisons. Every result
+is the root primitive, so the strong type comes back only through `create()`,
+which validates:
+
+```cpp
+const std::int64_t left = balance - amount;           // Cents - PositiveCents
+const auto [next, err]  = PositiveCents::create(left); // typed again, checked
+if (balance < amount) { /* … */ }
+```
+
+The other operand is a primitive number (an integer for an integer type; a float
+never goes into an integer silently) or a strong type of the same line (the type,
+its ancestors or its descendants): `PositiveCents` meets `Cents`, but `UserId`
+never meets its sibling `OrderId`. It computes exactly what the primitive does, so
+overflow and division by zero are the caller's to check, as for the primitive.
 
 **boxpp's own types** are always available (`boxpp/spec/types/`):
 
@@ -1050,11 +1146,14 @@ changing a nested model / enum type is a generator error.
 
 **Generated C++** — a derived model is a model like any other (its own class,
 validator, getters with the narrowed types). There is no C++ inheritance and no
-implicit conversion; the one way back to the parent is explicit and always
-succeeds:
+implicit conversion; the one way back to an ancestor is explicit and always
+succeeds: `to<Ancestor>()`, by value, for every ancestor up the `type:` chain (parent,
+grandparent, …):
 
 ```cpp
-std::shared_ptr<NoteContent> content = NoteValidator::toNoteContent(*note);
+NoteContent content = NoteValidator::toNoteContent(*note);
+// AccountData (type: AccountBalance) → AccountBalance (type: Account) → Account:
+Account account = AccountDataValidator::toAccount(data);
 ```
 
 **Wire** — JSON, SQL, the JS clients and QML models see all fields flat. Protobuf numbers stay

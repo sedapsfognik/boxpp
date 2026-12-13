@@ -1,0 +1,7 @@
+name: ReconcileOptions
+type: object
+description: How a reconciliation run goes
+properties:
+  save_checkpoints: bool
+  journal_entries_after: u64 # entry-level checks (I1, I1b, I5) start after this id (0 - from the first)
+  batch: ReconcileBatch

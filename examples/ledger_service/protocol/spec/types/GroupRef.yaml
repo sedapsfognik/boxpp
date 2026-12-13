@@ -1,0 +1,5 @@
+name: GroupRef
+type: string
+description: A template's sub-group of transfers inside one entry (poker - the pot)
+minLength: 1
+maxLength: 32

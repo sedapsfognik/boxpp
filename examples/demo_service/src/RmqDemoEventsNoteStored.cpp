@@ -15,6 +15,6 @@ BOXPP_RMQ(DemoService, NoteStored, body)
   {
     return boxpp::RmqAck::makeError(*count.error);
   }
-  spdlog::info("[demo] note #{} stored — {} so far", body->note()->id().value(), count.value);
+  spdlog::info("[demo] note #{} stored — {} so far", body->note().id().value(), count.value);
   return boxpp::RmqAck::ok();
 }

@@ -1,52 +1,48 @@
 #pragma once
 
 // Asynchronous, incremental invariant checks (proposal §8). Runs as a scheduled job; results go
-// to metrics and alerts. Per account it continues from the last verified checkpoint.
+// to metrics and alerts. Per account it continues from the last verified checkpoint. The options
+// and the report are the protocol's models (ReconcileOptions, ReconcileReport, Violation).
 
+#include "ReconcileOptions.hpp"
+#include "ReconcileReport.hpp"
+#include "Violation.hpp"
 #include "ledger/core/catalog.h"
 #include "ledger/engine/storage.h"
 
-#include <cstdint>
 #include <functional>
-#include <optional>
-#include <string>
-#include <vector>
+#include <utility>
 
 namespace ledger
 {
 
-struct Violation
+// Whether an owner exists outside the ledger (e.g. "does this player exist in account_service"),
+// for invariant I10.
+using OwnerExists = std::function<bool(OwnerType, const OwnerId&)>;
+
+// A run's options, and the owner check a model can't hold (none: owners aren't checked).
+struct Reconciliation : ReconcileOptions
 {
-  std::string invariant;     // "I1", "I2", ...
-  std::uint64_t subject = 0; // account id or journal entry id
-  std::string message;
+  OwnerExists ownerExists = nullptr;
+
+  Reconciliation(ReconcileOptions options, OwnerExists exists = nullptr) noexcept : ReconcileOptions(std::move(options)), ownerExists(std::move(exists))
+  {
+  }
 };
 
-struct ReconcileReport
-{
-  std::vector<Violation> violations = {};
-  std::uint64_t accountsChecked     = 0;
-  std::uint64_t postingsChecked     = 0;
-  std::uint64_t entriesChecked      = 0;
-  std::optional<std::string> error  = std::nullopt; // the storage failed: the run stopped there
-  // No violations, and the run went through.
-  bool clean() const noexcept;
-};
+// The usual run: checkpoints saved, every journal entry from the first, 1000 rows at a time.
+ReconcileOptions defaultReconcileOptions() noexcept;
 
-struct ReconcileOptions
-{
-  bool saveCheckpoints        = true;
-  JournalEntryId entriesAfter = 0; // entry-level checks (I1, I1b, I5) start after this id
-  std::uint64_t batch         = 1000;
-  // Optional owner existence check for I10 (e.g. "does this player exist in account_service").
-  std::function<bool(OwnerType, OwnerId)> ownerExists;
-};
+// No violations, and the run went through.
+bool clean(const ReconcileReport& report) noexcept;
 
 class Reconciler
 {
 public:
   Reconciler(const Catalog& catalog, StorageReader& storage) noexcept;
-  ReconcileReport run(const ReconcileOptions& options = {}) noexcept;
+  ReconcileReport run(const Reconciliation& reconciliation) noexcept;
+  ReconcileReport run(const ReconcileOptions& options) noexcept;
+  ReconcileReport run() noexcept; // defaultReconcileOptions()
 
 private:
   const Catalog& catalog_;

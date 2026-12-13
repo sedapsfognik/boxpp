@@ -1,0 +1,6 @@
+name: LinkTypeDef
+type: object
+description: A link type of the chart - what a journal entry's link points at
+properties:
+  id: LinkType
+  code: CatalogCode

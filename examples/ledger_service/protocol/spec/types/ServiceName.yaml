@@ -1,0 +1,6 @@
+name: ServiceName
+type: string
+description: The service that posted a journal entry - lowercase letters and underscores (ledger_service)
+minLength: 1
+maxLength: 32
+pattern: "^[a-z_]+$"

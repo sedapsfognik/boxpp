@@ -4,5 +4,5 @@
 
 BOXPP_HTTP(LedgerService)
 {
-  return Result::ok(HealthResponseValidator::create(std::string("ok")));
+  return Result::ok(HealthResponseValidator::create()); // status is the spec's const: always "ok"
 }

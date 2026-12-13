@@ -1,0 +1,11 @@
+name: CasinoWallet
+type: object
+description: The ledger accounts of one casino bonus (wallet v2) - what restricts the player's real money and what says the bonus is live
+properties:
+  restricted: Account # player_bonus_deposit(bonus) - the qualifying deposit, the bonus's principal
+  winnings: Account # player_bonus_winnings(bonus) - real winnings held while the bonus is live
+  allowance: Account # bonus_allowance(bonus) - what the bonus may still pay into real money (money type Allowance)
+  allowance_source: Account # bonus_control_source in money type Allowance
+  live: Account # bonus_live(bonus) - 1 while the bonus is live (money type BonusSlot)
+  slot: Account # bonus_live_slot - 1 while any bonus of the player in this currency is live (money type BonusSlot)
+  slot_source: Account # bonus_control_source in money type BonusSlot

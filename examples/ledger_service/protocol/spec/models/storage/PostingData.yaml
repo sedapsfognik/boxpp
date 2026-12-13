@@ -1,0 +1,8 @@
+name: PostingData
+type: PostingLegData
+description: >
+  A posting as written and read: its leg, and the journal entry and transfer it belongs to. The
+  engine writes it whole and never changes it (the database's own id stays in the database)
+properties:
+  journal_entry_id: JournalEntryId
+  transfer_id: TransferId

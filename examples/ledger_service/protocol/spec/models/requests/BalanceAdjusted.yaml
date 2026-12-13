@@ -7,4 +7,4 @@ properties:
   funds: FundsChange # Positive gives, negative takes; never 0, so an adjustment that changes nothing can't be sent
   actor: Actor
   comment: Comment
-  # reason: Why - usually ManualBalanceEdit
+  # reason_id: Why - usually ManualBalanceEdit

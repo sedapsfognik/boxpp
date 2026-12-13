@@ -3,6 +3,6 @@ type: object
 description: >
   Funds that can go either way (a poker hand's per-player net): negative lost, positive won.
 properties:
-  money_type: MoneyType
-  currency: Currency
+  money_type_id: MoneyType
+  currency_id: Currency
   amount: Cents

@@ -12,10 +12,10 @@ using boxpp::RmqResult;
 
 BOXPP_RMQ(DemoService, StoreNote, body)
 {
-  const auto stored = demo::storage::createNote(*this, *body->note());
+  const auto stored = demo::storage::createNote(*this, body->note());
   if (!stored.model)
   {
     return RmqResult<NoteStored>::makeError(stored.error.value_or("database error"));
   }
-  return RmqResult<NoteStored>(NoteStoredValidator::create(stored.model).model);
+  return RmqResult<NoteStored>(NoteStoredValidator::create(*stored.model).model);
 }

@@ -1,0 +1,5 @@
+name: Refusal
+type: string
+description: Why the ledger refused an operation, in words for the caller (never empty)
+minLength: 1
+maxLength: 1024

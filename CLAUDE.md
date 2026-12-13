@@ -47,7 +47,10 @@ Procedures are skills:
   Terraform state are never committed.
 - **Commit and push only when asked.** "Commit and push" means both.
 - **Strong types have no conversions**, derived types and models only narrow, and
-  the only way back to a parent model is the explicit `XxxValidator::toParent()`.
+  the only way back to an ancestor model is the explicit `XxxValidator::to<Ancestor>()`, by
+  value, for every ancestor.
+  A number-based strong type has its root primitive's arithmetic; every result is
+  the primitive, typed again only through `create()`.
 - **Style:** `boxpp::` namespace, trailing-underscore members, 2-space Allman braces.
 - **C++ code** (`.claude/rules/cpp-code.md`): only fixed-width integers (`std::int32_t`, never
   `int`, `long` or `std::size_t`); every unchanged variable `const`, initialised in one statement

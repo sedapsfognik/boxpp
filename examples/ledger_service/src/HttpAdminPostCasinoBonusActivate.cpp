@@ -10,22 +10,7 @@ namespace
 {
 Receipt post(const CasinoBonusActivated& body) noexcept
 {
-  if (const auto err = ledger_service::sameUnit(ledger_service::unitOf(*body.money_config()), body.cashout_cap()))
-  {
-    return ledger_service::refused(ledger::PostingResult::Invalid, *err);
-  }
-  const ledger::templates::casino::ActivateArgs activate{
-    .owner =
-      {
-        .player  = body.player().value(),
-        .unit    = ledger_service::unitOf(*body.money_config()),
-        .bonusId = body.bonus().value(),
-      },
-    .depositUuid = ledger_service::textOf(body.deposit()),
-    .cashoutCap  = ledger_service::fundsOf(body.cashout_cap()),
-  };
-  return ledger_service::answer(
-    ledger::templates::casino::bonusActivated(ledger_service::meta(ledger_api::UpdateBalanceReason::CasinoBonusActivated), activate));
+  return ledger_service::answer(ledger::templates::casino::bonusActivated(body));
 }
 } // namespace
 

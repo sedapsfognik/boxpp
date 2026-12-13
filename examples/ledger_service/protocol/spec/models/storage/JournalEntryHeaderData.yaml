@@ -1,0 +1,5 @@
+name: JournalEntryHeaderData
+type: NewJournalEntryData
+description: A journal entry as stored, without its links, transfers and postings
+properties:
+  id: JournalEntryId
