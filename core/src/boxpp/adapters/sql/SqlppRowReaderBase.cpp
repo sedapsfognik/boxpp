@@ -236,9 +236,9 @@ std::optional<std::string> SqlppRowReaderBase::isNullField(const std::string_vie
 {
   // SQL NULL is treated as "field absent" — not as "present but null".
   // Adapters that cannot distinguish null from absent always return error here.
-  if (auto err = hasField(fieldName))
+  if (const std::optional<std::string> error = hasField(fieldName))
   {
-    return err;
+    return error;
   }
   return "Field '" + std::string(fieldName) + "' is not null";
 }
@@ -345,9 +345,9 @@ std::optional<std::string> SqlppRowReaderBase::getBoolField(const std::string_vi
     value = std::nullopt;
     return std::nullopt;
   }
-  if (const auto* b = std::get_if<bool>(&it->second))
+  if (const auto* flag = std::get_if<bool>(&it->second))
   {
-    value = *b;
+    value = *flag;
     return std::nullopt;
   }
   return "Field '" + std::string(fieldName) + "' is not a boolean";
@@ -359,7 +359,7 @@ std::optional<std::string> SqlppRowReaderBase::getBoolField(const std::string_vi
 // The column text is never echoed into error messages.
 std::optional<std::string> SqlppRowReaderBase::jsonFieldReader(const std::string_view fieldName, std::unique_ptr<IDataReader>& reader) const noexcept
 {
-  const auto* scalar = findScalar(fieldName);
+  const ScalarValue* scalar = findScalar(fieldName);
   if (!scalar)
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -383,9 +383,9 @@ std::optional<std::string> SqlppRowReaderBase::jsonFieldReader(const std::string
 std::optional<std::string> SqlppRowReaderBase::isArrayField(const std::string_view fieldName) const noexcept
 {
   std::unique_ptr<IDataReader> json;
-  if (auto err = jsonFieldReader(fieldName, json))
+  if (const std::optional<std::string> error = jsonFieldReader(fieldName, json))
   {
-    return err;
+    return error;
   }
   return json->isArrayField(fieldName);
 }
@@ -393,9 +393,9 @@ std::optional<std::string> SqlppRowReaderBase::isArrayField(const std::string_vi
 std::optional<std::string> SqlppRowReaderBase::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
   std::unique_ptr<IDataReader> json;
-  if (auto err = jsonFieldReader(fieldName, json))
+  if (const std::optional<std::string> error = jsonFieldReader(fieldName, json))
   {
-    return err;
+    return error;
   }
   return json->getArrayFieldSize(fieldName, size);
 }
@@ -413,9 +413,9 @@ std::unique_ptr<IDataReader> SqlppRowReaderBase::getArrayFieldElement(const std:
 std::optional<std::string> SqlppRowReaderBase::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
   std::unique_ptr<IDataReader> json;
-  if (auto err = jsonFieldReader(fieldName, json))
+  if (const std::optional<std::string> error = jsonFieldReader(fieldName, json))
   {
-    return err;
+    return error;
   }
   if (json->isNestedObjectField(fieldName))
   {

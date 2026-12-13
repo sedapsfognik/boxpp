@@ -21,7 +21,7 @@ std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataReader& 
   const std::string& fieldName = getFieldName();
 
   // First check if field is present
-  if (const auto err = adapter.hasField(fieldName))
+  if (const std::optional<std::string> error = adapter.hasField(fieldName))
   {
     // Field missing
     if (isOptional())
@@ -32,7 +32,7 @@ std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataReader& 
   }
 
   // Check if field is null (must check before getting value)
-  if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
+  if (const std::optional<std::string> notNullError = adapter.isNullField(fieldName); !notNullError)
   {
     // Field is null
     if (isNullable())
@@ -44,9 +44,9 @@ std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataReader& 
 
   // Field is present and not null, get the value
   std::optional<double> value;
-  if (const auto err = adapter.getF64Field(fieldName, value))
+  if (const std::optional<std::string> error = adapter.getF64Field(fieldName, value))
   {
-    return *err;
+    return *error;
   }
 
   // Value should be present since field exists and is not null
@@ -64,16 +64,16 @@ std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataReader& 
 
   if (minValue_ && typedValue < *minValue_)
   {
-    std::ostringstream oss;
-    oss << "Field '" << fieldName << "' value " << typedValue << " is less than minimum required value " << *minValue_;
-    return oss.str();
+    std::ostringstream message;
+    message << "Field '" << fieldName << "' value " << typedValue << " is less than minimum required value " << *minValue_;
+    return message.str();
   }
 
   if (maxValue_ && typedValue > *maxValue_)
   {
-    std::ostringstream oss;
-    oss << "Field '" << fieldName << "' value " << typedValue << " exceeds maximum allowed value " << *maxValue_;
-    return oss.str();
+    std::ostringstream message;
+    message << "Field '" << fieldName << "' value " << typedValue << " exceeds maximum allowed value " << *maxValue_;
+    return message.str();
   }
 
   return std::nullopt;
@@ -93,16 +93,16 @@ std::optional<std::string> DoubleFieldValidator<T>::validateValue(T value) const
 
   if (minValue_ && value < *minValue_)
   {
-    std::ostringstream oss;
-    oss << "Field '" << fieldName << "' value " << value << " is less than minimum required value " << *minValue_;
-    return oss.str();
+    std::ostringstream message;
+    message << "Field '" << fieldName << "' value " << value << " is less than minimum required value " << *minValue_;
+    return message.str();
   }
 
   if (maxValue_ && value > *maxValue_)
   {
-    std::ostringstream oss;
-    oss << "Field '" << fieldName << "' value " << value << " exceeds maximum allowed value " << *maxValue_;
-    return oss.str();
+    std::ostringstream message;
+    message << "Field '" << fieldName << "' value " << value << " exceeds maximum allowed value " << *maxValue_;
+    return message.str();
   }
 
   return std::nullopt;

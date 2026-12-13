@@ -21,16 +21,16 @@ std::optional<std::string> ArrayFieldValidator<ElementValidator>::validate(const
 {
   const std::string& fieldName = getFieldName();
 
-  if (const auto err = adapter.hasField(fieldName))
+  if (const std::optional<std::string> error = adapter.hasField(fieldName))
   {
     if (isOptional())
     {
       return std::nullopt;
     }
-    return *err;
+    return *error;
   }
 
-  if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
+  if (const std::optional<std::string> notNullError = adapter.isNullField(fieldName); !notNullError)
   {
     if (isNullable())
     {
@@ -39,38 +39,38 @@ std::optional<std::string> ArrayFieldValidator<ElementValidator>::validate(const
     return "Field '" + fieldName + "' cannot be null";
   }
 
-  if (const auto err = adapter.isArrayField(fieldName))
+  if (const std::optional<std::string> error = adapter.isArrayField(fieldName))
   {
-    return *err;
+    return *error;
   }
 
   std::uint64_t length = 0;
-  if (const auto err = adapter.getArrayFieldSize(fieldName, length))
+  if (const std::optional<std::string> error = adapter.getArrayFieldSize(fieldName, length))
   {
-    return *err;
+    return *error;
   }
 
   if (minLength_ && length < *minLength_)
   {
-    std::ostringstream oss;
-    oss << "Field '" << fieldName << "' length " << length << " is less than minimum required length " << *minLength_;
-    return oss.str();
+    std::ostringstream message;
+    message << "Field '" << fieldName << "' length " << length << " is less than minimum required length " << *minLength_;
+    return message.str();
   }
 
   if (maxLength_ && length > *maxLength_)
   {
-    std::ostringstream oss;
-    oss << "Field '" << fieldName << "' length " << length << " exceeds maximum allowed length " << *maxLength_;
-    return oss.str();
+    std::ostringstream message;
+    message << "Field '" << fieldName << "' length " << length << " exceeds maximum allowed length " << *maxLength_;
+    return message.str();
   }
 
   for (std::uint64_t i = 0; i < length; ++i)
   {
     if (!detail::ElementValidatorInvoker<ElementValidator>::validate(adapter, fieldName, i))
     {
-      std::ostringstream oss;
-      oss << "Element " << i << " of field '" << fieldName << "' has unexpected type";
-      return oss.str();
+      std::ostringstream message;
+      message << "Element " << i << " of field '" << fieldName << "' has unexpected type";
+      return message.str();
     }
   }
 

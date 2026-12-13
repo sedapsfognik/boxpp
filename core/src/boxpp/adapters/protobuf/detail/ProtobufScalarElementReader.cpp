@@ -21,24 +21,24 @@ std::optional<std::string> ProtobufScalarElementReader::getIntegerField(std::str
   }
 
   // Try to extract and convert from any integer type in the variant
-  if (const auto* v = std::get_if<int32_t>(&value_))
+  if (const auto* number = std::get_if<int32_t>(&value_))
   {
-    value = static_cast<T>(*v);
+    value = static_cast<T>(*number);
     return std::nullopt;
   }
-  if (const auto* v = std::get_if<int64_t>(&value_))
+  if (const auto* number = std::get_if<int64_t>(&value_))
   {
-    value = static_cast<T>(*v);
+    value = static_cast<T>(*number);
     return std::nullopt;
   }
-  if (const auto* v = std::get_if<uint32_t>(&value_))
+  if (const auto* number = std::get_if<uint32_t>(&value_))
   {
-    value = static_cast<T>(*v);
+    value = static_cast<T>(*number);
     return std::nullopt;
   }
-  if (const auto* v = std::get_if<uint64_t>(&value_))
+  if (const auto* number = std::get_if<uint64_t>(&value_))
   {
-    value = static_cast<T>(*v);
+    value = static_cast<T>(*number);
     return std::nullopt;
   }
   return "Field is not an integer";
@@ -127,9 +127,9 @@ std::optional<std::string> ProtobufScalarElementReader::getStringField(std::stri
     value = std::nullopt;
     return std::nullopt;
   }
-  if (const auto* str = std::get_if<std::string>(&value_))
+  if (const auto* text = std::get_if<std::string>(&value_))
   {
-    value = *str;
+    value = *text;
     return std::nullopt;
   }
   return "Field is not a string";
@@ -155,9 +155,9 @@ std::optional<std::string> ProtobufScalarElementReader::getBoolField(std::string
     value = std::nullopt;
     return std::nullopt;
   }
-  if (const auto* b = std::get_if<bool>(&value_))
+  if (const auto* flag = std::get_if<bool>(&value_))
   {
-    value = *b;
+    value = *flag;
     return std::nullopt;
   }
   return "Field is not a boolean";
@@ -170,14 +170,14 @@ std::optional<std::string> ProtobufScalarElementReader::getF32Field(std::string_
     value = std::nullopt;
     return std::nullopt;
   }
-  if (const auto* f = std::get_if<float>(&value_))
+  if (const auto* singlePrecision = std::get_if<float>(&value_))
   {
-    value = *f;
+    value = *singlePrecision;
     return std::nullopt;
   }
-  if (const auto* d = std::get_if<double>(&value_))
+  if (const auto* doublePrecision = std::get_if<double>(&value_))
   {
-    value = static_cast<float>(*d);
+    value = static_cast<float>(*doublePrecision);
     return std::nullopt;
   }
   return "Field is not a float";
@@ -190,14 +190,14 @@ std::optional<std::string> ProtobufScalarElementReader::getF64Field(std::string_
     value = std::nullopt;
     return std::nullopt;
   }
-  if (const auto* d = std::get_if<double>(&value_))
+  if (const auto* doublePrecision = std::get_if<double>(&value_))
   {
-    value = *d;
+    value = *doublePrecision;
     return std::nullopt;
   }
-  if (const auto* f = std::get_if<float>(&value_))
+  if (const auto* singlePrecision = std::get_if<float>(&value_))
   {
-    value = static_cast<double>(*f);
+    value = static_cast<double>(*singlePrecision);
     return std::nullopt;
   }
   return "Field is not a double";

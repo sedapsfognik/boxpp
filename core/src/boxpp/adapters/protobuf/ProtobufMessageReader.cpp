@@ -113,9 +113,9 @@ ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(const s
   std::string_view remaining(fieldPath);
   while (true)
   {
-    const auto dotPos            = remaining.find('.');
-    const bool isLast            = (dotPos == std::string_view::npos);
-    const std::string_view token = isLast ? remaining : slice(remaining, 0, dotPos);
+    const std::string_view::size_type dotPosition = remaining.find('.');
+    const bool isLast                             = (dotPosition == std::string_view::npos);
+    const std::string_view token                  = isLast ? remaining : slice(remaining, 0, dotPosition);
     if (token.empty())
     {
       resolved.field = nullptr;
@@ -123,7 +123,7 @@ ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(const s
     }
 
     const std::string fieldName(token);
-    const auto* field = resolved.descriptor->FindFieldByName(fieldName);
+    const google::protobuf::FieldDescriptor* field = resolved.descriptor->FindFieldByName(fieldName);
     if (!field)
     {
       resolved.field = nullptr;
@@ -153,7 +153,7 @@ ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(const s
     resolved.descriptor                         = subMessage.GetDescriptor();
     resolved.reflection                         = subMessage.GetReflection();
 
-    remaining = slice(remaining, dotPos + 1);
+    remaining = slice(remaining, dotPosition + 1);
     if (remaining.empty())
     {
       resolved.field = nullptr;
@@ -164,8 +164,8 @@ ProtobufMessageReader::ResolvedField ProtobufMessageReader::resolveField(const s
 
 std::optional<std::string> ProtobufMessageReader::hasField(const std::string_view fieldName) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   if (!field || !resolved.reflection || !resolved.message)
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -204,9 +204,9 @@ std::optional<std::string> ProtobufMessageReader::isNullField(const std::string_
 std::optional<std::string> ProtobufMessageReader::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
-  if (auto err = getInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -219,9 +219,9 @@ std::optional<std::string> ProtobufMessageReader::getInt8Field(const std::string
 std::optional<std::string> ProtobufMessageReader::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
-  if (auto err = getInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -234,9 +234,9 @@ std::optional<std::string> ProtobufMessageReader::getInt16Field(const std::strin
 std::optional<std::string> ProtobufMessageReader::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
-  if (auto err = getInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -248,8 +248,8 @@ std::optional<std::string> ProtobufMessageReader::getInt32Field(const std::strin
 
 std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   // Field not found: set nullopt, return no error
   if (!field || !resolved.reflection || !resolved.message)
   {
@@ -292,7 +292,7 @@ std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::strin
       return std::nullopt;
     case google::protobuf::FieldDescriptor::CPPTYPE_UINT64:
     {
-      const auto raw = resolved.reflection->GetUInt64(*resolved.message, field);
+      const uint64_t raw = resolved.reflection->GetUInt64(*resolved.message, field);
       if (raw > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
       {
         return "Field '" + std::string(fieldName) + "' value too large for int64";
@@ -302,7 +302,7 @@ std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::strin
     }
     case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
     {
-      const auto* enumValue = resolved.reflection->GetEnum(*resolved.message, field);
+      const google::protobuf::EnumValueDescriptor* enumValue = resolved.reflection->GetEnum(*resolved.message, field);
       if (!enumValue)
       {
         return "Field '" + std::string(fieldName) + "' enum value is null";
@@ -317,8 +317,8 @@ std::optional<std::string> ProtobufMessageReader::getInt64Field(const std::strin
 
 std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   // Field not found: set nullopt, return no error
   if (!field || !resolved.reflection || !resolved.message)
   {
@@ -358,7 +358,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::stri
       return std::nullopt;
     case google::protobuf::FieldDescriptor::CPPTYPE_INT32:
     {
-      const auto raw = resolved.reflection->GetInt32(*resolved.message, field);
+      const int32_t raw = resolved.reflection->GetInt32(*resolved.message, field);
       if (raw < 0)
       {
         return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
@@ -368,7 +368,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::stri
     }
     case google::protobuf::FieldDescriptor::CPPTYPE_INT64:
     {
-      const auto raw = resolved.reflection->GetInt64(*resolved.message, field);
+      const int64_t raw = resolved.reflection->GetInt64(*resolved.message, field);
       if (raw < 0)
       {
         return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
@@ -378,12 +378,12 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::stri
     }
     case google::protobuf::FieldDescriptor::CPPTYPE_ENUM:
     {
-      const auto* enumValue = resolved.reflection->GetEnum(*resolved.message, field);
+      const google::protobuf::EnumValueDescriptor* enumValue = resolved.reflection->GetEnum(*resolved.message, field);
       if (!enumValue)
       {
         return "Field '" + std::string(fieldName) + "' enum value is null";
       }
-      const auto raw = enumValue->number();
+      const std::int32_t raw = enumValue->number();
       if (raw < 0)
       {
         return "Field '" + std::string(fieldName) + "' enum value is negative, cannot convert to unsigned";
@@ -399,9 +399,9 @@ std::optional<std::string> ProtobufMessageReader::getUInt64Field(const std::stri
 std::optional<std::string> ProtobufMessageReader::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
-  if (auto err = getUInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getUInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -414,9 +414,9 @@ std::optional<std::string> ProtobufMessageReader::getUInt8Field(const std::strin
 std::optional<std::string> ProtobufMessageReader::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
-  if (auto err = getUInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getUInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -429,9 +429,9 @@ std::optional<std::string> ProtobufMessageReader::getUInt16Field(const std::stri
 std::optional<std::string> ProtobufMessageReader::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
-  if (auto err = getUInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getUInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -443,7 +443,7 @@ std::optional<std::string> ProtobufMessageReader::getUInt32Field(const std::stri
 
 std::optional<std::string> ProtobufMessageReader::isStringField(const std::string_view fieldName) const noexcept
 {
-  const auto* field = resolveField(fieldName).field;
+  const google::protobuf::FieldDescriptor* field = resolveField(fieldName).field;
   if (!field || field->is_repeated())
   {
     return "Field '" + std::string(fieldName) + "' not found or is repeated";
@@ -457,8 +457,8 @@ std::optional<std::string> ProtobufMessageReader::isStringField(const std::strin
 
 std::optional<std::string> ProtobufMessageReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   // Field not found: set nullopt, return no error
   if (!field || !resolved.reflection || !resolved.message)
   {
@@ -493,7 +493,7 @@ std::optional<std::string> ProtobufMessageReader::getStringField(const std::stri
 
 std::optional<std::string> ProtobufMessageReader::isBoolField(const std::string_view fieldName) const noexcept
 {
-  const auto* field = resolveField(fieldName).field;
+  const google::protobuf::FieldDescriptor* field = resolveField(fieldName).field;
   if (!field || field->is_repeated())
   {
     return "Field '" + std::string(fieldName) + "' not found or is repeated";
@@ -507,8 +507,8 @@ std::optional<std::string> ProtobufMessageReader::isBoolField(const std::string_
 
 std::optional<std::string> ProtobufMessageReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   // Field not found: set nullopt, return no error
   if (!field || !resolved.reflection || !resolved.message)
   {
@@ -543,8 +543,8 @@ std::optional<std::string> ProtobufMessageReader::getBoolField(const std::string
 
 std::optional<std::string> ProtobufMessageReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   // Field not found: set nullopt, return no error
   if (!field || !resolved.reflection || !resolved.message)
   {
@@ -588,28 +588,28 @@ std::optional<std::string> ProtobufMessageReader::getF64Field(const std::string_
 
 std::optional<std::string> ProtobufMessageReader::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
-  std::optional<double> tmp;
-  if (auto err = getF64Field(fieldName, tmp))
+  std::optional<double> asDouble;
+  if (const std::optional<std::string> error = getF64Field(fieldName, asDouble))
   {
-    return err;
+    return error;
   }
-  if (!tmp.has_value())
+  if (!asDouble.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  if (*tmp < -static_cast<double>(std::numeric_limits<float>::max()) || *tmp > static_cast<double>(std::numeric_limits<float>::max()))
+  if (*asDouble < -static_cast<double>(std::numeric_limits<float>::max()) || *asDouble > static_cast<double>(std::numeric_limits<float>::max()))
   {
     return "Field '" + std::string(fieldName) + "' value out of range for float";
   }
-  value = static_cast<float>(*tmp);
+  value = static_cast<float>(*asDouble);
   return std::nullopt;
 }
 
 std::optional<std::string> ProtobufMessageReader::isArrayField(const std::string_view fieldName) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   if (!field || !resolved.reflection || !resolved.message)
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -629,8 +629,8 @@ std::optional<std::string> ProtobufMessageReader::isArrayField(const std::string
 
 std::optional<std::string> ProtobufMessageReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   if (!field || !resolved.reflection || !resolved.message || !field->is_repeated())
   {
     return "Field '" + std::string(fieldName) + "' not found or not an array";
@@ -641,8 +641,8 @@ std::optional<std::string> ProtobufMessageReader::getArrayFieldSize(const std::s
 
 std::optional<std::string> ProtobufMessageReader::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   if (!field)
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -662,8 +662,8 @@ std::optional<std::string> ProtobufMessageReader::isNestedObjectField(const std:
 
 std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   if (!field || !resolved.reflection || !resolved.message || !field->is_repeated())
   {
     return nullptr;
@@ -736,8 +736,8 @@ std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(const s
 
 std::unique_ptr<IDataReader> ProtobufMessageReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
-  const auto resolved = resolveField(fieldName);
-  const auto* field   = resolved.field;
+  const ResolvedField resolved                   = resolveField(fieldName);
+  const google::protobuf::FieldDescriptor* field = resolved.field;
   if (!field || !resolved.reflection || !resolved.message)
   {
     return nullptr;

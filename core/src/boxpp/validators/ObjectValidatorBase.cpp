@@ -17,16 +17,16 @@ std::optional<std::string> ObjectValidatorBase::validate(const IDataReader& adap
 {
   std::string errors;
 
-  for (const auto* validator : validators_)
+  for (const IFieldValidator* validator : validators_)
   {
     if (!validator)
     {
       continue;
     }
 
-    const auto& fieldName = validator->getFieldName();
+    const std::string& fieldName = validator->getFieldName();
 
-    if (const auto error = validator->validate(adapter))
+    if (const std::optional<std::string> error = validator->validate(adapter))
     {
       if (!errors.empty())
       {
@@ -48,7 +48,7 @@ std::vector<std::string> ObjectValidatorBase::fieldNames() const noexcept
 {
   std::vector<std::string> names;
   names.reserve(validators_.size());
-  for (const auto* validator : validators_)
+  for (const IFieldValidator* validator : validators_)
   {
     if (validator)
     {

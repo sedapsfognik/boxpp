@@ -41,8 +41,8 @@ auto fromJson(const nlohmann::json& j)
 
 TEST(MessageFamiliesTest, TheConstMayBeLeftOut)
 {
-  const auto [join, err] = fromJson<JoinTableValidator>({{"seat", 3}});
-  ASSERT_TRUE(join) << err.value_or("");
+  const auto [join, error] = fromJson<JoinTableValidator>({{"seat", 3}});
+  ASSERT_TRUE(join) << error.value_or("");
   EXPECT_EQ(join->type_id(), 1u);
   EXPECT_EQ(join->seat(), 3u);
 }
@@ -52,10 +52,10 @@ TEST(MessageFamiliesTest, WhenGivenTheConstMustMatch)
   const auto [ok, okErr] = fromJson<JoinTableValidator>({{"type_id", 1}, {"seat", 3}});
   EXPECT_TRUE(ok) << okErr.value_or("");
 
-  const auto [bad, err] = fromJson<JoinTableValidator>({{"type_id", 2}, {"seat", 3}});
+  const auto [bad, error] = fromJson<JoinTableValidator>({{"type_id", 2}, {"seat", 3}});
   EXPECT_FALSE(bad);
-  ASSERT_TRUE(err.has_value());
-  EXPECT_NE(err->find("[type_id] must be 1"), std::string::npos) << *err;
+  ASSERT_TRUE(error.has_value());
+  EXPECT_NE(error->find("[type_id] must be 1"), std::string::npos) << *error;
 }
 
 TEST(MessageFamiliesTest, AMessageWithOnlyTheConst)
@@ -78,8 +78,8 @@ TEST(MessageFamiliesTest, WritesTheConst)
 
 TEST(MessageFamiliesTest, UpcastToTheFamilyCarriesTheConst)
 {
-  const auto [join, err] = fromJson<JoinTableValidator>({{"seat", 3}});
-  ASSERT_TRUE(join) << err.value_or("");
+  const auto [join, error] = fromJson<JoinTableValidator>({{"seat", 3}});
+  ASSERT_TRUE(join) << error.value_or("");
   const TableMessage base = JoinTableValidator::toTableMessage(*join);
   EXPECT_EQ(base.type_id(), 1u);
 }

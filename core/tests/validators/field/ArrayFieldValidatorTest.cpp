@@ -21,7 +21,7 @@ TEST(ArrayFieldValidatorTest, ValidArrayPasses)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::AnyElementValidator> validator("tags", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -32,7 +32,7 @@ TEST(ArrayFieldValidatorTest, ValidArrayWithDifferentSizeStillPasses)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::AnyElementValidator> validator("tags", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -43,7 +43,7 @@ TEST(ArrayFieldValidatorTest, MissingFieldFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::AnyElementValidator> validator("tags", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -54,7 +54,7 @@ TEST(ArrayFieldValidatorTest, NonArrayFieldFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::AnyElementValidator> validator("tags", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -65,7 +65,7 @@ TEST(ArrayFieldValidatorTest, NullAllowedWhenNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::AnyElementValidator> validator("tags", 0, 10, false, true);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -76,7 +76,7 @@ TEST(ArrayFieldValidatorTest, NullRejectedWhenNotNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::AnyElementValidator> validator("tags", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -87,7 +87,7 @@ TEST(ArrayFieldValidatorTest, TooShortFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::AnyElementValidator> validator("tags", 1, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -98,7 +98,7 @@ TEST(ArrayFieldValidatorTest, TooLongFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::AnyElementValidator> validator("tags", 0, 2);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -109,7 +109,7 @@ TEST(ArrayFieldValidatorTest, StringElementWrongTypeFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::StringFieldValidator> validator("tags", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -120,7 +120,7 @@ TEST(ArrayFieldValidatorTest, StringElementTypesAllValidPass)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::StringFieldValidator> validator("tags", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -131,7 +131,7 @@ TEST(ArrayFieldValidatorTest, BoolElementTypesAllValidPass)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::BoolFieldValidator> validator("flags", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -142,7 +142,7 @@ TEST(ArrayFieldValidatorTest, BoolElementWrongTypeFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::BoolFieldValidator> validator("flags", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -153,7 +153,7 @@ TEST(ArrayFieldValidatorTest, IntegerElementTypesAllValidPass)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::IntegerFieldValidator<std::int64_t>> validator("numbers", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -164,7 +164,7 @@ TEST(ArrayFieldValidatorTest, IntegerElementWrongTypeFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::IntegerFieldValidator<std::int64_t>> validator("numbers", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -175,7 +175,7 @@ TEST(ArrayFieldValidatorTest, NumberElementTypesAllValidPass)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::DoubleFieldValidator<double>> validator("values", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -186,7 +186,7 @@ TEST(ArrayFieldValidatorTest, NumberElementWrongTypeFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::DoubleFieldValidator<double>> validator("values", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -200,7 +200,7 @@ TEST(ArrayFieldValidatorTest, NestedObjectElementsAllValidPass)
 
   // Validate that "addresses" is an array of Address objects in one shot.
   const boxpp::ArrayFieldValidator<AddressValidator> arrayValidator("addresses", 1, 10);
-  const auto arrayError = arrayValidator.validate(reader);
+  const std::optional<std::string> arrayError = arrayValidator.validate(reader);
   EXPECT_FALSE(arrayError.has_value());
 }
 
@@ -215,7 +215,7 @@ TEST(ArrayFieldValidatorTest, NestedObjectElementWithErrorFails)
 
   // Entire array should fail because one element is not a valid Address.
   const boxpp::ArrayFieldValidator<AddressValidator> arrayValidator("addresses", 1, 10);
-  const auto arrayError = arrayValidator.validate(reader);
+  const std::optional<std::string> arrayError = arrayValidator.validate(reader);
   EXPECT_TRUE(arrayError.has_value());
 }
 
@@ -226,7 +226,7 @@ TEST(ArrayFieldValidatorTest, ErrorMessageIncludesElementIndex)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::StringFieldValidator> validator("tags", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   ASSERT_TRUE(error.has_value());
 
   // Error should mention element index 2 (the first invalid one)
@@ -242,7 +242,7 @@ TEST(ArrayFieldValidatorTest, StopsAtFirstError)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::ArrayFieldValidator<boxpp::IntegerFieldValidator<std::int64_t>> validator("numbers", 0, 10);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   ASSERT_TRUE(error.has_value());
 
   // Should report element 1 (first error), not element 3
@@ -297,7 +297,7 @@ TEST(ArrayFieldValidatorTest, NestedObjectsWithArraysOfObjects)
 
   // Validate the "companies" array
   const boxpp::ArrayFieldValidator<CompanyValidator> companiesValidator("companies", 1, 100);
-  const auto error = companiesValidator.validate(reader);
+  const std::optional<std::string> error = companiesValidator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -334,7 +334,7 @@ TEST(ArrayFieldValidatorTest, NestedObjectsWithArraysReportsDeepErrors)
   };
 
   const boxpp::ArrayFieldValidator<CompanyValidator> companiesValidator("companies", 1, 100);
-  const auto error = companiesValidator.validate(reader);
+  const std::optional<std::string> error = companiesValidator.validate(reader);
   ASSERT_TRUE(error.has_value());
 
   // Error should indicate which element in the companies array failed
@@ -417,6 +417,6 @@ TEST(ArrayFieldValidatorTest, NestedMultipleLevelsDeep)
 
   // Validate the departments array
   const boxpp::ArrayFieldValidator<DepartmentValidator> departmentsValidator("departments", 1, 50);
-  const auto error = departmentsValidator.validate(reader);
+  const std::optional<std::string> error = departmentsValidator.validate(reader);
   EXPECT_FALSE(error.has_value()) << (error ? *error : "");
 }

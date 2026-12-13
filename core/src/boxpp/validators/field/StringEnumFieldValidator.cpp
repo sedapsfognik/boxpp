@@ -26,23 +26,23 @@ std::optional<std::string> StringEnumFieldValidator::validate(const IDataReader&
   const std::string& fieldName = getFieldName();
 
   // First check if field is present
-  if (const auto err = adapter.hasField(fieldName))
+  if (const std::optional<std::string> error = adapter.hasField(fieldName))
   {
     // Field missing
     if (isOptional())
     {
       return std::nullopt;
     }
-    std::string msg = "Field '" + fieldName + "' is missing from JSON object";
+    std::string message = "Field '" + fieldName + "' is missing from JSON object";
     if (!example_.empty())
     {
-      msg += ". Example: \"" + example_ + "\"";
+      message += ". Example: \"" + example_ + "\"";
     }
-    return msg;
+    return message;
   }
 
   // Check if field is null (must check before getting value)
-  if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
+  if (const std::optional<std::string> notNullError = adapter.isNullField(fieldName); !notNullError)
   {
     // Field is null
     if (isNullable())
@@ -54,9 +54,9 @@ std::optional<std::string> StringEnumFieldValidator::validate(const IDataReader&
 
   // Field is present and not null, get the value
   std::optional<std::string> value;
-  if (const auto err = adapter.getStringField(fieldName, value))
+  if (const std::optional<std::string> error = adapter.getStringField(fieldName, value))
   {
-    return "Field '" + fieldName + "' is not a string: " + *err;
+    return "Field '" + fieldName + "' is not a string: " + *error;
   }
 
   // Value should be present since field exists and is not null
@@ -71,24 +71,24 @@ std::optional<std::string> StringEnumFieldValidator::validate(const IDataReader&
     return std::nullopt;
   }
 
-  std::stringstream ss;
-  ss << "Field '" << fieldName << "' has invalid value '" << v << "'. Allowed values: ";
+  std::stringstream message;
+  message << "Field '" << fieldName << "' has invalid value '" << v << "'. Allowed values: ";
   bool first = true;
   for (const auto& allowed : allowedValues_)
   {
     if (!first)
     {
-      ss << ", ";
+      message << ", ";
     }
-    ss << "'" << allowed << "'";
+    message << "'" << allowed << "'";
     first = false;
   }
   if (!example_.empty())
   {
-    ss << ". Example: \"" << example_ << "\"";
+    message << ". Example: \"" << example_ << "\"";
   }
 
-  return ss.str();
+  return message.str();
 }
 
 std::optional<std::string> StringEnumFieldValidator::validateValue(const std::string& value) const noexcept
@@ -100,24 +100,24 @@ std::optional<std::string> StringEnumFieldValidator::validateValue(const std::st
     return std::nullopt;
   }
 
-  std::stringstream ss;
-  ss << "Field '" << fieldName << "' has invalid value '" << value << "'. Allowed values: ";
+  std::stringstream message;
+  message << "Field '" << fieldName << "' has invalid value '" << value << "'. Allowed values: ";
   bool first = true;
   for (const auto& allowed : allowedValues_)
   {
     if (!first)
     {
-      ss << ", ";
+      message << ", ";
     }
-    ss << "'" << allowed << "'";
+    message << "'" << allowed << "'";
     first = false;
   }
   if (!example_.empty())
   {
-    ss << ". Example: \"" << example_ << "\"";
+    message << ". Example: \"" << example_ << "\"";
   }
 
-  return ss.str();
+  return message.str();
 }
 
 bool StringEnumFieldValidator::isValueAllowed(const std::string& value) const noexcept

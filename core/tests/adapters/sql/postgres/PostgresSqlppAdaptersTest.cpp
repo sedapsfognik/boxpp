@@ -1,6 +1,6 @@
 // PostgreSQL-specific behaviour of the sqlpp11 adapters (no database needed).
-// The database-agnostic behaviour is covered by the typed tests in
-// adapters/detail/; the real-server round trip by test_postgres_sqlpp_integration.cpp.
+// The database-agnostic behaviour is covered by the typed tests in adapters/sql/
+// (Sqlpp*BaseTest.cpp); the real-server round trip by PostgresSqlppIntegrationTest.cpp.
 
 #include "adapters/sql/mock/MockColumn.hpp"
 #include "adapters/sql/mock/ResultField.hpp"
@@ -106,7 +106,7 @@ TEST(PostgresSqlppResultReaderTest, RowsUsePostgresBooleanRules)
   rs.rows.push_back(mock_sqlpp::ResultRow(ActiveIntField{1, false}));
 
   const PostgresSqlppResultReader reader(rs);
-  const auto elem = reader.getArrayFieldElement("items", 0);
+  const std::unique_ptr<boxpp::IDataReader> elem = reader.getArrayFieldElement("items", 0);
   ASSERT_NE(elem, nullptr);
 
   std::optional<bool> val;

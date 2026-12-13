@@ -116,7 +116,7 @@ std::optional<std::string> NlohmannJsonWriter::setF64Field(const std::string_vie
 
 std::optional<std::string> NlohmannJsonWriter::setRawJsonField(const std::string_view fieldName, const std::string& jsonStr) noexcept
 {
-  auto parsed = nlohmann::json::parse(jsonStr, nullptr, /*allow_exceptions=*/false);
+  nlohmann::json parsed = nlohmann::json::parse(jsonStr, nullptr, /*allow_exceptions=*/false);
   if (parsed.is_discarded())
   {
     return std::string{"setRawJsonField: '"} + std::string{fieldName} + "' is not JSON";

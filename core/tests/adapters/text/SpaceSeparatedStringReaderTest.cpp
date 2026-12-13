@@ -53,10 +53,10 @@ TEST(SpaceSeparatedStringReaderTest, TooFewTokensIsArityError)
   const SpaceSeparatedStringReader reader("42", {"player_id", "percent"});
 
   std::optional<int64_t> playerId;
-  const auto err = reader.getInt64Field("player_id", playerId);
-  ASSERT_TRUE(err.has_value());
-  EXPECT_NE(err.value().find("Expected 2"), std::string::npos);
-  EXPECT_NE(err.value().find("got 1"), std::string::npos);
+  const std::optional<std::string> error = reader.getInt64Field("player_id", playerId);
+  ASSERT_TRUE(error.has_value());
+  EXPECT_NE(error.value().find("Expected 2"), std::string::npos);
+  EXPECT_NE(error.value().find("got 1"), std::string::npos);
 }
 
 TEST(SpaceSeparatedStringReaderTest, TooManyTokensIsArityError)
@@ -64,10 +64,10 @@ TEST(SpaceSeparatedStringReaderTest, TooManyTokensIsArityError)
   const SpaceSeparatedStringReader reader("42 0.75 extra", {"player_id", "percent"});
 
   std::optional<double> percent;
-  const auto err = reader.getF64Field("percent", percent);
-  ASSERT_TRUE(err.has_value());
-  EXPECT_NE(err.value().find("Expected 2"), std::string::npos);
-  EXPECT_NE(err.value().find("got 3"), std::string::npos);
+  const std::optional<std::string> error = reader.getF64Field("percent", percent);
+  ASSERT_TRUE(error.has_value());
+  EXPECT_NE(error.value().find("Expected 2"), std::string::npos);
+  EXPECT_NE(error.value().find("got 3"), std::string::npos);
 }
 
 TEST(SpaceSeparatedStringReaderTest, EmptyStringWithFieldsIsArityError)
@@ -75,8 +75,8 @@ TEST(SpaceSeparatedStringReaderTest, EmptyStringWithFieldsIsArityError)
   const SpaceSeparatedStringReader reader("   ", {"player_id"});
 
   std::optional<int64_t> playerId;
-  const auto err = reader.getInt64Field("player_id", playerId);
-  ASSERT_TRUE(err.has_value());
+  const std::optional<std::string> error = reader.getInt64Field("player_id", playerId);
+  ASSERT_TRUE(error.has_value());
 }
 
 TEST(SpaceSeparatedStringReaderTest, EmptyStringWithNoFieldsIsOk)
@@ -94,9 +94,9 @@ TEST(SpaceSeparatedStringReaderTest, NonNumericIntIsError)
   const SpaceSeparatedStringReader reader("abc 0.5", {"player_id", "percent"});
 
   std::optional<int64_t> playerId;
-  const auto err = reader.getInt64Field("player_id", playerId);
-  ASSERT_TRUE(err.has_value());
-  EXPECT_NE(err.value().find("integer"), std::string::npos);
+  const std::optional<std::string> error = reader.getInt64Field("player_id", playerId);
+  ASSERT_TRUE(error.has_value());
+  EXPECT_NE(error.value().find("integer"), std::string::npos);
 }
 
 TEST(SpaceSeparatedStringReaderTest, NonNumericDoubleIsError)
@@ -104,9 +104,9 @@ TEST(SpaceSeparatedStringReaderTest, NonNumericDoubleIsError)
   const SpaceSeparatedStringReader reader("42 abc", {"player_id", "percent"});
 
   std::optional<double> percent;
-  const auto err = reader.getF64Field("percent", percent);
-  ASSERT_TRUE(err.has_value());
-  EXPECT_NE(err.value().find("float"), std::string::npos);
+  const std::optional<std::string> error = reader.getF64Field("percent", percent);
+  ASSERT_TRUE(error.has_value());
+  EXPECT_NE(error.value().find("float"), std::string::npos);
 }
 
 TEST(SpaceSeparatedStringReaderTest, FieldOrderIndependentOfReadOrder)
@@ -130,9 +130,9 @@ TEST(SpaceSeparatedStringReaderTest, IntRangeOverflowIsError)
   const SpaceSeparatedStringReader reader("9999", {"small"});
 
   std::optional<int8_t> small;
-  const auto err = reader.getInt8Field("small", small);
-  ASSERT_TRUE(err.has_value());
-  EXPECT_NE(err.value().find("out of range"), std::string::npos);
+  const std::optional<std::string> error = reader.getInt8Field("small", small);
+  ASSERT_TRUE(error.has_value());
+  EXPECT_NE(error.value().find("out of range"), std::string::npos);
 }
 
 // With lastTakesRest the last field takes the rest of the line (a Telegram

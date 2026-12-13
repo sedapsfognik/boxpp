@@ -34,14 +34,14 @@ std::optional<std::string> NestedObjectFieldValidator<ObjectValidator>::validate
   }
 
   // Check if it's a valid nested object
-  const auto typeErr = reader.isNestedObjectField(fieldName_);
-  if (typeErr.has_value())
+  const std::optional<std::string> typeError = reader.isNestedObjectField(fieldName_);
+  if (typeError.has_value())
   {
-    return "Field '" + fieldName_ + "': " + *typeErr;
+    return "Field '" + fieldName_ + "': " + *typeError;
   }
 
   // Get the nested reader and validate
-  const auto nestedReader = reader.getNestedObjectField(fieldName_);
+  const std::unique_ptr<IDataReader> nestedReader = reader.getNestedObjectField(fieldName_);
   if (!nestedReader)
   {
     return "Field '" + fieldName_ + "' could not be read as nested object";
@@ -49,7 +49,7 @@ std::optional<std::string> NestedObjectFieldValidator<ObjectValidator>::validate
 
   // Validate nested object using the inner validator
   const ObjectValidator innerValidator{};
-  const auto innerError = innerValidator.validate(*nestedReader);
+  const std::optional<std::string> innerError = innerValidator.validate(*nestedReader);
   if (innerError.has_value())
   {
     return "Field '" + fieldName_ + "': " + *innerError;

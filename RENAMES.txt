@@ -1,0 +1,27 @@
+# boxpp::core include paths changed by the core restructuring (refactor/layout-core).
+# One line per old include: old -> what to include now. "+" means the old header still
+# exists and keeps part of what it held; the names after it moved out of it.
+#
+# Public headers
+boxpp/types/StrongType.hpp -> boxpp/types/ValueResult.hpp, boxpp/types/StrongTypeAccess.hpp
+boxpp/types/StrongNumber.hpp -> boxpp/types/StrongNumber.hpp + boxpp/types/TypeList.hpp, boxpp/types/StrongNumberArithmetic.hpp
+boxpp/model/IModelValidator.hpp -> boxpp/model/IModelValidator.hpp + boxpp/model/CreateResult.hpp, boxpp/model/WriteResult.hpp, boxpp/model/NoCodecRegistered.hpp
+boxpp/model/NestedJson.hpp -> boxpp/model/NestedJson.hpp + boxpp/model/JsonArrayText.hpp
+boxpp/adapters/IDataWriter.hpp -> boxpp/adapters/IDataWriter.hpp + boxpp/adapters/CommitResult.hpp, boxpp/adapters/ModelWriterBinding.hpp
+boxpp/adapters/AdapterRegistry.hpp -> boxpp/adapters/AdapterRegistry.hpp + boxpp/adapters/detail/JsonTypeTag.hpp (kJsonTypeTag is now boxpp::detail::kJsonTypeTag)
+boxpp/adapters/json/NlohmannJsonWriter.hpp -> boxpp/adapters/json/NlohmannJsonWriter.hpp + boxpp/adapters/json/NlohmannJsonWriterRegistration.hpp (ensureNlohmannJsonWriterRegistered)
+boxpp/client/IHttpTransport.hpp -> boxpp/client/IHttpTransport.hpp + boxpp/client/HttpClientResponse.hpp, boxpp/client/ClientResult.hpp, boxpp/client/ClientVoidResult.hpp
+boxpp/validators/field/IntegerEnumFieldValidator.hpp -> boxpp/validators/field/IntegerEnumFieldValidator.hpp + boxpp/FromInt.hpp
+boxpp/validators/field/ArrayFieldValidator.hpp -> boxpp/validators/field/ArrayFieldValidator.hpp + boxpp/validators/field/AnyElementValidator.hpp, boxpp/validators/field/detail/ElementValidatorInvoker.hpp (boxpp::ElementValidator<T> removed: unused)
+boxpp/validators/field/IntegerFieldValidator.tpp -> boxpp/validators/field/IntegerFieldValidator.hpp (bodies in IntegerFieldValidator.cpp)
+boxpp/validators/field/DoubleFieldValidator.tpp -> boxpp/validators/field/DoubleFieldValidator.hpp (bodies in DoubleFieldValidator.cpp)
+#
+# Internal (boxpp::detail) headers
+boxpp/adapters/sql/SqlppRowWriterBase.hpp -> boxpp/adapters/sql/SqlppRowWriterBase.hpp + boxpp/adapters/sql/detail/SqlppWrite.hpp, boxpp/adapters/sql/detail/SqlppColumnValue.hpp (IdColumn, IsChronoTimePoint, add*Assignment, runSqlppWrite, executeSqlppWrite, Mysql/PostgresInsertPolicy removed)
+boxpp/adapters/sql/SqlppRowReaderBase.hpp -> boxpp/adapters/sql/SqlppRowReaderBase.hpp (NumericExtractor, IsTimePoint, IsDuration removed)
+#
+# Test-only headers (core/tests)
+support/RapidJsonAccess.hpp -> support/rapidjson/RapidJsonAccess.hpp
+support/JsonTestDocument.hpp -> (removed: no test included it)
+adapters/sql/SqlppTestSupport.hpp -> adapters/sql/mock/MockColumn.hpp, adapters/sql/mock/ResultField.hpp, adapters/sql/mock/ResultRow.hpp, adapters/sql/mock/ResultSet.hpp, adapters/sql/SqlppAdapterTypes.hpp (mock_sqlpp::makeRow -> mock_sqlpp::ResultRow(...); sqlpp_test::RowReaderOf removed)
+adapters/sql/SqlppIntegrationCases.hpp -> adapters/sql/SqlppIntegrationTest.hpp, adapters/sql/SqlppTestTable.hpp, adapters/sql/SqlppTestEnvironment.hpp

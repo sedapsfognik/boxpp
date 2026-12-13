@@ -39,7 +39,7 @@ public:
   SqlppRowWriterBase(const SqlppRowWriterBase&)            = delete;
   SqlppRowWriterBase& operator=(const SqlppRowWriterBase&) = delete;
 
-  void setExecutor(Executor exec) noexcept;
+  void setExecutor(Executor executor) noexcept;
   bool hasExecutor() const noexcept;
 
   SqlppRowWriterBase& skip(std::initializer_list<std::string_view> fields) noexcept;

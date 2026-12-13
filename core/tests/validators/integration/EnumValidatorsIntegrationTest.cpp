@@ -23,7 +23,7 @@ TEST(EnumValidatorsIntegrationTest, IntegerEnumValidatesWithValidValue)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::IntegerEnumFieldValidator<boxpp::UserStatus> validator("status", false, false);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -36,7 +36,7 @@ TEST(EnumValidatorsIntegrationTest, IntegerEnumFailsWithInvalidValue)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::IntegerEnumFieldValidator<boxpp::UserStatus> validator("status", false, false);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   ASSERT_TRUE(error.has_value());
   EXPECT_NE(error->find("invalid enum value"), std::string::npos);
 }
@@ -52,7 +52,7 @@ TEST(EnumValidatorsIntegrationTest, IntegerEnumTestsAllValidValues)
     const boxpp::NlohmannJsonReader reader(data);
     const boxpp::IntegerEnumFieldValidator<boxpp::UserStatus> validator("status", false, false);
 
-    const auto error = validator.validate(reader);
+    const std::optional<std::string> error = validator.validate(reader);
     EXPECT_FALSE(error.has_value()) << "Failed for value: " << val;
   }
 }
@@ -65,7 +65,7 @@ TEST(EnumValidatorsIntegrationTest, StringEnumValidatesWithValidValue)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::StringEnumFieldValidator validator("role", {"Admin", "Moderator", "User", "Guest"});
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -78,7 +78,7 @@ TEST(EnumValidatorsIntegrationTest, StringEnumFailsWithInvalidValue)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::StringEnumFieldValidator validator("role", {"Admin", "Moderator", "User", "Guest"});
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   ASSERT_TRUE(error.has_value());
   EXPECT_NE(error->find("Allowed values"), std::string::npos);
 }
@@ -94,7 +94,7 @@ TEST(EnumValidatorsIntegrationTest, StringEnumTestsAllValidValues)
     const boxpp::NlohmannJsonReader reader(data);
     const boxpp::StringEnumFieldValidator validator("role", {"Admin", "Moderator", "User", "Guest"});
 
-    const auto error = validator.validate(reader);
+    const std::optional<std::string> error = validator.validate(reader);
     EXPECT_FALSE(error.has_value()) << "Failed for role: " << role;
   }
 }
@@ -109,7 +109,7 @@ TEST(EnumValidatorsIntegrationTest, StringEnumIsCaseSensitive)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::StringEnumFieldValidator validator("role", {"Admin", "Moderator", "User", "Guest"});
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   ASSERT_TRUE(error.has_value());
 }
 

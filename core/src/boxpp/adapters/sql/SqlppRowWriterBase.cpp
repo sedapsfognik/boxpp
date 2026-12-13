@@ -15,9 +15,9 @@ SqlppRowWriterBase& SqlppRowWriterBase::operator=(SqlppRowWriterBase&& other) no
 
 SqlppRowWriterBase::~SqlppRowWriterBase() noexcept = default;
 
-void SqlppRowWriterBase::setExecutor(Executor exec) noexcept
+void SqlppRowWriterBase::setExecutor(Executor executor) noexcept
 {
-  executor_ = std::move(exec);
+  executor_ = std::move(executor);
 }
 
 bool SqlppRowWriterBase::hasExecutor() const noexcept

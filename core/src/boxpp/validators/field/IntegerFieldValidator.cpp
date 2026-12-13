@@ -72,7 +72,7 @@ std::optional<std::string> IntegerFieldValidator<T>::validate(const IDataReader&
   const std::string& fieldName = getFieldName();
 
   // First check if field is present
-  if (const auto err = adapter.hasField(fieldName))
+  if (const std::optional<std::string> error = adapter.hasField(fieldName))
   {
     // Field missing
     if (isOptional())
@@ -83,7 +83,7 @@ std::optional<std::string> IntegerFieldValidator<T>::validate(const IDataReader&
   }
 
   // Check if field is null (must check before getting value)
-  if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
+  if (const std::optional<std::string> notNullError = adapter.isNullField(fieldName); !notNullError)
   {
     // Field is null
     if (isNullable())
@@ -95,9 +95,9 @@ std::optional<std::string> IntegerFieldValidator<T>::validate(const IDataReader&
 
   // Field is present and not null, get the value
   std::optional<T> value;
-  if (const auto err = readInteger(adapter, fieldName, value))
+  if (const std::optional<std::string> error = readInteger(adapter, fieldName, value))
   {
-    return "Field '" + fieldName + "' error: " + *err;
+    return "Field '" + fieldName + "' error: " + *error;
   }
 
   // Value should be present since field exists and is not null

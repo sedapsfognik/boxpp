@@ -60,8 +60,8 @@ std::shared_ptr<SqlItem> SqlppIntegrationTest<Db>::readItem(int64_t id)
   for (const auto& row : rows)
   {
     RowReader reader(row);
-    const auto [item, err] = SqlItemValidator::create(reader);
-    EXPECT_FALSE(err.has_value()) << err.value_or("");
+    const auto [item, error] = SqlItemValidator::create(reader);
+    EXPECT_FALSE(error.has_value()) << error.value_or("");
     return item;
   }
   return nullptr;
@@ -72,8 +72,8 @@ std::shared_ptr<SqlItemList> SqlppIntegrationTest<Db>::readAll()
 {
   const Items t{};
   ResultReader reader(conn()(sqlpp::select(sqlpp::all_of(t)).from(t).unconditionally().order_by(t.id.asc())));
-  const auto [list, err] = SqlItemListValidator::create(reader);
-  EXPECT_FALSE(err.has_value()) << err.value_or("");
+  const auto [list, error] = SqlItemListValidator::create(reader);
+  EXPECT_FALSE(error.has_value()) << error.value_or("");
   return list;
 }
 

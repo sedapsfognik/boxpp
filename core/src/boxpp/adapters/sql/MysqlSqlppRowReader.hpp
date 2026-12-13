@@ -34,6 +34,11 @@ public:
 
   std::optional<std::string> isBoolField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getBoolField(std::string_view fieldName, std::optional<bool>& value) const noexcept override;
+
+private:
+  /// MySQL BOOL/BOOLEAN is TINYINT(1): a bool, or an integer holding exactly 0 or 1; nullopt
+  /// for any other value or type.
+  static std::optional<bool> booleanOf(const ScalarValue& value) noexcept;
 };
 
 } // namespace boxpp

@@ -24,7 +24,7 @@ std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validate(const I
   const std::string& fieldName = getFieldName();
 
   // First check if field is present
-  if (const auto err = adapter.hasField(fieldName))
+  if (const std::optional<std::string> error = adapter.hasField(fieldName))
   {
     // Field missing
     if (isOptional())
@@ -35,7 +35,7 @@ std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validate(const I
   }
 
   // Check if field is null (must check before getting value)
-  if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
+  if (const std::optional<std::string> notNullError = adapter.isNullField(fieldName); !notNullError)
   {
     // Field is null
     if (isNullable())
@@ -47,9 +47,9 @@ std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validate(const I
 
   // Field is present and not null, get the value
   std::optional<int64_t> rawValue;
-  if (const auto err = adapter.getInt64Field(fieldName, rawValue))
+  if (const std::optional<std::string> error = adapter.getInt64Field(fieldName, rawValue))
   {
-    return *err;
+    return *error;
   }
 
   // Value should be present since field exists and is not null
@@ -62,18 +62,18 @@ std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validate(const I
   using UnderlyingType = std::underlying_type_t<EnumType>;
   if (*rawValue < std::numeric_limits<UnderlyingType>::min() || *rawValue > std::numeric_limits<UnderlyingType>::max())
   {
-    std::stringstream ss;
-    ss << "Field '" << fieldName << "' value " << *rawValue << " is out of range for enum underlying type";
-    return ss.str();
+    std::stringstream message;
+    message << "Field '" << fieldName << "' value " << *rawValue << " is out of range for enum underlying type";
+    return message.str();
   }
 
   // Validate using fromInt template
   auto result = boxpp::fromInt<EnumType>(static_cast<UnderlyingType>(*rawValue));
   if (!result)
   {
-    std::stringstream ss;
-    ss << "Field '" << fieldName << "' has invalid enum value: " << *rawValue;
-    return ss.str();
+    std::stringstream message;
+    message << "Field '" << fieldName << "' has invalid enum value: " << *rawValue;
+    return message.str();
   }
 
   return std::nullopt;
@@ -89,17 +89,17 @@ std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validateValue(En
   auto result = boxpp::fromInt<EnumType>(static_cast<UnderlyingType>(value));
   if (!result)
   {
-    std::stringstream ss;
+    std::stringstream message;
     // As a number: a std::uint8_t underlying type would stream as a character.
     if constexpr (std::is_signed_v<UnderlyingType>)
     {
-      ss << "Field '" << fieldName << "' has invalid enum value: " << static_cast<std::int64_t>(value);
+      message << "Field '" << fieldName << "' has invalid enum value: " << static_cast<std::int64_t>(value);
     }
     else
     {
-      ss << "Field '" << fieldName << "' has invalid enum value: " << static_cast<std::uint64_t>(value);
+      message << "Field '" << fieldName << "' has invalid enum value: " << static_cast<std::uint64_t>(value);
     }
-    return ss.str();
+    return message.str();
   }
 
   return std::nullopt;

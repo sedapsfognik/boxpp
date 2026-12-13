@@ -14,7 +14,7 @@ TEST(UuidFieldValidatorTest, ValidStandardFormat)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -25,7 +25,7 @@ TEST(UuidFieldValidatorTest, ValidUppercase)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -36,7 +36,7 @@ TEST(UuidFieldValidatorTest, ValidMixedCase)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -48,7 +48,7 @@ TEST(UuidFieldValidatorTest, InvalidMissingHyphens)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
   EXPECT_NE(error->find("valid UUID"), std::string::npos);
 }
@@ -60,7 +60,7 @@ TEST(UuidFieldValidatorTest, InvalidTooShort)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -71,7 +71,7 @@ TEST(UuidFieldValidatorTest, InvalidChars)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -82,7 +82,7 @@ TEST(UuidFieldValidatorTest, InvalidWithBraces)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -93,7 +93,7 @@ TEST(UuidFieldValidatorTest, InvalidURNFormat)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -105,7 +105,7 @@ TEST(UuidFieldValidatorTest, MissingRequiredField)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
   EXPECT_NE(error->find("required"), std::string::npos);
 }
@@ -117,7 +117,7 @@ TEST(UuidFieldValidatorTest, MissingOptionalField)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid", true);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -128,7 +128,7 @@ TEST(UuidFieldValidatorTest, EmptyStringNotNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
   EXPECT_NE(error->find("empty"), std::string::npos);
 }
@@ -140,7 +140,7 @@ TEST(UuidFieldValidatorTest, EmptyStringNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid", false, true);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -151,7 +151,7 @@ TEST(UuidFieldValidatorTest, NullAllowedWhenNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid", false, true);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -162,7 +162,7 @@ TEST(UuidFieldValidatorTest, NullRejectedWhenNotNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::UuidFieldValidator validator("uuid");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -185,7 +185,7 @@ TEST(UuidFieldValidatorTest, RealWorldUUIDs)
     const boxpp::NlohmannJsonReader reader(data);
     const boxpp::UuidFieldValidator validator("uuid");
 
-    const auto error = validator.validate(reader);
+    const std::optional<std::string> error = validator.validate(reader);
     EXPECT_FALSE(error.has_value()) << "Failed for UUID: " << uuid;
   }
 }

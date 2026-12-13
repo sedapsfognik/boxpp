@@ -239,8 +239,8 @@ TYPED_TEST(SqlppRowReaderBaseTest, NarrowInt64ToInt8OutOfRange)
   const TypeParam reader(row);
 
   std::optional<int8_t> result;
-  const auto err = reader.getInt8Field("val", result);
-  EXPECT_TRUE(err.has_value());
+  const std::optional<std::string> error = reader.getInt8Field("val", result);
+  EXPECT_TRUE(error.has_value());
 }
 
 TYPED_TEST(SqlppRowReaderBaseTest, UnsignedToSignedConversionInRange)
@@ -260,8 +260,8 @@ TYPED_TEST(SqlppRowReaderBaseTest, UnsignedToSignedOverflow)
   const TypeParam reader(row);
 
   std::optional<int64_t> result;
-  const auto err = reader.getInt64Field("val", result);
-  EXPECT_TRUE(err.has_value());
+  const std::optional<std::string> error = reader.getInt64Field("val", result);
+  EXPECT_TRUE(error.has_value());
 }
 
 TYPED_TEST(SqlppRowReaderBaseTest, SignedNegativeToUnsignedFails)
@@ -270,8 +270,8 @@ TYPED_TEST(SqlppRowReaderBaseTest, SignedNegativeToUnsignedFails)
   const TypeParam reader(row);
 
   std::optional<uint64_t> result;
-  const auto err = reader.getUInt64Field("val", result);
-  EXPECT_TRUE(err.has_value());
+  const std::optional<std::string> error = reader.getUInt64Field("val", result);
+  EXPECT_TRUE(error.has_value());
 }
 
 TYPED_TEST(SqlppRowReaderBaseTest, DoubleToInt64ExactConversion)
@@ -291,8 +291,8 @@ TYPED_TEST(SqlppRowReaderBaseTest, DoubleToInt64FractionalFails)
   const TypeParam reader(row);
 
   std::optional<int64_t> result;
-  const auto err = reader.getInt64Field("val", result);
-  EXPECT_TRUE(err.has_value());
+  const std::optional<std::string> error = reader.getInt64Field("val", result);
+  EXPECT_TRUE(error.has_value());
 }
 
 TYPED_TEST(SqlppRowReaderBaseTest, Int64ToDoubleWidening)
@@ -316,8 +316,8 @@ TYPED_TEST(SqlppRowReaderBaseTest, StringFieldAsIntReturnsError)
   const TypeParam reader(row);
 
   std::optional<int64_t> val;
-  const auto err = reader.getInt64Field("name", val);
-  EXPECT_TRUE(err.has_value());
+  const std::optional<std::string> error = reader.getInt64Field("name", val);
+  EXPECT_TRUE(error.has_value());
 }
 
 TYPED_TEST(SqlppRowReaderBaseTest, IntFieldAsStringReturnsError)
@@ -326,8 +326,8 @@ TYPED_TEST(SqlppRowReaderBaseTest, IntFieldAsStringReturnsError)
   const TypeParam reader(row);
 
   std::optional<std::string> val;
-  const auto err = reader.getStringField("id", val);
-  EXPECT_TRUE(err.has_value());
+  const std::optional<std::string> error = reader.getStringField("id", val);
+  EXPECT_TRUE(error.has_value());
 }
 
 TYPED_TEST(SqlppRowReaderBaseTest, BoolFieldAsIntReturnsError)
@@ -336,8 +336,8 @@ TYPED_TEST(SqlppRowReaderBaseTest, BoolFieldAsIntReturnsError)
   const TypeParam reader(row);
 
   std::optional<int64_t> val;
-  const auto err = reader.getInt64Field("active", val);
-  EXPECT_TRUE(err.has_value());
+  const std::optional<std::string> error = reader.getInt64Field("active", val);
+  EXPECT_TRUE(error.has_value());
 }
 
 // =============================================================================
@@ -482,7 +482,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, JsonNestedObjectField)
 
   EXPECT_FALSE(reader.isNestedObjectField("meta"));
 
-  const auto nested = reader.getNestedObjectField("meta");
+  const std::unique_ptr<boxpp::IDataReader> nested = reader.getNestedObjectField("meta");
   ASSERT_NE(nested, nullptr);
 
   std::optional<std::string> foo;
@@ -507,7 +507,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, JsonArrayField)
   EXPECT_FALSE(reader.getArrayFieldSize("tags", size));
   EXPECT_EQ(size, 3);
 
-  const auto elem = reader.getArrayFieldElement("tags", 0);
+  const std::unique_ptr<boxpp::IDataReader> elem = reader.getArrayFieldElement("tags", 0);
   ASSERT_NE(elem, nullptr);
 }
 
@@ -625,8 +625,8 @@ TYPED_TEST(SqlppRowReaderBaseTest, UInt64ToUInt32OutOfRange)
   const TypeParam reader(row);
 
   std::optional<uint32_t> val;
-  const auto err = reader.getUInt32Field("val", val);
-  EXPECT_TRUE(err.has_value());
+  const std::optional<std::string> error = reader.getUInt32Field("val", val);
+  EXPECT_TRUE(error.has_value());
 }
 
 // =============================================================================
@@ -715,9 +715,9 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelValidationFailure)
   const auto row = mock_sqlpp::ResultRow(NotesField{"just notes", false});
   TypeParam reader(row);
 
-  const auto [model, err] = TestModelValidator::create(reader);
+  const auto [model, error] = TestModelValidator::create(reader);
 
-  EXPECT_TRUE(err.has_value());
+  EXPECT_TRUE(error.has_value());
   EXPECT_EQ(model, nullptr);
 }
 

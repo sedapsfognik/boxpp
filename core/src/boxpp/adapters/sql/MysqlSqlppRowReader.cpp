@@ -7,29 +7,23 @@
 namespace boxpp
 {
 
-namespace
-{
-
-// MySQL BOOL/BOOLEAN is TINYINT(1): a bool, or an integer holding exactly 0 or 1.
-// Returns nullopt for any other value or type.
-template<typename Variant>
-std::optional<bool> mysqlBool(const Variant& v) noexcept
+std::optional<bool> MysqlSqlppRowReader::booleanOf(const ScalarValue& value) noexcept
 {
   return std::visit(
-    [](const auto& x) -> std::optional<bool>
+    [](const auto& stored) -> std::optional<bool>
     {
-      using T = std::decay_t<decltype(x)>;
-      if constexpr (std::is_same_v<T, bool>)
+      using Stored = std::decay_t<decltype(stored)>;
+      if constexpr (std::is_same_v<Stored, bool>)
       {
-        return x;
+        return stored;
       }
-      else if constexpr (std::is_integral_v<T>)
+      else if constexpr (std::is_integral_v<Stored>)
       {
-        if (x == 0)
+        if (stored == 0)
         {
           return false;
         }
-        if (x == 1)
+        if (stored == 1)
         {
           return true;
         }
@@ -40,10 +34,8 @@ std::optional<bool> mysqlBool(const Variant& v) noexcept
         return std::nullopt;
       }
     },
-    v);
+    value);
 }
-
-} // namespace
 
 std::string_view MysqlSqlppRowReader::getMimeType() const noexcept
 {
@@ -52,12 +44,12 @@ std::string_view MysqlSqlppRowReader::getMimeType() const noexcept
 
 std::optional<std::string> MysqlSqlppRowReader::isBoolField(const std::string_view fieldName) const noexcept
 {
-  const auto* scalar = findScalar(fieldName);
+  const ScalarValue* scalar = findScalar(fieldName);
   if (!scalar)
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
-  if (!mysqlBool(*scalar))
+  if (!booleanOf(*scalar))
   {
     return "Field '" + std::string(fieldName) + "' is not a boolean (expected a boolean or a TINYINT(1) holding 0 or 1)";
   }
@@ -66,15 +58,15 @@ std::optional<std::string> MysqlSqlppRowReader::isBoolField(const std::string_vi
 
 std::optional<std::string> MysqlSqlppRowReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
-  const auto* scalar = findScalar(fieldName);
+  const ScalarValue* scalar = findScalar(fieldName);
   if (!scalar)
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  if (const auto b = mysqlBool(*scalar))
+  if (const std::optional<bool> flag = booleanOf(*scalar))
   {
-    value = *b;
+    value = *flag;
     return std::nullopt;
   }
   return "Field '" + std::string(fieldName) + "' is not a boolean (expected a boolean or a TINYINT(1) holding 0 or 1)";
