@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentPrizeAward.hpp"
 
-#include "ledger/templates/other.h"
+#include "ledger/templates/other/OtherTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /tournament/prize/award on the `admin` server - a prize from the pool (the house covers an overlay).

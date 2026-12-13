@@ -384,7 +384,7 @@ When data comes from external sources, use the template API with the desired `Re
 
 ```cpp
 #include "generated/cpp/models/UserProfile.hpp"
-#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 
 std::string jsonStr = R"({
     "userId": 42,
@@ -400,7 +400,7 @@ auto [user, error] = UserProfileValidator::create<boxpp::NlohmannJsonReader>(jso
 The same pattern works with any reader:
 
 ```cpp
-#include <boxpp/adapters/protobuf/protobuf_reader.hpp>
+#include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>
 
 // From Protobuf message
 myproto::UserProfile protoMessage;
@@ -415,7 +415,7 @@ auto [user, error] = UserProfileValidator::create(reader);
 ```
 
 ```cpp
-#include <boxpp/adapters/pistache/url_params_reader.hpp>
+#include <boxpp/adapters/http/UrlParamsReader.hpp>
 
 // From URL query parameters
 std::string queryString = "userId=42&email=alice@example.com&username=alice&isActive=true&role=Admin";
@@ -652,7 +652,7 @@ build):
   Everything else uses the library's non-throwing form (`std::from_chars`, nlohmann's
   `parse(…, nullptr, false)`, Asio's `error_code` overloads).
 - **Checked access, never undefined behaviour.** No `v[i]`, `m[key]`, `front()` or
-  `substr` on data that might not be there: `<boxpp/safe.hpp>` gives
+  `substr` on data that might not be there: `<boxpp/CheckedAccess.hpp>` gives
   `boxpp::elementAt(v, i)` (a pointer, `nullptr` past the end), `valueAt(m, key)`,
   `firstOf`/`lastOf`, `charAt(text, i)` and `slice(text, pos, len)`.
 - **A programming error is fatal.** What a correct program can't do — a MIME type
@@ -1065,7 +1065,7 @@ overflow and division by zero are the caller's to check, as for the primitive.
 
 `uuid` and `base64` are plain specs like your own (a `string` and a `pattern`):
 boxpp core generates their classes once, into `boxpp::`, so every protocol shares
-the same `boxpp::Uuid`; `<boxpp/types/uuid.hpp>` adds the free functions.
+the same `boxpp::Uuid`; `<boxpp/types/UuidGeneration.hpp>` adds the free functions.
 
 Types can derive from these too: `SessionId: type: uuid` keeps the UUID pattern;
 `Deadline: type: timestamp` is a strong type whose `value()` is a `time_point`;
@@ -1202,7 +1202,7 @@ Reads a model from JSON, backed by `nlohmann::json`. Construct from raw JSON tex
 or an existing `nlohmann::json`. This is the default `application/json` reader.
 
 ```cpp
-#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 
 boxpp::NlohmannJsonReader reader(R"({"userId":1,"email":"a@b.com"})");
 auto [user, err] = UserProfileValidator::create(reader);
@@ -1214,7 +1214,7 @@ Same JSON contract as `NlohmannJsonReader`, but backed by RapidJSON for speed.
 Construct from raw JSON text or a `rapidjson::Value`.
 
 ```cpp
-#include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
+#include <boxpp/adapters/json/RapidJsonReader.hpp>
 
 boxpp::RapidJsonReader reader(jsonText);
 auto [user, err] = UserProfileValidator::create(reader);
@@ -1226,7 +1226,7 @@ Reads a model directly from a populated `google::protobuf::Message`, mapping fie
 names onto the message's fields.
 
 ```cpp
-#include <boxpp/adapters/protobuf/protobuf_reader.hpp>
+#include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>
 
 myproto::UserProfile msg = /* ... populated protobuf message ... */;
 boxpp::ProtobufMessageReader reader(msg);
@@ -1239,7 +1239,7 @@ Binds a model to **HTTP headers** (case-insensitive names). Used to validate
 declared `header:` parameters on an endpoint into a typed headers model.
 
 ```cpp
-#include <boxpp/adapters/pistache/pistache_header_reader.hpp>
+#include <boxpp/adapters/http/PistacheHeaderReader.hpp>
 
 std::map<std::string, std::string> headers = { { "X-Request-Id", "…" } };
 boxpp::PistacheHeaderReader reader(headers);
@@ -1252,7 +1252,7 @@ Binds a model to **`multipart/form-data`** fields — form uploads and multi-fie
 posts. Flat key/value; values are coerced to the model's declared types.
 
 ```cpp
-#include <boxpp/adapters/pistache/pistache_form_data_reader.hpp>
+#include <boxpp/adapters/http/PistacheFormDataReader.hpp>
 
 std::map<std::string, std::string> form = {
     { "userId", "1" },
@@ -1269,7 +1269,7 @@ Binds a model to **URL path parameters + query string**, validated together as o
 model. Give it the path pattern, the actual path, and the query string.
 
 ```cpp
-#include <boxpp/adapters/pistache/url_params_reader.hpp>
+#include <boxpp/adapters/http/UrlParamsReader.hpp>
 
 boxpp::UrlParamsReader reader("/balance/{userId}", "/balance/123", "currency=USD");
 auto [params, err] = GetBalanceByIdParamsValidator::create(reader);
@@ -1282,7 +1282,7 @@ nested objects/arrays); string values are coerced to declared types on demand. I
 the `HGETALL` fails, every read returns a clear error; nothing throws.
 
 ```cpp
-#include <boxpp/adapters/redis/redis_plus_plus/redis_hash_reader.hpp>
+#include <boxpp/adapters/redis/RedisHashReader.hpp>
 
 sw::redis::Redis& redis = cacheRedis().getClient(); // a service's `cache` Redis (redis-plus-plus)
 
@@ -1307,7 +1307,7 @@ SQL `NULL` reads as an absent field (an empty `optional<>`); JSON/JSONB text
 columns feed nested-object and array fields.
 
 ```cpp
-#include <boxpp/adapters/mysql/sqlpp/mysql_sqlpp_row_reader.hpp>
+#include <boxpp/adapters/sql/MysqlSqlppRowReader.hpp>
 
 for (const auto& row : (*conn)(select(all_of(t)).from(t).unconditionally()))
 {
@@ -1321,7 +1321,7 @@ A result reader turns an **entire SQL result set** into a single validated *list
 model (`UserProfileList { items: array<UserProfile> }`) in one step:
 
 ```cpp
-#include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_result_reader.hpp>
+#include <boxpp/adapters/sql/PostgresSqlppResultReader.hpp>
 
 boxpp::PostgresSqlppResultReader reader((*conn)(select(all_of(t)).from(t).unconditionally()));
 auto [users, err] = UserProfileListValidator::create(reader);
@@ -1336,7 +1336,7 @@ a token-count mismatch yields a clear `"expected N value(s), got M"` error, and 
 field's declared constraints (ranges, patterns, enums) are enforced.
 
 ```cpp
-#include <boxpp/adapters/string/space_separated_string_reader.hpp>
+#include <boxpp/adapters/text/SpaceSeparatedStringReader.hpp>
 
 // message.text == "42 0.75"
 boxpp::SpaceSeparatedStringReader reader(message.text, { "user_id", "percent" });
@@ -1354,7 +1354,7 @@ Serializes a model to JSON via `nlohmann::json`. The default `application/json`
 writer.
 
 ```cpp
-#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
+#include <boxpp/adapters/json/NlohmannJsonWriter.hpp>
 
 nlohmann::json j;
 boxpp::NlohmannJsonWriter writer(j);
@@ -1367,7 +1367,7 @@ std::string body = j.dump();
 Same JSON output contract as `NlohmannJsonWriter`, backed by RapidJSON.
 
 ```cpp
-#include <boxpp/adapters/json/rapidjson/rapidjson_writer.hpp>
+#include <boxpp/adapters/json/RapidJsonWriter.hpp>
 
 rapidjson::Document doc;
 boxpp::RapidJsonWriter writer(doc);
@@ -1379,7 +1379,7 @@ UserProfileValidator::write(user, writer);
 Writes a model into a `google::protobuf::Message`, ready to serialize on the wire.
 
 ```cpp
-#include <boxpp/adapters/protobuf/protobuf_writer.hpp>
+#include <boxpp/adapters/protobuf/ProtobufMessageWriter.hpp>
 
 MyProto msg;
 boxpp::ProtobufMessageWriter writer(msg);
@@ -1393,7 +1393,7 @@ serialized to their string representation; nested objects/arrays are not support
 by flat hashes.
 
 ```cpp
-#include <boxpp/adapters/redis/redis_plus_plus/redis_hash_writer.hpp>
+#include <boxpp/adapters/redis/RedisHashWriter.hpp>
 
 sw::redis::Redis& redis = cacheRedis().getClient();
 
@@ -1410,7 +1410,7 @@ via sqlpp11. Use `skip({...})` to exclude auto-managed columns (e.g. `id`,
 `must_not_insert` / `must_not_update` in the sqlpp11 table are never written.
 
 ```cpp
-#include <boxpp/adapters/mysql/sqlpp/mysql_sqlpp_row_writer.hpp>
+#include <boxpp/adapters/sql/MysqlSqlppRowWriter.hpp>
 
 // Insert
 boxpp::MysqlSqlppRowWriter writer(*conn, buyInConfigTable);
@@ -1423,7 +1423,7 @@ auto insertedId = *result.id;
 boxpp::MysqlSqlppRowWriter updater(*conn, buyInConfigTable, rowId);
 ```
 
-`boxpp::PostgresSqlppRowWriter` (`<boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_writer.hpp>`)
+`boxpp::PostgresSqlppRowWriter` (`<boxpp/adapters/sql/PostgresSqlppRowWriter.hpp>`)
 has the same API. How the inserted id is found differs:
 
 - **MySQL** — the server reports the generated `AUTO_INCREMENT` id with every
@@ -1937,7 +1937,7 @@ http/admin/get/orders:        # every transport names its resource in the key
   it names — always written out, even when the service declares only one resource of
   that kind, so a reviewer sees on every endpoint which resource it runs on.
   The service header only declares the resource types: a file that calls a resource
-  includes its client, `<boxpp/service/PostgresClient.hpp>`, `MysqlClient.hpp`,
+  includes its client, `<boxpp/service/databases/PostgresClient.hpp>`, `MysqlClient.hpp`,
   `RedisClient.hpp`, `RmqClient.hpp` (a WebSocket or Telegram endpoint already has its own).
 - **Every declared resource is required.** The service refuses to start on a resource
   missing from the settings, or on a settings entry the spec does not declare. It
@@ -2049,7 +2049,7 @@ binary, waits for its health endpoint to go green, and guarantees cleanup
 (`SIGTERM`, then `SIGKILL`) when it leaves scope.
 
 ```cpp
-#include <boxpp/client/service_process.hpp>
+#include <boxpp/client/ServiceProcess.hpp>
 
 boxpp::ServiceProcess svc;
 svc.start("./build/wallet_service", "config/test.json");

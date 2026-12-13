@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDepositRefund.hpp"
 
-#include "ledger/templates/payments.h"
+#include "ledger/templates/payments/PaymentsTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /deposit/refund on the `admin` server: DepositRefunded. PRM refunded a held deposit to the

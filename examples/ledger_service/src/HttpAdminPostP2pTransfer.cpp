@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostP2pTransfer.hpp"
 
-#include "ledger/templates/other.h"
+#include "ledger/templates/other/OtherTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /p2p/transfer on the `admin` server: player to player, one entry with one transfer. The

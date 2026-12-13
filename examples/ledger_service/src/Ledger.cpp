@@ -11,9 +11,9 @@
 #include "generated/cpp/models/rmq/EntryPostedValidator.hpp"
 #include "generated/cpp/models/storage/AccountDataValidator.hpp"
 #include "generated/cpp/types/ServiceName.hpp"
-#include "ledger/reconcile/reconciler.h"
-#include "ledger/storage/postgres_storage.h"
-#include "ledger/templates/chart.h"
+#include "ledger/reconcile/Reconciler.hpp"
+#include "ledger/storage/PostgresStorage.hpp"
+#include "ledger/templates/Chart.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -21,8 +21,8 @@
 #include <memory>
 #include <vector>
 
-#include <boxpp/fatal.hpp>
-#include <boxpp/service/PostgresClient.hpp>
+#include <boxpp/Fatal.hpp>
+#include <boxpp/service/databases/PostgresClient.hpp>
 #include <spdlog/spdlog.h>
 
 namespace ledger_service

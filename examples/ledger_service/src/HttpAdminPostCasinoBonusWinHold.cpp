@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoBonusWinHold.hpp"
 
-#include "ledger/templates/casino.h"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /casino/bonus/win/hold on the `admin` server - hold a poker or tournament win while a bonus is live.

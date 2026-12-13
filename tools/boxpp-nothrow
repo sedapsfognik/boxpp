@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # The hand-written C++ the policy covers. Tests are included: they may not throw either.
 DEFAULT_DIRS = ("core", "service", "examples")
 SKIPPED_PARTS = {"generated", "build", "third_party", ".git", "node_modules"}
-SUFFIXES = {".cpp", ".hpp", ".h", ".cc"}
+SUFFIXES = {".cpp", ".hpp", ".tpp", ".h", ".cc"}
 
 BOUNDARY = re.compile(r"\btry\b\s*//\s*nothrow:\s*\S")
 SAFE_MARK = re.compile(r"(?://|/\*)\s*safe:\s*\S")  # `/* safe: … */` inside a macro
@@ -29,7 +29,7 @@ SAFE_MARK = re.compile(r"(?://|/\*)\s*safe:\s*\S")  # `/* safe: … */` inside a
 # No crash: nothing undefined, nothing unchecked (pattern, what to use instead). A line with
 # `// safe: <why>` is exempt.
 CRASH_RULES: List[Tuple[re.Pattern, str]] = [
-    (re.compile(r"(?:\w|\)|\])\[(?!\[)"), "subscript: .at(), boxpp::elementAt / charAt (<boxpp/safe.hpp>), find(), or a range-for"),
+    (re.compile(r"(?:\w|\)|\])\[(?!\[)"), "subscript: .at(), boxpp::elementAt / charAt (<boxpp/CheckedAccess.hpp>), find(), or a range-for"),
     (re.compile(r"\.(?:front|back)\s*\(\s*\)"), "front()/back(): boxpp::firstOf / lastOf, checked"),
     (re.compile(r"\.substr\s*\("), "substr: boxpp::slice (clamped; substr throws past the end)"),
     (re.compile(r"\b(?:reinterpret_cast|const_cast)\b"), "reinterpret_cast/const_cast: undefined behaviour unless proven otherwise"),

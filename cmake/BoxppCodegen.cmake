@@ -711,7 +711,7 @@ function(boxpp_generate_protocol)
     endif()
     add_dependencies(service_protocol_validators service_protocol_codegen)
     # Every model's validator .cpp includes the same headers.
-    boxpp_precompile_headers(service_protocol_validators ${BOXPP_PCH_MODELS} <boxpp/model/nested_json.hpp>)
+    boxpp_precompile_headers(service_protocol_validators ${BOXPP_PCH_MODELS} <boxpp/model/NestedJson.hpp>)
     # The validators are compiled 8 to a translation unit: generated, uniform files
     # with nothing at file scope but their class's members, each costing little
     # beyond the headers. protoc's output is compiled on its own.

@@ -447,12 +447,12 @@ def _prelude(spec: Dict, service_name: str, model_includes: str, namespace: str)
 
 // HTTP transport interface and client result types (IHttpTransport,
 // HttpClientResponse, ClientResult<T>, ClientVoidResult)
-#include <boxpp/client/http_transport.hpp>
+#include <boxpp/client/IHttpTransport.hpp>
 
-#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
-#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
+#include <boxpp/adapters/json/NlohmannJsonWriter.hpp>
 #include <nlohmann/json.hpp>
-#include <boxpp/model/model_validator.hpp>
+#include <boxpp/model/IModelValidator.hpp>
 
 // ── Model headers ─────────────────────────────────────────────────────────────
 {model_includes}

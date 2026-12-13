@@ -1,0 +1,78 @@
+#include "OtherShared.hpp"
+#include "ledger/templates/Chart.hpp"
+#include "ledger/templates/other/OtherTemplates.hpp"
+
+#include <algorithm>
+#include <string>
+
+namespace ledger::templates::tournament
+{
+
+R boughtIn(const TournamentBoughtIn& request) noexcept
+{
+  const MoneyConfig moneyConfig = moneyConfigOf(request.buy_in());
+  if (moneyConfigOf(request.fee()) != moneyConfig)
+  {
+    return R::fail(other::notOneMoneyConfig());
+  }
+  const MoneyConfig chipsMoneyConfig = moneyConfigOf(request.chips());
+  const Account availableAccount     = playerAvailableAccount(request.player_id(), moneyConfig);
+  const Account poolAccount          = tournamentPoolAccount(request.tournament_id(), moneyConfig);
+  const Account feeIncomeAccount     = houseFeeIncomeAccount(moneyConfig);
+  const auto chips                   = other::transferIfAny(tournamentChipIssuerAccount(request.tournament_id(), chipsMoneyConfig),
+                                          playerInPlayAccount(request.player_id(), chipsMoneyConfig, request.session_id()),
+                                          request.chips().amount());
+  const auto& waitlistEntryId        = request.waitlist_entry_id();
+  if (!waitlistEntryId)
+  {
+    // Moving nothing at all is Invalid (the engine says so).
+    return spec({
+      .template_id      = JournalTemplate::TournamentBoughtIn,
+      .template_version = chart::version1(),
+      .reason_id        = request.reason_id(),
+      .idempotency_key  = request.idempotency_key(),
+      .links            = {competitionLink(request.tournament_id())},
+      .transfers        = other::moving({chips,
+                                         other::transferIfAny(availableAccount, poolAccount, request.buy_in().amount()),
+                                         other::transferIfAny(availableAccount, feeIncomeAccount, request.fee().amount())}),
+    });
+  }
+  // From the waitlist entry: it pays the buy-in, then the fee; available covers what it lacks and
+  // gets what it holds beyond them. The entry closes.
+  const Amount buyIn            = request.buy_in().amount().value();
+  const Amount fee              = request.fee().amount().value();
+  const Account waitlistAccount = playerInWaitlistAccount(request.player_id(), moneyConfig, *waitlistEntryId);
+  return spec(
+    {
+      .template_id      = JournalTemplate::TournamentBoughtIn,
+      .template_version = chart::version1(),
+      .reason_id        = request.reason_id(),
+      .idempotency_key  = request.idempotency_key(),
+      .links            = {competitionLink(request.tournament_id())},
+      .transfers        = other::moving({chips}),
+      .reads            = {waitlistAccount, availableAccount, poolAccount, feeIncomeAccount},
+      .planner_input    = std::to_string(buyIn) + ";" + std::to_string(fee),
+      .close_after      = {waitlistAccount},
+    },
+    [buyIn, fee, waitlistAccount, availableAccount, poolAccount, feeIncomeAccount](const BalanceView& view) noexcept
+    {
+      if (view.status(waitlistAccount) != AccountStatus::Open)
+      {
+        return rejected("waitlist entry: already closed");
+      }
+      const Amount held = view.balance(waitlistAccount);
+      if (held < 0)
+      {
+        return rejected("waitlist entry: a negative balance");
+      }
+      const Amount buyInFromEntry = std::min(held, buyIn);
+      const Amount feeFromEntry   = std::min(held - buyInFromEntry, fee);
+      return moves({transferIfAny(waitlistAccount, poolAccount, buyInFromEntry),
+                    transferIfAny(waitlistAccount, feeIncomeAccount, feeFromEntry),
+                    transferIfAny(waitlistAccount, availableAccount, held - buyInFromEntry - feeFromEntry),
+                    transferIfAny(availableAccount, poolAccount, buyIn - buyInFromEntry),
+                    transferIfAny(availableAccount, feeIncomeAccount, fee - feeFromEntry)});
+    });
+}
+
+} // namespace ledger::templates::tournament

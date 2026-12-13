@@ -1,0 +1,65 @@
+#include "CasinoShared.hpp"
+#include "ledger/templates/Chart.hpp"
+
+#include <string>
+
+namespace ledger::templates::casino
+{
+
+R bonusActivated(const CasinoBonusActivated& request) noexcept
+{
+  const MoneyConfig& moneyConfig              = request.money_config();
+  const std::optional<Funds>& cap             = request.cashout_cap(); // fixed mode: the cap; freespin mode: none, frozen at settlement
+  const std::optional<boxpp::Uuid>& depositId = request.deposit_id();  // its reservation becomes the bonus's principal
+  if (!inMoneyConfig(moneyConfig, cap))
+  {
+    return R::fail(notInBonusMoneyConfig());
+  }
+  const auto key = made(IdempotencyKey::create("wallet:" + request.bonus_id().value() + ":activate"));
+  if (!key.value)
+  {
+    return R::fail(key.error);
+  }
+  const CasinoWallet wallet = walletOf(request.player_id(), moneyConfig, request.bonus_id());
+  const std::optional<Account> depositAccount =
+    depositId ? std::optional<Account>(playerBonusDepositAccount(request.player_id(), moneyConfig, *depositId)) : std::nullopt;
+  const std::vector<JournalEntryLink> links = depositId ? std::vector<JournalEntryLink>{bonusLink(request.bonus_id()), paymentTransactionLink(*depositId)}
+                                                        : std::vector<JournalEntryLink>{bonusLink(request.bonus_id())};
+  const std::vector<TransferLine> transfers =
+    cap ? std::vector<TransferLine>{transfer(wallet.slot_source(), wallet.slot(), one()),
+                                    transfer(wallet.slot_source(), wallet.live(), one()),
+                                    transfer(wallet.allowance_source(), wallet.allowance(), cap->amount())}
+        : std::vector<TransferLine>{transfer(wallet.slot_source(), wallet.slot(), one()), transfer(wallet.slot_source(), wallet.live(), one())};
+  const auto planner = [wallet, depositAccount](const BalanceView& v) noexcept
+  {
+    if (v.status(wallet.live()) != AccountStatus::Open)
+    {
+      return rejected("the bonus already settled");
+    }
+    if (v.balance(wallet.slot()) > 0)
+    {
+      return rejected("another casino bonus of the player is live");
+    }
+    if (!depositAccount)
+    {
+      return planned({});
+    }
+    return v.status(*depositAccount) == AccountStatus::Open ? moves({transferIfAny(*depositAccount, wallet.restricted(), v.balance(*depositAccount))})
+                                                            : rejected("the deposit's reservation was released or used by another bonus");
+  };
+  return spec(
+    {
+      .template_id      = JournalTemplate::CasinoBonusActivated,
+      .template_version = chart::version1(),
+      .reason_id        = UpdateBalanceReason::CasinoBonusActivated,
+      .idempotency_key  = *key.value,
+      .links            = links,
+      .transfers        = transfers,
+      .reads            = depositAccount ? walletReads(wallet, {*depositAccount}) : walletReads(wallet),
+      .planner_input    = depositId ? depositId->value() : std::string(),
+      .close_after      = depositAccount ? std::vector<Account>{*depositAccount} : std::vector<Account>{},
+    },
+    planner);
+}
+
+} // namespace ledger::templates::casino

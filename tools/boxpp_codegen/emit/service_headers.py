@@ -151,12 +151,12 @@ def generate_header_model(model_name: str, headers: List[Dict], service_dir: Pat
 
 // Generated header validator for {model_name}
 
-#include <boxpp/validators/object/object_validator_base.hpp>
-#include <boxpp/validators/field/uuid_field_validator.hpp>
-#include <boxpp/validators/field/string_validator.hpp>
-#include <boxpp/validators/field/integer_field_validator.hpp>
-#include <boxpp/validators/field/bool_field_validator.hpp>
-#include <boxpp/validators/field/double_field_validator.hpp>
+#include <boxpp/validators/ObjectValidatorBase.hpp>
+#include <boxpp/validators/field/UuidFieldValidator.hpp>
+#include <boxpp/validators/field/StringFieldValidator.hpp>
+#include <boxpp/validators/field/IntegerFieldValidator.hpp>
+#include <boxpp/validators/field/BoolFieldValidator.hpp>
+#include <boxpp/validators/field/DoubleFieldValidator.hpp>
 #include <string>
 #include <cstdint>
 #include <optional>

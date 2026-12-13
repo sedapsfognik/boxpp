@@ -27,14 +27,15 @@ NoteId and a TableId are different types even though both are u64.
 A *number* (its chain ends at an integer or floating-point primitive, with no
 representation on the way) also derives from boxpp::StrongNumber and lists its
 `lineage`, which gives it its root primitive's arithmetic and comparisons
-(<boxpp/types/strong_number.hpp>): every result is the root primitive, so it is
+(<boxpp/types/StrongNumber.hpp>): every result is the root primitive, so it is
 typed again only through create(). The other operand is a primitive number or a
 strong type of its own line (an ancestor or a descendant, never a sibling).
 
 A project's run skips boxpp's own types. `--boxpp` generates those instead —
-once, by boxpp core, into namespace boxpp, as <output dir>/<name>.hpp
-(uuid.hpp → boxpp::Uuid, base64.hpp → boxpp::Base64), included through
-<boxpp/types/<name>.hpp>, which adds their free functions. timestamp and ms
+once, by boxpp core, into namespace boxpp, as <output dir>/<Class>.hpp
+(Uuid.hpp → boxpp::Uuid, Base64.hpp → boxpp::Base64), included as
+<boxpp/types/<Class>.hpp>. Their free functions are hand-written beside them
+(<boxpp/types/UuidGeneration.hpp>, <boxpp/types/Base64Encoding.hpp>). timestamp and ms
 are std::chrono types (representations), not classes. `--list` prints the
 files `--boxpp` writes, without writing them.
 """
@@ -66,7 +67,7 @@ def _validator(t: TypeInfo):
     name = f"\"{t.name}\""
     if root in INTEGER_PRIMITIVES or root in FLOAT_PRIMITIVES:
         cls = "IntegerFieldValidator" if root in INTEGER_PRIMITIVES else "DoubleFieldValidator"
-        inc = "integer_field_validator.hpp" if root in INTEGER_PRIMITIVES else "double_field_validator.hpp"
+        inc = "IntegerFieldValidator.hpp" if root in INTEGER_PRIMITIVES else "DoubleFieldValidator.hpp"
 
         def bound(v):
             if v is None:
@@ -90,9 +91,9 @@ def _validator(t: TypeInfo):
         mn = f"std::optional<std::uint64_t>{{{t.min_length}}}" if t.min_length is not None else "std::nullopt"
         mx = f"std::optional<std::uint64_t>{{{t.max_length}}}" if t.max_length is not None else "std::nullopt"
         decl = f"boxpp::StringFieldValidator validator{{{name}, {p}, {mn}, {mx}, std::nullopt, false, false}}"
-        return "<boxpp/validators/field/string_validator.hpp>", decl
+        return "<boxpp/validators/field/StringFieldValidator.hpp>", decl
     # bool: no constraints
-    return "<boxpp/validators/field/bool_field_validator.hpp>", f"boxpp::BoolFieldValidator validator{{{name}, false, false}}"
+    return "<boxpp/validators/field/BoolFieldValidator.hpp>", f"boxpp::BoolFieldValidator validator{{{name}, false, false}}"
 
 
 def _describe(t: TypeInfo) -> List[str]:
@@ -141,12 +142,12 @@ def generate_header(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
     wire_expr = rep.rep_to.replace("{value}", "value") if rep else "value"
     validator_include, validator_decl = _validator(t)
 
-    includes = {"<boxpp/types/strong_type.hpp>", validator_include, "<cstddef>", "<cstdint>", "<functional>",
+    includes = {"<boxpp/types/StrongType.hpp>", validator_include, "<cstddef>", "<cstdint>", "<functional>",
                 "<optional>", "<string>", "<utility>"}
     if rep and rep.include:
         includes.add(rep.include)
     if lineage:
-        includes.add("<boxpp/types/strong_number.hpp>")
+        includes.add("<boxpp/types/StrongNumber.hpp>")
 
     hash_expr = f"std::hash<{t.root_cpp}>{{}}(static_cast<{t.root_cpp}>({rep.rep_to.replace('{value}', 'v.value()')}))" \
         if rep else f"std::hash<{value_type}>{{}}(v.value())"
@@ -169,7 +170,7 @@ def generate_header(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
     out.append("/// from another type (not even its parent).\n")
     if lineage:
         out.append(f"/// A number: it has {t.root_cpp}'s arithmetic and comparisons, and every result is a\n")
-        out.append(f"/// {t.root_cpp} (<boxpp/types/strong_number.hpp>); create() types it again.\n")
+        out.append(f"/// {t.root_cpp} (<boxpp/types/StrongNumber.hpp>); create() types it again.\n")
         out.append(f"class {cls} final : public boxpp::StrongNumber\n{{\npublic:\n")
     else:
         out.append(f"class {cls} final\n{{\npublic:\n")
@@ -210,10 +211,10 @@ def run_boxpp(out_dir: Path, list_only: bool = False) -> None:
     types = _boxpp_types(registry)
     for t in types:
         if list_only:
-            print(out_dir / f"{t.name}.hpp")
+            print(out_dir / f"{t.cpp_class}.hpp")
         else:
-            write_file(out_dir / f"{t.name}.hpp", generate_header(t, registry, "boxpp"))
-            print(f"Generated: {out_dir / (t.name + '.hpp')}")
+            write_file(out_dir / f"{t.cpp_class}.hpp", generate_header(t, registry, "boxpp"))
+            print(f"Generated: {out_dir / (t.cpp_class + '.hpp')}")
 
 
 def run(types_dir: Path, out_dir: Path, namespace: str = "boxpp", stamp: Optional[Path] = None) -> None:

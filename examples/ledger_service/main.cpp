@@ -8,8 +8,8 @@
 #include <memory>
 #include <span>
 
-#include <boxpp/boxpp.hpp>
-#include <boxpp/safe.hpp>
+#include <boxpp/CheckedAccess.hpp>
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <boxpp/service/BaseService.hpp>
 
 // Ledger service entrypoint — the canonical main() of a service built on the boxpp service

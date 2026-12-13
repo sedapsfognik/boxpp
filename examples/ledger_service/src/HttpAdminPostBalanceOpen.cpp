@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostBalanceOpen.hpp"
 
-#include "ledger/templates/other.h"
+#include "ledger/templates/other/OtherTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /balance/open on the `admin` server - a balance that comes from outside the ledger's history.

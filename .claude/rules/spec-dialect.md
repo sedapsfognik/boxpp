@@ -20,7 +20,7 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   is rejected).
 - **A number has its root primitive's arithmetic, and every result is that
   primitive** (decided 2026-12-12): `+ - * / %`, unary `+ -` and the comparisons
-  (`<boxpp/types/strong_number.hpp>`). The way back to the strong type is
+  (`<boxpp/types/StrongNumber.hpp>`). The way back to the strong type is
   `create()`, which validates. Operands are a primitive number or a strong type
   of the same line (ancestors and descendants, never siblings). Overflow behaves
   as the primitive's: the caller checks untrusted values.

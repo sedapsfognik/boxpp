@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/RmqPaymentEventsDepositApproved.hpp"
 
-#include "ledger/templates/payments.h"
+#include "ledger/templates/payments/PaymentsTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // Queue payment_events, message DepositApproved (`event: deposit_approved`): the RabbitMQ twin of

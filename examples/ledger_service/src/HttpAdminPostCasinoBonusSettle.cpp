@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoBonusSettle.hpp"
 
-#include "ledger/templates/casino.h"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /casino/bonus/settle on the `admin` server - settle a casino bonus: completed or cancelled.

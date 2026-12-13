@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostManagedTopUp.hpp"
 
-#include "ledger/templates/other.h"
+#include "ledger/templates/other/OtherTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /managed/top_up on the `admin` server - top up a house-managed player.

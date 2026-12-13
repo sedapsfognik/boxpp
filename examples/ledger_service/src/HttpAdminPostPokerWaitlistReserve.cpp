@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerWaitlistReserve.hpp"
 
-#include "ledger/templates/poker.h"
+#include "ledger/templates/poker/PokerTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /poker/waitlist/reserve on the `admin` server - join a waitlist: available → the entry.

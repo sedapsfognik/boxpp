@@ -50,7 +50,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   postings a `PostingOutcome`, reads a `ReadResult`, the storage a `StorageResult`; sqlpp11's
   exceptions are caught in `postgres_storage.cpp` (`guarded()`, `try // nothrow: sqlpp11`) and,
   in the tests, where they connect. Every ledger function is `noexcept`, and nothing is undefined
-  behaviour: checked access (`<boxpp/safe.hpp>`), overflow-checked sums. The repository's C++
+  behaviour: checked access (`<boxpp/CheckedAccess.hpp>`), overflow-checked sums. The repository's C++
   rules (`../../.claude/rules/cpp-code.md`: fixed-width integers, `const` one-statement
   initialisation, "No throw", "No crash") apply here too.
 - **Money is integer minor units.** Never a float, never a negative transfer amount (the direction
@@ -80,13 +80,13 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   storage rows all inherit it; a layer never narrows late what its parent could have said.
 - **Amount types carry meaning, not invented limits**: `Cents` is any `i64`, `PositiveCents` is at
   least 1, `CentsOrZero` at least 0, `NonZeroCents` `except: [0]`. Templates that add, negate or
-  scale request amounts use `ledger/core/checked.h` and refuse an overflow as Invalid.
+  scale request amounts use `ledger/core/CheckedArithmetic.hpp` and refuse an overflow as Invalid.
 - **One posting, one transaction.** A handler posts one entry; the engine runs it in one database
   transaction (accounts locked, idempotency and the template's checks under the locks). Anything a
   posting depends on is checked inside that transaction, never read before it: an entry that acts
   on other entries (a rollback's targets) declares them in `acts_on`, and the engine refuses, under
   the locks, a target that was reversed or already acted on.
-- **Everything the ledger passes is a generated model or strong type** (`ledger/core/types.h` names
+- **Everything the ledger passes is a generated model or strong type** (`ledger/core/Types.hpp` names
   them). A template takes only its operation's validated request (`deposit::approved(const
   DepositApproved&)`): the reason, actor and comment come from the request (the operation's own
   reason where it has none), the posting service from the engine's `LedgerOptions`. The engine
@@ -106,7 +106,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   returns a `Result`: a transfer of a computed `Amount` (refused at 0 or less; `transferIfAny` in a
   planner, none for 0), a value composed from several parts that could exceed its type (type the
   parts so it can't, where possible), and the journal entry (`spec(...)`). The builders are
-  `ledger/templates/accounts.h` and `ledger/templates/common.h`.
+  `ledger/templates/Accounts.hpp` and `ledger/templates/Common.hpp`.
 - **Check what can fail step by step, returning the first failure at once.** Build a `Result`, check
   it, return its error when it failed, then go on; never build several and collect them afterwards
   (no `firstError`, no `all(...)` over results, no `Result<Account>` passed on to the next builder).
@@ -119,15 +119,15 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   holding an `Account` ends in `Account` (`fromAccount`, `debtAccount`). Account builders are named
   after their `AccountType` plus `Account` (`playerAvailableAccount(playerId, moneyConfig)`,
   `providerClearingAccount(provider, moneyConfig)`), one per type, all in
-  `ledger/templates/accounts.h`, and templates name accounts only through them; links likewise
+  `ledger/templates/Accounts.hpp`, and templates name accounts only through them; links likewise
   (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `common.h`.
-- **The storage hands out validated models, never raw values.** `ledger/engine/storage.h` returns
+- **The storage hands out validated models, never raw values.** `ledger/engine/Storage.hpp` returns
   the protocol's storage models (`protocol/spec/models/storage/`, every one named `…Data`:
   `AccountData`, `JournalEntryData`, `TransferData`, `PostingData`, …) and takes them for what it
   writes. There is no hand-written row struct and nothing converts between the engine and a
   storage: the PostgreSQL storage reads a row into its model with boxpp's row reader, the in-memory
   storage keeps the models themselves. A stored row that breaks its model is a `Corrupt` storage
-  failure (`ledger/storage/rows.h`, `stored()`). The storage is hand-written (no storage spec).
+  failure (`ledger/storage/Rows.hpp`, `stored()`). The storage is hand-written (no storage spec).
 - **One name per concept, database and protocol alike.** A column has its model field's name, so a
   row reads into its model with no mapping. A column or field that references another row or a
   catalog row is `<what>_id`, named from its own table's point of view: `ledger_account.type_id`

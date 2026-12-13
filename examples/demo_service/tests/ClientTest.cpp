@@ -9,8 +9,8 @@
 #include <memory>
 #include <string>
 
-#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
-#include <boxpp/safe.hpp>
+#include <boxpp/CheckedAccess.hpp>
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 
 namespace
 {

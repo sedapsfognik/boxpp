@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCompensationPay.hpp"
 
-#include "ledger/templates/other.h"
+#include "ledger/templates/other/OtherTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /compensation/pay on the `admin` server - compensation: the house makes good a problem it caused.

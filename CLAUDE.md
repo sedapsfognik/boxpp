@@ -37,7 +37,7 @@ Procedures are skills:
   `tools/boxpp-nothrow` checks them): errors are values (`std::optional<std::string>`,
   `CreateResult`, `WriteResult`); a library that throws is caught at the one call that uses it
   (`try // nothrow: <library>`); functions are `noexcept`; nothing is undefined behaviour:
-  `.at()` or checked access (`<boxpp/safe.hpp>`) instead of `[]`, `front()`, `substr`. A
+  `.at()` or checked access (`<boxpp/CheckedAccess.hpp>`) instead of `[]`, `front()`, `substr`. A
   programming error is `boxpp::fatal`, which aborts.
 - **Every declared resource is required**, and endpoints name theirs in the spec key.
   No optional resources, no runtime "is it configured?" fallbacks.

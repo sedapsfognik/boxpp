@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerRestore.hpp"
 
-#include "ledger/templates/poker.h"
+#include "ledger/templates/poker/PokerTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /poker/restore on the `admin` server - money a crashed game left behind → available.

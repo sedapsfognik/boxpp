@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostWithdrawalWithhold.hpp"
 
-#include "ledger/templates/payments.h"
+#include "ledger/templates/payments/PaymentsTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /withdrawal/withhold on the `admin` server: WithdrawalWithheld. PRM declined a withdrawal:

@@ -69,8 +69,8 @@ def generate_ws_endpoint_header(spec: Dict, op: Dict) -> str:
         f"// Spec: {op['key']} — message type {op['typeId']} on WebSocket server '{op['server']}' ({path})",
         "",
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
-        '#include <boxpp/service/WsRoutes.hpp>',
-        '#include <boxpp/service/WsResult.hpp>',
+        '#include <boxpp/service/ws/WsRoutes.hpp>',
+        '#include <boxpp/service/ws/WsResult.hpp>',
     ]
     if body_model:
         lines.append(f'#include "generated/cpp/models/requests/{body_model}.hpp"')
@@ -78,7 +78,7 @@ def generate_ws_endpoint_header(spec: Dict, op: Dict) -> str:
     if response_model:
         lines.append(f'#include "generated/cpp/models/{response_model}.hpp"')
         lines.append(f'#include "generated/cpp/models/{response_model}Validator.hpp"')
-    lines.append('#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>')
+    lines.append('#include <boxpp/adapters/json/NlohmannJsonWriter.hpp>')
     lines += [
         "",
         f"// Endpoint identifier for {op_id}",
@@ -124,8 +124,8 @@ def generate_rmq_endpoint_header(spec: Dict, op: Dict) -> str:
         f"// Spec: {op['key']} — the {body_model} message on queue '{op['queue']}' (connection '{op['connection']}')",
         "",
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
-        '#include <boxpp/service/RmqRoutes.hpp>',
-        '#include <boxpp/service/RmqResult.hpp>',
+        '#include <boxpp/service/rmq/RmqRoutes.hpp>',
+        '#include <boxpp/service/rmq/RmqResult.hpp>',
         f'#include "generated/cpp/models/{op["include"]}.hpp"',
         f'#include "generated/cpp/models/{op["include"]}Validator.hpp"',
     ]
@@ -133,7 +133,7 @@ def generate_rmq_endpoint_header(spec: Dict, op: Dict) -> str:
         lines.append(f'#include "generated/cpp/models/{op["responseInclude"]}.hpp"')
         lines.append(f'#include "generated/cpp/models/{op["responseInclude"]}Validator.hpp"')
     lines += [
-        '#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>',
+        '#include <boxpp/adapters/json/NlohmannJsonWriter.hpp>',
         "",
         f"#define BOXPP_CURRENT_ENDPOINT {op_id}",
         "",
@@ -211,9 +211,9 @@ def generate_chron_endpoint_header(spec: Dict, op: Dict) -> str:
         + (", runOnStart" if op.get("runOnStart") else ""),
         "",
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
-        '#include <boxpp/service/ChronRoutes.hpp>',
-        '#include <boxpp/service/ChronResult.hpp>',
-        '#include <boxpp/service/ChronScheduler.hpp>',
+        '#include <boxpp/service/chron/ChronRoutes.hpp>',
+        '#include <boxpp/service/chron/ChronResult.hpp>',
+        '#include <boxpp/service/chron/ChronScheduler.hpp>',
         "",
         f"// Endpoint identifier for {op_id}",
         f"#define BOXPP_CURRENT_CHRON_ENDPOINT {op_id}",
@@ -254,7 +254,7 @@ def generate_tgbot_endpoint_header(spec: Dict, op: Dict) -> str:
     op_id = op["name"]
     includes = [
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
-        '#include <boxpp/service/TgBotRoutes.hpp>',
+        '#include <boxpp/service/telegram/TgBotRoutes.hpp>',
     ]
     # The macro parses the text into <Model> via <Model>Validator, outside the handler body.
     if op["model"]:
@@ -296,7 +296,7 @@ def generate_header(spec: Dict) -> str:
         raise ValueError("Service specification must include 'name'")
     
     base_include = spec.get("baseInclude")
-    base_include_line = f'#include "{base_include}"' if base_include else "#include <boxpp/service/PistacheFwd.hpp>"
+    base_include_line = f'#include "{base_include}"' if base_include else "#include <boxpp/service/http/PistacheFwd.hpp>"
     base_class = spec.get("baseClass", "HttpServiceBase")
     
     operations = http_operations(spec)
@@ -444,13 +444,13 @@ def generate_impl(spec: Dict) -> str:
 
     extra_includes = ""
     if resources["rabbitmq"]:
-        extra_includes += '#include <boxpp/service/RmqRoutes.hpp>\n'
+        extra_includes += '#include <boxpp/service/rmq/RmqRoutes.hpp>\n'
     if resources["websocket"]:
-        extra_includes += '#include <boxpp/service/WsRoutes.hpp>\n'
+        extra_includes += '#include <boxpp/service/ws/WsRoutes.hpp>\n'
     if has_chron:
-        extra_includes += '#include <boxpp/service/ChronRoutes.hpp>\n'
+        extra_includes += '#include <boxpp/service/chron/ChronRoutes.hpp>\n'
     if resources["tgbot"]:
-        extra_includes += '#include <boxpp/service/TgBotRoutes.hpp>\n'
+        extra_includes += '#include <boxpp/service/telegram/TgBotRoutes.hpp>\n'
 
     extra_context = ""
     if resources["rabbitmq"]:
@@ -512,8 +512,8 @@ void {service_name}::setupChronRoutes() noexcept {{
 #include "settings/BaseSettings.hpp"
 #include "settings/HttpSettings.hpp"
 
-#include <boxpp/service/HttpRoutes.hpp>
-#include <boxpp/service/HttpService.hpp>
+#include <boxpp/service/http/HttpRoutes.hpp>
+#include <boxpp/service/http/HttpService.hpp>
 {extra_includes}
 {service_name}::{service_name}(Settings::CPtr settings) noexcept
     : BaseService(std::move(settings), declaredResources()) {{}}
@@ -646,16 +646,16 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
 
     includes = [
         f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
-        '#include <boxpp/service/HttpRoutes.hpp>',
-        '#include <boxpp/service/HttpResponse.hpp>',
-        '#include <boxpp/adapters/pistache/pistache_header_reader.hpp>',
-        '#include <boxpp/adapters/pistache/url_params_reader.hpp>',
-        '#include <boxpp/adapters/pistache/pistache_form_data_reader.hpp>',
+        '#include <boxpp/service/http/HttpRoutes.hpp>',
+        '#include <boxpp/service/http/HttpResponse.hpp>',
+        '#include <boxpp/adapters/http/PistacheHeaderReader.hpp>',
+        '#include <boxpp/adapters/http/UrlParamsReader.hpp>',
+        '#include <boxpp/adapters/http/PistacheFormDataReader.hpp>',
     ]
     if auth_type:
         includes.append('#include "settings/BaseSettings.hpp"')
     if auth_type == "jwt":
-        includes.append('#include <boxpp/service/JwtAuthorization.hpp>')
+        includes.append('#include <boxpp/service/http/JwtAuthorization.hpp>')
     if operation.get("headersModel"):
         includes.append(f'#include "generated/cpp/service/http_headers/{operation["headersModel"]}.hpp"')
     for field, fallback in (("queryModel", "requests"), ("pathModel", "requests"), ("multipartModel", ""),
@@ -667,12 +667,12 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
             includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
             if field == "bodyModel" and operation.get("consumes") == "application/x-protobuf":
                 includes.append(f'#include "generated/cpp/models/{rel}.pb.h"')
-                includes.append('#include <boxpp/adapters/protobuf/protobuf_reader.hpp>')
+                includes.append('#include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>')
     if uses_protobuf_operation(operation):
         # Protobuf only where the endpoint reads or writes it: the bindings bring
         # <google/protobuf/message.h> and the messages' .pb.h.
         includes.append('#include "generated/cpp/service/ProtobufBindings.hpp"')
-    includes.append('#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>')
+    includes.append('#include <boxpp/adapters/json/NlohmannJsonWriter.hpp>')
     for response in operation.get("responses") or []:
         if response["model"] and response["model"] != ERROR_MODEL:
             rel = _model_include(spec, response["model"])
@@ -781,8 +781,8 @@ def generate_protobuf_bindings(spec: Dict, operations: List[Dict[str, str]]) -> 
     lines.append(f"{_banner(spec)}\n#pragma once")
     lines.append("")
     lines.append("#include <string>")
-    lines.append("#include <boxpp/adapters/protobuf/protobuf_writer.hpp>")
-    lines.append("#include <boxpp/fatal.hpp>")
+    lines.append("#include <boxpp/adapters/protobuf/ProtobufMessageWriter.hpp>")
+    lines.append("#include <boxpp/Fatal.hpp>")
 
     for model_name in protobuf_response_models:
         if _is_request_model(model_name):

@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoDepositReserve.hpp"
 
-#include "ledger/templates/casino.h"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /casino/deposit/reserve on the `admin` server - reserve a qualifying deposit for a casino bonus.

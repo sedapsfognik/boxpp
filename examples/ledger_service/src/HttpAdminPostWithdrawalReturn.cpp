@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostWithdrawalReturn.hpp"
 
-#include "ledger/templates/payments.h"
+#include "ledger/templates/payments/PaymentsTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /withdrawal/return on the `admin` server: WithdrawalReturned. Cancelled or declined: pending →

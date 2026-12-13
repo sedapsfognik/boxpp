@@ -389,7 +389,7 @@ class TestUpcasts(unittest.TestCase):
 
     def test_an_upcast_builds_the_ancestor_from_its_fields(self):
         _, impl = self._generate()("AccountData")
-        self.assertIn("#include <boxpp/fatal.hpp>\n", impl)
+        self.assertIn("#include <boxpp/Fatal.hpp>\n", impl)
         self.assertIn("MoneyConfig AccountDataValidator::toMoneyConfig(const AccountData& model) noexcept\n{\n"
                       "    const auto result = MoneyConfigValidator::create(MoneyConfig::Fields{\n"
                       "        model.currency(),\n"
@@ -420,7 +420,7 @@ class TestUpcasts(unittest.TestCase):
                          ["static MoneyConfig toMoneyConfig(const Account& model)"])
         root, root_impl = files("MoneyConfig")
         self.assertNotIn(" toMoneyConfig(", root)
-        self.assertNotIn("boxpp/fatal.hpp", root_impl)
+        self.assertNotIn("boxpp/Fatal.hpp", root_impl)
 
 
 class TestEnumArrays(unittest.TestCase):
@@ -515,7 +515,7 @@ class TestStrongNumbers(unittest.TestCase):
         self.assertIn("class Cents;", positive)
         self.assertIn("class PositiveCents final : public boxpp::StrongNumber", positive)
         self.assertIn("using lineage    = boxpp::TypeList<PositiveCents, Cents>;", positive)
-        self.assertIn("#include <boxpp/types/strong_number.hpp>", positive)
+        self.assertIn("#include <boxpp/types/StrongNumber.hpp>", positive)
         cents = (p.out / "types" / "Cents.hpp").read_text()
         self.assertIn("using lineage    = boxpp::TypeList<Cents>;", cents)
         for text in ("Tag", "Wait"):

@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDebtWriteOff.hpp"
 
-#include "ledger/templates/payments.h"
+#include "ledger/templates/payments/PaymentsTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /debt/write_off on the `admin` server: DebtWrittenOff. The house forgives the player's whole

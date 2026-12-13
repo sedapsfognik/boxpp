@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerBuyIn.hpp"
 
-#include "ledger/templates/poker.h"
+#include "ledger/templates/poker/PokerTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /poker/buy_in on the `admin` server - PokerBoughtIn: chips onto a table, from available or (with an entry) from a waitlist entry.

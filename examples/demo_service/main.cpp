@@ -8,8 +8,8 @@
 #include <memory>
 #include <span>
 
-#include <boxpp/boxpp.hpp>
-#include <boxpp/safe.hpp>
+#include <boxpp/CheckedAccess.hpp>
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <boxpp/service/BaseService.hpp>
 
 // Demo service entrypoint. Shows the canonical main() for any service built

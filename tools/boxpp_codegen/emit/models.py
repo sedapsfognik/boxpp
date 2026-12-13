@@ -958,21 +958,21 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     
     out = []
     out.append(f"{banner('models', _source)}\n#pragma once\n\n")
-    out.append("#include <boxpp/model/model_validator.hpp>\n")
-    out.append("#include <boxpp/validators/object/object_validator_base.hpp>\n")
-    out.append("#include <boxpp/validators/field/integer_field_validator.hpp>\n")
-    out.append("#include <boxpp/validators/field/string_validator.hpp>\n")
-    out.append("#include <boxpp/validators/field/bool_field_validator.hpp>\n")
-    out.append("#include <boxpp/validators/field/string_enum_field_validator.hpp>\n")
-    out.append("#include <boxpp/validators/field/integer_enum_field_validator.hpp>\n")
-    out.append("#include <boxpp/validators/field/double_field_validator.hpp>\n")
-    out.append("#include <boxpp/validators/field/json_field_validator.hpp>\n")
-    out.append("#include <boxpp/validators/field/array_field_validator.hpp>\n")
-    out.append("#include <boxpp/validators/field/nested_object_field_validator.hpp>\n")  # Always include for friend declaration
-    out.append("#include <boxpp/adapters/data_reader.hpp>\n")
-    out.append("#include <boxpp/adapters/data_writer.hpp>\n")
-    out.append("#include <boxpp/adapters/reader_factory.hpp>\n")
-    out.append("#include <boxpp/adapters/adapter_registry.hpp>\n")
+    out.append("#include <boxpp/model/IModelValidator.hpp>\n")
+    out.append("#include <boxpp/validators/ObjectValidatorBase.hpp>\n")
+    out.append("#include <boxpp/validators/field/IntegerFieldValidator.hpp>\n")
+    out.append("#include <boxpp/validators/field/StringFieldValidator.hpp>\n")
+    out.append("#include <boxpp/validators/field/BoolFieldValidator.hpp>\n")
+    out.append("#include <boxpp/validators/field/StringEnumFieldValidator.hpp>\n")
+    out.append("#include <boxpp/validators/field/IntegerEnumFieldValidator.hpp>\n")
+    out.append("#include <boxpp/validators/field/DoubleFieldValidator.hpp>\n")
+    out.append("#include <boxpp/validators/field/JsonFieldValidator.hpp>\n")
+    out.append("#include <boxpp/validators/field/ArrayFieldValidator.hpp>\n")
+    out.append("#include <boxpp/validators/field/NestedObjectFieldValidator.hpp>\n")  # Always include for friend declaration
+    out.append("#include <boxpp/adapters/IDataReader.hpp>\n")
+    out.append("#include <boxpp/adapters/IDataWriter.hpp>\n")
+    out.append("#include <boxpp/adapters/DataReaderFactory.hpp>\n")
+    out.append("#include <boxpp/adapters/AdapterRegistry.hpp>\n")
 
     # Array or nested-object fields are written as JSON text
     has_custom_array = any(f.is_array and f.is_custom_type for f in defn.fields)
@@ -982,7 +982,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     if has_custom_array or has_prim_array or has_nested_obj:
         # Nested models and arrays are written as JSON text (boxpp::writeNestedJson,
         # boxpp::JsonArrayText): the JSON library stays in boxpp's core.
-        impl_includes.append("#include <boxpp/model/nested_json.hpp>\n")
+        impl_includes.append("#include <boxpp/model/NestedJson.hpp>\n")
     if any(_is_float_array(f) for f in defn.fields):
         impl_includes.append("#include <cmath>\n")
 
@@ -1017,7 +1017,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     out.append("#include <memory>\n")
     out.append("#include <optional>\n")
     out.append("#include <sstream>\n")
-    out.append("#include <boxpp/validators/error_list.hpp>\n")
+    out.append("#include <boxpp/validators/ErrorList.hpp>\n")
     out.append("#include <string>\n")
     out.append("#include <utility>\n")
     out.append("#include <type_traits>\n")
@@ -1116,7 +1116,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     impl.append(f"#include \"{class_name}.hpp\"\n")
     impl.extend(impl_includes)
     if upcast_def:
-        impl.append("#include <boxpp/fatal.hpp>\n")
+        impl.append("#include <boxpp/Fatal.hpp>\n")
     impl.append("\n")
     impl.append(_generate_static_create_def(defn))
     impl.append("\n")
@@ -1493,7 +1493,7 @@ def _generate_object_header(defn: ModelDef) -> str:
 
     out: List[str] = []
     out.append(f"{banner('models', _source)}\n#pragma once\n\n")
-    out.append("#include <boxpp/model/model.hpp>\n")
+    out.append("#include <boxpp/model/IModel.hpp>\n")
     out.append("#include <memory>\n")
     out.append("#include <optional>\n")
     out.append("#include <string>\n")

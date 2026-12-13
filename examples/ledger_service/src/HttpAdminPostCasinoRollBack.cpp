@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoRollBack.hpp"
 
-#include "ledger/templates/casino.h"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /casino/roll_back on the `admin` server - roll back earlier callbacks of a round.

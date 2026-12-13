@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoWinPay.hpp"
 
-#include "ledger/templates/casino.h"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /casino/win/pay on the `admin` server - a casino win or refund: the aggregator → the player.

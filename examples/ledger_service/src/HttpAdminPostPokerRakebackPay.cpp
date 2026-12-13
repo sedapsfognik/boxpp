@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerRakebackPay.hpp"
 
-#include "ledger/templates/poker.h"
+#include "ledger/templates/poker/PokerTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /poker/rakeback/pay on the `admin` server - rakeback: the house's rakeback expense → the player.

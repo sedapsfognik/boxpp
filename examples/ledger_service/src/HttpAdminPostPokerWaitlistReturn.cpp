@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerWaitlistReturn.hpp"
 
-#include "ledger/templates/poker.h"
+#include "ledger/templates/poker/PokerTemplates.hpp"
 #include "src/Ledger.hpp"
 
 // POST /poker/waitlist/return on the `admin` server - leave a waitlist: the whole entry → available.

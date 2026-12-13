@@ -93,7 +93,7 @@ class TestFixtures(unittest.TestCase):
         self.assertEqual(strong["unwrap"], "{value}.value()")
         boxpp_own = self.reg.field_cpp("uuid", "demo")       # generated once into boxpp::, not per project
         self.assertEqual(boxpp_own["gen_type"], "boxpp::Uuid")
-        self.assertEqual(boxpp_own["include"], "<boxpp/types/uuid.hpp>")
+        self.assertEqual(boxpp_own["include"], "<boxpp/types/Uuid.hpp>")
         self.assertEqual(boxpp_own["strong"], "boxpp::Uuid")
         rep = self.reg.field_cpp("ms", "demo")
         self.assertEqual(rep["gen_type"], "std::chrono::milliseconds")

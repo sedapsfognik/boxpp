@@ -12,11 +12,11 @@
 #include <exception>
 #include <string>
 
-#include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_result_reader.hpp>
-#include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_reader.hpp>
-#include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_writer.hpp>
-#include <boxpp/service/MysqlClient.hpp>
-#include <boxpp/service/PostgresClient.hpp>
+#include <boxpp/adapters/sql/PostgresSqlppResultReader.hpp>
+#include <boxpp/adapters/sql/PostgresSqlppRowReader.hpp>
+#include <boxpp/adapters/sql/PostgresSqlppRowWriter.hpp>
+#include <boxpp/service/databases/MysqlClient.hpp>
+#include <boxpp/service/databases/PostgresClient.hpp>
 #include <spdlog/spdlog.h>
 #include <sqlpp11/sqlpp11.h>
 

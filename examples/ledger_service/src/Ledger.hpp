@@ -15,16 +15,16 @@
 #include "generated/cpp/types/JournalEntryId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "generated/cpp/types/RefId.hpp"
-#include "ledger/engine/ledger.h"
-#include "ledger/templates/casino.h"
+#include "ledger/engine/Ledger.hpp"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
 
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include <boxpp/service/ChronResult.hpp>
-#include <boxpp/service/RmqResult.hpp>
+#include <boxpp/service/chron/ChronResult.hpp>
+#include <boxpp/service/rmq/RmqResult.hpp>
 
 namespace ledger_service
 {

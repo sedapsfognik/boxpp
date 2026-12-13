@@ -47,7 +47,7 @@ IncludeCategories:
     Priority: 20
   - Regex: '^<[[:alnum:].]+/'
     Priority: 30
-IncludeIsMainRegex: '(_test)?$'
+IncludeIsMainRegex: '(Test)?$'
 IndentCaseLabels: true
 IndentWidth: 2
 IndentWrappedFunctionNames: false

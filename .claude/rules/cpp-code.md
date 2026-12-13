@@ -2,7 +2,7 @@
 paths:
   - "**/*.cpp"
   - "**/*.hpp"
-  - "**/*.h"
+  - "**/*.tpp"
   - "tools/boxpp_codegen/**"
 ---
 
@@ -10,6 +10,49 @@ paths:
 
 The owner's rules for every C++ file in the repository, the framework, the examples and the
 code the generators emit. They are decided; don't propose the alternatives again.
+
+## Files: one thing each, the interface apart from the code
+
+- **One file holds one thing**: one class or struct, or one enum, or one set of free functions on
+  one subject. Never two of them together: no struct beside the class that returns it, no enum
+  beside a class, no helper class beside functions. What is part of a class's own interface stays
+  inside the class (a nested `Fields` struct, a `Ptr` alias).
+- **The file is named after what it holds**, exactly, in PascalCase: `Catalog.hpp` / `Catalog.cpp`
+  for `class Catalog`, `IDataReader.hpp` for `class IDataReader`. A set of functions is named after
+  its subject: `CheckedArithmetic.hpp`, `CheckedAccess.hpp`. Folders are lower-case words
+  (`adapters/json`, `templates/casino`). A test file is `<Subject>Test.cpp`.
+- **Three extensions**: `.hpp` declares, `.cpp` defines, `.tpp` defines a template's members.
+  Never `.h` (a third-party tool's output aside, such as sqlpp11's tables or protobuf's `.pb.h`).
+- **A header is a pure interface: no function body in a `.hpp`.** Not an inline member, not a
+  constructor, not an empty one: `= default` is a definition too, so even a virtual destructor is
+  defined in the `.cpp` (`IDataReader::~IDataReader() noexcept = default;`). `= delete` and `= 0`
+  declare, so they stay. Default member initialisers are data, so they stay.
+- **Templates**: when the template is used with a known, closed set of arguments (the eight
+  integer widths, the two JSON documents), its members are defined in the `.cpp` and every
+  argument is instantiated explicitly at its end. Otherwise its member bodies go in `Name.tpp`
+  beside `Name.hpp`, which includes it as its last line, so a reader of the `.hpp` still sees only
+  declarations. Prefer a plain function or class to a template.
+- **Header and source sit side by side** under `src/`: `src/boxpp/model/IModelValidator.hpp` next
+  to `IModelValidator.cpp`. `src/` is the include root (`<boxpp/model/IModelValidator.hpp>`,
+  `"ledger/core/Catalog.hpp"`); there is no separate `include/` tree.
+- A `.cpp` may keep the helper functions only it uses in an unnamed namespace at its top. A helper
+  type gets its own file like any other (under `detail/` when it isn't public).
+- No umbrella headers: include what you use.
+
+## Readable at first sight
+
+Code is read far more than it is written; a construct the reader has to decode is not used.
+
+- No template metaprogramming: no `std::enable_if`, `std::void_t` detection traits, SFINAE, tag
+  dispatch or recursive templates. A plain overload, a virtual function or a separate function with
+  its own name says the same.
+- No immediately-invoked lambda (`const auto x = [&] { … }();`): a value chosen by a condition is a
+  ternary or a named function (in the `.cpp`'s unnamed namespace when only that file needs it).
+- Names say what a thing is: `templ`, `r`, `R`, `f`, `v` and other abbreviations are spelled out,
+  unless the name is a loop index or the one-line lambda parameter it obviously is.
+- A type alias exists only when it names a concept (`Planner`), never to shorten a type.
+- `auto` only where the type is written on the same line (`std::make_shared<Foo>()`, a cast) or is
+  an iterator; elsewhere the type is spelled out.
 
 ## Integers have a size you can read
 
@@ -50,7 +93,7 @@ code the generators emit. They are decided; don't propose the alternatives again
   - C++20 code (services, examples, the ledger): designated initialisers,
     with a trailing comma, one member per line (see "Formatting" below)
   - C++17 code (`core/`): brace initialisation in member order, or a factory function.
-  - A value chosen by a condition is a ternary or an immediately-invoked lambda, not a mutable
+  - A value chosen by a condition is a ternary or a named function, not a mutable
     variable assigned in branches.
 - Mutable state is the exception and must be obvious: an accumulator in a loop, a builder that is
   filled and then returned, an output being assembled. Even then, initialise it in its declaration.
@@ -100,7 +143,7 @@ checks it (run by the Python suite, so the Docker build fails on a violation).
   (`core-runtime.md`, "Error model").
   The one standard call allowed to throw is `.at()` where a miss is a bug ("No crash"): in
   `noexcept` code its exception is an immediate stop, never an error path.
-- **A programming error is fatal, not thrown**: `boxpp::fatal(message)` (`<boxpp/fatal.hpp>`) logs
+- **A programming error is fatal, not thrown**: `boxpp::fatal(message)` (`<boxpp/Fatal.hpp>`) logs
   to stderr and aborts. Only for what can't happen in a correct program (a MIME type registered
   twice, a resource used before `start()`); never for anything input, the network or a database
   can cause.
@@ -142,7 +185,7 @@ input. Together with "No throw" this means: **an access that might miss is check
 a value**, never UB (`v[i]`). `tools/boxpp-nothrow` checks the
 rules it can see; the rest is review.
 
-- **Checked access only** (`<boxpp/safe.hpp>`; all `noexcept`, none throws):
+- **Checked access only** (`<boxpp/CheckedAccess.hpp>`; all `noexcept`, none throws):
   - an element: `boxpp::elementAt(c, i)` → pointer or `nullptr`; `firstOf(c)` / `lastOf(c)`
     instead of `front()` / `back()`; a range-for or an algorithm when every element is visited
   - a character while parsing: `boxpp::charAt(text, i)` → `'\0'` past the end

@@ -74,55 +74,17 @@ endif()
 # =============================================================================
 # Library Sources
 # =============================================================================
+# Every .cpp under src/boxpp, but only the JSON adapter the build uses and the CURL
+# transport only when CURL was found.
+file(GLOB_RECURSE BOXPP_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/*.cpp")
 if(BOXPP_USE_RAPIDJSON_ADAPTER)
-    set(JSON_ADAPTER_SOURCES
-        src/adapters/json/rapidjson/rapidjson_reader.cpp
-        src/adapters/json/rapidjson/rapidjson_writer.cpp
-    )
+    list(FILTER BOXPP_SOURCES EXCLUDE REGEX ".*/adapters/json/Nlohmann[^/]*\\.cpp$")
 else()
-    set(JSON_ADAPTER_SOURCES
-        src/adapters/json/nlohmann/nlohmann_reader.cpp
-        src/adapters/json/nlohmann/nlohmann_writer.cpp
-    )
+    list(FILTER BOXPP_SOURCES EXCLUDE REGEX ".*/adapters/json/RapidJson[^/]*\\.cpp$")
 endif()
-
-if(BOXPP_BUILD_CURL_TRANSPORT)
-    set(BOXPP_CLIENT_SOURCES
-        src/client/curl_transport.cpp
-        src/client/service_process.cpp
-    )
-else()
-    set(BOXPP_CLIENT_SOURCES "")
+if(NOT BOXPP_BUILD_CURL_TRANSPORT)
+    list(FILTER BOXPP_SOURCES EXCLUDE REGEX ".*/client/(CurlTransport|ServiceProcess)\\.cpp$")
 endif()
-
-set(BOXPP_SOURCES
-    ${JSON_ADAPTER_SOURCES}
-    ${BOXPP_CLIENT_SOURCES}
-    src/adapters/redis/redis_plus_plus/redis_hash_reader.cpp
-    src/adapters/redis/redis_plus_plus/redis_hash_writer.cpp
-    src/adapters/space_separated_string_reader.cpp
-    src/validators/json_field_validator.cpp
-    src/adapters/url_params_reader.cpp
-    src/adapters/pistache_header_reader.cpp
-    src/adapters/pistache_form_data_reader.cpp
-    src/adapters/detail/sqlpp_row_reader_base.cpp
-    src/adapters/detail/sqlpp_row_writer_base.cpp
-    src/adapters/mysql/sqlpp/mysql_sqlpp_row_reader.cpp
-    src/types/uuid.cpp
-    src/types/base64.cpp
-    src/validators/field_validator_base.cpp
-    src/validators/bool_field_validator.cpp
-    src/validators/string_enum_field_validator.cpp
-    src/validators/string_validator.cpp
-    src/validators/uuid_field_validator.cpp
-    src/validators/object_validator_base.cpp
-    src/adapters/protobuf_reader.cpp
-    src/adapters/protobuf_writer.cpp
-    src/adapters/adapter_registry.cpp
-    src/fatal.cpp
-    src/model/nested_json.cpp
-    src/model/model_validator.cpp
-)
 
 # =============================================================================
 # Library Target
@@ -131,12 +93,12 @@ add_library(boxpp_core ${BOXPP_SOURCES})
 add_library(boxpp::core ALIAS boxpp_core)
 
 # boxpp's own strong types (spec/types: uuid, base64) — generated once, into
-# namespace boxpp, from their specs: <boxpp/types/generated/<name>.hpp>, included
-# through <boxpp/types/<name>.hpp>, which adds their free functions. Every
-# protocol uses these (projects never generate them again).
+# namespace boxpp, from their specs: <boxpp/types/Uuid.hpp>, <boxpp/types/Base64.hpp>.
+# Their free functions are hand-written in src/boxpp/types/ (UuidGeneration,
+# Base64Encoding). Every protocol uses these (projects never generate them again).
 file(GLOB BOXPP_CORE_TYPE_SPECS "${BOXPP_ROOT_DIR}/spec/types/*.yaml")
 set(BOXPP_CORE_TYPES_ROOT "${CMAKE_CURRENT_BINARY_DIR}/boxpp_types_generated")
-set(BOXPP_CORE_TYPES_DIR "${BOXPP_CORE_TYPES_ROOT}/boxpp/types/generated")
+set(BOXPP_CORE_TYPES_DIR "${BOXPP_CORE_TYPES_ROOT}/boxpp/types")
 execute_process(
     COMMAND ${BOXPP_CLI} types --boxpp -o "${BOXPP_CORE_TYPES_DIR}" --list
     OUTPUT_VARIABLE BOXPP_CORE_TYPE_HEADERS
@@ -161,7 +123,7 @@ boxpp_precompile_headers(boxpp_core ${BOXPP_PCH_STD})
 
 target_include_directories(boxpp_core
     PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
@@ -304,7 +266,7 @@ if(BOXPP_BUILD_TESTS)
     # Exclude generated files from glob (they're added explicitly)
     list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/generated/.*")
     
-    # Database integration tests (tests/adapters/*/sqlpp/*_integration.cpp) run
+    # Database integration tests (tests/adapters/sql/{mysql,postgres}/*IntegrationTest.cpp) run
     # the SQL adapters against a real server through the sqlpp11 connectors.
     # They are built when the connector's client library is available and skip
     # at runtime unless the server is configured through environment variables
@@ -323,17 +285,17 @@ if(BOXPP_BUILD_TESTS)
     message(STATUS "[boxpp] MySQL integration tests: ${BOXPP_TESTS_MYSQL_INTEGRATION}")
     message(STATUS "[boxpp] PostgreSQL integration tests: ${BOXPP_TESTS_POSTGRES_INTEGRATION}")
     if(NOT BOXPP_TESTS_MYSQL_INTEGRATION)
-        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/mysql/.*_integration\\.cpp$")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/sql/mysql/.*IntegrationTest\\.cpp$")
     endif()
     if(NOT BOXPP_TESTS_POSTGRES_INTEGRATION)
-        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/postgres/.*_integration\\.cpp$")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/sql/postgres/.*IntegrationTest\\.cpp$")
     endif()
 
     # The Telegram Bot API models are the service runtime's (service/telegram), and the
     # handler guard logs through spdlog: their tests are built with the runtime.
     if(NOT BOXPP_BUILD_SERVICE)
-        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/test_telegram_models\\.cpp$")
-        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/test_handler_guard\\.cpp$")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/TelegramModelsTest\\.cpp$")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/HandlerGuardTest\\.cpp$")
     endif()
 
     # Exclude JSON adapter-specific tests based on configuration
@@ -353,8 +315,8 @@ if(BOXPP_BUILD_TESTS)
     # because many tests use NlohmannJsonReader directly for test data setup
     if(BOXPP_USE_RAPIDJSON_ADAPTER)
         set(BOXPP_TESTS_EXTRA_SOURCES
-            ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters/json/nlohmann/nlohmann_reader.cpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters/json/nlohmann/nlohmann_writer.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/adapters/json/NlohmannJsonReader.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/adapters/json/NlohmannJsonWriter.cpp
         )
     else()
         set(BOXPP_TESTS_EXTRA_SOURCES "")
@@ -376,7 +338,7 @@ if(BOXPP_BUILD_TESTS)
 
     target_include_directories(boxpp_core_tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/tests
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/generated
     )
@@ -386,7 +348,7 @@ if(BOXPP_BUILD_TESTS)
     # reads a message; RmqDispatch.hpp: how a RabbitMQ queue picks a handler)
     # are unit-tested here too; tests include only those, never a header that
     # needs Pistache/AMQP/sqlpp.
-    target_include_directories(boxpp_core_tests PRIVATE ${BOXPP_ROOT_DIR}/service/include)
+    target_include_directories(boxpp_core_tests PRIVATE ${BOXPP_ROOT_DIR}/service/src)
 
     # Link boxpp core library - use force_load on Apple to include static registration objects
     # This is needed because linkers strip unreferenced symbols from static libs
@@ -456,7 +418,8 @@ if(CLANG_FORMAT_EXE)
 
     # Public headers (not enumerated in BOXPP_SOURCES which contains only .cpp files)
     file(GLOB_RECURSE _boxpp_include_headers
-        ${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/*.hpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/*.tpp
     )
     list(APPEND BOXPP_FORMAT_SOURCES ${_boxpp_include_headers})
 

@@ -30,7 +30,7 @@ not public.
   `registerJsonWriterIfAbsent`, never a duplicate registration.
 - No `try/catch` as control flow around library calls; check `.ok()` / `error`.
 - Text to a number goes through `boxpp::detail::numberFromText` (`adapters/detail/number_text.hpp`,
-  `std::from_chars`, the whole text); indexed and keyed access through `<boxpp/safe.hpp>`.
+  `std::from_chars`, the whole text); indexed and keyed access through `<boxpp/CheckedAccess.hpp>`.
 - Never log payloads from an adapter. Adapters run inside services that handle
   sensitive data.
 

@@ -9,7 +9,7 @@ paths:
 
 The runtime underlies every service. Before you change a public symbol, a
 macro or the settings contract, say which services break, and prefer backward-compatible changes.
-Trust `service/src/BaseService.cpp` over any prose.
+Trust `service/src/boxpp/service/BaseService.cpp` over any prose.
 
 ## Shape
 
