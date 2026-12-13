@@ -1,5 +1,9 @@
 #include "ledger/core/catalog.h"
 
+#include "JournalTemplateRefValidator.hpp"
+#include "TemplateDefValidator.hpp"
+
+#include <algorithm>
 #include <string>
 
 namespace ledger
@@ -14,11 +18,36 @@ const typename Map::mapped_type* find(const Map& map, const typename Map::key_ty
   return it == map.end() ? nullptr : &it->second;
 }
 
-std::string name(AccountType type) noexcept
+std::string name(const AccountType type) noexcept
 {
   return ledger_api::toStringStd(type);
 }
+
+std::string name(const JournalTemplateRef& ref) noexcept
+{
+  return ledger_api::toStringStd(ref.template_id()) + " v" + std::to_string(ref.template_version().value());
+}
 } // namespace
+
+bool allowsFlow(const TemplateDef& templ, const AccountType from, const AccountType to) noexcept
+{
+  return std::any_of(templ.flows().begin(),
+                     templ.flows().end(),
+                     [from, to](const AccountFlow& flow) noexcept
+                     {
+                       return flow.from_type_id() == from && flow.to_type_id() == to;
+                     });
+}
+
+bool allowsReason(const TemplateDef& templ, const UpdateBalanceReason reason) noexcept
+{
+  return templ.reasons().empty() || std::find(templ.reasons().begin(), templ.reasons().end(), reason) != templ.reasons().end();
+}
+
+bool allowsService(const TemplateDef& templ, const ServiceName& service) noexcept
+{
+  return templ.services().empty() || std::find(templ.services().begin(), templ.services().end(), service) != templ.services().end();
+}
 
 std::optional<std::string> Catalog::fail(std::string error) noexcept
 {
@@ -26,110 +55,146 @@ std::optional<std::string> Catalog::fail(std::string error) noexcept
   return error;
 }
 
-std::optional<std::string> Catalog::addOwnerType(OwnerTypeDef def) noexcept
+std::optional<std::string> Catalog::addOwnerType(const OwnerTypeDef& def) noexcept
 {
-  const auto id = def.id;
-  return ownerTypes_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate owner type " + ledger_api::toStringStd(id));
+  return ownerTypes_.emplace(def.id(), def).second ? std::nullopt : fail("duplicate owner type " + ledger_api::toStringStd(def.id()));
 }
 
-std::optional<std::string> Catalog::addRefType(RefTypeDef def) noexcept
+std::optional<std::string> Catalog::addRefType(const RefTypeDef& def) noexcept
 {
-  const auto id = def.id;
-  return refTypes_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate ref type " + ledger_api::toStringStd(id));
+  return refTypes_.emplace(def.id(), def).second ? std::nullopt : fail("duplicate ref type " + ledger_api::toStringStd(def.id()));
 }
 
-std::optional<std::string> Catalog::addLinkType(LinkTypeDef def) noexcept
+std::optional<std::string> Catalog::addLinkType(const LinkTypeDef& def) noexcept
 {
-  const auto id = def.id;
-  return linkTypes_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate link type " + ledger_api::toStringStd(id));
+  return linkTypes_.emplace(def.id(), def).second ? std::nullopt : fail("duplicate link type " + ledger_api::toStringStd(def.id()));
 }
 
-std::optional<std::string> Catalog::addAccountType(AccountTypeDef def) noexcept
+std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& def) noexcept
 {
-  if (!ownerType(def.ownerType))
+  const std::string code = def.code().value();
+  if (!ownerType(def.owner_type_id()))
   {
-    return fail("account type " + def.code + ": unknown owner type");
+    return fail("account type " + code + ": unknown owner type");
   }
-  if (def.refType && !refType(*def.refType))
+  if (def.ref_type_id() && !refType(*def.ref_type_id()))
   {
-    return fail("account type " + def.code + ": unknown ref type");
+    return fail("account type " + code + ": unknown ref type");
   }
-  if (accountTypeByCode(def.code))
+  const bool codeTaken = std::any_of(accountTypes_.begin(),
+                                     accountTypes_.end(),
+                                     [&def](const auto& entry) noexcept
+                                     {
+                                       return entry.second.code() == def.code();
+                                     });
+  if (codeTaken)
   {
-    return fail("duplicate account type code " + def.code);
+    return fail("duplicate account type code " + code);
   }
-  const auto id = def.id;
-  return accountTypes_.emplace(id, std::move(def)).second ? std::nullopt : fail("duplicate account type " + name(id));
+  return accountTypes_.emplace(def.id(), def).second ? std::nullopt : fail("duplicate account type " + name(def.id()));
 }
 
-std::optional<std::string> Catalog::addTemplate(TemplateDef def) noexcept
+std::optional<std::string> Catalog::addTemplate(const TemplateDef& def) noexcept
 {
-  for (const auto& [from, to] : def.flows)
+  for (const auto& flow : def.flows())
   {
-    if (!accountType(from) || !accountType(to))
+    if (!accountType(flow.from_type_id()) || !accountType(flow.to_type_id()))
     {
-      return fail("template " + def.code + ": flow references an unknown account type");
+      return fail("template " + def.code().value() + ": flow references an unknown account type");
     }
   }
-  const auto ref = def.ref;
-  return templates_.emplace(ref, std::move(def)).second ? std::nullopt : fail("duplicate template " + ledger_api::toStringStd(ref.id));
+  const JournalTemplateRef ref = TemplateDefValidator::toJournalTemplateRef(def);
+  return templates_.emplace(ref, def).second ? std::nullopt : fail("duplicate template " + name(ref));
 }
 
-std::optional<std::string> Catalog::addBalanceLink(BalanceLinkDef def) noexcept
+std::optional<std::string> Catalog::addBalanceLink(const BalanceLink& link) noexcept
 {
-  if (!accountType(def.source) || !accountType(def.target))
+  const std::string linkName = link.name().value();
+  if (!accountType(link.source_type_id()) || !accountType(link.target_type_id()))
   {
-    return fail("balance link " + def.name + ": unknown account type");
+    return fail("balance link " + linkName + ": unknown account type");
   }
-  if (def.ratio == 0)
+  if (!link.targetUnit)
   {
-    return fail("balance link " + def.name + ": ratio is 0");
+    return fail("balance link " + linkName + ": no target unit");
   }
-  if (!def.targetUnit)
-  {
-    return fail("balance link " + def.name + ": no target unit");
-  }
-  balanceLinks_.push_back(std::move(def));
+  balanceLinks_.push_back(link);
   return std::nullopt;
 }
 
-TemplateDef* Catalog::mutableTemplate(TemplateRef ref) noexcept
+std::optional<std::string> Catalog::addOwnerType(const Result<OwnerTypeDef>& def) noexcept
+{
+  return def.value ? addOwnerType(*def.value) : fail("owner type: " + def.error);
+}
+
+std::optional<std::string> Catalog::addRefType(const Result<RefTypeDef>& def) noexcept
+{
+  return def.value ? addRefType(*def.value) : fail("ref type: " + def.error);
+}
+
+std::optional<std::string> Catalog::addLinkType(const Result<LinkTypeDef>& def) noexcept
+{
+  return def.value ? addLinkType(*def.value) : fail("link type: " + def.error);
+}
+
+std::optional<std::string> Catalog::addAccountType(const Result<AccountTypeDef>& def) noexcept
+{
+  return def.value ? addAccountType(*def.value) : fail("account type: " + def.error);
+}
+
+std::optional<std::string> Catalog::addTemplate(const Result<TemplateDef>& def) noexcept
+{
+  return def.value ? addTemplate(*def.value) : fail("template: " + def.error);
+}
+
+std::optional<std::string> Catalog::addBalanceLink(const Result<BalanceLinkDef>& def, TargetUnit targetUnit) noexcept
+{
+  return def.value ? addBalanceLink(BalanceLink(*def.value, std::move(targetUnit))) : fail("balance link: " + def.error);
+}
+
+std::optional<std::string> Catalog::changeTemplate(const JournalTemplateRef& ref, const std::function<void(TemplateDef::Fields&)>& change) noexcept
 {
   const auto it = templates_.find(ref);
-  return it == templates_.end() ? nullptr : &it->second;
-}
-
-std::optional<std::string> Catalog::setTemplateEnabled(TemplateRef ref, bool enabled) noexcept
-{
-  auto* const t = mutableTemplate(ref);
-  if (!t)
+  if (it == templates_.end())
   {
-    return fail("unknown template " + ledger_api::toStringStd(ref.id));
+    return fail("unknown template " + name(ref));
   }
-  t->enabled = enabled;
+  auto fields = it->second.fields();
+  change(fields);
+  const auto changed = made(TemplateDefValidator::create(fields));
+  if (!changed.value)
+  {
+    return fail("template " + name(ref) + ": " + changed.error);
+  }
+  it->second = *changed.value;
   return std::nullopt;
 }
 
-std::optional<std::string> Catalog::restrictReasons(TemplateRef ref, std::set<UpdateBalanceReason> reasons) noexcept
+std::optional<std::string> Catalog::setTemplateEnabled(const JournalTemplateRef& ref, const bool enabled) noexcept
 {
-  auto* const t = mutableTemplate(ref);
-  if (!t)
-  {
-    return fail("unknown template " + ledger_api::toStringStd(ref.id));
-  }
-  t->reasons = std::move(reasons);
-  return std::nullopt;
+  return changeTemplate(ref,
+                        [enabled](TemplateDef::Fields& f) noexcept
+                        {
+                          f.enabled = enabled;
+                        });
 }
 
-std::optional<std::string> Catalog::restrictServices(TemplateRef ref, std::set<std::string> services) noexcept
+std::optional<std::string> Catalog::restrictReasons(const JournalTemplateRef& ref, const std::vector<UpdateBalanceReason>& reasons) noexcept
 {
-  auto* const t = mutableTemplate(ref);
-  if (!t)
-  {
-    return fail("unknown template " + ledger_api::toStringStd(ref.id));
-  }
-  t->services = std::move(services);
-  return std::nullopt;
+  return changeTemplate(ref,
+                        [&reasons](TemplateDef::Fields& f) noexcept
+                        {
+                          f.reasons = reasons;
+                        });
+}
+
+std::optional<std::string> Catalog::restrictServices(const JournalTemplateRef& ref, const std::vector<ServiceName>& services) noexcept
+{
+  return changeTemplate(ref,
+                        [&services](TemplateDef::Fields& f) noexcept
+                        {
+                          f.services = services;
+                        });
 }
 
 const std::vector<std::string>& Catalog::errors() const noexcept
@@ -142,75 +207,66 @@ bool Catalog::ok() const noexcept
   return errors_.empty();
 }
 
-const std::vector<BalanceLinkDef>& Catalog::balanceLinks() const noexcept
+const std::vector<BalanceLink>& Catalog::balanceLinks() const noexcept
 {
   return balanceLinks_;
 }
 
-const OwnerTypeDef* Catalog::ownerType(OwnerType id) const noexcept
+const OwnerTypeDef* Catalog::ownerType(const OwnerType id) const noexcept
 {
   return find(ownerTypes_, id);
 }
 
-const RefTypeDef* Catalog::refType(RefType id) const noexcept
+const RefTypeDef* Catalog::refType(const RefType id) const noexcept
 {
   return find(refTypes_, id);
 }
 
-const LinkTypeDef* Catalog::linkType(LinkType id) const noexcept
+const LinkTypeDef* Catalog::linkType(const LinkType id) const noexcept
 {
   return find(linkTypes_, id);
 }
 
-const AccountTypeDef* Catalog::accountType(AccountType id) const noexcept
+const AccountTypeDef* Catalog::accountType(const AccountType id) const noexcept
 {
   return find(accountTypes_, id);
 }
 
-const TemplateDef* Catalog::templ(TemplateRef ref) const noexcept
+const TemplateDef* Catalog::templ(const JournalTemplateRef& ref) const noexcept
 {
   return find(templates_, ref);
 }
 
-const AccountTypeDef* Catalog::accountTypeByCode(const std::string& code) const noexcept
+std::optional<std::string> Catalog::checkAccountShape(const Account& account) const noexcept
 {
-  for (const auto& [id, def] : accountTypes_)
-  {
-    if (def.code == code)
-    {
-      return &def;
-    }
-  }
-  return nullptr;
-}
-
-std::optional<std::string> Catalog::checkKeyShape(const AccountKey& key) const noexcept
-{
-  const auto* const type = accountType(key.type);
+  const auto* const type = accountType(account.type_id());
   if (!type)
   {
-    return "unknown account type " + name(key.type);
+    return "unknown account type " + name(account.type_id());
   }
-  const auto* const owner = ownerType(type->ownerType);
+  const std::string code  = type->code().value();
+  const auto* const owner = ownerType(type->owner_type_id());
   if (!owner)
   {
-    return type->code + ": unknown owner type";
+    return code + ": unknown owner type";
   }
-  if (owner->hasOwnerId && key.owner == 0)
+  const bool hasOwner = account.owner_id().value() != 0;
+  if (owner->has_owner_id() && !hasOwner)
   {
-    return type->code + ": owner id required";
+    return code + ": owner id required";
   }
-  if (!owner->hasOwnerId && key.owner != 0)
+  if (!owner->has_owner_id() && hasOwner)
   {
-    return type->code + ": owner id must be 0";
+    return code + ": owner id must be 0";
   }
-  if (type->refType && key.ref.empty())
+  const bool hasRef = !account.ref().value().empty();
+  if (type->ref_type_id() && !hasRef)
   {
-    return type->code + ": ref required";
+    return code + ": ref required";
   }
-  if (!type->refType && !key.ref.empty())
+  if (!type->ref_type_id() && hasRef)
   {
-    return type->code + ": takes no ref";
+    return code + ": takes no ref";
   }
   return std::nullopt;
 }
@@ -235,7 +291,7 @@ const std::map<AccountType, AccountTypeDef>& Catalog::accountTypes() const noexc
   return accountTypes_;
 }
 
-const std::map<TemplateRef, TemplateDef>& Catalog::templates() const noexcept
+const std::map<JournalTemplateRef, TemplateDef>& Catalog::templates() const noexcept
 {
   return templates_;
 }

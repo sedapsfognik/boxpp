@@ -19,7 +19,6 @@ add_library(ledger_core STATIC
   src/core/validation.cpp
   src/engine/ledger.cpp
   src/storage/memory_storage.cpp
-  src/storage/rows.cpp
   src/templates/chart.cpp
   src/templates/common.cpp
   src/templates/payments.cpp

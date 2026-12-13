@@ -3,8 +3,9 @@
 // In-memory storage: the fast implementation for unit tests, and the oracle the PostgreSQL storage
 // is compared against in property tests. Transactions are serialized by one mutex (a transaction
 // holds it from begin to commit/rollback), with an undo log for rollback. The tables keep the
-// generated models themselves (built by storage/rows.h): a read hands out the stored model, a write
-// replaces it with a new one, and the undo log keeps the one it replaced.
+// generated models themselves, by value, keyed by their strong ids: a read hands out a copy of the
+// stored model, a write replaces it with one derived through fields(), and the undo log keeps the one
+// it replaced.
 
 #include "ledger/engine/storage.h"
 
@@ -26,24 +27,24 @@ public:
 
   StorageResult<std::unique_ptr<StorageTx>> begin() noexcept override;
 
-  StorageResult<AccountData::CPtr> findAccount(const AccountKey& key) noexcept override;
-  StorageResult<AccountData::CPtr> account(AccountId id) noexcept override;
-  StorageResult<std::vector<AccountData::CPtr>> accountsOfOwner(OwnerId owner, const std::vector<AccountType>& types) noexcept override;
-  StorageResult<JournalEntryData::CPtr> entry(JournalEntryId id) noexcept override;
-  StorageResult<std::vector<JournalEntryId>> entriesByLink(const Link& link) noexcept override;
-  StorageResult<std::vector<TransferData::CPtr>> transfersOf(AccountId account, std::uint64_t limit) noexcept override;
-  StorageResult<std::optional<JournalEntryId>> latestEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) noexcept override;
-  StorageResult<std::vector<AccountData::CPtr>> accountsAfter(AccountId afterId, std::uint64_t limit) noexcept override;
-  StorageResult<std::vector<PostingData::CPtr>> postingsOf(AccountId account, Seq afterSeq) noexcept override;
-  StorageResult<std::vector<JournalEntryData::CPtr>> entriesAfter(JournalEntryId afterId, std::uint64_t limit) noexcept override;
-  StorageResult<std::vector<UnitSumData::CPtr>> balanceSumsByUnit() noexcept override;
-  StorageResult<std::vector<UnitSumData::CPtr>> balanceSumsOfType(AccountType type) noexcept override;
-  StorageResult<CheckpointData::CPtr> checkpoint(AccountId account) noexcept override;
-  StorageStatus saveCheckpoint(const CheckpointData& row) noexcept override;
+  StorageResult<std::optional<AccountData>> findAccount(const Account& account) noexcept override;
+  StorageResult<std::optional<AccountData>> account(const AccountId& id) noexcept override;
+  StorageResult<std::vector<AccountData>> accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept override;
+  StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) noexcept override;
+  StorageResult<std::vector<JournalEntryId>> journalEntriesByLink(const JournalEntryLink& link) noexcept override;
+  StorageResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept override;
+  StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const std::vector<AccountId>& accounts, JournalTemplate templ) noexcept override;
+  StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<PostingData>> postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept override;
+  StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<UnitSumData>> balanceSumsByUnit() noexcept override;
+  StorageResult<std::vector<UnitSumData>> balanceSumsOfType(AccountType type) noexcept override;
+  StorageResult<std::optional<CheckpointData>> checkpoint(const AccountId& account) noexcept override;
+  StorageStatus saveCheckpoint(const CheckpointData& checkpoint) noexcept override;
 
   // Test hooks.
-  void tamperBalance(AccountId id, Amount balance) noexcept;  // bypasses the engine (for reconciliation tests)
-  void injectRetryableFailures(std::uint32_t count) noexcept; // the next `count` lockAccounts calls fail as Retryable
+  void tamperBalance(const AccountId& id, Amount balance) noexcept; // bypasses the engine (for reconciliation tests)
+  void injectRetryableFailures(std::uint32_t count) noexcept;       // the next `count` lockAccounts calls fail as Retryable
 
   struct Data;
 

@@ -1,9 +1,22 @@
 #include "ledger/templates/chart.h"
 
+#include "AccountFlowValidator.hpp"
+#include "AccountTypeDefValidator.hpp"
+#include "BalanceLinkDefValidator.hpp"
+#include "JournalTemplateRefValidator.hpp"
+#include "LinkTypeDefValidator.hpp"
+#include "MoneyConfigValidator.hpp"
+#include "OwnerTypeDefValidator.hpp"
+#include "RefTypeDefValidator.hpp"
+#include "TemplateDefValidator.hpp"
 #include "generated/cpp/enums/AccountStatus.hpp"
+#include "generated/cpp/types/CatalogCode.hpp"
+#include "generated/cpp/types/CatalogNotes.hpp"
 
-#include <map>
 #include <sstream>
+#include <utility>
+
+#include <initializer_list>
 
 namespace ledger::chart
 {
@@ -11,19 +24,76 @@ namespace ledger::chart
 namespace
 {
 
+using ledger_api::CatalogCode;
+using ledger_api::CatalogNotes;
+
+// A chart code ("player_available") as its type; the error names the code.
+Result<CatalogCode> codeOf(const char* code) noexcept
+{
+  const auto typed = made(CatalogCode::create(code));
+  return typed.value ? typed : Result<CatalogCode>::fail(std::string(code) + ": " + typed.error);
+}
+
+Result<OwnerTypeDef> ownerType(const OwnerType id, const char* code, const bool hasOwnerId) noexcept
+{
+  const auto c = codeOf(code);
+  if (!c.value)
+  {
+    return Result<OwnerTypeDef>::fail(c.error);
+  }
+  return made(OwnerTypeDefValidator::create({
+    .id           = id,
+    .code         = *c.value,
+    .has_owner_id = hasOwnerId,
+  }));
+}
+
+Result<RefTypeDef> refType(const RefType id, const char* code) noexcept
+{
+  const auto c = codeOf(code);
+  if (!c.value)
+  {
+    return Result<RefTypeDef>::fail(c.error);
+  }
+  return made(RefTypeDefValidator::create({
+    .id   = id,
+    .code = *c.value,
+  }));
+}
+
+Result<LinkTypeDef> linkType(const LinkType id, const char* code) noexcept
+{
+  const auto c = codeOf(code);
+  if (!c.value)
+  {
+    return Result<LinkTypeDef>::fail(c.error);
+  }
+  return made(LinkTypeDefValidator::create({
+    .id   = id,
+    .code = *c.value,
+  }));
+}
+
 void accountTypes(Catalog& c) noexcept
 {
   using enum AccountType;
-  const auto add = [&](AccountType id, const char* code, OwnerType o, std::optional<RefType> r, bool neg, const char* notes)
+  const auto add = [&c](AccountType id, const char* code, OwnerType o, std::optional<RefType> r, bool neg, const char* notes) noexcept
   {
-    c.addAccountType(AccountTypeDef{
-      .id            = id,
-      .code          = code,
-      .ownerType     = o,
-      .refType       = r,
-      .allowNegative = neg,
-      .notes         = notes,
-    });
+    const auto typeCode = codeOf(code);
+    const auto words    = made(CatalogNotes::create(notes));
+    if (!typeCode.value || !words.value)
+    {
+      c.addAccountType(Result<AccountTypeDef>::fail(typeCode.value ? std::string(code) + ": " + words.error : typeCode.error));
+      return;
+    }
+    c.addAccountType(made(AccountTypeDefValidator::create({
+      .id             = id,
+      .code           = *typeCode.value,
+      .owner_type_id  = o,
+      .ref_type_id    = r,
+      .allow_negative = neg,
+      .notes          = *words.value,
+    })));
   };
 
   // Player money
@@ -190,15 +260,33 @@ void accountTypes(Catalog& c) noexcept
 void templates(Catalog& c) noexcept
 {
   using enum AccountType;
-  using F        = std::set<std::pair<AccountType, AccountType>>;
-  const auto add = [&](JournalTemplate id, const char* code, F flows, bool requiresActor = false)
+  using F        = std::initializer_list<std::pair<AccountType, AccountType>>;
+  const auto add = [&c](JournalTemplate id, const char* code, F flows, bool requiresActor = false) noexcept
   {
-    c.addTemplate(TemplateDef{
-      .ref           = v1(id),
-      .code          = code,
-      .flows         = std::move(flows),
-      .requiresActor = requiresActor,
-    });
+    const auto templateCode = codeOf(code);
+    if (!templateCode.value)
+    {
+      c.addTemplate(Result<TemplateDef>::fail(templateCode.error));
+      return;
+    }
+    std::vector<AccountFlow> allowed;
+    allowed.reserve(flows.size());
+    for (const auto& [from, to] : flows)
+    {
+      allowed.push_back(certain(AccountFlowValidator::create({
+                                  .from_type_id = from,
+                                  .to_type_id   = to,
+                                }),
+                                "a flow"));
+    }
+    c.addTemplate(made(TemplateDefValidator::create({
+      .template_id      = id,
+      .template_version = version1(),
+      .code             = *templateCode.value,
+      .flows            = std::move(allowed),
+      .requires_actor   = requiresActor,
+      .enabled          = true,
+    })));
   };
 
   // payments
@@ -331,42 +419,52 @@ std::string sqlString(const std::string& s) noexcept
 std::shared_ptr<Catalog> standardCatalog() noexcept
 {
   const auto c = std::make_shared<Catalog>();
-  c->addOwnerType({OwnerType::Player, "player", true});
-  c->addOwnerType({OwnerType::House, "house", false});
-  c->addOwnerType({OwnerType::External, "external", false});
-  c->addOwnerType({OwnerType::Pool, "pool", false});
+  c->addOwnerType(ownerType(OwnerType::Player, "player", true));
+  c->addOwnerType(ownerType(OwnerType::House, "house", false));
+  c->addOwnerType(ownerType(OwnerType::External, "external", false));
+  c->addOwnerType(ownerType(OwnerType::Pool, "pool", false));
 
-  c->addRefType({RefType::GameSession, "game_session"});
-  c->addRefType({RefType::QueueEntry, "queue_entry"});
-  c->addRefType({RefType::Competition, "competition"});
-  c->addRefType({RefType::Counterparty, "counterparty"});
-  c->addRefType({RefType::Campaign, "campaign"});
-  c->addRefType({RefType::Bonus, "bonus"});
-  c->addRefType({RefType::Shard, "shard"});
-  c->addRefType({RefType::PaymentTransaction, "payment_transaction"});
-  c->addRefType({RefType::Country, "country"});
+  c->addRefType(refType(RefType::GameSession, "game_session"));
+  c->addRefType(refType(RefType::QueueEntry, "queue_entry"));
+  c->addRefType(refType(RefType::Competition, "competition"));
+  c->addRefType(refType(RefType::Counterparty, "counterparty"));
+  c->addRefType(refType(RefType::Campaign, "campaign"));
+  c->addRefType(refType(RefType::Bonus, "bonus"));
+  c->addRefType(refType(RefType::Shard, "shard"));
+  c->addRefType(refType(RefType::PaymentTransaction, "payment_transaction"));
+  c->addRefType(refType(RefType::Country, "country"));
 
-  c->addLinkType({LinkType::PaymentTransaction, "payment_transaction"});
-  c->addLinkType({LinkType::PaymentTransactionState, "payment_transaction_state"});
-  c->addLinkType({LinkType::GameSession, "game_session"});
-  c->addLinkType({LinkType::GameRound, "game_round"});
-  c->addLinkType({LinkType::Competition, "competition"});
-  c->addLinkType({LinkType::AggregatorTx, "aggregator_tx"});
-  c->addLinkType({LinkType::ProviderTx, "provider_tx"});
-  c->addLinkType({LinkType::Bonus, "bonus"});
-  c->addLinkType({LinkType::RestoreRun, "restore_run"});
-  c->addLinkType({LinkType::Campaign, "campaign"});
-  c->addLinkType({LinkType::JournalEntry, "journal_entry"});
+  c->addLinkType(linkType(LinkType::PaymentTransaction, "payment_transaction"));
+  c->addLinkType(linkType(LinkType::PaymentTransactionState, "payment_transaction_state"));
+  c->addLinkType(linkType(LinkType::GameSession, "game_session"));
+  c->addLinkType(linkType(LinkType::GameRound, "game_round"));
+  c->addLinkType(linkType(LinkType::Competition, "competition"));
+  c->addLinkType(linkType(LinkType::AggregatorTx, "aggregator_tx"));
+  c->addLinkType(linkType(LinkType::ProviderTx, "provider_tx"));
+  c->addLinkType(linkType(LinkType::Bonus, "bonus"));
+  c->addLinkType(linkType(LinkType::RestoreRun, "restore_run"));
+  c->addLinkType(linkType(LinkType::Campaign, "campaign"));
+  c->addLinkType(linkType(LinkType::JournalEntry, "journal_entry"));
 
   accountTypes(*c);
   templates(*c);
-  c->addBalanceLink({
-    .name       = "rake_points",
-    .source     = AccountType::HouseRake,
-    .target     = AccountType::HouseRakePointsIssuer,
-    .ratio      = kRakePointsPerMinor,
-    .targetUnit = rakePointsUnit,
-  });
+  c->addBalanceLink(
+    []() noexcept
+    {
+      const auto name  = codeOf("rake_points");
+      const auto ratio = made(PositiveCents::create(kRakePointsPerMinor));
+      if (!name.value || !ratio.value)
+      {
+        return Result<BalanceLinkDef>::fail(name.value ? ratio.error : name.error);
+      }
+      return made(BalanceLinkDefValidator::create({
+        .name           = *name.value,
+        .source_type_id = AccountType::HouseRake,
+        .target_type_id = AccountType::HouseRakePointsIssuer,
+        .ratio          = *ratio.value,
+      }));
+    }(),
+    rakePointsUnit);
   return c;
 }
 
@@ -416,26 +514,26 @@ std::string seedSql(const Catalog& c) noexcept
        "-- migrate:up\n";
   for (const auto& [id, d] : c.ownerTypes())
   {
-    o << "INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ", "
-      << (d.hasOwnerId ? "TRUE" : "FALSE") << ");\n";
+    o << "INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code().value())
+      << ", " << (d.has_owner_id() ? "TRUE" : "FALSE") << ");\n";
   }
   o << "\n";
   for (const auto& [id, d] : c.refTypes())
   {
-    o << "INSERT INTO ledger_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ");\n";
+    o << "INSERT INTO ledger_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code().value()) << ");\n";
   }
   o << "\n";
   for (const auto& [id, d] : c.linkTypes())
   {
-    o << "INSERT INTO ledger_link_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code) << ");\n";
+    o << "INSERT INTO ledger_link_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(d.code().value()) << ");\n";
   }
   o << "\n";
   for (const auto& [id, d] : c.accountTypes())
   {
     o << "INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (" << std::to_string(ledger_api::toInt(id))
-      << ", " << sqlString(d.code) << ", " << std::to_string(ledger_api::toInt(d.ownerType)) << ", "
-      << (d.refType ? std::to_string(ledger_api::toInt(*d.refType)) : std::string("NULL")) << ", " << (d.allowNegative ? "TRUE" : "FALSE") << ", "
-      << sqlString(d.notes) << ");\n";
+      << ", " << sqlString(d.code().value()) << ", " << std::to_string(ledger_api::toInt(d.owner_type_id())) << ", "
+      << (d.ref_type_id() ? std::to_string(ledger_api::toInt(*d.ref_type_id())) : std::string("NULL")) << ", " << (d.allow_negative() ? "TRUE" : "FALSE")
+      << ", " << sqlString(d.notes().value()) << ");\n";
   }
   o << "\n-- migrate:down\n"
        "DELETE FROM ledger_account_type;\n"
@@ -445,11 +543,11 @@ std::string seedSql(const Catalog& c) noexcept
   return o.str();
 }
 
-std::optional<Unit> rakePointsUnit(const Unit& rake) noexcept
+std::optional<MoneyConfig> rakePointsUnit(const MoneyConfig& rake) noexcept
 {
-  const auto points = [&]() -> std::optional<MoneyType>
+  const auto points = [&rake]() noexcept -> std::optional<MoneyType>
   {
-    switch (rake.moneyType)
+    switch (rake.money_type_id())
     {
       case MoneyType::RealMoney:
         return MoneyType::RakePointsRealMoney;
@@ -465,39 +563,34 @@ std::optional<Unit> rakePointsUnit(const Unit& rake) noexcept
         return std::nullopt; // the ledger's own units are never raked
     }
   }();
-  return points ? std::optional<Unit>(Unit{
-                    .moneyType = *points,
-                    .currency  = rake.currency,
-                  })
-                : std::nullopt;
+  if (!points)
+  {
+    return std::nullopt;
+  }
+  return certain(MoneyConfigValidator::create({
+                   .money_type_id = *points,
+                   .currency_id   = rake.currency_id(),
+                 }),
+                 "a rake points unit");
 }
 
-TemplateRef v1(JournalTemplate id) noexcept
+TemplateVersion version1() noexcept
 {
-  return TemplateRef{
-    .id      = id,
-    .version = 1,
-  };
+  const auto one = TemplateVersion::create(1);
+  if (!one.value)
+  {
+    boxpp::fatal("template version 1: " + one.error.value_or("invalid"));
+  }
+  return *one.value;
 }
 
-AccountKey playerKey(AccountType type, OwnerId player, Unit unit, std::string ref) noexcept
+JournalTemplateRef v1(const JournalTemplate id) noexcept
 {
-  return AccountKey{
-    .type  = type,
-    .owner = player,
-    .unit  = unit,
-    .ref   = std::move(ref),
-  };
-}
-
-AccountKey houseKey(AccountType type, Unit unit, std::string ref) noexcept
-{
-  return AccountKey{
-    .type  = type,
-    .owner = 0,
-    .unit  = unit,
-    .ref   = std::move(ref),
-  };
+  return certain(JournalTemplateRefValidator::create({
+                   .template_id      = id,
+                   .template_version = version1(),
+                 }),
+                 "a template ref");
 }
 
 } // namespace ledger::chart

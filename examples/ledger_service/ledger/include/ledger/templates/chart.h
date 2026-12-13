@@ -1,7 +1,8 @@
 #pragma once
 
 // The standard chart of ledger accounts (proposal §5) and the template registry (§4): what each
-// value of the spec's enums means to the engine. Seeded into the DB (…_standard_chart.sql).
+// value of the spec's enums means to the engine, as the chart models (protocol/spec/models/chart).
+// Seeded into the DB (…_standard_chart.sql).
 
 #include "ledger/core/catalog.h"
 
@@ -15,7 +16,9 @@ namespace ledger::chart
 // The owner/ref/link types, account types and templates are the spec's enums (protocol/spec/enums): OwnerType,
 // RefType, LinkType, AccountType, JournalTemplate. The chart below describes each value.
 
-TemplateRef v1(JournalTemplate id) noexcept; // version 1 of a template
+// Version 1 of a template, the version every template of the chart has.
+TemplateVersion version1() noexcept;
+JournalTemplateRef v1(JournalTemplate id) noexcept;
 
 // Rake attribution (participation rake): not money. Rake raked in money type m is attributed in
 // m's rake points unit (RakePointsRealMoney for RealMoney, …), same currency, kRakePointsPerMinor
@@ -23,7 +26,7 @@ TemplateRef v1(JournalTemplate id) noexcept; // version 1 of a template
 // the points issued equal to house_rake x kRakePointsPerMinor.
 inline constexpr Amount kRakePointsPerMinor = 1'000'000;
 // The rake points unit of a raked unit; nullopt for a money type that is never raked.
-std::optional<Unit> rakePointsUnit(const Unit& rake) noexcept;
+std::optional<MoneyConfig> rakePointsUnit(const MoneyConfig& rake) noexcept;
 
 std::shared_ptr<Catalog> standardCatalog() noexcept;
 
@@ -34,9 +37,5 @@ std::string seedSql(const Catalog& catalog) noexcept;
 // ledger_reason, ledger_money_type, ledger_currency): every value of each YAML enum, its number and
 // its name. The migration 20261212120001_enum_catalog_values.sql is this text.
 std::string enumCatalogSql() noexcept;
-
-// Key helpers.
-AccountKey playerKey(AccountType type, OwnerId player, Unit unit, std::string ref = {}) noexcept;
-AccountKey houseKey(AccountType type, Unit unit, std::string ref = {}) noexcept; // house, external and pool types (owner 0)
 
 } // namespace ledger::chart

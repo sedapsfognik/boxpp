@@ -1,27 +1,103 @@
 #include "ledger/core/types.h"
 
+#include "PlanValidator.hpp"
+#include "StorageFailureValidator.hpp"
+#include "ledger/core/errors.h"
+
+#include <boxpp/safe.hpp>
+
 namespace ledger
 {
 
-std::string Unit::toString() const noexcept
+namespace
 {
-  return std::to_string(ledger_api::toInt(moneyType)) + "/" + std::to_string(ledger_api::toInt(currency));
+// The longest Refusal and Message (protocol/spec/types).
+constexpr std::uint64_t kMaxRefusal = 1024;
+constexpr std::uint64_t kMaxMessage = 65536;
+
+// A UTF-8 continuation byte (10xxxxxx): never the first byte of a character.
+bool continuesCharacter(const char c) noexcept
+{
+  return (static_cast<std::uint8_t>(c) & 0xC0) == 0x80;
+}
+} // namespace
+
+std::string cut(const std::string& words, const std::uint64_t maxBytes) noexcept
+{
+  if (words.empty())
+  {
+    return "-";
+  }
+  if (words.size() <= maxBytes)
+  {
+    return words;
+  }
+  std::uint64_t end = maxBytes;
+  while (end > 0 && continuesCharacter(boxpp::charAt(words, end)))
+  {
+    --end;
+  }
+  return end == 0 ? std::string(boxpp::slice(words, 0, maxBytes)) : std::string(boxpp::slice(words, 0, end));
 }
 
-std::string AccountKey::toString() const noexcept
+Refusal refusal(const std::string& why) noexcept
 {
-  const std::string s = "type=" + std::to_string(ledger_api::toInt(type)) + " owner=" + std::to_string(owner) + " unit=" + unit.toString();
-  return ref.empty() ? s : s + " ref=" + ref;
+  const auto made = Refusal::create(cut(why, kMaxRefusal));
+  if (!made.value)
+  {
+    boxpp::fatal("a refusal cut to its type: " + made.error.value_or("invalid"));
+  }
+  return *made.value;
 }
 
-Plan Plan::rejected(std::string why) noexcept
+Message message(const std::string& words) noexcept
 {
-  return Plan{.reject = std::move(why)};
+  const auto made = Message::create(cut(words, kMaxMessage));
+  if (!made.value)
+  {
+    boxpp::fatal("a message cut to its type: " + made.error.value_or("invalid"));
+  }
+  return *made.value;
 }
 
-bool PostOutcome::ok() const noexcept
+StorageFailure storageFailure(const StorageFault fault, const std::string& words) noexcept
 {
-  return result == PostingResult::Posted || result == PostingResult::AlreadyPosted || result == PostingResult::NothingToPost;
+  return certain(StorageFailureValidator::create({
+                   .fault   = fault,
+                   .message = message(words.empty() ? std::string("storage failure") : words),
+                 }),
+                 "storage failure");
+}
+
+std::string toText(const MoneyConfig& unit) noexcept
+{
+  return std::to_string(ledger_api::toInt(unit.money_type_id())) + "/" + std::to_string(ledger_api::toInt(unit.currency_id()));
+}
+
+std::string toText(const Account& account) noexcept
+{
+  const std::string s = "type=" + std::to_string(ledger_api::toInt(account.type_id())) + " owner=" + std::to_string(account.owner_id().value()) +
+                        " unit=" + std::to_string(ledger_api::toInt(account.money_type_id())) + "/" + std::to_string(ledger_api::toInt(account.currency_id()));
+  return account.ref().value().empty() ? s : s + " ref=" + account.ref().value();
+}
+
+Plan rejected(const std::string& why) noexcept
+{
+  return certain(PlanValidator::create({.reject = refusal(why)}), "a rejecting plan");
+}
+
+Plan planned(std::vector<TransferLine> transfers, std::vector<Account> closeAfter) noexcept
+{
+  return certain(PlanValidator::create({
+                   .transfers   = std::move(transfers),
+                   .close_after = std::move(closeAfter),
+                 }),
+                 "a plan");
+}
+
+bool posted(const PostingOutcome& outcome) noexcept
+{
+  return outcome.result() == PostingResult::Posted || outcome.result() == PostingResult::AlreadyPosted || outcome.result() == PostingResult::NothingToPost;
 }
 
 } // namespace ledger

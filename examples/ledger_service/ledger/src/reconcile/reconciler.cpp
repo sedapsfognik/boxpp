@@ -1,8 +1,14 @@
 #include "ledger/reconcile/reconciler.h"
 
+#include "AccountDataValidator.hpp"
+#include "CheckpointDataValidator.hpp"
+#include "ReconcileOptionsValidator.hpp"
+#include "ReconcileReportValidator.hpp"
+#include "UnitSumDataValidator.hpp"
+#include "ViolationValidator.hpp"
+#include "generated/cpp/types/InvariantCode.hpp"
+#include "generated/cpp/types/ReconcileBatch.hpp"
 #include "ledger/core/checked.h"
-#include "ledger/engine/ledger.h"
-#include "ledger/storage/rows.h"
 
 #include <map>
 #include <set>
@@ -12,13 +18,38 @@
 namespace ledger
 {
 
-bool ReconcileReport::clean() const noexcept
+ReconcileOptions defaultReconcileOptions() noexcept
 {
-  return violations.empty() && !error;
+  const auto batch = ledger_api::ReconcileBatch::create(1000);
+  if (!batch.value)
+  {
+    boxpp::fatal("a reconciliation batch of 1000: " + batch.error.value_or("invalid"));
+  }
+  return certain(ReconcileOptionsValidator::create({
+                   .save_checkpoints      = true,
+                   .journal_entries_after = 0,
+                   .batch                 = *batch.value,
+                 }),
+                 "the default reconciliation");
+}
+
+bool clean(const ReconcileReport& report) noexcept
+{
+  return report.violations().empty() && !report.error();
 }
 
 Reconciler::Reconciler(const Catalog& catalog, StorageReader& storage) noexcept : catalog_(catalog), storage_(storage)
 {
+}
+
+ReconcileReport Reconciler::run() noexcept
+{
+  return run(Reconciliation(defaultReconcileOptions()));
+}
+
+ReconcileReport Reconciler::run(const ReconcileOptions& options) noexcept
+{
+  return run(Reconciliation(options));
 }
 
 namespace
@@ -38,101 +69,104 @@ std::string toDecimal(__int128 v) noexcept
   return negative ? "-" + digits : digits;
 }
 
-// A row the storage handed out that the reconciler can't read (a null model): the storage broke its
-// contract.
-StorageFailure unreadable(const std::string& what) noexcept
+// A finding: the invariant (one of the README's codes, written here), what it is about and why.
+Violation violation(const char* invariant, const std::uint64_t subject, const std::string& words) noexcept
 {
-  return storageFailure(StorageFault::Corrupt, what);
+  const auto code = ledger_api::InvariantCode::create(invariant);
+  if (!code.value)
+  {
+    boxpp::fatal(std::string("invariant code ") + invariant + ": " + code.error.value_or("invalid"));
+  }
+  return certain(ViolationValidator::create({
+                   .invariant = *code.value,
+                   .subject   = subject,
+                   .message   = message(words),
+                 }),
+                 "a violation");
 }
 } // namespace
 
-ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
+ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
 {
-  ReconcileReport r;
-  const auto add = [&](const char* inv, std::uint64_t subject, std::string msg) noexcept
+  ReconcileReport::Fields r{};
+  const auto add = [&r](const char* invariant, const std::uint64_t subject, const std::string& words) noexcept
   {
-    r.violations.push_back(Violation{
-      .invariant = inv,
-      .subject   = subject,
-      .message   = std::move(msg),
-    });
+    r.violations.push_back(violation(invariant, subject, words));
+  };
+  const auto finish = [&r]() noexcept
+  {
+    return certain(ReconcileReportValidator::create(r), "a reconciliation report");
   };
   // A storage failure ends the run: the report says where.
-  const auto stop = [&](const StorageFailure& f, const std::string& where) noexcept
+  const auto stop = [&r, &finish](const StorageFailure& f, const std::string& where) noexcept
   {
-    r.error = "storage failed while " + where + ": " + f.message;
-    return r;
+    r.error = message("storage failed while " + where + ": " + f.message().value());
+    return finish();
   };
+  const std::uint64_t batch = opt.batch().value();
 
   // Per account: I2 (balance = chain), I3 (seq contiguous), I4 (no forbidden negative), I10 (shape),
   // closed accounts hold 0 (I7, generic form).
-  std::map<AccountId, AccountKey> keys;
-  for (AccountId after = 0;;)
+  std::map<AccountId, MoneyConfig> units;
+  for (std::optional<AccountId> after = std::nullopt;;)
   {
-    const auto accounts = storage_.accountsAfter(after, opt.batch);
-    if (!accounts.ok())
+    const auto read            = storage_.accountsAfter(after, batch);
+    const auto* const accounts = valueOf(read);
+    if (!accounts)
     {
-      return stop(*accounts.failure, "reading accounts");
+      return stop(failureOf(read), "reading accounts");
     }
-    if (accounts.value.empty())
+    if (accounts->empty())
     {
       break;
     }
-    for (const auto& row : accounts.value)
+    for (const auto& row : *accounts)
     {
-      if (!row)
-      {
-        return stop(unreadable("an account row is missing"), "reading accounts");
-      }
-      const AccountId id          = row->id().value();
-      const Seq accountSeq        = row->seq().value();
-      const Amount accountBalance = row->balance().value();
-      const AccountStatus status  = row->status_id();
-      const AccountKey key        = rows::key(*row);
-      after                       = id;
-      keys.emplace(id, key);
-      ++r.accountsChecked;
+      const std::uint64_t id      = row.id().value();
+      const std::uint64_t seqNow  = row.seq().value();
+      const Amount accountBalance = row.balance().value();
+      after                       = row.id();
+      units.insert_or_assign(row.id(), AccountDataValidator::toMoneyConfig(row));
+      ++r.accounts_checked;
       const std::uint64_t before = r.violations.size();
-      const auto* const type     = catalog_.accountType(key.type);
-      if (const auto e = catalog_.checkKeyShape(key))
+      const auto* const type     = catalog_.accountType(row.type_id());
+      if (const auto e = catalog_.checkAccountShape(AccountDataValidator::toAccount(row)))
       {
         add("I10", id, *e);
       }
-      const auto* const ownerType = type ? catalog_.ownerType(type->ownerType) : nullptr;
-      if (ownerType && ownerType->hasOwnerId && opt.ownerExists && !opt.ownerExists(type->ownerType, key.owner))
+      const auto* const ownerType = type ? catalog_.ownerType(type->owner_type_id()) : nullptr;
+      if (type && ownerType && ownerType->has_owner_id() && opt.ownerExists && !opt.ownerExists(type->owner_type_id(), row.owner_id()))
       {
-        add("I10", id, "owner " + std::to_string(key.owner) + " does not exist");
+        add("I10", id, "owner " + std::to_string(row.owner_id().value()) + " does not exist");
       }
 
-      const auto checkpoint = storage_.checkpoint(id);
-      if (!checkpoint.ok())
+      const auto readCheckpoint    = storage_.checkpoint(row.id());
+      const auto* const checkpoint = valueOf(readCheckpoint);
+      if (!checkpoint)
       {
-        return stop(*checkpoint.failure, "reading a checkpoint");
+        return stop(failureOf(readCheckpoint), "reading a checkpoint");
       }
-      const Seq verifiedSeq        = checkpoint.value ? checkpoint.value->verified_seq().value() : 0;
-      const Amount verifiedBalance = checkpoint.value ? checkpoint.value->verified_balance().value() : 0;
-      const auto postings          = storage_.postingsOf(id, verifiedSeq);
-      if (!postings.ok())
+      const CheckpointData* const verified = *checkpoint ? &**checkpoint : nullptr;
+      const std::uint64_t verifiedSeq      = verified ? verified->verified_seq().value() : 0;
+      const auto readPostings              = storage_.postingsOf(row.id(), verified ? std::optional<Seq>(verified->verified_seq()) : std::nullopt);
+      const auto* const postings           = valueOf(readPostings);
+      if (!postings)
       {
-        return stop(*postings.failure, "reading postings");
+        return stop(failureOf(readPostings), "reading postings");
       }
-      Seq seq        = verifiedSeq;
-      Amount balance = verifiedBalance;
-      for (const auto& p : postings.value)
+      std::uint64_t seq = verifiedSeq;
+      Amount balance    = verified ? verified->verified_balance().value() : 0;
+      for (const auto& p : *postings)
       {
-        if (!p)
-        {
-          return stop(unreadable("a posting row of account " + std::to_string(id) + " is missing"), "reading postings");
-        }
-        const Seq postingSeq      = p->seq().value();
-        const Amount balanceAfter = p->balance_after().value();
-        ++r.postingsChecked;
+        const std::uint64_t postingSeq = p.seq().value();
+        const Amount balanceAfter      = p.balance_after().value();
+        ++r.postings_checked;
         if (postingSeq != seq + 1)
         {
           add("I3", id, "seq gap or duplicate: expected " + std::to_string(seq + 1) + ", found " + std::to_string(postingSeq));
         }
         seq             = postingSeq;
-        const auto next = checked::add(balance, p->amount().value());
+        const auto next = checked::add(balance, p.amount().value());
         if (!next || balanceAfter != *next)
         {
           add("I2", id, "balance_after chain broken at seq " + std::to_string(postingSeq));
@@ -142,36 +176,40 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
         {
           balance = *next;
         }
-        if (type && !type->allowNegative && balanceAfter < 0)
+        if (type && !type->allow_negative() && balanceAfter < 0)
         {
           add("I4", id, "negative balance at seq " + std::to_string(postingSeq));
         }
       }
-      if (seq != accountSeq)
+      if (seq != seqNow)
       {
-        add("I3", id, "account seq " + std::to_string(accountSeq) + " != last posting " + std::to_string(seq));
+        add("I3", id, "account seq " + std::to_string(seqNow) + " != last posting " + std::to_string(seq));
       }
       if (balance != accountBalance)
       {
         add("I2", id, "running balance " + std::to_string(accountBalance) + " != sum of postings " + std::to_string(balance));
       }
-      if (type && !type->allowNegative && accountBalance < 0)
+      if (type && !type->allow_negative() && accountBalance < 0)
       {
         add("I4", id, "negative running balance");
       }
-      if (status == AccountStatus::Closed && accountBalance != 0)
+      if (row.status_id() == AccountStatus::Closed && accountBalance != 0)
       {
         add("I7", id, "closed account holds " + std::to_string(accountBalance));
       }
 
-      if (opt.saveCheckpoints && r.violations.size() == before && accountSeq > verifiedSeq)
+      if (opt.save_checkpoints() && r.violations.size() == before && seqNow > verifiedSeq)
       {
-        const auto cp = rows::checkpoint(id, accountSeq, accountBalance);
-        if (!cp.value || !*cp.value)
+        const auto saved = made(CheckpointDataValidator::create({
+          .account_id       = row.id(),
+          .verified_seq     = row.seq(),
+          .verified_balance = row.balance(),
+        }));
+        if (!saved.value)
         {
-          return stop(unreadable(cp.error), "saving a checkpoint");
+          return stop(storageFailure(StorageFault::Corrupt, saved.error), "saving a checkpoint");
         }
-        if (const auto f = storage_.saveCheckpoint(**cp.value))
+        if (const auto f = storage_.saveCheckpoint(*saved.value))
         {
           return stop(*f, "saving a checkpoint");
         }
@@ -179,45 +217,41 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
     }
   }
 
-  // Per entry: I1 (Σ = 0 per unit), I1b (two matching postings per transfer), I5 (no unit crossing).
-  for (JournalEntryId after = opt.entriesAfter;;)
+  // Per journal entry: I1 (Σ = 0 per unit), I1b (two matching postings per transfer), I5 (no unit
+  // crossing). Journal entry ids start at 1, so a start of 0 is no id: from the first.
+  for (std::optional<JournalEntryId> after = JournalEntryId::create(opt.journal_entries_after()).value;;)
   {
-    const auto entries = storage_.entriesAfter(after, opt.batch);
-    if (!entries.ok())
+    const auto read                  = storage_.journalEntriesAfter(after, batch);
+    const auto* const journalEntries = valueOf(read);
+    if (!journalEntries)
     {
-      return stop(*entries.failure, "reading journal entries");
+      return stop(failureOf(read), "reading journal entries");
     }
-    if (entries.value.empty())
+    if (journalEntries->empty())
     {
       break;
     }
-    for (const auto& entry : entries.value)
+    for (const auto& e : *journalEntries)
     {
-      if (!entry)
-      {
-        return stop(unreadable("a journal entry row is missing"), "reading journal entries");
-      }
-      const JournalEntryData& e = *entry;
-      const JournalEntryId eid  = e.id().value();
-      after                     = eid;
-      ++r.entriesChecked;
-      std::map<Unit, __int128> sums;
+      const std::uint64_t eid = e.id().value();
+      after                   = e.id();
+      ++r.journal_entries_checked;
+      std::map<MoneyConfig, __int128> sums;
       for (const auto& p : e.postings())
       {
-        const AccountId account = p.account_id().value();
-        const auto it           = keys.find(account);
-        if (it == keys.end())
+        const auto* const unit = boxpp::valueAt(units, p.account_id());
+        if (!unit)
         {
-          add("I1", eid, "posting on unknown account " + std::to_string(account));
+          add("I1", eid, "posting on unknown account " + std::to_string(p.account_id().value()));
           continue;
         }
-        sums.try_emplace(it->second.unit, 0).first->second += p.amount().value();
+        sums.try_emplace(*unit, 0).first->second += p.amount().value();
       }
       for (const auto& [unit, sum] : sums)
       {
         if (sum != 0)
         {
-          add("I1", eid, "entry doesn't balance: " + toDecimal(sum));
+          add("I1", eid, "journal entry doesn't balance: " + toDecimal(sum));
         }
       }
       if (e.postings().size() != e.transfers().size() * 2)
@@ -227,16 +261,14 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
       std::map<TransferId, std::vector<const PostingData*>> byTransfer;
       for (const auto& p : e.postings())
       {
-        byTransfer.try_emplace(p.transfer_id().value()).first->second.push_back(&p);
+        byTransfer.try_emplace(p.transfer_id()).first->second.push_back(&p);
       }
       for (const auto& t : e.transfers())
       {
-        const TransferId tid   = t.id().value();
-        const AccountId fromId = t.from_account_id().value();
-        const AccountId toId   = t.to_account_id().value();
-        const Amount amount    = t.amount().value();
-        const auto* const ps   = boxpp::valueAt(byTransfer, tid);
-        const bool ok          = ps && ps->size() == 2 && [&]() noexcept
+        const std::uint64_t tid = t.id().value();
+        const Amount amount     = t.amount().value();
+        const auto* const ps    = boxpp::valueAt(byTransfer, t.id());
+        const bool matches      = ps && ps->size() == 2 && [&]() noexcept
         {
           const auto* const first  = boxpp::elementAt(*ps, 0);
           const auto* const second = boxpp::elementAt(*ps, 1);
@@ -247,16 +279,16 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
           const bool firstIsDebit       = (*first)->amount().value() < 0;
           const PostingData* const from = firstIsDebit ? *first : *second;
           const PostingData* const to   = firstIsDebit ? *second : *first;
-          return from->account_id().value() == fromId && to->account_id().value() == toId && amount > 0 && from->amount().value() == -amount &&
+          return from->account_id() == t.from_account_id() && to->account_id() == t.to_account_id() && from->amount().value() == -amount &&
                  to->amount().value() == amount;
         }();
-        if (!ok)
+        if (!matches)
         {
           add("I1b", eid, "transfer " + std::to_string(tid) + " doesn't match its postings");
         }
-        const auto f  = keys.find(fromId);
-        const auto to = keys.find(toId);
-        if (f != keys.end() && to != keys.end() && f->second.unit != to->second.unit)
+        const auto* const fromUnit = boxpp::valueAt(units, t.from_account_id());
+        const auto* const toUnit   = boxpp::valueAt(units, t.to_account_id());
+        if (fromUnit && toUnit && *fromUnit != *toUnit)
         {
           add("I5", eid, "transfer " + std::to_string(tid) + " crosses units");
         }
@@ -265,81 +297,77 @@ ReconcileReport Reconciler::run(const ReconcileOptions& opt) noexcept
   }
 
   // I9: global Σ of balances = 0 per unit.
-  const auto sums = storage_.balanceSumsByUnit();
-  if (!sums.ok())
+  const auto readSums    = storage_.balanceSumsByUnit();
+  const auto* const sums = valueOf(readSums);
+  if (!sums)
   {
-    return stop(*sums.failure, "summing balances");
+    return stop(failureOf(readSums), "summing balances");
   }
-  for (const auto& s : sums.value)
+  for (const auto& s : *sums)
   {
-    if (!s)
+    if (s.sum().value() != 0)
     {
-      return stop(unreadable("a balance sum row is missing"), "summing balances");
-    }
-    if (s->sum().value() != 0)
-    {
-      add("I9", 0, "unit " + rows::unitOf(*s).toString() + " sums to " + std::to_string(s->sum().value()));
+      add("I9", 0, "unit " + toText(UnitSumDataValidator::toMoneyConfig(s)) + " sums to " + std::to_string(s.sum().value()));
     }
   }
 
   // I11: linked balances (e.g. rake points issued == house_rake x 10^6), per unit.
   for (const auto& link : catalog_.balanceLinks())
   {
-    const auto sources = storage_.balanceSumsOfType(link.source);
-    const auto targets = storage_.balanceSumsOfType(link.target);
-    if (!sources.ok() || !targets.ok())
+    const std::string linkName = link.name().value();
+    const auto readSources     = storage_.balanceSumsOfType(link.source_type_id());
+    const auto readTargets     = storage_.balanceSumsOfType(link.target_type_id());
+    const auto* const sources  = valueOf(readSources);
+    const auto* const targets  = valueOf(readTargets);
+    if (!sources)
     {
-      return stop(sources.ok() ? *targets.failure : *sources.failure, "summing " + link.name);
+      return stop(failureOf(readSources), "summing " + linkName);
     }
-    std::map<Unit, __int128> expected; // target unit -> Σ source x ratio
-    for (const auto& s : sources.value)
+    if (!targets)
     {
-      if (!s)
+      return stop(failureOf(readTargets), "summing " + linkName);
+    }
+    std::map<MoneyConfig, __int128> expected; // target unit -> Σ source x ratio
+    for (const auto& s : *sources)
+    {
+      const MoneyConfig unit = UnitSumDataValidator::toMoneyConfig(s);
+      const Amount sum       = s.sum().value();
+      if (const auto target = link.targetUnit ? link.targetUnit(unit) : std::nullopt)
       {
-        return stop(unreadable("a balance sum row is missing"), "summing " + link.name);
-      }
-      const Unit unit  = rows::unitOf(*s);
-      const Amount sum = s->sum().value();
-      if (const auto target = link.targetUnit(unit))
-      {
-        expected.try_emplace(*target, 0).first->second += static_cast<__int128>(sum) * link.ratio;
+        expected.try_emplace(*target, 0).first->second += static_cast<__int128>(sum) * link.ratio().value();
       }
       else if (sum != 0)
       {
-        add("I11", 0, link.name + ": unit " + unit.toString() + " has no linked unit");
+        add("I11", 0, linkName + ": unit " + toText(unit) + " has no linked unit");
       }
     }
-    std::map<Unit, Amount> actual;
-    for (const auto& s : targets.value)
+    std::map<MoneyConfig, Amount> actual;
+    for (const auto& s : *targets)
     {
-      if (!s)
-      {
-        return stop(unreadable("a balance sum row is missing"), "summing " + link.name);
-      }
-      actual.insert_or_assign(rows::unitOf(*s), s->sum().value());
+      actual.insert_or_assign(UnitSumDataValidator::toMoneyConfig(s), s.sum().value());
     }
-    std::set<Unit> units;
-    for (const auto& [u, _] : expected)
+    std::set<MoneyConfig> all;
+    for (const auto& [unit, sum] : expected)
     {
-      units.insert(u);
+      all.insert(unit);
     }
-    for (const auto& [u, _] : actual)
+    for (const auto& [unit, sum] : actual)
     {
-      units.insert(u);
+      all.insert(unit);
     }
-    for (const auto& u : units)
+    for (const auto& unit : all)
     {
-      const auto* const expectedSum = boxpp::valueAt(expected, u);
-      const auto* const actualSum   = boxpp::valueAt(actual, u);
+      const auto* const expectedSum = boxpp::valueAt(expected, unit);
+      const auto* const actualSum   = boxpp::valueAt(actual, unit);
       const __int128 e              = expectedSum ? *expectedSum : 0;
       const __int128 t              = actualSum ? *actualSum : 0;
       if (e + t != 0)
       {
-        add("I11", 0, link.name + ": unit " + u.toString() + " holds " + toDecimal(t) + ", expected " + toDecimal(-e));
+        add("I11", 0, linkName + ": unit " + toText(unit) + " holds " + toDecimal(t) + ", expected " + toDecimal(-e));
       }
     }
   }
-  return r;
+  return finish();
 }
 
 } // namespace ledger

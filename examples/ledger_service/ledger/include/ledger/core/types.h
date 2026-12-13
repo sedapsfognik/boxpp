@@ -1,10 +1,23 @@
 #pragma once
 
-// Core value types of the ledger. Pure data, no I/O. Every kind of value the chart names (account
-// types, templates, owner/ref/link types, money types, currencies, reasons, posting results) is an
-// enum generated from the service's spec (protocol/spec/enums/*.yaml): the YAML is the definition,
-// the code uses the generated enum, and raw numbers become enums only at the storage boundary.
+// The ledger's vocabulary. Every value the engine, the templates and the storages pass around is a
+// generated model or strong type of the protocol (protocol/spec): requests and events in,
+// `…Data` from the storage, core models in between (Account, TransferLine, JournalEntryDraft, Plan,
+// PostingOutcome, …), responses out. Nothing here re-declares one of them. What stays hand-written
+// is what a model can't be: an interface (BalanceView), a callback (Planner) and the one class that
+// carries a callback next to its generated data (JournalEntrySpec).
 
+#include "Account.hpp"
+#include "AccountData.hpp"
+#include "Funds.hpp"
+#include "JournalEntryDraft.hpp"
+#include "JournalEntryLink.hpp"
+#include "JournalTemplateRef.hpp"
+#include "MoneyConfig.hpp"
+#include "Plan.hpp"
+#include "PostingOutcome.hpp"
+#include "SignedFunds.hpp"
+#include "TransferLine.hpp"
 #include "generated/cpp/enums/AccountStatus.hpp"
 #include "generated/cpp/enums/AccountType.hpp"
 #include "generated/cpp/enums/Currency.hpp"
@@ -15,198 +28,88 @@
 #include "generated/cpp/enums/PostingResult.hpp"
 #include "generated/cpp/enums/RefType.hpp"
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
-#include "types/GroupRef.hpp"
+#include "generated/cpp/types/AccountId.hpp"
+#include "generated/cpp/types/Cents.hpp"
+#include "generated/cpp/types/IdempotencyKey.hpp"
+#include "generated/cpp/types/JournalEntryId.hpp"
+#include "generated/cpp/types/NonZeroCents.hpp"
+#include "generated/cpp/types/OwnerId.hpp"
+#include "generated/cpp/types/PositiveCents.hpp"
+#include "generated/cpp/types/Seq.hpp"
+#include "generated/cpp/types/TemplateVersion.hpp"
+#include "generated/cpp/types/TransferId.hpp"
 
-#include <compare>
 #include <cstdint>
 #include <functional>
-#include <map>
-#include <optional>
 #include <string>
 #include <vector>
-
-#include <initializer_list>
 
 namespace ledger
 {
 
-// The spec's enums, by the names the ledger uses
-using AccountType         = ledger_api::AccountType;         // the chart of accounts (player_available, house_rake, ...)
-using AccountStatus       = ledger_api::AccountStatus;       // whether an account takes postings (open, closed)
-using JournalTemplate     = ledger_api::JournalTemplate;     // the posting rule (deposit_approve, hand_settlement, ...)
-using OwnerType           = ledger_api::OwnerType;           // player, house, external, pool
-using RefType             = ledger_api::RefType;             // what an account's ref names (game session, bonus, shard, ...)
-using LinkType            = ledger_api::LinkType;            // what a journal entry link points at (payment tx, game round, ...)
-using MoneyType           = ledger_api::MoneyType;           // real, play, chips, and the ledger's non-cash units (wager, allowance, rake points)
-using Currency            = ledger_api::Currency;            // ISO 4217 numeric code, or the ledger's own for chips and coins
-using UpdateBalanceReason = ledger_api::UpdateBalanceReason; // the platform's reason: stored, validated per template
-using PostingResult       = ledger_api::PostingResult;       // what a posting did
+// The spec's enums and strong types, by the names the ledger uses.
+using ledger_api::AccountStatus;       // whether an account takes postings (open, closed)
+using ledger_api::AccountType;         // the chart of accounts (player_available, house_rake, ...)
+using ledger_api::Currency;            // ISO 4217 numeric code, or the ledger's own for chips and coins
+using ledger_api::JournalTemplate;     // the posting rule (deposit_approved, hand_settled, ...)
+using ledger_api::LinkType;            // what a journal entry link points at (payment tx, game round, ...)
+using ledger_api::MoneyType;           // real, play, chips, and the ledger's non-cash units
+using ledger_api::OwnerType;           // player, house, external, pool
+using ledger_api::PostingResult;       // what a posting did
+using ledger_api::RefType;             // what an account's ref names (game session, bonus, shard, ...)
+using ledger_api::UpdateBalanceReason; // the platform's reason: stored, validated per template
 
-// Money and positions in the journal
-using Amount = std::int64_t;  // signed amount in minor units of its unit (cents, chips, WAGER points); never floating point
-using Seq    = std::uint64_t; // per-account version: +1 per posting, contiguous from 1 (ledger_account.seq, ledger_posting.seq)
+using ledger_api::AccountId;
+using ledger_api::Cents;
+using ledger_api::IdempotencyKey;
+using ledger_api::JournalEntryId;
+using ledger_api::NonZeroCents;
+using ledger_api::OwnerId;
+using ledger_api::PositiveCents;
+using ledger_api::Seq;
+using ledger_api::TemplateVersion;
+using ledger_api::TransferId;
 
-// Row ids (assigned by the storage; never chosen by callers)
-using AccountId      = std::uint64_t; // ledger_account.id: one ledger account (resolved from an AccountKey)
-using JournalEntryId = std::uint64_t; // ledger_journal_entry.id: one business event
-using TransferId     = std::uint64_t; // ledger_transfer.id: one "from -> to : amount" movement inside an entry
+// What arithmetic on money gives: strong numbers compute in their root primitive
+// (<boxpp/types/strong_number.hpp>), and a result is typed again with Cents::create and friends.
+// Never a floating-point number.
+using Amount = std::int64_t;
 
-// Who owns a ledger account within its owner type: the player id for players, 0 for the others
-using OwnerId = std::uint64_t;
+// Stable text forms, part of some idempotency keys (opening balance, restore): keep them once used
+// in production. "1/978"; "type=1 owner=5 unit=1/978 ref=t1".
+std::string toText(const MoneyConfig& unit) noexcept;
+std::string toText(const Account& account) noexcept;
 
-// A template's version; a changed rule is a new version, old entries keep theirs
-using TemplateVersion = std::uint16_t;
-
-// What an amount is measured in: a money type and a currency, always both (the API's MoneyConfig;
-// with an amount, Funds). A journal entry balances to zero per unit. A non-cash unit (wagering
-// progress, a bonus allowance, the live-bonus slot, rake points) is just another money type.
-struct Unit
-{
-  MoneyType moneyType{};
-  Currency currency{};
-  auto operator<=>(const Unit&) const = default;
-
-  // "moneyType/currency", e.g. "1/978".
-  std::string toString() const noexcept;
-};
-
-// An amount with its unit: what the API calls Funds. Every amount a template takes is one, so no
-// amount travels without its money type and currency. `amount` may be signed where a template
-// says so (a manual adjustment, a hand's net).
-struct Funds
-{
-  Unit unit;
-  Amount amount                        = 0;
-  auto operator<=>(const Funds&) const = default;
-};
-
-// Whether every Funds is in `unit` (nullopt ones are absent and pass).
-inline bool allIn(const Unit& unit, std::initializer_list<std::optional<Funds>> funds) noexcept
-{
-  for (const auto& f : funds)
-  {
-    if (f && f->unit != unit)
-    {
-      return false;
-    }
-  }
-  return true;
-}
-
-// Identifies one ledger account. Accounts are created lazily the first time a key is used.
-struct AccountKey
-{
-  AccountType type{};
-  OwnerId owner = 0; // id within the type's owner type; 0 when the owner type has no ids
-  Unit unit;
-  std::string ref; // id of the type's ref type; empty when the type has none
-  auto operator<=>(const AccountKey&) const = default;
-
-  // "type=1 owner=5 unit=1/978 ref=t1". Part of some idempotency keys (opening balance, restore):
-  // keep the format stable once it is used in production.
-  std::string toString() const noexcept;
-};
-
-struct TransferSpec
-{
-  AccountKey from;
-  AccountKey to;
-  Amount amount                                = 0;            // > 0; postings are derived: from −amount, to +amount
-  std::optional<ledger_api::GroupRef> groupRef = std::nullopt; // template-defined sub-group (poker: pot index)
-};
-
-// A reference from a journal entry to something outside the ledger.
-struct Link
-{
-  LinkType type{};
-  std::string ref;
-  auto operator<=>(const Link&) const = default;
-};
-
-struct TemplateRef
-{
-  JournalTemplate id{};
-  TemplateVersion version                    = 0;
-  auto operator<=>(const TemplateRef&) const = default;
-};
-
-struct AccountState
-{
-  AccountId id         = 0;
-  Amount balance       = 0;
-  Seq seq              = 0;
-  AccountStatus status = AccountStatus::Open;
-  bool exists          = false; // false when the account was created by this very entry
-};
-
-// Read access to the locked accounts while a planner runs.
+// Read access to the locked accounts while a planner runs. An account the draft didn't declare
+// (transfers, reads or close_after) isn't locked: it reads 0 / Closed and the engine refuses the
+// journal entry as Invalid.
 class BalanceView
 {
 public:
-  virtual ~BalanceView() = default;
-  // Balance of a locked account. A key the spec didn't declare (transfers, reads or closeAfter)
-  // isn't locked: it reads 0 and the engine refuses the entry as Invalid.
-  virtual Amount balance(const AccountKey& key) const noexcept = 0;
-  // Status of a locked account (Closed for a key the spec didn't declare, refused as above).
-  virtual AccountStatus status(const AccountKey& key) const noexcept = 0;
+  virtual ~BalanceView()                                              = default;
+  virtual Amount balance(const Account& account) const noexcept       = 0;
+  virtual AccountStatus status(const Account& account) const noexcept = 0;
 };
 
-// What a planner adds to the journal entry, decided on locked balances.
-struct Plan
-{
-  std::vector<TransferSpec> transfers = {};           // zero-amount transfers are dropped
-  std::vector<AccountKey> closeAfter  = {};           // closed after posting; must end at balance 0
-  std::optional<std::string> reject   = std::nullopt; // set → PreconditionFailed with this message
-
-  static Plan rejected(std::string why) noexcept;
-};
-
+// More transfers decided under the locks, on the balances there.
 using Planner = std::function<Plan(const BalanceView&)>;
 
-struct JournalEntrySpec
-{
-  // templ, reason and service: a template's spec() fills them; validateSpec refuses an entry without them.
-  TemplateRef templ{};
-  UpdateBalanceReason reason{};
-  std::string service                       = {}; // posting service, checked against the template's allow-list
-  std::optional<std::string> idempotencyKey = std::nullopt;
-  std::vector<Link> links                   = {};
-  std::optional<std::string> metadataJson   = std::nullopt;
-  std::optional<std::string> actor          = std::nullopt;
-  std::optional<std::string> comment        = std::nullopt;
+// A Plan that refuses the journal entry (PreconditionFailed) with these words, or one that adds
+// these transfers (zero amounts aren't transfers: a planner leaves them out) and closes accounts.
+Plan rejected(const std::string& why) noexcept;
+Plan planned(std::vector<TransferLine> transfers, std::vector<Account> closeAfter = {}) noexcept;
 
-  std::vector<TransferSpec> transfers = {};      // fixed transfers
-  std::vector<AccountKey> reads       = {};      // extra accounts the planner reads (locked, not moved)
-  Planner planner                     = nullptr; // optional: more transfers decided under the lock
-  std::string plannerInput            = {};      // the planner's parameters, part of the request hash
-  std::vector<AccountKey> closeAfter  = {};      // accounts to close after posting (must end at 0)
-  // Entries this one acts on (a rollback's targets). Checked under the locks: refused when one of
-  // them was reversed, or another entry of the same template already acted on it; and an entry
-  // acted on can no longer be reversed. Each becomes a JournalEntry link.
-  std::vector<JournalEntryId> actsOn = {};
+// What a template asks the engine to post: its generated draft, and the planner a model can't hold.
+struct JournalEntrySpec : JournalEntryDraft
+{
+  Planner planner = nullptr;
+
+  JournalEntrySpec(JournalEntryDraft draft, Planner plan = nullptr) noexcept : JournalEntryDraft(std::move(draft)), planner(std::move(plan))
+  {
+  }
 };
 
-struct PostedTransfer
-{
-  TransferId id = 0;
-  AccountKey from;
-  AccountKey to;
-  AccountId fromId                             = 0;
-  AccountId toId                               = 0;
-  Amount amount                                = 0;
-  std::optional<ledger_api::GroupRef> groupRef = std::nullopt;
-};
-
-struct PostOutcome
-{
-  PostingResult result   = PostingResult::Invalid;
-  JournalEntryId entryId = 0; // set for Posted and AlreadyPosted
-  std::string message;
-  std::vector<PostedTransfer> transfers = {}; // Posted only
-  std::map<AccountKey, Amount> balances = {}; // balances after the entry, Posted only
-  std::vector<AccountKey> closed        = {}; // NothingToPost only: empty accounts the call closed
-
-  bool ok() const noexcept;
-};
+// Whether the posting went through (Posted, AlreadyPosted, NothingToPost).
+bool posted(const PostingOutcome& outcome) noexcept;
 
 } // namespace ledger
