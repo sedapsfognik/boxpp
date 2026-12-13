@@ -8,18 +8,18 @@
 namespace ledger_service
 {
 
-Receipt answer(const PostingOutcome& outcome) noexcept
+Receipt receiptOf(const PostingOutcome& outcome) noexcept
 {
-  return outcome.result() == ledger::PostingResult::RetryTransaction ? refused(ledger::PostingResult::Unavailable, refusalText(outcome))
+  return outcome.result() == ledger::PostingResult::RetryTransaction ? refusedReceipt(ledger::PostingResult::Unavailable, refusalText(outcome))
                                                                      : PostingOutcomeValidator::toReceipt(outcome);
 }
 
-Receipt answer(const ledger::Result<ledger::JournalEntrySpec>& spec) noexcept
+Receipt receiptOfPosting(const ledger::Result<ledger::JournalEntrySpec>& spec) noexcept
 {
-  return answer(engine().post(spec));
+  return receiptOf(engine().post(spec));
 }
 
-Receipt refused(const ledger::PostingResult result, const std::string& why) noexcept
+Receipt refusedReceipt(const ledger::PostingResult result, const std::string& why) noexcept
 {
   return ledger::certain(ReceiptValidator::create({
                            .result = result,

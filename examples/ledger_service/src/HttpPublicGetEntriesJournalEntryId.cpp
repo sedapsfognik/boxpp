@@ -8,7 +8,7 @@
 
 BOXPP_HTTP(LedgerService, JournalEntryRef, query)
 {
-  const ledger_service::Read<JournalEntry> read = ledger_service::journalEntry(query->journal_entry_id());
+  const ledger_service::ReadAnswer<JournalEntry> read = ledger_service::journalEntry(query->journal_entry_id());
   if (read.model)
   {
     return Result::ok(*read.model);

@@ -7,6 +7,6 @@
 
 BOXPP_HTTP(LedgerService, PlayerRef, query)
 {
-  const ledger_service::Read<WithdrawalRevision> read = ledger_service::withdrawalRevision(query->player_id());
+  const ledger_service::ReadAnswer<WithdrawalRevision> read = ledger_service::withdrawalRevision(query->player_id());
   return read.model ? Result::ok(*read.model) : Result::serviceUnavailable(read.unavailable);
 }

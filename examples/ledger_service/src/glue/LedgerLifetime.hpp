@@ -14,16 +14,16 @@ struct RunningLedger;
 // onInit(): the engine over the `ledger` database, posting as "ledger_service". Refuses (false) when
 // the chart has errors or the database's catalog tables differ from it — a posting would otherwise
 // use ids the database disagrees on.
-bool start(LedgerService& service) noexcept;
+bool startLedger(LedgerService& service) noexcept;
 
 // onShutdown().
-void stop() noexcept;
+void stopLedger() noexcept;
 
-// The engine. Before start() (or after stop()) it is a ledger without storage: every posting is
+// The engine. Before startLedger() (or after stopLedger()) it is a ledger without storage: every posting is
 // Invalid and every read Failed, so nothing here throws.
 ledger::Ledger& engine() noexcept;
 
-// The engine with its catalog and storage, or nullptr before start() (and after stop()).
+// The engine with its catalog and storage, or nullptr before startLedger() (and after stopLedger()).
 const RunningLedger* runningLedger() noexcept;
 
 } // namespace ledger_service

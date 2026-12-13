@@ -10,13 +10,13 @@
 
 namespace
 {
-Receipt post(const BalanceAdjusted& body) noexcept
+Receipt postItem(const BalanceAdjusted& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::balance::adjusted(body));
+  return ledger_service::receiptOfPosting(ledger::templates::balance::adjusted(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, BalanceAdjusted, items)
 {
-  return Result::ok(ledger_service::each(items, post));
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

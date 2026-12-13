@@ -9,13 +9,13 @@
 
 namespace
 {
-Receipt post(const ManagedFlushed& body) noexcept
+Receipt postItem(const ManagedFlushed& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::managed::flushed(body));
+  return ledger_service::receiptOfPosting(ledger::templates::managed::flushed(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, ManagedFlushed, items)
 {
-  return Result::ok(ledger_service::each(items, post));
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

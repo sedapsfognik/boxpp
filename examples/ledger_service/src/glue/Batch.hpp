@@ -10,11 +10,11 @@
 namespace ledger_service
 {
 
-// Every item of a batch posted on its own by `post`, in order: one Receipt each (an empty item is
-// refused as Invalid). The handler answers the list with its 200 (`Result::ok`); what happened to
-// an item is in its Receipt.
+// Posts every item of a batch on its own, in order, through `postItem` (the handler's function for
+// one item): one Receipt each, an empty item refused as Invalid. The handler answers the list with
+// its 200 (`Result::ok`); what happened to an item is in its Receipt.
 template<typename Model>
-std::vector<Receipt> each(const std::vector<std::shared_ptr<Model>>& items, Receipt (*post)(const Model& item) noexcept) noexcept;
+std::vector<Receipt> postEach(const std::vector<std::shared_ptr<Model>>& items, Receipt (*postItem)(const Model& item) noexcept) noexcept;
 
 } // namespace ledger_service
 

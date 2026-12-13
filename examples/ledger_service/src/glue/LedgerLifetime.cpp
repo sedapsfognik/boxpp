@@ -23,12 +23,12 @@ namespace ledger_service
 namespace
 {
 
-// Set by start(), reset by stop().
+// Set by startLedger(), reset by stopLedger().
 std::unique_ptr<RunningLedger> running;
 
 // How the engine runs here: "ledger_service" on every journal entry it posts, and a database that
 // stays busy retried 10 times.
-LedgerOptions options() noexcept
+LedgerOptions ledgerOptions() noexcept
 {
   const std::optional<ledger_api::ServiceName> service = ledger_api::ServiceName::create("ledger_service").value;
   if (!service)
@@ -42,10 +42,10 @@ LedgerOptions options() noexcept
                          "the ledger's options");
 }
 
-// Before start(): a ledger with nothing to run on refuses everything, as values.
-ledger::Ledger& inert() noexcept
+// Before startLedger(): a ledger with nothing to run on refuses everything, as values.
+ledger::Ledger& inertLedger() noexcept
 {
-  static ledger::Ledger ledger{nullptr, nullptr, options()};
+  static ledger::Ledger ledger{nullptr, nullptr, ledgerOptions()};
   return ledger;
 }
 
@@ -107,7 +107,7 @@ bool databaseMatchesChart(ledger::pg::PostgresStorage& storage, const ledger::Ca
 
 } // namespace
 
-bool start(LedgerService& service) noexcept
+bool startLedger(LedgerService& service) noexcept
 {
   const std::shared_ptr<ledger::Catalog> catalog = ledger::chart::standardCatalog();
   if (!chartIsValid(catalog))
@@ -126,20 +126,20 @@ bool start(LedgerService& service) noexcept
   running = std::make_unique<RunningLedger>(RunningLedger{
     .catalog = catalog,
     .storage = storage,
-    .ledger  = std::make_unique<ledger::Ledger>(catalog, storage, options()),
+    .ledger  = std::make_unique<ledger::Ledger>(catalog, storage, ledgerOptions()),
   });
   spdlog::info("[ledger] chart in sync with postgres 'ledger': {} account types, {} templates", catalog->accountTypes().size(), catalog->templates().size());
   return true;
 }
 
-void stop() noexcept
+void stopLedger() noexcept
 {
   running.reset();
 }
 
 ledger::Ledger& engine() noexcept
 {
-  return running ? *running->ledger : inert();
+  return running ? *running->ledger : inertLedger();
 }
 
 const RunningLedger* runningLedger() noexcept

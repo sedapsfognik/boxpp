@@ -7,6 +7,6 @@
 
 BOXPP_HTTP(LedgerService, PlayerRef, query)
 {
-  const ledger_service::Read<PlayerBalances> read = ledger_service::playerBalances(query->player_id());
+  const ledger_service::ReadAnswer<PlayerBalances> read = ledger_service::playerBalances(query->player_id());
   return read.model ? Result::ok(*read.model) : Result::serviceUnavailable(read.unavailable);
 }

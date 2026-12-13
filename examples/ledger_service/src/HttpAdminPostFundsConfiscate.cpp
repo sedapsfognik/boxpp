@@ -10,13 +10,13 @@
 
 namespace
 {
-Receipt post(const FundsConfiscated& body) noexcept
+Receipt postItem(const FundsConfiscated& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::funds::confiscated(body));
+  return ledger_service::receiptOfPosting(ledger::templates::funds::confiscated(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, FundsConfiscated, items)
 {
-  return Result::ok(ledger_service::each(items, post));
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

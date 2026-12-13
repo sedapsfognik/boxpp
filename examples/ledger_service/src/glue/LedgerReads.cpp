@@ -15,11 +15,10 @@
 #include "src/glue/RunningLedger.hpp"
 #include "src/glue/StorageFailureText.hpp"
 
-#include <algorithm>
-#include <iterator>
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <spdlog/spdlog.h>
 
@@ -31,7 +30,7 @@ namespace
 
 // A stored row the API can't show: only a corrupt database (or a bug) makes one. Logged; a read
 // answers it as unavailable (a handler can't answer 500).
-std::string corrupt(const std::string& what) noexcept
+std::string logCorrupt(const std::string& what) noexcept
 {
   spdlog::error("[ledger] {}", what);
   return what;
@@ -50,13 +49,14 @@ ledger::ReadResult<std::optional<AccountData>> storedAccount(const ledger::Accou
 const JournalEntryData* callbackJournalEntry(const std::vector<JournalEntryData>& linked, const std::string& callbackId) noexcept
 {
   const std::string key = "casino:" + callbackId;
-  const auto found      = std::find_if(linked.begin(),
-                                  linked.end(),
-                                  [&key](const JournalEntryData& journalEntry) noexcept
-                                  {
-                                    return journalEntry.idempotency_key() && journalEntry.idempotency_key()->value() == key;
-                                  });
-  return found == linked.end() ? nullptr : &*found;
+  for (const JournalEntryData& journalEntry : linked)
+  {
+    if (journalEntry.idempotency_key() && journalEntry.idempotency_key()->value() == key)
+    {
+      return &journalEntry;
+    }
+  }
+  return nullptr;
 }
 
 // The transfers of a stored journal entry, their accounts named by what they are. Every account
@@ -79,62 +79,65 @@ std::vector<TransferLine> transferLines(const JournalEntryData& journalEntry, co
 
 } // namespace
 
-Read<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) noexcept
+ReadAnswer<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) noexcept
 {
   const std::optional<ledger_api::OwnerId> owner = ledger_api::OwnerId::create(player.value()).value;
   if (!owner)
   {
-    return Read<PlayerBalances>{.unavailable = corrupt("player " + std::to_string(player.value()) + " is no OwnerId")};
+    return ReadAnswer<PlayerBalances>{.unavailable = logCorrupt("player " + std::to_string(player.value()) + " is no OwnerId")};
   }
   const ledger::ReadResult<std::vector<AccountData>> read = engine().balancesOf(ledger::OwnerType::Player, *owner);
   const std::vector<AccountData>* const accounts          = ledger::valueOf(read);
   if (!accounts)
   {
-    return Read<PlayerBalances>{.unavailable = describe(ledger::failureOf(read))};
+    return ReadAnswer<PlayerBalances>{.unavailable = describe(ledger::failureOf(read))};
   }
   std::vector<AccountBalance> balances;
   balances.reserve(accounts->size());
-  std::transform(accounts->begin(), accounts->end(), std::back_inserter(balances), AccountDataValidator::toAccountBalance);
-  return Read<PlayerBalances>{.model = ledger::certain(PlayerBalancesValidator::create({
-                                                         .player_id = player,
-                                                         .accounts  = balances,
-                                                       }),
-                                                       "a player's balances")};
+  for (const AccountData& account : *accounts)
+  {
+    balances.push_back(AccountDataValidator::toAccountBalance(account));
+  }
+  return ReadAnswer<PlayerBalances>{.model = ledger::certain(PlayerBalancesValidator::create({
+                                                               .player_id = player,
+                                                               .accounts  = balances,
+                                                             }),
+                                                             "a player's balances")};
 }
 
-Read<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player) noexcept
+ReadAnswer<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player) noexcept
 {
   const std::optional<ledger_api::OwnerId> owner = ledger_api::OwnerId::create(player.value()).value;
   if (!owner)
   {
-    return Read<WithdrawalRevision>{.unavailable = corrupt("player " + std::to_string(player.value()) + " is no OwnerId")};
+    return ReadAnswer<WithdrawalRevision>{.unavailable = logCorrupt("player " + std::to_string(player.value()) + " is no OwnerId")};
   }
   const ledger::ReadResult<std::optional<ledger::JournalEntryId>> read =
     engine().latestJournalEntryOf(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequested);
   const std::optional<ledger::JournalEntryId>* const revision = ledger::valueOf(read);
   if (!revision)
   {
-    return Read<WithdrawalRevision>{.unavailable = describe(ledger::failureOf(read))};
+    return ReadAnswer<WithdrawalRevision>{.unavailable = describe(ledger::failureOf(read))};
   }
-  return Read<WithdrawalRevision>{.model = ledger::certain(WithdrawalRevisionValidator::create({
-                                                             .player_id = player,
-                                                             .revision  = *revision,
-                                                           }),
-                                                           "a withdrawal revision")};
+  return ReadAnswer<WithdrawalRevision>{.model = ledger::certain(WithdrawalRevisionValidator::create({
+                                                                   .player_id = player,
+                                                                   .revision  = *revision,
+                                                                 }),
+                                                                 "a withdrawal revision")};
 }
 
-Read<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept
+ReadAnswer<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept
 {
   const std::string named                                        = "journal entry " + std::to_string(id.value());
   const ledger::ReadResult<std::optional<JournalEntryData>> read = engine().journalEntry(id);
   const std::optional<JournalEntryData>* const found             = ledger::valueOf(read);
   if (!found)
   {
-    return Read<JournalEntry>{.unavailable = describe(ledger::failureOf(read))};
+    return ReadAnswer<JournalEntry>{.unavailable = describe(ledger::failureOf(read))};
   }
   if (!*found)
   {
-    return Read<JournalEntry>{.missing = "no " + named};
+    return ReadAnswer<JournalEntry>{.missing = "no " + named};
   }
   const JournalEntryData& stored = **found;
 
@@ -152,11 +155,11 @@ Read<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept
       const std::optional<AccountData>* const account                 = ledger::valueOf(storedRead);
       if (!account)
       {
-        return Read<JournalEntry>{.unavailable = describe(ledger::failureOf(storedRead))};
+        return ReadAnswer<JournalEntry>{.unavailable = describe(ledger::failureOf(storedRead))};
       }
       if (!*account)
       {
-        return Read<JournalEntry>{.unavailable = corrupt(named + " names account " + std::to_string(accountId.value()) + ", which isn't stored")};
+        return ReadAnswer<JournalEntry>{.unavailable = logCorrupt(named + " names account " + std::to_string(accountId.value()) + ", which isn't stored")};
       }
       accounts.emplace(accountId, AccountDataValidator::toAccount(**account));
     }
@@ -167,8 +170,8 @@ Read<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept
     const auto account = accounts.find(posting.account_id());
     if (account == accounts.end())
     {
-      return Read<JournalEntry>{
-        .unavailable = corrupt(named + " posts to account " + std::to_string(posting.account_id().value()) + " outside its transfers"),
+      return ReadAnswer<JournalEntry>{
+        .unavailable = logCorrupt(named + " posts to account " + std::to_string(posting.account_id().value()) + " outside its transfers"),
       };
     }
     postings.push_back(ledger::certain(PostingLineValidator::create({
@@ -180,23 +183,23 @@ Read<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept
                                        "a stored posting's line"));
   }
   // The stored journal entry is a valid model, so its fields already have the API's types.
-  return Read<JournalEntry>{.model = ledger::certain(JournalEntryValidator::create({
-                                                       .template_id               = stored.template_id(),
-                                                       .template_version          = stored.template_version(),
-                                                       .reason_id                 = stored.reason_id(),
-                                                       .service                   = stored.service(),
-                                                       .idempotency_key           = stored.idempotency_key(),
-                                                       .reverses_journal_entry_id = stored.reverses_journal_entry_id(),
-                                                       .actor                     = stored.actor(),
-                                                       .comment                   = stored.comment(),
-                                                       .id                        = stored.id(),
-                                                       .transfers                 = transferLines(stored, accounts),
-                                                       .postings                  = postings,
-                                                     }),
-                                                     "a stored journal entry")};
+  return ReadAnswer<JournalEntry>{.model = ledger::certain(JournalEntryValidator::create({
+                                                             .template_id               = stored.template_id(),
+                                                             .template_version          = stored.template_version(),
+                                                             .reason_id                 = stored.reason_id(),
+                                                             .service                   = stored.service(),
+                                                             .idempotency_key           = stored.idempotency_key(),
+                                                             .reverses_journal_entry_id = stored.reverses_journal_entry_id(),
+                                                             .actor                     = stored.actor(),
+                                                             .comment                   = stored.comment(),
+                                                             .id                        = stored.id(),
+                                                             .transfers                 = transferLines(stored, accounts),
+                                                             .postings                  = postings,
+                                                           }),
+                                                           "a stored journal entry")};
 }
 
-CasinoLegs casinoLegs(const std::vector<ledger_api::RefId>& callbackIds) noexcept
+CasinoLegs casinoLegsOf(const std::vector<ledger_api::RefId>& callbackIds) noexcept
 {
   CasinoLegs found;
   // The first account read that failed inside legsOf, which asks for the accounts it needs.

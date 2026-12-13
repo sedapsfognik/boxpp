@@ -10,20 +10,20 @@
 #include "generated/cpp/types/PlayerId.hpp"
 #include "generated/cpp/types/RefId.hpp"
 #include "src/glue/CasinoLegs.hpp"
-#include "src/glue/Read.hpp"
+#include "src/glue/ReadAnswer.hpp"
 
 #include <vector>
 
 namespace ledger_service
 {
 
-Read<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) noexcept;
+ReadAnswer<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) noexcept;
 
-Read<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player) noexcept;
+ReadAnswer<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player) noexcept;
 
-Read<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept;
+ReadAnswer<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept;
 
 // The legs a rollback of these casino callbacks turns back, read before the rollback is posted.
-CasinoLegs casinoLegs(const std::vector<ledger_api::RefId>& callbackIds) noexcept;
+CasinoLegs casinoLegsOf(const std::vector<ledger_api::RefId>& callbackIds) noexcept;
 
 } // namespace ledger_service

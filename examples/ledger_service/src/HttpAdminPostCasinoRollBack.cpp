@@ -11,22 +11,22 @@
 
 namespace
 {
-Receipt post(const CasinoRolledBack& body) noexcept
+Receipt postItem(const CasinoRolledBack& body) noexcept
 {
-  const ledger_service::CasinoLegs legs = ledger_service::casinoLegs(body.target_tx_ids());
-  if (legs.unavailable)
+  const ledger_service::CasinoLegs targets = ledger_service::casinoLegsOf(body.target_tx_ids());
+  if (targets.unavailable)
   {
-    return ledger_service::refused(ledger::PostingResult::Unavailable, *legs.unavailable);
+    return ledger_service::refusedReceipt(ledger::PostingResult::Unavailable, *targets.unavailable);
   }
-  if (!legs.missing.empty())
+  if (!targets.missing.empty())
   {
-    return ledger_service::refused(ledger::PostingResult::PreconditionFailed, "rollback target not posted: " + legs.missing);
+    return ledger_service::refusedReceipt(ledger::PostingResult::PreconditionFailed, "rollback target not posted: " + targets.missing);
   }
-  return ledger_service::answer(ledger::templates::casino::rolledBack(body, legs.legs, legs.entries));
+  return ledger_service::receiptOfPosting(ledger::templates::casino::rolledBack(body, targets.legs, targets.entries));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, CasinoRolledBack, items)
 {
-  return Result::ok(ledger_service::each(items, post));
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

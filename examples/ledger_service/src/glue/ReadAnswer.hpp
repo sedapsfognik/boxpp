@@ -10,7 +10,7 @@ namespace ledger_service
 // `missing` (nothing has the id asked for) with its 404 and otherwise `unavailable` (the database is
 // down or busy, or holds a row the API can't show) with its 503.
 template<typename Model>
-struct Read
+struct ReadAnswer
 {
   std::optional<Model> model         = std::nullopt;
   std::optional<std::string> missing = std::nullopt;

@@ -7,10 +7,10 @@
 
 bool LedgerService::onInit() noexcept
 {
-  return ledger_service::start(*this);
+  return ledger_service::startLedger(*this);
 }
 
 void LedgerService::onShutdown() noexcept
 {
-  ledger_service::stop();
+  ledger_service::stopLedger();
 }

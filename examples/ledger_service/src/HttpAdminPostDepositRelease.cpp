@@ -9,13 +9,13 @@
 
 namespace
 {
-Receipt post(const DepositReleased& body) noexcept
+Receipt postItem(const DepositReleased& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::deposit::released(body));
+  return ledger_service::receiptOfPosting(ledger::templates::deposit::released(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, DepositReleased, items)
 {
-  return Result::ok(ledger_service::each(items, post));
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

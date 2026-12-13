@@ -1,0 +1,14 @@
+# Include paths changed by the services area (examples/demo_service, examples/ledger_service)
+examples/ledger_service: "src/Ledger.hpp" -> "src/glue/LedgerLifetime.hpp", "src/glue/RunningLedger.hpp", "src/glue/Receipts.hpp", "src/glue/RmqAnswers.hpp", "src/glue/Batch.hpp", "src/glue/ReadAnswer.hpp", "src/glue/CasinoLegs.hpp", "src/glue/LedgerReads.hpp", "src/glue/StorageFailureText.hpp", "src/glue/RefusalText.hpp"
+examples/demo_service: "src/storage/CounterStorage.hpp" -> "src/storage/CounterStorage.hpp", "src/storage/Counted.hpp"
+# Symbols renamed (namespace ledger_service), for docs that name them
+ledger_service::start -> ledger_service::startLedger
+ledger_service::stop -> ledger_service::stopLedger
+ledger_service::each<Result>(items, post) -> Result::ok(ledger_service::postEach(items, postItem))
+ledger_service::answer(const PostingOutcome&) -> ledger_service::receiptOf
+ledger_service::answer(const ledger::Result<JournalEntrySpec>&) -> ledger_service::receiptOfPosting
+ledger_service::refused -> ledger_service::refusedReceipt
+ledger_service::published -> ledger_service::rmqAnswerOf
+ledger_service::Read<T> -> ledger_service::ReadAnswer<Model>
+ledger_service::casinoLegs -> ledger_service::casinoLegsOf
+ledger_service::reconcile -> (removed: the body of src/ChronReconcile.cpp)

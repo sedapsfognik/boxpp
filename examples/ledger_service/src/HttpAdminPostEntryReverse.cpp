@@ -10,13 +10,13 @@
 
 namespace
 {
-Receipt post(const EntryReversed& body) noexcept
+Receipt postItem(const EntryReversed& body) noexcept
 {
-  return ledger_service::answer(ledger_service::engine().reverse(body.journal_entry_id(), body.reason_id(), body.actor(), body.comment()));
+  return ledger_service::receiptOf(ledger_service::engine().reverse(body.journal_entry_id(), body.reason_id(), body.actor(), body.comment()));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, EntryReversed, items)
 {
-  return Result::ok(ledger_service::each(items, post));
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

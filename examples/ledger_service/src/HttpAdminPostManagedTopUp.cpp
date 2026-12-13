@@ -9,13 +9,13 @@
 
 namespace
 {
-Receipt post(const ManagedToppedUp& body) noexcept
+Receipt postItem(const ManagedToppedUp& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::managed::toppedUp(body));
+  return ledger_service::receiptOfPosting(ledger::templates::managed::toppedUp(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, ManagedToppedUp, items)
 {
-  return Result::ok(ledger_service::each(items, post));
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

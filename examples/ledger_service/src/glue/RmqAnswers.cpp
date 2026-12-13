@@ -12,7 +12,7 @@
 namespace ledger_service
 {
 
-boxpp::RmqResult<EntryPosted> published(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept
+boxpp::RmqResult<EntryPosted> rmqAnswerOf(const PostingOutcome& outcome, const std::string& idempotencyKey) noexcept
 {
   const std::string why = ledger_api::toStringStd(outcome.result()) + ": " + refusalText(outcome);
   switch (outcome.result())

@@ -9,8 +9,8 @@
 namespace ledger_service
 {
 
-// The engine and what it runs on, for the service's lifetime: built by start() in onInit(), dropped
-// by stop() in onShutdown() (src/glue/LedgerLifetime.hpp).
+// The engine and what it runs on, for the service's lifetime: built by startLedger() in onInit(),
+// dropped by stopLedger() in onShutdown() (src/glue/LedgerLifetime.hpp).
 struct RunningLedger
 {
   std::shared_ptr<const ledger::Catalog> catalog = nullptr;

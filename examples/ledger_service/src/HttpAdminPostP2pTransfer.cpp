@@ -10,13 +10,13 @@
 
 namespace
 {
-Receipt post(const P2pTransferred& body) noexcept
+Receipt postItem(const P2pTransferred& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::p2p::transferred(body));
+  return ledger_service::receiptOfPosting(ledger::templates::p2p::transferred(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, P2pTransferred, items)
 {
-  return Result::ok(ledger_service::each(items, post));
+  return Result::ok(ledger_service::postEach(items, postItem));
 }
