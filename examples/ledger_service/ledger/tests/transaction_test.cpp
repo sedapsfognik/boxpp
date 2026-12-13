@@ -368,8 +368,8 @@ std::vector<Step> story() noexcept
     {"hand",
      [](const MemoryLedger&) noexcept
      {
-       return poker::handNetsSettled(req<PokerHandNetsSettledValidator>(R"({"table_id":"t1","hand_id":"h1","rake":)" + eur(50) + R"(,"players":[)" +
-                                                                        playerJson(kCarol) + R"(,"net":)" + eur(1450) +
+       return poker::handNetsSettled(req<PokerHandNetsSettledValidator>(R"({"idempotency_key":"hand:t1:h1","table_id":"t1","hand_id":"h1","rake":)" + eur(50) +
+                                                                        R"(,"players":[)" + playerJson(kCarol) + R"(,"net":)" + eur(1450) +
                                                                         R"(,"participation":1,"left_table":false},)" + playerJson(kDave) + R"(,"net":)" +
                                                                         eur(-1500) + R"(,"participation":1,"left_table":false}],"reason_id":16})"));
      }},

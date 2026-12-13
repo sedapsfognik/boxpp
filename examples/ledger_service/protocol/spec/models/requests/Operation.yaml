@@ -1,0 +1,7 @@
+name: Operation
+type: object
+description: >
+  A posting the caller identifies with its own key. Posting the same request again returns the first
+  journal entry; the same key with a different request is a conflict (409).
+properties:
+  idempotency_key: IdempotencyKey

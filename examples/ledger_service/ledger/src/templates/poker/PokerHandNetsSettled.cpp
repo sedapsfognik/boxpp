@@ -225,17 +225,12 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
     }
     return planned({}, std::move(close));
   };
-  const auto idempotencyKey = made(IdempotencyKey::create("hand:" + tableId.value() + ":" + request.hand_id().value()));
-  if (!idempotencyKey.value)
-  {
-    return R::fail(idempotencyKey.error);
-  }
   return spec(
     {
       .template_id      = JournalTemplate::PokerHandNetsSettled,
       .template_version = chart::version1(),
       .reason_id        = request.reason_id(),
-      .idempotency_key  = *idempotencyKey.value,
+      .idempotency_key  = request.idempotency_key(),
       .links            = {gameSessionLink(tableId), gameRoundLink(request.hand_id())},
       .transfers        = std::move(transfers),
       .reads            = std::move(reads),

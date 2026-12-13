@@ -171,12 +171,12 @@ for p in $carol $dave; do
   expect 200 "$out" "seated with 40.00, 10.00 back to available ($p)"
 done
 # Participation rake is fractional (24.666…c and 25.333…c of the 50c): the points keep it exact.
-hand="{\"table_id\":\"$table\",\"hand_id\":\"h1\",\"reason_id\":$SHOWDOWN_WIN_LOSS,\"rake\":$(funds 50),\"players\":[{\"player_id\":$carol,\"net\":$(funds 1450),\"participation\":24666667,\"left_table\":false},{\"player_id\":$dave,\"net\":$(funds -1500),\"participation\":25333333,\"left_table\":false}]}"
+hand="{\"idempotency_key\":\"hand:$table:h1\",\"table_id\":\"$table\",\"hand_id\":\"h1\",\"reason_id\":$SHOWDOWN_WIN_LOSS,\"rake\":$(funds 50),\"players\":[{\"player_id\":$carol,\"net\":$(funds 1450),\"participation\":24666667,\"left_table\":false},{\"player_id\":$dave,\"net\":$(funds -1500),\"participation\":25333333,\"left_table\":false}]}"
 out=$(post /poker/hand_nets/settle "$hand")
 expect 200 "$out" "hand settled: Dave's 15.00 to Carol and 0.50 rake to the house; 24666667 and 25333333 rake points"; echo "${out#* }" | pretty
 out=$(post /poker/hand_nets/settle "$hand")
 expect 200 "$out" "the same hand again is already_posted"
-out=$(post /poker/hand_nets/settle "{\"table_id\":\"$table\",\"hand_id\":\"h2\",\"reason_id\":$SHOWDOWN_WIN_LOSS,\"rake\":{\"money_type_id\":1,\"currency_id\":$EUR,\"amount\":0},\"players\":[{\"player_id\":$carol,\"net\":$(funds 10),\"participation\":0,\"left_table\":false}]}")
+out=$(post /poker/hand_nets/settle "{\"idempotency_key\":\"hand:$table:h2\",\"table_id\":\"$table\",\"hand_id\":\"h2\",\"reason_id\":$SHOWDOWN_WIN_LOSS,\"rake\":{\"money_type_id\":1,\"currency_id\":$EUR,\"amount\":0},\"players\":[{\"player_id\":$carol,\"net\":$(funds 10),\"participation\":0,\"left_table\":false}]}")
 expect 400 "$out" "results that don't sum to zero are refused"
 out=$(post /poker/cash_out "{\"player_id\":$carol,\"money_config\":$(euros),\"table_id\":\"$table\",\"funds\":$(funds 1000),\"idempotency_key\":\"story-$run-co1\",\"reason_id\":15}")
 expect 200 "$out" "Carol takes 10.00 off the table"

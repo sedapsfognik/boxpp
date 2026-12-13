@@ -128,8 +128,9 @@ PokerHandNetsSettled handOf(const std::string& table,
   {
     list += (list.empty() ? "" : ",") + p;
   }
-  return test::request<PokerHandNetsSettledValidator>(R"({"table_id":)" + q(table) + R"(,"hand_id":)" + q(hand) + R"(,"rake":)" + fundsJson(moneyConfig, rake) +
-                                                      R"(,"players":[)" + list + R"(],"reason_id":)" + reason(why) + "}");
+  return test::request<PokerHandNetsSettledValidator>(R"({"idempotency_key":)" + q("hand:" + table + ":" + hand) + R"(,"table_id":)" + q(table) +
+                                                      R"(,"hand_id":)" + q(hand) + R"(,"rake":)" + fundsJson(moneyConfig, rake) + R"(,"players":[)" + list +
+                                                      R"(],"reason_id":)" + reason(why) + "}");
 }
 
 // `p` reserves `amount` of available for waitlist entry `entry`.

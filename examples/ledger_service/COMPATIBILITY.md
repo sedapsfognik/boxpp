@@ -113,7 +113,8 @@ The game server's participation rake is each player's share of the hand's rake, 
 (`contribution / pot × potRake`); the pots' rake itself is whole cents. Rakeback, deposit and
 referral bonuses are built on the exact shares, so the ledger keeps them exactly, without floats:
 
-- `POST /poker/hand_nets/settle` carries the hand's `rake` (cents, to `house_rake`) and each player's
+- `POST /poker/hand_nets/settle` carries its `idempotency_key` (the game server's, `hand:{table_id}:{hand_id}`
+  as the ledger keyed hands before), the hand's `rake` (cents, to `house_rake`) and each player's
   `participation` in points: `llround(rakeDouble × 1,000,000)`.
 - The hand issues exactly `rake × 1,000,000` points from `house_rake_points_issuer` to each
   `player_rake_points`, split by the participations with largest remainder. The points' money type is the
