@@ -21,12 +21,12 @@ TemplateVersion version1() noexcept;
 JournalTemplateRef v1(JournalTemplate id) noexcept;
 
 // Rake attribution (participation rake): not money. Rake raked in money type m is attributed in
-// m's rake points unit (RakePointsRealMoney for RealMoney, …), same currency, kRakePointsPerMinor
+// m's rake points money type (RakePointsRealMoney for RealMoney, …), same currency, kRakePointsPerMinor
 // points per minor unit. Bonuses read the points and pay money rounded once. Invariant I11 keeps
 // the points issued equal to house_rake x kRakePointsPerMinor.
 inline constexpr Amount kRakePointsPerMinor = 1'000'000;
-// The rake points unit of a raked unit; nullopt for a money type that is never raked.
-std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rake) noexcept;
+// The rake points money config of a raked money config; nullopt for a money type that is never raked.
+std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rakedMoneyConfig) noexcept;
 
 std::shared_ptr<Catalog> standardCatalog() noexcept;
 

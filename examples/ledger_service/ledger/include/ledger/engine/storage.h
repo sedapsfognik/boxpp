@@ -86,9 +86,9 @@ public:
   virtual StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept                 = 0;
   virtual StorageResult<std::vector<PostingData>> postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept                  = 0;
   virtual StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept = 0;
-  // Σ balance per unit (money type and currency) of every account.
+  // Σ balance per money config (money type and currency) of every account.
   virtual StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept = 0;
-  // Σ balance per unit of the accounts of one type (invariant I11).
+  // Σ balance per money config of the accounts of one type (invariant I11).
   virtual StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(AccountType type) noexcept = 0;
   // How far reconciliation verified the account, if it did.
   virtual StorageResult<std::optional<CheckpointData>> checkpoint(const AccountId& account) noexcept = 0;

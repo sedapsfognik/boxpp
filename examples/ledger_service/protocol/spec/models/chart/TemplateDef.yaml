@@ -1,6 +1,6 @@
 name: TemplateDef
 type: JournalTemplateRef
-description: A journal entry template of the chart - the unit of design, code and test; the engine checks each transfer against its flows
+description: A journal entry template of the chart - what is designed, coded and tested as one; the engine checks each transfer against its flows
 properties:
   code: CatalogCode
   flows: array<AccountFlow>

@@ -18,7 +18,7 @@ namespace ledger
 using ledger_api::Actor;
 using ledger_api::Comment;
 
-// The posting engine. Generic: it knows ledger accounts, units, transfers and postings, and checks
+// The posting engine. Generic: it knows ledger accounts, money configs, transfers and postings, and checks
 // every journal entry against the catalog. Domain knowledge lives in the template modules. Nothing
 // throws: every posting answers a PostingOutcome (the API's Receipt, plus the transfers it posted
 // and the accounts it closed), every read a ReadResult. It writes LedgerOptions.service on every
@@ -62,11 +62,11 @@ public:
   ReadResult<std::optional<AccountData>> account(const Account& account) const noexcept;
   // Every account the owner has of the owner type's account types, in one money config or all.
   ReadResult<std::vector<AccountData>>
-  balancesOf(OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& money = std::nullopt) const noexcept;
+  balancesOf(OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
   ReadResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) const noexcept;
   ReadResult<std::vector<JournalEntryData>> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
   // The newest journal entry of `templ` that posted to any account of `type` the owner has (any
-  // unit), e.g. the player's latest withdrawal request.
+  // money config), e.g. the player's latest withdrawal request.
   ReadResult<std::optional<JournalEntryId>> latestJournalEntryOf(const OwnerId& owner, AccountType type, JournalTemplate templ) const noexcept;
 
   // Whether the ledger can work: a catalog without errors and a storage.

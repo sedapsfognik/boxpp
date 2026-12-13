@@ -6,14 +6,15 @@
 // protocol/spec/models/core/CasinoWallet.yaml):
 //   player_bonus_deposit(deposit → bonus)  the qualifying deposit (the principal);
 //   player_bonus_winnings(bonus)           real winnings held while the bonus is live;
-//   bonus_allowance(bonus)                 what the bonus may still pay into real money (ALLOWANCE unit);
-//   bonus_live(bonus), bonus_live_slot     1 while live (SLOT unit); the slot is one per player and currency.
+//   bonus_allowance(bonus)                 what the bonus may still pay into real money (money type Allowance);
+//   bonus_live(bonus), bonus_live_slot     1 while live (money type BonusSlot); the slot is one per player and currency.
 // A bonus is Active while bonus_live holds 1; after it settles, Completed if its allowance is still
 // open, Cancelled if not.
 //
 // Each function builds the entry of the operation it is named after from that operation's validated
 // request (casino::betPlaced takes CasinoBetPlaced, the endpoint /casino/bet/place). The reason is
-// the request's when it has one, else the operation's own.
+// the request's when it has one, else the operation's own. Each is in its own file,
+// ledger/src/templates/casino/<JournalTemplate>.cpp (CasinoBetPlaced.cpp).
 
 #include "CasinoBetPlaced.hpp"
 #include "CasinoBonusActivated.hpp"
@@ -36,9 +37,9 @@ namespace ledger::templates::casino
 
 using ::RolledBack;
 
-// The bonus wallet's units: its allowance counts in ALLOWANCE of the bonus's currency, its live
-// markers in SLOT (one slot per player and currency).
-MoneyConfig allowanceMoneyConfig(const MoneyConfig& money) noexcept;
+// The bonus wallet's money configs: its allowance counts in money type Allowance of the bonus's
+// currency, its live markers in BonusSlot (one slot per player and currency).
+MoneyConfig allowanceMoneyConfig(const MoneyConfig& moneyConfig) noexcept;
 MoneyConfig slotMoneyConfig(Currency currency) noexcept;
 
 // Without a bonus: available → the aggregator. With one (`bonus_id`): its deposit first, then

@@ -21,7 +21,7 @@
 
 using namespace ledger;
 using namespace ledger::chart;
-using ledger::test::avail;
+using ledger::test::availableAccount;
 using ledger::test::kEur;
 using ledger::test::kUsd;
 using ledger::test::must;
@@ -60,15 +60,16 @@ JournalEntrySpec linked(const JournalEntrySpec& spec, const std::vector<JournalE
                  });
 }
 
+// A link of `type` to `ref`, of any type the catalog may or may not describe.
 JournalEntryLink link(const LinkType type, const std::string& ref) noexcept
 {
-  return must(templates::link(type, ref));
+  return templates::link(type, strong<ledger_api::LinkRef>(ref));
 }
 
 // Any account of `type` in EUR, whatever its shape (the catalog checks the shape).
 Account accountOf(const AccountType type, const std::uint64_t owner, const std::string& ref = {}) noexcept
 {
-  return must(templates::account(type, strong<OwnerId>(owner), kEur, ref));
+  return test::anyAccount(type, owner, kEur, ref);
 }
 
 // The chart's definitions, from their parts.
@@ -156,21 +157,21 @@ TEST(Validation, RejectsBadTransfers)
 {
   const auto c = standardCatalog();
   // An amount of 0 or less isn't a transfer: TransferLine's PositiveCents refuses it before any check.
-  EXPECT_FALSE(templates::transfer(avail(1), avail(2), 0).ok());
-  EXPECT_FALSE(templates::transfer(avail(1), avail(2), -5).ok());
+  EXPECT_FALSE(templates::transfer(availableAccount(1), availableAccount(2), 0).ok());
+  EXPECT_FALSE(templates::transfer(availableAccount(1), availableAccount(2), -5).ok());
   EXPECT_TRUE(validateSpec(*c, p2p(5, 1, 1), service())) << "same account";
 
   const auto crossing = changed(p2p(5),
                                 [](JournalEntryDraft::Fields& f) noexcept
                                 {
-                                  f.transfers = {must(templates::transfer(avail(1), avail(2, kUsd), 5))};
+                                  f.transfers = {templates::transfer(availableAccount(1), availableAccount(2, kUsd), strong<PositiveCents>(5))};
                                 });
-  EXPECT_TRUE(validateSpec(*c, crossing, service())) << "transfer must stay in one unit";
+  EXPECT_TRUE(validateSpec(*c, crossing, service())) << "transfer must stay in one money config";
 
   const auto wrongFlow = changed(p2p(5),
                                  [](JournalEntryDraft::Fields& f) noexcept
                                  {
-                                   f.transfers = {must(templates::transfer(avail(1), test::house(AccountType::HouseRake, kEur, "0"), 5))};
+                                   f.transfers = {templates::transfer(availableAccount(1), templates::houseRakeAccount(kEur, 0), strong<PositiveCents>(5))};
                                  });
   const auto err       = validateSpec(*c, wrongFlow, service());
   ASSERT_TRUE(err);
@@ -238,7 +239,7 @@ TEST(Validation, ChecksLinks)
   const auto c = standardCatalog();
   const Catalog noLinks;
   EXPECT_TRUE(validateSpec(noLinks, linked(p2p(5), {link(LinkType::GameRound, "x")}), service())) << "a link type the catalog doesn't describe";
-  EXPECT_FALSE(templates::link(LinkType::GameRound, "").ok()) << "a link without a ref";
+  EXPECT_FALSE(ledger_api::LinkRef::create("").value) << "a link without a ref";
   EXPECT_TRUE(validateSpec(*c, linked(p2p(5), {link(LinkType::GameRound, "h1"), link(LinkType::GameRound, "h1")}), service()));
   EXPECT_FALSE(validateSpec(*c, linked(p2p(5), {link(LinkType::GameRound, "h1"), link(LinkType::GameSession, "t1")}), service()));
 }
@@ -292,11 +293,12 @@ TEST(Chart, EveryAccountTypeHasNotes)
 }
 
 // toText(Account) is part of idempotency keys (opening balance, restore): its format must not change
-// once used in production.
+// once used in production. "unit=" stays, though the ledger calls it a money config now: changing it
+// would change stored keys.
 TEST(Types, ToTextFormatIsStable)
 {
   EXPECT_EQ(toText(kEur), "1/978");
-  EXPECT_EQ(toText(avail(5)), "type=1 owner=5 unit=1/978");
-  EXPECT_EQ(toText(test::player(AccountType::PlayerInPlay, 5, kEur, "t1")), "type=3 owner=5 unit=1/978 ref=t1");
+  EXPECT_EQ(toText(availableAccount(5)), "type=1 owner=5 unit=1/978");
+  EXPECT_EQ(toText(templates::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::RefId>("t1"))), "type=3 owner=5 unit=1/978 ref=t1");
   EXPECT_EQ(ledger_api::toStringStd(PostingResult::IdempotencyConflict), "IdempotencyConflict");
 }

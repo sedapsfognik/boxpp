@@ -579,7 +579,7 @@ StorageResult<std::vector<JournalEntryData>> MemoryStorage::journalEntriesAfter(
 
 namespace
 {
-// Σ balance per unit of the accounts `pred` takes, ascending by unit.
+// Σ balance per money config of the accounts `pred` takes, ascending by money config.
 template<class Pred>
 StorageResult<std::vector<MoneyConfigSumData>> sumsWhere(const std::map<AccountId, AccountData>& accounts, Pred pred) noexcept
 {
@@ -596,7 +596,7 @@ StorageResult<std::vector<MoneyConfigSumData>> sumsWhere(const std::map<AccountI
     const auto next               = checked::add(sum, a.balance().value());
     if (!next)
     {
-      return R::fail(StorageFault::Failed, "the balances of unit " + toText(moneyConfig) + " overflow");
+      return R::fail(StorageFault::Failed, "the balances of money config " + toText(moneyConfig) + " overflow");
     }
     sum = *next;
   }

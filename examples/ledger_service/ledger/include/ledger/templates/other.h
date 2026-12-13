@@ -30,20 +30,21 @@ namespace tournament
 {
 
 // A tournament holds real money in tournament_pool(t) and the house's fee in house_fee_income, and
-// issues its chips from tournament_chip_issuer(t) in the chip unit to player_in_play(session): the
-// session is the game-session ref the chips sit on (the table id the game server uses).
+// issues its chips from tournament_chip_issuer(t) in the chips' money config to
+// player_in_play(session): the session is the game-session ref the chips sit on (the table id the
+// game server uses).
 
 // Register, rebuy or add-on (the request's reason): the buy-in → tournament_pool(t) (0 for a
-// freeroll), the fee → house_fee_income in the buy-in's unit, the chips (0: none issued now) issued
+// freeroll), the fee → house_fee_income in the buy-in's money config, the chips (0: none issued now) issued
 // to the session. With `waitlist_entry_id` the entry pays first and closes; the rest goes back to
 // available.
 Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept;
 
 // The player leaves the tournament table (TournamentCashout): every chip they hold there (in
-// `money_config`, the chip unit) is burned and the account closed.
+// `money_config`, the chips' money config) is burned and the account closed.
 Result<JournalEntrySpec> cashedOut(const TournamentCashedOut& request) noexcept;
 
-// Restore or logic error (the request's reason): buy-in and fee (in the buy-in's unit) back to the
+// Restore or logic error (the request's reason): buy-in and fee (in the buy-in's money config) back to the
 // player, their chips (`chip_config`) burned.
 Result<JournalEntrySpec> refunded(const TournamentRefunded& request) noexcept;
 
@@ -98,9 +99,9 @@ Result<JournalEntrySpec> adjusted(const BalanceAdjusted& request) noexcept;
 Result<JournalEntrySpec> opened(const BalanceOpened& request) noexcept;
 // Opening balance of any account, in its own money (the tests' and the cut-over's own funding; no
 // endpoint opens a bucket other than available): `amount` from house_opening_balance, keyed
-// "opening:" + toText(account) unless the caller gives a key.
+// "opening:" + toText(openedAccount) unless the caller gives a key.
 Result<JournalEntrySpec>
-opened(const Account& account, const PositiveCents& amount, UpdateBalanceReason reason, const std::optional<IdempotencyKey>& key = std::nullopt) noexcept;
+opened(const Account& openedAccount, const PositiveCents& amount, UpdateBalanceReason reason, const std::optional<IdempotencyKey>& key = std::nullopt) noexcept;
 } // namespace balance
 
 namespace currency

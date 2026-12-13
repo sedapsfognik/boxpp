@@ -90,7 +90,7 @@ private:
     return static_cast<Amount>(rng_() % max) + 1;
   }
 
-  MoneyConfig moneyConfig() noexcept
+  MoneyConfig randomMoneyConfig() noexcept
   {
     return rng_() % 4 == 0 ? kUsd : kEur;
   }
@@ -135,7 +135,7 @@ private:
     return std::string("\"") + name + "\":" + std::to_string(value);
   }
 
-  static std::string money(const char* name, const MoneyConfig& moneyConfig, const Amount amount) noexcept
+  static std::string fundsField(const char* name, const MoneyConfig& moneyConfig, const Amount amount) noexcept
   {
     return std::string("\"") + name + "\":" + fundsJson(moneyConfig, amount);
   }
@@ -147,7 +147,7 @@ private:
                              const ledger_api::PaymentProvider provider,
                              const std::string& transactionId) noexcept
   {
-    return number("player_id", player) + "," + money("funds", moneyConfig, amount) + "," + number("provider", ledger_api::toInt(provider)) + "," +
+    return number("player_id", player) + "," + fundsField("funds", moneyConfig, amount) + "," + number("provider", ledger_api::toInt(provider)) + "," +
            text("transaction_id", transactionId);
   }
 
@@ -217,20 +217,20 @@ private:
       case 0:
       case 1:
       {
-        const MoneyConfig u             = moneyConfig();
+        const MoneyConfig moneyConfig   = randomMoneyConfig();
         const std::uint64_t p           = player();
         const Amount a                  = amount(500);
         const auto provider             = rng_() % 2 ? ledger_api::PaymentProvider::Skrill : ledger_api::PaymentProvider::MuchBetter;
         const std::optional<Amount> fee = rng_() % 3 == 0 ? std::optional<Amount>(amount(5)) : std::nullopt;
-        const auto extras = fee ? std::optional<DepositExtras>(make<DepositExtrasValidator>({.house_absorbed_fee = funds(u, *fee)})) : std::nullopt;
-        return post(deposit::approved(req<DepositApprovedValidator>(payment(p, u, a, provider, uuid(1000000 + i))), extras));
+        const auto extras = fee ? std::optional<DepositExtras>(make<DepositExtrasValidator>({.house_absorbed_fee = funds(moneyConfig, *fee)})) : std::nullopt;
+        return post(deposit::approved(req<DepositApprovedValidator>(payment(p, moneyConfig, a, provider, uuid(1000000 + i))), extras));
       }
       case 2:
       {
-        const std::uint64_t p = player();
-        const MoneyConfig u   = moneyConfig();
-        const Amount a        = amount(200);
-        const std::string w{payment(p, u, a, ledger_api::PaymentProvider::Skrill, uuid(2000000 + i))};
+        const std::uint64_t p         = player();
+        const MoneyConfig moneyConfig = randomMoneyConfig();
+        const Amount a                = amount(200);
+        const std::string w{payment(p, moneyConfig, a, ledger_api::PaymentProvider::Skrill, uuid(2000000 + i))};
         pendingWithdrawals_.push_back(w);
         return post(withdrawal::requested(req<WithdrawalRequestedValidator>(w)));
       }
@@ -256,28 +256,28 @@ private:
       }
       case 4:
       {
-        const std::uint64_t p = player();
-        const MoneyConfig u   = moneyConfig();
-        const Amount a        = amount(100);
-        return post(deposit::chargedBack(req<DepositChargedBackValidator>(payment(p, u, a, ledger_api::PaymentProvider::MuchBetter, uuid(3000000 + i)) + "," +
-                                                                          text("provider_status", "cb"))));
+        const std::uint64_t p         = player();
+        const MoneyConfig moneyConfig = randomMoneyConfig();
+        const Amount a                = amount(100);
+        return post(deposit::chargedBack(req<DepositChargedBackValidator>(
+          payment(p, moneyConfig, a, ledger_api::PaymentProvider::MuchBetter, uuid(3000000 + i)) + "," + text("provider_status", "cb"))));
       }
       case 5:
       {
-        const std::uint64_t from = player();
-        const std::uint64_t to   = player();
-        const MoneyConfig u      = moneyConfig();
-        const Amount a           = amount(100);
+        const std::uint64_t from      = player();
+        const std::uint64_t to        = player();
+        const MoneyConfig moneyConfig = randomMoneyConfig();
+        const Amount a                = amount(100);
         return post(p2p::transferred(req<P2pTransferredValidator>(number("from_player_id", from) + "," + number("to_player_id", to) + "," +
-                                                                  money("funds", u, a) + "," + text("idempotency_key", id("p2p", i)))));
+                                                                  fundsField("funds", moneyConfig, a) + "," + text("idempotency_key", id("p2p", i)))));
       }
       case 6:
       {
-        const std::uint64_t p = player();
-        const MoneyConfig u   = moneyConfig();
-        const Amount a        = amount(50);
+        const std::uint64_t p         = player();
+        const MoneyConfig moneyConfig = randomMoneyConfig();
+        const Amount a                = amount(50);
         return post(promo::credited(req<PromoCreditedValidator>(operation(p, id("promo", i), UpdateBalanceReason::ReferralBonus) + "," +
-                                                                text("campaign_id", "camp") + "," + money("funds", u, a))));
+                                                                text("campaign_id", "camp") + "," + fundsField("funds", moneyConfig, a))));
       }
       case 7:
       {
@@ -285,7 +285,7 @@ private:
         const std::string table = "tbl" + std::to_string(rng_() % 3);
         const Amount chips      = amount(200);
         const auto r = post(poker::boughtIn(req<PokerBoughtInValidator>(operation(p, id("bi", i), UpdateBalanceReason::Rebuy) + "," + text("table_id", table) +
-                                                                        "," + money("funds", kEur, chips))));
+                                                                        "," + fundsField("funds", kEur, chips))));
         if (r == PostingResult::Posted)
         {
           tables_.insert({p, table});
@@ -335,7 +335,7 @@ private:
         const std::string d   = uuid(4000000 + i);
         const Amount reserve  = amount(20);
         const auto reserved   = post(casino::depositReserved(
-          req<CasinoDepositReservedValidator>(number("player_id", p) + "," + text("deposit_id", d) + "," + money("funds", kEur, reserve))));
+          req<CasinoDepositReservedValidator>(number("player_id", p) + "," + text("deposit_id", d) + "," + fundsField("funds", kEur, reserve))));
         if (reserved != PostingResult::Posted)
         {
           return reserved;
@@ -343,7 +343,7 @@ private:
         const Amount cap = amount(100);
         const auto activated =
           post(casino::bonusActivated(req<CasinoBonusActivatedValidator>(number("player_id", p) + "," + text("bonus_id", b) + "," + text("deposit_id", d) +
-                                                                         ",\"money_config\":" + moneyJson(kEur) + "," + money("cashout_cap", kEur, cap))));
+                                                                         ",\"money_config\":" + moneyJson(kEur) + "," + fundsField("cashout_cap", kEur, cap))));
         if (activated == PostingResult::Posted)
         {
           bonuses_.push_back({p, b});
@@ -357,7 +357,7 @@ private:
         const std::uint64_t p = player();
         const Amount a        = amount(40);
         const auto out        = ledger_.post(casino::betPlaced(
-          req<CasinoBetPlacedValidator>(casinoRound(p, id("round", i), id("bet", i), UpdateBalanceReason::CasinoBet) + "," + money("stake", kEur, a))));
+          req<CasinoBetPlacedValidator>(casinoRound(p, id("round", i), id("bet", i), UpdateBalanceReason::CasinoBet) + "," + fundsField("stake", kEur, a))));
         if (out.result() == PostingResult::Posted && out.journal_entry_id())
         {
           posted_.push_back(*out.journal_entry_id());
@@ -369,7 +369,7 @@ private:
         const std::uint64_t p = player();
         const Amount a        = amount(30);
         return post(casino::winPaid(
-          req<CasinoWinPaidValidator>(casinoRound(p, id("round", i), id("win", i), UpdateBalanceReason::CasinoWin) + "," + money("funds", kEur, a))));
+          req<CasinoWinPaidValidator>(casinoRound(p, id("round", i), id("win", i), UpdateBalanceReason::CasinoWin) + "," + fundsField("funds", kEur, a))));
       }
       case 14:
       {

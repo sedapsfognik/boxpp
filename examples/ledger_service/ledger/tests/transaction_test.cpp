@@ -321,7 +321,7 @@ std::string daveRound(const std::string& roundId, const std::string& tx, const U
 // journal entry, as the handler looks them up.
 Result<JournalEntrySpec> rollbackOf(const MemoryLedger& m, const std::string& roundId, const std::string& tx, const std::string& target) noexcept
 {
-  const auto entries      = m.journalEntriesByLink(test::must(templates::link(LinkType::AggregatorTx, target)));
+  const auto entries      = m.journalEntriesByLink(aggregatorTxLink(test::strong<RefId>(target)));
   const auto* const entry = test::modelAt(entries, 0);
   return casino::rolledBack(req<CasinoRolledBackValidator>(daveRound(roundId, tx, UpdateBalanceReason::CasinoRollback) + R"(,"money_config":)" + kEurConfig +
                                                            R"(,"target_tx_ids":[")" + target + R"("]})"),

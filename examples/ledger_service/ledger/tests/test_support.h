@@ -13,6 +13,7 @@
 #include "ledger/engine/ledger.h"
 #include "ledger/reconcile/reconciler.h"
 #include "ledger/storage/memory_storage.h"
+#include "ledger/templates/accounts.h"
 #include "ledger/templates/casino.h"
 #include "ledger/templates/chart.h"
 #include "ledger/templates/common.h"
@@ -95,7 +96,7 @@ T strong(const typename T::value_type& raw) noexcept
   return *made.value;
 }
 
-// The value of what a template builder (templates::transfer, link, spec, …) returned.
+// The value of what a builder that can refuse (templates::transfer of an Amount, spec, …) returned.
 template<class T>
 T must(const Result<T>& result) noexcept
 {
@@ -106,36 +107,34 @@ T must(const Result<T>& result) noexcept
   return *result.value;
 }
 
-inline const MoneyConfig kEur  = templates::moneyOf(MoneyType::RealMoney, Currency::EUR);
-inline const MoneyConfig kUsd  = templates::moneyOf(MoneyType::RealMoney, Currency::USD);
-inline const MoneyConfig kPlay = templates::moneyOf(MoneyType::PlayMoney, Currency::PlayMoneyChip);
+inline const MoneyConfig kEur  = templates::moneyConfigOf(MoneyType::RealMoney, Currency::EUR);
+inline const MoneyConfig kUsd  = templates::moneyConfigOf(MoneyType::RealMoney, Currency::USD);
+inline const MoneyConfig kPlay = templates::moneyConfigOf(MoneyType::PlayMoney, Currency::PlayMoneyChip);
 
-// `amount` (at least 1) of `money`.
-inline Funds funds(const MoneyConfig& money, const Amount amount) noexcept
+// `amount` (at least 1) in `moneyConfig`.
+inline Funds funds(const MoneyConfig& moneyConfig, const Amount amount) noexcept
 {
   return make<FundsValidator>({
-    .money_type_id = money.money_type_id(),
-    .currency_id   = money.currency_id(),
+    .money_type_id = moneyConfig.money_type_id(),
+    .currency_id   = moneyConfig.currency_id(),
     .amount        = strong<PositiveCents>(amount),
   });
 }
 
-// Player `id`'s account of `type` in `money` (ref: the type's ref, when it takes one).
-inline Account player(const AccountType type, const std::uint64_t id, const MoneyConfig& money = kEur, const std::string& ref = {}) noexcept
+// --- Accounts: a test names one through templates/accounts.h (templates::playerInPlayAccount(…)) ---
+
+// Player `playerId`'s available money: the account the tests name most.
+inline Account availableAccount(const std::uint64_t playerId, const MoneyConfig& moneyConfig = kEur) noexcept
 {
-  return must(templates::playerAccount(type, strong<PlayerId>(id), money, ref));
+  return templates::playerAvailableAccount(strong<PlayerId>(playerId), moneyConfig);
 }
 
-// The house's (or an external or pool) account of `type` in `money`.
-inline Account house(const AccountType type, const MoneyConfig& money = kEur, const std::string& ref = {}) noexcept
+// Any account, whatever its shape: `type` owned by `ownerId` (0 for the house, a pool or a
+// counterparty), with ref `ref`. For what no account builder makes: another catalog's account, or a
+// shape the catalog refuses.
+inline Account anyAccount(const AccountType type, const std::uint64_t ownerId, const MoneyConfig& moneyConfig = kEur, const std::string& ref = {}) noexcept
 {
-  return must(templates::houseAccount(type, money, ref));
-}
-
-// Player `player`'s available money.
-inline Account avail(const std::uint64_t player, const MoneyConfig& money = kEur) noexcept
-{
-  return test::player(AccountType::PlayerAvailable, player, money);
+  return templates::account(type, strong<OwnerId>(ownerId), moneyConfig, strong<ledger_api::AccountRef>(ref));
 }
 
 // A hand-made journal entry (the engine's tests post what no template would): `amount` from player
@@ -148,7 +147,7 @@ p2p(const std::uint64_t from, const std::uint64_t to, const Amount amount, const
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::TransferMoneyP2P,
     .idempotency_key  = key ? std::optional<IdempotencyKey>(strong<IdempotencyKey>(*key)) : std::nullopt,
-    .transfers        = {must(templates::transfer(avail(from), avail(to), amount))},
+    .transfers        = {templates::transfer(availableAccount(from), availableAccount(to), strong<PositiveCents>(amount))},
   }));
 }
 
@@ -156,16 +155,16 @@ p2p(const std::uint64_t from, const std::uint64_t to, const Amount amount, const
 
 // A MoneyConfig, and Funds (any amount type: Funds, FundsOrZero, FundsChange, SignedFunds) of
 // `amount` in it.
-inline std::string moneyJson(const MoneyConfig& money) noexcept
+inline std::string moneyJson(const MoneyConfig& moneyConfig) noexcept
 {
-  return R"({"money_type_id":)" + std::to_string(ledger_api::toInt(money.money_type_id())) + R"(,"currency_id":)" +
-         std::to_string(ledger_api::toInt(money.currency_id())) + "}";
+  return R"({"money_type_id":)" + std::to_string(ledger_api::toInt(moneyConfig.money_type_id())) + R"(,"currency_id":)" +
+         std::to_string(ledger_api::toInt(moneyConfig.currency_id())) + "}";
 }
 
-inline std::string fundsJson(const MoneyConfig& money, const Amount amount) noexcept
+inline std::string fundsJson(const MoneyConfig& moneyConfig, const Amount amount) noexcept
 {
-  return R"({"money_type_id":)" + std::to_string(ledger_api::toInt(money.money_type_id())) + R"(,"currency_id":)" +
-         std::to_string(ledger_api::toInt(money.currency_id())) + R"(,"amount":)" + std::to_string(amount) + "}";
+  return R"({"money_type_id":)" + std::to_string(ledger_api::toInt(moneyConfig.money_type_id())) + R"(,"currency_id":)" +
+         std::to_string(ledger_api::toInt(moneyConfig.currency_id())) + R"(,"amount":)" + std::to_string(amount) + "}";
 }
 
 // A uuid (a payment's transaction_id, a casino deposit_id) numbered `n`: the same n, the same uuid.
@@ -320,9 +319,9 @@ struct Reads
   }
 
   std::vector<AccountData>
-  balancesOf(const OwnerType ownerType, const std::uint64_t owner, const std::optional<MoneyConfig>& money = std::nullopt) const noexcept
+  balancesOf(const OwnerType ownerType, const std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept
   {
-    return read(ledger.balancesOf(ownerType, strong<OwnerId>(owner), money));
+    return read(ledger.balancesOf(ownerType, strong<OwnerId>(owner), moneyConfig));
   }
 
   std::optional<JournalEntryId> latestJournalEntryOf(const std::uint64_t owner, const AccountType type, const JournalTemplate templ) const noexcept
@@ -352,9 +351,9 @@ struct MemoryLedger
   }
 
   // Player `player`'s available money.
-  Amount available(const std::uint64_t player, const MoneyConfig& money = kEur) const noexcept
+  Amount available(const std::uint64_t player, const MoneyConfig& moneyConfig = kEur) const noexcept
   {
-    return reads().balance(avail(player, money));
+    return reads().balance(availableAccount(player, moneyConfig));
   }
 
   Amount balance(const Account& account) const noexcept
@@ -383,9 +382,9 @@ struct MemoryLedger
   }
 
   std::vector<AccountData>
-  balancesOf(const OwnerType ownerType, const std::uint64_t owner, const std::optional<MoneyConfig>& money = std::nullopt) const noexcept
+  balancesOf(const OwnerType ownerType, const std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept
   {
-    return reads().balancesOf(ownerType, owner, money);
+    return reads().balancesOf(ownerType, owner, moneyConfig);
   }
 
   std::optional<JournalEntryId> latestJournalEntryOf(const std::uint64_t owner, const AccountType type, const JournalTemplate templ) const noexcept
@@ -394,9 +393,9 @@ struct MemoryLedger
   }
 
   // Credits player `player`'s available money (any other account: test::fund).
-  void fund(const std::uint64_t player, const Amount amount, const MoneyConfig& money = kEur) noexcept
+  void fund(const std::uint64_t player, const Amount amount, const MoneyConfig& moneyConfig = kEur) noexcept
   {
-    test::fund(ledger, avail(player, money), amount, "fund:" + std::to_string(player) + ":" + std::to_string(++fundSeq_));
+    test::fund(ledger, availableAccount(player, moneyConfig), amount, "fund:" + std::to_string(player) + ":" + std::to_string(++fundSeq_));
   }
 
   ReconcileReport reconcile() noexcept

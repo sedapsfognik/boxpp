@@ -86,7 +86,7 @@ and the rules stay in casino_service. The ledger holds four things:
 - **`player_bonus_winnings`**: real winnings held while the bonus is live (casino wins, poker and
   tournament wins via `POST /casino/bonus/win/hold`).
 - **`bonus_allowance`**: what the bonus may still pay into real money. It is the cap minus what it
-  delivered, in a non-cash unit, and it replaces `cashout_limit`/`delivered`.
+  delivered, in a non-cash money type, and it replaces `cashout_limit`/`delivered`.
 - **`bonus_live`** and **`bonus_live_slot`**: one live bonus per player across currencies. They
   replace `active_slot`.
 
@@ -105,7 +105,7 @@ and the rules stay in casino_service. The ledger holds four things:
 
 Quotes are not in the ledger: their binding and expiry stay in account_service. The first casino
 bonus design (bonus money and wagering in the ledger: operations 40 and 43, the accounts
-`player_bonus_locked` and `bonus_wager_*`, the `Wager` unit) is retired.
+`player_bonus_locked` and `bonus_wager_*`, the `Wager` money type) is retired.
 
 ## Participation rake (rake points)
 
@@ -116,11 +116,11 @@ referral bonuses are built on the exact shares, so the ledger keeps them exactly
 - `POST /poker/hand_nets/settle` carries the hand's `rake` (cents, to `house_rake`) and each player's
   `participation` in points: `llround(rakeDouble × 1,000,000)`.
 - The hand issues exactly `rake × 1,000,000` points from `house_rake_points_issuer` to each
-  `player_rake_points`, split by the participations with largest remainder. The points unit is the
+  `player_rake_points`, split by the participations with largest remainder. The points' money type is the
   money type's `RakePoints*` (1003 for real-money rake, 1004 for play money), per currency.
 - A bonus reads the player's points (`GET /players/{p}/balances`) and pays money rounded once:
   `floor(points × rate / 1,000,000) − already paid`, so the fraction carries to the next payout.
-- Reconciliation (I11) checks that the points issued equal `house_rake × 1,000,000` per unit.
+- Reconciliation (I11) checks that the points issued equal `house_rake × 1,000,000` per money config.
 
 Today account_service truncates each hand's participation rake to whole cents in
 `total_participation_rake` and keeps the fractions only in `interim_*` doubles.

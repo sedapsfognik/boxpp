@@ -20,7 +20,7 @@ namespace ledger
 // journal entry that was already validated).
 std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEntrySpec& spec, const ServiceName& service, bool reversal = false) noexcept;
 
-// One transfer: two different accounts in one unit, each the shape of its type, on a flow the
+// One transfer: two different accounts in one money config, each the shape of its type, on a flow the
 // template allows (reversed for a reversal).
 std::optional<std::string> validateTransfer(const Catalog& catalog, const TemplateDef& templ, const TransferLine& transfer, bool reversal = false) noexcept;
 

@@ -42,7 +42,7 @@ TEST(Reconcile, DetectsABalanceEditedBehindTheEnginesBack)
 {
   MemoryLedger m;
   m.fund(1, 100);
-  const auto account = m.account(test::avail(1));
+  const auto account = m.account(test::availableAccount(1));
   ASSERT_TRUE(account.has_value());
   m.storage->tamperBalance(account->id(), 1000);
   const auto r = m.reconcile();

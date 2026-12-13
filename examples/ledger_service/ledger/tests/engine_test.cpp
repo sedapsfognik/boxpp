@@ -26,7 +26,7 @@
 
 using namespace ledger;
 using namespace ledger::chart;
-using ledger::test::avail;
+using ledger::test::availableAccount;
 using ledger::test::kEur;
 using ledger::test::kUsd;
 using ledger::test::MemoryLedger;
@@ -125,7 +125,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
 {
   MemoryLedger m;
   m.fund(1, 100);
-  const auto round = must(templates::link(LinkType::GameRound, "r1"));
+  const auto round = templates::gameRoundLink(strong<ledger_api::RefId>("r1"));
   const auto spec  = changed(p2p(1, 2, 30, "t1"),
                             [&round](JournalEntryDraft::Fields& f) noexcept
                             {
@@ -135,7 +135,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   ASSERT_EQ(out.result(), PostingResult::Posted) << test::words(out);
   EXPECT_EQ(m.available(1), 70);
   EXPECT_EQ(m.available(2), 30);
-  EXPECT_EQ(test::balanceAfter(out, avail(1)), 70);
+  EXPECT_EQ(test::balanceAfter(out, availableAccount(1)), 70);
   ASSERT_EQ(out.transfers().size(), 1u);
 
   const auto e = m.journalEntry(out);
@@ -164,7 +164,7 @@ TEST(Engine, InsufficientFundsWritesNothing)
   const auto out = m.ledger.post(p2p(1, 2, 11, "t"));
   EXPECT_EQ(out.result(), PostingResult::InsufficientFunds);
   EXPECT_EQ(m.available(1), 10);
-  EXPECT_FALSE(m.account(avail(2))) << "lazily created account rolled back";
+  EXPECT_FALSE(m.account(availableAccount(2))) << "lazily created account rolled back";
   EXPECT_FALSE(m.journalEntry(strong<JournalEntryId>(2))) << "only the funding entry exists";
   // The key is free again: a later valid request with it succeeds.
   m.fund(1, 5);
@@ -194,7 +194,7 @@ TEST(Engine, NegativeAllowedOnlyWhereTheTypeSaysSo)
   const auto out = m.ledger.post(templates::promo::credited(test::request<PromoCreditedValidator>(
     R"({"player_id":1,"idempotency_key":"p1","reason_id":19,"campaign_id":"welcome","funds":)" + test::fundsJson(kEur, 50) + "}")));
   ASSERT_EQ(out.result(), PostingResult::Posted) << test::words(out);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseBonusExpense, kEur, "welcome")), -50);
+  EXPECT_EQ(m.balance(templates::houseBonusExpenseAccount(kEur, strong<ledger_api::RefId>("welcome"))), -50);
 }
 
 TEST(Engine, ClosedAccountsRejectPostings)
@@ -203,9 +203,9 @@ TEST(Engine, ClosedAccountsRejectPostings)
   m.fund(1, 10);
   m.fund(2, 1);
   ASSERT_EQ(m.ledger.post(p2p(2, 1, 1)).result(), PostingResult::Posted);
-  EXPECT_EQ(m.ledger.closeAccount(avail(2)), PostingResult::Posted);
-  EXPECT_EQ(m.ledger.closeAccount(avail(2)), PostingResult::AlreadyPosted) << "idempotent";
-  EXPECT_EQ(m.ledger.closeAccount(avail(1)), PostingResult::PreconditionFailed) << "balance not 0";
+  EXPECT_EQ(m.ledger.closeAccount(availableAccount(2)), PostingResult::Posted);
+  EXPECT_EQ(m.ledger.closeAccount(availableAccount(2)), PostingResult::AlreadyPosted) << "idempotent";
+  EXPECT_EQ(m.ledger.closeAccount(availableAccount(1)), PostingResult::PreconditionFailed) << "balance not 0";
   EXPECT_EQ(m.ledger.post(p2p(1, 2, 5)).result(), PostingResult::AccountClosed);
   EXPECT_EQ(m.available(1), 11);
 }
@@ -217,16 +217,16 @@ TEST(Engine, CloseAfterRequiresZeroBalance)
   const auto closing = changed(p2p(1, 2, 4),
                                [](JournalEntryDraft::Fields& f) noexcept
                                {
-                                 f.close_after = {avail(1)};
+                                 f.close_after = {availableAccount(1)};
                                });
   EXPECT_EQ(m.ledger.post(closing).result(), PostingResult::PreconditionFailed);
   const auto emptying = changed(closing,
                                 [](JournalEntryDraft::Fields& f) noexcept
                                 {
-                                  f.transfers = {must(templates::transfer(avail(1), avail(2), 10))};
+                                  f.transfers = {templates::transfer(availableAccount(1), availableAccount(2), strong<PositiveCents>(10))};
                                 });
   ASSERT_EQ(m.ledger.post(emptying).result(), PostingResult::Posted);
-  EXPECT_EQ(test::statusOf(m.account(avail(1))), AccountStatus::Closed);
+  EXPECT_EQ(test::statusOf(m.account(availableAccount(1))), AccountStatus::Closed);
 }
 
 TEST(Engine, PlannerDecidesOnLockedBalances)
@@ -234,11 +234,12 @@ TEST(Engine, PlannerDecidesOnLockedBalances)
   MemoryLedger m;
   m.fund(1, 40);
   // Move half of whatever player 1 has; a transfer of 0 is none.
-  const auto out = m.ledger.post(plannedEntry({avail(1), avail(2)},
+  const auto out = m.ledger.post(plannedEntry({availableAccount(1), availableAccount(2)},
                                               [](const BalanceView& v) noexcept
                                               {
-                                                return templates::moves({templates::transferIfAny(avail(1), avail(2), v.balance(avail(1)) / 2),
-                                                                         templates::transferIfAny(avail(2), avail(1), 0)});
+                                                return templates::moves(
+                                                  {templates::transferIfAny(availableAccount(1), availableAccount(2), v.balance(availableAccount(1)) / 2),
+                                                   templates::transferIfAny(availableAccount(2), availableAccount(1), 0)});
                                               }));
   ASSERT_EQ(out.result(), PostingResult::Posted) << test::words(out);
   EXPECT_EQ(m.available(1), 20);
@@ -249,7 +250,7 @@ TEST(Engine, PlannerRejectionsAndMisuse)
 {
   MemoryLedger m;
   m.fund(1, 40);
-  const auto out = m.ledger.post(plannedEntry({avail(1)},
+  const auto out = m.ledger.post(plannedEntry({availableAccount(1)},
                                               [](const BalanceView&) noexcept
                                               {
                                                 return rejected("not today");
@@ -257,22 +258,23 @@ TEST(Engine, PlannerRejectionsAndMisuse)
   EXPECT_EQ(out.result(), PostingResult::PreconditionFailed);
   EXPECT_EQ(test::words(out), "not today");
 
-  const auto undeclaredRead = plannedEntry({avail(1)},
+  const auto undeclaredRead = plannedEntry({availableAccount(1)},
                                            [](const BalanceView& v) noexcept
                                            {
-                                             v.balance(avail(3)); // not declared → not locked
+                                             v.balance(availableAccount(3)); // not declared → not locked
                                              return ledger::planned({});
                                            });
   EXPECT_EQ(m.ledger.post(undeclaredRead).result(), PostingResult::Invalid);
 
-  const auto undeclaredTarget = plannedEntry({avail(1)},
-                                             [](const BalanceView&) noexcept
-                                             {
-                                               return ledger::planned({must(templates::transfer(avail(1), avail(9), 1))});
-                                             });
+  const auto undeclaredTarget =
+    plannedEntry({availableAccount(1)},
+                 [](const BalanceView&) noexcept
+                 {
+                   return ledger::planned({templates::transfer(availableAccount(1), availableAccount(9), strong<PositiveCents>(1))});
+                 });
   EXPECT_EQ(m.ledger.post(undeclaredTarget).result(), PostingResult::Invalid);
 
-  const auto none = m.ledger.post(plannedEntry({avail(1)},
+  const auto none = m.ledger.post(plannedEntry({availableAccount(1)},
                                                [](const BalanceView&) noexcept
                                                {
                                                  return ledger::planned({});
@@ -327,7 +329,8 @@ TEST(Engine, MultiMoneyConfigEntryBalancesPerMoneyConfig)
   m.fund(1, 100, kUsd);
   const auto s = draft(JournalTemplate::P2pTransferred,
                        UpdateBalanceReason::TransferMoneyP2P,
-                       {must(templates::transfer(avail(1, kEur), avail(2, kEur), 10)), must(templates::transfer(avail(1, kUsd), avail(2, kUsd), 20))});
+                       {templates::transfer(availableAccount(1, kEur), availableAccount(2, kEur), strong<PositiveCents>(10)),
+                        templates::transfer(availableAccount(1, kUsd), availableAccount(2, kUsd), strong<PositiveCents>(20))});
   ASSERT_EQ(m.ledger.post(s).result(), PostingResult::Posted);
   EXPECT_EQ(m.available(2, kUsd), 20);
   EXPECT_TRUE(clean(m.reconcile()));
@@ -417,24 +420,28 @@ TEST(Engine, WorksOnAnyCatalog)
 
   const auto storage = std::make_shared<MemoryStorage>();
   Ledger ledger(catalog, storage, test::options());
-  const Account seat = test::player(AccountType::PlayerInPlay, 1, kEur, "shoe-7:seat-2");
-  const Account bank = test::house(AccountType::HouseRake, kEur);
+  // This catalog's accounts aren't the standard chart's: no account builder names them.
+  const Account seatAccount = test::anyAccount(AccountType::PlayerInPlay, 1, kEur, "shoe-7:seat-2");
+  const Account bankAccount = test::anyAccount(AccountType::HouseRake, 0, kEur);
   ASSERT_EQ(ledger
               .post(draft(JournalTemplate::BalanceOpened,
                           UpdateBalanceReason::Initial,
-                          {must(templates::transfer(test::house(AccountType::HouseOpeningBalance, kEur), avail(1), 100))}))
+                          {templates::transfer(test::anyAccount(AccountType::HouseOpeningBalance, 0, kEur), availableAccount(1), strong<PositiveCents>(100))}))
               .result(),
             PostingResult::Posted);
-  ASSERT_EQ(ledger.post(draft(JournalTemplate::PokerBoughtIn, UpdateBalanceReason::BuyIn, {must(templates::transfer(avail(1), seat, 50))})).result(),
+  ASSERT_EQ(ledger
+              .post(draft(
+                JournalTemplate::PokerBoughtIn, UpdateBalanceReason::BuyIn, {templates::transfer(availableAccount(1), seatAccount, strong<PositiveCents>(50))}))
+              .result(),
             PostingResult::Posted);
   // The split hand is a group ref, the round is a generic game_round link.
   const auto settled = ledger.post(draft(JournalTemplate::PokerHandSettled,
                                          UpdateBalanceReason::WinLoss,
-                                         {must(templates::transfer(seat, bank, 10, strong<ledger_api::GroupRef>("split-1"))),
-                                          must(templates::transfer(bank, seat, 20, strong<ledger_api::GroupRef>("split-2")))},
-                                         {must(templates::link(LinkType::GameRound, "bj-round-1"))}));
+                                         {templates::transfer(seatAccount, bankAccount, strong<PositiveCents>(10), strong<ledger_api::GroupRef>("split-1")),
+                                          templates::transfer(bankAccount, seatAccount, strong<PositiveCents>(20), strong<ledger_api::GroupRef>("split-2"))},
+                                         {templates::gameRoundLink(strong<ledger_api::RefId>("bj-round-1"))}));
   ASSERT_EQ(settled.result(), PostingResult::Posted) << test::words(settled);
-  EXPECT_EQ(test::Reads{ledger}.balance(seat), 60);
+  EXPECT_EQ(test::Reads{ledger}.balance(seatAccount), 60);
 
   Reconciler r(*catalog, *storage);
   EXPECT_TRUE(clean(r.run()));

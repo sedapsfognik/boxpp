@@ -69,9 +69,9 @@ code the generators emit. They are decided; don't propose the alternatives again
 - **A designated initialiser with more than one member ends with a trailing comma**, so
   clang-format puts each member on its own line:
   ```cpp
-  const Unit unit{
-    .moneyType = MoneyType::RealMoney,
-    .currency  = Currency::EUR,
+  const MoneyConfig::Fields moneyConfig{
+    .money_type_id = MoneyType::RealMoney,
+    .currency_id   = Currency::EUR,
   };
   ```
 - Every `if`, `else`, `for` and `while` body is a braced block, one line or not (`InsertBraces`

@@ -1,8 +1,8 @@
 name: BalanceLinkDef
 type: object
 description: >
-  Invariant I11 - two account types whose balances move in a fixed ratio across units: for every
-  unit U holding source accounts, sum source(U) x ratio + sum target(target unit of U) == 0
+  Invariant I11 - two account types whose balances move in a fixed ratio across money configs: for every
+  money config M holding source accounts, sum source(M) x ratio + sum target(target money config of M) == 0
 properties:
   name: CatalogCode
   source_type_id: AccountType

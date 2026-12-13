@@ -10,6 +10,7 @@
 #include "TournamentClosedValidator.hpp"
 #include "TournamentPrizeAwardedValidator.hpp"
 #include "TournamentRefundedValidator.hpp"
+#include "ledger/templates/accounts.h"
 #include "ledger/templates/other.h"
 #include "test_support.h"
 
@@ -50,9 +51,9 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
       R"("fee":{"money_type_id":1,"currency_id":978,"amount":1},"chips":{"money_type_id":4,"currency_id":2001,"amount":100}})");
     ASSERT_EQ(m.ledger.post(tournament::boughtIn(buyIn)).result(), PostingResult::Posted);
   }
-  const Account pool = test::house(AccountType::TournamentPool, kEur, "T1");
-  EXPECT_EQ(m.balance(pool), 30);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseFeeIncome, kEur, "0")), 3);
+  const Account poolAccount = tournamentPoolAccount(test::strong<RefId>("T1"), kEur);
+  EXPECT_EQ(m.balance(poolAccount), 30);
+  EXPECT_EQ(m.balance(houseFeeIncomeAccount(kEur)), 3);
 
   // Player 3 is refunded: buy-in and fee back, chips burned.
   const auto refund = test::request<TournamentRefundedValidator>(
@@ -66,7 +67,7 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
   const auto prize = test::request<TournamentPrizeAwardedValidator>(
     R"({"player_id":1,"tournament_id":"T1","prize_id":"1","funds":{"money_type_id":1,"currency_id":978,"amount":15}})");
   ASSERT_EQ(m.ledger.post(tournament::prizeAwarded(prize)).result(), PostingResult::Posted);
-  EXPECT_EQ(m.balance(pool), 5);
+  EXPECT_EQ(m.balance(poolAccount), 5);
 
   // Closing with chips still in play is refused; after the cashouts the pool's rest goes to the house.
   const auto close = test::request<TournamentClosedValidator>(kCloseT1);
@@ -79,8 +80,8 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
     ASSERT_EQ(m.ledger.post(tournament::cashedOut(out)).result(), PostingResult::Posted);
   }
   ASSERT_EQ(m.ledger.post(tournament::closed(close)).result(), PostingResult::Posted);
-  EXPECT_EQ(test::statusOf(m.account(pool)), AccountStatus::Closed);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseFeeIncome, kEur, "0")), 2 + 5);
+  EXPECT_EQ(test::statusOf(m.account(poolAccount)), AccountStatus::Closed);
+  EXPECT_EQ(m.balance(houseFeeIncomeAccount(kEur)), 2 + 5);
   EXPECT_EQ(m.available(1), 15); // paid 11 to register, won 15
   EXPECT_TRUE(ledger::clean(m.reconcile()));
 }
@@ -121,8 +122,8 @@ TEST(Promo, CreditsCompensationPayrollP2PAndManagedFloat)
   ASSERT_EQ(out.result(), PostingResult::Posted);
   EXPECT_EQ(out.transfers().size(), 1u);
   EXPECT_EQ(m.available(2), 15);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseBonusExpense, kEur, "daily")), -10);
-  EXPECT_EQ(m.balance(test::house(AccountType::HousePayrollExpense, kEur)), -17);
+  EXPECT_EQ(m.balance(houseBonusExpenseAccount(kEur, test::strong<RefId>("daily"))), -10);
+  EXPECT_EQ(m.balance(housePayrollExpenseAccount(kEur)), -17);
 }
 
 TEST(Ops, ManualAdjustmentNeedsActorAndComment)
@@ -153,19 +154,19 @@ TEST(Ops, ManualAdjustmentNeedsActorAndComment)
 TEST(Ops, OpeningBalancesForEveryBucket)
 {
   MemoryLedger m;
-  const auto open = [&m](const Account& account, const Amount amount) noexcept
+  const auto open = [&m](const Account& openedAccount, const Amount amount) noexcept
   {
-    return m.ledger.post(balance::opened(account, test::strong<PositiveCents>(amount), UpdateBalanceReason::Initial)).result();
+    return m.ledger.post(balance::opened(openedAccount, test::strong<PositiveCents>(amount), UpdateBalanceReason::Initial)).result();
   };
-  ASSERT_EQ(open(test::avail(1), 100), PostingResult::Posted);
-  ASSERT_EQ(open(test::player(AccountType::PlayerInPlay, 1, kEur, "t1"), 40), PostingResult::Posted);
-  EXPECT_EQ(open(test::avail(1), 100), PostingResult::AlreadyPosted) << "one opening balance per account";
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseOpeningBalance, kEur)), -140);
+  ASSERT_EQ(open(test::availableAccount(1), 100), PostingResult::Posted);
+  ASSERT_EQ(open(playerInPlayAccount(test::strong<PlayerId>(1), kEur, test::strong<RefId>("t1")), 40), PostingResult::Posted);
+  EXPECT_EQ(open(test::availableAccount(1), 100), PostingResult::AlreadyPosted) << "one opening balance per account";
+  EXPECT_EQ(m.balance(houseOpeningBalanceAccount(kEur)), -140);
 
   // The endpoint's form: the player's available balance, with the caller's key.
   const auto request = test::request<BalanceOpenedValidator>(
     R"({"player_id":2,"idempotency_key":"open-2","reason_id":83,"funds":{"money_type_id":1,"currency_id":978,"amount":25}})");
   ASSERT_EQ(m.ledger.post(balance::opened(request)).result(), PostingResult::Posted);
   EXPECT_EQ(m.available(2), 25);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseOpeningBalance, kEur)), -165);
+  EXPECT_EQ(m.balance(houseOpeningBalanceAccount(kEur)), -165);
 }

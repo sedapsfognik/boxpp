@@ -76,6 +76,7 @@ std::string toText(const MoneyConfig& moneyConfig) noexcept
 
 std::string toText(const Account& account) noexcept
 {
+  // "unit=" is the money config. The word stays: this text is part of stored idempotency keys.
   const std::string s = "type=" + std::to_string(ledger_api::toInt(account.type_id())) + " owner=" + std::to_string(account.owner_id().value()) +
                         " unit=" + std::to_string(ledger_api::toInt(account.money_type_id())) + "/" + std::to_string(ledger_api::toInt(account.currency_id()));
   return account.ref().value().empty() ? s : s + " ref=" + account.ref().value();

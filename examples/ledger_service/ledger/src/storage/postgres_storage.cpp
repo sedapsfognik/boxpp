@@ -286,10 +286,10 @@ StorageResult<std::vector<JournalEntryId>> journalEntryIdsFrom(Rows&& result)
   return R::of(std::move(out));
 }
 
-auto identifiedBy(const db::ledger::LedgerAccount& a, const Account& k)
+auto identifiedBy(const db::ledger::LedgerAccount& a, const Account& account)
 {
-  return a.typeId == col(k.type_id()) && a.ownerId == big(k.owner_id()) && a.moneyTypeId == col(k.money_type_id()) && a.currencyId == col(k.currency_id()) &&
-         a.ref == k.ref().value();
+  return a.typeId == col(account.type_id()) && a.ownerId == big(account.owner_id()) && a.moneyTypeId == col(account.money_type_id()) &&
+         a.currencyId == col(account.currency_id()) && a.ref == account.ref().value();
 }
 
 StorageResult<std::optional<AccountData>> accountWhereId(Conn& c, const AccountId& id)
@@ -450,14 +450,14 @@ public:
     }
   }
 
-  StorageResult<AccountId> resolveAccount(const Account& k) noexcept override
+  StorageResult<AccountId> resolveAccount(const Account& account) noexcept override
   {
     using R = StorageResult<AccountId>;
     return guarded(
       [&]() -> R
       {
         const db::ledger::LedgerAccount a{};
-        auto found = conn_(sqlpp::select(a.id).from(a).where(identifiedBy(a, k)));
+        auto found = conn_(sqlpp::select(a.id).from(a).where(identifiedBy(a, account)));
         if (const auto* const row = firstRow(found))
         {
           return idFrom<AccountId>(row->id.value(), "ledger_account");
@@ -465,11 +465,11 @@ public:
         // A concurrent first posting may create the same account: whoever loses the race reads
         // the winner's row (ON CONFLICT waits for the winner's commit).
         auto created = conn_(sqlpp::postgresql::insert_into(a)
-                               .set(a.typeId      = col(k.type_id()),
-                                    a.ownerId     = big(k.owner_id()),
-                                    a.moneyTypeId = col(k.money_type_id()),
-                                    a.currencyId  = col(k.currency_id()),
-                                    a.ref         = k.ref().value(),
+                               .set(a.typeId      = col(account.type_id()),
+                                    a.ownerId     = big(account.owner_id()),
+                                    a.moneyTypeId = col(account.money_type_id()),
+                                    a.currencyId  = col(account.currency_id()),
+                                    a.ref         = account.ref().value(),
                                     a.statusId    = col(AccountStatus::Open))
                                .on_conflict()
                                .do_nothing()
@@ -478,11 +478,11 @@ public:
         {
           return idFrom<AccountId>(row->id.value(), "ledger_account");
         }
-        auto again            = conn_(sqlpp::select(a.id).from(a).where(identifiedBy(a, k)));
+        auto again            = conn_(sqlpp::select(a.id).from(a).where(identifiedBy(a, account)));
         const auto* const row = firstRow(again);
         if (!row)
         {
-          return R::fail(StorageFault::Failed, "ledger account " + toText(k) + " neither created nor found");
+          return R::fail(StorageFault::Failed, "ledger account " + toText(account) + " neither created nor found");
         }
         return idFrom<AccountId>(row->id.value(), "ledger_account");
       });
@@ -969,7 +969,7 @@ StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsByMon
                                                                              .unconditionally()
                                                                              .group_by(a.moneyTypeId, a.currencyId)
                                                                              .order_by(a.moneyTypeId.asc(), a.currencyId.asc())),
-                                                                         "ledger_account (sum by unit)");
+                                                                         "ledger_account (sum by money config)");
                         });
 }
 
@@ -984,7 +984,7 @@ StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsOfTyp
                                                                              .where(a.typeId == col(type))
                                                                              .group_by(a.moneyTypeId, a.currencyId)
                                                                              .order_by(a.moneyTypeId.asc(), a.currencyId.asc())),
-                                                                         "ledger_account (sum by unit)");
+                                                                         "ledger_account (sum by money config)");
                         });
 }
 

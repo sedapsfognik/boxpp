@@ -13,9 +13,9 @@ namespace ledger
 
 namespace
 {
-bool sameMoneyConfig(const Account& a, const Account& b) noexcept
+bool sameMoneyConfig(const Account& fromAccount, const Account& toAccount) noexcept
 {
-  return a.money_type_id() == b.money_type_id() && a.currency_id() == b.currency_id();
+  return fromAccount.money_type_id() == toAccount.money_type_id() && fromAccount.currency_id() == toAccount.currency_id();
 }
 
 std::string typeCode(const Catalog& catalog, const AccountType type) noexcept
@@ -33,7 +33,7 @@ std::optional<std::string> validateTransfer(const Catalog& catalog, const Templa
   }
   if (!sameMoneyConfig(t.from(), t.to()))
   {
-    return "transfer crosses units (" + toText(t.from()) + " -> " + toText(t.to()) + ")";
+    return "transfer crosses money configs (" + toText(t.from()) + " -> " + toText(t.to()) + ")";
   }
   if (const auto e = catalog.checkAccountShape(t.from()))
   {
@@ -157,13 +157,13 @@ public:
     }
   }
 
-  void account(const Account& a) noexcept
+  void account(const Account& hashedAccount) noexcept
   {
-    u64(ledger_api::toInt(a.type_id()));
-    u64(a.owner_id().value());
-    u64(ledger_api::toInt(a.money_type_id()));
-    u64(ledger_api::toInt(a.currency_id()));
-    str(a.ref().value());
+    u64(ledger_api::toInt(hashedAccount.type_id()));
+    u64(hashedAccount.owner_id().value());
+    u64(ledger_api::toInt(hashedAccount.money_type_id()));
+    u64(ledger_api::toInt(hashedAccount.currency_id()));
+    str(hashedAccount.ref().value());
   }
 
   // 16 lowercase hex digits, most significant first.

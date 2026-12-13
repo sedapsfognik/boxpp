@@ -69,7 +69,7 @@ are in `infra/local/main.tf`), except `GET /health`.
 | `AccountType`, `JournalTemplate`, `OwnerType`, `RefType`, `LinkType` | The ledger's chart: defined here, used by the ledger library through the generated enums |
 | `PostingResult` | Posted 1, AlreadyPosted 2, NothingToPost 3; the rest are refusals. Each item's Receipt carries one |
 | `AccountStatus` | Open 1, Closed 2: whether an account takes postings (its `status` in a balance) |
-| `MoneyType` non-cash units | Allowance 1001, BonusSlot 1002, RakePoints* 1003–1007 (participation rake, 10⁶ points per minor unit) |
+| `MoneyType` non-cash money types | Allowance 1001, BonusSlot 1002, RakePoints* 1003–1007 (participation rake, 10⁶ points per minor unit) |
 
 ```sh
 curl -s -X POST localhost:9181/deposit/approve -H 'X-API-Key: secret-api-key-change-in-production' \

@@ -5,6 +5,6 @@ description: >
 properties:
   deposit_id: optional<uuid> # The qualifying deposit's uuid
   money_config: MoneyConfig # The bonus's money type and currency
-  # Fixed mode - what the bonus may pay into real money, in the bonus's unit. Absent in freespin mode,
+  # Fixed mode - what the bonus may pay into real money, in the bonus's money config. Absent in freespin mode,
   # where the cap is frozen at settlement
   cashout_cap: optional<Funds>

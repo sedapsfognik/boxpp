@@ -14,8 +14,10 @@
 #include "WithdrawalRequestedValidator.hpp"
 #include "WithdrawalReturnedValidator.hpp"
 #include "WithdrawalWithheldValidator.hpp"
+#include "generated/cpp/enums/PaymentProvider.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CountryCode.hpp"
+#include "generated/cpp/types/PlayerId.hpp"
 #include "generated/cpp/types/RefId.hpp"
 #include "test_support.h"
 
@@ -24,6 +26,7 @@
 #include <string>
 
 #include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/types/uuid.hpp>
 #include <gtest/gtest.h>
 
 using namespace ledger;
@@ -50,17 +53,30 @@ const std::string kD1   = test::uuid(21);
 const std::string kW1   = test::uuid(22);
 
 // The provider of every payment here, PayplaceCard (19): its name is its clearing account's ref.
-const std::string kProvider = "PayplaceCard";
+const PaymentProvider kProvider = PaymentProvider::PayplaceCard;
 
-// Player 1's EUR account of type `t`.
-Account key(const AccountType t, const std::string& ref = {}) noexcept
+// The player of every payment here.
+const PlayerId kPlayer = test::strong<PlayerId>(1);
+
+// A payment's transaction, as the account builders and links take it.
+boxpp::Uuid transaction(const std::string& uuid) noexcept
 {
-  return test::player(t, 1, kEur, ref);
+  return test::strong<boxpp::Uuid>(uuid);
 }
 
-Account clearing() noexcept
+Account clearingAccount() noexcept
 {
-  return test::house(AccountType::ProviderClearing, kEur, kProvider);
+  return providerClearingAccount(kProvider, kEur);
+}
+
+Account debtAccount() noexcept
+{
+  return playerDebtAccount(kPlayer, kEur);
+}
+
+Account pendingAccount() noexcept
+{
+  return playerPendingWithdrawalAccount(kPlayer, kEur);
 }
 
 // EUR real money as a request's Funds.
@@ -147,13 +163,13 @@ TEST(Payments, DepositCreditsAvailableAndLinksTheTransaction)
   const auto out = m.ledger.post(deposit::approved(approvedOf(100), depositExtras()));
   ASSERT_EQ(out.result(), PostingResult::Posted) << test::words(out);
   EXPECT_EQ(m.available(1), 100);
-  EXPECT_EQ(m.balance(clearing()), -100);
-  const auto entries = m.journalEntriesByLink(test::must(templates::link(LinkType::PaymentTransaction, kDep1)));
+  EXPECT_EQ(m.balance(clearingAccount()), -100);
+  const auto entries = m.journalEntriesByLink(paymentTransactionLink(transaction(kDep1)));
   ASSERT_EQ(entries.size(), 1u);
   const auto* const first = test::modelAt(entries, 0);
   ASSERT_TRUE(first);
   EXPECT_EQ(test::plain(first->idempotency_key()), kDep1 + ":deposit_approved");
-  EXPECT_EQ(m.journalEntriesByLink(test::must(templates::link(LinkType::PaymentTransactionState, "777"))).size(), 1u);
+  EXPECT_EQ(m.journalEntriesByLink(paymentTransactionStateLink(test::strong<ledger_api::RefId>("777"))).size(), 1u);
 
   // A repeated webhook can never post twice.
   EXPECT_EQ(m.ledger.post(deposit::approved(approvedOf(100), depositExtras())).result(), PostingResult::AlreadyPosted);
@@ -165,8 +181,8 @@ TEST(Payments, DepositAbsorbedFeeGoesToPspExpense)
   MemoryLedger m;
   ASSERT_EQ(m.ledger.post(deposit::approved(approvedOf(100), depositExtras("deposit_approved", 3))).result(), PostingResult::Posted);
   EXPECT_EQ(m.available(1), 100);
-  EXPECT_EQ(m.balance(test::house(AccountType::HousePspFeeExpense, kEur, kProvider)), -3);
-  EXPECT_EQ(m.balance(clearing()), -97) << "the provider owes us 97";
+  EXPECT_EQ(m.balance(housePspFeeExpenseAccount(kEur, kProvider)), -3);
+  EXPECT_EQ(m.balance(clearingAccount()), -97) << "the provider owes us 97";
 }
 
 TEST(Payments, ChargebackTurnsIntoDebtAndDepositsRepayItFirst)
@@ -183,24 +199,24 @@ TEST(Payments, ChargebackTurnsIntoDebtAndDepositsRepayItFirst)
   const auto out = m.ledger.post(deposit::chargedBack(chargebackOf(100, kDep1, "chargeback")));
   ASSERT_EQ(out.result(), PostingResult::Posted) << test::words(out);
   EXPECT_EQ(m.available(1), 0) << "what the player had is taken back";
-  EXPECT_EQ(m.balance(key(AccountType::PlayerDebt)), -70) << "the rest is debt";
-  EXPECT_EQ(m.balance(clearing()), 0);
+  EXPECT_EQ(m.balance(debtAccount()), -70) << "the rest is debt";
+  EXPECT_EQ(m.balance(clearingAccount()), 0);
 
   // Next deposit of 50 repays 50 of the debt, nothing reaches available.
   ASSERT_EQ(m.ledger.post(deposit::approved(approvedOf(50, kDep2), depositExtras())).result(), PostingResult::Posted);
   EXPECT_EQ(m.available(1), 0);
-  EXPECT_EQ(m.balance(key(AccountType::PlayerDebt)), -20);
+  EXPECT_EQ(m.balance(debtAccount()), -20);
 
   // Deposit of 30: 20 repays the rest, 10 is available.
   const auto last = m.ledger.post(deposit::approved(approvedOf(30, kDep3), depositExtras()));
   ASSERT_EQ(last.result(), PostingResult::Posted);
   EXPECT_EQ(m.available(1), 10);
-  EXPECT_EQ(m.balance(key(AccountType::PlayerDebt)), 0);
+  EXPECT_EQ(m.balance(debtAccount()), 0);
   ASSERT_EQ(last.transfers().size(), 2u);
   const auto* const repaid = test::modelAt(last.transfers(), 0);
   ASSERT_TRUE(repaid);
-  EXPECT_EQ(repaid->to(), key(AccountType::PlayerDebt)) << "repayment comes straight from the provider";
-  EXPECT_EQ(repaid->from(), clearing());
+  EXPECT_EQ(repaid->to(), debtAccount()) << "repayment comes straight from the provider";
+  EXPECT_EQ(repaid->from(), clearingAccount());
   const auto report = m.reconcile();
   EXPECT_TRUE(ledger::clean(report)) << test::describe(report);
 }
@@ -209,11 +225,11 @@ TEST(Payments, DebtWriteOff)
 {
   MemoryLedger m;
   ASSERT_EQ(m.ledger.post(deposit::chargedBack(chargebackOf(40, kDepX, "cb"))).result(), PostingResult::Posted);
-  EXPECT_EQ(m.balance(key(AccountType::PlayerDebt)), -40);
+  EXPECT_EQ(m.balance(debtAccount()), -40);
   EXPECT_TRUE(refused<DebtWrittenOffValidator>(writeOffJson("wo-1", R"(,"comment":"support ticket 42")"))) << "needs actor";
   ASSERT_EQ(m.ledger.post(debt::writtenOff(writeOffOf("wo-1"))).result(), PostingResult::Posted);
-  EXPECT_EQ(m.balance(key(AccountType::PlayerDebt)), 0);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseBadDebtExpense, kEur)), -40);
+  EXPECT_EQ(m.balance(debtAccount()), 0);
+  EXPECT_EQ(m.balance(houseBadDebtExpenseAccount(kEur)), -40);
   EXPECT_EQ(m.ledger.post(debt::writtenOff(writeOffOf("wo-2"))).result(), PostingResult::PreconditionFailed);
 }
 
@@ -222,14 +238,14 @@ TEST(Payments, HeldDepositReleasedRepaysDebtAndClosesTheHold)
   MemoryLedger m;
   ASSERT_EQ(m.ledger.post(deposit::chargedBack(chargebackOf(15, kOld, "cb"))).result(), PostingResult::Posted);
   ASSERT_EQ(m.ledger.post(deposit::held(heldOf(100, kDepH), depositExtras("held"))).result(), PostingResult::Posted);
-  EXPECT_EQ(m.balance(key(AccountType::PlayerDepositHold, kDepH)), 100);
+  EXPECT_EQ(m.balance(playerDepositHoldAccount(kPlayer, kEur, transaction(kDepH))), 100);
   EXPECT_EQ(m.available(1), 0);
 
   ASSERT_EQ(m.ledger.post(deposit::released(test::request<DepositReleasedValidator>(holdJson(kDepH)), depositExtras("prm_approved"))).result(),
             PostingResult::Posted);
   EXPECT_EQ(m.available(1), 85);
-  EXPECT_EQ(m.balance(key(AccountType::PlayerDebt)), 0);
-  EXPECT_EQ(test::statusOf(m.account(key(AccountType::PlayerDepositHold, kDepH))), AccountStatus::Closed);
+  EXPECT_EQ(m.balance(debtAccount()), 0);
+  EXPECT_EQ(test::statusOf(m.account(playerDepositHoldAccount(kPlayer, kEur, transaction(kDepH)))), AccountStatus::Closed);
 }
 
 TEST(Payments, HeldDepositRefundedToPayer)
@@ -239,7 +255,7 @@ TEST(Payments, HeldDepositRefundedToPayer)
   const auto refund = test::request<DepositRefundedValidator>(holdJson(kDepR, R"(,"reason_id":80)"));
   ASSERT_EQ(m.ledger.post(deposit::held(heldOf(100, kDepR), depositExtras("held"))).result(), PostingResult::Posted);
   ASSERT_EQ(m.ledger.post(deposit::refunded(refund, depositExtras("prm_refunded"))).result(), PostingResult::Posted);
-  EXPECT_EQ(m.balance(clearing()), 0);
+  EXPECT_EQ(m.balance(clearingAccount()), 0);
   EXPECT_EQ(m.available(1), 0);
   EXPECT_EQ(m.ledger.post(deposit::refunded(refund, depositExtras("prm_refunded_again"))).result(), PostingResult::PreconditionFailed);
 }
@@ -250,7 +266,7 @@ TEST(Payments, WithdrawalLifecycle)
   m.fund(1, 500);
   ASSERT_EQ(m.ledger.post(withdrawal::requested(requestedOf(200))).result(), PostingResult::Posted);
   EXPECT_EQ(m.available(1), 300);
-  EXPECT_EQ(m.balance(key(AccountType::PlayerPendingWithdrawal)), 200);
+  EXPECT_EQ(m.balance(pendingAccount()), 200);
 
   // The provider's success webhook: fee to the house, tax to the authority, rest to the provider.
   const auto tax = test::make<WithdrawalExtrasValidator>({
@@ -258,10 +274,10 @@ TEST(Payments, WithdrawalLifecycle)
     .tax_country = test::strong<ledger_api::CountryCode>("BR"),
   });
   ASSERT_EQ(m.ledger.post(withdrawal::paid(paidOf(200, kWd1, R"(,"fee_to_house":)" + eurJson(5)), tax)).result(), PostingResult::Posted);
-  EXPECT_EQ(m.balance(key(AccountType::PlayerPendingWithdrawal)), 0);
-  EXPECT_EQ(m.balance(clearing()), 180);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseFeeIncome, kEur, "0")), 5);
-  EXPECT_EQ(m.balance(test::house(AccountType::TaxPayable, kEur, "BR")), 15);
+  EXPECT_EQ(m.balance(pendingAccount()), 0);
+  EXPECT_EQ(m.balance(clearingAccount()), 180);
+  EXPECT_EQ(m.balance(houseFeeIncomeAccount(kEur)), 5);
+  EXPECT_EQ(m.balance(taxPayableAccount(test::strong<ledger_api::CountryCode>("BR"), kEur)), 15);
 
   // Can't pay out more than is pending.
   EXPECT_EQ(m.ledger.post(withdrawal::paid(paidOf(10, kWd2))).result(), PostingResult::InsufficientFunds);
@@ -279,7 +295,7 @@ TEST(Payments, WithdrawalCancelAndPrmDecline)
   ASSERT_EQ(m.ledger.post(withdrawal::withheld(test::request<WithdrawalWithheldValidator>(paymentJson(150, kWdB, R"(,"reason_id":8)")))).result(),
             PostingResult::Posted);
   EXPECT_EQ(m.available(1), 350);
-  EXPECT_EQ(m.balance(key(AccountType::PlayerWithheld, kWdB)), 150) << "still the player's, not playable";
+  EXPECT_EQ(m.balance(playerWithheldAccount(kPlayer, kEur, transaction(kWdB))), 150) << "still the player's, not playable";
 
   // Confiscation is a separate reason, from the withheld bucket (from: Withheld, 3).
   const auto confiscationJson = [](const std::string& staff) noexcept
@@ -288,7 +304,7 @@ TEST(Payments, WithdrawalCancelAndPrmDecline)
   };
   EXPECT_TRUE(refused<FundsConfiscatedValidator>(confiscationJson(R"(,"comment":"support ticket 42")"))) << "needs actor";
   ASSERT_EQ(m.ledger.post(funds::confiscated(test::request<FundsConfiscatedValidator>(confiscationJson(kStaff)))).result(), PostingResult::Posted);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseConfiscation, kEur)), 150);
+  EXPECT_EQ(m.balance(houseConfiscationAccount(kEur)), 150);
   EXPECT_TRUE(ledger::clean(m.reconcile()));
 }
 
@@ -300,5 +316,5 @@ TEST(Payments, NetDepositIsDepositsMinusWithdrawals)
   ASSERT_EQ(m.ledger.post(withdrawal::paid(paidOf(50, kW1))).result(), PostingResult::Posted);
   // provider_clearing per player isn't a thing; net deposit comes from the player's transfers with
   // the provider: here simply −clearing balance for a single-player ledger.
-  EXPECT_EQ(-m.balance(clearing()), 50);
+  EXPECT_EQ(-m.balance(clearingAccount()), 50);
 }

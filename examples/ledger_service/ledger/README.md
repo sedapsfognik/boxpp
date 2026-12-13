@@ -107,7 +107,7 @@ The storage was first written for MySQL (the MySQL C API); this copy runs on Pos
 
 - `ledger_journal_entry.request_hash` added (idempotency conflict detection).
 - Owner type `pool` added for `tournament_pool` (players' money held collectively, not the house's).
-- `house_fx_position` takes no ref: the currency is already in the unit.
+- `house_fx_position` takes no ref: the currency is already in the money config.
 - `house_fee_income` allows negative (a tournament fee refund may hit a shard before the fee did).
 
 ## Not done yet

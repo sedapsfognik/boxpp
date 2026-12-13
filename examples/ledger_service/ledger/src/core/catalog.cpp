@@ -116,7 +116,7 @@ std::optional<std::string> Catalog::addBalanceLink(const BalanceLink& link) noex
   }
   if (!link.targetMoneyConfig)
   {
-    return fail("balance link " + linkName + ": no target unit");
+    return fail("balance link " + linkName + ": no target money config");
   }
   balanceLinks_.push_back(link);
   return std::nullopt;

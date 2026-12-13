@@ -13,7 +13,11 @@
 set(LEDGER_DB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../db")
 
 # --- ledger_core: generic engine, in-memory storage, templates, reconciliation (no I/O deps) ----
+# One .cpp per journal template, named like its JournalTemplate, in a folder per module
+# (src/templates/<module>/<JournalTemplate>.cpp, plus the module's <Module>Shared.cpp).
+file(GLOB LEDGER_TEMPLATE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/templates/*/*.cpp)
 add_library(ledger_core STATIC
+  ${LEDGER_TEMPLATE_SOURCES}
   src/core/types.cpp
   src/core/catalog.cpp
   src/core/validation.cpp
@@ -22,10 +26,6 @@ add_library(ledger_core STATIC
   src/templates/chart.cpp
   src/templates/accounts.cpp
   src/templates/common.cpp
-  src/templates/payments.cpp
-  src/templates/poker.cpp
-  src/templates/casino.cpp
-  src/templates/other.cpp
   src/reconcile/reconciler.cpp
 )
 target_include_directories(ledger_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

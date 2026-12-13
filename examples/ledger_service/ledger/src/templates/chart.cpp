@@ -543,11 +543,11 @@ std::string seedSql(const Catalog& c) noexcept
   return o.str();
 }
 
-std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rake) noexcept
+std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rakedMoneyConfig) noexcept
 {
-  const auto points = [&rake]() noexcept -> std::optional<MoneyType>
+  const auto points = [&rakedMoneyConfig]() noexcept -> std::optional<MoneyType>
   {
-    switch (rake.money_type_id())
+    switch (rakedMoneyConfig.money_type_id())
     {
       case MoneyType::RealMoney:
         return MoneyType::RakePointsRealMoney;
@@ -560,7 +560,7 @@ std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rake) noexce
       case MoneyType::Token:
         return MoneyType::RakePointsToken;
       default:
-        return std::nullopt; // the ledger's own units are never raked
+        return std::nullopt; // the ledger's own money types are never raked
     }
   }();
   if (!points)
@@ -569,9 +569,9 @@ std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rake) noexce
   }
   return certain(MoneyConfigValidator::create({
                    .money_type_id = *points,
-                   .currency_id   = rake.currency_id(),
+                   .currency_id   = rakedMoneyConfig.currency_id(),
                  }),
-                 "a rake points unit");
+                 "a rake points money config");
 }
 
 TemplateVersion version1() noexcept

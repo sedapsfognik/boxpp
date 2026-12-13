@@ -28,19 +28,19 @@ namespace
 constexpr std::uint64_t player = 1;
 const std::string kBonus       = "b-uuid-1";
 
-Account bonusDeposit() noexcept
+Account bonusDepositAccount() noexcept
 {
-  return test::player(AccountType::PlayerBonusDeposit, player, kEur, kBonus);
+  return templates::playerBonusDepositAccount(test::strong<ledger_api::PlayerId>(player), kEur, test::strong<ledger_api::RefId>(kBonus));
 }
 
-Account winnings() noexcept
+Account winningsAccount() noexcept
 {
-  return test::player(AccountType::PlayerBonusWinnings, player, kEur, kBonus);
+  return templates::playerBonusWinningsAccount(test::strong<ledger_api::PlayerId>(player), kEur, test::strong<ledger_api::RefId>(kBonus));
 }
 
-Account clearing() noexcept
+Account clearingAccount() noexcept
 {
-  return test::house(AccountType::CasinoAggregatorClearing, kEur, "slotegrator");
+  return templates::casinoAggregatorClearingAccount(test::strong<ledger_api::RefId>("slotegrator"), kEur);
 }
 
 // A deposit's transaction uuid.
@@ -96,7 +96,7 @@ TEST(Casino, BetWithoutBonusDebitsAvailable)
   m.fund(player, 20);
   ASSERT_EQ(placeBet(m, 15, "tx0").result(), PostingResult::Posted);
   EXPECT_EQ(m.available(player), 5);
-  EXPECT_EQ(m.balance(clearing()), 15);
+  EXPECT_EQ(m.balance(clearingAccount()), 15);
   EXPECT_EQ(placeBet(m, 15, "tx1").result(), PostingResult::InsufficientFunds);
 }
 
@@ -106,7 +106,7 @@ TEST(Casino, PartialBetTakesWhatAvailableHolds)
   m.fund(player, 20);
   ASSERT_EQ(placeBet(m, 50, "tx0", std::nullopt, true).result(), PostingResult::Posted);
   EXPECT_EQ(m.available(player), 0);
-  EXPECT_EQ(m.balance(clearing()), 20);
+  EXPECT_EQ(m.balance(clearingAccount()), 20);
   EXPECT_EQ(placeBet(m, 50, "tx1", std::nullopt, true).result(), PostingResult::PreconditionFailed);
 }
 
@@ -117,7 +117,7 @@ TEST(Casino, WinWithoutBonusCreditsAvailableAndALostRoundPostsNothing)
   ASSERT_EQ(placeBet(m, 10, "b1").result(), PostingResult::Posted);
   ASSERT_EQ(payWin(m, 25, "w1").result(), PostingResult::Posted);
   EXPECT_EQ(m.available(player), 35);
-  EXPECT_EQ(m.balance(clearing()), -15);
+  EXPECT_EQ(m.balance(clearingAccount()), -15);
   EXPECT_EQ(payWin(m, 0, "w2").result(), PostingResult::NothingToPost);
   const auto report = m.reconcile();
   EXPECT_TRUE(ledger::clean(report)) << test::describe(report);
@@ -129,18 +129,18 @@ TEST(Casino, BonusBetSpendsTheDepositThenAvailableThenHeldWinnings)
   m.fund(player, 30);
   activateWithDeposit(m, 20); // deposit 20, available 10
   ASSERT_EQ(payWin(m, 15, "w1", kBonus).result(), PostingResult::Posted);
-  EXPECT_EQ(m.balance(winnings()), 15);
+  EXPECT_EQ(m.balance(winningsAccount()), 15);
 
   const auto first = placeBet(m, 25, "b1", kBonus);
   ASSERT_EQ(first.result(), PostingResult::Posted) << test::words(first);
-  EXPECT_EQ(m.balance(bonusDeposit()), 0);
+  EXPECT_EQ(m.balance(bonusDepositAccount()), 0);
   EXPECT_EQ(m.available(player), 5);
-  EXPECT_EQ(m.balance(winnings()), 15);
+  EXPECT_EQ(m.balance(winningsAccount()), 15);
 
   const auto second = placeBet(m, 10, "b2", kBonus);
   ASSERT_EQ(second.result(), PostingResult::Posted) << test::words(second);
   EXPECT_EQ(m.available(player), 0);
-  EXPECT_EQ(m.balance(winnings()), 10);
+  EXPECT_EQ(m.balance(winningsAccount()), 10);
   EXPECT_EQ(placeBet(m, 11, "b3", kBonus).result(), PostingResult::InsufficientFunds);
 }
 
@@ -176,8 +176,8 @@ TEST(Casino, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
     th.join();
   }
   // 80 bets of 5 against 300: 60 post, the deposit first, and the money is conserved.
-  EXPECT_EQ(m.balance(clearing()), 300);
-  EXPECT_EQ(m.balance(bonusDeposit()), 0);
+  EXPECT_EQ(m.balance(clearingAccount()), 300);
+  EXPECT_EQ(m.balance(bonusDepositAccount()), 0);
   EXPECT_EQ(m.available(player), 0);
   const auto report = m.reconcile();
   EXPECT_TRUE(ledger::clean(report)) << test::describe(report);

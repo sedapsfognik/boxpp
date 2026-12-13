@@ -199,13 +199,8 @@ CasinoLegs casinoLegs(const std::vector<ledger_api::RefId>& callbackIds) noexcep
   };
   for (const auto& callbackId : callbackIds)
   {
-    const std::string& id = callbackId.value();
-    const auto link       = ledger::templates::link(ledger::LinkType::AggregatorTx, id);
-    if (!link.value)
-    {
-      return CasinoLegs{.missing = id}; // a ref no link can have: no journal entry has it
-    }
-    const auto read           = engine().journalEntriesByLink(*link.value);
+    const std::string& id     = callbackId.value();
+    const auto read           = engine().journalEntriesByLink(ledger::templates::aggregatorTxLink(callbackId));
     const auto* const entries = ledger::valueOf(read);
     if (!entries)
     {

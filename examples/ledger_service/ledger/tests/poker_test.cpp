@@ -35,9 +35,9 @@ constexpr std::uint64_t alice = 1;
 constexpr std::uint64_t bob   = 2;
 constexpr std::uint64_t carol = 3;
 
-Account inPlay(const std::uint64_t p, const std::string& table = "t1") noexcept
+Account inPlayAccount(const std::uint64_t p, const std::string& table = "t1") noexcept
 {
-  return test::player(AccountType::PlayerInPlay, p, kEur, table);
+  return templates::playerInPlayAccount(test::strong<ledger_api::PlayerId>(p), kEur, test::strong<RefId>(table));
 }
 
 void seat(MemoryLedger& m, const std::uint64_t p, const Amount chips, const std::string& table = "t1") noexcept
@@ -288,10 +288,10 @@ TEST(Poker, CashGameRoundTrip)
   ASSERT_TRUE(spec.ok()) << spec.error;
   const auto out = m.ledger.post(*spec.value);
   ASSERT_EQ(out.result(), PostingResult::Posted) << test::words(out);
-  EXPECT_EQ(m.balance(inPlay(alice)), 50);
-  EXPECT_EQ(m.balance(inPlay(bob)), 70);
-  EXPECT_EQ(m.balance(inPlay(carol)), 177);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseRake, kEur, templates::shardOf("h1", 16))), 3);
+  EXPECT_EQ(m.balance(inPlayAccount(alice)), 50);
+  EXPECT_EQ(m.balance(inPlayAccount(bob)), 70);
+  EXPECT_EQ(m.balance(inPlayAccount(carol)), 177);
+  EXPECT_EQ(m.balance(templates::houseRakeAccount(kEur, templates::shardOf(test::strong<RefId>("h1"), 16))), 3);
 
   // The journal entry records who paid whom, per pot, and links table and hand; then each raked
   // player's rake points (exact here: rake x 10^6), which carry no pot.
@@ -310,15 +310,15 @@ TEST(Poker, CashGameRoundTrip)
     ASSERT_TRUE(t);
     EXPECT_EQ(test::plain(t->group_ref()), std::nullopt);
   }
-  const auto points = rakePointsMoneyConfig(kEur);
-  ASSERT_TRUE(points);
+  const auto pointsMoneyConfig = rakePointsMoneyConfig(kEur);
+  ASSERT_TRUE(pointsMoneyConfig);
   Amount issued = 0;
   for (const std::uint64_t p : {alice, bob, carol})
   {
-    issued += m.balance(test::player(AccountType::PlayerRakePoints, p, *points));
+    issued += m.balance(templates::playerRakePointsAccount(test::strong<ledger_api::PlayerId>(p), *pointsMoneyConfig));
   }
   EXPECT_EQ(issued, 3 * kRakePointsPerMinor);
-  EXPECT_EQ(m.journalEntriesByLink(test::must(templates::link(LinkType::GameRound, "h1"))).size(), 1u);
+  EXPECT_EQ(m.journalEntriesByLink(templates::gameRoundLink(test::strong<RefId>("h1"))).size(), 1u);
   EXPECT_EQ(m.ledger.post(*spec.value).result(), PostingResult::AlreadyPosted) << "a resent hand result posts nothing";
 
   ASSERT_EQ(m.ledger
@@ -327,7 +327,7 @@ TEST(Poker, CashGameRoundTrip)
               .result(),
             PostingResult::Posted);
   EXPECT_EQ(m.available(carol), 177);
-  EXPECT_EQ(test::statusOf(m.account(inPlay(carol))), AccountStatus::Closed);
+  EXPECT_EQ(test::statusOf(m.account(inPlayAccount(carol))), AccountStatus::Closed);
   const auto report = m.reconcile();
   EXPECT_TRUE(ledger::clean(report)) << test::describe(report);
 }
@@ -362,8 +362,9 @@ TEST(Poker, WaitlistToSeatAndRestore)
                 test::strong<ledger_api::PlayerId>(alice), kEur, test::strong<RefId>("w1"), test::strong<RefId>("t9"), test::strong<IdempotencyKey>("seat")))
               .result(),
             PostingResult::Posted);
-  EXPECT_EQ(m.balance(inPlay(alice, "t9")), 60);
-  EXPECT_EQ(test::statusOf(m.account(test::player(AccountType::PlayerInWaitlist, alice, kEur, "w1"))), AccountStatus::Closed);
+  EXPECT_EQ(m.balance(inPlayAccount(alice, "t9")), 60);
+  EXPECT_EQ(test::statusOf(m.account(templates::playerInWaitlistAccount(test::strong<ledger_api::PlayerId>(alice), kEur, test::strong<RefId>("w1")))),
+            AccountStatus::Closed);
 
   // Game server crash: the API restart returns hanging chips, once per restore run.
   ASSERT_EQ(m.ledger.post(restored(restoreOf(alice, "t9", "run-1"))).result(), PostingResult::Posted);

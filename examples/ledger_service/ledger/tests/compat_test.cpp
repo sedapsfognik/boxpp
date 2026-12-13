@@ -51,16 +51,23 @@ using ledger::test::kEur;
 using ledger::test::kUsd;
 using ledger::test::MemoryLedger;
 using ledger::test::moneyJson;
+using ledger::test::strong;
 
 namespace
 {
 
 constexpr std::uint64_t alice = 1, bob = 2, carol = 3;
-const MoneyConfig kChips = moneyOf(MoneyType::TournamentChips, Currency::TournamentChip);
+const MoneyConfig kChips = moneyConfigOf(MoneyType::TournamentChips, Currency::TournamentChip);
 
-Account inPlay(const std::uint64_t p, const std::string& table = "t1", const MoneyConfig& u = kEur) noexcept
+Account inPlayAccount(const std::uint64_t p, const std::string& table = "t1", const MoneyConfig& moneyConfig = kEur) noexcept
 {
-  return test::player(AccountType::PlayerInPlay, p, u, table);
+  return playerInPlayAccount(strong<PlayerId>(p), moneyConfig, strong<RefId>(table));
+}
+
+// `p`'s buy-in reserved for waitlist entry `entry` (EUR).
+Account waitlistAccount(const std::uint64_t p, const std::string& entry) noexcept
+{
+  return playerInWaitlistAccount(strong<PlayerId>(p), kEur, strong<RefId>(entry));
 }
 
 void expectPosted(const PostingOutcome& out) noexcept
@@ -94,23 +101,24 @@ void seat(MemoryLedger& m, const std::uint64_t p, const Amount chips, const std:
   expectPosted(m.ledger.post(poker::boughtIn(request)));
 }
 
-bool isOpen(const MemoryLedger& m, const Account& k) noexcept
+bool isOpen(const MemoryLedger& m, const Account& account) noexcept
 {
-  const auto a = m.account(k);
-  return !a || a->status_id() == AccountStatus::Open;
+  const auto stored = m.account(account);
+  return !stored || stored->status_id() == AccountStatus::Open;
 }
 
 // One player's part in a hand (HandPlayer).
-std::string handPlayer(const std::uint64_t p, const MoneyConfig& u, const Amount net, const Amount participation = 0, const bool leftTable = false) noexcept
+std::string
+handPlayer(const std::uint64_t p, const MoneyConfig& moneyConfig, const Amount net, const Amount participation = 0, const bool leftTable = false) noexcept
 {
-  return R"({"player_id":)" + n(p) + R"(,"net":)" + fundsJson(u, net) + R"(,"participation":)" + std::to_string(participation) + R"(,"left_table":)" +
+  return R"({"player_id":)" + n(p) + R"(,"net":)" + fundsJson(moneyConfig, net) + R"(,"participation":)" + std::to_string(participation) + R"(,"left_table":)" +
          (leftTable ? "true" : "false") + "}";
 }
 
 // A hand at `table` as the game server reports it: its rake, its players (handPlayer()) and its reason.
 PokerHandNetsSettled handOf(const std::string& table,
                             const std::string& hand,
-                            const MoneyConfig& u,
+                            const MoneyConfig& moneyConfig,
                             const Amount rake,
                             const std::vector<std::string>& players,
                             const UpdateBalanceReason why = UpdateBalanceReason::WinLoss) noexcept
@@ -120,7 +128,7 @@ PokerHandNetsSettled handOf(const std::string& table,
   {
     list += (list.empty() ? "" : ",") + p;
   }
-  return test::request<PokerHandNetsSettledValidator>(R"({"table_id":)" + q(table) + R"(,"hand_id":)" + q(hand) + R"(,"rake":)" + fundsJson(u, rake) +
+  return test::request<PokerHandNetsSettledValidator>(R"({"table_id":)" + q(table) + R"(,"hand_id":)" + q(hand) + R"(,"rake":)" + fundsJson(moneyConfig, rake) +
                                                       R"(,"players":[)" + list + R"(],"reason_id":)" + reason(why) + "}");
 }
 
@@ -173,9 +181,9 @@ TEST(HandFromNets, LosersPayRakeToHouseAndChipsToWinners)
   const auto spec = poker::handNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(m.ledger.post(*spec.value));
-  EXPECT_EQ(m.balance(inPlay(alice)), 50);
-  EXPECT_EQ(m.balance(inPlay(bob)), 70);
-  EXPECT_EQ(m.balance(inPlay(carol)), 177);
+  EXPECT_EQ(m.balance(inPlayAccount(alice)), 50);
+  EXPECT_EQ(m.balance(inPlayAccount(bob)), 70);
+  EXPECT_EQ(m.balance(inPlayAccount(carol)), 177);
   EXPECT_EQ(m.ledger.post(*spec.value).result(), PostingResult::AlreadyPosted) << "one entry per hand";
   expectClean(m);
 }
@@ -190,9 +198,9 @@ TEST(HandFromNets, FinalizationClosesTheTableAccountItEmpties)
   const auto spec = poker::handNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(m.ledger.post(*spec.value));
-  EXPECT_FALSE(isOpen(m, inPlay(alice))) << "emptied by the hand";
-  EXPECT_TRUE(isOpen(m, inPlay(bob))) << "a winner who left keeps the chips until cashed out";
-  EXPECT_EQ(m.balance(inPlay(bob)), 138);
+  EXPECT_FALSE(isOpen(m, inPlayAccount(alice))) << "emptied by the hand";
+  EXPECT_TRUE(isOpen(m, inPlayAccount(bob))) << "a winner who left keeps the chips until cashed out";
+  EXPECT_EQ(m.balance(inPlayAccount(bob)), 138);
 }
 
 TEST(HandFromNets, AShortStackWinnerNeverDipsBelowZero)
@@ -204,7 +212,7 @@ TEST(HandFromNets, AShortStackWinnerNeverDipsBelowZero)
   const auto spec = poker::handNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(m.ledger.post(*spec.value));
-  EXPECT_EQ(m.balance(inPlay(alice)), 49);
+  EXPECT_EQ(m.balance(inPlayAccount(alice)), 49);
   expectClean(m);
 }
 
@@ -236,12 +244,12 @@ TEST(HandFromNets, ParticipationRakeIsBookedExactlyAsPoints)
   const auto spec    = poker::handNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(m.ledger.post(*spec.value));
-  const auto points = chart::rakePointsMoneyConfig(kEur);
-  ASSERT_TRUE(points.has_value());
-  EXPECT_EQ(m.balance(test::player(AccountType::PlayerRakePoints, alice, *points)), 333'334) << "the remainder goes to the earlier player";
-  EXPECT_EQ(m.balance(test::player(AccountType::PlayerRakePoints, bob, *points)), 333'333);
-  EXPECT_EQ(m.balance(test::player(AccountType::PlayerRakePoints, carol, *points)), 333'333);
-  EXPECT_EQ(m.balance(inPlay(carol)), 119);
+  const auto rakePointsMoneyConfig = chart::rakePointsMoneyConfig(kEur);
+  ASSERT_TRUE(rakePointsMoneyConfig.has_value());
+  EXPECT_EQ(m.balance(playerRakePointsAccount(strong<PlayerId>(alice), *rakePointsMoneyConfig)), 333'334) << "the remainder goes to the earlier player";
+  EXPECT_EQ(m.balance(playerRakePointsAccount(strong<PlayerId>(bob), *rakePointsMoneyConfig)), 333'333);
+  EXPECT_EQ(m.balance(playerRakePointsAccount(strong<PlayerId>(carol), *rakePointsMoneyConfig)), 333'333);
+  EXPECT_EQ(m.balance(inPlayAccount(carol)), 119);
   expectClean(m);
 
   // Over many hands the points add up to exactly the rake: a bonus paid from them rounds once.
@@ -264,7 +272,7 @@ TEST(HandFromNets, ReconciliationCatchesRakeWithoutPoints)
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::ShowdownWinLoss,
     .idempotency_key  = test::strong<IdempotencyKey>("hand:t1:raw"),
-    .transfers        = {test::must(templates::transfer(inPlay(alice), test::house(AccountType::HouseRake, kEur, "0"), 5))},
+    .transfers        = {templates::transfer(inPlayAccount(alice), houseRakeAccount(kEur, 0), strong<PositiveCents>(5))},
   }));
   expectPosted(m.ledger.post(raw));
   const auto report = m.reconcile();
@@ -280,13 +288,13 @@ TEST(Seating, TheEntryPaysTheBuyInAndTheRestGoesBack)
   m.fund(alice, 150);
   expectPosted(reserve(m, alice, "e1", 100));
   expectPosted(seatFrom(m, alice, "e1", "t1", 80));
-  EXPECT_EQ(m.balance(inPlay(alice)), 80);
+  EXPECT_EQ(m.balance(inPlayAccount(alice)), 80);
   EXPECT_EQ(m.available(alice), 70);
-  EXPECT_FALSE(isOpen(m, test::player(AccountType::PlayerInWaitlist, alice, kEur, "e1")));
+  EXPECT_FALSE(isOpen(m, waitlistAccount(alice, "e1")));
 
   expectPosted(reserve(m, alice, "e2", 50));
   expectPosted(seatFrom(m, alice, "e2", "t2", 60));
-  EXPECT_EQ(m.balance(inPlay(alice, "t2")), 60);
+  EXPECT_EQ(m.balance(inPlayAccount(alice, "t2")), 60);
   EXPECT_EQ(m.available(alice), 10);
 }
 
@@ -295,10 +303,10 @@ TEST(Cashout, PartOfTheStackAndThenTheRestClosesTheTable)
   MemoryLedger m;
   seat(m, alice, 100);
   expectPosted(cashOut(m, alice, 30, "cashout:1"));
-  EXPECT_EQ(m.balance(inPlay(alice)), 70);
-  EXPECT_TRUE(isOpen(m, inPlay(alice)));
+  EXPECT_EQ(m.balance(inPlayAccount(alice)), 70);
+  EXPECT_TRUE(isOpen(m, inPlayAccount(alice)));
   expectPosted(cashOut(m, alice, 70, "cashout:2"));
-  EXPECT_FALSE(isOpen(m, inPlay(alice)));
+  EXPECT_FALSE(isOpen(m, inPlayAccount(alice)));
   EXPECT_EQ(m.available(alice), 100);
 }
 
@@ -311,7 +319,7 @@ TEST(TableBonuses, RakebackAndPromotionsCanGoToTheChips)
   expectPosted(m.ledger.post(promo::credited(test::request<PromoCreditedValidator>(
     R"({"player_id":)" + n(alice) + R"(,"idempotency_key":"kick:h1:1","reason_id":)" + reason(UpdateBalanceReason::KickStarterBonus) +
     R"(,"campaign_id":"kickstarter","funds":)" + fundsJson(kEur, 7) + R"(,"table_id":"t1"})"))));
-  EXPECT_EQ(m.balance(inPlay(alice)), 112);
+  EXPECT_EQ(m.balance(inPlayAccount(alice)), 112);
   EXPECT_EQ(m.available(alice), 0);
 }
 
@@ -352,11 +360,11 @@ TEST(Tournament, PoolFeeAndChipsFromBuyInToClose)
   expectPosted(m.ledger.post(tournament::boughtIn(registration(alice, "T1", "tt1", 100, 10, 1500, "e1"))));
   m.fund(bob, 110);
   expectPosted(m.ledger.post(tournament::boughtIn(registration(bob, "T1", "tt1", 100, 10, 1500))));
-  const Account pool = test::house(AccountType::TournamentPool, kEur, "T1");
-  EXPECT_EQ(m.balance(pool), 200);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseFeeIncome, kEur, "0")), 20);
-  EXPECT_EQ(m.balance(inPlay(alice, "tt1", kChips)), 1500);
-  EXPECT_FALSE(isOpen(m, test::player(AccountType::PlayerInWaitlist, alice, kEur, "e1")));
+  const Account poolAccount = tournamentPoolAccount(strong<RefId>("T1"), kEur);
+  EXPECT_EQ(m.balance(poolAccount), 200);
+  EXPECT_EQ(m.balance(houseFeeIncomeAccount(kEur, 0)), 20);
+  EXPECT_EQ(m.balance(inPlayAccount(alice, "tt1", kChips)), 1500);
+  EXPECT_FALSE(isOpen(m, waitlistAccount(alice, "e1")));
 
   // A hand in chips: A busts and leaves.
   const auto hand =
@@ -364,7 +372,7 @@ TEST(Tournament, PoolFeeAndChipsFromBuyInToClose)
   const auto spec = poker::handNetsSettled(hand);
   ASSERT_TRUE(spec.ok()) << spec.error;
   expectPosted(m.ledger.post(*spec.value));
-  EXPECT_FALSE(isOpen(m, inPlay(alice, "tt1", kChips)));
+  EXPECT_FALSE(isOpen(m, inPlayAccount(alice, "tt1", kChips)));
 
   // B wins: chips burned, a prize above the pool (the house covers the overlay), the tournament closes.
   expectPosted(m.ledger.post(tournament::cashedOut(test::request<TournamentCashedOutValidator>(
@@ -372,14 +380,14 @@ TEST(Tournament, PoolFeeAndChipsFromBuyInToClose)
   expectPosted(m.ledger.post(tournament::prizeAwarded(test::request<TournamentPrizeAwardedValidator>(
     R"({"player_id":)" + n(bob) + R"(,"tournament_id":"T1","prize_id":"1","funds":)" + fundsJson(kEur, 250) + "}"))));
   EXPECT_EQ(m.available(bob), 250);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseOverlayExpense, kEur)), -50);
+  EXPECT_EQ(m.balance(houseOverlayExpenseAccount(kEur)), -50);
   // The prize emptied the pool: closing moves nothing, but closes the pool and the chip issuer.
   const auto closed = m.ledger.post(tournament::closed(closing("T1")));
   EXPECT_EQ(closed.result(), PostingResult::NothingToPost) << test::words(closed);
   EXPECT_EQ(closed.closed().size(), 2u);
   EXPECT_EQ(m.ledger.post(tournament::closed(closing("T1"))).result(), PostingResult::NothingToPost) << "repeatable";
-  EXPECT_FALSE(isOpen(m, pool));
-  EXPECT_FALSE(isOpen(m, test::house(AccountType::TournamentChipIssuer, kChips, "T1")));
+  EXPECT_FALSE(isOpen(m, poolAccount));
+  EXPECT_FALSE(isOpen(m, tournamentChipIssuerAccount(strong<RefId>("T1"), kChips)));
   expectClean(m);
 }
 
@@ -394,8 +402,8 @@ TEST(Tournament, RefundReturnsBuyInAndFeeAndBurnsTheChips)
     R"(,"chip_config":)" + moneyJson(kChips) + "}");
   expectPosted(m.ledger.post(tournament::refunded(back)));
   EXPECT_EQ(m.available(carol), 55);
-  EXPECT_FALSE(isOpen(m, inPlay(carol, "tt2", kChips)));
-  EXPECT_EQ(m.balance(test::house(AccountType::TournamentChipIssuer, kChips, "T2")), 0);
+  EXPECT_FALSE(isOpen(m, inPlayAccount(carol, "tt2", kChips)));
+  EXPECT_EQ(m.balance(tournamentChipIssuerAccount(strong<RefId>("T2"), kChips)), 0);
   expectClean(m);
 }
 
@@ -413,9 +421,9 @@ namespace
 {
 const std::string kAgg = "slotegrator";
 
-Account clearing() noexcept
+Account clearingAccount() noexcept
 {
-  return test::house(AccountType::CasinoAggregatorClearing, kEur, kAgg);
+  return casinoAggregatorClearingAccount(strong<RefId>(kAgg), kEur);
 }
 
 // A casino round's fields (CasinoRound) for callback `tx` of round `roundId`, with the bonus that
@@ -483,7 +491,7 @@ Targets targetsOf(MemoryLedger& m, const std::vector<std::string>& txs) noexcept
   Targets out;
   for (const auto& tx : txs)
   {
-    const auto entries = m.journalEntriesByLink(test::must(templates::link(LinkType::AggregatorTx, tx)));
+    const auto entries = m.journalEntriesByLink(aggregatorTxLink(strong<RefId>(tx)));
     EXPECT_EQ(entries.size(), 1u);
     const auto* const entry = test::modelAt(entries, 0);
     if (!entry)
@@ -523,7 +531,7 @@ TEST(CasinoCompat, WageringBetTakesWhatTheRealWalletHolds)
   m.fund(alice, 30);
   expectPosted(realBet(m, alice, "tx1", 100, true));
   EXPECT_EQ(m.available(alice), 0);
-  EXPECT_EQ(m.balance(clearing()), 30);
+  EXPECT_EQ(m.balance(clearingAccount()), 30);
   EXPECT_EQ(realBet(m, alice, "tx2", 100, true).result(), PostingResult::PreconditionFailed) << "nothing left";
   EXPECT_EQ(realBet(m, alice, "tx3", 100).result(), PostingResult::InsufficientFunds) << "a plain bet is all or nothing";
 }
@@ -546,8 +554,8 @@ TEST(CasinoCompat, RollbackOfSpentWinningsLeavesADebt)
   expectPosted(rollBack(m, UpdateBalanceReason::CasinoRollback, "r1", "rb1", {"b1", "w1"}));
   // The win (500) goes back, the stake (100) comes back: -400 for a player holding 50.
   EXPECT_EQ(m.available(alice), 0);
-  EXPECT_EQ(m.balance(test::player(AccountType::PlayerDebt, alice)), -350);
-  EXPECT_EQ(m.balance(clearing()), 0);
+  EXPECT_EQ(m.balance(playerDebtAccount(strong<PlayerId>(alice), kEur)), -350);
+  EXPECT_EQ(m.balance(clearingAccount()), 0);
   expectClean(m);
 }
 
@@ -558,36 +566,36 @@ namespace
 const std::string kBonus   = "bonus-1";
 const std::string kDeposit = test::uuid(1); // the qualifying deposit's transaction
 
-Account principal() noexcept
+Account principalAccount() noexcept
 {
-  return test::player(AccountType::PlayerBonusDeposit, alice, kEur, kBonus);
+  return playerBonusDepositAccount(strong<PlayerId>(alice), kEur, strong<RefId>(kBonus));
 }
 
-Account held() noexcept
+Account heldAccount() noexcept
 {
-  return test::player(AccountType::PlayerBonusWinnings, alice, kEur, kBonus);
+  return playerBonusWinningsAccount(strong<PlayerId>(alice), kEur, strong<RefId>(kBonus));
 }
 
-Account allowance() noexcept
+Account allowanceAccount() noexcept
 {
-  return test::player(AccountType::BonusAllowance, alice, casino::allowanceMoneyConfig(kEur), kBonus);
+  return bonusAllowanceAccount(strong<PlayerId>(alice), casino::allowanceMoneyConfig(kEur), strong<RefId>(kBonus));
 }
 
-Account forfeit() noexcept
+Account forfeitAccount() noexcept
 {
-  return test::house(AccountType::HouseBonusForfeit, kEur);
+  return houseBonusForfeitAccount(kEur);
 }
 
-// Activates `bonus` of alice in `u`, with its cash-out cap and qualifying deposit when given.
+// Activates `bonus` of alice in `moneyConfig`, with its cash-out cap and qualifying deposit when given.
 PostingOutcome activate(MemoryLedger& m,
                         const std::string& bonus,
-                        const MoneyConfig& u,
+                        const MoneyConfig& moneyConfig,
                         const std::optional<Amount>& cap,
                         const std::optional<std::string>& deposit = std::nullopt) noexcept
 {
   return m.ledger.post(casino::bonusActivated(test::request<CasinoBonusActivatedValidator>(
     R"({"player_id":)" + n(alice) + R"(,"bonus_id":)" + q(bonus) + (deposit ? R"(,"deposit_id":)" + q(*deposit) : std::string()) + R"(,"money_config":)" +
-    moneyJson(u) + (cap ? R"(,"cashout_cap":)" + fundsJson(u, *cap) : std::string()) + "}")));
+    moneyJson(moneyConfig) + (cap ? R"(,"cashout_cap":)" + fundsJson(moneyConfig, *cap) : std::string()) + "}")));
 }
 
 void activateWithDeposit(MemoryLedger& m, const Amount deposit, const Amount cap) noexcept
@@ -618,8 +626,8 @@ TEST(Wallet, DepositReservationBecomesThePrincipal)
   MemoryLedger m;
   activateWithDeposit(m, 1000, 5000);
   EXPECT_EQ(m.available(alice), 0);
-  EXPECT_EQ(m.balance(principal()), 1000);
-  EXPECT_EQ(m.balance(allowance()), 5000);
+  EXPECT_EQ(m.balance(principalAccount()), 1000);
+  EXPECT_EQ(m.balance(allowanceAccount()), 5000);
   EXPECT_EQ(m.ledger
               .post(casino::depositReleased(test::request<CasinoDepositReleasedValidator>(R"({"player_id":)" + n(alice) + R"(,"money_config":)" +
                                                                                           moneyJson(kEur) + R"(,"deposit_id":)" + q(kDeposit) + "}")))
@@ -642,20 +650,20 @@ TEST(Wallet, StakesSpendPrincipalThenFreeMoneyThenHeldWinnings)
   activateWithDeposit(m, 1000, 5000);
   m.fund(alice, 500);
   expectPosted(walletWin(m, "w1", 300));
-  EXPECT_EQ(m.balance(held()), 300);
+  EXPECT_EQ(m.balance(heldAccount()), 300);
   expectPosted(bet(m, alice, "r", "s1", 1700, false, kBonus));
-  EXPECT_EQ(m.balance(principal()), 0);
+  EXPECT_EQ(m.balance(principalAccount()), 0);
   EXPECT_EQ(m.available(alice), 0);
-  EXPECT_EQ(m.balance(held()), 100);
+  EXPECT_EQ(m.balance(heldAccount()), 100);
 
   expectPosted(bet(m, alice, "r", "s2", 1000, true, kBonus));
-  EXPECT_EQ(m.balance(held()), 0) << "the casino covers the rest from the bonus balance";
+  EXPECT_EQ(m.balance(heldAccount()), 0) << "the casino covers the rest from the bonus balance";
 
   // Rolling the first stake back while the bonus is live puts every part back where it was.
   expectPosted(rollBack(m, UpdateBalanceReason::CasinoRefund, "r", "rb", {"s1"}, kBonus));
-  EXPECT_EQ(m.balance(principal()), 1000);
+  EXPECT_EQ(m.balance(principalAccount()), 1000);
   EXPECT_EQ(m.available(alice), 500);
-  EXPECT_EQ(m.balance(held()), 200);
+  EXPECT_EQ(m.balance(heldAccount()), 200);
   expectClean(m);
 }
 
@@ -668,14 +676,14 @@ TEST(Wallet, CompletionReleasesWithinTheCapAndUnlocksThePrincipal)
   expectPosted(walletWin(m, "w1", 2500));
   expectPosted(settle(m, kBonus, 4000, true));
   EXPECT_EQ(m.available(alice), 6000);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseBonusExpense, kEur, "welcome")), -2500);
-  EXPECT_EQ(m.balance(allowance()), 0);
-  EXPECT_FALSE(isOpen(m, held()));
-  EXPECT_FALSE(isOpen(m, principal()));
+  EXPECT_EQ(m.balance(houseBonusExpenseAccount(kEur, strong<RefId>("welcome"))), -2500);
+  EXPECT_EQ(m.balance(allowanceAccount()), 0);
+  EXPECT_FALSE(isOpen(m, heldAccount()));
+  EXPECT_FALSE(isOpen(m, principalAccount()));
 
   // A late win after completion: nothing left of the allowance, so it is forfeited.
   expectPosted(walletWin(m, "w2", 100));
-  EXPECT_EQ(m.balance(forfeit()), 100);
+  EXPECT_EQ(m.balance(forfeitAccount()), 100);
   // A late settle pays nothing either.
   EXPECT_EQ(settle(m, "late-1", 50, true).result(), PostingResult::NothingToPost);
   expectClean(m);
@@ -688,13 +696,13 @@ TEST(Wallet, CancellationForfeitsHeldWinningsAndFreesTheSlot)
   expectPosted(walletWin(m, "w1", 300));
   expectPosted(settle(m, "wallet-cancel", 0, false));
   EXPECT_EQ(m.available(alice), 1000);
-  EXPECT_EQ(m.balance(forfeit()), 300);
-  EXPECT_FALSE(isOpen(m, allowance()));
+  EXPECT_EQ(m.balance(forfeitAccount()), 300);
+  EXPECT_FALSE(isOpen(m, allowanceAccount()));
 
   // A win after the cancel is forfeited; rolling it back takes it from the forfeit.
   expectPosted(walletWin(m, "w2", 40));
   expectPosted(rollBack(m, UpdateBalanceReason::CasinoRollback, "r", "rb", {"w2"}, kBonus));
-  EXPECT_EQ(m.balance(forfeit()), 300);
+  EXPECT_EQ(m.balance(forfeitAccount()), 300);
   EXPECT_EQ(m.available(alice), 1000);
 
   expectPosted(activate(m, "bonus-2", kEur, std::nullopt));
@@ -709,7 +717,7 @@ TEST(Wallet, PokerWinningsAreHeldWhileTheBonusIsLive)
   expectPosted(m.ledger.post(casino::bonusWinHeld(test::request<CasinoBonusWinHeldValidator>(
     R"({"player_id":)" + n(alice) + R"(,"idempotency_key":"poker/t1/h1/24","reason_id":)" + reason(UpdateBalanceReason::ShowdownWinLoss) + R"(,"bonus_id":)" +
     q(kBonus) + R"(,"funds":)" + fundsJson(kEur, 70) + "}"))));
-  EXPECT_EQ(m.balance(held()), 70);
+  EXPECT_EQ(m.balance(heldAccount()), 70);
   EXPECT_EQ(m.available(alice), 0);
 }
 
@@ -737,8 +745,8 @@ TEST(PaymentsCompat, WithdrawalWithAConfirmedForfeiture)
   m.fund(alice, 100);
   expectPosted(withdrawalRequest(m, alice, 60, test::uuid(11), R"(,"bonus_forfeiture":)" + fundsJson(kEur, 10)));
   EXPECT_EQ(m.available(alice), 30);
-  EXPECT_EQ(m.balance(test::player(AccountType::PlayerPendingWithdrawal, alice)), 60);
-  EXPECT_EQ(m.balance(test::house(AccountType::HouseBonusForfeit, kEur)), 10);
+  EXPECT_EQ(m.balance(playerPendingWithdrawalAccount(strong<PlayerId>(alice), kEur)), 60);
+  EXPECT_EQ(m.balance(houseBonusForfeitAccount(kEur)), 10);
 }
 
 TEST(ManagedCompat, FlushTakesEverythingUnderTheLock)

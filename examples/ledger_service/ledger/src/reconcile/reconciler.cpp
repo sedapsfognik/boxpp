@@ -217,8 +217,8 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
     }
   }
 
-  // Per journal entry: I1 (Σ = 0 per unit), I1b (two matching postings per transfer), I5 (no unit
-  // crossing). Journal entry ids start at 1, so a start of 0 is no id: from the first.
+  // Per journal entry: I1 (Σ = 0 per money config), I1b (two matching postings per transfer), I5 (no
+  // transfer between money configs). Journal entry ids start at 1, so a start of 0 is no id: from the first.
   for (std::optional<JournalEntryId> after = JournalEntryId::create(opt.journal_entries_after()).value;;)
   {
     const auto read                  = storage_.journalEntriesAfter(after, batch);
@@ -290,13 +290,13 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
         const auto* const toMoneyConfig   = boxpp::valueAt(moneyConfigs, t.to_account_id());
         if (fromMoneyConfig && toMoneyConfig && *fromMoneyConfig != *toMoneyConfig)
         {
-          add("I5", eid, "transfer " + std::to_string(tid) + " crosses units");
+          add("I5", eid, "transfer " + std::to_string(tid) + " crosses money configs");
         }
       }
     }
   }
 
-  // I9: global Σ of balances = 0 per unit.
+  // I9: global Σ of balances = 0 per money config.
   const auto readSums    = storage_.balanceSumsByMoneyConfig();
   const auto* const sums = valueOf(readSums);
   if (!sums)
@@ -307,11 +307,11 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
   {
     if (s.sum().value() != 0)
     {
-      add("I9", 0, "unit " + toText(MoneyConfigSumDataValidator::toMoneyConfig(s)) + " sums to " + std::to_string(s.sum().value()));
+      add("I9", 0, "money config " + toText(MoneyConfigSumDataValidator::toMoneyConfig(s)) + " sums to " + std::to_string(s.sum().value()));
     }
   }
 
-  // I11: linked balances (e.g. rake points issued == house_rake x 10^6), per unit.
+  // I11: linked balances (e.g. rake points issued == house_rake x 10^6), per money config.
   for (const auto& link : catalog_.balanceLinks())
   {
     const std::string linkName = link.name().value();
@@ -327,7 +327,7 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
     {
       return stop(failureOf(readTargets), "summing " + linkName);
     }
-    std::map<MoneyConfig, __int128> expected; // target unit -> Σ source x ratio
+    std::map<MoneyConfig, __int128> expected; // target money config -> Σ source x ratio
     for (const auto& s : *sources)
     {
       const MoneyConfig moneyConfig = MoneyConfigSumDataValidator::toMoneyConfig(s);
@@ -338,7 +338,7 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
       }
       else if (sum != 0)
       {
-        add("I11", 0, linkName + ": unit " + toText(moneyConfig) + " has no linked unit");
+        add("I11", 0, linkName + ": money config " + toText(moneyConfig) + " has no linked money config");
       }
     }
     std::map<MoneyConfig, Amount> actual;
@@ -346,16 +346,16 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
     {
       actual.insert_or_assign(MoneyConfigSumDataValidator::toMoneyConfig(s), s.sum().value());
     }
-    std::set<MoneyConfig> all;
+    std::set<MoneyConfig> linkedMoneyConfigs;
     for (const auto& [moneyConfig, sum] : expected)
     {
-      all.insert(moneyConfig);
+      linkedMoneyConfigs.insert(moneyConfig);
     }
     for (const auto& [moneyConfig, sum] : actual)
     {
-      all.insert(moneyConfig);
+      linkedMoneyConfigs.insert(moneyConfig);
     }
-    for (const auto& moneyConfig : all)
+    for (const auto& moneyConfig : linkedMoneyConfigs)
     {
       const auto* const expectedSum = boxpp::valueAt(expected, moneyConfig);
       const auto* const actualSum   = boxpp::valueAt(actual, moneyConfig);
@@ -363,7 +363,7 @@ ReconcileReport Reconciler::run(const Reconciliation& opt) noexcept
       const __int128 t              = actualSum ? *actualSum : 0;
       if (e + t != 0)
       {
-        add("I11", 0, linkName + ": unit " + toText(moneyConfig) + " holds " + toDecimal(t) + ", expected " + toDecimal(-e));
+        add("I11", 0, linkName + ": money config " + toText(moneyConfig) + " holds " + toDecimal(t) + ", expected " + toDecimal(-e));
       }
     }
   }

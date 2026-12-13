@@ -314,10 +314,10 @@ AccountBalance balanceOfAccount(const AccountData& account, const bool closed) n
   return certain(AccountBalanceValidator::create(changed), "a closed account's balance");
 }
 
-// Whether two accounts are measured in `money` (its money type and currency).
-bool inMoney(const AccountData& account, const MoneyConfig& money) noexcept
+// Whether an account is measured in `moneyConfig` (its money type and currency).
+bool inMoneyConfig(const AccountData& account, const MoneyConfig& moneyConfig) noexcept
 {
-  return account.money_type_id() == money.money_type_id() && account.currency_id() == money.currency_id();
+  return account.money_type_id() == moneyConfig.money_type_id() && account.currency_id() == moneyConfig.currency_id();
 }
 
 } // namespace
@@ -1051,7 +1051,8 @@ ReadResult<std::optional<AccountData>> Ledger::account(const Account& account) c
   return storage->findAccount(account);
 }
 
-ReadResult<std::vector<AccountData>> Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& money) const noexcept
+ReadResult<std::vector<AccountData>>
+Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& moneyConfig) const noexcept
 {
   using R                = ReadResult<std::vector<AccountData>>;
   Storage* const storage = this->storage();
@@ -1080,7 +1081,7 @@ ReadResult<std::vector<AccountData>> Ledger::balancesOf(const OwnerType ownerTyp
   std::vector<AccountData> out;
   for (const auto& account : *accounts)
   {
-    if (!money || inMoney(account, *money))
+    if (!moneyConfig || inMoneyConfig(account, *moneyConfig))
     {
       out.push_back(account);
     }
