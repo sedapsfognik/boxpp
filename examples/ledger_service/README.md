@@ -27,6 +27,7 @@ domain — money — carried by boxpp end to end.
 
 | Path | What it is |
 | --- | --- |
+| [`docs/`](docs/README.md) | **The specification for people**: how the ledger works, the catalogue, every operation with the rows it writes (generated from the running service), the API, how to change it |
 | `protocol/spec/service/LedgerService.yaml` | The service: resources and every endpoint — the contract, read top to bottom |
 | `protocol/spec/{models,types,enums}` | Requests, responses, payment events; `PlayerId`, `Cents`, `IdempotencyKey`; `Currency` |
 | `src/*.cpp` | One handler per endpoint: the business call only (auth, validation, JSON, logging are boxpp's) |

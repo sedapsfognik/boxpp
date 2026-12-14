@@ -40,6 +40,11 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 
 ## Rules
 
+- **The ledger changes spec first** (`docs/5-changing-the-ledger.md`). `docs/` is the specification
+  people review: a change to an operation, an account type, a flow or a reason updates its page in
+  the same change, words first, then the YAML, the code and the tests. A changed or new operation
+  gets a step in `docs/examples/story.py`; regenerate the examples (`docs/examples/up.sh`, then
+  `docs/examples/render.py`) from the image built from the change, and commit the pages with it.
 - **Everything on the wire is a number or an enum** (`protocol/spec/enums`): currencies are ISO 4217
   numeric codes, reasons and providers the platform's enums. Strings only for ids and free text.
 - **The YAML enums are the definition, the ledger uses the generated ones.** Account types,

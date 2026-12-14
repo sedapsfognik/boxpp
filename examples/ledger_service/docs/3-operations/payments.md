@@ -1,0 +1,1335 @@
+# Payments
+
+[← Operations](README.md)
+
+Money between players and payment providers: deposits come **from** a provider's clearing account,
+withdrawals go **to** it. Every payment names its **transaction** (a uuid); the transaction plus the
+payment's state is the idempotency key, so the same webhook, or the same deposit arriving over HTTP
+and RabbitMQ, is one entry.
+
+```
+            deposit approved ─────────────────────────────┐
+ provider ─ deposit held ──▶ deposit hold ─ released ──▶  ├─▶ debt first ─▶ available
+ clearing ◀─ refunded ─────────┘                          │
+    ▲  ◀──── charged back ◀── available, then debt ◀──────┘
+    │
+    └──── paid ◀── pending withdrawal ◀── requested ◀── available
+                    │  └── returned ──▶ available
+                    └── withheld ──▶ withheld ── confiscated ──▶ house_confiscation
+```
+
+- [DepositApproved](#depositapproved--post-depositapprove) · [DepositHeld](#depositheld--post-deposithold) · [DepositReleased](#depositreleased--post-depositrelease) · [DepositRefunded](#depositrefunded--post-depositrefund) · [DepositChargedBack](#depositchargedback--post-depositcharge_back)
+- [WithdrawalRequested](#withdrawalrequested--post-withdrawalrequest) · [WithdrawalPaid](#withdrawalpaid--post-withdrawalpay) · [WithdrawalReturned](#withdrawalreturned--post-withdrawalreturn) · [WithdrawalWithheld](#withdrawalwithheld--post-withdrawalwithhold)
+- [FundsConfiscated](#fundsconfiscated--post-fundsconfiscate) · [DebtWrittenOff](#debtwrittenoff--post-debtwrite_off)
+
+Every payment entry links its transaction (`PaymentTransaction`), and the provider's own id
+(`ProviderTx`) when the request carries `provider_tx_id`. Payments take a `Payment`
+([request shapes](README.md#request-shapes)) unless said otherwise.
+
+---
+
+## DepositApproved — `POST /deposit/approve`
+
+The provider approved a deposit. If the player owes the house (after a chargeback or a casino
+rollback), the deposit **repays the debt first**; only the rest becomes available.
+
+| | |
+| --- | --- |
+| Template | `1 DepositApproved` |
+| Reason | `5 DepositApproveByPp`, fixed |
+| Idempotency key | `<transaction_id>:deposit_approved` |
+| Allowed flows | `provider_clearing → player_debt` · `provider_clearing → player_available` · `house_psp_fee_expense → provider_clearing` |
+| Also on RabbitMQ | event `deposit_approved` on `payments.events` ([the API](../4-api.md#rabbitmq)) |
+
+**Request:** `Payment` (over RabbitMQ also `"event": "deposit_approved"`).
+
+**Rules** — on the locked balances:
+
+1. `repay = min(amount, what the player owes)`: `provider_clearing(provider) → player_debt`.
+2. `amount − repay`: `provider_clearing(provider) → player_available`.
+3. Only the transfers that move something are written: no debt, one transfer.
+
+The library can also book a fee the house absorbs for the provider
+(`house_psp_fee_expense → provider_clearing`); the HTTP request has no field for it yet.
+
+**Example — a first deposit.** Alice deposits €100 through Skrill.
+
+<!-- example:deposit-approve -->
+
+`POST /deposit/approve`
+
+```json
+[
+  {"player_id": 101, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 10000}, "provider": 1, "transaction_id": "00000000-0000-4000-8000-000000000001"}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **1**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **1** | 1 DepositApproved | 5 DepositApproveByPp | `tx-01:deposit_approved` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 1 | 1 payment_transaction | tx-01 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 1 | #3 provider_clearing · Skrill | #1 player_available · p101 | 10000 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 1 | 1 | #3 provider_clearing · Skrill | 1 | -10000 | -10000 |
+| 2 | 1 | #1 player_available · p101 | 1 | +10000 | 10000 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #1 player_available · p101 | EUR | new → 10000 | 1 | Open |
+| #2 player_debt · p101 | EUR | new, 0 | 0 | Open |
+| #3 provider_clearing · Skrill | EUR | new → -10000 | 1 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 10000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 101,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 1
+      },
+      {
+        "balance": -10000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "Skrill",
+        "status_id": 1,
+        "type_id": 70
+      }
+    ],
+    "journal_entry_id": 1,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+**Example — the same webhook again.** Nothing is written; the receipt names the first entry.
+
+<!-- example:deposit-approve-again -->
+
+`POST /deposit/approve`
+
+```json
+[
+  {"player_id": 101, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 10000}, "provider": 1, "transaction_id": "00000000-0000-4000-8000-000000000001"}
+]
+```
+
+**207** — receipt: `2 AlreadyPosted`, journal entry **1**
+
+**Rows written**
+
+_No rows written._
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [],
+    "journal_entry_id": 1,
+    "result": 2
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+**Example — a deposit repays a debt.** Bob owes €70 after a [chargeback](#depositchargedback--post-depositcharge_back);
+his next €100 deposit repays the €70 and leaves him €30.
+
+<!-- example:deposit-approve-debt -->
+
+`POST /deposit/approve`
+
+```json
+[
+  {"player_id": 102, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 10000}, "provider": 3, "transaction_id": "00000000-0000-4000-8000-000000000008"}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **16**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **16** | 1 DepositApproved | 5 DepositApproveByPp | `tx-08:deposit_approved` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 16 | 1 payment_transaction | tx-08 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 18 | #5 provider_clearing · Neteller | #7 player_debt · p102 | 7000 |
+| 19 | #5 provider_clearing · Neteller | #6 player_available · p102 | 3000 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 35 | 18 | #5 provider_clearing · Neteller | 4 | -7000 | -7000 |
+| 36 | 18 | #7 player_debt · p102 | 2 | +7000 | 0 |
+| 37 | 19 | #5 provider_clearing · Neteller | 5 | -3000 | -10000 |
+| 38 | 19 | #6 player_available · p102 | 4 | +3000 | 3000 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #5 provider_clearing · Neteller | EUR | 0 → -10000 | 3 → 5 | Open |
+| #6 player_available · p102 | EUR | 0 → 3000 | 3 → 4 | Open |
+| #7 player_debt · p102 | EUR | -7000 → 0 | 1 → 2 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 3000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 102,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 1
+      },
+      {
+        "balance": 0,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 102,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 9
+      },
+      {
+        "balance": -10000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "Neteller",
+        "status_id": 1,
+        "type_id": 70
+      }
+    ],
+    "journal_entry_id": 16,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+---
+
+## DepositHeld — `POST /deposit/hold`
+
+The provider approved a deposit but PRM (payments risk management) holds it for review. The money
+waits in a hold of its own, one per transaction, until it is [released](#depositreleased--post-depositrelease)
+or [refunded](#depositrefunded--post-depositrefund). The player can't spend it meanwhile.
+
+| | |
+| --- | --- |
+| Template | `2 DepositHeld` |
+| Reason | `102 DepositHeld`, fixed |
+| Idempotency key | `<transaction_id>:deposit_held` |
+| Allowed flows | `provider_clearing → player_deposit_hold` |
+
+**Request:** `Payment`.
+
+**Rules:** `amount`: `provider_clearing(provider) → player_deposit_hold(transaction)`.
+
+<!-- example:deposit-hold -->
+
+`POST /deposit/hold`
+
+```json
+[
+  {"player_id": 102, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 10000}, "provider": 3, "transaction_id": "00000000-0000-4000-8000-000000000002"}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **2**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **2** | 2 DepositHeld | 102 DepositHeld | `tx-02:deposit_held` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 2 | 1 payment_transaction | tx-02 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 2 | #5 provider_clearing · Neteller | #4 player_deposit_hold · p102 · tx-02 | 10000 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 3 | 2 | #5 provider_clearing · Neteller | 1 | -10000 | -10000 |
+| 4 | 2 | #4 player_deposit_hold · p102 · tx-02 | 1 | +10000 | 10000 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #4 player_deposit_hold · p102 · tx-02 | EUR | new → 10000 | 1 | Open |
+| #5 provider_clearing · Neteller | EUR | new → -10000 | 1 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 10000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 102,
+        "ref": "00000000-0000-4000-8000-000000000002",
+        "status_id": 1,
+        "type_id": 6
+      },
+      {
+        "balance": -10000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "Neteller",
+        "status_id": 1,
+        "type_id": 70
+      }
+    ],
+    "journal_entry_id": 2,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+---
+
+## DepositReleased — `POST /deposit/release`
+
+PRM cleared a held deposit: the **whole hold** goes to the player, repaying debt first, and the hold
+closes.
+
+| | |
+| --- | --- |
+| Template | `3 DepositReleased` |
+| Reason | `103 DepositReleased`, fixed |
+| Idempotency key | `<transaction_id>:deposit_released` |
+| Allowed flows | `player_deposit_hold → player_debt` · `player_deposit_hold → player_available` |
+
+**Request:** `PaymentHold` — no amount: whatever the hold holds moves.
+
+**Rules** — on the locked balances:
+
+1. `held` = the hold's balance; `repay = min(held, debt)`: `player_deposit_hold → player_debt`.
+2. `held − repay`: `player_deposit_hold → player_available`.
+3. The hold closes.
+
+**Refused when** nothing is held (`PreconditionFailed`, "nothing held for …") — a hold already
+released or refunded included, since a closed hold holds 0.
+
+<!-- example:deposit-release -->
+
+`POST /deposit/release`
+
+```json
+[
+  {"player_id": 102, "money_config": {"money_type_id": 1, "currency_id": 978}, "provider": 3, "transaction_id": "00000000-0000-4000-8000-000000000002"}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **3**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **3** | 3 DepositReleased | 103 DepositReleased | `tx-02:deposit_released` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 3 | 1 payment_transaction | tx-02 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 3 | #4 player_deposit_hold · p102 · tx-02 | #6 player_available · p102 | 10000 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 5 | 3 | #4 player_deposit_hold · p102 · tx-02 | 2 | -10000 | 0 |
+| 6 | 3 | #6 player_available · p102 | 1 | +10000 | 10000 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #4 player_deposit_hold · p102 · tx-02 | EUR | 10000 → 0 | 1 → 2 | Open → **Closed** |
+| #6 player_available · p102 | EUR | new → 10000 | 1 | Open |
+| #7 player_debt · p102 | EUR | new, 0 | 0 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 10000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 102,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 1
+      },
+      {
+        "balance": 0,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 102,
+        "ref": "00000000-0000-4000-8000-000000000002",
+        "status_id": 2,
+        "type_id": 6
+      }
+    ],
+    "journal_entry_id": 3,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+---
+
+## DepositRefunded — `POST /deposit/refund`
+
+PRM refused a held deposit: the whole hold goes back to the payer through the provider, and the
+hold closes.
+
+| | |
+| --- | --- |
+| Template | `4 DepositRefunded` |
+| Reason | the caller's: `80 DepositRefundedByPrmPersonMismatch`, `81 DepositRefundedByPrmNonVerifiedCard` or `82 DepositRefundedByPrmNonVerifiedAccount` |
+| Idempotency key | `<transaction_id>:deposit_refunded` |
+| Allowed flows | `player_deposit_hold → provider_clearing` |
+
+**Request:** `PaymentHold` + `reason_id`.
+
+**Rules:** the hold's whole balance: `player_deposit_hold → provider_clearing(provider)`; the hold
+closes.
+
+**Refused when** nothing is held, a hold already released or refunded included (`PreconditionFailed`).
+
+**Example.** Carol's €30 deposit was held (an earlier step, not shown); PRM refunds it.
+
+<!-- example:deposit-refund -->
+
+`POST /deposit/refund`
+
+```json
+[
+  {"player_id": 103, "money_config": {"money_type_id": 1, "currency_id": 978}, "provider": 1, "transaction_id": "00000000-0000-4000-8000-000000000003", "reason_id": 81}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **5**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **5** | 4 DepositRefunded | 81 DepositRefundedByPrmNonVerifiedCard | `tx-03:deposit_refunded` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 5 | 1 payment_transaction | tx-03 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 5 | #8 player_deposit_hold · p103 · tx-03 | #3 provider_clearing · Skrill | 3000 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 9 | 5 | #8 player_deposit_hold · p103 · tx-03 | 2 | -3000 | 0 |
+| 10 | 5 | #3 provider_clearing · Skrill | 3 | +3000 | -10000 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #3 provider_clearing · Skrill | EUR | -13000 → -10000 | 2 → 3 | Open |
+| #8 player_deposit_hold · p103 · tx-03 | EUR | 3000 → 0 | 1 → 2 | Open → **Closed** |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 0,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 103,
+        "ref": "00000000-0000-4000-8000-000000000003",
+        "status_id": 2,
+        "type_id": 6
+      },
+      {
+        "balance": -10000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "Skrill",
+        "status_id": 1,
+        "type_id": 70
+      }
+    ],
+    "journal_entry_id": 5,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+---
+
+## DepositChargedBack — `POST /deposit/charge_back`
+
+The payer reversed a deposit at the bank. The provider takes the money back: as much as the player
+still has comes from available, **the rest becomes the player's debt**, which the next deposits
+repay.
+
+| | |
+| --- | --- |
+| Template | `10 DepositChargedBack` |
+| Reason | `105 DepositChargedBack`, fixed |
+| Idempotency key | `<transaction_id>:chargeback:<provider_status>` |
+| Allowed flows | `player_available → provider_clearing` · `player_debt → provider_clearing` |
+
+**Request:** `Payment` + `provider_status` (`ExternalRefId`: the provider's chargeback status; a
+second chargeback of the same transaction needs another status).
+
+**Rules** — on the locked balances:
+
+1. `fromAvailable = min(amount, what available holds)`: `player_available → provider_clearing`.
+2. `amount − fromAvailable`: `player_debt → provider_clearing` (debt goes negative).
+
+**Example.** Bob deposited €100 (released from a hold), then sent €70 to Carol. His bank charges the
+€100 back: €30 comes from available, €70 becomes debt.
+
+<!-- example:deposit-charge-back -->
+
+`POST /deposit/charge_back`
+
+```json
+[
+  {"player_id": 102, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 10000}, "provider": 3, "transaction_id": "00000000-0000-4000-8000-000000000002", "provider_status": "chargeback-1"}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **15**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **15** | 10 DepositChargedBack | 105 DepositChargedBack | `tx-02:chargeback:chargeback-1` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 15 | 1 payment_transaction | tx-02 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 16 | #6 player_available · p102 | #5 provider_clearing · Neteller | 3000 |
+| 17 | #7 player_debt · p102 | #5 provider_clearing · Neteller | 7000 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 31 | 16 | #6 player_available · p102 | 3 | -3000 | 0 |
+| 32 | 16 | #5 provider_clearing · Neteller | 2 | +3000 | -7000 |
+| 33 | 17 | #7 player_debt · p102 | 1 | -7000 | -7000 |
+| 34 | 17 | #5 provider_clearing · Neteller | 3 | +7000 | 0 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #5 provider_clearing · Neteller | EUR | -10000 → 0 | 1 → 3 | Open |
+| #6 player_available · p102 | EUR | 3000 → 0 | 2 → 3 | Open |
+| #7 player_debt · p102 | EUR | 0 → -7000 | 0 → 1 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 0,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 102,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 1
+      },
+      {
+        "balance": -7000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 102,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 9
+      },
+      {
+        "balance": 0,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "Neteller",
+        "status_id": 1,
+        "type_id": 70
+      }
+    ],
+    "journal_entry_id": 15,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+---
+
+## WithdrawalRequested — `POST /withdrawal/request`
+
+The player asked to withdraw. The amount (including any fee and tax the payout will keep) leaves
+available for pending withdrawal, so it can't be spent while the provider pays.
+
+| | |
+| --- | --- |
+| Template | `5 WithdrawalRequested` |
+| Reason | `41 WithdrawalRequestByPlayer`, fixed |
+| Idempotency key | `<transaction_id>:withdrawal_requested` |
+| Allowed flows | `player_available → player_pending_withdrawal` · `player_available → house_bonus_forfeit` |
+
+**Request:** `Payment` + `bonus_forfeiture` (optional `Funds`: winnings of an old casino bonus the
+player agreed to give up in order to withdraw; same money config as `funds`).
+
+**Rules:**
+
+1. `amount`: `player_available → player_pending_withdrawal`.
+2. With `bonus_forfeiture`: that much `player_available → house_bonus_forfeit`, in the same entry.
+
+All of a player's open withdrawals in one money config share one `player_pending_withdrawal`
+account; each withdrawal is told apart by its transaction link. The latest request is the player's
+[withdrawal revision](../4-api.md#get-playersplayer_idwithdrawal_revision).
+
+**Refused when** available can't pay it (`InsufficientFunds`).
+
+<!-- example:withdrawal-request -->
+
+`POST /withdrawal/request`
+
+```json
+[
+  {"player_id": 101, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 4000}, "provider": 1, "transaction_id": "00000000-0000-4000-8000-000000000005"}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **7**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **7** | 5 WithdrawalRequested | 41 WithdrawalRequestByPlayer | `tx-05:withdrawal_requested` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 7 | 1 payment_transaction | tx-05 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 7 | #1 player_available · p101 | #11 player_pending_withdrawal · p101 | 4000 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 13 | 7 | #1 player_available · p101 | 2 | -4000 | 6000 |
+| 14 | 7 | #11 player_pending_withdrawal · p101 | 1 | +4000 | 4000 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #1 player_available · p101 | EUR | 10000 → 6000 | 1 → 2 | Open |
+| #11 player_pending_withdrawal · p101 | EUR | new → 4000 | 1 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 6000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 101,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 1
+      },
+      {
+        "balance": 4000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 101,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 4
+      }
+    ],
+    "journal_entry_id": 7,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+---
+
+## WithdrawalPaid — `POST /withdrawal/pay`
+
+The provider paid the withdrawal out. The money leaves pending for the provider's clearing account;
+a fee the house keeps goes to fee income.
+
+| | |
+| --- | --- |
+| Template | `6 WithdrawalPaid` |
+| Reason | `44 WithdrawalApproveByPp`, fixed |
+| Idempotency key | `<transaction_id>:withdrawal_paid` |
+| Allowed flows | `player_pending_withdrawal → provider_clearing` · `player_pending_withdrawal → house_fee_income` · `player_pending_withdrawal → tax_payable` |
+| Also on RabbitMQ | event `withdrawal_paid` on `payments.events` |
+
+**Request:** `Payment` + `fee_to_house` (optional `Funds`, the part the house keeps; same money
+config). Over RabbitMQ also `"event": "withdrawal_paid"`.
+
+**Rules:**
+
+1. `amount − fee − tax`: `player_pending_withdrawal → provider_clearing(provider)`.
+2. `fee`: `player_pending_withdrawal → house_fee_income`.
+3. `tax`: `player_pending_withdrawal → tax_payable(country)` (library only; no HTTP field yet).
+
+**Refused when** the fee (plus tax) isn't below the amount, or is in another money config
+(`Invalid`); pending doesn't hold the amount (`InsufficientFunds`).
+
+**Example.** Alice's €40 withdrawal is paid; the house keeps €1.50.
+
+<!-- example:withdrawal-pay -->
+
+`POST /withdrawal/pay`
+
+```json
+[
+  {"player_id": 101, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 4000}, "provider": 1, "transaction_id": "00000000-0000-4000-8000-000000000005", "fee_to_house": {"money_type_id": 1, "currency_id": 978, "amount": 150}}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **8**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **8** | 6 WithdrawalPaid | 44 WithdrawalApproveByPp | `tx-05:withdrawal_paid` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 8 | 1 payment_transaction | tx-05 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 8 | #11 player_pending_withdrawal · p101 | #3 provider_clearing · Skrill | 3850 |
+| 9 | #11 player_pending_withdrawal · p101 | #12 house_fee_income · shard 0 | 150 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 15 | 8 | #11 player_pending_withdrawal · p101 | 2 | -3850 | 150 |
+| 16 | 8 | #3 provider_clearing · Skrill | 5 | +3850 | -16150 |
+| 17 | 9 | #11 player_pending_withdrawal · p101 | 3 | -150 | 0 |
+| 18 | 9 | #12 house_fee_income · shard 0 | 1 | +150 | 150 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #3 provider_clearing · Skrill | EUR | -20000 → -16150 | 4 → 5 | Open |
+| #11 player_pending_withdrawal · p101 | EUR | 4000 → 0 | 1 → 3 | Open |
+| #12 house_fee_income · shard 0 | EUR | new → 150 | 1 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 0,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 101,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 4
+      },
+      {
+        "balance": 150,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "0",
+        "status_id": 1,
+        "type_id": 41
+      },
+      {
+        "balance": -16150,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "Skrill",
+        "status_id": 1,
+        "type_id": 70
+      }
+    ],
+    "journal_entry_id": 8,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+---
+
+## WithdrawalReturned — `POST /withdrawal/return`
+
+A withdrawal that won't be paid goes back to available: the player or staff cancelled it, the
+provider declined it, a conversion failed.
+
+| | |
+| --- | --- |
+| Template | `7 WithdrawalReturned` |
+| Reason | the caller's: `9 WithdrawalCancelByPlayer`, `27 WithdrawalWebhookDeclineByPp`, `31`, `32`, `43`, `45`, `55 WithdrawalCancelByPrm`, `92 WithdrawalCancelByRiskManager` |
+| Idempotency key | `<transaction_id>:withdrawal_returned` |
+| Allowed flows | `player_pending_withdrawal → player_available` |
+
+**Request:** `Payment` + `reason_id`.
+
+**Rules:** `amount`: `player_pending_withdrawal → player_available`.
+
+**Example.** Alice requested €10 more (an earlier step, not shown) and cancels it.
+
+<!-- example:withdrawal-return -->
+
+`POST /withdrawal/return`
+
+```json
+[
+  {"player_id": 101, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 1000}, "provider": 1, "transaction_id": "00000000-0000-4000-8000-000000000006", "reason_id": 9}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **10**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **10** | 7 WithdrawalReturned | 9 WithdrawalCancelByPlayer | `tx-06:withdrawal_returned` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 10 | 1 payment_transaction | tx-06 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 11 | #11 player_pending_withdrawal · p101 | #1 player_available · p101 | 1000 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 21 | 11 | #11 player_pending_withdrawal · p101 | 5 | -1000 | 0 |
+| 22 | 11 | #1 player_available · p101 | 4 | +1000 | 6000 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #1 player_available · p101 | EUR | 5000 → 6000 | 3 → 4 | Open |
+| #11 player_pending_withdrawal · p101 | EUR | 1000 → 0 | 4 → 5 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 6000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 101,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 1
+      },
+      {
+        "balance": 0,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 101,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 4
+      }
+    ],
+    "journal_entry_id": 10,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+---
+
+## WithdrawalWithheld — `POST /withdrawal/withhold`
+
+PRM or risk declined a withdrawal. The money is still the player's but neither playable nor
+withdrawable: it leaves pending for a withheld account of its own (one per transaction). From there
+only a [confiscation](#fundsconfiscated--post-fundsconfiscate) moves it.
+
+| | |
+| --- | --- |
+| Template | `8 WithdrawalWithheld` |
+| Reason | the caller's: `8 WithdrawalDeclineByPrm` or `91 WithdrawalRejectByRiskManager` |
+| Idempotency key | `<transaction_id>:withdrawal_withheld` |
+| Allowed flows | `player_pending_withdrawal → player_withheld` |
+
+**Request:** `Payment` + `reason_id`.
+
+**Rules:** `amount`: `player_pending_withdrawal → player_withheld(transaction)`.
+
+**Example.** Alice requested €5 (an earlier step, not shown); PRM declines it.
+
+<!-- example:withdrawal-withhold -->
+
+`POST /withdrawal/withhold`
+
+```json
+[
+  {"player_id": 101, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 500}, "provider": 1, "transaction_id": "00000000-0000-4000-8000-000000000007", "reason_id": 8}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **12**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **12** | 8 WithdrawalWithheld | 8 WithdrawalDeclineByPrm | `tx-07:withdrawal_withheld` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 12 | 1 payment_transaction | tx-07 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 13 | #11 player_pending_withdrawal · p101 | #13 player_withheld · p101 · tx-07 | 500 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 25 | 13 | #11 player_pending_withdrawal · p101 | 7 | -500 | 0 |
+| 26 | 13 | #13 player_withheld · p101 · tx-07 | 1 | +500 | 500 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #11 player_pending_withdrawal · p101 | EUR | 500 → 0 | 6 → 7 | Open |
+| #13 player_withheld · p101 · tx-07 | EUR | new → 500 | 1 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 0,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 101,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 4
+      },
+      {
+        "balance": 500,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 101,
+        "ref": "00000000-0000-4000-8000-000000000007",
+        "status_id": 1,
+        "type_id": 5
+      }
+    ],
+    "journal_entry_id": 12,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+---
+
+## FundsConfiscated — `POST /funds/confiscate`
+
+Money taken from a player for good (fraud, terms breach). A manual operation: the actor and the
+comment are required and stored on the entry.
+
+| | |
+| --- | --- |
+| Template | `9 FundsConfiscated` |
+| Reason | `104 FundsConfiscated`, fixed |
+| Idempotency key | the caller's |
+| Needs an actor | yes |
+| Allowed flows | `player_available → house_confiscation` · `player_pending_withdrawal → house_confiscation` · `player_withheld → house_confiscation` |
+
+**Request:** `PlayerOperation` + `funds`, `from` (`ConfiscatedFrom`: 1 Available, 2 PendingWithdrawal,
+3 Withheld), `transaction_id` (optional uuid: for `Withheld`, the withdrawal whose withheld account
+it is), `actor`, `comment`.
+
+**Rules:** `amount`: the chosen account `→ house_confiscation`.
+
+**Refused when** `from` is Withheld without a `transaction_id` (`Invalid`); the account doesn't hold
+the amount (`InsufficientFunds`).
+
+**Example.** Alice's withheld €5 is confiscated.
+
+<!-- example:funds-confiscate -->
+
+`POST /funds/confiscate`
+
+```json
+[
+  {"player_id": 101, "idempotency_key": "confiscation-2026-12-14-101", "funds": {"money_type_id": 1, "currency_id": 978, "amount": 500}, "from": 3, "transaction_id": "00000000-0000-4000-8000-000000000007", "actor": "anna.ops", "comment": "Fraud case #4411: withheld withdrawal confiscated"}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **13**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key | actor | comment |
+|---|---|---|---|---|---|
+| **13** | 9 FundsConfiscated | 104 FundsConfiscated | `confiscation-2026-12-14-101` | anna.ops | Fraud case #4411: withheld withdrawal confiscated |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 14 | #13 player_withheld · p101 · tx-07 | #14 house_confiscation | 500 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 27 | 14 | #13 player_withheld · p101 · tx-07 | 2 | -500 | 0 |
+| 28 | 14 | #14 house_confiscation | 1 | +500 | 500 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #13 player_withheld · p101 · tx-07 | EUR | 500 → 0 | 1 → 2 | Open |
+| #14 house_confiscation | EUR | new → 500 | 1 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 0,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 101,
+        "ref": "00000000-0000-4000-8000-000000000007",
+        "status_id": 1,
+        "type_id": 5
+      },
+      {
+        "balance": 500,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 42
+      }
+    ],
+    "journal_entry_id": 13,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
+---
+
+## DebtWrittenOff — `POST /debt/write_off`
+
+The house forgives a player's **whole** debt in one money config. A manual operation: actor and
+comment required.
+
+| | |
+| --- | --- |
+| Template | `11 DebtWrittenOff` |
+| Reason | `106 DebtWrittenOff`, fixed |
+| Idempotency key | the caller's |
+| Needs an actor | yes |
+| Allowed flows | `house_bad_debt_expense → player_debt` |
+
+**Request:** `PlayerOperation` + `money_config`, `actor`, `comment`.
+
+**Rules** — on the locked balances: what the player owes now:
+`house_bad_debt_expense → player_debt` (the debt returns to 0).
+
+**Refused when** there is no debt (`PreconditionFailed`, "no debt to write off").
+
+**Example.** Grace owes €35 after a [casino rollback](casino.md#casinorolledback--post-casinoroll_back);
+staff writes it off.
+
+<!-- example:debt-write-off -->
+
+`POST /debt/write_off`
+
+```json
+[
+  {"player_id": 107, "idempotency_key": "write-off-107-1", "money_config": {"money_type_id": 1, "currency_id": 978}, "actor": "anna.ops", "comment": "Casino rollback debt, not collectable"}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **50**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key | actor | comment |
+|---|---|---|---|---|---|
+| **50** | 11 DebtWrittenOff | 106 DebtWrittenOff | `write-off-107-1` | anna.ops | Casino rollback debt, not collectable |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 71 | #43 house_bad_debt_expense | #40 player_debt · p107 | 3500 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 141 | 71 | #43 house_bad_debt_expense | 1 | -3500 | -3500 |
+| 142 | 71 | #40 player_debt · p107 | 2 | +3500 | 0 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #40 player_debt · p107 | EUR | -3500 → 0 | 1 → 2 | Open |
+| #43 house_bad_debt_expense | EUR | new → -3500 | 1 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 0,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 107,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 9
+      },
+      {
+        "balance": -3500,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 56
+      }
+    ],
+    "journal_entry_id": 50,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
