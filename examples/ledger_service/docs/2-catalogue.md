@@ -123,7 +123,7 @@ none. (A journal entry's links have refs too; what those name is their [link typ
 | 1 | `GameSession` | a poker table or a tournament table (session) | `player_in_play` | `table-7`, `T-100-table-1` |
 | 2 | `QueueEntry` | a waitlist entry, for a cash table or a tournament | `player_in_waitlist` | `wl-1`, `wl-T-100-102` |
 | 3 | `Competition` | a tournament | `tournament_pool`, `tournament_chip_issuer` | `T-100` |
-| 4 | `Counterparty` | a payment provider's name or a casino aggregator's id | `psp_clearing`, `casino_aggregator_clearing`, `house_psp_fee_expense` | `Skrill`, `Neteller`, `evo` |
+| 4 | `Counterparty` | a payment provider's name; for a casino aggregator, its id and the shard, `<aggregator_id>:<shard>` (`0`…`63`) | `psp_clearing`, `casino_aggregator_clearing`, `house_psp_fee_expense` | `Skrill`, `Neteller`, `evo:7` |
 | 5 | `Campaign` | a promotional campaign | `house_bonus_expense` | `welcome-2026`, `welcome-v2` |
 | 6 | `Bonus` | one casino bonus (before activation, the qualifying deposit's uuid) | `player_bonus_deposit`, `player_bonus_winnings`, `bonus_allowance`, `bonus_live` | `bonus-e1`, `00000000-0000-4000-8000-000000000011` |
 | 7 | `Shard` | a slice of a busy house account, `0`…`15` | `house_rake`, `house_rake_points_issuer`, `house_fee_income` | `5`, `12`, `0` |
@@ -134,6 +134,21 @@ none. (A journal entry's links have refs too; what those name is their [link typ
 to the matching `house_rake_points_issuer`), chosen from the hand's id, so that thousands of hands a
 second don't queue on one row. The same hand always lands on the same shard; the house's rake is
 the sum of the 16. `house_fee_income` takes a shard too, always `0` today.
+
+Casino rounds do the same with the aggregator's clearing account: each round books to one of 64
+`casino_aggregator_clearing` accounts of its aggregator (ref `<aggregator_id>:<shard>`), chosen from
+the round's id, so the round's bet, win and rollback meet on one account and callbacks don't queue on
+one row. Measured on one PostgreSQL with 8 cores, one row took about 900 bets a second whatever the
+load; 64 took about 6700, where the database's CPU became the limit.
+
+**The counts are rules of the chart, not settings**: 16 for `house_rake` and
+`house_rake_points_issuer` (always the same, a hand's rake and its points share a shard), 64 for
+`casino_aggregator_clearing`, 1 for every other type (`chart::shardCount`). A count decides which
+account a request books to, so it is part of the rule: changed at runtime, a retried request would
+book to another shard and be refused as a conflict (its request differs from the first), a round's
+win could miss its bet's shard, and two instances could disagree. A count changes only with the
+code, reviewed like any rule. Shards beyond a lowered count keep their balance and still count in
+the sum, which is always over every account of the type (and aggregator).
 
 ## Link types
 
@@ -380,8 +395,13 @@ it. Must match the provider's settlement reports.
 
 #### 71 `casino_aggregator_clearing`
 
-Money in transit with a casino aggregator (its id is the ref): stakes in, wins out. Positive: the
-players lost more than they won there — the casino's net result.
+Money in transit with a casino aggregator: stakes in, wins out. Positive: the players lost more
+than they won there — the casino's net result. Each aggregator has 64 of them per money config, one
+per shard (ref `<aggregator_id>:<shard>`): a round books to the shard of its round id, so its bet,
+win and rollback use the same account. The aggregator's balance, the one to match against its
+reports, is the sum of its shards; a shard alone may be negative even when the sum isn't. An account
+booked before the sharding (ref the bare aggregator id) keeps its balance and counts in the sum; a
+rollback of a round booked there goes to the round's shard.
 
 #### 72 `tax_payable`
 

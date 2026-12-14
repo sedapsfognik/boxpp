@@ -71,7 +71,6 @@ HandSettlement handSettlement(const std::string& table,
     })},
     .reported_nets = reported,
     .reported_rake = strong<ledger_api::CentsOrZero>(rake),
-    .rake_shards   = 16,
     .reason_id     = UpdateBalanceReason::WinLoss,
   });
 }

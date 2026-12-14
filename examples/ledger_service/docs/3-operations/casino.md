@@ -3,8 +3,11 @@
 [← Operations](README.md) · [Casino bonus →](casino-bonus.md)
 
 Casino games run at an **aggregator** (a game provider); the ledger books its callbacks. Stakes go
-to the aggregator's clearing account (`casino_aggregator_clearing · <aggregator_id>`), wins come
-from it. Its balance is the players' net result there: positive, the players lost more than they won.
+to the aggregator's clearing account, wins come from it. The aggregator has 64 of them, one per
+shard: a round uses `casino_aggregator_clearing · <aggregator_id>:<shard>`, the shard chosen from its
+`round_id`, so a round's bet, win and rollback meet on one account and a busy aggregator's
+callbacks don't queue on one row ([shards](../2-catalogue.md#account-ref-types)). The sum of the 64 is
+the players' net result there: positive, the players lost more than they won.
 
 Every callback is identified by the aggregator's transaction id: the idempotency key is
 `casino:<aggregator_tx_id>`, so a callback delivered twice is one entry. Every casino entry links its
@@ -15,7 +18,8 @@ page is the round without one.
 - [CasinoBetPlaced](#casinobetplaced--post-casinobetplace) · [CasinoWinPaid](#casinowinpaid--post-casinowinpay) · [CasinoRolledBack](#casinorolledback--post-casinoroll_back)
 
 All three take a `CasinoRound` ([request shapes](README.md#request-shapes)): `player_id`,
-`aggregator_id`, `round_id`, `aggregator_tx_id`, `bonus_id` (optional), `reason_id`.
+`aggregator_id`, `round_id`, `aggregator_tx_id`, `bonus_id` (optional), `reason_id`. An
+`aggregator_id` is at most 61 characters: its clearing account's ref adds `:` and the shard.
 
 ---
 
@@ -34,7 +38,7 @@ A stake: the player pays the aggregator.
 
 **Rules:**
 
-- `stake`: `player_available → casino_aggregator_clearing(aggregator)`.
+- `stake`: `player_available → casino_aggregator_clearing(aggregator, the round's shard)`.
 - **Partial** (`partial: true`, the casino's wagering bets): on the locked balances, take what
   available holds, up to the stake; the receipt shows what was taken.
 - With a `bonus_id`: [a bet on a bonus](casino-bonus.md#bets-and-wins-on-a-bonus).
@@ -75,21 +79,21 @@ nothing (`PreconditionFailed`, "no money for the stake").
 
 | id | from | to | amount |
 |---|---|---|---|
-| 62 | #1 player_available · p101 | #38 casino_aggregator_clearing · evo | 500 |
+| 62 | #1 player_available · p101 | #38 casino_aggregator_clearing · evo:7 | 500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 123 | 62 | #1 player_available · p101 | 13 | -500 | 2430 |
-| 124 | 62 | #38 casino_aggregator_clearing · evo | 1 | +500 | 500 |
+| 124 | 62 | #38 casino_aggregator_clearing · evo:7 | 1 | +500 | 500 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 2930 → 2430 | 12 → 13 | Open |
-| #38 casino_aggregator_clearing · evo | EUR | new → 500 | 1 | Open |
+| #38 casino_aggregator_clearing · evo:7 | EUR | new → 500 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -111,7 +115,7 @@ nothing (`PreconditionFailed`, "no money for the stake").
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "evo",
+        "ref": "evo:7",
         "status_id": 1,
         "type_id": 71
       }
@@ -160,21 +164,21 @@ the ledger takes his €3.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 66 | #39 player_available · p106 | #38 casino_aggregator_clearing · evo | 300 |
+| 66 | #40 player_available · p106 | #42 casino_aggregator_clearing · evo:45 | 300 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 131 | 66 | #39 player_available · p106 | 2 | -300 | 0 |
-| 132 | 66 | #38 casino_aggregator_clearing · evo | 4 | +300 | -200 |
+| 131 | 66 | #40 player_available · p106 | 2 | -300 | 0 |
+| 132 | 66 | #42 casino_aggregator_clearing · evo:45 | 1 | +300 | 300 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #38 casino_aggregator_clearing · evo | EUR | -500 → -200 | 3 → 4 | Open |
-| #39 player_available · p106 | EUR | 300 → 0 | 1 → 2 | Open |
+| #40 player_available · p106 | EUR | 300 → 0 | 1 → 2 | Open |
+| #42 casino_aggregator_clearing · evo:45 | EUR | new → 300 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -192,11 +196,11 @@ the ledger takes his €3.
         "type_id": 1
       },
       {
-        "balance": -200,
+        "balance": 300,
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "evo",
+        "ref": "evo:45",
         "status_id": 1,
         "type_id": 71
       }
@@ -227,7 +231,7 @@ round**: accepted, nothing moves.
 
 **Request:** `CasinoRound` + `funds` (`FundsOrZero`).
 
-**Rules:** `amount`: `casino_aggregator_clearing → player_available`; 0 → `NothingToPost`, no entry.
+**Rules:** `amount`: `casino_aggregator_clearing(aggregator, the round's shard) → player_available`; 0 → `NothingToPost`, no entry.
 With a `bonus_id`: [a win on a bonus](casino-bonus.md#bets-and-wins-on-a-bonus).
 
 **Example.** Alice wins €12 on round 1.
@@ -263,13 +267,13 @@ With a `bonus_id`: [a win on a bonus](casino-bonus.md#bets-and-wins-on-a-bonus).
 
 | id | from | to | amount |
 |---|---|---|---|
-| 63 | #38 casino_aggregator_clearing · evo | #1 player_available · p101 | 1200 |
+| 63 | #38 casino_aggregator_clearing · evo:7 | #1 player_available · p101 | 1200 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 125 | 63 | #38 casino_aggregator_clearing · evo | 2 | -1200 | -700 |
+| 125 | 63 | #38 casino_aggregator_clearing · evo:7 | 2 | -1200 | -700 |
 | 126 | 63 | #1 player_available · p101 | 14 | +1200 | 3630 |
 
 `ledger_account` (new or changed rows)
@@ -277,7 +281,7 @@ With a `bonus_id`: [a win on a bonus](casino-bonus.md#bets-and-wins-on-a-bonus).
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 2430 → 3630 | 13 → 14 | Open |
-| #38 casino_aggregator_clearing · evo | EUR | 500 → -700 | 1 → 2 | Open |
+| #38 casino_aggregator_clearing · evo:7 | EUR | 500 → -700 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -299,7 +303,7 @@ With a `bonus_id`: [a win on a bonus](casino-bonus.md#bets-and-wins-on-a-bonus).
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "evo",
+        "ref": "evo:7",
         "status_id": 1,
         "type_id": 71
       }
@@ -373,7 +377,8 @@ negative. A refund of one bet (`CasinoRefund` naming its bet) is the same operat
 2. The entry **acts on** the targets' entries: checked under the locks, a target that was reversed
    or already rolled back refuses the rollback, and a rolled-back entry can never be reversed. The
    money can't come back twice.
-3. From the targets' transfers with the aggregator, on the locked balances:
+3. From the targets' transfers with the aggregator, on the locked balances, booked on the clearing
+   account of the rollback's round (its shard, whichever account the targets used):
    `net = stakes back − wins back` for the player's available.
    - `net > 0`: `casino_aggregator_clearing → player_available`.
    - `net < 0`: what available holds of it `player_available → casino_aggregator_clearing`; the rest
@@ -428,26 +433,26 @@ the win goes back (−€50): net −€40. Her €5 pays part; €35 becomes de
 
 | id | from | to | amount |
 |---|---|---|---|
-| 71 | #41 player_available · p107 | #38 casino_aggregator_clearing · evo | 500 |
-| 72 | #42 player_debt · p107 | #38 casino_aggregator_clearing · evo | 3500 |
+| 71 | #43 player_available · p107 | #45 casino_aggregator_clearing · evo:8 | 500 |
+| 72 | #44 player_debt · p107 | #45 casino_aggregator_clearing · evo:8 | 3500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 141 | 71 | #41 player_available · p107 | 5 | -500 | 0 |
-| 142 | 71 | #38 casino_aggregator_clearing · evo | 7 | +500 | -3700 |
-| 143 | 72 | #42 player_debt · p107 | 1 | -3500 | -3500 |
-| 144 | 72 | #38 casino_aggregator_clearing · evo | 8 | +3500 | -200 |
+| 141 | 71 | #43 player_available · p107 | 5 | -500 | 0 |
+| 142 | 71 | #45 casino_aggregator_clearing · evo:8 | 3 | +500 | -3500 |
+| 143 | 72 | #44 player_debt · p107 | 1 | -3500 | -3500 |
+| 144 | 72 | #45 casino_aggregator_clearing · evo:8 | 4 | +3500 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #38 casino_aggregator_clearing · evo | EUR | -4200 → -200 | 6 → 8 | Open |
-| #41 player_available · p107 | EUR | 500 → 0 | 4 → 5 | Open |
-| #42 player_debt · p107 | EUR | 0 → -3500 | 0 → 1 | Open |
-| #44 house_bonus_forfeit | EUR | new, 0 | 0 | Open |
+| #43 player_available · p107 | EUR | 500 → 0 | 4 → 5 | Open |
+| #44 player_debt · p107 | EUR | 0 → -3500 | 0 → 1 | Open |
+| #45 casino_aggregator_clearing · evo:8 | EUR | -4000 → 0 | 2 → 4 | Open |
+| #47 house_bonus_forfeit | EUR | new, 0 | 0 | Open |
 
 <details><summary>The full response</summary>
 
@@ -474,11 +479,11 @@ the win goes back (−€50): net −€40. Her €5 pays part; €35 becomes de
         "type_id": 9
       },
       {
-        "balance": -200,
+        "balance": 0,
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "evo",
+        "ref": "evo:8",
         "status_id": 1,
         "type_id": 71
       }

@@ -332,6 +332,11 @@ if(BOXPP_BUILD_TESTS)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/HandlerGuardTest\\.cpp$")
     endif()
 
+    # CurlTransport's test (tests/client/) needs libcurl and a POSIX socket API.
+    if(NOT BOXPP_BUILD_CURL_TRANSPORT OR WIN32)
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/client/CurlTransportTest\\.cpp$")
+    endif()
+
     # Exclude JSON adapter-specific tests based on configuration
     if(BOXPP_USE_RAPIDJSON_ADAPTER)
         # Using RapidJSON - exclude nlohmann adapter tests and nlohmann model tests

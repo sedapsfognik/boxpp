@@ -9,6 +9,7 @@
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/RequestJson.hpp"
+#include "support/TestAccounts.hpp"
 #include "support/TestMoney.hpp"
 #include "support/TestValues.hpp"
 
@@ -44,9 +45,15 @@ Account winningsAccount() noexcept
   return operations::playerBonusWinningsAccount(test::strong<ledger_api::PlayerId>(kPlayer), kEur, test::strong<ledger_api::ExternalRefId>(kBonus));
 }
 
-Account clearingAccount() noexcept
+// The aggregator's clearing balance: the sum of its shards.
+std::int64_t clearingBalance(const MemoryLedger& memoryLedger) noexcept
 {
-  return operations::casinoAggregatorClearingAccount(test::strong<ledger_api::ExternalRefId>("slotegrator"), kEur);
+  std::int64_t sum = 0;
+  for (const Account& shardAccount : test::aggregatorClearingAccounts("slotegrator"))
+  {
+    sum += memoryLedger.balance(shardAccount).value();
+  }
+  return sum;
 }
 
 // A deposit's transaction uuid.
@@ -107,7 +114,7 @@ TEST(Casino, BetWithoutBonusDebitsAvailable)
   memoryLedger.fund(kPlayer, 20);
   ASSERT_EQ(placeBet(memoryLedger, 15, "tx0").result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(kPlayer), 5);
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), 15);
+  EXPECT_EQ(clearingBalance(memoryLedger), 15);
   EXPECT_EQ(placeBet(memoryLedger, 15, "tx1").result(), PostingResult::InsufficientFunds);
 }
 
@@ -117,7 +124,7 @@ TEST(Casino, PartialBetTakesWhatAvailableHolds)
   memoryLedger.fund(kPlayer, 20);
   ASSERT_EQ(placeBet(memoryLedger, 50, "tx0", std::nullopt, true).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(kPlayer), 0);
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), 20);
+  EXPECT_EQ(clearingBalance(memoryLedger), 20);
   EXPECT_EQ(placeBet(memoryLedger, 50, "tx1", std::nullopt, true).result(), PostingResult::PreconditionFailed);
 }
 
@@ -128,7 +135,7 @@ TEST(Casino, WinWithoutBonusCreditsAvailableAndALostRoundPostsNothing)
   ASSERT_EQ(placeBet(memoryLedger, 10, "b1").result(), PostingResult::Posted);
   ASSERT_EQ(payWin(memoryLedger, 25, "w1").result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(kPlayer), 35);
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), -15);
+  EXPECT_EQ(clearingBalance(memoryLedger), -15);
   EXPECT_EQ(payWin(memoryLedger, 0, "w2").result(), PostingResult::NothingToPost);
   const ReconcileReport report = memoryLedger.reconcile();
   EXPECT_TRUE(ledger::isClean(report)) << test::findingsText(report);
@@ -187,7 +194,7 @@ TEST(Casino, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
     thread.join();
   }
   // 80 bets of 5 against 300: 60 post, the deposit first, and the money is conserved.
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), 300);
+  EXPECT_EQ(clearingBalance(memoryLedger), 300);
   EXPECT_EQ(memoryLedger.balance(bonusDepositAccount()), 0);
   EXPECT_EQ(memoryLedger.available(kPlayer), 0);
   const ReconcileReport report = memoryLedger.reconcile();

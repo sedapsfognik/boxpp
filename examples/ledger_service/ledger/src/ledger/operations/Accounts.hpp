@@ -115,8 +115,9 @@ Account houseManagedFloatAccount(const MoneyConfig& moneyConfig) noexcept;
 
 // PspClearing: money in transit with a payment provider. Ref: the provider (counterparty), by name.
 Account pspClearingAccount(PaymentProvider provider, const MoneyConfig& moneyConfig) noexcept;
-// CasinoAggregatorClearing: money in transit with a casino aggregator. Ref: the aggregator (counterparty).
-Account casinoAggregatorClearingAccount(const ExternalRefId& aggregatorId, const MoneyConfig& moneyConfig) noexcept;
+// CasinoAggregatorClearing: money in transit with a casino aggregator. Ref: the aggregator (counterparty)
+// and the shard, <aggregator_id>:<shard> (a round's shard: casino::roundClearingAccount).
+Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, std::uint32_t shard) noexcept;
 // TaxPayable: tax withheld from players, owed to a tax authority. Ref: the country.
 Account taxPayableAccount(const CountryCode& country, const MoneyConfig& moneyConfig) noexcept;
 

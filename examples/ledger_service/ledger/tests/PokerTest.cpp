@@ -12,6 +12,7 @@
 #include "ledger/operations/Links.hpp"
 #include "ledger/operations/Shards.hpp"
 #include "ledger/operations/chart/RakePoints.hpp"
+#include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/operations/poker/AllocateHand.hpp"
 #include "ledger/operations/poker/PokerOperations.hpp"
 #include "ledger/reconcile/IsClean.hpp"
@@ -79,7 +80,7 @@ std::string potJson(const std::int64_t rake, const std::string& contributions, c
 std::string handJson(const std::string& handId, const std::string& pots, const std::string& reportedNets = "[]", const std::int64_t reportedRake = 0) noexcept
 {
   return R"({"table_id":"t1","hand_id":")" + handId + R"(","money_config":)" + test::moneyJson(kEur) + R"(,"pots":)" + pots + R"(,"reported_nets":)" +
-         reportedNets + R"(,"reported_rake":)" + std::to_string(reportedRake) + R"(,"rake_shards":16,"reason_id":)" +
+         reportedNets + R"(,"reported_rake":)" + std::to_string(reportedRake) + R"(,"reason_id":)" +
          std::to_string(ledger_api::toInt(UpdateBalanceReason::WinLoss)) + "}";
 }
 
@@ -264,7 +265,6 @@ TEST(HandAllocation, RandomHandsConserveChips)
       .pots          = pots,
       .reported_nets = {},
       .reported_rake = test::strong<ledger_api::CentsOrZero>(0),
-      .rake_shards   = 16,
       .reason_id     = UpdateBalanceReason::WinLoss,
     }));
     ASSERT_TRUE(allocation.ok()) << allocation.error;
@@ -302,7 +302,8 @@ TEST(Poker, CashGameRoundTrip)
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice)), 50);
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(bob)), 70);
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(carol)), 177);
-  EXPECT_EQ(memoryLedger.balance(operations::houseRakeAccount(kEur, operations::shardOf(test::strong<ExternalRefId>("h1"), 16))), 3);
+  EXPECT_EQ(
+    memoryLedger.balance(operations::houseRakeAccount(kEur, operations::shardOf(test::strong<ExternalRefId>("h1"), shardCount(AccountType::HouseRake)))), 3);
 
   // The journal entry records who paid whom, per pot, and links table and hand; then each raked
   // player's rake points (exact here: rake x 10^6), which carry no pot.

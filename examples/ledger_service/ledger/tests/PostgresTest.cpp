@@ -531,7 +531,12 @@ TEST_F(PostgresLedgerTest, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
     thread.join();
   }
   // 80 bets of 5 against 300 (200 of it the bonus's deposit): 60 post, the deposit first.
-  EXPECT_EQ(reads().balance(operations::casinoAggregatorClearingAccount(strong<ledger_api::ExternalRefId>("slotegrator"), kEur)), 300);
+  std::int64_t clearing = 0; // the aggregator's balance: the sum of its shards (every bet here is round r, one shard)
+  for (const Account& shardAccount : test::aggregatorClearingAccounts("slotegrator"))
+  {
+    clearing += reads().balance(shardAccount).value();
+  }
+  EXPECT_EQ(clearing, 300);
   EXPECT_EQ(reads().balance(operations::playerBonusDepositAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("bonus-x"))), 0);
   EXPECT_EQ(reads().balance(availableAccount(1)), 0);
   const ReconcileReport report = reconcile();
