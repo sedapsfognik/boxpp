@@ -1,0 +1,88 @@
+"""tools/boxpp-layout: its rules, and the repository's hand-written C++ passing them
+(.claude/rules/cpp-code.md, "Files: one thing each, the interface apart from the code")."""
+
+import importlib.util
+import subprocess
+import sys
+import unittest
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def load_checker():
+    loader = SourceFileLoader("boxpp_layout", str(ROOT / "tools" / "boxpp-layout"))
+    spec = importlib.util.spec_from_loader("boxpp_layout", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+CHECKER = load_checker()
+
+
+class TestRules(unittest.TestCase):
+    def assertFlags(self, name: str, code: str, fragment: str):
+        found = CHECKER.check_text(name, code)
+        self.assertTrue(any(fragment in p for p in found), f"{name} should be flagged for {fragment!r}: {found}")
+
+    def assertClean(self, name: str, code: str):
+        self.assertEqual(CHECKER.check_text(name, code), [], code)
+
+    def test_a_header_has_no_body(self):
+        self.assertFlags("Foo.hpp", "class Foo\n{\n  int x() const noexcept\n  {\n    return 1;\n  }\n};\n", "function body")
+        self.assertFlags("Foo.hpp", "class Foo\n{\n  Foo(int a) : a_(a)\n  {\n  }\n  int a_;\n};\n", "function body")
+        self.assertFlags("Sum.hpp", "inline int sum(int a, int b) noexcept\n{\n  return a + b;\n}\n", "function body")
+
+    def test_default_is_a_definition(self):
+        self.assertFlags("Foo.hpp", "class Foo\n{\n  virtual ~Foo() = default;\n};\n", "= default")
+
+    def test_declarations_and_data_are_fine(self):
+        self.assertClean(
+            "Foo.hpp",
+            "#pragma once\nnamespace a\n{\nclass Foo : public Base<int>\n{\npublic:\n  virtual ~Foo() noexcept;\n"
+            "  virtual int f() const noexcept = 0;\n  Foo(const Foo&) = delete;\nprivate:\n  std::map<int, int> m_{};\n"
+            "  std::vector<int> v_{1, 2};\n  bool on_ = false;\n};\n} // namespace a\n",
+        )
+
+    def test_one_thing_per_file(self):
+        self.assertFlags("Bar.hpp", "struct Bar\n{\n  int x = 0;\n};\nstruct Baz\n{\n};\n", "more than one type")
+        self.assertFlags("Mix.hpp", "struct Mix\n{\n  int x;\n};\nint helper() noexcept;\n", "free functions beside")
+        self.assertClean("Words.hpp", "std::string cut(const std::string& words) noexcept;\nstd::string trim(const std::string& words) noexcept;\n")
+
+    def test_a_template_and_its_specialisations_are_one_thing(self):
+        self.assertClean(
+            "Result.hpp",
+            "template<typename T>\nstruct Result\n{\n  bool ok() const noexcept;\n};\ntemplate<>\nstruct Result<void>\n{\n  bool ok() const noexcept;\n};\n"
+            "template<>\nbool Result<int>::ok() const noexcept;\n",
+        )
+
+    def test_the_file_is_named_after_its_type(self):
+        self.assertFlags("Other.hpp", "class Catalog\n{\n};\n", "name it Catalog.hpp")
+        self.assertClean("Ack.hpp", "template<>\nclass Result<void>\n{\n};\nusing Ack = Result<void>;\n")
+
+    def test_names_and_extensions(self):
+        self.assertFlags("errors.h", "int f();\n", ".h file")
+        self.assertFlags("model_validator.hpp", "int f();\n", "not PascalCase")
+        self.assertClean("main.cpp", "int main()\n{\n  return 0;\n}\n")
+
+    def test_a_source_defines_no_type_of_its_own(self):
+        self.assertFlags("Foo.cpp", "namespace\n{\nstruct Helper\n{\n};\n}\n", "struct Helper defined in a .cpp")
+        self.assertClean("Foo.cpp", "struct Foo::Impl\n{\n};\nint Foo::f() const noexcept\n{\n  return 1;\n}\n")
+
+    def test_macro_headers_may_hold_bodies(self):
+        self.assertClean("HttpRouteMacros.hpp", "#define BOXPP_X(a) \\\n  void a()\n")
+
+    def test_comments_and_strings_are_ignored(self):
+        self.assertClean("Foo.hpp", '// int f() { return 1; }\nconst char* text() noexcept; /* struct A {}; */\n')
+
+
+class TestRepository(unittest.TestCase):
+    def test_hand_written_cpp_follows_the_rules(self):
+        result = subprocess.run([sys.executable, str(ROOT / "tools" / "boxpp-layout")], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

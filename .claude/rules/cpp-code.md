@@ -38,6 +38,11 @@ code the generators emit. They are decided; don't propose the alternatives again
 - A `.cpp` may keep the helper functions only it uses in an unnamed namespace at its top. A helper
   type gets its own file like any other (under `detail/` when it isn't public).
 - No umbrella headers: include what you use.
+- `tools/boxpp-layout` checks what it can see of these rules (run by the Python suite, so the
+  Docker build fails on a violation): no `.h`, PascalCase names, no body or `= default` in a
+  `.hpp` (a `*Macros.hpp` holds macros and is exempt), one type or one function set per header,
+  named after it, a `.tpp` included last by its `.hpp`, no type of its own in a `.cpp`. Its
+  `ALLOWED` list names the one exception, with the reason.
 
 ## Readable at first sight
 
