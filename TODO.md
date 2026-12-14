@@ -17,6 +17,8 @@ only after its design is agreed (see "Design first" in `CLAUDE.md`).
 - Rethink performance
 - Extract common utility functions to utils
 - Implement RBAC (role-based access control)
+- An automatic `/doc` path on every HTTP server: HTML generated from the service spec (endpoints,
+  models, examples) where the API can be tried out, like the ledger's examples but live
 
 ## From dlval (still open)
 
