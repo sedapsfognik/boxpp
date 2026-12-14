@@ -2,6 +2,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/AdapterRegistry.hpp>
+#include <boxpp/adapters/detail/ArrayElementFieldName.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <nlohmann/json.hpp>
 
@@ -740,13 +741,13 @@ std::unique_ptr<IDataReader> NlohmannJsonReader::getArrayFieldElement(const std:
   // object and nested validations see the natural JSON structure. For scalar
   // elements, wrap them under a fixed pseudo-field name so scalar field
   // validators (which expect a named field) can continue to work via
-  // detail::kArrayElementFieldName.
+  // detail::arrayElementFieldName().
   if (elem.is_object() || elem.is_array())
   {
     return std::make_unique<NlohmannJsonReader>(elem);
   }
 
-  const nlohmann::json wrapper = nlohmann::json::object({{"value", elem}});
+  const nlohmann::json wrapper = nlohmann::json::object({{detail::arrayElementFieldName(), elem}});
   return std::make_unique<NlohmannJsonReader>(wrapper);
 }
 

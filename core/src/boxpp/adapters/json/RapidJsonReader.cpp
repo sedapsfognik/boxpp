@@ -1,6 +1,7 @@
 #include <limits>
 
 #include <boxpp/adapters/AdapterRegistry.hpp>
+#include <boxpp/adapters/detail/ArrayElementFieldName.hpp>
 #include <boxpp/adapters/json/RapidJsonReader.hpp>
 #include <boxpp/validators/field/ArrayFieldValidator.hpp>
 #include <rapidjson/error/en.h>
@@ -589,12 +590,12 @@ std::unique_ptr<IDataReader> RapidJsonReader::getArrayFieldElement(const std::st
   {
     return std::make_unique<RapidJsonReader>(element);
   }
-  // A scalar element is read as the field detail::kArrayElementFieldName of its reader
+  // A scalar element is read as the field detail::arrayElementFieldName() of its reader
   // (scalar field validators read a named field), as NlohmannJsonReader does.
   rapidjson::Document wrapped(rapidjson::kObjectType);
   rapidjson::Value copy;
   copy.CopyFrom(element, wrapped.GetAllocator());
-  wrapped.AddMember(rapidjson::StringRef(detail::kArrayElementFieldName), copy, wrapped.GetAllocator());
+  wrapped.AddMember(rapidjson::StringRef(detail::arrayElementFieldName().c_str()), copy, wrapped.GetAllocator());
   return std::make_unique<RapidJsonReader>(wrapped);
 }
 

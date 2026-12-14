@@ -19,7 +19,7 @@ namespace boxpp::detail
 ///   on the element's reader (ElementValidatorInvoker.tpp);
 /// - a scalar field validator (StringFieldValidator, IntegerFieldValidator<std::int64_t>,
 ///   BoolFieldValidator, DoubleFieldValidator<double>): run on the element's reader as the
-///   element's one field, "value" (ElementValidatorInvoker.cpp);
+///   element's one field, "value" (adapters/detail/ArrayElementFieldName.hpp);
 /// - AnyElementValidator: every element passes.
 ///
 /// A generated validator befriends this struct, so its private default constructor is
