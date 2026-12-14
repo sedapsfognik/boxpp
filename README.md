@@ -1899,7 +1899,7 @@ needs — each usable from any handler and configured through the generated
 | Feature | Provided by | What it does |
 | --- | --- | --- |
 | **Lifecycle hooks** | `BaseService` / `ServiceLifecycle` | `onInit` / `onShutdown` for wiring dependencies and graceful teardown. |
-| **Structured logging** | `Logger` (spdlog) | Rotating file + console logging; handler entry/exit and timings logged automatically. |
+| **Structured logging** | `Logger` (spdlog) | Rotating file + console logging; requests, responses and chron jobs (with their timing) logged per the transports' log flags. |
 | **Crash handling** | `CrashHandler` | Signal handlers that write a crash dump/backtrace on fault. |
 | **MySQL** | `MysqlClient` (`mysql` settings) | Pooled MySQL access (sqlpp11) — pairs with the [MySQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11) to read/write validated models. |
 | **PostgreSQL** | `PostgresClient` (`postgres` settings) | Pooled PostgreSQL access (sqlpp11) — pairs with the [PostgreSQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11). |
