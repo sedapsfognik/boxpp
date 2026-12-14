@@ -6,7 +6,6 @@
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/operations/chart/StandardCatalog.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
-#include "ledger/storage/ReadReplicaReader.hpp"
 #include "src/glue/RunningLedger.hpp"
 #include "src/glue/StorageFailureText.hpp"
 
@@ -71,10 +70,10 @@ ledger::pg::Lease leaseConnection(LedgerService& service) noexcept
   };
 }
 
-// The same from the read replica's pool (the database's own when the settings name no replica).
+// The same from the `ledger_replica` database's pool.
 ledger::pg::Lease leaseReplicaConnection(LedgerService& service) noexcept
 {
-  std::optional<boxpp::PostgresConnectionGuard> guard = service.ledgerPostgres().acquireReadReplicaConnection();
+  std::optional<boxpp::PostgresConnectionGuard> guard = service.ledgerReplicaPostgres().acquireConnection();
   if (!guard)
   {
     return ledger::pg::Lease{};
@@ -148,10 +147,10 @@ bool startLedger(LedgerService& service) noexcept
       return leaseReplicaConnection(service);
     });
   running = std::make_unique<RunningLedger>(RunningLedger{
-    .catalog         = catalog,
-    .storage         = storage,
-    .reconcileReader = std::make_shared<ledger::ReadReplicaReader>(replica, storage),
-    .ledger          = std::make_unique<ledger::Ledger>(catalog, storage, ledgerOptions()),
+    .catalog = catalog,
+    .storage = storage,
+    .replica = replica,
+    .ledger  = std::make_unique<ledger::Ledger>(catalog, storage, ledgerOptions()),
   });
   spdlog::info("[ledger] chart in sync with postgres 'ledger': {} account types, {} operations", catalog->accountTypes().size(), catalog->operations().size());
   return true;

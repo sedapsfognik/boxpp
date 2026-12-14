@@ -27,7 +27,10 @@ namespace ledger
 class Reconciler
 {
 public:
-  Reconciler(const Catalog& catalog, StorageReader& storage) noexcept;
+  // Reads through `storage` (a read replica, so its scans leave the primary alone) and saves its
+  // checkpoints through `checkpoints` (the primary: a replica takes no writes). One storage for both
+  // where there is no replica.
+  Reconciler(const Catalog& catalog, StorageReader& storage, StorageReader& checkpoints) noexcept;
   ReconcileReport run(const Reconciliation& reconciliation) noexcept;
   ReconcileReport run(const ReconcileOptions& options) noexcept;
   ReconcileReport run() noexcept; // defaultReconcileOptions()
@@ -64,6 +67,7 @@ private:
 
   const Catalog& catalog_;
   StorageReader& storage_;
+  StorageReader& checkpoints_;
 };
 
 } // namespace ledger

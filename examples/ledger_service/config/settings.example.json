@@ -44,6 +44,16 @@
       "port": 5432,
       "debug_on": false,
       "pool_size": 16
+    },
+    {
+      "name": "ledger_replica",
+      "host": "127.0.0.1",
+      "user": "ledger",
+      "password": "12345",
+      "database": "ledger_db",
+      "port": 5432,
+      "debug_on": false,
+      "pool_size": 2
     }
   ],
   "rabbitmq": [

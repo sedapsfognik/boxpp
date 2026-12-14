@@ -872,6 +872,11 @@ function(boxpp_generate_sql_tables)
         string(REPLACE " " ";" _parts "${_line}")
         list(GET _parts 0 _kind)
         list(GET _parts 1 _name)
+        # A resource with no db/<name>/ folder isn't the service's own (a read replica, another
+        # service's database): no migrations, no tables.
+        if(NOT IS_DIRECTORY "${_db_dir}/${_name}")
+            continue()
+        endif()
         set(_schema "${_db_dir}/${_name}/schema.sql")
         if(NOT EXISTS "${_schema}")
             message(FATAL_ERROR "boxpp_generate_sql_tables: ${_kind} '${_name}' has no ${_schema}. Add its "

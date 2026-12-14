@@ -44,11 +44,6 @@ public:
   /// A pooled connection, blocking while all are lent out; empty when the pool isn't connected.
   std::optional<PostgresConnectionGuard> acquireConnection() noexcept;
 
-  /// A connection to the read-only replica (settings `read_replica_host`, a pool of two) for long
-  /// read-only scans; the database itself when the settings name no replica. A replica lags the
-  /// database by milliseconds to seconds: never read from it what a write depends on.
-  std::optional<PostgresConnectionGuard> acquireReadReplicaConnection() noexcept;
-
   bool execute(const std::string& query) noexcept;
 
 private:
@@ -69,8 +64,6 @@ private:
   mutable std::mutex poolMutex_;
   std::condition_variable poolCondition_;
   bool connected_ = false;
-  // The replica's own pool, when the settings name one.
-  std::unique_ptr<PostgresClient> replica_;
 };
 
 } // namespace boxpp

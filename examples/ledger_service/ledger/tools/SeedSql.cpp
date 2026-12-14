@@ -1,28 +1,28 @@
-// Prints a generated migration:
-//   ./ledger_seed_sql         > ../db/ledger/migrations/20261205100001_standard_chart.sql   (the chart)
-//   ./ledger_seed_sql --enums > ../db/ledger/migrations/20261212120001_enum_catalog_values.sql
-//   ./ledger_seed_sql --notes > ../db/ledger/migrations/20261213120000_chart_notes.sql
+// Writes the catalog rows into the ledger's migration, between its markers:
+//   ./ledger_seed_sql ../db/ledger/migrations/<the migration>.sql
+// (the enum catalogs from the YAML enums, the chart from ledger::chart::standardCatalog()).
 #include "ledger/operations/chart/ChartSql.hpp"
 #include "ledger/operations/chart/StandardCatalog.hpp"
 
 #include <cstdint>
+#include <fstream>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <span>
+#include <sstream>
 #include <string>
 
 #include <boxpp/CheckedAccess.hpp>
 
-#include <string_view>
-
 int main(int argc, char** argv)
 {
   const std::span<char*> args(argv, static_cast<std::uint64_t>(argc < 0 ? 0 : argc)); // main's C signature, as a checked span
-  char* const* const option = boxpp::elementAt(args, 1);
-  if (option && std::string_view(*option) == "--enums")
+  char* const* const path = boxpp::elementAt(args, 1);
+  if (!path)
   {
-    std::cout << ledger::chart::enumCatalogSql();
-    return 0;
+    std::cerr << "usage: ledger_seed_sql <migration.sql>\n";
+    return 2;
   }
   const std::shared_ptr<ledger::Catalog> catalog = ledger::chart::standardCatalog();
   for (const std::string& error : catalog->errors())
@@ -33,11 +33,22 @@ int main(int argc, char** argv)
   {
     return 1;
   }
-  if (option && std::string_view(*option) == "--notes")
+  std::stringstream text;
   {
-    std::cout << ledger::chart::chartNotesSql(*catalog);
-    return 0;
+    const std::ifstream in(*path);
+    if (!in)
+    {
+      std::cerr << "can't read " << *path << "\n";
+      return 1;
+    }
+    text << in.rdbuf();
   }
-  std::cout << ledger::chart::seedSql(*catalog);
+  const std::optional<std::string> written = ledger::chart::withCatalogRows(text.str(), *catalog);
+  if (!written)
+  {
+    std::cerr << *path << " has no catalog-rows markers\n";
+    return 1;
+  }
+  std::ofstream(*path) << *written;
   return 0;
 }

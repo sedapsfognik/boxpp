@@ -48,7 +48,7 @@ void PostgresLedgerTest::fund(const std::uint64_t player, const std::int64_t amo
 
 ReconcileReport PostgresLedgerTest::reconcile() noexcept
 {
-  Reconciler reconciler(*catalog_, *storage_);
+  Reconciler reconciler(*catalog_, *storage_, *storage_);
   return reconciler.run();
 }
 

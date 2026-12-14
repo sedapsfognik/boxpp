@@ -84,6 +84,18 @@ variable "connect_through_pool" {
   default     = true
 }
 
+variable "replica_name" {
+  description = "The spec's name for the replica (a postgres resource with no db/<name>/ folder), e.g. ledger_replica"
+  type        = string
+  default     = null
+}
+
+variable "replica_pool_size" {
+  description = "Each service instance's connections to the replica"
+  type        = number
+  default     = 2
+}
+
 variable "replica_size" {
   description = "A read-only replica for long read-only scans (a ledger's reconciliation), this size; null for none"
   type        = string
@@ -177,7 +189,7 @@ locals {
 output "settings" {
   description = "The service's settings entry for this database (DbSettings), through the pool, on the VPC's private network"
   sensitive   = true
-  value = merge({
+  value = {
     name      = var.name
     host      = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].private_host) : local.host
     port      = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].port) : local.port
@@ -186,11 +198,22 @@ output "settings" {
     database  = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].name) : digitalocean_database_db.this.name # through PgBouncer, the database is the pool
     debug_on  = false
     pool_size = var.client_pool_size
-    }, var.replica_size == null ? {} : {
-    read_replica_host     = one(digitalocean_database_replica.this[*].private_host)
-    read_replica_port     = one(digitalocean_database_replica.this[*].port)
-    read_replica_database = digitalocean_database_db.this.name
-  })
+  }
+}
+
+output "replica_settings" {
+  description = "The read replica's settings entry (DbSettings, named `replica_name`), straight to it with the service's user; null without a replica"
+  sensitive   = true
+  value = var.replica_size == null ? null : {
+    name      = var.replica_name
+    host      = one(digitalocean_database_replica.this[*].private_host)
+    port      = one(digitalocean_database_replica.this[*].port)
+    user      = local.user
+    password  = local.password
+    database  = digitalocean_database_db.this.name
+    debug_on  = false
+    pool_size = var.replica_pool_size
+  }
 }
 
 output "migrations_url" {

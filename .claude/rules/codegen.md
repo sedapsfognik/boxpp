@@ -79,7 +79,9 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   include directory of the generated code, so a model includes the models it nests by file name
   wherever they live.
 - `boxpp_generate_sql_tables()` generates sqlpp11 tables from a committed
-  `db/<resource>/schema.sql`.
+  `db/<resource>/schema.sql`. A SQL resource with no `db/<resource>/` folder is a database the
+  service uses but doesn't own (a read replica, another service's): no tables, no migrations, no
+  snapshot (`boxpp db` skips it), and the environments say where it is (`database_aliases` locally).
 - Every command is `COMMAND ${BOXPP_CLI} <command> …` and depends on
   `${BOXPP_CODEGEN_DEPENDS}` (`tools/boxpp` plus every `.py` of the package, globbed),
   so a new module needs no `DEPENDS` edit. Both are cache variables, so a project that

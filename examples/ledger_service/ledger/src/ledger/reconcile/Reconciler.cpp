@@ -135,7 +135,10 @@ void checkJournalEntry(const JournalEntryData& journalEntry, const std::map<Acco
 
 } // namespace
 
-Reconciler::Reconciler(const Catalog& catalog, StorageReader& storage) noexcept : catalog_(catalog), storage_(storage)
+Reconciler::Reconciler(const Catalog& catalog, StorageReader& storage, StorageReader& checkpoints) noexcept
+  : catalog_(catalog)
+  , storage_(storage)
+  , checkpoints_(checkpoints)
 {
 }
 
@@ -263,7 +266,7 @@ Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::v
       return stopped;
     }
   }
-  if (const StorageStatus failure = storage_.saveCheckpoints(verifiedNow))
+  if (const StorageStatus failure = checkpoints_.saveCheckpoints(verifiedNow))
   {
     return storageFailedWhile("saving checkpoints", *failure);
   }

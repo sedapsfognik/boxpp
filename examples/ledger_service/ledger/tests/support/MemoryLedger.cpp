@@ -74,7 +74,7 @@ void MemoryLedger::fund(const std::uint64_t player, const std::int64_t amount, c
 
 ReconcileReport MemoryLedger::reconcile() noexcept
 {
-  Reconciler reconciler(*catalog, *storage);
+  Reconciler reconciler(*catalog, *storage, *storage);
   return reconciler.run();
 }
 

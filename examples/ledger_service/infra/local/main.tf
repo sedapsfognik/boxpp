@@ -34,6 +34,9 @@ module "local" {
     public = 9180
     admin  = 9181
   }
+  # The spec's ledger_replica (no db/ folder) is, locally, the ledger database itself.
+  database_aliases = { ledger_replica = "ledger" }
+
   # Fixed dev keys, so the README's curl examples and scripts/story.sh work.
   http_api_keys = {
     public = "public-api-key-change-in-production"

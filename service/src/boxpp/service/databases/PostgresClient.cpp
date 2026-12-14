@@ -1,42 +1,9 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/service/databases/PostgresClient.hpp>
-#include <settings/DbSettingsValidator.hpp>
 #include <spdlog/spdlog.h>
 
 namespace boxpp
 {
-
-namespace
-{
-
-// The replica's settings: the database's, with the replica's host, port and database name, and a
-// pool of two (one scan at a time, and a spare); none when the settings name no replica.
-DbSettings::CPtr replicaSettings(const DbSettings& settings) noexcept
-{
-  const std::optional<std::string>& host = settings.read_replica_host();
-  if (!host)
-  {
-    return nullptr;
-  }
-  const CreateResult<DbSettings> replica = DbSettingsValidator::create({
-    .name      = settings.name(),
-    .host      = *host,
-    .user      = settings.user(),
-    .password  = settings.password(),
-    .database  = settings.read_replica_database().value_or(settings.database()),
-    .port      = settings.read_replica_port().value_or(settings.port()),
-    .debug_on  = settings.debug_on(),
-    .pool_size = 2,
-  });
-  if (!replica.ok())
-  {
-    spdlog::error("PostgreSQL '{}': the read replica's settings are invalid: {}", settings.name(), replica.error.value_or("refused"));
-    return nullptr;
-  }
-  return replica.model;
-}
-
-} // namespace
 
 PostgresClient::PostgresClient(const DbSettings::CPtr settings) noexcept
   : host_(settings->host())
@@ -47,11 +14,6 @@ PostgresClient::PostgresClient(const DbSettings::CPtr settings) noexcept
   , debugOn_(settings->debug_on())
   , poolSize_(settings->pool_size())
 {
-  const DbSettings::CPtr replica = replicaSettings(*settings);
-  if (replica)
-  {
-    replica_ = std::make_unique<PostgresClient>(replica);
-  }
 }
 
 PostgresClient::~PostgresClient() noexcept
@@ -108,23 +70,11 @@ bool PostgresClient::connect() noexcept
 
   connected_ = true;
   spdlog::info("PostgreSQL connection pool established: {}@{}:{}/{} (pool size: {})", user_, host_, port_, database_, poolSize_);
-  if (replica_ && !replica_->connect())
-  {
-    spdlog::error("PostgreSQL read replica of {} is unreachable", database_);
-    pool_.clear();
-    availableConnections_.clear();
-    connected_ = false;
-    return false;
-  }
   return true;
 }
 
 void PostgresClient::disconnect() noexcept
 {
-  if (replica_)
-  {
-    replica_->disconnect();
-  }
   const std::lock_guard<std::mutex> lock(poolMutex_);
 
   if (connected_)
@@ -141,11 +91,6 @@ bool PostgresClient::isConnected() const noexcept
 {
   const std::lock_guard<std::mutex> lock(poolMutex_);
   return connected_;
-}
-
-std::optional<PostgresConnectionGuard> PostgresClient::acquireReadReplicaConnection() noexcept
-{
-  return replica_ ? replica_->acquireConnection() : acquireConnection();
 }
 
 std::optional<PostgresConnectionGuard> PostgresClient::acquireConnection() noexcept

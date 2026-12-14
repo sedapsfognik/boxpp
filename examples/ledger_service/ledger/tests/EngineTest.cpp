@@ -470,7 +470,7 @@ TEST(Engine, WorksOnAnyCatalog)
                       {operations::gameRoundLink(strong<ledger_api::ExternalRefId>("bj-round-1"))}));
   ASSERT_EQ(settled.result(), PostingResult::Posted) << test::refusalWords(settled);
   EXPECT_EQ(test::CheckedReads{ledger}.balance(seatAccount), 60);
-  Reconciler reconciler(*catalog, *storage);
+  Reconciler reconciler(*catalog, *storage, *storage);
   EXPECT_TRUE(isClean(reconciler.run()));
 }
 

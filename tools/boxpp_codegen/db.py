@@ -1,13 +1,15 @@
 """Migrations and schema snapshots of a service's own databases.
 
 A service owns the SQL databases its spec declares (`resources.postgres` /
-`resources.mysql`). Each has a folder next to the spec's service:
+`resources.mysql`) that have a folder next to the spec's service:
 
     <service>/db/<resource>/migrations/<timestamp>_<name>.sql   dbmate migrations (-- migrate:up / -- migrate:down)
     <service>/db/<resource>/schema.sql                          snapshot: what the migrations produce (generated, committed)
 
 The build generates the sqlpp11 table classes from schema.sql (`boxpp sql-tables`),
-so building never needs a database. Commands (only Docker is needed):
+so building never needs a database. A declared resource with no db/<resource>/ folder is a
+database the service uses but doesn't own (a read replica of one of its own, another service's):
+nothing migrates it, snapshots it or generates tables for it, and the environment says where it is. Commands (only Docker is needed):
 
     boxpp db new <service_dir> <resource> <migration_name>   a new, empty migration
     boxpp db snapshot <service_dir> [--resource notes]       apply the migrations to a throwaway
@@ -180,8 +182,12 @@ def render_snapshot(service_dir: Path, kind: str, name: str) -> str:
 # ----------------------------------------------------------------------------
 
 
-def _selected(service_dir: Path, only: Optional[str]) -> List[Tuple[str, str]]:
+def _selected(service_dir: Path, only: Optional[str], owned_only: bool = True) -> List[Tuple[str, str]]:
+    # A SQL resource with no db/<name>/ folder is a database this service doesn't create or migrate
+    # (a read replica, another service's database): it has no migrations and no snapshot.
     dbs = sql_resources(find_service_spec(service_dir))
+    if owned_only:
+        dbs = [d for d in dbs if (service_dir / "db" / d[1]).is_dir()]
     if only:
         dbs = [d for d in dbs if d[1] == only]
         if not dbs:
@@ -192,7 +198,7 @@ def _selected(service_dir: Path, only: Optional[str]) -> List[Tuple[str, str]]:
 
 
 def cmd_new(service_dir: Path, resource: str, migration: str) -> int:
-    _selected(service_dir, resource)
+    _selected(service_dir, resource, owned_only=False)
     if not re.fullmatch(r"[a-z0-9_]+", migration):
         raise DbError("the migration name must be lower_snake_case, e.g. add_notes_color")
     mdir = migrations_dir(service_dir, resource)

@@ -33,17 +33,3 @@ properties:
   pool_size:
     type: u32
     description: Connection pool size
-  read_replica_host:
-    type: optional<string>
-    description: >
-      PostgreSQL only: a read-only replica of the same database, for long read-only scans (a ledger's
-      reconciliation) that shouldn't take the primary's CPU. Reached directly with the same user and
-      password; absent - those scans read the database itself.
-  read_replica_port:
-    type: optional<u16>
-    description: The replica's port (with read_replica_host)
-  read_replica_database:
-    type: optional<string>
-    description: >
-      The database's name on the replica (with read_replica_host): `database` may be a PgBouncer
-      pool's name, which the replica doesn't have

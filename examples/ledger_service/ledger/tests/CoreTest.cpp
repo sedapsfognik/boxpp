@@ -288,31 +288,15 @@ TEST(RequestHash, StableAndSensitive)
   EXPECT_EQ(requestHash(linksInOneOrder, service()), requestHash(linksInOtherOrder, service()));
 }
 
-TEST(Chart, SeedMigrationMatchesCatalog)
+TEST(Chart, MigrationCatalogRowsMatchTheChartAndEnums)
 {
-  std::ifstream in(std::string(LEDGER_MIGRATIONS_DIR) + "/20261205100001_standard_chart.sql");
-  ASSERT_TRUE(in) << "seed migration missing";
+  std::ifstream in(std::string(LEDGER_MIGRATIONS_DIR) + "/20261214220000_ledger.sql");
+  ASSERT_TRUE(in) << "the ledger's migration is missing";
   std::stringstream file;
   file << in.rdbuf();
-  EXPECT_EQ(file.str(), seedSql(*standardCatalog())) << "the chart's seed migration is out of date: regenerate it with ledger_seed_sql";
-}
-
-TEST(Chart, ChartNotesMigrationMatchesCatalog)
-{
-  std::ifstream in(std::string(LEDGER_MIGRATIONS_DIR) + "/20261213120000_chart_notes.sql");
-  ASSERT_TRUE(in) << "chart notes migration missing";
-  std::stringstream file;
-  file << in.rdbuf();
-  EXPECT_EQ(file.str(), chartNotesSql(*standardCatalog())) << "the chart notes migration is out of date: regenerate it with ledger_seed_sql --notes";
-}
-
-TEST(Chart, EnumCatalogMigrationMatchesTheEnums)
-{
-  std::ifstream in(std::string(LEDGER_MIGRATIONS_DIR) + "/20261212120001_enum_catalog_values.sql");
-  ASSERT_TRUE(in) << "enum catalog migration missing";
-  std::stringstream file;
-  file << in.rdbuf();
-  EXPECT_EQ(file.str(), enumCatalogSql()) << "the enum catalog migration is out of date: regenerate it with ledger_seed_sql --enums";
+  const std::optional<std::string> expected = withCatalogRows(file.str(), *standardCatalog());
+  ASSERT_TRUE(expected) << "the migration has no catalog-rows markers";
+  EXPECT_EQ(file.str(), *expected) << "the migration's catalog rows are out of date: run ledger_seed_sql on it";
 }
 
 TEST(Chart, EveryAccountTypeHasNotes)

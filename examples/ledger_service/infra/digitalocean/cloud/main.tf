@@ -104,10 +104,18 @@ variable "connect_through_pool" {
   default     = false
 }
 
+# The spec's postgres resources with no db/<name>/ folder are read replicas here: each names the
+# database it copies. ledger_replica is what reconciliation reads (its long scans leave the primary
+# alone). The cheapest size that holds the primary's 60 GiB disk.
+variable "database_replicas" {
+  description = "A postgres resource the service doesn't own, by name: the owned resource it is a read replica of"
+  type        = map(string)
+  default     = { ledger_replica = "ledger" }
+}
+
 variable "database_replica_size" {
-  description = "A read-only replica reconciliation reads from (null for none: it reads the primary)"
-  type        = string
-  default     = "db-s-1vcpu-2gb"
+  type    = string
+  default = "db-s-1vcpu-2gb"
 }
 
 variable "instance_pool_size" {
@@ -135,7 +143,7 @@ module "cluster" {
 
 module "postgres" {
   source                = "../../../../../service/infra/modules/digitalocean/postgres"
-  for_each              = toset(module.spec.resources.postgres)
+  for_each              = toset(module.spec.owned_databases.postgres)
   name                  = each.key
   cluster_name          = "${var.name}-${replace(each.key, "_", "-")}"
   region                = var.region
@@ -145,7 +153,8 @@ module "postgres" {
   node_count            = var.database_nodes
   pool_size             = var.database_pool_size
   client_pool_size      = var.instance_pool_size
-  replica_size          = var.database_replica_size
+  replica_name          = one([for replica, primary in var.database_replicas : replica if primary == each.key])
+  replica_size          = contains(values(var.database_replicas), each.key) ? var.database_replica_size : null
   connect_through_pool  = var.connect_through_pool
 }
 
@@ -169,12 +178,15 @@ output "kubeconfig" {
 output "postgres" {
   description = "Each database's connection, for ../k8s"
   sensitive   = true
-  value = { for n, m in module.postgres : n => {
-    settings       = m.settings
-    migrations_url = m.migrations_url
-    admin_url      = m.admin_url
-    database       = m.database
-    owner          = m.owner
-    user           = m.user
-  } }
+  value = merge(
+    { for n, m in module.postgres : n => {
+      settings       = m.settings
+      migrations_url = m.migrations_url
+      admin_url      = m.admin_url
+      database       = m.database
+      owner          = m.owner
+      user           = m.user
+    } },
+    { for replica, primary in var.database_replicas : replica => { settings = module.postgres[primary].replica_settings } },
+  )
 }

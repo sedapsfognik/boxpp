@@ -5,6 +5,7 @@
 # on one Docker network:
 #
 #   postgres: [notes]  →  a PostgreSQL container `notes`, db/notes/migrations applied
+#                         (a resource with no db/<name>/ folder: database_aliases says whose it is)
 #   mysql:    [audit]  →  a MySQL container `audit`, db/audit/migrations applied
 #   redis:    [cache]  →  a Redis container `cache`
 #   rabbitmq: [bus]    →  a RabbitMQ container `bus`
@@ -76,6 +77,12 @@ variable "tgbot_tokens" {
   sensitive   = true
 }
 
+variable "database_aliases" {
+  description = "A postgres or mysql resource the service doesn't own (no db/<name>/ folder: a read replica, another service's database), by name: the owned resource whose database it is here (a replica, locally, is its primary itself)"
+  type        = map(string)
+  default     = {}
+}
+
 variable "health_check" {
   description = "Docker healthcheck the apply waits on; default: any HTTP answer from the first HTTP server; [] for none"
   type        = list(string)
@@ -93,6 +100,9 @@ locals {
   kinds     = ["http", "mysql", "postgres", "redis", "rabbitmq", "websocket", "tgbot"]
   resources = { for kind in local.kinds : kind => tolist(try(local.spec.resources[kind], [])) }
   sql       = concat(local.resources.postgres, local.resources.mysql)
+  # The databases the service owns: those with migrations. The others are aliases (var.database_aliases).
+  owned   = [for n in local.sql : n if length(fileset(var.service_dir, "db/${n}/migrations/*.sql")) > 0]
+  unowned = [for n in local.sql : n if !contains(local.owned, n)]
 
   # DemoService → demo-service (containers, image) / demo_service (binary, service_name)
   kebab  = lower(replace(local.spec.name, "/([a-z0-9])([A-Z])/", "$1-$2"))
@@ -108,6 +118,10 @@ check "spec" {
     condition     = length(local.sql) == length(distinct(local.sql))
     error_message = "A postgres and a mysql resource share a name; each database needs its own db/<name>/ folder."
   }
+  assert {
+    condition     = alltrue([for n in local.unowned : contains(local.owned, lookup(var.database_aliases, n, ""))])
+    error_message = "A postgres or mysql resource with no db/<name>/migrations needs database_aliases[<name>] naming an owned one."
+  }
 }
 
 resource "docker_network" "this" {
@@ -118,7 +132,7 @@ resource "docker_network" "this" {
 
 module "postgres" {
   source   = "../postgres"
-  for_each = toset(local.resources.postgres)
+  for_each = toset([for n in local.resources.postgres : n if contains(local.owned, n)])
   name     = each.key
   prefix   = local.prefix
   network  = docker_network.this.name
@@ -126,7 +140,7 @@ module "postgres" {
 
 module "mysql" {
   source   = "../mysql"
-  for_each = toset(local.resources.mysql)
+  for_each = toset([for n in local.resources.mysql : n if contains(local.owned, n)])
   name     = each.key
   prefix   = local.prefix
   network  = docker_network.this.name
@@ -151,7 +165,7 @@ module "rabbitmq" {
 # Each database's migrations, once the database is healthy.
 module "migrations" {
   source         = "../migrations"
-  for_each       = toset(local.sql)
+  for_each       = toset(local.owned)
   name           = each.key
   prefix         = local.prefix
   network        = docker_network.this.name
@@ -205,8 +219,8 @@ locals {
       tls           = false
       threads_count = 4
     }]
-    postgres = [for n in local.resources.postgres : module.postgres[n].settings]
-    mysql    = [for n in local.resources.mysql : module.mysql[n].settings]
+    postgres = [for n in local.resources.postgres : merge(module.postgres[lookup(var.database_aliases, n, n)].settings, { name = n })]
+    mysql    = [for n in local.resources.mysql : merge(module.mysql[lookup(var.database_aliases, n, n)].settings, { name = n })]
     redis    = [for n in local.resources.redis : module.redis[n].settings]
     rabbitmq = [for n in local.resources.rabbitmq : module.rabbitmq[n].settings]
     tgbot = [for n in local.resources.tgbot : {

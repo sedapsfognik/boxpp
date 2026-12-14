@@ -309,7 +309,7 @@ TEST_F(PostgresLedgerTest, SameOperationsSameBalancesAsInMemoryOracle)
     EXPECT_EQ(onPostgresStats.results, oracleStats.results) << "seed " << seed;
     // Accounts created by rolled-back entries exist in neither; the rest must match exactly.
     EXPECT_EQ(snapshot(*storage), snapshot(*oracle.storage)) << "seed " << seed;
-    Reconciler reconciler(*catalog_, *storage);
+    Reconciler reconciler(*catalog_, *storage, *storage);
     const ReconcileReport report = reconciler.run();
     EXPECT_TRUE(isClean(report)) << test::findingsText(report);
   }

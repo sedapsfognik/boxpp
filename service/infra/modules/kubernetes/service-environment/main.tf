@@ -48,14 +48,14 @@ variable "image_pull_secret" {
 }
 
 variable "postgres" {
-  description = "Each spec postgres resource, by name: its settings entry (DbSettings, the service's user), the owner user's dbmate URL, an admin URL that may let the owner create tables, and the two users' names (digitalocean/postgres's outputs)"
+  description = "Each spec postgres resource, by name: its settings entry (DbSettings, the service's user), and for one the service owns (db/<name>/migrations) the owner user's dbmate URL, an admin URL that may let the owner create tables, and the two users' names (digitalocean/postgres's outputs); a resource it doesn't own needs only `settings`"
   type = map(object({
     settings       = any
-    migrations_url = string
-    admin_url      = string
-    database       = string
-    owner          = string
-    user           = string
+    migrations_url = optional(string)
+    admin_url      = optional(string)
+    database       = optional(string)
+    owner          = optional(string)
+    user           = optional(string)
   }))
   sensitive = true
 }
@@ -173,9 +173,11 @@ module "rabbitmq" {
   namespace = var.namespace
 }
 
+# Only the databases the service owns (db/<name>/migrations); another resource (a read replica) is
+# just a settings entry.
 module "migrations" {
   source         = "../migrations"
-  for_each       = toset(local.resources.postgres)
+  for_each       = toset(module.spec.owned_databases.postgres)
   name           = each.key
   prefix         = local.prefix
   namespace      = var.namespace

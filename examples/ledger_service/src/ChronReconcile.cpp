@@ -67,7 +67,7 @@ BOXPP_CHRON(LedgerService)
   const std::uint64_t verified     = verifiedThrough.load();
   ReconcileOptions::Fields options = ledger::defaultReconcileOptions().fields();
   options.journal_entries_after    = verified > kJournalEntryOverlap ? verified - kJournalEntryOverlap : 0;
-  ledger::Reconciler reconciler(*running->catalog, *running->reconcileReader);
+  ledger::Reconciler reconciler(*running->catalog, *running->replica, *running->storage);
   const ReconcileReport report = reconciler.run(ledger::expectValid(ReconcileOptionsValidator::create(options), "the run's reconciliation options"));
   if (ledger::isClean(report))
   {

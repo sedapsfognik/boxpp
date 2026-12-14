@@ -64,7 +64,7 @@ TEST(Reconcile, ChecksOwnerExistence)
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 100);
   memoryLedger.fund(666, 1);
-  Reconciler reconciler(*memoryLedger.catalog, *memoryLedger.storage);
+  Reconciler reconciler(*memoryLedger.catalog, *memoryLedger.storage, *memoryLedger.storage);
   const Reconciliation reconciliation(defaultReconcileOptions(),
                                       [](OwnerType, const OwnerId& id) noexcept
                                       {
