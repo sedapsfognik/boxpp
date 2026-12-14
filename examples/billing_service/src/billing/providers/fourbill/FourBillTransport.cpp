@@ -19,6 +19,7 @@ boxpp::HttpClientResponse noTransport() noexcept
     .statusCode  = 0,
     .contentType = "",
     .body        = "",
+    .headers     = {},
   };
 }
 
@@ -29,6 +30,7 @@ boxpp::HttpClientResponse renamed(boxpp::HttpClientResponse response) noexcept
     .statusCode  = response.statusCode,
     .contentType = std::move(response.contentType),
     .body        = answerFromWire(response.body),
+    .headers     = std::move(response.headers),
   };
 }
 

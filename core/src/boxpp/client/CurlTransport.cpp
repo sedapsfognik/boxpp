@@ -67,7 +67,7 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
   CURL* const curl  = handle.get();
   if (!curl)
   {
-    return {0, {}, "curl_easy_init() failed"};
+    return {0, {}, "curl_easy_init() failed", {}};
   }
 
   std::string respBody;

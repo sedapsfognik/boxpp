@@ -17,6 +17,7 @@ boxpp::HttpClientResponse noTransport() noexcept
     .statusCode  = 0,
     .contentType = "",
     .body        = "",
+    .headers     = {},
   };
 }
 
