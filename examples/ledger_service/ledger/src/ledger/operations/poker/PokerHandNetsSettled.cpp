@@ -11,6 +11,7 @@
 #include "ledger/operations/Transfers.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
 #include "ledger/operations/chart/RakePoints.hpp"
+#include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/operations/poker/PokerOperations.hpp"
 #include "ledger/operations/poker/SplitRakePoints.hpp"
 
@@ -29,9 +30,6 @@ namespace ledger::operations::poker
 
 namespace
 {
-
-// A hand posts its rake and rake points to one of this many shards.
-constexpr std::uint32_t kHandRakeShards = 16;
 
 // The rules of the request no type states: each player once, every net in the rake's money config,
 // sums that fit a Cents, results that balance the rake, participation where there is rake. The
@@ -229,7 +227,7 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
     return Result<JournalEntrySpec>::fail("money type " + ledger_api::toStringStd(moneyConfig.money_type_id()) + " is never raked");
   }
 
-  const std::uint32_t shard                       = shardOf(request.hand_id(), kHandRakeShards);
+  const std::uint32_t shard                       = shardOf(request.hand_id(), chart::shardCount(AccountType::HouseRake));
   const Result<std::vector<TransferLine>> payouts = losersPayWinners(request, moneyConfig, houseRakeAccount(moneyConfig, shard));
   if (!payouts.value)
   {

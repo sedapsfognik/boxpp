@@ -19,6 +19,7 @@
 #include "ledger/operations/Transfers.hpp"
 #include "ledger/operations/chart/ChartSql.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
+#include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/operations/chart/StandardCatalog.hpp"
 #include "ledger/operations/other/OtherOperations.hpp"
 #include "ledger/storage/MemoryStorage.hpp"
@@ -319,6 +320,24 @@ TEST(Chart, EveryAccountTypeHasNotes)
   {
     EXPECT_FALSE(definition.notes().value().empty()) << definition.code().value();
   }
+}
+
+// The shard counts (chart::shardCount): a hand's rake and its points share a shard, only a type that
+// takes a ref is sharded, and the longest aggregator id with the largest clearing shard is still a ref.
+TEST(Chart, ShardCountsFitTheirAccounts)
+{
+  EXPECT_EQ(shardCount(AccountType::HouseRake), shardCount(AccountType::HouseRakePointsIssuer));
+  const std::shared_ptr<Catalog> catalog = standardCatalog();
+  for (const auto& [id, definition] : catalog->accountTypes())
+  {
+    EXPECT_GE(shardCount(id), 1u) << definition.code().value();
+    EXPECT_TRUE(shardCount(id) == 1 || definition.ref_type_id().has_value()) << definition.code().value() << " is sharded but takes no ref";
+  }
+  const std::string longestAggregator(61, 'a');
+  EXPECT_TRUE(AggregatorId::create(longestAggregator).value.has_value());
+  EXPECT_FALSE(AggregatorId::create(longestAggregator + "a").value.has_value()) << "AggregatorId grew: check the clearing ref still fits";
+  const std::string longestRef = longestAggregator + ":" + std::to_string(shardCount(AccountType::CasinoAggregatorClearing) - 1);
+  EXPECT_TRUE(AccountRef::create(longestRef).value.has_value()) << longestRef.size() << " characters";
 }
 
 // jsonText(Account) is in error words and planner inputs, and Account::digest() in idempotency keys

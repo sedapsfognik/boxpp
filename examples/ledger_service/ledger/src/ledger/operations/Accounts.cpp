@@ -211,7 +211,8 @@ Account pspClearingAccount(const PaymentProvider provider, const MoneyConfig& mo
 
 Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, const std::uint32_t shard) noexcept
 {
-  // An AggregatorId is at most 61 characters and a shard below 64: the ref fits an AccountRef.
+  // An AggregatorId is at most 61 characters and a shard below chart::shardCount (64): the ref fits an
+  // AccountRef (CoreTest, Chart.ShardCountsFitTheirAccounts, checks the count leaves room).
   return ownedByNoPlayer(AccountType::CasinoAggregatorClearing, moneyConfig, aggregatorId.value() + ":" + std::to_string(shard));
 }
 

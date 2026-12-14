@@ -12,6 +12,7 @@
 #include "ledger/operations/Transfers.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
 #include "ledger/operations/chart/RakePoints.hpp"
+#include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/operations/poker/AllocateHand.hpp"
 #include "ledger/operations/poker/PokerOperations.hpp"
 
@@ -152,7 +153,8 @@ Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept
   {
     return Result<JournalEntrySpec>::fail("money type " + ledger_api::toStringStd(moneyConfig.money_type_id()) + " is never raked");
   }
-  const Result<std::vector<TransferLine>> transfers = handTransfers(hand, allocated, *rakePointsMoneyConfig, shardOf(hand.hand_id(), hand.rake_shards()));
+  const Result<std::vector<TransferLine>> transfers =
+    handTransfers(hand, allocated, *rakePointsMoneyConfig, shardOf(hand.hand_id(), chart::shardCount(AccountType::HouseRake)));
   if (!transfers.value)
   {
     return Result<JournalEntrySpec>::fail(transfers.error);

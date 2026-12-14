@@ -1,6 +1,7 @@
 #include "support/TestAccounts.hpp"
 
 #include "ledger/operations/Accounts.hpp"
+#include "ledger/operations/chart/ShardCount.hpp"
 #include "support/TestValues.hpp"
 
 namespace ledger::test
@@ -19,7 +20,7 @@ Account anyAccount(const AccountType type, const std::uint64_t ownerId, const Mo
 std::vector<Account> aggregatorClearingAccounts(const std::string& aggregatorId, const MoneyConfig& moneyConfig) noexcept
 {
   std::vector<Account> shards;
-  for (std::uint32_t shard = 0; shard < 64; ++shard)
+  for (std::uint32_t shard = 0; shard < chart::shardCount(AccountType::CasinoAggregatorClearing); ++shard)
   {
     shards.push_back(operations::casinoAggregatorClearingAccount(strong<AggregatorId>(aggregatorId), moneyConfig, shard));
   }

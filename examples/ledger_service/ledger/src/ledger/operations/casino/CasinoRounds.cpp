@@ -4,20 +4,13 @@
 #include "ledger/operations/Accounts.hpp"
 #include "ledger/operations/Links.hpp"
 #include "ledger/operations/Shards.hpp"
+#include "ledger/operations/chart/ShardCount.hpp"
 
 #include <cstdint>
 #include <optional>
 
 namespace ledger::operations::casino
 {
-
-namespace
-{
-
-// An aggregator's rounds book to this many clearing accounts (AggregatorId leaves room for 0-63).
-constexpr std::uint32_t kClearingShards = 64;
-
-} // namespace
 
 Result<IdempotencyKey> roundKey(const CasinoRound& round) noexcept
 {
@@ -35,7 +28,8 @@ std::vector<JournalEntryLink> roundLinks(const CasinoRound& round) noexcept
 
 Account roundClearingAccount(const CasinoRound& round, const MoneyConfig& moneyConfig) noexcept
 {
-  return casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, shardOf(round.round_id(), kClearingShards));
+  return casinoAggregatorClearingAccount(
+    round.aggregator_id(), moneyConfig, shardOf(round.round_id(), chart::shardCount(AccountType::CasinoAggregatorClearing)));
 }
 
 } // namespace ledger::operations::casino

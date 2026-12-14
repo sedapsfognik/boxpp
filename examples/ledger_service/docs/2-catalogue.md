@@ -141,6 +141,15 @@ the round's id, so the round's bet, win and rollback meet on one account and cal
 one row. Measured on one PostgreSQL with 8 cores, one row took about 900 bets a second whatever the
 load; 64 took about 6700, where the database's CPU became the limit.
 
+**The counts are rules of the chart, not settings**: 16 for `house_rake` and
+`house_rake_points_issuer` (always the same, a hand's rake and its points share a shard), 64 for
+`casino_aggregator_clearing`, 1 for every other type (`chart::shardCount`). A count decides which
+account a request books to, so it is part of the rule: changed at runtime, a retried request would
+book to another shard and be refused as a conflict (its request differs from the first), a round's
+win could miss its bet's shard, and two instances could disagree. A count changes only with the
+code, reviewed like any rule. Shards beyond a lowered count keep their balance and still count in
+the sum, which is always over every account of the type (and aggregator).
+
 ## Link types
 
 What a journal entry's link points at outside the ledger (`LinkType`). Links make the history

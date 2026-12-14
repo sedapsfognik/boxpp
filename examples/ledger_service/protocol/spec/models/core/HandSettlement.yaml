@@ -8,5 +8,4 @@ properties:
   pots: array<Pot> # main pot first
   reported_nets: array<PlayerNet> # the game server's per-player result; must match
   reported_rake: CentsOrZero
-  rake_shards: u32
   reason_id: UpdateBalanceReason # WinLoss or ShowdownWinLoss (the hand's)

@@ -49,6 +49,7 @@
 #include "ledger/operations/casino/RollbackLegs.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
 #include "ledger/operations/chart/RakePoints.hpp"
+#include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/operations/other/OtherOperations.hpp"
 #include "ledger/operations/payments/PaymentsOperations.hpp"
 #include "ledger/operations/poker/PokerOperations.hpp"
@@ -607,7 +608,8 @@ TEST(CasinoCompat, ARoundBooksToItsOwnClearingShard)
   expectPosted(rollBack(memoryLedger, UpdateBalanceReason::CasinoRollback, "round-a", "rb1", {"b1"}));
   const CasinoRound round    = test::request<CasinoRoundValidator>(roundJson(alice, "round-a", "b1", UpdateBalanceReason::CasinoBet) + "}");
   const Account roundAccount = casino::roundClearingAccount(round, kEur);
-  EXPECT_EQ(roundAccount.ref().value(), kAggregator + ":" + std::to_string(shardOf(strong<ExternalRefId>("round-a"), 64)));
+  EXPECT_EQ(roundAccount.ref().value(),
+            kAggregator + ":" + std::to_string(shardOf(strong<ExternalRefId>("round-a"), chart::shardCount(AccountType::CasinoAggregatorClearing))));
   // The stake (40) came in and went back, the win (10) went out: all of it on the round's shard.
   EXPECT_EQ(memoryLedger.balance(roundAccount), -10);
   EXPECT_EQ(clearingBalance(memoryLedger), -10);
@@ -633,7 +635,7 @@ TEST(CasinoCompat, AnAggregatorsRoundsSpreadOverItsShards)
   expectClean(memoryLedger);
 }
 
-// An aggregator id is at most 61 characters: its clearing account's ref adds ':' and the shard (0-63).
+// An aggregator id is at most 61 characters: its clearing account's ref adds ':' and the shard.
 TEST(CasinoCompat, AnAggregatorIdLeavesRoomForTheShard)
 {
   const auto betAt = [](const std::string& aggregatorId) noexcept
