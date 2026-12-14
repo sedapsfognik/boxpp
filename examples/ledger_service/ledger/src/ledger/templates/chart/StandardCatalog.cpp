@@ -325,8 +325,8 @@ void addAccountTypes(Catalog& catalog) noexcept
 
   // Counterparties and operations
   describeAccountType(catalog,
-                      ProviderClearing,
-                      "provider_clearing",
+                      PspClearing,
+                      "psp_clearing",
                       OwnerType::External,
                       RefType::Counterparty,
                       true,
@@ -372,16 +372,16 @@ void addTemplates(Catalog& catalog) noexcept
   describeTemplate(catalog,
                    JournalTemplate::DepositApproved,
                    "deposit_approved",
-                   {{ProviderClearing, PlayerDebt}, {ProviderClearing, PlayerAvailable}, {HousePspFeeExpense, ProviderClearing}});
-  describeTemplate(catalog, JournalTemplate::DepositHeld, "deposit_held", {{ProviderClearing, PlayerDepositHold}});
+                   {{PspClearing, PlayerDebt}, {PspClearing, PlayerAvailable}, {HousePspFeeExpense, PspClearing}});
+  describeTemplate(catalog, JournalTemplate::DepositHeld, "deposit_held", {{PspClearing, PlayerDepositHold}});
   describeTemplate(catalog, JournalTemplate::DepositReleased, "deposit_released", {{PlayerDepositHold, PlayerDebt}, {PlayerDepositHold, PlayerAvailable}});
-  describeTemplate(catalog, JournalTemplate::DepositRefunded, "deposit_refunded", {{PlayerDepositHold, ProviderClearing}});
+  describeTemplate(catalog, JournalTemplate::DepositRefunded, "deposit_refunded", {{PlayerDepositHold, PspClearing}});
   describeTemplate(
     catalog, JournalTemplate::WithdrawalRequested, "withdrawal_requested", {{PlayerAvailable, PlayerPendingWithdrawal}, {PlayerAvailable, HouseBonusForfeit}});
   describeTemplate(catalog,
                    JournalTemplate::WithdrawalPaid,
                    "withdrawal_paid",
-                   {{PlayerPendingWithdrawal, ProviderClearing}, {PlayerPendingWithdrawal, HouseFeeIncome}, {PlayerPendingWithdrawal, TaxPayable}});
+                   {{PlayerPendingWithdrawal, PspClearing}, {PlayerPendingWithdrawal, HouseFeeIncome}, {PlayerPendingWithdrawal, TaxPayable}});
   describeTemplate(catalog, JournalTemplate::WithdrawalReturned, "withdrawal_returned", {{PlayerPendingWithdrawal, PlayerAvailable}});
   describeTemplate(catalog, JournalTemplate::WithdrawalWithheld, "withdrawal_withheld", {{PlayerPendingWithdrawal, PlayerWithheld}});
   describeTemplate(catalog,
@@ -389,7 +389,7 @@ void addTemplates(Catalog& catalog) noexcept
                    "funds_confiscated",
                    {{PlayerAvailable, HouseConfiscation}, {PlayerPendingWithdrawal, HouseConfiscation}, {PlayerWithheld, HouseConfiscation}},
                    true);
-  describeTemplate(catalog, JournalTemplate::DepositChargedBack, "deposit_charged_back", {{PlayerAvailable, ProviderClearing}, {PlayerDebt, ProviderClearing}});
+  describeTemplate(catalog, JournalTemplate::DepositChargedBack, "deposit_charged_back", {{PlayerAvailable, PspClearing}, {PlayerDebt, PspClearing}});
   describeTemplate(catalog, JournalTemplate::DebtWrittenOff, "debt_written_off", {{HouseBadDebtExpense, PlayerDebt}}, true);
 
   // poker

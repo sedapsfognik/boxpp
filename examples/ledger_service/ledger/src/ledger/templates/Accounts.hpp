@@ -113,8 +113,8 @@ Account houseManagedFloatAccount(const MoneyConfig& moneyConfig) noexcept;
 
 // --- Counterparties (owner: external) ------------------------------------------------------------
 
-// ProviderClearing: money in transit with a payment provider. Ref: the provider (counterparty), by name.
-Account providerClearingAccount(PaymentProvider provider, const MoneyConfig& moneyConfig) noexcept;
+// PspClearing: money in transit with a payment provider. Ref: the provider (counterparty), by name.
+Account pspClearingAccount(PaymentProvider provider, const MoneyConfig& moneyConfig) noexcept;
 // CasinoAggregatorClearing: money in transit with a casino aggregator. Ref: the aggregator (counterparty).
 Account casinoAggregatorClearingAccount(const ExternalRefId& aggregatorId, const MoneyConfig& moneyConfig) noexcept;
 // TaxPayable: tax withheld from players, owed to a tax authority. Ref: the country.

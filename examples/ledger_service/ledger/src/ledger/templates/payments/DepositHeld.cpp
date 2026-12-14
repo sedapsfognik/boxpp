@@ -12,18 +12,18 @@
 namespace ledger::templates::deposit
 {
 
-Result<JournalEntrySpec> held(const DepositHeld& request, const std::optional<DepositExtras>& extras) noexcept
+Result<JournalEntrySpec> held(const DepositHeld& request) noexcept
 {
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
-  const IdempotencyKey key      = payments::idempotencyKey(request.transaction_id(), extras, "deposit_held");
-  const Account clearingAccount = providerClearingAccount(request.provider(), moneyConfig);
+  const IdempotencyKey key      = payments::idempotencyKey(request.transaction_id(), "deposit_held");
+  const Account clearingAccount = pspClearingAccount(request.provider(), moneyConfig);
   const Account holdAccount     = playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
   return journalEntrySpec({
     .template_id      = JournalTemplate::DepositHeld,
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::DepositHeld,
     .idempotency_key  = key,
-    .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
+    .links            = payments::links(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
     .transfers        = {transfer(clearingAccount, holdAccount, request.funds().amount())},
   });
 }

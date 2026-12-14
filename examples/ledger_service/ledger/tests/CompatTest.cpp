@@ -30,7 +30,6 @@
 #include "TournamentClosedValidator.hpp"
 #include "TournamentPrizeAwardedValidator.hpp"
 #include "TournamentRefundedValidator.hpp"
-#include "WithdrawalExtrasValidator.hpp"
 #include "WithdrawalPaidValidator.hpp"
 #include "WithdrawalRequestedValidator.hpp"
 #include "ledger/core/AsCents.hpp"
@@ -856,14 +855,8 @@ TEST(Overflow, ExtremeAmountsAreRefusedNotWrapped)
             PostingResult::Invalid)
     << "-INT64_MIN has no value";
 
-  const WithdrawalExtras taxed = test::make<WithdrawalExtrasValidator>({
-    .tax         = test::funds(kEur, kMax),
-    .tax_country = test::strong<ledger_api::CountryCode>("BR"),
-  });
-  EXPECT_EQ(memoryLedger.ledger
-              .post(withdrawal::paid(
-                test::request<WithdrawalPaidValidator>(skrillPayment(alice, 100, test::uuid(31), R"(,"fee_to_house":)" + fundsJson(kEur, kMax))), taxed))
-              .result(),
+  const std::string feeAndTax = R"(,"fee_to_house":)" + fundsJson(kEur, kMax) + R"(,"tax":)" + fundsJson(kEur, kMax) + R"(,"tax_country":"BR")";
+  EXPECT_EQ(memoryLedger.ledger.post(withdrawal::paid(test::request<WithdrawalPaidValidator>(skrillPayment(alice, 100, test::uuid(31), feeAndTax)))).result(),
             PostingResult::Invalid)
     << "fee + tax would overflow";
 

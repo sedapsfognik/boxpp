@@ -146,14 +146,11 @@ def code(table, value):
     return f"{value} {CATALOG[table][value]}"
 
 
-PAYMENT_UUID = re.compile(r"00000000-0000-4000-8000-0{10}(\d\d)")
-
-
 def cell(value):
-    """A table cell: the story's payment uuids as tx-NN (the docs' conventions say so)."""
+    """A table cell: the value as the database holds it."""
     if value is None or value == "":
         return ""
-    return PAYMENT_UUID.sub(r"tx-\1", str(value)).replace("|", "\\|")
+    return str(value).replace("|", "\\|")
 
 
 def table(header, rows):

@@ -33,7 +33,7 @@ An account is one pot of money, and five things name it:
 
 | Part | What it says | Example |
 | --- | --- | --- |
-| **type** | what the pot is, from the [chart of accounts](2-catalogue.md#account-types) | `player_available`, `house_rake`, `provider_clearing` |
+| **type** | what the pot is, from the [chart of accounts](2-catalogue.md#account-types) | `player_available`, `house_rake`, `psp_clearing` |
 | **owner** | whose it is: the player's id, or 0 for the house, a counterparty or a tournament | `101` (Alice), `0` |
 | **money type** | what kind of money | real money, play money, tournament chips, rake points |
 | **currency** | in which currency | EUR (978), USD (840), TournamentChip (2001) |
@@ -64,7 +64,7 @@ matched, to the cent, by where it came from.
 | --- | --- |
 | player account `+` | the player has it (available, on a table, waiting to be paid out, held) |
 | `player_debt` `−` | the player owes it |
-| `provider_clearing` `−` | the provider collected it from payers and still has to settle it to us; `+` we paid out more than it collected |
+| `psp_clearing` `−` | the provider collected it from payers and still has to settle it to us; `+` we paid out more than it collected |
 | `casino_aggregator_clearing` `+` | players staked more than they won with the aggregator (the casino's gross gaming result); `−` the opposite |
 | house income `+` (`house_rake`, `house_fee_income`, `house_confiscation`, `house_bonus_forfeit`) | the house earned it |
 | house expense `−` (`house_bonus_expense`, `house_payroll_expense`, …) | the house spent it |
@@ -113,25 +113,25 @@ balance; her debt account is read (a deposit repays debt first) and so created w
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **1** | 1 DepositApproved | 5 DepositApproveByPp | `tx-01:deposit_approved` |
+| **1** | 1 DepositApproved | 5 DepositApproveByPp | `00000000-0000-4000-8000-000000000001:deposit_approved` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 1 | 1 payment_transaction | tx-01 |
+| 1 | 1 payment_transaction | 00000000-0000-4000-8000-000000000001 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 1 | #3 provider_clearing · Skrill | #1 player_available · p101 | 10000 |
+| 1 | #3 psp_clearing · Skrill | #1 player_available · p101 | 10000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 1 | 1 | #3 provider_clearing · Skrill | 1 | -10000 | -10000 |
+| 1 | 1 | #3 psp_clearing · Skrill | 1 | -10000 | -10000 |
 | 2 | 1 | #1 player_available · p101 | 1 | +10000 | 10000 |
 
 `ledger_account` (new or changed rows)
@@ -140,7 +140,7 @@ balance; her debt account is read (a deposit repays debt first) and so created w
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | new → 10000 | 1 | Open |
 | #2 player_debt · p101 | EUR | new, 0 | 0 | Open |
-| #3 provider_clearing · Skrill | EUR | new → -10000 | 1 | Open |
+| #3 psp_clearing · Skrill | EUR | new → -10000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -204,8 +204,8 @@ endpoint and its code:
 An operation's **rules** say which accounts it moves and how much (that is its page in
 [Operations](3-operations/README.md)). On top of that, the chart lists, for every operation, the
 **flows it may post**: the pairs *from account type → to account type*. `DepositApproved` may move
-`provider_clearing → player_debt`, `provider_clearing → player_available` and
-`house_psp_fee_expense → provider_clearing`, and nothing else. A transfer outside its list is refused
+`psp_clearing → player_debt`, `psp_clearing → player_available` and
+`house_psp_fee_expense → psp_clearing`, and nothing else. A transfer outside its list is refused
 (`Invalid`) even if the code asked for it: a second, independent safety net against a bug in a rule.
 
 Every entry also carries:

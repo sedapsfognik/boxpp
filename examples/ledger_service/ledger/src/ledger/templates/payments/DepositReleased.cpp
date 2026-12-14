@@ -15,10 +15,10 @@
 namespace ledger::templates::deposit
 {
 
-Result<JournalEntrySpec> released(const DepositReleased& request, const std::optional<DepositExtras>& extras) noexcept
+Result<JournalEntrySpec> released(const DepositReleased& request) noexcept
 {
   const MoneyConfig& moneyConfig = request.money_config();
-  const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), extras, "deposit_released");
+  const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), "deposit_released");
   const std::string transaction  = request.transaction_id().value();
   const Account holdAccount      = playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
@@ -29,7 +29,7 @@ Result<JournalEntrySpec> released(const DepositReleased& request, const std::opt
       .template_version = chart::version1(),
       .reason_id        = UpdateBalanceReason::DepositReleased,
       .idempotency_key  = key,
-      .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
+      .links            = payments::links(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
       .reads            = {holdAccount, debtAccount, availableAccount},
       .planner_input    = payments::plannerInput({request.player_id().toString(), transaction}),
       .close_after      = {holdAccount},

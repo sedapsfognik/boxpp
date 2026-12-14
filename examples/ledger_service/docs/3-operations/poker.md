@@ -62,21 +62,21 @@ entry's own account, so it can't be spent while the player waits. Tournament wai
 
 | id | from | to | amount |
 |---|---|---|---|
-| 20 | #1 player_available · p101 | #15 player_in_waitlist · p101 · wl-1 | 2000 |
+| 22 | #1 player_available · p101 | #17 player_in_waitlist · p101 · wl-1 | 2000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 39 | 20 | #1 player_available · p101 | 6 | -2000 | 3500 |
-| 40 | 20 | #15 player_in_waitlist · p101 · wl-1 | 1 | +2000 | 2000 |
+| 43 | 22 | #1 player_available · p101 | 6 | -2000 | 3500 |
+| 44 | 22 | #17 player_in_waitlist · p101 · wl-1 | 1 | +2000 | 2000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 5500 → 3500 | 5 → 6 | Open |
-| #15 player_in_waitlist · p101 · wl-1 | EUR | new → 2000 | 1 | Open |
+| #17 player_in_waitlist · p101 · wl-1 | EUR | new → 2000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -158,21 +158,21 @@ player_available`; the entry closes.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 21 | #15 player_in_waitlist · p101 · wl-1 | #1 player_available · p101 | 2000 |
+| 23 | #17 player_in_waitlist · p101 · wl-1 | #1 player_available · p101 | 2000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 41 | 21 | #15 player_in_waitlist · p101 · wl-1 | 2 | -2000 | 0 |
-| 42 | 21 | #1 player_available · p101 | 7 | +2000 | 5500 |
+| 45 | 23 | #17 player_in_waitlist · p101 · wl-1 | 2 | -2000 | 0 |
+| 46 | 23 | #1 player_available · p101 | 7 | +2000 | 5500 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 3500 → 5500 | 6 → 7 | Open |
-| #15 player_in_waitlist · p101 · wl-1 | EUR | 2000 → 0 | 1 → 2 | Open → **Closed** |
+| #17 player_in_waitlist · p101 · wl-1 | EUR | 2000 → 0 | 1 → 2 | Open → **Closed** |
 
 <details><summary>The full response</summary>
 
@@ -275,21 +275,21 @@ entry lacks (`InsufficientFunds`).
 
 | id | from | to | amount |
 |---|---|---|---|
-| 22 | #1 player_available · p101 | #16 player_in_play · p101 · table-7 | 3000 |
+| 24 | #1 player_available · p101 | #18 player_in_play · p101 · table-7 | 3000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 43 | 22 | #1 player_available · p101 | 8 | -3000 | 2500 |
-| 44 | 22 | #16 player_in_play · p101 · table-7 | 1 | +3000 | 3000 |
+| 47 | 24 | #1 player_available · p101 | 8 | -3000 | 2500 |
+| 48 | 24 | #18 player_in_play · p101 · table-7 | 1 | +3000 | 3000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 5500 → 2500 | 7 → 8 | Open |
-| #16 player_in_play · p101 · table-7 | EUR | new → 3000 | 1 | Open |
+| #18 player_in_play · p101 · table-7 | EUR | new → 3000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -359,25 +359,25 @@ entry lacks (`InsufficientFunds`).
 
 | id | from | to | amount |
 |---|---|---|---|
-| 24 | #17 player_in_waitlist · p102 · wl-2 | #18 player_in_play · p102 · table-7 | 2000 |
-| 25 | #17 player_in_waitlist · p102 · wl-2 | #6 player_available · p102 | 500 |
+| 26 | #19 player_in_waitlist · p102 · wl-2 | #20 player_in_play · p102 · table-7 | 2000 |
+| 27 | #19 player_in_waitlist · p102 · wl-2 | #6 player_available · p102 | 500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 47 | 24 | #17 player_in_waitlist · p102 · wl-2 | 2 | -2000 | 500 |
-| 48 | 24 | #18 player_in_play · p102 · table-7 | 1 | +2000 | 2000 |
-| 49 | 25 | #17 player_in_waitlist · p102 · wl-2 | 3 | -500 | 0 |
-| 50 | 25 | #6 player_available · p102 | 6 | +500 | 1000 |
+| 51 | 26 | #19 player_in_waitlist · p102 · wl-2 | 2 | -2000 | 500 |
+| 52 | 26 | #20 player_in_play · p102 · table-7 | 1 | +2000 | 2000 |
+| 53 | 27 | #19 player_in_waitlist · p102 · wl-2 | 3 | -500 | 0 |
+| 54 | 27 | #6 player_available · p102 | 6 | +500 | 1000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #6 player_available · p102 | EUR | 500 → 1000 | 5 → 6 | Open |
-| #17 player_in_waitlist · p102 · wl-2 | EUR | 2500 → 0 | 1 → 3 | Open → **Closed** |
-| #18 player_in_play · p102 · table-7 | EUR | new → 2000 | 1 | Open |
+| #19 player_in_waitlist · p102 · wl-2 | EUR | 2500 → 0 | 1 → 3 | Open → **Closed** |
+| #20 player_in_play · p102 · table-7 | EUR | new → 2000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -499,34 +499,34 @@ is 300000 and Bob's 200000 (60% and 40%): of the 50,000,000 points the hand issu
 
 | id | from | to | amount |
 |---|---|---|---|
-| 26 | #16 player_in_play · p101 · table-7 | #18 player_in_play · p102 · table-7 | 450 |
-| 27 | #16 player_in_play · p101 · table-7 | #19 house_rake · shard 5 | 50 |
-| 28 | #22 house_rake_points_issuer · shard 5 | #20 player_rake_points · p101 | 30000000 |
-| 29 | #22 house_rake_points_issuer · shard 5 | #21 player_rake_points · p102 | 20000000 |
+| 28 | #18 player_in_play · p101 · table-7 | #20 player_in_play · p102 · table-7 | 450 |
+| 29 | #18 player_in_play · p101 · table-7 | #21 house_rake · shard 5 | 50 |
+| 30 | #24 house_rake_points_issuer · shard 5 | #22 player_rake_points · p101 | 30000000 |
+| 31 | #24 house_rake_points_issuer · shard 5 | #23 player_rake_points · p102 | 20000000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 51 | 26 | #16 player_in_play · p101 · table-7 | 2 | -450 | 2550 |
-| 52 | 26 | #18 player_in_play · p102 · table-7 | 2 | +450 | 2450 |
-| 53 | 27 | #16 player_in_play · p101 · table-7 | 3 | -50 | 2500 |
-| 54 | 27 | #19 house_rake · shard 5 | 1 | +50 | 50 |
-| 55 | 28 | #22 house_rake_points_issuer · shard 5 | 1 | -30000000 | -30000000 |
-| 56 | 28 | #20 player_rake_points · p101 | 1 | +30000000 | 30000000 |
-| 57 | 29 | #22 house_rake_points_issuer · shard 5 | 2 | -20000000 | -50000000 |
-| 58 | 29 | #21 player_rake_points · p102 | 1 | +20000000 | 20000000 |
+| 55 | 28 | #18 player_in_play · p101 · table-7 | 2 | -450 | 2550 |
+| 56 | 28 | #20 player_in_play · p102 · table-7 | 2 | +450 | 2450 |
+| 57 | 29 | #18 player_in_play · p101 · table-7 | 3 | -50 | 2500 |
+| 58 | 29 | #21 house_rake · shard 5 | 1 | +50 | 50 |
+| 59 | 30 | #24 house_rake_points_issuer · shard 5 | 1 | -30000000 | -30000000 |
+| 60 | 30 | #22 player_rake_points · p101 | 1 | +30000000 | 30000000 |
+| 61 | 31 | #24 house_rake_points_issuer · shard 5 | 2 | -20000000 | -50000000 |
+| 62 | 31 | #23 player_rake_points · p102 | 1 | +20000000 | 20000000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #16 player_in_play · p101 · table-7 | EUR | 3000 → 2500 | 1 → 3 | Open |
-| #18 player_in_play · p102 · table-7 | EUR | 2000 → 2450 | 1 → 2 | Open |
-| #19 house_rake · shard 5 | EUR | new → 50 | 1 | Open |
-| #20 player_rake_points · p101 | points EUR | new → 30000000 | 1 | Open |
-| #21 player_rake_points · p102 | points EUR | new → 20000000 | 1 | Open |
-| #22 house_rake_points_issuer · shard 5 | points EUR | new → -50000000 | 2 | Open |
+| #18 player_in_play · p101 · table-7 | EUR | 3000 → 2500 | 1 → 3 | Open |
+| #20 player_in_play · p102 · table-7 | EUR | 2000 → 2450 | 1 → 2 | Open |
+| #21 house_rake · shard 5 | EUR | new → 50 | 1 | Open |
+| #22 player_rake_points · p101 | points EUR | new → 30000000 | 1 | Open |
+| #23 player_rake_points · p102 | points EUR | new → 20000000 | 1 | Open |
+| #24 house_rake_points_issuer · shard 5 | points EUR | new → -50000000 | 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -633,34 +633,34 @@ account ends at 0 and closes in the same entry. This hand lands on shard 12.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 32 | #16 player_in_play · p101 · table-7 | #18 player_in_play · p102 · table-7 | 2450 |
-| 33 | #16 player_in_play · p101 · table-7 | #24 house_rake · shard 12 | 50 |
-| 34 | #25 house_rake_points_issuer · shard 12 | #20 player_rake_points · p101 | 25000000 |
-| 35 | #25 house_rake_points_issuer · shard 12 | #21 player_rake_points · p102 | 25000000 |
+| 34 | #18 player_in_play · p101 · table-7 | #20 player_in_play · p102 · table-7 | 2450 |
+| 35 | #18 player_in_play · p101 · table-7 | #26 house_rake · shard 12 | 50 |
+| 36 | #27 house_rake_points_issuer · shard 12 | #22 player_rake_points · p101 | 25000000 |
+| 37 | #27 house_rake_points_issuer · shard 12 | #23 player_rake_points · p102 | 25000000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 63 | 32 | #16 player_in_play · p101 · table-7 | 4 | -2450 | 50 |
-| 64 | 32 | #18 player_in_play · p102 · table-7 | 4 | +2450 | 3900 |
-| 65 | 33 | #16 player_in_play · p101 · table-7 | 5 | -50 | 0 |
-| 66 | 33 | #24 house_rake · shard 12 | 1 | +50 | 50 |
-| 67 | 34 | #25 house_rake_points_issuer · shard 12 | 1 | -25000000 | -25000000 |
-| 68 | 34 | #20 player_rake_points · p101 | 2 | +25000000 | 55000000 |
-| 69 | 35 | #25 house_rake_points_issuer · shard 12 | 2 | -25000000 | -50000000 |
-| 70 | 35 | #21 player_rake_points · p102 | 2 | +25000000 | 45000000 |
+| 67 | 34 | #18 player_in_play · p101 · table-7 | 4 | -2450 | 50 |
+| 68 | 34 | #20 player_in_play · p102 · table-7 | 4 | +2450 | 3900 |
+| 69 | 35 | #18 player_in_play · p101 · table-7 | 5 | -50 | 0 |
+| 70 | 35 | #26 house_rake · shard 12 | 1 | +50 | 50 |
+| 71 | 36 | #27 house_rake_points_issuer · shard 12 | 1 | -25000000 | -25000000 |
+| 72 | 36 | #22 player_rake_points · p101 | 2 | +25000000 | 55000000 |
+| 73 | 37 | #27 house_rake_points_issuer · shard 12 | 2 | -25000000 | -50000000 |
+| 74 | 37 | #23 player_rake_points · p102 | 2 | +25000000 | 45000000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #16 player_in_play · p101 · table-7 | EUR | 2500 → 0 | 3 → 5 | Open → **Closed** |
-| #18 player_in_play · p102 · table-7 | EUR | 1450 → 3900 | 3 → 4 | Open |
-| #20 player_rake_points · p101 | points EUR | 30000000 → 55000000 | 1 → 2 | Open |
-| #21 player_rake_points · p102 | points EUR | 20000000 → 45000000 | 1 → 2 | Open |
-| #24 house_rake · shard 12 | EUR | new → 50 | 1 | Open |
-| #25 house_rake_points_issuer · shard 12 | points EUR | new → -50000000 | 2 | Open |
+| #18 player_in_play · p101 · table-7 | EUR | 2500 → 0 | 3 → 5 | Open → **Closed** |
+| #20 player_in_play · p102 · table-7 | EUR | 1450 → 3900 | 3 → 4 | Open |
+| #22 player_rake_points · p101 | points EUR | 30000000 → 55000000 | 1 → 2 | Open |
+| #23 player_rake_points · p102 | points EUR | 20000000 → 45000000 | 1 → 2 | Open |
+| #26 house_rake · shard 12 | EUR | new → 50 | 1 | Open |
+| #27 house_rake_points_issuer · shard 12 | points EUR | new → -50000000 | 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -807,21 +807,21 @@ games) or to the player's chips at a table.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 30 | #23 house_rakeback_expense | #1 player_available · p101 | 30 |
+| 32 | #25 house_rakeback_expense | #1 player_available · p101 | 30 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 59 | 30 | #23 house_rakeback_expense | 1 | -30 | -30 |
-| 60 | 30 | #1 player_available · p101 | 9 | +30 | 2530 |
+| 63 | 32 | #25 house_rakeback_expense | 1 | -30 | -30 |
+| 64 | 32 | #1 player_available · p101 | 9 | +30 | 2530 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 2500 → 2530 | 8 → 9 | Open |
-| #23 house_rakeback_expense | EUR | new → -30 | 1 | Open |
+| #25 house_rakeback_expense | EUR | new → -30 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -919,21 +919,21 @@ from a closed table (`PreconditionFailed`, "table: already closed"); more than t
 
 | id | from | to | amount |
 |---|---|---|---|
-| 31 | #18 player_in_play · p102 · table-7 | #6 player_available · p102 | 1000 |
+| 33 | #20 player_in_play · p102 · table-7 | #6 player_available · p102 | 1000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 61 | 31 | #18 player_in_play · p102 · table-7 | 3 | -1000 | 1450 |
-| 62 | 31 | #6 player_available · p102 | 7 | +1000 | 2000 |
+| 65 | 33 | #20 player_in_play · p102 · table-7 | 3 | -1000 | 1450 |
+| 66 | 33 | #6 player_available · p102 | 7 | +1000 | 2000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #6 player_available · p102 | EUR | 1000 → 2000 | 6 → 7 | Open |
-| #18 player_in_play · p102 · table-7 | EUR | 2450 → 1450 | 2 → 3 | Open |
+| #20 player_in_play · p102 · table-7 | EUR | 2450 → 1450 | 2 → 3 | Open |
 
 <details><summary>The full response</summary>
 
@@ -1002,21 +1002,21 @@ from a closed table (`PreconditionFailed`, "table: already closed"); more than t
 
 | id | from | to | amount |
 |---|---|---|---|
-| 36 | #18 player_in_play · p102 · table-7 | #6 player_available · p102 | 3900 |
+| 38 | #20 player_in_play · p102 · table-7 | #6 player_available · p102 | 3900 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 71 | 36 | #18 player_in_play · p102 · table-7 | 5 | -3900 | 0 |
-| 72 | 36 | #6 player_available · p102 | 8 | +3900 | 5900 |
+| 75 | 38 | #20 player_in_play · p102 · table-7 | 5 | -3900 | 0 |
+| 76 | 38 | #6 player_available · p102 | 8 | +3900 | 5900 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #6 player_available · p102 | EUR | 2000 → 5900 | 7 → 8 | Open |
-| #18 player_in_play · p102 · table-7 | EUR | 3900 → 0 | 4 → 5 | Open → **Closed** |
+| #20 player_in_play · p102 · table-7 | EUR | 3900 → 0 | 4 → 5 | Open → **Closed** |
 
 <details><summary>The full response</summary>
 
@@ -1107,21 +1107,21 @@ waitlist entry — to available, and closes the account.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 38 | #26 player_in_play · p103 · table-9 | #9 player_available · p103 | 1500 |
+| 40 | #28 player_in_play · p103 · table-9 | #9 player_available · p103 | 1500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 75 | 38 | #26 player_in_play · p103 · table-9 | 2 | -1500 | 0 |
-| 76 | 38 | #9 player_available · p103 | 4 | +1500 | 17000 |
+| 79 | 40 | #28 player_in_play · p103 · table-9 | 2 | -1500 | 0 |
+| 80 | 40 | #9 player_available · p103 | 4 | +1500 | 17000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #9 player_available · p103 | EUR | 15500 → 17000 | 3 → 4 | Open |
-| #26 player_in_play · p103 · table-9 | EUR | 1500 → 0 | 1 → 2 | Open → **Closed** |
+| #28 player_in_play · p103 · table-9 | EUR | 1500 → 0 | 1 → 2 | Open → **Closed** |
 
 <details><summary>The full response</summary>
 

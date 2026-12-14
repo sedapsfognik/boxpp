@@ -131,7 +131,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   `allowanceMoneyConfig`, `rakePointsMoneyConfig`), never "money" or "unit". A variable or parameter
   holding an `Account` ends in `Account` (`fromAccount`, `debtAccount`). Account builders are named
   after their `AccountType` plus `Account` (`playerAvailableAccount(playerId, moneyConfig)`,
-  `providerClearingAccount(provider, moneyConfig)`), one per type, all in
+  `pspClearingAccount(provider, moneyConfig)`), one per type, all in
   `ledger/templates/Accounts.hpp`, and templates name accounts only through them; links likewise
   (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `ledger/templates/Links.hpp`.
 - **The storage hands out validated models, never raw values.** `ledger/engine/Storage.hpp` returns

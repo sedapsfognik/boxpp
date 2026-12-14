@@ -43,8 +43,9 @@ http/public/get/players/{player_id}/balances:
 http/public/get/players/{player_id}/withdrawal_revision:
   summary: "The entry of the player's latest withdrawal request"
   description: >
-    0 if none. Gates a legacy casino bonus settlement that a withdrawal request has overtaken
-    (welcome v2 bonus/context); read from committed data.
+    Its revision is absent when the player never asked to withdraw. Gates a legacy casino bonus
+    settlement that a withdrawal request has overtaken (welcome v2 bonus/context); read from
+    committed data.
   operationId: handlePlayerWithdrawalRevision
   query: PlayerRef
   responses:
@@ -67,7 +68,7 @@ http/public/get/entries/{journal_entry_id}:
 # codes, reasons are the platform's UpdateBalanceReason, providers its
 # PaymentProvider); strings are only ids (idempotency keys) and free text (actor,
 # comment). Every posting endpoint takes a JSON list of its operation (a batch; one
-# operation is a list of one) and answers 200 with a list of Receipts, one per item in
+# operation is a list of one) and answers 207 with a list of Receipts, one per item in
 # the same order. The items are independent: each is posted on its own, and its
 # Receipt says what happened to it (Posted, AlreadyPosted, NothingToPost, or the
 # refusal with its error). A body that isn't a list of valid operations is a 400 for
@@ -409,7 +410,7 @@ chron/reconcile:
   description: >
     Runs the reconciler (ledger/reconcile): every account's postings are
     contiguous and sum to its balance, every entry balances, money is
-    conserved per currency, and so on (I1-I10). Incremental: it resumes from
+    conserved per currency, rake points equal the rake, and so on (I1-I11). Incremental: it resumes from
     each account's last verified checkpoint. A violation is logged as an error.
   operationId: handleReconcile
   schedule:

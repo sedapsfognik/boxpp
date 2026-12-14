@@ -36,15 +36,17 @@ into the pages. Nothing in a "Rows written" block is typed by hand.
 
 - **Amounts are integers in minor units** (cents for euros): `10000` is €100.00. The ledger never
   stores a fraction or a floating-point number. Rake points are millionths of a cent.
-- **Account names** in the tables read `#id type · owner · ref`: `#16 player_in_play · p101 · table-7`
-  is account 16, Alice's chips (player 101) on table 7. House and counterparty accounts have no
-  owner: `#3 provider_clearing · Skrill`. A sharded house account shows its shard:
-  `#19 house_rake · shard 5`.
+- **Account names** are the one thing composed for reading: a `ledger_account` row's id, its type's
+  code, its owner and its ref, as `#id type · owner · ref`. `#18 player_in_play · p101 · table-7` is
+  account 18: type `player_in_play`, `owner_id` 101 (Alice), `ref` `table-7`. House and counterparty
+  accounts have no owner (`psp_clearing · Skrill`); a sharded house account's ref is its shard
+  (`house_rake · shard 5` has `ref` `5`). Prose names accounts without their id.
 - **Money** in a table is the account's money type and currency: `EUR` is real money in euros;
   `chips`, `play money`, `allowance EUR`, `slot EUR`, `points EUR` are the others
   ([money types](2-catalogue.md#money-types)).
-- **Payment transaction uuids** in the story are `00000000-0000-4000-8000-0000000000NN`; tables
-  shorten them to `tx-NN` (requests show them whole).
+- **Values are the database's own.** A request's ids (a payment's transaction uuid
+  `00000000-0000-4000-8000-0000000000NN`, a table `table-7`) appear in the tables exactly as sent;
+  only an account's name is composed from its columns (below).
 - **Codes** are written `number name`: template `1 DepositApproved`, reason `5 DepositApproveByPp`.
   The number is what the database and the wire carry; the name is the spec's.
 - **Balances change as `before → after`**; `new → 10000` is an account the operation created, `new, 0`

@@ -58,7 +58,7 @@ INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_neg
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (55, 'house_psp_fee_expense', 2, 4, TRUE, 'Payment-provider fees the house absorbs.');
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (56, 'house_bad_debt_expense', 2, NULL, TRUE, 'Player debt the house writes off.');
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (57, 'house_managed_float', 2, NULL, TRUE, 'Source and sink of money for house-managed players.');
-INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (70, 'provider_clearing', 3, 4, TRUE, 'Money in transit with a payment provider; must match its settlement reports.');
+INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (70, 'psp_clearing', 3, 4, TRUE, 'Money in transit with a payment provider; must match its settlement reports.');
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (71, 'casino_aggregator_clearing', 3, 4, TRUE, 'Money in transit with a casino aggregator (net casino result, GGR).');
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (72, 'tax_payable', 3, 9, FALSE, 'Country tax we withhold from players and owe to a tax authority.');
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (73, 'house_fx_position', 2, NULL, TRUE, 'Open currency exposure from conversions, one per currency (its money config).');

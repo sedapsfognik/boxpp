@@ -13,7 +13,7 @@
 namespace ledger::templates::withdrawal
 {
 
-Result<JournalEntrySpec> requested(const WithdrawalRequested& request, const std::optional<WithdrawalExtras>& extras) noexcept
+Result<JournalEntrySpec> requested(const WithdrawalRequested& request) noexcept
 {
   const MoneyConfig moneyConfig               = moneyConfigOf(request.funds());
   const std::optional<Funds>& bonusForfeiture = request.bonus_forfeiture();
@@ -21,7 +21,7 @@ Result<JournalEntrySpec> requested(const WithdrawalRequested& request, const std
   {
     return Result<JournalEntrySpec>::fail("the bonus forfeiture must be in the withdrawal's money type and currency");
   }
-  const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_requested");
+  const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), "withdrawal_requested");
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const TransferLine withdrawn   = transfer(availableAccount, playerPendingWithdrawalAccount(request.player_id(), moneyConfig), request.funds().amount());
   return journalEntrySpec({
@@ -29,7 +29,7 @@ Result<JournalEntrySpec> requested(const WithdrawalRequested& request, const std
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::WithdrawalRequestByPlayer,
     .idempotency_key  = key,
-    .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
+    .links            = payments::links(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
     .transfers        = bonusForfeiture
                           ? std::vector<TransferLine>{withdrawn, transfer(availableAccount, houseBonusForfeitAccount(moneyConfig), bonusForfeiture->amount())}
                           : std::vector<TransferLine>{withdrawn},

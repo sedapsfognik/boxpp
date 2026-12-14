@@ -14,20 +14,20 @@
 namespace ledger::templates::deposit
 {
 
-Result<JournalEntrySpec> refunded(const DepositRefunded& request, const std::optional<DepositExtras>& extras) noexcept
+Result<JournalEntrySpec> refunded(const DepositRefunded& request) noexcept
 {
   const MoneyConfig& moneyConfig = request.money_config();
-  const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), extras, "deposit_refunded");
+  const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), "deposit_refunded");
   const std::string transaction  = request.transaction_id().value();
   const Account holdAccount      = playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
-  const Account clearingAccount  = providerClearingAccount(request.provider(), moneyConfig);
+  const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig);
   return journalEntrySpec(
     {
       .template_id      = JournalTemplate::DepositRefunded,
       .template_version = chart::version1(),
       .reason_id        = request.reason_id(),
       .idempotency_key  = key,
-      .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
+      .links            = payments::links(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
       .reads            = {holdAccount, clearingAccount},
       .planner_input    = payments::plannerInput({request.player_id().toString(), transaction, ledger_api::toStringStd(request.provider())}),
       .close_after      = {holdAccount},

@@ -60,21 +60,21 @@ operation. The original is never touched.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 110 | #1 player_available · p101 | #60 house_compensation_expense | 300 |
+| 112 | #1 player_available · p101 | #62 house_compensation_expense | 300 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 219 | 110 | #1 player_available · p101 | 20 | -300 | 2930 |
-| 220 | 110 | #60 house_compensation_expense | 2 | +300 | 0 |
+| 223 | 112 | #1 player_available · p101 | 20 | -300 | 2930 |
+| 224 | 112 | #62 house_compensation_expense | 2 | +300 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 3230 → 2930 | 19 → 20 | Open |
-| #60 house_compensation_expense | EUR | -300 → 0 | 1 → 2 | Open |
+| #62 house_compensation_expense | EUR | -300 → 0 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -420,14 +420,14 @@ again returns the same entries item by item. (There is no all-or-nothing batch.)
 
 | id | from | to | amount |
 |---|---|---|---|
-| 111 | #9 player_available · p103 | #6 player_available · p102 | 500 |
+| 113 | #9 player_available · p103 | #6 player_available · p102 | 500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 221 | 111 | #9 player_available · p103 | 11 | -500 | 16800 |
-| 222 | 111 | #6 player_available · p102 | 13 | +500 | 6100 |
+| 225 | 113 | #9 player_available · p103 | 11 | -500 | 16800 |
+| 226 | 113 | #6 player_available · p102 | 13 | +500 | 6100 |
 
 `ledger_account` (new or changed rows)
 

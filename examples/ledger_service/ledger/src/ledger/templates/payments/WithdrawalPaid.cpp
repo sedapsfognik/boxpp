@@ -14,12 +14,12 @@
 namespace ledger::templates::withdrawal
 {
 
-Result<JournalEntrySpec> paid(const WithdrawalPaid& request, const std::optional<WithdrawalExtras>& extras) noexcept
+Result<JournalEntrySpec> paid(const WithdrawalPaid& request) noexcept
 {
-  const MoneyConfig moneyConfig               = moneyConfigOf(request.funds());
-  const std::optional<Funds>& feeToHouse      = request.fee_to_house();
-  const std::optional<Funds> tax              = extras ? extras->tax() : std::nullopt;
-  const std::optional<CountryCode> taxCountry = extras ? extras->tax_country() : std::nullopt;
+  const MoneyConfig moneyConfig                = moneyConfigOf(request.funds());
+  const std::optional<Funds>& feeToHouse       = request.fee_to_house();
+  const std::optional<Funds>& tax              = request.tax();
+  const std::optional<CountryCode>& taxCountry = request.tax_country();
   if (!inMoneyConfig(feeToHouse, moneyConfig) || !inMoneyConfig(tax, moneyConfig))
   {
     return Result<JournalEntrySpec>::fail("fee and tax must be in the withdrawal's money type and currency");
@@ -37,9 +37,9 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request, const std::optional
   {
     return Result<JournalEntrySpec>::fail("tax needs a country");
   }
-  const IdempotencyKey key           = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_paid");
+  const IdempotencyKey key           = payments::idempotencyKey(request.transaction_id(), "withdrawal_paid");
   const Account pendingAccount       = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
-  const Result<TransferLine> paidOut = transfer(pendingAccount, providerClearingAccount(request.provider(), moneyConfig), asCents(amount - fee - taxed));
+  const Result<TransferLine> paidOut = transfer(pendingAccount, pspClearingAccount(request.provider(), moneyConfig), asCents(amount - fee - taxed));
   if (!paidOut.value)
   {
     return Result<JournalEntrySpec>::fail(paidOut.error);
@@ -59,7 +59,7 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request, const std::optional
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::WithdrawalApproveByPp,
     .idempotency_key  = key,
-    .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
+    .links            = payments::links(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
     .transfers        = transfers,
   });
 }

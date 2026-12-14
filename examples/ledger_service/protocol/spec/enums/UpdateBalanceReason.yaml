@@ -102,7 +102,7 @@ values:
   - CasinoBonusCompleted: 93 # a casino bonus met its wagering -> CasinoBonusSettled
   - CasinoWageringBet: 94 # a stake that counts toward wagering -> CasinoBetPlaced
   - PromoCodeBonus: 95 # a promo-code bonus -> PromoCredited
-  - CasinoBonusForfeiture: 96 # a casino bonus cancelled or forfeited -> CasinoBonusSettled, WithdrawalRequested
+  - CasinoBonusForfeiture: 96 # a casino bonus cancelled or forfeited -> CasinoBonusSettled (a forfeiture inside a withdrawal request is booked under the request's 41)
   # New, proposed by the ledger (HANDOVER.md, D-R1): money the ledger books where account_service
   # moves none or writes no audit row. The platform takes the same numbers and names.
   - CasinoDepositReserved: 97 # a deposit set aside for a casino bonus -> CasinoDepositReserved

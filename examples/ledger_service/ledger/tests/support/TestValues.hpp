@@ -23,7 +23,7 @@ ModelOf<Validator> request(const std::string& json) noexcept;
 template<class Validator>
 bool refused(const std::string& json) noexcept;
 
-// Any model from its fields: make<DepositExtrasValidator>({.house_absorbed_fee = funds(kEur, 3)}).
+// Any model from its fields: make<MoneyConfigValidator>({.money_type_id = MoneyType::RealMoney, .currency_id = Currency::EUR}).
 template<class Validator>
 ModelOf<Validator> make(const typename ModelOf<Validator>::Fields& fields) noexcept;
 

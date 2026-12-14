@@ -22,8 +22,9 @@ and RabbitMQ, is one entry.
 - [WithdrawalRequested](#withdrawalrequested--post-withdrawalrequest) · [WithdrawalPaid](#withdrawalpaid--post-withdrawalpay) · [WithdrawalReturned](#withdrawalreturned--post-withdrawalreturn) · [WithdrawalWithheld](#withdrawalwithheld--post-withdrawalwithhold)
 - [FundsConfiscated](#fundsconfiscated--post-fundsconfiscate) · [DebtWrittenOff](#debtwrittenoff--post-debtwrite_off)
 
-Every payment entry links its transaction (`PaymentTransaction`), and the provider's own id
-(`ProviderTx`) when the request carries `provider_tx_id`. Payments take a `Payment`
+Every payment entry links its transaction (`PaymentTransaction`), the provider's own id
+(`ProviderTx`) when the request carries `provider_tx_id`, and the platform's payment state row
+(`PaymentTransactionState`) when it carries `state_row_id`. Payments take a `Payment`
 ([request shapes](README.md#request-shapes)) unless said otherwise.
 
 ---
@@ -38,19 +39,21 @@ rollback), the deposit **repays the debt first**; only the rest becomes availabl
 | Template | `1 DepositApproved` |
 | Reason | `5 DepositApproveByPp`, fixed |
 | Idempotency key | `<transaction_id>:deposit_approved` |
-| Allowed flows | `provider_clearing → player_debt` · `provider_clearing → player_available` · `house_psp_fee_expense → provider_clearing` |
+| Allowed flows | `psp_clearing → player_debt` · `psp_clearing → player_available` · `house_psp_fee_expense → psp_clearing` |
 | Also on RabbitMQ | event `deposit_approved` on `payments.events` ([the API](../4-api.md#rabbitmq)) |
 
-**Request:** `Payment` (over RabbitMQ also `"event": "deposit_approved"`).
+**Request:** `Payment` + `house_absorbed_fee` (optional `Funds`, same money config). Over RabbitMQ
+also `"event": "deposit_approved"`.
 
 **Rules** — on the locked balances:
 
-1. `repay = min(amount, what the player owes)`: `provider_clearing(provider) → player_debt`.
-2. `amount − repay`: `provider_clearing(provider) → player_available`.
+1. `repay = min(amount, what the player owes)`: `psp_clearing(provider) → player_debt`.
+2. `amount − repay`: `psp_clearing(provider) → player_available`.
 3. Only the transfers that move something are written: no debt, one transfer.
 
-The library can also book a fee the house absorbs for the provider
-(`house_psp_fee_expense → provider_clearing`); the HTTP request has no field for it yet.
+4. With `house_absorbed_fee` (the provider's fee the house pays, in the deposit's money config):
+   that much `house_psp_fee_expense(provider) → psp_clearing(provider)`. The player still gets the
+   whole amount; the provider owes us the amount minus its fee.
 
 **Example — a first deposit.** Alice deposits €100 through Skrill.
 
@@ -72,25 +75,25 @@ The library can also book a fee the house absorbs for the provider
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **1** | 1 DepositApproved | 5 DepositApproveByPp | `tx-01:deposit_approved` |
+| **1** | 1 DepositApproved | 5 DepositApproveByPp | `00000000-0000-4000-8000-000000000001:deposit_approved` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 1 | 1 payment_transaction | tx-01 |
+| 1 | 1 payment_transaction | 00000000-0000-4000-8000-000000000001 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 1 | #3 provider_clearing · Skrill | #1 player_available · p101 | 10000 |
+| 1 | #3 psp_clearing · Skrill | #1 player_available · p101 | 10000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 1 | 1 | #3 provider_clearing · Skrill | 1 | -10000 | -10000 |
+| 1 | 1 | #3 psp_clearing · Skrill | 1 | -10000 | -10000 |
 | 2 | 1 | #1 player_available · p101 | 1 | +10000 | 10000 |
 
 `ledger_account` (new or changed rows)
@@ -99,7 +102,7 @@ The library can also book a fee the house absorbs for the provider
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | new → 10000 | 1 | Open |
 | #2 player_debt · p101 | EUR | new, 0 | 0 | Open |
-| #3 provider_clearing · Skrill | EUR | new → -10000 | 1 | Open |
+| #3 psp_clearing · Skrill | EUR | new → -10000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -173,6 +176,107 @@ _No rows written._
 **Example — a deposit repays a debt.** Bob owes €70 after a [chargeback](#depositchargedback--post-depositcharge_back);
 his next €100 deposit repays the €70 and leaves him €30.
 
+**Example — the house absorbs the provider's fee.** Carol deposits €100 through Skrill, whose €2 fee
+the house pays. The request also names Skrill's own transaction and the platform's state row: both
+become links.
+
+<!-- example:deposit-approve-fee -->
+
+`POST /deposit/approve`
+
+```json
+[
+  {"player_id": 103, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 10000}, "provider": 1, "transaction_id": "00000000-0000-4000-8000-000000000004", "house_absorbed_fee": {"money_type_id": 1, "currency_id": 978, "amount": 200}, "provider_tx_id": "skrill-55012", "state_row_id": "pay-state-9001"}
+]
+```
+
+**207** — receipt: `1 Posted`, journal entry **6**
+
+**Rows written**
+
+`ledger_journal_entry`
+
+| id | template | reason | idempotency_key |
+|---|---|---|---|
+| **6** | 1 DepositApproved | 5 DepositApproveByPp | `00000000-0000-4000-8000-000000000004:deposit_approved` |
+
+`ledger_journal_entry_link`
+
+| journal_entry_id | type | ref |
+|---|---|---|
+| 6 | 1 payment_transaction | 00000000-0000-4000-8000-000000000004 |
+| 6 | 2 payment_transaction_state | pay-state-9001 |
+| 6 | 7 provider_tx | skrill-55012 |
+
+`ledger_transfer`
+
+| id | from | to | amount |
+|---|---|---|---|
+| 6 | #11 house_psp_fee_expense · Skrill | #3 psp_clearing · Skrill | 200 |
+| 7 | #3 psp_clearing · Skrill | #9 player_available · p103 | 10000 |
+
+`ledger_posting`
+
+| id | transfer | account | seq | amount | balance_after |
+|---|---|---|---|---|---|
+| 11 | 6 | #11 house_psp_fee_expense · Skrill | 1 | -200 | -200 |
+| 12 | 6 | #3 psp_clearing · Skrill | 4 | +200 | -9800 |
+| 13 | 7 | #3 psp_clearing · Skrill | 5 | -10000 | -19800 |
+| 14 | 7 | #9 player_available · p103 | 1 | +10000 | 10000 |
+
+`ledger_account` (new or changed rows)
+
+| account | money | balance | seq | status |
+|---|---|---|---|---|
+| #3 psp_clearing · Skrill | EUR | -10000 → -19800 | 3 → 5 | Open |
+| #9 player_available · p103 | EUR | new → 10000 | 1 | Open |
+| #10 player_debt · p103 | EUR | new, 0 | 0 | Open |
+| #11 house_psp_fee_expense · Skrill | EUR | new → -200 | 1 | Open |
+
+<details><summary>The full response</summary>
+
+```json
+[
+  {
+    "balances": [
+      {
+        "balance": 10000,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 103,
+        "ref": "",
+        "status_id": 1,
+        "type_id": 1
+      },
+      {
+        "balance": -200,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "Skrill",
+        "status_id": 1,
+        "type_id": 55
+      },
+      {
+        "balance": -19800,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "Skrill",
+        "status_id": 1,
+        "type_id": 70
+      }
+    ],
+    "journal_entry_id": 6,
+    "result": 1
+  }
+]
+```
+
+</details>
+
+<!-- /example -->
+
 <!-- example:deposit-approve-debt -->
 
 `POST /deposit/approve`
@@ -191,35 +295,35 @@ his next €100 deposit repays the €70 and leaves him €30.
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **16** | 1 DepositApproved | 5 DepositApproveByPp | `tx-08:deposit_approved` |
+| **16** | 1 DepositApproved | 5 DepositApproveByPp | `00000000-0000-4000-8000-000000000008:deposit_approved` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 16 | 1 payment_transaction | tx-08 |
+| 16 | 1 payment_transaction | 00000000-0000-4000-8000-000000000008 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 18 | #5 provider_clearing · Neteller | #7 player_debt · p102 | 7000 |
-| 19 | #5 provider_clearing · Neteller | #6 player_available · p102 | 3000 |
+| 20 | #5 psp_clearing · Neteller | #7 player_debt · p102 | 7000 |
+| 21 | #5 psp_clearing · Neteller | #6 player_available · p102 | 3000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 35 | 18 | #5 provider_clearing · Neteller | 4 | -7000 | -7000 |
-| 36 | 18 | #7 player_debt · p102 | 2 | +7000 | 0 |
-| 37 | 19 | #5 provider_clearing · Neteller | 5 | -3000 | -10000 |
-| 38 | 19 | #6 player_available · p102 | 4 | +3000 | 3000 |
+| 39 | 20 | #5 psp_clearing · Neteller | 4 | -7000 | -7000 |
+| 40 | 20 | #7 player_debt · p102 | 2 | +7000 | 0 |
+| 41 | 21 | #5 psp_clearing · Neteller | 5 | -3000 | -10000 |
+| 42 | 21 | #6 player_available · p102 | 4 | +3000 | 3000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #5 provider_clearing · Neteller | EUR | 0 → -10000 | 3 → 5 | Open |
+| #5 psp_clearing · Neteller | EUR | 0 → -10000 | 3 → 5 | Open |
 | #6 player_available · p102 | EUR | 0 → 3000 | 3 → 4 | Open |
 | #7 player_debt · p102 | EUR | -7000 → 0 | 1 → 2 | Open |
 
@@ -280,11 +384,11 @@ or [refunded](#depositrefunded--post-depositrefund). The player can't spend it m
 | Template | `2 DepositHeld` |
 | Reason | `102 DepositHeld`, fixed |
 | Idempotency key | `<transaction_id>:deposit_held` |
-| Allowed flows | `provider_clearing → player_deposit_hold` |
+| Allowed flows | `psp_clearing → player_deposit_hold` |
 
 **Request:** `Payment`.
 
-**Rules:** `amount`: `provider_clearing(provider) → player_deposit_hold(transaction)`.
+**Rules:** `amount`: `psp_clearing(provider) → player_deposit_hold(transaction)`.
 
 <!-- example:deposit-hold -->
 
@@ -304,33 +408,33 @@ or [refunded](#depositrefunded--post-depositrefund). The player can't spend it m
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **2** | 2 DepositHeld | 102 DepositHeld | `tx-02:deposit_held` |
+| **2** | 2 DepositHeld | 102 DepositHeld | `00000000-0000-4000-8000-000000000002:deposit_held` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 2 | 1 payment_transaction | tx-02 |
+| 2 | 1 payment_transaction | 00000000-0000-4000-8000-000000000002 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 2 | #5 provider_clearing · Neteller | #4 player_deposit_hold · p102 · tx-02 | 10000 |
+| 2 | #5 psp_clearing · Neteller | #4 player_deposit_hold · p102 · 00000000-0000-4000-8000-000000000002 | 10000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 3 | 2 | #5 provider_clearing · Neteller | 1 | -10000 | -10000 |
-| 4 | 2 | #4 player_deposit_hold · p102 · tx-02 | 1 | +10000 | 10000 |
+| 3 | 2 | #5 psp_clearing · Neteller | 1 | -10000 | -10000 |
+| 4 | 2 | #4 player_deposit_hold · p102 · 00000000-0000-4000-8000-000000000002 | 1 | +10000 | 10000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #4 player_deposit_hold · p102 · tx-02 | EUR | new → 10000 | 1 | Open |
-| #5 provider_clearing · Neteller | EUR | new → -10000 | 1 | Open |
+| #4 player_deposit_hold · p102 · 00000000-0000-4000-8000-000000000002 | EUR | new → 10000 | 1 | Open |
+| #5 psp_clearing · Neteller | EUR | new → -10000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -410,32 +514,32 @@ released or refunded included, since a closed hold holds 0.
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **3** | 3 DepositReleased | 103 DepositReleased | `tx-02:deposit_released` |
+| **3** | 3 DepositReleased | 103 DepositReleased | `00000000-0000-4000-8000-000000000002:deposit_released` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 3 | 1 payment_transaction | tx-02 |
+| 3 | 1 payment_transaction | 00000000-0000-4000-8000-000000000002 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 3 | #4 player_deposit_hold · p102 · tx-02 | #6 player_available · p102 | 10000 |
+| 3 | #4 player_deposit_hold · p102 · 00000000-0000-4000-8000-000000000002 | #6 player_available · p102 | 10000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 5 | 3 | #4 player_deposit_hold · p102 · tx-02 | 2 | -10000 | 0 |
+| 5 | 3 | #4 player_deposit_hold · p102 · 00000000-0000-4000-8000-000000000002 | 2 | -10000 | 0 |
 | 6 | 3 | #6 player_available · p102 | 1 | +10000 | 10000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #4 player_deposit_hold · p102 · tx-02 | EUR | 10000 → 0 | 1 → 2 | Open → **Closed** |
+| #4 player_deposit_hold · p102 · 00000000-0000-4000-8000-000000000002 | EUR | 10000 → 0 | 1 → 2 | Open → **Closed** |
 | #6 player_available · p102 | EUR | new → 10000 | 1 | Open |
 | #7 player_debt · p102 | EUR | new, 0 | 0 | Open |
 
@@ -486,11 +590,11 @@ hold closes.
 | Template | `4 DepositRefunded` |
 | Reason | the caller's: `80 DepositRefundedByPrmPersonMismatch`, `81 DepositRefundedByPrmNonVerifiedCard` or `82 DepositRefundedByPrmNonVerifiedAccount` |
 | Idempotency key | `<transaction_id>:deposit_refunded` |
-| Allowed flows | `player_deposit_hold → provider_clearing` |
+| Allowed flows | `player_deposit_hold → psp_clearing` |
 
 **Request:** `PaymentHold` + `reason_id`.
 
-**Rules:** the hold's whole balance: `player_deposit_hold → provider_clearing(provider)`; the hold
+**Rules:** the hold's whole balance: `player_deposit_hold → psp_clearing(provider)`; the hold
 closes.
 
 **Refused when** nothing is held, a hold already released or refunded included (`PreconditionFailed`).
@@ -515,33 +619,33 @@ closes.
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **5** | 4 DepositRefunded | 81 DepositRefundedByPrmNonVerifiedCard | `tx-03:deposit_refunded` |
+| **5** | 4 DepositRefunded | 81 DepositRefundedByPrmNonVerifiedCard | `00000000-0000-4000-8000-000000000003:deposit_refunded` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 5 | 1 payment_transaction | tx-03 |
+| 5 | 1 payment_transaction | 00000000-0000-4000-8000-000000000003 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 5 | #8 player_deposit_hold · p103 · tx-03 | #3 provider_clearing · Skrill | 3000 |
+| 5 | #8 player_deposit_hold · p103 · 00000000-0000-4000-8000-000000000003 | #3 psp_clearing · Skrill | 3000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 9 | 5 | #8 player_deposit_hold · p103 · tx-03 | 2 | -3000 | 0 |
-| 10 | 5 | #3 provider_clearing · Skrill | 3 | +3000 | -10000 |
+| 9 | 5 | #8 player_deposit_hold · p103 · 00000000-0000-4000-8000-000000000003 | 2 | -3000 | 0 |
+| 10 | 5 | #3 psp_clearing · Skrill | 3 | +3000 | -10000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #3 provider_clearing · Skrill | EUR | -13000 → -10000 | 2 → 3 | Open |
-| #8 player_deposit_hold · p103 · tx-03 | EUR | 3000 → 0 | 1 → 2 | Open → **Closed** |
+| #3 psp_clearing · Skrill | EUR | -13000 → -10000 | 2 → 3 | Open |
+| #8 player_deposit_hold · p103 · 00000000-0000-4000-8000-000000000003 | EUR | 3000 → 0 | 1 → 2 | Open → **Closed** |
 
 <details><summary>The full response</summary>
 
@@ -591,15 +695,15 @@ repay.
 | Template | `10 DepositChargedBack` |
 | Reason | `105 DepositChargedBack`, fixed |
 | Idempotency key | `<transaction_id>:chargeback:<provider_status>` |
-| Allowed flows | `player_available → provider_clearing` · `player_debt → provider_clearing` |
+| Allowed flows | `player_available → psp_clearing` · `player_debt → psp_clearing` |
 
 **Request:** `Payment` + `provider_status` (`ExternalRefId`: the provider's chargeback status; a
 second chargeback of the same transaction needs another status).
 
 **Rules** — on the locked balances:
 
-1. `fromAvailable = min(amount, what available holds)`: `player_available → provider_clearing`.
-2. `amount − fromAvailable`: `player_debt → provider_clearing` (debt goes negative).
+1. `fromAvailable = min(amount, what available holds)`: `player_available → psp_clearing`.
+2. `amount − fromAvailable`: `player_debt → psp_clearing` (debt goes negative).
 
 **Example.** Bob deposited €100 (released from a hold), then sent €70 to Carol. His bank charges the
 €100 back: €30 comes from available, €70 becomes debt.
@@ -622,35 +726,35 @@ second chargeback of the same transaction needs another status).
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **15** | 10 DepositChargedBack | 105 DepositChargedBack | `tx-02:chargeback:chargeback-1` |
+| **15** | 10 DepositChargedBack | 105 DepositChargedBack | `00000000-0000-4000-8000-000000000002:chargeback:chargeback-1` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 15 | 1 payment_transaction | tx-02 |
+| 15 | 1 payment_transaction | 00000000-0000-4000-8000-000000000002 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 16 | #6 player_available · p102 | #5 provider_clearing · Neteller | 3000 |
-| 17 | #7 player_debt · p102 | #5 provider_clearing · Neteller | 7000 |
+| 18 | #6 player_available · p102 | #5 psp_clearing · Neteller | 3000 |
+| 19 | #7 player_debt · p102 | #5 psp_clearing · Neteller | 7000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 31 | 16 | #6 player_available · p102 | 3 | -3000 | 0 |
-| 32 | 16 | #5 provider_clearing · Neteller | 2 | +3000 | -7000 |
-| 33 | 17 | #7 player_debt · p102 | 1 | -7000 | -7000 |
-| 34 | 17 | #5 provider_clearing · Neteller | 3 | +7000 | 0 |
+| 35 | 18 | #6 player_available · p102 | 3 | -3000 | 0 |
+| 36 | 18 | #5 psp_clearing · Neteller | 2 | +3000 | -7000 |
+| 37 | 19 | #7 player_debt · p102 | 1 | -7000 | -7000 |
+| 38 | 19 | #5 psp_clearing · Neteller | 3 | +7000 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #5 provider_clearing · Neteller | EUR | -10000 → 0 | 1 → 3 | Open |
+| #5 psp_clearing · Neteller | EUR | -10000 → 0 | 1 → 3 | Open |
 | #6 player_available · p102 | EUR | 3000 → 0 | 2 → 3 | Open |
 | #7 player_debt · p102 | EUR | 0 → -7000 | 0 → 1 | Open |
 
@@ -744,33 +848,33 @@ account; each withdrawal is told apart by its transaction link. The latest reque
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **7** | 5 WithdrawalRequested | 41 WithdrawalRequestByPlayer | `tx-05:withdrawal_requested` |
+| **7** | 5 WithdrawalRequested | 41 WithdrawalRequestByPlayer | `00000000-0000-4000-8000-000000000005:withdrawal_requested` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 7 | 1 payment_transaction | tx-05 |
+| 7 | 1 payment_transaction | 00000000-0000-4000-8000-000000000005 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 7 | #1 player_available · p101 | #11 player_pending_withdrawal · p101 | 4000 |
+| 8 | #1 player_available · p101 | #12 player_pending_withdrawal · p101 | 4000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 13 | 7 | #1 player_available · p101 | 2 | -4000 | 6000 |
-| 14 | 7 | #11 player_pending_withdrawal · p101 | 1 | +4000 | 4000 |
+| 15 | 8 | #1 player_available · p101 | 2 | -4000 | 6000 |
+| 16 | 8 | #12 player_pending_withdrawal · p101 | 1 | +4000 | 4000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 10000 → 6000 | 1 → 2 | Open |
-| #11 player_pending_withdrawal · p101 | EUR | new → 4000 | 1 | Open |
+| #12 player_pending_withdrawal · p101 | EUR | new → 4000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -819,22 +923,24 @@ a fee the house keeps goes to fee income.
 | Template | `6 WithdrawalPaid` |
 | Reason | `44 WithdrawalApproveByPp`, fixed |
 | Idempotency key | `<transaction_id>:withdrawal_paid` |
-| Allowed flows | `player_pending_withdrawal → provider_clearing` · `player_pending_withdrawal → house_fee_income` · `player_pending_withdrawal → tax_payable` |
+| Allowed flows | `player_pending_withdrawal → psp_clearing` · `player_pending_withdrawal → house_fee_income` · `player_pending_withdrawal → tax_payable` |
 | Also on RabbitMQ | event `withdrawal_paid` on `payments.events` |
 
-**Request:** `Payment` + `fee_to_house` (optional `Funds`, the part the house keeps; same money
-config). Over RabbitMQ also `"event": "withdrawal_paid"`.
+**Request:** `Payment` + `fee_to_house` (optional `Funds`, the part the house keeps), `tax` (optional
+`Funds`, the part withheld for a tax authority) and `tax_country` (`CountryCode`, required with a
+tax), both amounts in the funds' money config. Over RabbitMQ also `"event": "withdrawal_paid"`.
 
 **Rules:**
 
-1. `amount − fee − tax`: `player_pending_withdrawal → provider_clearing(provider)`.
+1. `amount − fee − tax`: `player_pending_withdrawal → psp_clearing(provider)`.
 2. `fee`: `player_pending_withdrawal → house_fee_income`.
-3. `tax`: `player_pending_withdrawal → tax_payable(country)` (library only; no HTTP field yet).
+3. `tax`: `player_pending_withdrawal → tax_payable(tax_country)`.
 
-**Refused when** the fee (plus tax) isn't below the amount, or is in another money config
-(`Invalid`); pending doesn't hold the amount (`InsufficientFunds`).
+**Refused when** the fee plus the tax isn't below the amount, either is in another money config, or
+a tax has no country (`Invalid`); pending doesn't hold the amount (`InsufficientFunds`).
 
-**Example.** Alice's €40 withdrawal is paid; the house keeps €1.50.
+**Example.** Alice's €40 withdrawal is paid; the house keeps €1.50 and €1 is withheld as Brazilian
+tax: Skrill gets €37.50.
 
 <!-- example:withdrawal-pay -->
 
@@ -842,7 +948,7 @@ config). Over RabbitMQ also `"event": "withdrawal_paid"`.
 
 ```json
 [
-  {"player_id": 101, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 4000}, "provider": 1, "transaction_id": "00000000-0000-4000-8000-000000000005", "fee_to_house": {"money_type_id": 1, "currency_id": 978, "amount": 150}}
+  {"player_id": 101, "funds": {"money_type_id": 1, "currency_id": 978, "amount": 4000}, "provider": 1, "transaction_id": "00000000-0000-4000-8000-000000000005", "fee_to_house": {"money_type_id": 1, "currency_id": 978, "amount": 150}, "tax": {"money_type_id": 1, "currency_id": 978, "amount": 100}, "tax_country": "BR"}
 ]
 ```
 
@@ -854,37 +960,41 @@ config). Over RabbitMQ also `"event": "withdrawal_paid"`.
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **8** | 6 WithdrawalPaid | 44 WithdrawalApproveByPp | `tx-05:withdrawal_paid` |
+| **8** | 6 WithdrawalPaid | 44 WithdrawalApproveByPp | `00000000-0000-4000-8000-000000000005:withdrawal_paid` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 8 | 1 payment_transaction | tx-05 |
+| 8 | 1 payment_transaction | 00000000-0000-4000-8000-000000000005 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 8 | #11 player_pending_withdrawal · p101 | #3 provider_clearing · Skrill | 3850 |
-| 9 | #11 player_pending_withdrawal · p101 | #12 house_fee_income · shard 0 | 150 |
+| 9 | #12 player_pending_withdrawal · p101 | #3 psp_clearing · Skrill | 3750 |
+| 10 | #12 player_pending_withdrawal · p101 | #13 house_fee_income · shard 0 | 150 |
+| 11 | #12 player_pending_withdrawal · p101 | #14 tax_payable · BR | 100 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 15 | 8 | #11 player_pending_withdrawal · p101 | 2 | -3850 | 150 |
-| 16 | 8 | #3 provider_clearing · Skrill | 5 | +3850 | -16150 |
-| 17 | 9 | #11 player_pending_withdrawal · p101 | 3 | -150 | 0 |
-| 18 | 9 | #12 house_fee_income · shard 0 | 1 | +150 | 150 |
+| 17 | 9 | #12 player_pending_withdrawal · p101 | 2 | -3750 | 250 |
+| 18 | 9 | #3 psp_clearing · Skrill | 6 | +3750 | -16050 |
+| 19 | 10 | #12 player_pending_withdrawal · p101 | 3 | -150 | 100 |
+| 20 | 10 | #13 house_fee_income · shard 0 | 1 | +150 | 150 |
+| 21 | 11 | #12 player_pending_withdrawal · p101 | 4 | -100 | 0 |
+| 22 | 11 | #14 tax_payable · BR | 1 | +100 | 100 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #3 provider_clearing · Skrill | EUR | -20000 → -16150 | 4 → 5 | Open |
-| #11 player_pending_withdrawal · p101 | EUR | 4000 → 0 | 1 → 3 | Open |
-| #12 house_fee_income · shard 0 | EUR | new → 150 | 1 | Open |
+| #3 psp_clearing · Skrill | EUR | -19800 → -16050 | 5 → 6 | Open |
+| #12 player_pending_withdrawal · p101 | EUR | 4000 → 0 | 1 → 4 | Open |
+| #13 house_fee_income · shard 0 | EUR | new → 150 | 1 | Open |
+| #14 tax_payable · BR | EUR | new → 100 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -911,13 +1021,22 @@ config). Over RabbitMQ also `"event": "withdrawal_paid"`.
         "type_id": 41
       },
       {
-        "balance": -16150,
+        "balance": -16050,
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
         "ref": "Skrill",
         "status_id": 1,
         "type_id": 70
+      },
+      {
+        "balance": 100,
+        "currency_id": 978,
+        "money_type_id": 1,
+        "owner_id": 0,
+        "ref": "BR",
+        "status_id": 1,
+        "type_id": 72
       }
     ],
     "journal_entry_id": 8,
@@ -968,33 +1087,33 @@ provider declined it, a conversion failed.
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **10** | 7 WithdrawalReturned | 9 WithdrawalCancelByPlayer | `tx-06:withdrawal_returned` |
+| **10** | 7 WithdrawalReturned | 9 WithdrawalCancelByPlayer | `00000000-0000-4000-8000-000000000006:withdrawal_returned` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 10 | 1 payment_transaction | tx-06 |
+| 10 | 1 payment_transaction | 00000000-0000-4000-8000-000000000006 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 11 | #11 player_pending_withdrawal · p101 | #1 player_available · p101 | 1000 |
+| 13 | #12 player_pending_withdrawal · p101 | #1 player_available · p101 | 1000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 21 | 11 | #11 player_pending_withdrawal · p101 | 5 | -1000 | 0 |
-| 22 | 11 | #1 player_available · p101 | 4 | +1000 | 6000 |
+| 25 | 13 | #12 player_pending_withdrawal · p101 | 6 | -1000 | 0 |
+| 26 | 13 | #1 player_available · p101 | 4 | +1000 | 6000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 5000 → 6000 | 3 → 4 | Open |
-| #11 player_pending_withdrawal · p101 | EUR | 1000 → 0 | 4 → 5 | Open |
+| #12 player_pending_withdrawal · p101 | EUR | 1000 → 0 | 5 → 6 | Open |
 
 <details><summary>The full response</summary>
 
@@ -1070,33 +1189,33 @@ only a [confiscation](#fundsconfiscated--post-fundsconfiscate) moves it.
 
 | id | template | reason | idempotency_key |
 |---|---|---|---|
-| **12** | 8 WithdrawalWithheld | 8 WithdrawalDeclineByPrm | `tx-07:withdrawal_withheld` |
+| **12** | 8 WithdrawalWithheld | 8 WithdrawalDeclineByPrm | `00000000-0000-4000-8000-000000000007:withdrawal_withheld` |
 
 `ledger_journal_entry_link`
 
 | journal_entry_id | type | ref |
 |---|---|---|
-| 12 | 1 payment_transaction | tx-07 |
+| 12 | 1 payment_transaction | 00000000-0000-4000-8000-000000000007 |
 
 `ledger_transfer`
 
 | id | from | to | amount |
 |---|---|---|---|
-| 13 | #11 player_pending_withdrawal · p101 | #13 player_withheld · p101 · tx-07 | 500 |
+| 15 | #12 player_pending_withdrawal · p101 | #15 player_withheld · p101 · 00000000-0000-4000-8000-000000000007 | 500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 25 | 13 | #11 player_pending_withdrawal · p101 | 7 | -500 | 0 |
-| 26 | 13 | #13 player_withheld · p101 · tx-07 | 1 | +500 | 500 |
+| 29 | 15 | #12 player_pending_withdrawal · p101 | 8 | -500 | 0 |
+| 30 | 15 | #15 player_withheld · p101 · 00000000-0000-4000-8000-000000000007 | 1 | +500 | 500 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #11 player_pending_withdrawal · p101 | EUR | 500 → 0 | 6 → 7 | Open |
-| #13 player_withheld · p101 · tx-07 | EUR | new → 500 | 1 | Open |
+| #12 player_pending_withdrawal · p101 | EUR | 500 → 0 | 7 → 8 | Open |
+| #15 player_withheld · p101 · 00000000-0000-4000-8000-000000000007 | EUR | new → 500 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -1183,21 +1302,21 @@ the amount (`InsufficientFunds`).
 
 | id | from | to | amount |
 |---|---|---|---|
-| 14 | #13 player_withheld · p101 · tx-07 | #14 house_confiscation | 500 |
+| 16 | #15 player_withheld · p101 · 00000000-0000-4000-8000-000000000007 | #16 house_confiscation | 500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 27 | 14 | #13 player_withheld · p101 · tx-07 | 2 | -500 | 0 |
-| 28 | 14 | #14 house_confiscation | 1 | +500 | 500 |
+| 31 | 16 | #15 player_withheld · p101 · 00000000-0000-4000-8000-000000000007 | 2 | -500 | 0 |
+| 32 | 16 | #16 house_confiscation | 1 | +500 | 500 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #13 player_withheld · p101 · tx-07 | EUR | 500 → 0 | 1 → 2 | Open |
-| #14 house_confiscation | EUR | new → 500 | 1 | Open |
+| #15 player_withheld · p101 · 00000000-0000-4000-8000-000000000007 | EUR | 500 → 0 | 1 → 2 | Open |
+| #16 house_confiscation | EUR | new → 500 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -1283,21 +1402,21 @@ staff writes it off.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 71 | #43 house_bad_debt_expense | #40 player_debt · p107 | 3500 |
+| 73 | #45 house_bad_debt_expense | #42 player_debt · p107 | 3500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 141 | 71 | #43 house_bad_debt_expense | 1 | -3500 | -3500 |
-| 142 | 71 | #40 player_debt · p107 | 2 | +3500 | 0 |
+| 145 | 73 | #45 house_bad_debt_expense | 1 | -3500 | -3500 |
+| 146 | 73 | #42 player_debt · p107 | 2 | +3500 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #40 player_debt · p107 | EUR | -3500 → 0 | 1 → 2 | Open |
-| #43 house_bad_debt_expense | EUR | new → -3500 | 1 | Open |
+| #42 player_debt · p107 | EUR | -3500 → 0 | 1 → 2 | Open |
+| #45 house_bad_debt_expense | EUR | new → -3500 | 1 | Open |
 
 <details><summary>The full response</summary>
 

@@ -122,11 +122,11 @@ type with a ref type requires a ref; a type without one takes none.
 | 1 | `GameSession` | a poker table or a tournament table (session) | `player_in_play` | `table-7`, `T-100-table-1` |
 | 2 | `QueueEntry` | a waitlist entry, for a cash table or a tournament | `player_in_waitlist` | `wl-1`, `wl-T-100-102` |
 | 3 | `Competition` | a tournament | `tournament_pool`, `tournament_chip_issuer` | `T-100` |
-| 4 | `Counterparty` | a payment provider's name or a casino aggregator's id | `provider_clearing`, `casino_aggregator_clearing`, `house_psp_fee_expense` | `Skrill`, `Neteller`, `evo` |
+| 4 | `Counterparty` | a payment provider's name or a casino aggregator's id | `psp_clearing`, `casino_aggregator_clearing`, `house_psp_fee_expense` | `Skrill`, `Neteller`, `evo` |
 | 5 | `Campaign` | a promotional campaign | `house_bonus_expense` | `welcome-2026`, `welcome-v2` |
-| 6 | `Bonus` | one casino bonus (before activation, the qualifying deposit's uuid) | `player_bonus_deposit`, `player_bonus_winnings`, `bonus_allowance`, `bonus_live` | `bonus-e1`, `tx-11` |
+| 6 | `Bonus` | one casino bonus (before activation, the qualifying deposit's uuid) | `player_bonus_deposit`, `player_bonus_winnings`, `bonus_allowance`, `bonus_live` | `bonus-e1`, `00000000-0000-4000-8000-000000000011` |
 | 7 | `Shard` | a slice of a busy house account, `0`…`15` | `house_rake`, `house_rake_points_issuer`, `house_fee_income` | `5`, `12`, `0` |
-| 8 | `PaymentTransaction` | a payment transaction's uuid | `player_deposit_hold`, `player_withheld` | `tx-02`, `tx-07` |
+| 8 | `PaymentTransaction` | a payment transaction's uuid | `player_deposit_hold`, `player_withheld` | `00000000-0000-4000-8000-000000000002`, `00000000-0000-4000-8000-000000000007` |
 | 9 | `Country` | a tax country | `tax_payable` | `BR` |
 
 **Shards.** Every poker hand posts its rake to one of 16 `house_rake` accounts (and its rake points
@@ -142,7 +142,7 @@ searchable from the outside: every entry of a payment, of a table, of a round.
 | # | Link type | Points at | Set by |
 | --- | --- | --- | --- |
 | 1 | `PaymentTransaction` | the payment transaction's uuid | every payment, casino deposit reservations and activations |
-| 2 | `PaymentTransactionState` | the platform's payment state row, when the caller sends it | payments (not on the HTTP API yet) |
+| 2 | `PaymentTransactionState` | the platform's payment state row, when the caller sends it | payments with `state_row_id` |
 | 3 | `GameSession` | the table | poker buy-in, cash-out, hands, rakeback and promo credits to a table |
 | 4 | `GameRound` | the poker hand or the casino round | hands, casino bets, wins, rollbacks |
 | 5 | `Competition` | the tournament | every tournament operation |
@@ -190,7 +190,7 @@ zero; for the others the ledger refuses any operation that would take them there
 | 55 | `house_psp_fee_expense` | House | Counterparty | **yes** |
 | 56 | `house_bad_debt_expense` | House | — | **yes** |
 | 57 | `house_managed_float` | House | — | **yes** |
-| 70 | `provider_clearing` | External | Counterparty | **yes** |
+| 70 | `psp_clearing` | External | Counterparty | **yes** |
 | 71 | `casino_aggregator_clearing` | External | Counterparty | **yes** |
 | 72 | `tax_payable` | External | Country | no |
 | 73 | `house_fx_position` | House | — | **yes** |
@@ -210,7 +210,7 @@ the player's too, but locked somewhere.
 Spendable and withdrawable money. Every credit to a player ends here unless something locks it.
 One per player, money type and currency (Alice's euros and Alice's dollars are two). Never negative:
 a payment the player can't afford is refused, and a debt goes to `player_debt` instead.
-*Moved by* almost every operation. *Example:* `#1 player_available · p101`, created by Alice's
+*Moved by* almost every operation. *Example:* `player_available · p101`, created by Alice's
 first deposit.
 
 #### 2 `player_in_waitlist`
@@ -218,42 +218,42 @@ first deposit.
 A buy-in set aside while the player waits for a seat, one per waitlist entry (cash table or
 tournament). Closed when the entry ends: seated, left, or restored. *Moved by* `PokerWaitlistReserved`,
 `PokerWaitlistReturned`, `PokerBoughtIn`, `TournamentBoughtIn`, `PokerRestored`. *Example:*
-`#15 player_in_waitlist · p101 · wl-1`.
+`player_in_waitlist · p101 · wl-1`.
 
 #### 3 `player_in_play`
 
 Money (or tournament chips) brought into a game and not yet taken out, one per table or tournament
 session. For poker: the player's stack as of the last finished hand. Closed when the player leaves
 the table. *Moved by* poker buy-in, hands, cash-out, rakeback and promo credits to a table, restore;
-tournament buy-in (chips), cash-out, refund. *Examples:* `#16 player_in_play · p101 · table-7` (EUR),
-`#28 player_in_play · p101 · T-100-table-1` (chips).
+tournament buy-in (chips), cash-out, refund. *Examples:* `player_in_play · p101 · table-7` (EUR),
+`player_in_play · p101 · T-100-table-1` (chips).
 
 #### 4 `player_pending_withdrawal`
 
 Money the player asked to withdraw, not yet paid out. One per player and money config, shared by
 all the player's open withdrawals (a withdrawal's own transaction is on the entry's link, not on the
 account). *Moved by* `WithdrawalRequested` (in), `WithdrawalPaid`, `WithdrawalReturned`,
-`WithdrawalWithheld`, `FundsConfiscated` (out). *Example:* `#11 player_pending_withdrawal · p101`.
+`WithdrawalWithheld`, `FundsConfiscated` (out). *Example:* `player_pending_withdrawal · p101`.
 
 #### 5 `player_withheld`
 
 A withdrawal that PRM or risk declined: still the player's money, but neither playable nor
 withdrawable; one per declined withdrawal (its transaction). Terminal: only a confiscation moves it
 on. Player-facing totals leave it out; admin views show it as its own line. *Example:*
-`#13 player_withheld · p101 · tx-07`.
+`player_withheld · p101 · 00000000-0000-4000-8000-000000000007`.
 
 #### 6 `player_deposit_hold`
 
 A deposit the provider approved but PRM holds for review, one per payment transaction. Released to
 the player or refunded to the payer, and closed either way. *Example:*
-`#4 player_deposit_hold · p102 · tx-02`.
+`player_deposit_hold · p102 · 00000000-0000-4000-8000-000000000002`.
 
 #### 8 `player_bonus_deposit`
 
 The qualifying deposit a casino bonus locks: playable in the casino, not withdrawable. Keyed by the
-deposit's uuid while it is reserved (`… · tx-11`), and by the bonus once the bonus activates
+deposit's uuid while it is reserved (`… · 00000000-0000-4000-8000-000000000011`), and by the bonus once the bonus activates
 (`… · bonus-e1`); returned to available when the bonus settles. *Moved by* the casino bonus
-operations and casino bets on a bonus. *Example:* `#47 player_bonus_deposit · p105 · bonus-e1`.
+operations and casino bets on a bonus. *Example:* `player_bonus_deposit · p105 · bonus-e1`.
 
 #### 9 `player_debt`
 
@@ -261,13 +261,13 @@ What the player owes: a chargeback of money already spent, a casino rollback of 
 **Negative = owed.** Every deposit repays it first. One per player and money config, created (at 0)
 by the player's first deposit. *Moved by* `DepositChargedBack`, `CasinoRolledBack` (out: the debt
 grows), `DepositApproved`, `DepositReleased`, `DebtWrittenOff` (in: it shrinks). *Example:*
-`#7 player_debt · p102`: −7000 after Bob's chargeback, 0 after his next deposit.
+`player_debt · p102`: −7000 after Bob's chargeback, 0 after his next deposit.
 
 #### 10 `player_bonus_winnings`
 
 Real winnings held while a casino bonus is live: the player's money, playable in the casino, not
 withdrawable until the bonus settles (then paid within the bonus's allowance, the rest forfeited).
-*Example:* `#48 player_bonus_winnings · p105 · bonus-e1`.
+*Example:* `player_bonus_winnings · p105 · bonus-e1`.
 
 ### Casino bonus counters
 
@@ -279,26 +279,26 @@ state is kept, locked and checked like a balance.
 What one casino bonus may still pay out as real money: its cash-out cap minus what it delivered
 (money type `Allowance`). Opened at activation (fixed mode) or at settlement (freespin mode); every
 payout within the cap takes from it. Closed when the bonus is cancelled. *Example:*
-`#49 bonus_allowance · p105 · bonus-e1`: 50000 → 37000 → 35000.
+`bonus_allowance · p105 · bonus-e1`: 50000 → 37000 → 35000.
 
 #### 24 `bonus_control_source`
 
 The house-side counterpart of every allowance and live flag, one per counter money type and
-currency: minus the open allowances, minus the live flags. *Example:* `#50 bonus_control_source`
-(allowance EUR), `#51 bonus_control_source` (slot EUR).
+currency: minus the open allowances, minus the live flags. *Example:* `bonus_control_source`
+(allowance EUR), `bonus_control_source` (slot EUR).
 
 #### 25 `bonus_live_slot`
 
 1 while the player has a live casino bonus in this currency, 0 otherwise (money type `BonusSlot`).
 It is what enforces **one live bonus per player and currency**: an activation while it is 1 is
-refused. *Example:* `#52 bonus_live_slot · p105`.
+refused. *Example:* `bonus_live_slot · p105`.
 
 #### 26 `bonus_live`
 
 1 while this bonus is live (money type `BonusSlot`); closed when it settles. Its state, together
 with the allowance's, is the bonus's state: live (1) → `Active`; closed with the allowance open →
 `Completed`; closed with the allowance closed → `Cancelled`. *Example:*
-`#53 bonus_live · p105 · bonus-e1`.
+`bonus_live · p105 · bonus-e1`.
 
 ### Rake points
 
@@ -307,13 +307,13 @@ with the allowance's, is the bonus's state: live (1) → `Active`; closed with t
 The player's participation rake, exact, in points: millionths of a cent, in the raked money type's
 `RakePoints…` money type. A counter, not money: the rake itself is in `house_rake`. Only grows;
 rakeback, deposit and referral bonuses read it and pay money, rounded once, when they pay.
-*Example:* `#20 player_rake_points · p101`: 30000000 = 30 cents of rake attributed to Alice.
+*Example:* `player_rake_points · p101`: 30000000 = 30 cents of rake attributed to Alice.
 
 #### 28 `house_rake_points_issuer`
 
 The counterpart of rake points, sharded like `house_rake`: minus every point issued. Invariant I11
 holds it to exactly `house_rake` × 1,000,000 per currency. *Example:*
-`#22 house_rake_points_issuer · shard 5`: −50000000 next to `#19 house_rake · shard 5`: 50.
+`house_rake_points_issuer · shard 5`: −50000000 next to `house_rake · shard 5`: 50.
 
 ### Tournaments
 
@@ -322,13 +322,13 @@ holds it to exactly `house_rake` × 1,000,000 per currency. *Example:*
 The prize pool, owner `Pool`: money owed to the participants, not house income. Buy-ins go in,
 prizes and refunds go out; the house's overlay tops it up when a guaranteed prize is larger. Must be
 0 when the tournament closes (its rest goes to `house_fee_income`). *Example:*
-`#27 tournament_pool · T-100`.
+`tournament_pool · T-100`.
 
 #### 31 `tournament_chip_issuer`
 
 Issues the tournament's chips (money type `TournamentChips`): minus the chips in play. Chips come
 from it at buy-in and go back to it (burned) when a player leaves or is refunded. Must be 0 when the
-tournament closes. *Example:* `#29 tournament_chip_issuer · T-100`: −20000 with two players seated.
+tournament closes. *Example:* `tournament_chip_issuer · T-100`: −20000 with two players seated.
 
 ### House income
 
@@ -364,15 +364,16 @@ the opposite sign, is the cost.
 | 52 | `house_payroll_expense` | — | pay for work (volunteers, employees) | `PayrollPaid` |
 | 53 | `house_compensation_expense` | — | making good a problem the house caused | `CompensationPaid` |
 | 54 | `house_overlay_expense` | — | what a guaranteed tournament prize lacks in the pool | `TournamentPrizeAwarded` |
-| 55 | `house_psp_fee_expense` | the provider | payment-provider fees the house absorbs on deposits | `DepositApproved` (not on the HTTP API yet) |
+| 55 | `house_psp_fee_expense` | the provider | payment-provider fees the house absorbs on deposits | `DepositApproved` with `house_absorbed_fee` |
 | 56 | `house_bad_debt_expense` | — | player debt written off | `DebtWrittenOff` |
 | 57 | `house_managed_float` | — | the source and sink of house-managed players' money | `ManagedToppedUp`, `ManagedFlushed` |
 
 ### Counterparties and operations
 
-#### 70 `provider_clearing`
+#### 70 `psp_clearing`
 
-Money in transit with a payment provider, one per provider (its name is the ref) and money config.
+Money in transit with a payment service provider (PSP), one per provider (its name is the ref) and
+money config.
 Deposits come from it (it goes negative: the provider owes us what it collected), withdrawals go to
 it. Must match the provider's settlement reports.
 
@@ -384,7 +385,7 @@ players lost more than they won there — the casino's net result.
 #### 72 `tax_payable`
 
 Tax withheld from players' withdrawals, owed to a tax authority, one per country. Never negative.
-(Only reachable through the library's withdrawal extras, not the HTTP API yet.)
+Booked by `WithdrawalPaid` with `tax` and `tax_country`.
 
 #### 73 `house_fx_position`
 
@@ -497,7 +498,7 @@ the caller's reason accepts any of them. The table below is the intended mapping
 | 93 | `CasinoBonusCompleted` | a casino bonus met its wagering | `CasinoBonusSettled` |
 | 94 | `CasinoWageringBet` | a stake that counts toward wagering | `CasinoBetPlaced` |
 | 95 | `PromoCodeBonus` | a promo-code bonus | `PromoCredited` |
-| 96 | `CasinoBonusForfeiture` | a casino bonus cancelled or forfeited | `CasinoBonusSettled`, `WithdrawalRequested` |
+| 96 | `CasinoBonusForfeiture` | a casino bonus cancelled or forfeited | `CasinoBonusSettled` (a forfeiture inside a withdrawal request is booked under the request's 41) |
 | 97 | `CasinoDepositReserved` | a deposit set aside for a casino bonus | `CasinoDepositReserved` |
 | 98 | `CasinoDepositReleased` | that reservation released | `CasinoDepositReleased` |
 | 99 | `CasinoBonusActivated` | a casino bonus activated | `CasinoBonusActivated` |

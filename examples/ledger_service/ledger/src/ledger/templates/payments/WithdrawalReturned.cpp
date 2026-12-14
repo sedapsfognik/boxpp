@@ -12,10 +12,10 @@
 namespace ledger::templates::withdrawal
 {
 
-Result<JournalEntrySpec> returned(const WithdrawalReturned& request, const std::optional<WithdrawalExtras>& extras) noexcept
+Result<JournalEntrySpec> returned(const WithdrawalReturned& request) noexcept
 {
   const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
-  const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_returned");
+  const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), "withdrawal_returned");
   const Account pendingAccount   = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   return journalEntrySpec({
@@ -23,7 +23,7 @@ Result<JournalEntrySpec> returned(const WithdrawalReturned& request, const std::
     .template_version = chart::version1(),
     .reason_id        = request.reason_id(),
     .idempotency_key  = key,
-    .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
+    .links            = payments::links(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
     .transfers        = {transfer(pendingAccount, availableAccount, request.funds().amount())},
   });
 }

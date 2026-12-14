@@ -25,14 +25,14 @@ Result<JournalEntrySpec> chargedBack(const DepositChargedBack& request) noexcept
   const PositiveCents amount     = request.funds().amount();
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
-  const Account clearingAccount  = providerClearingAccount(request.provider(), moneyConfig);
+  const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig);
   return journalEntrySpec(
     {
       .template_id      = JournalTemplate::DepositChargedBack,
       .template_version = chart::version1(),
       .reason_id        = UpdateBalanceReason::DepositChargedBack,
       .idempotency_key  = key,
-      .links            = payments::links(request.transaction_id(), std::nullopt, request.provider_tx_id()),
+      .links            = payments::links(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
       .reads            = {availableAccount, debtAccount, clearingAccount},
       .planner_input    = payments::plannerInput({request.player_id().toString(), ledger_api::toStringStd(request.provider()), amount.toString()}),
     },

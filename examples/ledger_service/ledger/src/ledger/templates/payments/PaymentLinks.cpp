@@ -20,14 +20,4 @@ links(const boxpp::Uuid& transactionId, const std::optional<ExternalRefId>& stat
   return paymentLinks;
 }
 
-std::optional<ExternalRefId> stateRowIdOf(const std::optional<DepositExtras>& extras) noexcept
-{
-  return extras ? extras->state_row_id() : std::nullopt;
-}
-
-std::optional<ExternalRefId> stateRowIdOf(const std::optional<WithdrawalExtras>& extras) noexcept
-{
-  return extras ? extras->state_row_id() : std::nullopt;
-}
-
 } // namespace ledger::templates::payments

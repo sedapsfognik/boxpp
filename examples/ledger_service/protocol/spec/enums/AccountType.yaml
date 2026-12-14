@@ -43,7 +43,7 @@ values:
   - HouseBadDebtExpense: 56 # player debt the house writes off
   - HouseManagedFloat: 57 # source and sink of money for house-managed players
   # Counterparties and operations
-  - ProviderClearing: 70 # money in transit with a payment provider
+  - PspClearing: 70 # money in transit with a payment service provider (PSP); the provider is its ref
   - CasinoAggregatorClearing: 71 # money in transit with a casino aggregator
   - TaxPayable: 72 # tax withheld from players, owed to a tax authority, per country
   - HouseFxPosition: 73 # open currency exposure from conversions, one per currency

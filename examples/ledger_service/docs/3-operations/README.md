@@ -75,8 +75,8 @@ Most requests extend one of a few base requests; each operation lists only what 
 
 | Base | Fields | Used by |
 | --- | --- | --- |
-| `Payment` | `player_id`, `funds` (`Funds`), `provider` (`PaymentProvider`), `transaction_id` (uuid), `provider_tx_id` (optional `ExternalRefId`) | deposits, withdrawals, chargebacks |
-| `PaymentHold` | `player_id`, `money_config`, `provider`, `transaction_id`, `provider_tx_id` (optional) — no amount: the whole hold moves | `DepositReleased`, `DepositRefunded` |
+| `Payment` | `player_id`, `funds` (`Funds`), `provider` (`PaymentProvider`), `transaction_id` (uuid), `provider_tx_id` and `state_row_id` (optional `ExternalRefId`s) | deposits, withdrawals, chargebacks |
+| `PaymentHold` | `player_id`, `money_config`, `provider`, `transaction_id`, `provider_tx_id` and `state_row_id` (optional) — no amount: the whole hold moves | `DepositReleased`, `DepositRefunded` |
 | `Operation` | `idempotency_key` | `PokerHandNetsSettled` |
 | `PlayerOperation` | `player_id`, `idempotency_key` | most player operations |
 | `PlayerOperationWithReason` | `PlayerOperation` + `reason_id` (`UpdateBalanceReason`) | operations whose reason the caller chooses |

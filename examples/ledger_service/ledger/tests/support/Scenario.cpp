@@ -6,7 +6,6 @@
 #include "CasinoWinPaidValidator.hpp"
 #include "DepositApprovedValidator.hpp"
 #include "DepositChargedBackValidator.hpp"
-#include "DepositExtrasValidator.hpp"
 #include "HandSettlementValidator.hpp"
 #include "P2pTransferredValidator.hpp"
 #include "PokerBoughtInValidator.hpp"
@@ -232,10 +231,9 @@ PostingResult Scenario::approveDeposit(const std::uint64_t stepNumber) noexcept
   const std::int64_t amount                  = randomAmount(500);
   const ledger_api::PaymentProvider provider = random_() % 2 ? ledger_api::PaymentProvider::Skrill : ledger_api::PaymentProvider::MuchBetter;
   const std::optional<std::int64_t> fee      = random_() % 3 == 0 ? std::optional<std::int64_t>(randomAmount(5)) : std::nullopt;
-  const std::optional<DepositExtras> extras =
-    fee ? std::optional<DepositExtras>(make<DepositExtrasValidator>({.house_absorbed_fee = funds(moneyConfig, *fee)})) : std::nullopt;
-  return post(templates::deposit::approved(
-    request<DepositApprovedValidator>(jsonObject(paymentFields(player, moneyConfig, amount, provider, uuid(1000000 + stepNumber)))), extras));
+  const std::string payment                  = paymentFields(player, moneyConfig, amount, provider, uuid(1000000 + stepNumber));
+  const std::string absorbedFee              = fee ? "," + jsonFunds("house_absorbed_fee", moneyConfig, *fee) : std::string();
+  return post(templates::deposit::approved(request<DepositApprovedValidator>(jsonObject(payment + absorbedFee))));
 }
 
 PostingResult Scenario::requestWithdrawal(const std::uint64_t stepNumber) noexcept

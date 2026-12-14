@@ -204,9 +204,9 @@ Account houseManagedFloatAccount(const MoneyConfig& moneyConfig) noexcept
   return ownedByNoPlayer(AccountType::HouseManagedFloat, moneyConfig);
 }
 
-Account providerClearingAccount(const PaymentProvider provider, const MoneyConfig& moneyConfig) noexcept
+Account pspClearingAccount(const PaymentProvider provider, const MoneyConfig& moneyConfig) noexcept
 {
-  return ownedByNoPlayer(AccountType::ProviderClearing, moneyConfig, ledger_api::toStringStd(provider));
+  return ownedByNoPlayer(AccountType::PspClearing, moneyConfig, ledger_api::toStringStd(provider));
 }
 
 Account casinoAggregatorClearingAccount(const ExternalRefId& aggregatorId, const MoneyConfig& moneyConfig) noexcept
