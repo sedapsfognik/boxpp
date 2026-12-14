@@ -125,9 +125,9 @@ variable "database_replica_size" {
 }
 
 variable "instance_pool_size" {
-  description = "Each ledger pod's database connections. Few: on the 2-vCPU database 4 per pod served the most with the least latency (rate 100: 8 per pod 590 req/s, p99 2.3 s; 14 per pod 485, p99 3.1 s): past ~2 per database core more connections only add contention. A pod's HTTP threads wait for one"
+  description = "Each ledger pod's database connections. On the 2-vCPU database, with connections recycled across pods (keep_alive_requests), 8 per pod served rate 100 with p99 1.4 s against 2.1–2.3 s for 4 (requests queued for a connection) and 3.1 s for 14 (statements queued for the database's CPU). A pod's HTTP threads wait for one"
   type        = number
-  default     = 4
+  default     = 8
 }
 
 module "spec" {
