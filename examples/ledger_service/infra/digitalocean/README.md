@@ -149,7 +149,9 @@ You need: Docker (`tools/boxpp-terraform` runs Terraform from its image), `kubec
    kubectl -n ledger port-forward svc/ledger-service 9180 9181
    ```
 
-   With the port-forward open, `scripts/story.sh` works against the cluster. The API keys:
+   With the port-forward open, `scripts/story.sh` works against the cluster with
+   `KUBE_NAMESPACE=ledger SERVICE=deploy/ledger-service-chron RABBITMQ=ledger-service-rabbitmq-payments-0`
+   and the two keys as `PUBLIC_KEY` / `ADMIN_KEY`. The API keys:
    `tools/boxpp-terraform -chdir=…/k8s output -json api_keys`.
 6. **Watch it scale.** Run load through the port-forward (or from a pod in the cluster) and watch
    `kubectl -n ledger get hpa,pods -w` in a second terminal: pods appear as CPU passes 70%; when
@@ -160,17 +162,21 @@ You need: Docker (`tools/boxpp-terraform` runs Terraform from its image), `kubec
 To remove everything: `destroy` the k8s stack, then the cloud stack. The database's data goes with
 it.
 
-## Not verified yet (first apply)
+## First apply (staging, 2026-12-14)
 
-Everything here passed `terraform validate` and a `plan` of the Kubernetes module against the
-ledger's spec; nothing has been applied to DigitalOcean yet. To check on the first apply:
+Both stacks applied cleanly: the cloud stack in about 8 minutes (the cluster 7½, the database
+less), the Kubernetes stack in about a minute. What it settled:
 
-- the migrations Job's `access` step: it assumes `doadmin` owns the database it created, so it may
-  grant `CREATE` on `public` to `ledger_owner`;
-- metrics-server's kubelet connection on DOKS (if `kubectl top nodes` fails, the chart needs
-  `--kubelet-insecure-tls`);
-- the GitHub build's time and disk (the image builds its C++ dependencies from source);
-- the database's throughput on DigitalOcean (step 6).
+- the migrations Job's `access` step works: `doadmin` may grant `CREATE` on `public` to
+  `ledger_owner`, and the service's user reads and writes rows only;
+- metrics-server needs no extra flag on DOKS (`kubectl top pods` and the HPA read CPU at once);
+- the GitHub build (C++ dependencies from source, every test) takes about 23 minutes on a cold
+  cache, within the runner's disk;
+- the node pool starts with 3 nodes whatever `min_nodes` says; the autoscaler takes the idle one
+  away within about 20 minutes;
+- `scripts/story.sh` passes end to end through the port-forward, RabbitMQ and reconcile included.
+
+Still open: the database's throughput on DigitalOcean (step 6).
 
 ## Before production
 

@@ -26,6 +26,7 @@ on:
       - examples/ledger_service/**
       - '!examples/ledger_service/infra/**'
       - '!examples/ledger_service/docs/**'
+      - '!examples/ledger_service/scripts/**'
       - '!**/*.md'
   push:
     branches: [develop]
@@ -40,6 +41,7 @@ on:
       - examples/ledger_service/**
       - '!examples/ledger_service/infra/**'
       - '!examples/ledger_service/docs/**'
+      - '!examples/ledger_service/scripts/**'
       - '!**/*.md'
 
 # One build per branch at a time; a newer commit cancels the older build.

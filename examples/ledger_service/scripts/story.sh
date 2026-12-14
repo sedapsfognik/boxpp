@@ -18,6 +18,19 @@ PUBLIC_KEY=${PUBLIC_KEY:-public-api-key-change-in-production}
 ADMIN_KEY=${ADMIN_KEY:-secret-api-key-change-in-production}
 SERVICE=${SERVICE:-ledger-service-service}
 RABBITMQ=${RABBITMQ:-ledger-service-rabbitmq-payments}
+# Against the cluster (infra/digitalocean), with the port-forward open:
+#   KUBE_NAMESPACE=ledger SERVICE=deploy/ledger-service-chron RABBITMQ=ledger-service-rabbitmq-payments-0 \
+#   PUBLIC_KEY=... ADMIN_KEY=... scripts/story.sh
+KUBE_NAMESPACE=${KUBE_NAMESPACE:-}
+
+in_rabbitmq() {
+  if [[ -n $KUBE_NAMESPACE ]]; then kubectl -n "$KUBE_NAMESPACE" exec "$RABBITMQ" -- "$@"
+  else docker exec "$RABBITMQ" "$@"; fi
+}
+service_logs() {
+  if [[ -n $KUBE_NAMESPACE ]]; then kubectl -n "$KUBE_NAMESPACE" logs "$SERVICE" 2>&1
+  else docker logs "$SERVICE" 2>&1; fi
+}
 
 # Every value on the wire is a number or an enum (protocol/spec/enums):
 EUR=978                # Currency: ISO 4217 numeric
@@ -117,7 +130,7 @@ out=$(post /withdrawal/request "{\"player_id\":$alice,\"funds\":$(funds 5000),\"
 expect 200 "$out" "withdrawal requested"
 
 step "The payments service publishes withdrawal_paid on RabbitMQ (1.00 fee kept by the house)"
-docker exec "$RABBITMQ" sh -c 'rabbitmqadmin -u "$RABBITMQ_DEFAULT_USER" -p "$RABBITMQ_DEFAULT_PASS" publish exchange=payments.events routing_key=payment.withdrawal.paid payload="$0"' \
+in_rabbitmq sh -c 'rabbitmqadmin -u "$RABBITMQ_DEFAULT_USER" -p "$RABBITMQ_DEFAULT_PASS" publish exchange=payments.events routing_key=payment.withdrawal.paid payload="$0"' \
   "{\"event\":\"withdrawal_paid\",\"player_id\":$alice,\"funds\":$(funds 5000),\"provider\":$SKRILL,\"transaction_id\":\"$withdrawal\",\"fee_to_house\":$(funds 100)}"
 pending() {
   get "/players/$alice/balances" | python3 -c 'import json,sys; a=[x for x in json.load(sys.stdin)["accounts"] if x["type_id"]=='"$PENDING_WITHDRAWAL"']; print(a[0]["balance"] if a else 0)'
@@ -245,7 +258,7 @@ balances "$erin"
 
 step "Reconciliation (chron/reconcile, every minute)"
 # The job runs every minute: wait for a run that starts after the story's last posting.
-runs() { docker logs "$SERVICE" 2>&1 | grep -c "\[ledger\] reconciled" || true; }
+runs() { service_logs | grep -c "\[ledger\] reconciled" || true; }
 before=$(runs)
 for _ in $(seq 1 75); do
   if [ "$(runs)" -gt "$before" ]; then
@@ -253,6 +266,6 @@ for _ in $(seq 1 75); do
   fi
   sleep 1
 done
-docker logs "$SERVICE" 2>&1 | grep "\[ledger\] reconciled\|violated" | tail -1
+service_logs | grep "\[ledger\] reconciled\|violated" | tail -1
 
 printf '\n\033[1;32mStory complete.\033[0m\n'
