@@ -81,7 +81,7 @@ JournalEntryLink campaignLink(const RefId& campaignId) noexcept
 
 JournalEntryLink journalEntryLink(const JournalEntryId& journalEntryId) noexcept
 {
-  return linkOf(LinkType::JournalEntry, std::to_string(journalEntryId.value()));
+  return linkOf(LinkType::JournalEntry, journalEntryId.toString());
 }
 
 } // namespace ledger::templates

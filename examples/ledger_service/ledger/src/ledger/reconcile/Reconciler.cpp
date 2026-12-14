@@ -10,7 +10,7 @@
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/core/StableText.hpp"
+#include "ledger/core/JsonText.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/TextForPeople.hpp"
@@ -94,7 +94,7 @@ void checkJournalEntry(const JournalEntryData& journalEntry, const std::map<Acco
     const MoneyConfig* const moneyConfig = boxpp::valueAt(moneyConfigs, posting.account_id());
     if (!moneyConfig)
     {
-      addViolation(report, "I1", journalEntryId, "posting on unknown account " + std::to_string(posting.account_id().value()));
+      addViolation(report, "I1", journalEntryId, "posting on unknown account " + posting.account_id().toString());
       continue;
     }
     sums.try_emplace(*moneyConfig, 0).first->second += posting.amount().value();
@@ -225,7 +225,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
   const OwnerTypeDef* const ownerType = type ? catalog_.ownerType(type->owner_type_id()) : nullptr;
   if (type && ownerType && ownerType->has_owner_id() && reconciliation.ownerExists && !reconciliation.ownerExists(type->owner_type_id(), account.owner_id()))
   {
-    addViolation(report, "I10", id, "owner " + std::to_string(account.owner_id().value()) + " does not exist");
+    addViolation(report, "I10", id, "owner " + account.owner_id().toString() + " does not exist");
   }
 
   const StorageResult<std::optional<CheckpointData>> readCheckpoint = storage_.checkpoint(account.id());
@@ -276,7 +276,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
   }
   if (balance != accountBalance)
   {
-    addViolation(report, "I2", id, "running balance " + std::to_string(accountBalance.value()) + " != sum of postings " + std::to_string(balance.value()));
+    addViolation(report, "I2", id, "running balance " + accountBalance.toString() + " != sum of postings " + balance.toString());
   }
   if (type && !type->allow_negative() && accountBalance < 0)
   {
@@ -284,7 +284,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
   }
   if (account.status_id() == AccountStatus::Closed && accountBalance != 0)
   {
-    addViolation(report, "I7", id, "closed account holds " + std::to_string(accountBalance.value()));
+    addViolation(report, "I7", id, "closed account holds " + accountBalance.toString());
   }
 
   const bool clean = report.violations.size() == violationsBefore;
@@ -349,8 +349,7 @@ std::optional<std::string> Reconciler::checkBalanceSums(ReconcileReport::Fields&
       addViolation(report,
                    "I9",
                    0,
-                   "money config " + stableText(MoneyConfigSumDataValidator::toMoneyConfig(moneyConfigSum)) + " sums to " +
-                     std::to_string(moneyConfigSum.sum().value()));
+                   "money config " + jsonText(MoneyConfigSumDataValidator::toMoneyConfig(moneyConfigSum)) + " sums to " + moneyConfigSum.sum().toString());
     }
   }
   return std::nullopt;
@@ -382,7 +381,7 @@ std::optional<std::string> Reconciler::checkBalanceLink(const BalanceLink& link,
     }
     else if (sum != 0)
     {
-      addViolation(report, "I11", 0, linkName + ": money config " + stableText(moneyConfig) + " has no linked money config");
+      addViolation(report, "I11", 0, linkName + ": money config " + jsonText(moneyConfig) + " has no linked money config");
     }
   }
   std::map<MoneyConfig, Cents> actual;
@@ -410,7 +409,7 @@ std::optional<std::string> Reconciler::checkBalanceLink(const BalanceLink& link,
       addViolation(report,
                    "I11",
                    0,
-                   linkName + ": money config " + stableText(moneyConfig) + " holds " + toDecimal(targetsSum) + ", expected " + toDecimal(-sourcesTimesRatio));
+                   linkName + ": money config " + jsonText(moneyConfig) + " holds " + toDecimal(targetsSum) + ", expected " + toDecimal(-sourcesTimesRatio));
     }
   }
   return std::nullopt;

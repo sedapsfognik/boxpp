@@ -23,8 +23,6 @@ using namespace boxpp;
 class RedisRoundtrip : public ::testing::Test
 {
 protected:
-  static inline std::unique_ptr<sw::redis::Redis> shared_;
-
   static void SetUpTestSuite()
   {
     const auto options = []
@@ -42,9 +40,6 @@ protected:
   {
     shared_.reset();
   }
-
-  sw::redis::Redis& redis_ = *shared_;
-  std::string key_;
 
   void SetUp() override
   {
@@ -69,6 +64,11 @@ protected:
   {
     return RedisHashReader(redis_, key_);
   }
+
+  static inline std::unique_ptr<sw::redis::Redis> shared_;
+
+  sw::redis::Redis& redis_ = *shared_;
+  std::string key_;
 };
 
 // =============================================================================

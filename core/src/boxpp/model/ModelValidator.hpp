@@ -26,10 +26,10 @@ template<typename ModelT>
 class ModelValidator
 {
 public:
-  virtual ~ModelValidator() noexcept = default;
-
   /// Result type for creation operations
   using CreateResult = boxpp::CreateResult<ModelT>;
+
+  virtual ~ModelValidator() noexcept = default;
 
   /**
    * @brief Create a model instance from a data reader.

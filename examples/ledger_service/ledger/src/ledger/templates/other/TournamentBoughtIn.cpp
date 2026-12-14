@@ -95,7 +95,7 @@ Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept
       .links            = {competitionLink(request.tournament_id())},
       .transfers        = other::transfersThatMove({chips}),
       .reads            = {waitlistAccount, availableAccount, poolAccount, feeIncomeAccount},
-      .planner_input    = std::to_string(buyIn.value()) + ";" + std::to_string(fee.value()),
+      .planner_input    = buyIn.toString() + ";" + fee.toString(),
       .close_after      = {waitlistAccount},
     },
     waitlistEntryPaysFirst(buyIn, fee, waitlistAccount, availableAccount, poolAccount, feeIncomeAccount));

@@ -74,8 +74,6 @@ protected:
   const ScalarValue* findScalar(std::string_view fieldName) const noexcept;
 
 private:
-  std::map<std::string, ScalarValue, std::less<>> scalars_;
-
   bool fieldExists(std::string_view name) const noexcept;
 
   /// A JSON reader for a JSON text column, keyed by the field's own name.
@@ -115,6 +113,8 @@ private:
   /// Any other column type (a blob…) has no model field type: the field is left out.
   template<typename Other>
   void storeValue(const std::string& name, const Other& value) noexcept;
+
+  std::map<std::string, ScalarValue, std::less<>> scalars_;
 };
 
 } // namespace detail

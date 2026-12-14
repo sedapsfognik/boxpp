@@ -25,12 +25,12 @@ public:
   std::optional<std::string> validateValue(const std::string& value) const noexcept;
 
 private:
+  bool isValueAllowed(const std::string& value) const noexcept;
+  std::string normalize(const std::string& str) const noexcept;
+
   std::set<std::string> allowedValues_;
   bool caseSensitive_;
   std::string example_;
-
-  bool isValueAllowed(const std::string& value) const noexcept;
-  std::string normalize(const std::string& str) const noexcept;
 };
 
 } // namespace boxpp

@@ -27,10 +27,6 @@ namespace ledger::test
 // A ledger over in-memory storage, with the reads and funding the tests share.
 struct MemoryLedger
 {
-  std::shared_ptr<Catalog> catalog       = chart::standardCatalog();
-  std::shared_ptr<MemoryStorage> storage = std::make_shared<MemoryStorage>();
-  Ledger ledger{catalog, storage, testOptions()};
-
   CheckedReads reads() const noexcept;
   // Player `player`'s available money.
   Cents available(std::uint64_t player, const MoneyConfig& moneyConfig = kEur) const noexcept;
@@ -46,6 +42,10 @@ struct MemoryLedger
   void fund(std::uint64_t player, std::int64_t amount, const MoneyConfig& moneyConfig = kEur) noexcept;
 
   ReconcileReport reconcile() noexcept;
+
+  std::shared_ptr<Catalog> catalog       = chart::standardCatalog();
+  std::shared_ptr<MemoryStorage> storage = std::make_shared<MemoryStorage>();
+  Ledger ledger{catalog, storage, testOptions()};
 
 private:
   std::uint64_t fundSeq_ = 0;

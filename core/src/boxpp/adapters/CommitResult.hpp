@@ -12,10 +12,10 @@ namespace boxpp
 /// (JSON, protobuf) commits nothing and returns {}.
 struct CommitResult
 {
+  bool ok() const noexcept;
+
   std::optional<int64_t> id        = std::nullopt;
   std::optional<std::string> error = std::nullopt;
-
-  bool ok() const noexcept;
 };
 
 } // namespace boxpp

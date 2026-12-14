@@ -9,7 +9,7 @@
 #include "TransferDataValidator.hpp"
 #include "db/ledger.h"
 #include "ledger/core/AsResult.hpp"
-#include "ledger/core/StableText.hpp"
+#include "ledger/core/JsonText.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
@@ -193,7 +193,7 @@ StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connection& conn
   const auto* const row = firstRow(again);
   if (!row)
   {
-    return StorageResult<AccountId>::fail(StorageFault::Failed, "ledger account " + stableText(account) + " neither created nor found");
+    return StorageResult<AccountId>::fail(StorageFault::Failed, "ledger account " + jsonText(account) + " neither created nor found");
   }
   return idFrom<AccountId>(row->id.value(), "ledger_account");
 }

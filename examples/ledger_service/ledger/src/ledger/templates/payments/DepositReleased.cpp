@@ -31,7 +31,7 @@ Result<JournalEntrySpec> released(const DepositReleased& request, const std::opt
       .idempotency_key  = key,
       .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
       .reads            = {holdAccount, debtAccount, availableAccount},
-      .planner_input    = payments::plannerInput({std::to_string(request.player_id().value()), transaction}),
+      .planner_input    = payments::plannerInput({request.player_id().toString(), transaction}),
       .close_after      = {holdAccount},
     },
     [holdAccount, debtAccount, availableAccount, transaction](const BalanceView& balances) noexcept

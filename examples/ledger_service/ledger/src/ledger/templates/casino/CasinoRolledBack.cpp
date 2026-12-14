@@ -80,7 +80,7 @@ std::string legsPlannerInput(const std::vector<RolledBack>& legs) noexcept
   std::string plannerInput;
   for (const RolledBack& leg : legs)
   {
-    plannerInput += std::to_string(ledger_api::toInt(leg.type_id())) + ":" + std::to_string(leg.to_player().value()) + ";";
+    plannerInput += std::to_string(ledger_api::toInt(leg.type_id())) + ":" + leg.to_player().toString() + ";";
   }
   return plannerInput;
 }

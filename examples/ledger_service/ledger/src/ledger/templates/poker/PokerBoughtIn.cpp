@@ -53,7 +53,7 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
       .idempotency_key  = request.idempotency_key(),
       .links            = {gameSessionLink(request.table_id())},
       .reads            = {waitlistAccount, inPlayAccount, availableAccount},
-      .planner_input    = std::to_string(chips.value()),
+      .planner_input    = chips.toString(),
       .close_after      = {waitlistAccount},
     },
     [chips, waitlistAccount, inPlayAccount, availableAccount](const BalanceView& balances) noexcept

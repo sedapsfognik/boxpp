@@ -1,5 +1,5 @@
+#include "ledger/core/JsonText.hpp"
 #include "ledger/core/Plans.hpp"
-#include "ledger/core/StableText.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
@@ -67,8 +67,7 @@ Result<JournalEntrySpec> cashedOut(const PokerCashedOut& request) noexcept
   }
   if (moneyConfigOf(*funds) != request.money_config())
   {
-    return Result<JournalEntrySpec>::fail("every amount of the request must be in the same money type and currency (" + stableText(request.money_config()) +
-                                          ")");
+    return Result<JournalEntrySpec>::fail("every amount of the request must be in the same money type and currency (" + jsonText(request.money_config()) + ")");
   }
   return cashedOutPart(request, *funds);
 }

@@ -34,8 +34,7 @@ Result<JournalEntrySpec> chargedBack(const DepositChargedBack& request) noexcept
       .idempotency_key  = key,
       .links            = payments::links(request.transaction_id(), std::nullopt, request.provider_tx_id()),
       .reads            = {availableAccount, debtAccount, clearingAccount},
-      .planner_input =
-        payments::plannerInput({std::to_string(request.player_id().value()), ledger_api::toStringStd(request.provider()), std::to_string(amount.value())}),
+      .planner_input    = payments::plannerInput({request.player_id().toString(), ledger_api::toStringStd(request.provider()), amount.toString()}),
     },
     [amount, availableAccount, debtAccount, clearingAccount](const BalanceView& balances) noexcept
     {

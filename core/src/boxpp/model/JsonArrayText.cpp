@@ -33,12 +33,12 @@ std::string jsonText(const rapidjson::Value& value) noexcept
 
 struct JsonArrayText::Elements
 {
-  rapidjson::Document array{rapidjson::kArrayType};
-
   void push(rapidjson::Value value) noexcept
   {
     array.PushBack(value, array.GetAllocator());
   }
+
+  rapidjson::Document array{rapidjson::kArrayType};
 };
 
 JsonArrayText::JsonArrayText() noexcept : elements_(std::make_unique<Elements>())

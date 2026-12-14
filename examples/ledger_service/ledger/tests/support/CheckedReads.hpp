@@ -19,8 +19,6 @@ namespace ledger::test
 // The ledger's reads, checked (a failed read fails the test): what the tests compare.
 struct CheckedReads
 {
-  const Ledger& ledger;
-
   Cents balance(const Account& account) const noexcept;
   std::optional<AccountData> account(const Account& account) const noexcept;
   std::optional<JournalEntryData> journalEntry(const JournalEntryId& id) const noexcept;
@@ -30,6 +28,8 @@ struct CheckedReads
   std::vector<JournalEntryData> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
   std::vector<AccountData> balancesOf(OwnerType ownerType, std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
   std::optional<JournalEntryId> latestJournalEntryOf(std::uint64_t owner, AccountType type, JournalTemplate journalTemplate) const noexcept;
+
+  const Ledger& ledger;
 };
 
 } // namespace ledger::test

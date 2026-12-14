@@ -68,12 +68,12 @@ public:
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 private:
+  /// Returns a pointer to the raw string value or nullptr if the field is absent.
+  const std::string* findField(std::string_view fieldName) const noexcept;
+
   std::string key_;
   std::optional<std::string> connectionError_; ///< Set when HGETALL fails.
   std::unordered_map<std::string, std::string> hash_;
-
-  /// Returns a pointer to the raw string value or nullptr if the field is absent.
-  const std::string* findField(std::string_view fieldName) const noexcept;
 };
 
 } // namespace boxpp

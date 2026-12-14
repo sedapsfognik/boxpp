@@ -16,9 +16,9 @@ struct Reconciliation : ReconcileOptions
   // for invariant I10.
   using OwnerExists = std::function<bool(OwnerType, const OwnerId&)>;
 
-  OwnerExists ownerExists = nullptr;
-
   Reconciliation(ReconcileOptions options, OwnerExists exists = nullptr) noexcept;
+
+  OwnerExists ownerExists = nullptr;
 };
 
 } // namespace ledger

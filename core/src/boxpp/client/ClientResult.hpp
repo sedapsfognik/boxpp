@@ -12,11 +12,11 @@ namespace boxpp
 template<typename T>
 struct ClientResult
 {
+  bool ok() const noexcept;
+
   std::shared_ptr<const T> data;    ///< Deserialised response (null on error)
   std::optional<std::string> error; ///< Error message (nullopt on success)
   std::int32_t statusCode = 0;      ///< Raw HTTP status code
-
-  bool ok() const noexcept;
 };
 
 } // namespace boxpp

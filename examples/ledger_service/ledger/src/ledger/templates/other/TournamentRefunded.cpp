@@ -1,4 +1,4 @@
-#include "ledger/core/StableText.hpp"
+#include "ledger/core/JsonText.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
@@ -35,7 +35,7 @@ Result<JournalEntrySpec> refunded(const TournamentRefunded& request) noexcept
         other::transferIfAny(houseFeeIncomeAccount(moneyConfig), availableAccount, request.fee().amount()),
       }),
       .reads            = {heldAccount, chipIssuerAccount},
-      .planner_input    = "burn:" + stableText(heldAccount),
+      .planner_input    = "burn:" + jsonText(heldAccount),
     },
     other::burnAll(heldAccount, chipIssuerAccount));
 }

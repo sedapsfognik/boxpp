@@ -14,12 +14,11 @@
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
+#include "ledger/core/JsonText.hpp"
 #include "ledger/core/RequestHash.hpp"
-#include "ledger/core/StableText.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/Validation.hpp"
-#include "ledger/engine/detail/IdText.hpp"
 #include "ledger/engine/detail/LockedView.hpp"
 #include "ledger/engine/detail/PostingOutcomes.hpp"
 
@@ -57,7 +56,7 @@ StorageResult<std::optional<PostingOutcome>> checkIdempotency(StorageTx& tx, con
 // The link from a journal entry to one it acts on (a rollback's target).
 Result<JournalEntryLink> actedOnLink(const JournalEntryId& id) noexcept
 {
-  const Result<LinkRef> ref = asResult(LinkRef::create(idText(id)));
+  const Result<LinkRef> ref = asResult(LinkRef::create(id.toString()));
   if (!ref.value)
   {
     return Result<JournalEntryLink>::fail("journal entry link: " + ref.error);
@@ -90,7 +89,7 @@ Result<AccountData> moved(const AccountData& account, const Cents& delta) noexce
   const Result<Seq> version = asResult(Seq::create(account.seq().value() + 1));
   if (!version.value)
   {
-    return Result<AccountData>::fail("ledger account " + idText(account.id()) + ": " + version.error);
+    return Result<AccountData>::fail("ledger account " + account.id().toString() + ": " + version.error);
   }
   AccountData::Fields changed = account.fields();
   changed.balance             = *balance;
@@ -104,7 +103,7 @@ Result<PostingLegData> legOf(const AccountData& after, const Cents& amount) noex
   const Result<NonZeroCents> signedAmount = asResult(NonZeroCents::create(amount.value()));
   if (!signedAmount.value)
   {
-    return Result<PostingLegData>::fail("posting on ledger account " + idText(after.id()) + ": " + signedAmount.error);
+    return Result<PostingLegData>::fail("posting on ledger account " + after.id().toString() + ": " + signedAmount.error);
   }
   return asResult(PostingLegDataValidator::create({
     .account_id    = after.id(),
@@ -245,7 +244,7 @@ std::optional<PostingOutcome> PostingRun::lockDeclaredAccounts() noexcept
     const AccountData* const state = boxpp::valueAt(lockedById, id);
     if (!state)
     {
-      return outcome(PostingResult::Unavailable, "lockAccounts didn't return ledger account " + idText(id));
+      return outcome(PostingResult::Unavailable, "lockAccounts didn't return ledger account " + id.toString());
     }
     lockedStates_.emplace(account, *state);
   }
@@ -303,7 +302,7 @@ std::optional<PostingOutcome> PostingRun::checkActedOn() noexcept
     if (const JournalEntryId* const actor = boxpp::firstOf(*found))
     {
       return outcome(PostingResult::PreconditionFailed,
-                     "journal entry " + idText(*reverses_) + " was acted on by journal entry " + idText(*actor) + " (a rollback): it can't be reversed");
+                     "journal entry " + reverses_->toString() + " was acted on by journal entry " + actor->toString() + " (a rollback): it can't be reversed");
     }
   }
   for (const JournalEntryId& target : spec_.acts_on())
@@ -326,7 +325,7 @@ std::optional<PostingOutcome> PostingRun::checkActedOnTarget(const JournalEntryI
   }
   if (!*loaded)
   {
-    return outcome(PostingResult::Invalid, "no journal entry " + idText(target) + " to act on");
+    return outcome(PostingResult::Invalid, "no journal entry " + target.toString() + " to act on");
   }
   const StorageResult<std::optional<JournalEntryId>> reversal = tx_.findReversalOf(target);
   const std::optional<JournalEntryId>* const reversed         = valueOf(reversal);
@@ -336,7 +335,7 @@ std::optional<PostingOutcome> PostingRun::checkActedOnTarget(const JournalEntryI
   }
   if (*reversed)
   {
-    return outcome(PostingResult::PreconditionFailed, "journal entry " + idText(target) + " was reversed by journal entry " + idText(**reversed));
+    return outcome(PostingResult::PreconditionFailed, "journal entry " + target.toString() + " was reversed by journal entry " + (**reversed).toString());
   }
   const StorageResult<std::vector<JournalEntryId>> actors = actorsOf(tx_, target);
   const std::vector<JournalEntryId>* const found          = valueOf(actors);
@@ -346,7 +345,7 @@ std::optional<PostingOutcome> PostingRun::checkActedOnTarget(const JournalEntryI
   }
   if (const JournalEntryId* const actor = boxpp::firstOf(*found))
   {
-    return outcome(PostingResult::PreconditionFailed, "journal entry " + idText(target) + " was already acted on by journal entry " + idText(*actor));
+    return outcome(PostingResult::PreconditionFailed, "journal entry " + target.toString() + " was already acted on by journal entry " + actor->toString());
   }
   return std::nullopt;
 }
@@ -399,11 +398,11 @@ PostingOutcome PostingRun::closeEmptyAccounts() noexcept
     const AccountId* const id      = boxpp::valueAt(ids_, account);
     if (!state || !id)
     {
-      return outcome(PostingResult::Invalid, "closes an undeclared account: " + stableText(account));
+      return outcome(PostingResult::Invalid, "closes an undeclared account: " + jsonText(account));
     }
     if (state->balance().value() != 0)
     {
-      return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + stableText(account));
+      return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + jsonText(account));
     }
     if (state->status_id() == AccountStatus::Open && std::find(closed.begin(), closed.end(), account) == closed.end())
     {
@@ -429,11 +428,11 @@ std::optional<PostingOutcome> PostingRun::collectMovedAccounts() noexcept
       const AccountData* const state = boxpp::valueAt(lockedStates_, *account);
       if (!state)
       {
-        return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + stableText(*account));
+        return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + jsonText(*account));
       }
       if (state->status_id() != AccountStatus::Open)
       {
-        return outcome(PostingResult::AccountClosed, "ledger account closed: " + stableText(*account));
+        return outcome(PostingResult::AccountClosed, "ledger account closed: " + jsonText(*account));
       }
       accountsAfter_.emplace(*account, *state);
     }
@@ -465,11 +464,11 @@ std::optional<PostingOutcome> PostingRun::computeLegs() noexcept
     const AccountTypeDef* const fromType = catalog_.accountType(transferLine.from().type_id());
     if (!fromType)
     {
-      return outcome(PostingResult::Invalid, "unknown account type: " + stableText(transferLine.from()));
+      return outcome(PostingResult::Invalid, "unknown account type: " + jsonText(transferLine.from()));
     }
     if (debited.value->balance().value() < 0 && !fromType->allow_negative())
     {
-      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + fromType->code().value() + " (" + stableText(transferLine.from()) + ")");
+      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + fromType->code().value() + " (" + jsonText(transferLine.from()) + ")");
     }
     movedFrom->second                   = *debited.value;
     movedTo->second                     = *credited.value;
@@ -492,11 +491,11 @@ std::optional<PostingOutcome> PostingRun::checkFinalBalances() const noexcept
     const AccountTypeDef* const type = catalog_.accountType(account.type_id());
     if (!type)
     {
-      return outcome(PostingResult::Invalid, "unknown account type: " + stableText(account));
+      return outcome(PostingResult::Invalid, "unknown account type: " + jsonText(account));
     }
     if (after.balance().value() < 0 && !type->allow_negative())
     {
-      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + type->code().value() + " (" + stableText(account) + ")");
+      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + type->code().value() + " (" + jsonText(account) + ")");
     }
   }
   for (const Account& account : closeAfter_)
@@ -506,11 +505,11 @@ std::optional<PostingOutcome> PostingRun::checkFinalBalances() const noexcept
     const AccountData* const last  = after ? after : state;
     if (!last)
     {
-      return outcome(PostingResult::Invalid, "closes an undeclared account: " + stableText(account));
+      return outcome(PostingResult::Invalid, "closes an undeclared account: " + jsonText(account));
     }
     if (last->balance().value() != 0)
     {
-      return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + stableText(account));
+      return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + jsonText(account));
     }
   }
   return std::nullopt;
@@ -687,7 +686,7 @@ std::optional<PostingOutcome> PostingRun::updateBalances() noexcept
     const AccountData* const locked = boxpp::valueAt(lockedStates_, account);
     if (!locked)
     {
-      return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + stableText(account));
+      return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + jsonText(account));
     }
     const StorageResult<bool> updated = tx_.updateAccount(after, locked->seq());
     const bool* const wrote           = valueOf(updated);
@@ -699,7 +698,7 @@ std::optional<PostingOutcome> PostingRun::updateBalances() noexcept
     // retried silently.
     if (!*wrote)
     {
-      return storageOutcome(storageFailure(StorageFault::ConcurrencyViolation, "seq guard failed on ledger account " + idText(after.id())));
+      return storageOutcome(storageFailure(StorageFault::ConcurrencyViolation, "seq guard failed on ledger account " + after.id().toString()));
     }
   }
   return std::nullopt;
@@ -712,7 +711,7 @@ std::optional<PostingOutcome> PostingRun::closeAccounts() noexcept
     const AccountId* const id = boxpp::valueAt(ids_, account);
     if (!id)
     {
-      return outcome(PostingResult::Invalid, "closes an undeclared account: " + stableText(account));
+      return outcome(PostingResult::Invalid, "closes an undeclared account: " + jsonText(account));
     }
     if (!closed_.insert(*id).second)
     {

@@ -1,7 +1,7 @@
 #include "ledger/engine/detail/LockedView.hpp"
 
 #include "ledger/core/AsCents.hpp"
-#include "ledger/core/StableText.hpp"
+#include "ledger/core/JsonText.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
 
@@ -34,7 +34,7 @@ const AccountData* LockedView::stateOf(const Account& account) const noexcept
   const AccountData* const found = boxpp::valueAt(states_, account);
   if (!found && !misuse_)
   {
-    misuse_ = "planner read an undeclared account: " + stableText(account);
+    misuse_ = "planner read an undeclared account: " + jsonText(account);
   }
   return found;
 }

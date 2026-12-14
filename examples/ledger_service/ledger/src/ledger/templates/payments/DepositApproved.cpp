@@ -42,8 +42,7 @@ Result<JournalEntrySpec> approved(const DepositApproved& request, const std::opt
       .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
       .transfers        = feeTransfers,
       .reads            = {debtAccount, availableAccount, clearingAccount},
-      .planner_input =
-        payments::plannerInput({std::to_string(request.player_id().value()), ledger_api::toStringStd(request.provider()), std::to_string(amount.value())}),
+      .planner_input    = payments::plannerInput({request.player_id().toString(), ledger_api::toStringStd(request.provider()), amount.toString()}),
     },
     [clearingAccount, debtAccount, availableAccount, amount](const BalanceView& balances) noexcept
     {

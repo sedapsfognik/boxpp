@@ -139,8 +139,7 @@ Result<JournalEntrySpec> bonusSettled(const CasinoBonusSettled& request) noexcep
       .idempotency_key  = *key.value,
       .links            = {bonusLink(request.bonus_id()), campaignLink(request.campaign_id())},
       .reads            = walletReads(wallet, {availableAccount, forfeitAccount, expenseAccount}),
-      .planner_input =
-        std::to_string(bonusBalance.value()) + ";" + (completed ? "completed" : "cancelled") + ";" + (cap ? std::to_string(cap->amount().value()) : ""),
+      .planner_input    = bonusBalance.toString() + ";" + (completed ? "completed" : "cancelled") + ";" + (cap ? cap->amount().toString() : ""),
     },
     settleOnLockedBalances(completed, frozenCap, bonusBalance, wallet, availableAccount, forfeitAccount, expenseAccount));
 }

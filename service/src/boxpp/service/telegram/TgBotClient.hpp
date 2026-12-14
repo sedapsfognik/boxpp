@@ -82,6 +82,12 @@ public:
   bool sendMessage(std::int64_t chatId, const std::string& text) noexcept;
 
 private:
+  struct Command
+  {
+    std::string description;
+    CommandCallback handler;
+  };
+
   void pollLoop() noexcept;
   void dispatch(const TgMessage& msg) noexcept;
 
@@ -107,12 +113,6 @@ private:
   std::atomic<bool> running_{false};
   std::thread pollThread_;
   std::int64_t offset_ = 0; ///< next getUpdates offset (ack cursor)
-
-  struct Command
-  {
-    std::string description;
-    CommandCallback handler;
-  };
 
   mutable std::mutex mutex_;
   std::map<std::string, Command> commands_;

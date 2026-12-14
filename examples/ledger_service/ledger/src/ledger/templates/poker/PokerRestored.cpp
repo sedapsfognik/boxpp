@@ -1,5 +1,5 @@
 #include "ledger/core/AsResult.hpp"
-#include "ledger/core/StableText.hpp"
+#include "ledger/core/JsonText.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/poker/DrainAndClose.hpp"
@@ -15,8 +15,7 @@ Result<JournalEntrySpec> restored(const PokerRestored& request) noexcept
                                      : playerInWaitlistAccount(request.player_id(), request.money_config(), request.ref());
   const Account availableAccount = playerAvailableAccount(request.player_id(), request.money_config());
   // Once per restore run and account.
-  const Result<IdempotencyKey> idempotencyKey =
-    asResult(IdempotencyKey::create("restore:" + request.restore_run_id().value() + ":" + stableText(hangingAccount)));
+  const Result<IdempotencyKey> idempotencyKey = asResult(IdempotencyKey::create("restore:" + request.restore_run_id().value() + ":" + hangingAccount.digest()));
   if (!idempotencyKey.value)
   {
     return Result<JournalEntrySpec>::fail(idempotencyKey.error);

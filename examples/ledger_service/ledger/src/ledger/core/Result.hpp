@@ -10,13 +10,13 @@ namespace ledger
 template<class T>
 struct Result
 {
-  std::optional<T> value = std::nullopt;
-  std::string error;
-
   bool ok() const noexcept;
 
   static Result of(T value) noexcept;
   static Result fail(std::string error) noexcept;
+
+  std::optional<T> value = std::nullopt;
+  std::string error;
 };
 
 } // namespace ledger

@@ -44,7 +44,7 @@ std::optional<std::string> checkHand(const PokerHandNetsSettled& request, const 
   std::int64_t weights = 0;
   for (const HandPlayer& handPlayer : request.players())
   {
-    const std::string player = std::to_string(handPlayer.player_id().value());
+    const std::string player = handPlayer.player_id().toString();
     if (!seen.insert(handPlayer.player_id()).second)
     {
       return "player " + player + " listed twice";
@@ -69,7 +69,7 @@ std::optional<std::string> checkHand(const PokerHandNetsSettled& request, const 
   const std::optional<Cents> total = checked::add(sum, rakeAmount);
   if (!total || *total != 0)
   {
-    return "results don't balance the rake: they sum to " + std::to_string(sum.value()) + ", rake is " + std::to_string(rakeAmount.value());
+    return "results don't balance the rake: they sum to " + sum.toString() + ", rake is " + rakeAmount.toString();
   }
   if (rakeAmount > 0 && weights == 0)
   {
@@ -182,7 +182,7 @@ std::string leavingPlannerInput(const PokerHandNetsSettled& request) noexcept
   {
     if (handPlayer.left_table())
     {
-      plannerInput += std::to_string(handPlayer.player_id().value()) + ";";
+      plannerInput += handPlayer.player_id().toString() + ";";
     }
   }
   return plannerInput;

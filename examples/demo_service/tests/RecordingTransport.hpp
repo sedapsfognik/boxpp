@@ -13,9 +13,6 @@
 class RecordingTransport : public boxpp::HttpTransport
 {
 public:
-  RecordedRequest last            = {};
-  boxpp::HttpClientResponse reply = {200, "application/json", "{}"};
-
   boxpp::HttpClientResponse
   get(const std::string& url, const std::map<std::string, std::string>& headers, std::chrono::milliseconds timeoutMs) noexcept override;
 
@@ -39,6 +36,9 @@ public:
                                   const std::string& contentType,
                                   const std::map<std::string, std::string>& headers,
                                   std::chrono::milliseconds timeoutMs) noexcept override;
+
+  RecordedRequest last            = {};
+  boxpp::HttpClientResponse reply = {200, "application/json", "{}"};
 
 private:
   boxpp::HttpClientResponse record(const std::string& method,

@@ -19,9 +19,9 @@ struct BalanceLink : BalanceLinkDef
   // has none.
   using TargetMoneyConfig = std::function<std::optional<MoneyConfig>(const MoneyConfig&)>;
 
-  TargetMoneyConfig targetMoneyConfig = nullptr;
-
   BalanceLink(BalanceLinkDef definition, TargetMoneyConfig target) noexcept;
+
+  TargetMoneyConfig targetMoneyConfig = nullptr;
 };
 
 } // namespace ledger

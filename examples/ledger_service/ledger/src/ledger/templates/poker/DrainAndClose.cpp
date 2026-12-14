@@ -1,7 +1,7 @@
 #include "ledger/templates/poker/DrainAndClose.hpp"
 
+#include "ledger/core/JsonText.hpp"
 #include "ledger/core/Plans.hpp"
-#include "ledger/core/StableText.hpp"
 #include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
@@ -25,7 +25,7 @@ Result<JournalEntrySpec> drainAndClose(const JournalTemplate journalTemplate,
       .idempotency_key  = idempotencyKey,
       .links            = links,
       .reads            = {fromAccount, toAccount},
-      .planner_input    = stableText(fromAccount) + "->" + stableText(toAccount),
+      .planner_input    = jsonText(fromAccount) + "->" + jsonText(toAccount),
       .close_after      = {fromAccount},
     },
     [fromAccount, toAccount, what](const BalanceView& balances) noexcept

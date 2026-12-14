@@ -25,7 +25,7 @@ Result<JournalEntrySpec> writtenOff(const DebtWrittenOff& request) noexcept
       .actor            = request.actor(),
       .comment          = request.comment(),
       .reads            = {debtAccount, badDebtAccount},
-      .planner_input    = std::to_string(request.player_id().value()),
+      .planner_input    = request.player_id().toString(),
     },
     [debtAccount, badDebtAccount](const BalanceView& balances) noexcept
     {

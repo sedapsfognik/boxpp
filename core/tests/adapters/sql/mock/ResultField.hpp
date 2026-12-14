@@ -12,11 +12,11 @@ struct ResultField
   {
   };
 
-  CppType stored{};
-  bool null = false;
-
   CppType value() const;
   bool is_null() const;
+
+  CppType stored{};
+  bool null = false;
 };
 
 } // namespace mock_sqlpp

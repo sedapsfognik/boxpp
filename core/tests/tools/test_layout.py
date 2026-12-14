@@ -44,7 +44,7 @@ class TestRules(unittest.TestCase):
         self.assertClean(
             "Foo.hpp",
             "#pragma once\nnamespace a\n{\nclass Foo : public Base<int>\n{\npublic:\n  virtual ~Foo() noexcept;\n"
-            "  virtual int f() const noexcept = 0;\n  Foo(const Foo&) = delete;\nprivate:\n  std::map<int, int> m_{};\n"
+            "  Foo(const Foo&) = delete;\n  virtual int f() const noexcept = 0;\nprivate:\n  std::map<int, int> m_{};\n"
             "  std::vector<int> v_{1, 2};\n  bool on_ = false;\n};\n} // namespace a\n",
         )
 
@@ -84,11 +84,24 @@ class TestRules(unittest.TestCase):
         self.assertFlags("FooTest.cpp", "TEST(A, B)\n{\n  class Local\n  {\n    int a_;\n  public:\n    int f();\n  };\n}\n", "out of order")
         self.assertClean(
             "Foo.hpp",
-            "class Foo : public Base, private Other\n{\npublic:\n  Foo() noexcept;\n  class Key\n  {\n    friend class Bar;\n    Key() noexcept;\n  };\n"
+            "class Foo : public Base, private Other\n{\npublic:\n  class Key\n  {\n    friend class Bar;\n    Key() noexcept;\n  };\n  Foo() noexcept;\n"
             "\nprotected:\n  int p_ = 0;\n\nprivate:\n  int a_ = 0;\n};\n",
         )
         self.assertClean("Foo.hpp", "enum class Foo : int\n{\n  A,\n};\n")
         self.assertClean("Foo.hpp", "struct Foo\n{\n  int a = 0;\n\nprivate:\n  int b_ = 0;\n};\n")
+
+    def test_types_then_constructors_then_functions_then_data(self):
+        self.assertFlags("Spec.hpp", "struct Spec\n{\n  int planner = 0;\n\n  Spec(int planner) noexcept;\n};\n", "a constructor")
+        self.assertFlags("Spec.hpp", "class Spec\n{\npublic:\n  bool ok() const noexcept;\n  Spec() noexcept;\n};\n", "a constructor")
+        self.assertFlags("Spec.hpp", "class Spec\n{\npublic:\n  virtual ~Spec() noexcept = default;\n  using Ptr = int;\n};\n", "a type or alias")
+        self.assertFlags("Spec.hpp", "struct Spec\n{\n  int error = 0;\n  bool ok() const noexcept;\n};\n", "a function")
+        self.assertClean(
+            "Spec.hpp",
+            "class Spec\n{\npublic:\n  using Ptr = int;\n  struct Fields\n  {\n    int a = 0;\n  };\n\n  Spec() noexcept;\n"
+            "  Spec& operator=(const Spec& other) noexcept;\n  ~Spec() noexcept;\n\n  bool ok() const noexcept;\n"
+            "  static constexpr int kSize = 3;\n\nprivate:\n  friend class Other;\n  explicit Spec(int value) noexcept;\n"
+            "  void helper() noexcept;\n  struct event_base* base_;\n  std::function<void(int)> callback_;\n};\n",
+        )
 
     def test_macro_headers_may_hold_bodies(self):
         self.assertClean("HttpRouteMacros.hpp", "#define BOXPP_X(a) \\\n  void a()\n")

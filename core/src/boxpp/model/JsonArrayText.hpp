@@ -34,13 +34,14 @@ public:
   std::string str() const noexcept;
 
 private:
+  struct Elements;
+
   void addBool(bool value) noexcept;
   void addSigned(std::int64_t value) noexcept;
   void addUnsigned(std::uint64_t value) noexcept;
   void addDouble(double value) noexcept;
   void addString(const std::string& value) noexcept;
 
-  struct Elements;
   std::unique_ptr<Elements> elements_;
 };
 

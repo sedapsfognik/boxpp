@@ -77,11 +77,11 @@ public:
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 private:
-  std::optional<std::string> arityError_;               ///< Set when token count != field count.
-  std::unordered_map<std::string, std::string> values_; ///< fieldName -> token.
-
   /// Returns a pointer to the bound token or nullptr if the field is absent.
   const std::string* findField(std::string_view fieldName) const noexcept;
+
+  std::optional<std::string> arityError_;               ///< Set when token count != field count.
+  std::unordered_map<std::string, std::string> values_; ///< fieldName -> token.
 };
 
 } // namespace boxpp

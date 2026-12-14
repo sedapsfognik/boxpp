@@ -1060,6 +1060,8 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     
     out.append(f"class {class_name} : public boxpp::ObjectValidatorBase, public boxpp::ModelValidator<{model_name}> {{\n")
     out.append("public:\n")
+    # Public: the field validators NestedObjectFieldValidator and ArrayFieldValidator build one.
+    out.append(f"    {class_name}() noexcept;\n\n")
 
     out.append(_generate_static_create_decls(defn))
     out.append("\n")
@@ -1081,11 +1083,9 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     if upcast_decl:
         out.append(upcast_decl)
 
-    # Public: the interface's create(reader), createFromReader, and the constructor (the
-    # field validators NestedObjectFieldValidator and ArrayFieldValidator build one).
+    # Public: the interface's create(reader) and createFromReader.
     out.append(f"    CreateResult create(boxpp::DataReader& reader) noexcept override;\n\n")
     out.append(f"    CreateResult createFromReader(boxpp::DataReader& reader) noexcept;\n\n")
-    out.append(f"    {class_name}() noexcept;\n\n")
 
     out.append("private:\n")
     # The field validators build a nested model's or an element's validator.
@@ -1093,12 +1093,12 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     out.append(f"    template <typename> friend class boxpp::ArrayFieldValidator;\n")
     out.append(f"    template <typename> friend struct boxpp::detail::ElementValidatorInvoker;\n\n")
 
-    if members:
-        out.append(members + "\n\n")
-
     out.append(_generate_create_from_params_decl(defn))
     out.append("\n")
     out.append(f"    boxpp::WriteResult<> writeImpl(const {model_name}& model, boxpp::DataWriter& writer) const noexcept;\n")
+
+    if members:
+        out.append("\n" + members + "\n")
 
     out.append("};\n\n")
     out.append(f"#include \"{class_name}.tpp\"\n")
@@ -1455,8 +1455,8 @@ def _fields_member(f: FieldConstraint) -> str:
     return f"        {member_type} {f.field_name};\n"
 
 
-def _generate_fields_decl(defn: ModelDef) -> str:
-    """`struct M::Fields` (every field, in the spec's order, by name) and `fields()`."""
+def _generate_fields_struct(defn: ModelDef) -> str:
+    """`struct M::Fields`: every field, in the spec's order, by name."""
     cls = defn.object_name
     validator = f"{cls}Validator"
     members = "".join(_fields_member(f) for f in _unique_fields(defn))
@@ -1464,9 +1464,14 @@ def _generate_fields_decl(defn: ModelDef) -> str:
             f"    /// {validator}::create(Fields) validates (C++20: `create({{.name = …}})`, only the\n"
             f"    /// fields that mean something) and fields() returns. A required field has no default; an\n"
             f"    /// optional one is std::nullopt, an array empty.\n"
-            f"    struct Fields {{\n{members}    }};\n\n"
-            f"    /// This {cls}'s values, to derive a changed one: `auto f = m.fields(); f.x = …; "
-            f"{validator}::create(f)`.\n"
+            f"    struct Fields {{\n{members}    }};\n\n")
+
+
+def _generate_fields_function_decl(defn: ModelDef) -> str:
+    """`fields()`: a copy of the model's values."""
+    cls = defn.object_name
+    return (f"    /// This {cls}'s values, to derive a changed one: `auto f = m.fields(); f.x = …; "
+            f"{cls}Validator::create(f)`.\n"
             f"    Fields fields() const noexcept;\n\n")
 
 
@@ -1474,6 +1479,79 @@ def _generate_fields_impl(defn: ModelDef) -> str:
     cls = defn.object_name
     values = ", ".join(f"{f.field_name}_" for f in _unique_fields(defn))
     return f"{cls}::Fields {cls}::fields() const noexcept\n{{\n    return Fields{{{values}}};\n}}\n\n"
+
+
+def _digest_primitive(primitive: str, value: str) -> str:
+    """The line that adds one primitive value to the digest."""
+    if primitive == "std::string":
+        return f"target.addText({value});"
+    if primitive == "bool":
+        return f"target.addNumber({value} ? 1 : 0);"
+    if primitive in ("double", "float"):
+        return f"target.addFloat({value});"
+    return f"target.addNumber(static_cast<std::uint64_t>({value}));"
+
+
+def _digest_value(field: FieldConstraint, expr: str) -> str:
+    """The line that adds one value of the field's type (an array's element) to the digest."""
+    if field.type == "json":
+        return f"target.addText({expr});"
+    if field.type == "string_enum" and field.enum_ref:
+        return f"target.addText(std::string({_GENERATED_NS}::toString({expr}).value_or(\"\")));"
+    if field.type == "integer_enum" and field.enum_ref:
+        return f"target.addNumber(static_cast<std::uint64_t>({expr}));"
+    if field.is_custom_type:
+        return f"{expr}.addTo(target);"
+    if field.is_external_type and field.external_type_info:
+        ext = field.external_type_info
+        return _digest_primitive(_get_primitive_type_name(ext.transport_type), ext.unwrap.replace("{value}", expr))
+    element = field.element_type if field.is_array and field.element_type else field.type
+    return _digest_primitive(_get_primitive_type_name(element), expr)
+
+
+def _digest_field(field: FieldConstraint) -> List[str]:
+    """The lines that add one field to the digest: a presence flag for an optional, the size then
+    the elements for an array."""
+    member = f"{field.field_name}_"
+    lines: List[str] = []
+    indent = "    "
+    value = member
+    if _holds_optional(field):
+        lines.append(f"    target.addNumber({member} ? 1 : 0);")
+        lines.append(f"    if ({member})")
+        lines.append("    {")
+        indent = "        "
+        value = "present"
+        lines.append(f"{indent}const {_get_base_field_type(field)}& present = *{member};")
+    if field.is_array:
+        lines.append(f"{indent}target.addNumber({value}.size());")
+        lines.append(f"{indent}for (const {_get_array_element_type(field)}& element : {value})")
+        lines.append(f"{indent}{{")
+        lines.append(f"{indent}    {_digest_value(field, 'element')}")
+        lines.append(f"{indent}}}")
+    else:
+        lines.append(f"{indent}{_digest_value(field, value)}")
+    if _holds_optional(field):
+        lines.append("    }")
+    return lines
+
+
+def _generate_digest_decls(defn: ModelDef) -> str:
+    cls = defn.object_name
+    return (f"    /// A stable digest of this {cls}'s values: FNV-1a 64 over its fields in the spec's order, as\n"
+            f"    /// 16 hex digits, the same on every machine and build while the spec stays the same (a\n"
+            f"    /// part of an idempotency key, a shard). Not cryptographic.\n"
+            f"    std::string digest() const noexcept;\n"
+            f"    /// Adds this {cls}'s values to `target`, as digest() does (a model holding it adds it so).\n"
+            f"    void addTo(boxpp::Fnv1a& target) const noexcept;\n")
+
+
+def _generate_digest_impls(defn: ModelDef) -> str:
+    cls = defn.object_name
+    body = [line for f in _unique_fields(defn) for line in _digest_field(f)]
+    parameter = "boxpp::Fnv1a& target" if body else "boxpp::Fnv1a& /*target*/"
+    return (f"std::string {cls}::digest() const noexcept\n{{\n    boxpp::Fnv1a target;\n    addTo(target);\n    return target.hex();\n}}\n\n"
+            f"void {cls}::addTo({parameter}) const noexcept\n{{\n" + "".join(line + "\n" for line in body) + "}\n\n")
 
 
 def _generate_comparison_decls(defn: ModelDef) -> str:
@@ -1516,6 +1594,7 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
 
     out: List[str] = []
     out.append(f"{banner('models', _source)}\n#pragma once\n\n")
+    out.append("#include <boxpp/Fnv1a.hpp>\n")
     out.append("#include <boxpp/model/Model.hpp>\n")
     out.append("#include <memory>\n")
     out.append("#include <optional>\n")
@@ -1547,21 +1626,26 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     out.append(f"    using Ptr = std::shared_ptr<{class_name}>;\n")
     out.append(f"    using CPtr = std::shared_ptr<const {class_name}>;\n")
     out.append("\n")
+    out.append(_generate_fields_struct(defn))
+    out.append(f"    // Only {validator_name} can make a key, so only it builds a {class_name} (with std::make_shared).\n")
+    out.append(f"    class ConstructKey {{\n        friend class {validator_name};\n        explicit ConstructKey() noexcept = default;\n    }};\n\n")
+    out.append(_generate_private_ctor_decl(defn))
+    out.append("\n")
     for c in defn.consts:
-        cpp = _const_cpp_type(c)
         out.append(f"    /// `{c.field_name}: const {c.const_value}` in the spec — the same for every {class_name}.\n")
-        out.append(f"    static constexpr {cpp} {_const_name(c)} = {_const_literal(c)};\n")
-        out.append(f"    static {cpp} {c.field_name}() noexcept;\n")
+        out.append(f"    static {_const_cpp_type(c)} {c.field_name}() noexcept;\n")
     if defn.consts:
         out.append("\n")
-    out.append(_generate_fields_decl(defn))
+    out.append(_generate_fields_function_decl(defn))
     out.append(_generate_getter_declarations(defn))
     out.append("\n")
     out.append(_generate_comparison_decls(defn))
     out.append("\n")
-    out.append(f"    // Only {validator_name} can make a key, so only it builds a {class_name} (with std::make_shared).\n")
-    out.append(f"    class ConstructKey {{\n        friend class {validator_name};\n        explicit ConstructKey() noexcept = default;\n    }};\n\n")
-    out.append(_generate_private_ctor_decl(defn))
+    out.append(_generate_digest_decls(defn))
+    if defn.consts:
+        out.append("\n")
+    for c in defn.consts:
+        out.append(f"    static constexpr {_const_cpp_type(c)} {_const_name(c)} = {_const_literal(c)};\n")
     out.append("\n")
     out.append("private:\n")
     out.append(_generate_field_members(defn))
@@ -1570,6 +1654,11 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     impl: List[str] = []
     impl.append(f"{banner('models', _source)}\n")
     impl.append(f"#include \"{class_name}.hpp\"\n\n")
+    string_enums = sorted({f.enum_ref for f in _unique_fields(defn) if f.type == "string_enum" and f.enum_ref})
+    for enum_type in string_enums:
+        impl.append(f"#include \"enums/{enum_type}Conversions.hpp\"\n")
+    if string_enums:
+        impl.append("\n")
     if _unique_fields(defn):
         impl.append("#include <tuple>\n#include <utility>\n\n")
     impl.append(_generate_private_ctor(defn))
@@ -1580,6 +1669,7 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     impl.append(_generate_fields_impl(defn))
     impl.append(_generate_getter_implementations(defn))
     impl.append(_generate_comparison_impls(defn))
+    impl.append(_generate_digest_impls(defn))
     return "".join(out), "".join(impl)
 
 

@@ -5,9 +5,9 @@
 namespace ledger::templates::casino
 {
 
-MoneyConfig allowanceMoneyConfig(const MoneyConfig& moneyConfig) noexcept
+MoneyConfig allowanceMoneyConfig(const Currency currency) noexcept
 {
-  return moneyConfigOf(MoneyType::Allowance, moneyConfig.currency_id());
+  return moneyConfigOf(MoneyType::Allowance, currency);
 }
 
 MoneyConfig slotMoneyConfig(const Currency currency) noexcept

@@ -74,7 +74,7 @@ Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& f
       .idempotency_key  = *key.value,
       .links            = roundLinks(round),
       .reads            = walletReads(wallet, {availableAccount, clearingAccount, forfeitAccount}),
-      .planner_input    = std::to_string(funds.amount().value()),
+      .planner_input    = funds.amount().toString(),
     },
     winIntoBonusWallet(asCents(funds.amount()), wallet, availableAccount, clearingAccount, forfeitAccount));
 }

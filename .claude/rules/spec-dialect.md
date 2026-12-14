@@ -118,6 +118,11 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   `fields()` returns a copy of a model's values, to derive a changed one. A braced list always
   means `Fields`: a one-field model's `create(value)` is a template for that reason. So no field
   may be named `fields` (`spec/models.py` refuses it).
+- Every model has `digest()`: 16 hex digits of FNV-1a 64 over its fields in the spec's order
+  (`<boxpp/Fnv1a.hpp>`; a number as 8 bytes, a string or an array as its size then its contents, an
+  optional as a presence flag, a nested model through its own `addTo(hash)`). The same values give
+  the same digest on every machine and build while the spec stays the same, so it can go in a
+  stored key; a spec change to the model changes it.
 - Every model has `==`, `!=` and `<`, lexicographic over its fields in the spec's order
   (`std::tie`), so it can key a `std::map`. Every field type compares: a `json` field is its text,
   and an `f32`/`f64` is never NaN (`DoubleFieldValidator` refuses it).
@@ -133,7 +138,8 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   duplicate, a primitive's name or a cycle fails generation.
 - Each type is one of two kinds:
   - **strong** (the default): a generated class with `create()` → `ValueResult`,
-    `value()`, comparisons and `std::hash` (`<Type>Hash.hpp`), and no conversions. A number also
+    `value()`, `toString()` (the value as text: a number in decimal, a bool as true or false, a
+    string as it is), comparisons and `std::hash` (`<Type>Hash.hpp`), and no conversions. A number also
     derives from `boxpp::StrongNumber` and lists its `lineage` (itself and its
     strong ancestors), which gives it its root's arithmetic.
   - **representation**: `cpp.type`, `cpp.from`, `cpp.to`, `cpp.include` map it

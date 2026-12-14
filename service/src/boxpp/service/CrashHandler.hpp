@@ -22,12 +22,12 @@ public:
   static std::string getDumpPath() noexcept;
 
 private:
-  static std::string dumpPath_;
-  static bool initialized_;
-
   static void signalHandler(int signum) noexcept;
   static void writeCrashReport(std::int32_t signum, void* frames[], std::int32_t traceSize); // safe: backtrace(3)'s C array
   static const char* getSignalName(std::int32_t signum) noexcept;
+
+  static std::string dumpPath_;
+  static bool initialized_;
 };
 
 } // namespace boxpp

@@ -37,7 +37,7 @@ Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noe
       .idempotency_key  = *key.value,
       .links            = {competitionLink(request.tournament_id())},
       .reads            = {poolAccount, overlayAccount, winnerAccount},
-      .planner_input    = std::to_string(request.player_id().value()) + ";" + std::to_string(amount.value()),
+      .planner_input    = request.player_id().toString() + ";" + amount.toString(),
     },
     // The overlay first: the pool never goes below zero, not even inside the entry.
     [amount, poolAccount, overlayAccount, winnerAccount](const BalanceView& balances) noexcept

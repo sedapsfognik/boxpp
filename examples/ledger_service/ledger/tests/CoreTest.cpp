@@ -8,9 +8,9 @@
 #include "ledger/core/AsCents.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/JsonText.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/RequestHash.hpp"
-#include "ledger/core/StableText.hpp"
 #include "ledger/core/Validation.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/storage/MemoryStorage.hpp"
@@ -321,14 +321,16 @@ TEST(Chart, EveryAccountTypeHasNotes)
   }
 }
 
-// stableText(Account) is part of idempotency keys (opening balance, restore): its format must not change
-// once used in production. "unit=" stays, though the ledger calls it a money config now: changing it
-// would change stored keys.
-TEST(Types, StableTextNeverChanges)
+// jsonText(Account) is in error words and planner inputs, and Account::digest() in idempotency keys
+// (opening balance, restore): the same account always gives the same text and the same digest.
+TEST(Types, JsonTextNeverChanges)
 {
-  EXPECT_EQ(stableText(kEur), "1/978");
-  EXPECT_EQ(stableText(availableAccount(5)), "type=1 owner=5 unit=1/978");
-  EXPECT_EQ(stableText(templates::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::RefId>("t1"))),
-            "type=3 owner=5 unit=1/978 ref=t1");
+  EXPECT_EQ(jsonText(kEur), R"({"currency_id":978,"money_type_id":1})");
+  EXPECT_EQ(jsonText(availableAccount(5)), R"({"currency_id":978,"money_type_id":1,"owner_id":5,"ref":"","type_id":1})");
+  EXPECT_EQ(jsonText(templates::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::RefId>("t1"))),
+            R"({"currency_id":978,"money_type_id":1,"owner_id":5,"ref":"t1","type_id":3})");
+  EXPECT_EQ(availableAccount(5).digest(), availableAccount(5).digest());
+  EXPECT_EQ(availableAccount(5).digest().size(), 16u);
+  EXPECT_NE(availableAccount(5).digest(), availableAccount(6).digest());
   EXPECT_EQ(ledger_api::toStringStd(PostingResult::IdempotencyConflict), "IdempotencyConflict");
 }

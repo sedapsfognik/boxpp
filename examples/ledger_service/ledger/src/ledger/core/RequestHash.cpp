@@ -1,8 +1,8 @@
 #include "ledger/core/RequestHash.hpp"
 
-#include "ledger/core/Fnv1a.hpp"
-
 #include <set>
+
+#include <boxpp/Fnv1a.hpp>
 
 namespace ledger
 {
@@ -10,7 +10,7 @@ namespace ledger
 namespace
 {
 
-void addAccount(Fnv1a& hash, const Account& account) noexcept
+void addAccount(boxpp::Fnv1a& hash, const Account& account) noexcept
 {
   hash.addNumber(ledger_api::toInt(account.type_id()));
   hash.addNumber(account.owner_id().value());
@@ -24,7 +24,7 @@ void addAccount(Fnv1a& hash, const Account& account) noexcept
 // The bytes it hashes, in this order, are those of the hashes already stored: keep them.
 std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service) noexcept
 {
-  Fnv1a hash;
+  boxpp::Fnv1a hash;
   hash.addNumber(ledger_api::toInt(spec.template_id()));
   hash.addNumber(spec.template_version().value());
   hash.addNumber(ledger_api::toInt(spec.reason_id()));

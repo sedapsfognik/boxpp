@@ -20,5 +20,5 @@ BOXPP_TG_MESSAGE(DemoService, ShowNote, msg)
     return;
   }
   const Note& note = *found->model;
-  bot().sendMessage(msg.chatId, "#" + std::to_string(note.id().value()) + (note.pinned() ? " (pinned)" : "") + ": " + note.text().value());
+  bot().sendMessage(msg.chatId, "#" + note.id().toString() + (note.pinned() ? " (pinned)" : "") + ": " + note.text().value());
 }

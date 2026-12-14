@@ -1,4 +1,4 @@
-#include "ledger/core/StableText.hpp"
+#include "ledger/core/JsonText.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
@@ -21,7 +21,7 @@ Result<JournalEntrySpec> cashedOut(const TournamentCashedOut& request) noexcept
       .idempotency_key  = request.idempotency_key(),
       .links            = {competitionLink(request.tournament_id())},
       .reads            = {heldAccount, chipIssuerAccount},
-      .planner_input    = "burn:" + stableText(heldAccount),
+      .planner_input    = "burn:" + jsonText(heldAccount),
     },
     other::burnAll(heldAccount, chipIssuerAccount));
 }

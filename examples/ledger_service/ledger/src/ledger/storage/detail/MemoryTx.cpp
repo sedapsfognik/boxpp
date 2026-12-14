@@ -181,7 +181,7 @@ StorageStatus MemoryTx::insertLinks(const JournalEntryId& journalEntry, const st
   {
     if (!carried.insert(link).second)
     {
-      return storageFailure(StorageFault::Duplicate, "journal entry " + std::to_string(journalEntry.value()) + " already carries the link");
+      return storageFailure(StorageFault::Duplicate, "journal entry " + journalEntry.toString() + " already carries the link");
     }
   }
   // In the order PostgreSQL reads them back: type, then ref.

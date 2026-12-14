@@ -90,13 +90,13 @@ def blank_comments_and_strings(text: str) -> str:
 
 
 def blank_preprocessor(text: str) -> str:
-    """Preprocessor lines (and their continuations) blanked, newlines kept."""
+    """Preprocessor lines (and their continuations) blanked, newlines and offsets kept."""
     lines = text.split("\n")
     out, continued = [], False
     for line in lines:
         if continued or line.lstrip().startswith("#"):
             continued = line.rstrip().endswith("\\")
-            out.append("")
+            out.append(" " * len(line))  # blank, the same length: offsets stay those of the text
         else:
             out.append(line)
     return "\n".join(out)
@@ -153,7 +153,7 @@ class Scan:
                 start = m.end()
 
 
-CLASS_HEAD = re.compile(r"(?<![\w:])(?<!enum )(?<!enum  )(class|struct)\s+(?:alignas\([^)]*\)\s*)?[A-Za-z_][\w:]*(?:\s*<[^;{()]*>)?\s*(?:final\s*)?(?::[^;{()]*)?\{")
+CLASS_HEAD = re.compile(r"(?<![\w:])(?<!enum )(?<!enum  )(class|struct)\s+(?:alignas\([^)]*\)\s*)?([A-Za-z_][\w:]*)(?:\s*<[^;{()]*>)?\s*(?:final\s*)?(?::[^;{()]*)?\{")
 ACCESS_LABEL = re.compile(r"(?<![\w:])(public|protected|private)\s*:(?!:)")
 ACCESS_RANK = {"public": 0, "protected": 1, "private": 2}
 
@@ -183,6 +183,92 @@ def access_order_problems(code: str) -> List[tuple]:
         ranks = [ACCESS_RANK[a] for a in order]
         if ranks != sorted(ranks):
             found.append((line_of(code, head.start()), head.group(1)))
+    return found
+
+
+MEMBER_KINDS = ("a type or alias", "a constructor, assignment or destructor", "a function", "a data member")
+
+
+def without_template_arguments(text: str) -> str:
+    previous = None
+    while previous != text:
+        previous = text
+        text = re.sub(r"<[^<>;{}]*>", "", text)
+    return text
+
+
+def member_kind(statement: str, class_name: str):
+    """0 a type, alias or friend; 1 a constructor, assignment or destructor; 2 a function; 3 data;
+    None for what has no place (static_assert, a stray semicolon)."""
+    text = " ".join(statement.split())
+    if not text or text.startswith("static_assert"):
+        return None
+    if re.match(r"(template\s*<.*?>\s*)?(using|typedef|friend)\b", text):
+        return 0
+    # A nested type, defined or declared (not a member whose type is spelled `struct event_base*`).
+    if re.match(r"(template\s*<.*?>\s*)?(class|struct|enum|union)(\s+class|\s+struct)?\s+[\w:]+\s*(final\s*)?(:[^{;]*)?(\{.*)?$", text):
+        return 0
+    plain = without_template_arguments(text)
+    if re.search(r"\boperator\s*=\s*\(", plain):
+        return 1
+    if "operator" in plain.split("(")[0]:
+        return 2
+    declarator = re.split(r"[={]", plain, maxsplit=1)[0]
+    called = re.search(r"(~?\s*[A-Za-z_]\w*)\s*\(", declarator)
+    if not called:
+        return 3
+    name = called.group(1).replace(" ", "")
+    return 1 if name in (class_name, "~" + class_name) else 2
+
+
+def class_sections(code: str, open_brace: int):
+    """The statements of the class body that opens at `open_brace`, by section: a list of
+    (offset, statement), a new list at each access label."""
+    sections = [[]]
+    depth = 0
+    start = open_brace + 1
+    index = open_brace
+    while index < len(code):
+        char = code[index]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                break
+            if depth == 1 and re.search(r"\)[^;{}]*$", code[start:code.find("{", start)] if "{" in code[start:index] else ""):
+                sections[-1].append((start, code[start:index + 1]))  # a function body (a test's local class)
+                start = index + 1
+        elif char == ";" and depth == 1:
+            sections[-1].append((start, code[start:index]))
+            start = index + 1
+        elif char == ":" and depth == 1:
+            label = re.search(r"(?<![\w:])(public|protected|private)\s*$", code[start:index])
+            if label and code[index + 1:index + 2] != ":":
+                sections.append([])
+                start = index + 1
+        index += 1
+    return sections
+
+
+def member_order_problems(code: str) -> List[tuple]:
+    """(line, class name, what came too late) where a section of a class or struct isn't in the
+    order types and aliases, constructors and destructor, functions, data members."""
+    found = []
+    for head in CLASS_HEAD.finditer(code):
+        if re.search(r"\benum\s+$", code[max(0, head.start() - 10):head.start()]):
+            continue
+        class_name = head.group(2).split("::")[-1]
+        for section in class_sections(code, head.end() - 1):
+            highest = -1
+            for offset, statement in section:
+                kind = member_kind(statement, class_name)
+                if kind is None:
+                    continue
+                if kind < highest:
+                    found.append((line_of(code, offset + len(statement) - len(statement.lstrip())), class_name, MEMBER_KINDS[kind]))
+                    break
+                highest = kind
     return found
 
 
@@ -228,6 +314,8 @@ def check_text(path: str, text: str, location: Path = None) -> List[str]:
                 problems.append(f"{path}:1: {header.name} must include it as its last include")
     for line, kind in access_order_problems(code):
         problems.append(f"{path}:{line}: {kind} sections out of order: public first, then protected, then private")
+    for line, class_name, kind in member_order_problems(code):
+        problems.append(f"{path}:{line}: {class_name}: {kind} after what follows it: types, then constructors and destructor, then functions, then data")
     if suffix == ".cpp" and DEFAULTED.search(code):
         left = [line for line in DEFAULTED.sub(";", re.sub(r"^.*=\s*default\s*;", "", code, flags=re.M)).split("\n")
                 if line.strip() and not re.match(r"\s*(namespace\b|\}|\{|template\s*<)", line)]

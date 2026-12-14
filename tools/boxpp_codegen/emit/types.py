@@ -183,7 +183,9 @@ def generate_header(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
     out.append("\n")
     out.append(f"  /// The value as a {cls}, or the error that says which constraint it breaks.\n")
     out.append(f"  static boxpp::ValueResult<{cls}> create(value_type value) noexcept;\n\n")
-    out.append("  const value_type& value() const noexcept;\n\n")
+    out.append("  const value_type& value() const noexcept;\n")
+    out.append("  /// The value as text: a number in decimal, a bool as true or false, a string as it is.\n")
+    out.append("  std::string toString() const noexcept;\n\n")
     out.append(f"  bool operator==(const {cls}& other) const noexcept;\n")
     out.append(f"  bool operator!=(const {cls}& other) const noexcept;\n")
     out.append(f"  bool operator<(const {cls}& other) const noexcept;\n\n")
@@ -194,6 +196,19 @@ def generate_header(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
     out.append("  value_type value_;\n};\n\n")
     out.append(f"}} // namespace {namespace}\n")
     return "".join(out)
+
+
+def _to_string_body(t: TypeInfo, wire: str) -> str:
+    """The body of toString(): the wire value (a representation's primitive) as text."""
+    if t.root == "string":
+        return f"  return std::string({wire});\n"
+    if t.root == "bool":
+        return f"  return {wire} ? \"true\" : \"false\";\n"
+    if t.root in FLOAT_PRIMITIVES:
+        return ("  std::array<char, 32> digits{};\n"
+                f"  const std::to_chars_result written = std::to_chars(digits.data(), digits.data() + digits.size(), {wire});\n"
+                "  return std::string(digits.data(), written.ptr);\n")
+    return f"  return std::to_string({wire});\n"
 
 
 def generate_impl(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
@@ -207,7 +222,8 @@ def generate_impl(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
     out: List[str] = []
     out.append(banner("types", Path(t.source).name) + "\n")
     out.append(f"#include \"{cls}.hpp\"\n\n")
-    out.append(_includes({validator_include, "<utility>"}))
+    out.append(_includes({validator_include, "<utility>", "<string>", "<array>", "<charconv>"} if t.root in FLOAT_PRIMITIVES
+                         else {validator_include, "<utility>", "<string>"}))
     out.append("\n")
     out.append(f"namespace {namespace}\n{{\n\n")
     out.append(f"boxpp::ValueResult<{cls}> {cls}::create(value_type value) noexcept\n{{\n")
@@ -217,6 +233,7 @@ def generate_impl(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
     out.append("    return {std::nullopt, std::move(error)};\n  }\n")
     out.append(f"  return {{{cls}(std::move(value)), std::nullopt}};\n}}\n\n")
     out.append(f"const {cls}::value_type& {cls}::value() const noexcept\n{{\n  return value_;\n}}\n\n")
+    out.append(f"std::string {cls}::toString() const noexcept\n{{\n{_to_string_body(t, rep.rep_to.replace('{value}', 'value_') if rep else 'value_')}}}\n\n")
     out.append(f"bool {cls}::operator==(const {cls}& other) const noexcept\n{{\n  return value_ == other.value_;\n}}\n\n")
     out.append(f"bool {cls}::operator!=(const {cls}& other) const noexcept\n{{\n  return !(value_ == other.value_);\n}}\n\n")
     out.append(f"bool {cls}::operator<(const {cls}& other) const noexcept\n{{\n  return value_ < other.value_;\n}}\n\n")

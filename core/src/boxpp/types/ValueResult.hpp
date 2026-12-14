@@ -14,10 +14,10 @@ namespace boxpp
 template<typename T>
 struct ValueResult
 {
+  bool ok() const noexcept;
+
   std::optional<T> value;
   std::optional<std::string> error;
-
-  bool ok() const noexcept;
 };
 
 } // namespace boxpp

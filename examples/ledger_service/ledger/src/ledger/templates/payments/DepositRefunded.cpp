@@ -29,7 +29,7 @@ Result<JournalEntrySpec> refunded(const DepositRefunded& request, const std::opt
       .idempotency_key  = key,
       .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
       .reads            = {holdAccount, clearingAccount},
-      .planner_input    = payments::plannerInput({std::to_string(request.player_id().value()), transaction, ledger_api::toStringStd(request.provider())}),
+      .planner_input    = payments::plannerInput({request.player_id().toString(), transaction, ledger_api::toStringStd(request.provider())}),
       .close_after      = {holdAccount},
     },
     [holdAccount, clearingAccount, transaction](const BalanceView& balances) noexcept

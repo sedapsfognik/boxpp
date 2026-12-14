@@ -9,12 +9,12 @@ namespace mock_sqlpp
 template<typename Row>
 struct ResultSet
 {
-  std::vector<Row> rows;
-
   typename std::vector<Row>::iterator begin();
   typename std::vector<Row>::iterator end();
   typename std::vector<Row>::const_iterator begin() const;
   typename std::vector<Row>::const_iterator end() const;
+
+  std::vector<Row> rows;
 };
 
 } // namespace mock_sqlpp

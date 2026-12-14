@@ -45,8 +45,9 @@ public:
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 private:
-  std::map<std::string, std::string> headers_;
   std::string normalizeHeaderName(std::string_view name) const noexcept;
+
+  std::map<std::string, std::string> headers_;
 };
 
 } // namespace boxpp

@@ -13,10 +13,10 @@ namespace boxpp
 template<typename ModelT>
 struct CreateResult
 {
+  bool ok() const noexcept;
+
   std::shared_ptr<ModelT> model    = nullptr;
   std::optional<std::string> error = std::nullopt;
-
-  bool ok() const noexcept;
 };
 
 } // namespace boxpp

@@ -22,7 +22,7 @@ BOXPP_TG_MESSAGE(DemoService, LatestNotes, msg)
   std::string text = "Latest notes:";
   for (const Note& note : notes.model->items())
   {
-    text += "\n#" + std::to_string(note.id().value()) + " " + note.public_id().value() + ": " + note.text().value();
+    text += "\n#" + note.id().toString() + " " + note.public_id().value() + ": " + note.text().value();
   }
   bot().sendMessage(msg.chatId, text);
 }

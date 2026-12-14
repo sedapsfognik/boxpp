@@ -22,7 +22,7 @@ std::string name(const AccountType type) noexcept
 
 std::string name(const JournalTemplateRef& ref) noexcept
 {
-  return ledger_api::toStringStd(ref.template_id()) + " v" + std::to_string(ref.template_version().value());
+  return ledger_api::toStringStd(ref.template_id()) + " v" + ref.template_version().toString();
 }
 } // namespace
 

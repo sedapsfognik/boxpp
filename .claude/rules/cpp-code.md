@@ -42,6 +42,10 @@ code the generators emit. They are decided; don't propose the alternatives again
 - A `.cpp` may keep the helper functions only it uses in an unnamed namespace at its top. A helper
   type gets its own file like any other (under `detail/` when it isn't public).
 - No umbrella headers: include what you use.
+- **Inside each section: types, then constructors, then functions, then data.** Nested types and
+  aliases first (the declarations below use them), then the constructors, copy and move
+  operations and the destructor, then the other functions (static ones and operators too), then
+  the data members (constants too).
 - **A class reads from its interface down**: `public:` first, then `protected:`, then `private:`.
   Data members, friends and helper types go at the bottom, so a `class` opens with `public:`. A
   nested type the public interface names is public (a constructor's key is a public class whose
@@ -50,7 +54,7 @@ code the generators emit. They are decided; don't propose the alternatives again
   Docker build fails on a violation): no `.h`, PascalCase names without an `I` prefix, no body in a
   `.hpp` (a `*Macros.hpp` holds macros and is exempt), one type or one function set per header,
   named after it, a `.tpp` included last by its `.hpp`, no type of its own in a `.cpp`, and
-  public, protected, private in that order in every class. Its
+  public, protected, private in that order in every class, each section in the order above. Its
   `ALLOWED` list names the one exception, with the reason.
 
 ## Readable at first sight

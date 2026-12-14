@@ -1,10 +1,12 @@
-#include "ledger/core/Fnv1a.hpp"
+#include <array>
+#include <charconv>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/Fnv1a.hpp>
 
 #include <string_view>
 
-namespace ledger
+namespace boxpp
 {
 
 void Fnv1a::addByte(const std::uint8_t byte) noexcept
@@ -39,6 +41,13 @@ void Fnv1a::addOptionalText(const std::optional<std::string>& text) noexcept
   }
 }
 
+void Fnv1a::addFloat(const double number) noexcept
+{
+  std::array<char, 32> digits{};
+  const std::to_chars_result written = std::to_chars(digits.data(), digits.data() + digits.size(), number);
+  addText(std::string(digits.data(), written.ptr));
+}
+
 std::uint64_t Fnv1a::value() const noexcept
 {
   return hash_;
@@ -51,9 +60,9 @@ std::string Fnv1a::hex() const noexcept
   hexText.reserve(16);
   for (std::int32_t shift = 60; shift >= 0; shift -= 4)
   {
-    hexText.push_back(boxpp::charAt(kDigits, (hash_ >> shift) & 0xF));
+    hexText.push_back(charAt(kDigits, (hash_ >> shift) & 0xF));
   }
   return hexText;
 }
 
-} // namespace ledger
+} // namespace boxpp

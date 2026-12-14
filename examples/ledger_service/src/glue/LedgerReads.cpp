@@ -99,7 +99,7 @@ readTransferAccounts(const JournalEntryData& stored, const std::string& named, s
       }
       if (!*account)
       {
-        return logCorrupt(named + " names account " + std::to_string(accountId.value()) + ", which isn't stored");
+        return logCorrupt(named + " names account " + accountId.toString() + ", which isn't stored");
       }
       accounts.emplace(accountId, AccountDataValidator::toAccount(**account));
     }
@@ -120,7 +120,7 @@ std::optional<std::string> addPostingLines(const JournalEntryData& stored,
     const auto account = accounts.find(posting.account_id());
     if (account == accounts.end())
     {
-      return logCorrupt(named + " posts to account " + std::to_string(posting.account_id().value()) + " outside its transfers");
+      return logCorrupt(named + " posts to account " + posting.account_id().toString() + " outside its transfers");
     }
     postings.push_back(ledger::expectValid(PostingLineValidator::create({
                                              .account       = account->second,
@@ -178,7 +178,7 @@ ReadAnswer<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) no
   const std::optional<ledger_api::OwnerId> owner = ledger_api::OwnerId::create(player.value()).value;
   if (!owner)
   {
-    return ReadAnswer<PlayerBalances>{.unavailable = logCorrupt("player " + std::to_string(player.value()) + " is no OwnerId")};
+    return ReadAnswer<PlayerBalances>{.unavailable = logCorrupt("player " + player.toString() + " is no OwnerId")};
   }
   const ledger::ReadResult<std::vector<AccountData>> read = engine().balancesOf(ledger::OwnerType::Player, *owner);
   const std::vector<AccountData>* const accounts          = ledger::valueOf(read);
@@ -204,7 +204,7 @@ ReadAnswer<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& pl
   const std::optional<ledger_api::OwnerId> owner = ledger_api::OwnerId::create(player.value()).value;
   if (!owner)
   {
-    return ReadAnswer<WithdrawalRevision>{.unavailable = logCorrupt("player " + std::to_string(player.value()) + " is no OwnerId")};
+    return ReadAnswer<WithdrawalRevision>{.unavailable = logCorrupt("player " + player.toString() + " is no OwnerId")};
   }
   const ledger::ReadResult<std::optional<ledger::JournalEntryId>> read =
     engine().latestJournalEntryOf(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequested);
@@ -222,7 +222,7 @@ ReadAnswer<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& pl
 
 ReadAnswer<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept
 {
-  const std::string named                                        = "journal entry " + std::to_string(id.value());
+  const std::string named                                        = "journal entry " + id.toString();
   const ledger::ReadResult<std::optional<JournalEntryData>> read = engine().journalEntry(id);
   const std::optional<JournalEntryData>* const found             = ledger::valueOf(read);
   if (!found)

@@ -18,10 +18,10 @@ namespace boxpp
 class Model
 {
 public:
-  virtual ~Model() noexcept = default;
-
   using Ptr  = std::shared_ptr<Model>;
   using CPtr = std::shared_ptr<const Model>;
+
+  virtual ~Model() noexcept = default;
 
 protected:
   // Only derived classes can construct

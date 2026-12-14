@@ -41,10 +41,6 @@ public:
   std::optional<std::string> setRawJsonField(std::string_view fieldName, const std::string& jsonStr) noexcept override;
 
 private:
-  google::protobuf::Message& message_;
-  const google::protobuf::Descriptor* descriptor_;
-  const google::protobuf::Reflection* reflection_;
-
   struct ResolvedField
   {
     google::protobuf::Message* message;
@@ -58,6 +54,10 @@ private:
   std::optional<std::string> setSignedIntegralField(std::string_view fieldName, int64_t value) noexcept;
   std::optional<std::string> setUnsignedIntegralField(std::string_view fieldName, uint64_t value) noexcept;
   std::optional<std::string> setFloatingField(std::string_view fieldName, double value) noexcept;
+
+  google::protobuf::Message& message_;
+  const google::protobuf::Descriptor* descriptor_;
+  const google::protobuf::Reflection* reflection_;
 };
 
 } // namespace boxpp

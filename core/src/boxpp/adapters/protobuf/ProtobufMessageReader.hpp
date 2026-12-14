@@ -45,10 +45,6 @@ public:
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 private:
-  const google::protobuf::Message& message_;
-  const google::protobuf::Descriptor* descriptor_;
-  const google::protobuf::Reflection* reflection_;
-
   struct ResolvedField
   {
     const google::protobuf::Message* message;
@@ -58,6 +54,10 @@ private:
   };
 
   ResolvedField resolveField(std::string_view fieldPath) const noexcept;
+
+  const google::protobuf::Message& message_;
+  const google::protobuf::Descriptor* descriptor_;
+  const google::protobuf::Reflection* reflection_;
 };
 
 } // namespace boxpp

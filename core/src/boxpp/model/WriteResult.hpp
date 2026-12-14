@@ -14,21 +14,21 @@ namespace boxpp
 template<typename DataT = void>
 struct WriteResult
 {
+  bool ok() const noexcept;
+
   std::optional<std::string> error = std::nullopt;
   std::optional<int64_t> id        = std::nullopt;
   std::optional<DataT> data        = std::nullopt;
-
-  bool ok() const noexcept;
 };
 
 /// A write into a writer the caller holds: nothing comes back but the id.
 template<>
 struct WriteResult<void>
 {
+  bool ok() const noexcept;
+
   std::optional<std::string> error = std::nullopt;
   std::optional<int64_t> id        = std::nullopt;
-
-  bool ok() const noexcept;
 };
 
 } // namespace boxpp

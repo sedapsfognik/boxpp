@@ -1,6 +1,6 @@
 #include "ledger/templates/Shards.hpp"
 
-#include "ledger/core/Fnv1a.hpp"
+#include <boxpp/Fnv1a.hpp>
 
 namespace ledger::templates
 {
@@ -11,7 +11,7 @@ std::uint32_t shardOf(const RefId& id, const std::uint32_t shards) noexcept
   {
     return 0;
   }
-  Fnv1a hash;
+  boxpp::Fnv1a hash;
   for (const std::uint8_t byte : id.value())
   {
     hash.addByte(byte);

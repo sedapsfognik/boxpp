@@ -7,7 +7,6 @@
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/Validation.hpp"
-#include "ledger/engine/detail/IdText.hpp"
 #include "ledger/engine/detail/PostingOutcomes.hpp"
 #include "ledger/engine/detail/PostingRun.hpp"
 
@@ -71,7 +70,7 @@ StorageResult<std::map<AccountId, Account>> accountsOfTransfers(StorageTx& tx, c
       if (!*row)
       {
         return StorageResult<std::map<AccountId, Account>>::fail(
-          StorageFault::Failed, "journal entry " + idText(journalEntry.id()) + " references a missing account " + idText(accountId));
+          StorageFault::Failed, "journal entry " + journalEntry.id().toString() + " references a missing account " + accountId.toString());
       }
       accounts.emplace(accountId, AccountDataValidator::toAccount(**row));
     }
@@ -99,7 +98,7 @@ PostingOutcome closeIfEmpty(StorageTx& tx, const AccountId& id) noexcept
   }
   if (state->balance().value() != 0)
   {
-    return outcome(PostingResult::PreconditionFailed, "the account holds " + std::to_string(state->balance().value()));
+    return outcome(PostingResult::PreconditionFailed, "the account holds " + state->balance().toString());
   }
   if (const StorageStatus failure = tx.closeAccount(id))
   {
@@ -253,7 +252,7 @@ PostingOutcome Ledger::postReversal(
   }
   if (!*found)
   {
-    return outcome(PostingResult::Invalid, "no journal entry " + idText(id));
+    return outcome(PostingResult::Invalid, "no journal entry " + id.toString());
   }
   const JournalEntryData& original = **found;
   if (original.reverses_journal_entry_id())
@@ -275,7 +274,7 @@ PostingOutcome Ledger::postReversal(
     const Account* const to   = boxpp::valueAt(*accounts, storedTransfer.from_account_id());
     if (!from || !to)
     {
-      return outcome(PostingResult::Unavailable, "journal entry " + idText(id) + ": an account of its transfers wasn't loaded");
+      return outcome(PostingResult::Unavailable, "journal entry " + id.toString() + ": an account of its transfers wasn't loaded");
     }
     const Result<TransferLine> mirrored = asResult(TransferLineValidator::create({
       .from      = *from,
@@ -285,11 +284,11 @@ PostingOutcome Ledger::postReversal(
     }));
     if (!mirrored.value)
     {
-      return outcome(PostingResult::Invalid, "journal entry " + idText(id) + ": " + mirrored.error);
+      return outcome(PostingResult::Invalid, "journal entry " + id.toString() + ": " + mirrored.error);
     }
     transfers.push_back(*mirrored.value);
   }
-  const Result<IdempotencyKey> key = asResult(IdempotencyKey::create("reverse:" + idText(id)));
+  const Result<IdempotencyKey> key = asResult(IdempotencyKey::create("reverse:" + id.toString()));
   if (!key.value)
   {
     return outcome(PostingResult::Invalid, "reversal: " + key.error);

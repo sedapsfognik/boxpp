@@ -1,7 +1,7 @@
 #include "ledger/core/Validation.hpp"
 
 #include "JournalEntryDraftValidator.hpp"
-#include "ledger/core/StableText.hpp"
+#include "ledger/core/JsonText.hpp"
 #include "ledger/core/TemplatePermissions.hpp"
 
 #include <set>
@@ -33,7 +33,7 @@ std::optional<std::string> validateTransfer(const Catalog& catalog, const Templa
   }
   if (!sameMoneyConfig(transfer.from(), transfer.to()))
   {
-    return "transfer crosses money configs (" + stableText(transfer.from()) + " -> " + stableText(transfer.to()) + ")";
+    return "transfer crosses money configs (" + jsonText(transfer.from()) + " -> " + jsonText(transfer.to()) + ")";
   }
   if (const std::optional<std::string> error = catalog.checkAccountShape(transfer.from()))
   {
@@ -58,7 +58,7 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
   const TemplateDef* const templateDef = catalog.templateDef(JournalEntryDraftValidator::toJournalTemplateRef(spec));
   if (!templateDef)
   {
-    return "unknown template " + ledger_api::toStringStd(spec.template_id()) + " v" + std::to_string(spec.template_version().value());
+    return "unknown template " + ledger_api::toStringStd(spec.template_id()) + " v" + spec.template_version().toString();
   }
   const std::string code = templateDef->code().value();
   if (!templateDef->enabled())

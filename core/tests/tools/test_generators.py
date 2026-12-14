@@ -296,6 +296,22 @@ class TestNestedModels(unittest.TestCase):
         self.assertIn("PlaceValidator::write(*model.from(), nestedWriter)", impl)
         self.assertIn('writer.setRawJsonField("back", "null")', impl, "a null required nullable model is written as null")
 
+    def test_every_model_has_a_digest_of_its_fields_in_order(self):
+        model, _, _ = self._generate()
+        self.assertIn("    std::string digest() const noexcept;\n", model)
+        self.assertIn("    void addTo(boxpp::Fnv1a& target) const noexcept;\n", model)
+        self.assertIn("#include <boxpp/Fnv1a.hpp>\n", model)
+        self.assertIn("std::string Order::digest() const noexcept\n{\n    boxpp::Fnv1a target;\n    addTo(target);\n"
+                      "    return target.hex();\n}\n", self.model_impl)
+        self.assertIn("void Order::addTo(boxpp::Fnv1a& target) const noexcept\n{\n"
+                      "    target.addNumber(static_cast<std::uint64_t>(id_));\n"
+                      "    to_.addTo(target);\n"
+                      "    target.addNumber(tags_.size());\n"
+                      "    for (const std::string& element : tags_)\n    {\n        target.addText(element);\n    }\n"
+                      "    target.addNumber(from_ ? 1 : 0);\n"
+                      "    if (from_)\n    {\n        const Place& present = *from_;\n        present.addTo(target);\n    }\n",
+                      self.model_impl)
+
     def test_every_model_compares_field_by_field(self):
         model, _, _ = self._generate()
         impl = self.model_impl
@@ -624,6 +640,24 @@ class TestStrongTypes(unittest.TestCase):
         listed = _run("types", p.spec / "types", "-o", p.out, "--namespace", "demo", "--list").split()
         self.assertEqual(sorted(Path(f).name for f in listed),
                          ["NoteId.cpp", "NoteId.hpp", "NoteIdHash.cpp", "NoteIdHash.hpp"])
+
+
+    def test_every_strong_type_has_its_text(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        p.write("types/NoteId.yaml", "name: NoteId\ntype: u64\nminimum: 1\n")
+        p.write("types/Tag.yaml", "name: Tag\ntype: string\nmaxLength: 8\n")
+        p.write("types/Live.yaml", "name: Live\ntype: bool\n")
+        p.write("types/Ratio.yaml", "name: Ratio\ntype: f64\n")
+        _run("types", p.spec / "types", "-o", p.out, "--namespace", "demo")
+        self.assertIn("  std::string toString() const noexcept;\n", (p.out / "NoteId.hpp").read_text())
+        self.assertIn("std::string NoteId::toString() const noexcept\n{\n  return std::to_string(value_);\n}\n",
+                      (p.out / "NoteId.cpp").read_text())
+        self.assertIn("  return std::string(value_);\n", (p.out / "Tag.cpp").read_text())
+        self.assertIn('  return value_ ? "true" : "false";\n', (p.out / "Live.cpp").read_text())
+        ratio = (p.out / "Ratio.cpp").read_text()
+        self.assertIn("std::to_chars(digits.data(), digits.data() + digits.size(), value_)", ratio)
+        self.assertIn("#include <charconv>", ratio)
 
 
 class TestStrongNumbers(unittest.TestCase):

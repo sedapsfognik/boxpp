@@ -607,7 +607,7 @@ Account heldAccount() noexcept
 
 Account allowanceAccount() noexcept
 {
-  return bonusAllowanceAccount(strong<PlayerId>(alice), casino::allowanceMoneyConfig(kEur), strong<RefId>(kBonus));
+  return bonusAllowanceAccount(strong<PlayerId>(alice), casino::allowanceMoneyConfig(kEur.currency_id()), strong<RefId>(kBonus));
 }
 
 Account forfeitAccount() noexcept

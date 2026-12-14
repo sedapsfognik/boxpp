@@ -48,14 +48,14 @@ std::optional<std::string> checkReported(const HandSettlement& hand, const HandA
 {
   if (allocated.rake() != hand.reported_rake())
   {
-    return "rake mismatch: allocated " + std::to_string(allocated.rake().value()) + ", reported " + std::to_string(hand.reported_rake().value());
+    return "rake mismatch: allocated " + allocated.rake().toString() + ", reported " + hand.reported_rake().toString();
   }
   std::map<PlayerId, Cents> reportedNets;
   for (const PlayerNet& playerNet : hand.reported_nets())
   {
     if (!reportedNets.emplace(playerNet.player_id(), playerNet.net()).second)
     {
-      return "player " + std::to_string(playerNet.player_id().value()) + " reported twice";
+      return "player " + playerNet.player_id().toString() + " reported twice";
     }
   }
   const std::map<PlayerId, Cents> allocatedNets = netsByPlayer(allocated.nets());
@@ -76,8 +76,7 @@ std::optional<std::string> checkReported(const HandSettlement& hand, const HandA
     const Cents theirs = sent != reportedNets.end() ? sent->second : asCents(0);
     if (ours != theirs)
     {
-      return "net mismatch for player " + std::to_string(player.value()) + ": allocated " + std::to_string(ours.value()) + ", reported " +
-             std::to_string(theirs.value());
+      return "net mismatch for player " + player.toString() + ": allocated " + ours.toString() + ", reported " + theirs.toString();
     }
   }
   return std::nullopt;
@@ -117,7 +116,7 @@ handTransfers(const HandSettlement& hand, const HandAllocation& allocated, const
     const std::optional<Cents> points = checked::mul(amount, chart::kRakePointsPerMinor);
     if (!points)
     {
-      return Result<std::vector<TransferLine>>::fail("the rake of player " + std::to_string(player.value()) + " is too large to count in points");
+      return Result<std::vector<TransferLine>>::fail("the rake of player " + player.toString() + " is too large to count in points");
     }
     const Result<TransferLine> line = transfer(rakePointsIssuerAccount, playerRakePointsAccount(player, rakePointsMoneyConfig), *points);
     if (!line.value)

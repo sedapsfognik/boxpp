@@ -82,7 +82,7 @@ Result<JournalEntrySpec> bonusBet(const CasinoRound& round, const Funds& stake, 
       .idempotency_key  = *key.value,
       .links            = roundLinks(round),
       .reads            = walletReads(wallet, {availableAccount, clearingAccount}),
-      .planner_input    = std::to_string(stake.amount().value()) + (partial ? ";partial" : ""),
+      .planner_input    = stake.amount().toString() + (partial ? ";partial" : ""),
     },
     stakeFromBonusWallet(asCents(stake.amount()), partial, wallet, availableAccount, clearingAccount));
 }
@@ -98,8 +98,7 @@ Result<JournalEntrySpec> plainBet(const CasinoRound& round, const Funds& stake, 
   const MoneyConfig moneyConfig  = moneyConfigOf(stake);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
   const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig);
-  const std::string plannerInput =
-    std::to_string(round.player_id().value()) + ";" + round.aggregator_id().value() + ";" + std::to_string(stake.amount().value());
+  const std::string plannerInput = round.player_id().toString() + ";" + round.aggregator_id().value() + ";" + stake.amount().toString();
   if (!partial)
   {
     return journalEntrySpec({

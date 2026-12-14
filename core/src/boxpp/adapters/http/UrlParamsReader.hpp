@@ -45,6 +45,10 @@ public:
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 private:
+  void parseQueryString() const noexcept;
+  void parsePathParams() const noexcept;
+  std::string urlDecode(std::string_view text) const noexcept;
+
   mutable std::map<std::string, std::string> params_;
   mutable bool parsed_{false};
   mutable bool parseOk_{true};
@@ -52,10 +56,6 @@ private:
   std::string raw_;
   std::string pathPattern_;
   std::string actualPath_;
-
-  void parseQueryString() const noexcept;
-  void parsePathParams() const noexcept;
-  std::string urlDecode(std::string_view text) const noexcept;
 };
 
 } // namespace boxpp

@@ -15,14 +15,14 @@ namespace ledger
 template<class T>
 struct StorageResult
 {
-  std::optional<T> value                = std::nullopt;
-  std::optional<StorageFailure> failure = std::nullopt;
-
   bool ok() const noexcept;
 
   static StorageResult of(T value) noexcept;
   static StorageResult fail(StorageFailure failure) noexcept;
   static StorageResult fail(StorageFault fault, const std::string& message) noexcept;
+
+  std::optional<T> value                = std::nullopt;
+  std::optional<StorageFailure> failure = std::nullopt;
 };
 
 } // namespace ledger
