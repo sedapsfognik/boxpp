@@ -38,7 +38,9 @@ code the generators emit. They are decided; don't propose the alternatives again
   declarations. Prefer a plain function or class to a template.
 - **Header and source sit side by side** under `src/`: `src/boxpp/model/ModelValidator.hpp` next
   to `ModelValidator.cpp`. `src/` is the include root (`<boxpp/model/ModelValidator.hpp>`,
-  `"ledger/core/Catalog.hpp"`); there is no separate `include/` tree.
+  `"ledger/core/Catalog.hpp"`); there is no separate `include/` tree, for the libraries (core,
+  service) as for the services (decided 2026-12-14; don't propose the `include/` + `src/` split
+  again). What isn't public lives under `detail/`.
 - A `.cpp` may keep the helper functions only it uses in an unnamed namespace at its top. A helper
   type gets its own file like any other (under `detail/` when it isn't public).
 - No umbrella headers: include what you use.
