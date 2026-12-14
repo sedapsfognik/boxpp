@@ -1,4 +1,0 @@
-name: TemplateVersion
-type: u16
-description: The version of a journal template; a changed rule is a new version, old entries keep theirs
-minimum: 1

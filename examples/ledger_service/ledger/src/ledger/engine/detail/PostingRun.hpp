@@ -2,12 +2,12 @@
 
 #include "Account.hpp"
 #include "AccountData.hpp"
+#include "LedgerOperationDef.hpp"
 #include "NewJournalEntryData.hpp"
 #include "PostedTransfer.hpp"
 #include "PostingLegData.hpp"
 #include "PostingOutcome.hpp"
 #include "StorageFailure.hpp"
-#include "TemplateDef.hpp"
 #include "TransferLine.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
@@ -31,10 +31,10 @@ class PostingRun
 {
 public:
   // `reverses`: the journal entry a reversal mirrors (its flows read backwards), absent for a
-  // template's journal entry. Everything is borrowed for the run.
+  // operation's journal entry. Everything is borrowed for the run.
   PostingRun(StorageTx& tx,
              const Catalog& catalog,
-             const TemplateDef& templateDef,
+             const LedgerOperationDef& operationDef,
              const JournalEntrySpec& spec,
              const ServiceName& service,
              const std::optional<JournalEntryId>& reverses) noexcept;
@@ -86,7 +86,7 @@ private:
 
   StorageTx& tx_;
   const Catalog& catalog_;
-  const TemplateDef& templateDef_;
+  const LedgerOperationDef& operationDef_;
   const JournalEntrySpec& spec_;
   const ServiceName& service_;
   const std::optional<JournalEntryId> reverses_;

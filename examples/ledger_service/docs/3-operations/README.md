@@ -3,8 +3,8 @@
 [← The catalogue](../2-catalogue.md) · [The API →](../4-api.md)
 
 Every way money moves in the ledger: 41 operations, one endpoint each (one, `PokerHandSettled`,
-waits for the game server and has none yet). An operation is a **template** in the code
-(`JournalTemplate`); its number is stored on every entry it posts.
+waits for the game server and has none yet). Each is a value of `LedgerOperation`; its number is
+stored on every entry it posts (`operation_id`).
 
 ## How an operation is described
 
@@ -13,7 +13,7 @@ Each operation has the same parts:
 | Part | Says |
 | --- | --- |
 | the heading | the operation's name and its endpoint |
-| the card | template number, reason (fixed or the caller's), idempotency key, links, the **allowed flows** (the only *from → to* account types it may post), whether it needs an actor |
+| the card | operation number, reason (fixed or the caller's), idempotency key, links, the **allowed flows** (the only *from → to* account types it may post), whether it needs an actor |
 | **Request** | the fields it takes beyond its base request ([request shapes](#request-shapes)) |
 | **Rules** | which accounts move and how much, in order; what is decided on the locked balances |
 | **Refused when** | the operation's own refusals (the general ones — closed account, insufficient funds, a reused key — apply everywhere) |

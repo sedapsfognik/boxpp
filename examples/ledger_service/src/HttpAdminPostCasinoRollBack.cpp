@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoRollBack.hpp"
 
-#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "ledger/operations/casino/CasinoOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/CasinoLegs.hpp"
 #include "src/glue/LedgerReads.hpp"
@@ -22,7 +22,7 @@ Receipt postItem(const CasinoRolledBack& body) noexcept
   {
     return ledger_service::refusedReceipt(ledger::PostingResult::PreconditionFailed, "rollback target not posted: " + targets.missing);
   }
-  return ledger_service::receiptOfPosting(ledger::templates::casino::rolledBack(body, targets.legs, targets.journalEntries));
+  return ledger_service::receiptOfPosting(ledger::operations::casino::rolledBack(body, targets.legs, targets.journalEntries));
 }
 } // namespace
 

@@ -2,7 +2,7 @@
 
 #include "JournalEntryDraftValidator.hpp"
 #include "ledger/core/JsonText.hpp"
-#include "ledger/core/TemplatePermissions.hpp"
+#include "ledger/core/LedgerOperationPermissions.hpp"
 
 #include <set>
 
@@ -25,7 +25,8 @@ std::string typeCode(const Catalog& catalog, const AccountType type) noexcept
 
 } // namespace
 
-std::optional<std::string> validateTransfer(const Catalog& catalog, const TemplateDef& templateDef, const TransferLine& transfer, const bool reversal) noexcept
+std::optional<std::string>
+validateTransfer(const Catalog& catalog, const LedgerOperationDef& operationDef, const TransferLine& transfer, const bool reversal) noexcept
 {
   if (transfer.from() == transfer.to())
   {
@@ -45,9 +46,9 @@ std::optional<std::string> validateTransfer(const Catalog& catalog, const Templa
   }
   const AccountType from = reversal ? transfer.to().type_id() : transfer.from().type_id();
   const AccountType to   = reversal ? transfer.from().type_id() : transfer.to().type_id();
-  if (!allowsFlow(templateDef, from, to))
+  if (!allowsFlow(operationDef, from, to))
   {
-    return "template " + templateDef.code().value() + " does not allow " + typeCode(catalog, transfer.from().type_id()) + " -> " +
+    return "operation " + operationDef.code().value() + " does not allow " + typeCode(catalog, transfer.from().type_id()) + " -> " +
            typeCode(catalog, transfer.to().type_id());
   }
   return std::nullopt;
@@ -55,27 +56,27 @@ std::optional<std::string> validateTransfer(const Catalog& catalog, const Templa
 
 std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEntrySpec& spec, const ServiceName& service, const bool reversal) noexcept
 {
-  const TemplateDef* const templateDef = catalog.templateDef(JournalEntryDraftValidator::toJournalTemplateRef(spec));
-  if (!templateDef)
+  const LedgerOperationDef* const operationDef = catalog.operationDef(JournalEntryDraftValidator::toLedgerOperationRef(spec));
+  if (!operationDef)
   {
-    return "unknown template " + ledger_api::toStringStd(spec.template_id()) + " v" + spec.template_version().toString();
+    return "unknown operation " + ledger_api::toStringStd(spec.operation_id()) + " v" + spec.operation_version().toString();
   }
-  const std::string code = templateDef->code().value();
-  if (!templateDef->enabled())
+  const std::string code = operationDef->code().value();
+  if (!operationDef->enabled())
   {
-    return "template " + code + " is disabled";
+    return "operation " + code + " is disabled";
   }
-  if (!reversal && !allowsReason(*templateDef, spec.reason_id()))
+  if (!reversal && !allowsReason(*operationDef, spec.reason_id()))
   {
-    return "reason " + ledger_api::toStringStd(spec.reason_id()) + " not allowed for template " + code;
+    return "reason " + ledger_api::toStringStd(spec.reason_id()) + " not allowed for operation " + code;
   }
-  if (!allowsService(*templateDef, service))
+  if (!allowsService(*operationDef, service))
   {
-    return "service " + service.value() + " may not post template " + code;
+    return "service " + service.value() + " may not post operation " + code;
   }
-  if (templateDef->requires_actor() && (!spec.actor() || !spec.comment()))
+  if (operationDef->requires_actor() && (!spec.actor() || !spec.comment()))
   {
-    return "template " + code + " requires an actor and a comment";
+    return "operation " + code + " requires an actor and a comment";
   }
   std::set<JournalEntryLink> seen;
   for (const JournalEntryLink& link : spec.links())
@@ -95,7 +96,7 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
   }
   for (const TransferLine& transfer : spec.transfers())
   {
-    if (const std::optional<std::string> error = validateTransfer(catalog, *templateDef, transfer, reversal))
+    if (const std::optional<std::string> error = validateTransfer(catalog, *operationDef, transfer, reversal))
     {
       return error;
     }

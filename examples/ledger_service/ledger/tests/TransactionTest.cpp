@@ -22,11 +22,11 @@
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/engine/StorageReader.hpp"
+#include "ledger/operations/Links.hpp"
+#include "ledger/operations/casino/CasinoOperations.hpp"
+#include "ledger/operations/payments/PaymentsOperations.hpp"
+#include "ledger/operations/poker/PokerOperations.hpp"
 #include "ledger/reconcile/IsClean.hpp"
-#include "ledger/templates/Links.hpp"
-#include "ledger/templates/casino/CasinoTemplates.hpp"
-#include "ledger/templates/payments/PaymentsTemplates.hpp"
-#include "ledger/templates/poker/PokerTemplates.hpp"
 #include "support/FaultyStorage.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
@@ -49,7 +49,7 @@
 #include <gtest/gtest.h>
 
 using namespace ledger;
-using namespace ledger::templates;
+using namespace ledger::operations;
 using ledger::test::FaultyStorage;
 using ledger::test::kEur;
 using ledger::test::MemoryLedger;
@@ -90,7 +90,7 @@ const std::string kDaveDeposit     = test::uuid(2);
 const std::string kCarolWithdrawal = test::uuid(11);
 
 // A story through every kind of posting, each step a spec built on the ledger as the steps before
-// left it. One step: a name and the spec (a template's result).
+// left it. One step: a name and the spec (an operation's result).
 using Step = std::pair<std::string, std::function<Result<JournalEntrySpec>(const MemoryLedger&)>>;
 
 // EUR money in a request: Funds of `amount`, and the MoneyConfig.

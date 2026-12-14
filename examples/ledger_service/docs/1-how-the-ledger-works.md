@@ -7,7 +7,7 @@
 - [Signs: what a balance means](#signs-what-a-balance-means)
 - [Journal entries, transfers and postings](#journal-entries-transfers-and-postings)
 - [Anatomy of one operation](#anatomy-of-one-operation)
-- [Operations (templates) and their allowed flows](#operations-templates-and-their-allowed-flows)
+- [Operations and their allowed flows](#operations-and-their-allowed-flows)
 - [Decided on the locked balances (planners)](#decided-on-the-locked-balances-planners)
 - [How one posting runs](#how-one-posting-runs)
 - [Idempotency: the same request twice is one entry](#idempotency-the-same-request-twice-is-one-entry)
@@ -81,7 +81,7 @@ inside the entry, not only at the end.
 
 | Thing | Is | Table |
 | --- | --- | --- |
-| **journal entry** | one business event: which operation (template), why (reason), who (actor, comment), its idempotency key, the service that posted it | `ledger_journal_entry` |
+| **journal entry** | one business event: which operation, why (reason), who (actor, comment), its idempotency key, the service that posted it | `ledger_journal_entry` |
 | **link** | a pointer from the entry to something outside the ledger: the payment transaction, the table, the poker hand, the casino round, the bonus, another entry | `ledger_journal_entry_link` |
 | **transfer** | one movement inside the entry: from an account, to an account, a positive amount. Both accounts are in the same money type and currency | `ledger_transfer` |
 | **posting** | one side of a transfer on one account: `−amount` on the from account, `+amount` on the to account, with the account's new seq and balance | `ledger_posting` |
@@ -111,7 +111,7 @@ balance; her debt account is read (a deposit repays debt first) and so created w
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **1** | 1 DepositApproved | 5 DepositApproveByPp | `00000000-0000-4000-8000-000000000001:deposit_approved` |
 
@@ -190,9 +190,9 @@ What to notice:
 - **Skrill's clearing account is now −10000**: Skrill holds €100 that it owes us until it settles.
   The sum of the two balances is 0.
 
-## Operations (templates) and their allowed flows
+## Operations and their allowed flows
 
-Every entry is posted by an **operation** — the code calls it a *template* (`JournalTemplate`):
+Every entry is posted by an **operation** (`LedgerOperation`):
 `DepositApproved`, `PokerHandNetsSettled`, `CasinoBetPlaced`, 41 in all. An operation is named
 after the event, area first and in the past tense, and the same words name its request, its
 endpoint and its code:
@@ -210,7 +210,7 @@ An operation's **rules** say which accounts it moves and how much (that is its p
 
 Every entry also carries:
 
-- a **template version** (all are 1 today): when a rule changes in a way that matters for history, it
+- an **operation version** (all are 1 today): when a rule changes in a way that matters for history, it
   becomes version 2, and old entries keep saying which version made them;
 - a **reason** (`UpdateBalanceReason`, the platform's 106 reasons): fixed by the operation (a deposit
   is always `DepositApproveByPp`) or chosen by the caller among the reasons the operation documents
@@ -382,12 +382,12 @@ The database `ledger` (PostgreSQL), from `db/ledger/migrations`:
 | Table | One row is | Written by | Changes? |
 | --- | --- | --- | --- |
 | `ledger_account` | an account: `type_id`, `owner_id`, `money_type_id`, `currency_id`, `ref` (unique together), `balance`, `seq`, `status_id`, `created_at`, `closed_at` | every posting (balance, seq), a close | balance, seq, status only |
-| `ledger_journal_entry` | an entry: `template_id`, `template_version`, `reason_id`, `service`, `idempotency_key` (unique), `request_hash`, `metadata`, `reverses_journal_entry_id` (unique), `actor`, `comment`, `created_at` | every posting | never |
+| `ledger_journal_entry` | an entry: `operation_id`, `operation_version`, `reason_id`, `service`, `idempotency_key` (unique), `request_hash`, `metadata`, `reverses_journal_entry_id` (unique), `actor`, `comment`, `created_at` | every posting | never |
 | `ledger_journal_entry_link` | a link: `journal_entry_id`, `type_id`, `ref` | every posting with links | never |
 | `ledger_transfer` | a transfer: `journal_entry_id`, `from_account_id`, `to_account_id`, `amount` (> 0), `group_ref`, `created_at` | every posting | never |
 | `ledger_posting` | a posting: `journal_entry_id`, `transfer_id`, `account_id`, `seq` (unique per account), `amount` (≠ 0), `balance_after`, `created_at` | every posting | never |
 | `ledger_reconciliation_checkpoint` | the last verified `seq` and balance of an account | the reconciliation job | yes |
-| `ledger_account_type`, `ledger_owner_type`, `ledger_ref_type`, `ledger_link_type`, `ledger_journal_template`, `ledger_reason`, `ledger_money_type`, `ledger_currency`, `ledger_account_status` | the catalogue: one row per value of its enum, with its code | the migrations only | only by a migration |
+| `ledger_account_type`, `ledger_owner_type`, `ledger_ref_type`, `ledger_link_type`, `ledger_operation`, `ledger_reason`, `ledger_money_type`, `ledger_currency`, `ledger_account_status` | the catalogue: one row per value of its enum, with its code | the migrations only | only by a migration |
 
 Every `…_id` column that names a catalogue value is a foreign key to its catalogue table, so the
 database refuses a value the catalogue doesn't have. The service refuses to start if the catalogue

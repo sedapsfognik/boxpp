@@ -2,8 +2,8 @@
 //   ./ledger_seed_sql         > ../db/ledger/migrations/20261205100001_standard_chart.sql   (the chart)
 //   ./ledger_seed_sql --enums > ../db/ledger/migrations/20261212120001_enum_catalog_values.sql
 //   ./ledger_seed_sql --notes > ../db/ledger/migrations/20261213120000_chart_notes.sql
-#include "ledger/templates/chart/ChartSql.hpp"
-#include "ledger/templates/chart/StandardCatalog.hpp"
+#include "ledger/operations/chart/ChartSql.hpp"
+#include "ledger/operations/chart/StandardCatalog.hpp"
 
 #include <cstdint>
 #include <iostream>

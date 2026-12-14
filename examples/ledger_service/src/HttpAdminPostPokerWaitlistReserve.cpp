@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerWaitlistReserve.hpp"
 
-#include "ledger/templates/poker/PokerTemplates.hpp"
+#include "ledger/operations/poker/PokerOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -11,7 +11,7 @@ namespace
 {
 Receipt postItem(const PokerWaitlistReserved& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::poker::waitlistReserved(body));
+  return ledger_service::receiptOfPosting(ledger::operations::poker::waitlistReserved(body));
 }
 } // namespace
 

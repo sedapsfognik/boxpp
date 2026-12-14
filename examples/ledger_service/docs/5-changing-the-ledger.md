@@ -9,7 +9,7 @@ the words and the change to the rows — not the C++.
 
 - [The flow of a change](#the-flow-of-a-change)
 - [What to touch, by kind of change](#what-to-touch-by-kind-of-change)
-- [Template versions](#template-versions)
+- [Operation versions](#operation-versions)
 - [The review](#the-review)
 - [Why the chart is not edited at runtime](#why-the-chart-is-not-edited-at-runtime)
 
@@ -20,12 +20,12 @@ the words and the change to the rows — not the C++.
 2. **Spec.** The YAML follows the words: enums (`protocol/spec/enums`), request models
    (`protocol/spec/models`), the endpoint (`protocol/spec/service/LedgerService.yaml`). The code that
    is generated from it (models, validation, routing, clients) needs no writing.
-3. **Rule.** The template (`ledger/src/ledger/templates/<area>/<Operation>.cpp`) and, if the flows
-   or an account type change, the chart (`ledger/src/ledger/templates/chart/StandardCatalog.cpp`).
-4. **Tests.** The template's test (`ledger/tests/<Area>Test.cpp`); a new operation also joins the
+3. **Rule.** The operation (`ledger/src/ledger/operations/<area>/<Operation>.cpp`) and, if the flows
+   or an account type change, the chart (`ledger/src/ledger/operations/chart/StandardCatalog.cpp`).
+4. **Tests.** The operation's test (`ledger/tests/<Area>Test.cpp`); a new operation also joins the
    random operation stream (`ledger/tests/support/Scenario.cpp`), so the property and differential
    tests run it.
-5. **Database.** A catalogue change (a new account type, template, reason) is a new migration
+5. **Database.** A catalogue change (a new account type, operation, reason) is a new migration
    (`tools/boxpp db new …`, then `tools/boxpp db snapshot examples/ledger_service`).
 6. **Examples.** `examples/render.py` regenerates every example from the built service; the diff
    shows exactly which rows changed.
@@ -37,9 +37,9 @@ One pull request carries all of it, words first.
 | Change | Pages | Spec and code | Database |
 | --- | --- | --- | --- |
 | **A new reason** | [reasons](2-catalogue.md#reasons) | `UpdateBalanceReason.yaml` | a migration seeding `ledger_reason` |
-| **A new account type** | [account types](2-catalogue.md#account-types), the operations that use it | `AccountType.yaml`; its owner, ref, sign and notes in the chart; an account builder in `templates/Accounts.cpp` | a migration seeding `ledger_account_type` |
-| **A new operation** | a section on its area's page, [the index](3-operations/README.md#all-operations), a story step | `JournalTemplate.yaml`, its request model, its endpoint, its flows in the chart, its template, its handler `src/HttpAdminPost….cpp`, its test, `COMPATIBILITY.md` | a migration seeding `ledger_journal_template` |
-| **A rule of an operation** (who pays, how much, in which order) | its Rules and Refused when; the story step that shows it | the template; its test; a new [version](#template-versions) if history must tell the two apart | — |
+| **A new account type** | [account types](2-catalogue.md#account-types), the operations that use it | `AccountType.yaml`; its owner, ref, sign and notes in the chart; an account builder in `operations/Accounts.cpp` | a migration seeding `ledger_account_type` |
+| **A new operation** | a section on its area's page, [the index](3-operations/README.md#all-operations), a story step | `LedgerOperation.yaml`, its request model, its endpoint, its flows in the chart, its operation, its handler `src/HttpAdminPost….cpp`, its test, `COMPATIBILITY.md` | a migration seeding `ledger_operation` |
+| **A rule of an operation** (who pays, how much, in which order) | its Rules and Refused when; the story step that shows it | the operation; its test; a new [version](#operation-versions) if history must tell the two apart | — |
 | **An allowed flow** | the operation's card | the chart | — |
 | **Whether an account type may go negative** | the catalogue | the chart | a migration (`ledger_account_type.allow_negative`) — and a look at existing balances: the reconciliation checks history against the current chart |
 | **A new money type or currency** | [money](2-catalogue.md#money) | `MoneyType.yaml` / `Currency.yaml` (and, for a raked money type, its rake-points money type) | a migration seeding the catalogue table |
@@ -47,7 +47,7 @@ One pull request carries all of it, words first.
 
 Numbers never change and are never reused: a retired value stays in its YAML as a comment.
 
-## Template versions
+## Operation versions
 
 Every entry stores the version of the rule that posted it (all are version 1 today). Bump an
 operation to a new version when a rule changes what the same request would post — a different
@@ -62,11 +62,11 @@ A ledger pull request is reviewed in this order:
 2. **The rows**: the diff of the examples — every changed transfer, posting and balance — matches
    the words. (product and developers)
 3. **The spec**: the YAML says the same as the words.
-4. **The code**: the template implements the rule; the test covers it, its refusals included.
+4. **The code**: the operation implements the rule; the test covers it, its refusals included.
 
 Checklist:
 
-- [ ] the operation's page and card say what the code does (template, reason, key, links, flows)
+- [ ] the operation's page and card say what the code does (operation, reason, key, links, flows)
 - [ ] the story shows the change, and `examples/render.py --check` passes on the built image
 - [ ] every new number is new (never a reused one), in YAML and in a migration
 - [ ] money never appears or disappears: every new transfer has a source that may go negative, or

@@ -36,7 +36,7 @@ rollback), the deposit **repays the debt first**; only the rest becomes availabl
 
 | | |
 | --- | --- |
-| Template | `1 DepositApproved` |
+| Operation | `1 DepositApproved` |
 | Reason | `5 DepositApproveByPp`, fixed |
 | Idempotency key | `<transaction_id>:deposit_approved` |
 | Allowed flows | `psp_clearing → player_debt` · `psp_clearing → player_available` · `house_psp_fee_expense → psp_clearing` |
@@ -73,7 +73,7 @@ also `"event": "deposit_approved"`.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **1** | 1 DepositApproved | 5 DepositApproveByPp | `00000000-0000-4000-8000-000000000001:deposit_approved` |
 
@@ -196,7 +196,7 @@ become links.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **6** | 1 DepositApproved | 5 DepositApproveByPp | `00000000-0000-4000-8000-000000000004:deposit_approved` |
 
@@ -293,7 +293,7 @@ become links.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **16** | 1 DepositApproved | 5 DepositApproveByPp | `00000000-0000-4000-8000-000000000008:deposit_approved` |
 
@@ -381,7 +381,7 @@ or [refunded](#depositrefunded--post-depositrefund). The player can't spend it m
 
 | | |
 | --- | --- |
-| Template | `2 DepositHeld` |
+| Operation | `2 DepositHeld` |
 | Reason | `102 DepositHeld`, fixed |
 | Idempotency key | `<transaction_id>:deposit_held` |
 | Allowed flows | `psp_clearing → player_deposit_hold` |
@@ -406,7 +406,7 @@ or [refunded](#depositrefunded--post-depositrefund). The player can't spend it m
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **2** | 2 DepositHeld | 102 DepositHeld | `00000000-0000-4000-8000-000000000002:deposit_held` |
 
@@ -480,7 +480,7 @@ closes.
 
 | | |
 | --- | --- |
-| Template | `3 DepositReleased` |
+| Operation | `3 DepositReleased` |
 | Reason | `103 DepositReleased`, fixed |
 | Idempotency key | `<transaction_id>:deposit_released` |
 | Allowed flows | `player_deposit_hold → player_debt` · `player_deposit_hold → player_available` |
@@ -512,7 +512,7 @@ released or refunded included, since a closed hold holds 0.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **3** | 3 DepositReleased | 103 DepositReleased | `00000000-0000-4000-8000-000000000002:deposit_released` |
 
@@ -587,7 +587,7 @@ hold closes.
 
 | | |
 | --- | --- |
-| Template | `4 DepositRefunded` |
+| Operation | `4 DepositRefunded` |
 | Reason | the caller's: `80 DepositRefundedByPrmPersonMismatch`, `81 DepositRefundedByPrmNonVerifiedCard` or `82 DepositRefundedByPrmNonVerifiedAccount` |
 | Idempotency key | `<transaction_id>:deposit_refunded` |
 | Allowed flows | `player_deposit_hold → psp_clearing` |
@@ -617,7 +617,7 @@ closes.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **5** | 4 DepositRefunded | 81 DepositRefundedByPrmNonVerifiedCard | `00000000-0000-4000-8000-000000000003:deposit_refunded` |
 
@@ -692,7 +692,7 @@ repay.
 
 | | |
 | --- | --- |
-| Template | `10 DepositChargedBack` |
+| Operation | `10 DepositChargedBack` |
 | Reason | `105 DepositChargedBack`, fixed |
 | Idempotency key | `<transaction_id>:chargeback:<provider_status>` |
 | Allowed flows | `player_available → psp_clearing` · `player_debt → psp_clearing` |
@@ -724,7 +724,7 @@ second chargeback of the same transaction needs another status).
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **15** | 10 DepositChargedBack | 105 DepositChargedBack | `00000000-0000-4000-8000-000000000002:chargeback:chargeback-1` |
 
@@ -811,7 +811,7 @@ available for pending withdrawal, so it can't be spent while the provider pays.
 
 | | |
 | --- | --- |
-| Template | `5 WithdrawalRequested` |
+| Operation | `5 WithdrawalRequested` |
 | Reason | `41 WithdrawalRequestByPlayer`, fixed |
 | Idempotency key | `<transaction_id>:withdrawal_requested` |
 | Allowed flows | `player_available → player_pending_withdrawal` · `player_available → house_bonus_forfeit` |
@@ -846,7 +846,7 @@ account; each withdrawal is told apart by its transaction link. The latest reque
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **7** | 5 WithdrawalRequested | 41 WithdrawalRequestByPlayer | `00000000-0000-4000-8000-000000000005:withdrawal_requested` |
 
@@ -920,7 +920,7 @@ a fee the house keeps goes to fee income.
 
 | | |
 | --- | --- |
-| Template | `6 WithdrawalPaid` |
+| Operation | `6 WithdrawalPaid` |
 | Reason | `44 WithdrawalApproveByPp`, fixed |
 | Idempotency key | `<transaction_id>:withdrawal_paid` |
 | Allowed flows | `player_pending_withdrawal → psp_clearing` · `player_pending_withdrawal → house_fee_income` · `player_pending_withdrawal → tax_payable` |
@@ -958,7 +958,7 @@ tax: Skrill gets €37.50.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **8** | 6 WithdrawalPaid | 44 WithdrawalApproveByPp | `00000000-0000-4000-8000-000000000005:withdrawal_paid` |
 
@@ -1058,7 +1058,7 @@ provider declined it, a conversion failed.
 
 | | |
 | --- | --- |
-| Template | `7 WithdrawalReturned` |
+| Operation | `7 WithdrawalReturned` |
 | Reason | the caller's: `9 WithdrawalCancelByPlayer`, `27 WithdrawalWebhookDeclineByPp`, `31`, `32`, `43`, `45`, `55 WithdrawalCancelByPrm`, `92 WithdrawalCancelByRiskManager` |
 | Idempotency key | `<transaction_id>:withdrawal_returned` |
 | Allowed flows | `player_pending_withdrawal → player_available` |
@@ -1085,7 +1085,7 @@ provider declined it, a conversion failed.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **10** | 7 WithdrawalReturned | 9 WithdrawalCancelByPlayer | `00000000-0000-4000-8000-000000000006:withdrawal_returned` |
 
@@ -1160,7 +1160,7 @@ only a [confiscation](#fundsconfiscated--post-fundsconfiscate) moves it.
 
 | | |
 | --- | --- |
-| Template | `8 WithdrawalWithheld` |
+| Operation | `8 WithdrawalWithheld` |
 | Reason | the caller's: `8 WithdrawalDeclineByPrm` or `91 WithdrawalRejectByRiskManager` |
 | Idempotency key | `<transaction_id>:withdrawal_withheld` |
 | Allowed flows | `player_pending_withdrawal → player_withheld` |
@@ -1187,7 +1187,7 @@ only a [confiscation](#fundsconfiscated--post-fundsconfiscate) moves it.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **12** | 8 WithdrawalWithheld | 8 WithdrawalDeclineByPrm | `00000000-0000-4000-8000-000000000007:withdrawal_withheld` |
 
@@ -1261,7 +1261,7 @@ comment are required and stored on the entry.
 
 | | |
 | --- | --- |
-| Template | `9 FundsConfiscated` |
+| Operation | `9 FundsConfiscated` |
 | Reason | `104 FundsConfiscated`, fixed |
 | Idempotency key | the caller's |
 | Needs an actor | yes |
@@ -1294,7 +1294,7 @@ the amount (`InsufficientFunds`).
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key | actor | comment |
+| id | operation | reason | idempotency_key | actor | comment |
 |---|---|---|---|---|---|
 | **13** | 9 FundsConfiscated | 104 FundsConfiscated | `confiscation-2026-12-14-101` | anna.ops | Fraud case #4411: withheld withdrawal confiscated |
 
@@ -1362,7 +1362,7 @@ comment required.
 
 | | |
 | --- | --- |
-| Template | `11 DebtWrittenOff` |
+| Operation | `11 DebtWrittenOff` |
 | Reason | `106 DebtWrittenOff`, fixed |
 | Idempotency key | the caller's |
 | Needs an actor | yes |
@@ -1394,7 +1394,7 @@ staff writes it off.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key | actor | comment |
+| id | operation | reason | idempotency_key | actor | comment |
 |---|---|---|---|---|---|
 | **50** | 11 DebtWrittenOff | 106 DebtWrittenOff | `write-off-107-1` | anna.ops | Casino rollback debt, not collectable |
 

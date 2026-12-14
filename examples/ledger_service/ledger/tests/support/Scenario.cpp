@@ -18,11 +18,11 @@
 #include "WithdrawalRequestedValidator.hpp"
 #include "WithdrawalReturnedValidator.hpp"
 #include "WithdrawalWithheldValidator.hpp"
-#include "ledger/templates/casino/CasinoTemplates.hpp"
-#include "ledger/templates/other/OtherTemplates.hpp"
-#include "ledger/templates/payments/PaymentsTemplates.hpp"
-#include "ledger/templates/poker/AllocateHand.hpp"
-#include "ledger/templates/poker/PokerTemplates.hpp"
+#include "ledger/operations/casino/CasinoOperations.hpp"
+#include "ledger/operations/other/OtherOperations.hpp"
+#include "ledger/operations/payments/PaymentsOperations.hpp"
+#include "ledger/operations/poker/AllocateHand.hpp"
+#include "ledger/operations/poker/PokerOperations.hpp"
 #include "support/RequestJson.hpp"
 #include "support/TestMoney.hpp"
 #include "support/TestValues.hpp"
@@ -233,7 +233,7 @@ PostingResult Scenario::approveDeposit(const std::uint64_t stepNumber) noexcept
   const std::optional<std::int64_t> fee      = random_() % 3 == 0 ? std::optional<std::int64_t>(randomAmount(5)) : std::nullopt;
   const std::string payment                  = paymentFields(player, moneyConfig, amount, provider, uuid(1000000 + stepNumber));
   const std::string absorbedFee              = fee ? "," + jsonFunds("house_absorbed_fee", moneyConfig, *fee) : std::string();
-  return post(templates::deposit::approved(request<DepositApprovedValidator>(jsonObject(payment + absorbedFee))));
+  return post(operations::deposit::approved(request<DepositApprovedValidator>(jsonObject(payment + absorbedFee))));
 }
 
 PostingResult Scenario::requestWithdrawal(const std::uint64_t stepNumber) noexcept
@@ -243,7 +243,7 @@ PostingResult Scenario::requestWithdrawal(const std::uint64_t stepNumber) noexce
   const std::int64_t amount     = randomAmount(200);
   const std::string withdrawal{paymentFields(player, moneyConfig, amount, ledger_api::PaymentProvider::Skrill, uuid(2000000 + stepNumber))};
   pendingWithdrawals_.push_back(withdrawal);
-  return post(templates::withdrawal::requested(request<WithdrawalRequestedValidator>(jsonObject(withdrawal))));
+  return post(operations::withdrawal::requested(request<WithdrawalRequestedValidator>(jsonObject(withdrawal))));
 }
 
 PostingResult Scenario::finishWithdrawal() noexcept
@@ -257,12 +257,12 @@ PostingResult Scenario::finishWithdrawal() noexcept
   switch (random_() % 3)
   {
     case 0:
-      return post(templates::withdrawal::paid(request<WithdrawalPaidValidator>(jsonObject(withdrawal))));
+      return post(operations::withdrawal::paid(request<WithdrawalPaidValidator>(jsonObject(withdrawal))));
     case 1:
-      return post(templates::withdrawal::returned(request<WithdrawalReturnedValidator>(
+      return post(operations::withdrawal::returned(request<WithdrawalReturnedValidator>(
         jsonObject(withdrawal + "," + jsonNumber("reason_id", ledger_api::toInt(UpdateBalanceReason::WithdrawalCancelByPlayer))))));
     default:
-      return post(templates::withdrawal::withheld(request<WithdrawalWithheldValidator>(
+      return post(operations::withdrawal::withheld(request<WithdrawalWithheldValidator>(
         jsonObject(withdrawal + "," + jsonNumber("reason_id", ledger_api::toInt(UpdateBalanceReason::WithdrawalDeclineByPrm))))));
   }
 }
@@ -272,7 +272,7 @@ PostingResult Scenario::chargeBackDeposit(const std::uint64_t stepNumber) noexce
   const std::uint64_t player    = randomPlayer();
   const MoneyConfig moneyConfig = randomMoneyConfig();
   const std::int64_t amount     = randomAmount(100);
-  return post(templates::deposit::chargedBack(request<DepositChargedBackValidator>(
+  return post(operations::deposit::chargedBack(request<DepositChargedBackValidator>(
     jsonObject(paymentFields(player, moneyConfig, amount, ledger_api::PaymentProvider::MuchBetter, uuid(3000000 + stepNumber)) + "," +
                jsonText("provider_status", "cb")))));
 }
@@ -283,7 +283,7 @@ PostingResult Scenario::transferP2p(const std::uint64_t stepNumber) noexcept
   const std::uint64_t to        = randomPlayer();
   const MoneyConfig moneyConfig = randomMoneyConfig();
   const std::int64_t amount     = randomAmount(100);
-  return post(templates::p2p::transferred(
+  return post(operations::p2p::transferred(
     request<P2pTransferredValidator>(jsonObject(jsonNumber("from_player_id", from) + "," + jsonNumber("to_player_id", to) + "," +
                                                 jsonFunds("funds", moneyConfig, amount) + "," + jsonText("idempotency_key", stepId("p2p", stepNumber))))));
 }
@@ -293,7 +293,7 @@ PostingResult Scenario::creditPromo(const std::uint64_t stepNumber) noexcept
   const std::uint64_t player    = randomPlayer();
   const MoneyConfig moneyConfig = randomMoneyConfig();
   const std::int64_t amount     = randomAmount(50);
-  return post(templates::promo::credited(
+  return post(operations::promo::credited(
     request<PromoCreditedValidator>(jsonObject(operationFields(player, stepId("promo", stepNumber), UpdateBalanceReason::ReferralBonus) + "," +
                                                jsonText("campaign_id", "camp") + "," + jsonFunds("funds", moneyConfig, amount)))));
 }
@@ -304,8 +304,8 @@ PostingResult Scenario::buyIntoPoker(const std::uint64_t stepNumber) noexcept
   const std::string table    = "tbl" + std::to_string(random_() % 3);
   const std::int64_t chips   = randomAmount(200);
   const PostingResult result =
-    post(templates::poker::boughtIn(request<PokerBoughtInValidator>(jsonObject(operationFields(player, stepId("bi", stepNumber), UpdateBalanceReason::Rebuy) +
-                                                                               "," + jsonText("table_id", table) + "," + jsonFunds("funds", kEur, chips)))));
+    post(operations::poker::boughtIn(request<PokerBoughtInValidator>(jsonObject(operationFields(player, stepId("bi", stepNumber), UpdateBalanceReason::Rebuy) +
+                                                                                "," + jsonText("table_id", table) + "," + jsonFunds("funds", kEur, chips)))));
   if (result == PostingResult::Posted)
   {
     tables_.insert({player, table});
@@ -342,12 +342,12 @@ PostingResult Scenario::playHand(const std::string& table, const std::string& ha
   const std::int64_t stakeA               = randomAmount(30);
   const std::int64_t stakeB               = randomAmount(30);
   const std::int64_t rake                 = (stakeA + stakeB) / 20;
-  const Result<HandAllocation> allocation = templates::poker::allocateHand(handSettlement(table, handId, playerA, playerB, stakeA, stakeB, rake, {}));
+  const Result<HandAllocation> allocation = operations::poker::allocateHand(handSettlement(table, handId, playerA, playerB, stakeA, stakeB, rake, {}));
   if (!allocation.value)
   {
     return PostingResult::Invalid;
   }
-  return post(templates::poker::handSettled(handSettlement(table, handId, playerA, playerB, stakeA, stakeB, rake, allocation.value->nets())));
+  return post(operations::poker::handSettled(handSettlement(table, handId, playerA, playerB, stakeA, stakeB, rake, allocation.value->nets())));
 }
 
 PostingResult Scenario::cashOutOfPoker(const std::uint64_t stepNumber) noexcept
@@ -359,8 +359,8 @@ PostingResult Scenario::cashOutOfPoker(const std::uint64_t stepNumber) noexcept
   const auto seat             = std::next(tables_.begin(), static_cast<std::int64_t>(random_() % tables_.size()));
   const auto& [player, table] = *seat;
   const PostingResult result  = post(
-    templates::poker::cashedOut(request<PokerCashedOutValidator>(jsonObject(operationFields(player, stepId("co", stepNumber), UpdateBalanceReason::Cashout) +
-                                                                            "," + jsonText("table_id", table) + ",\"money_config\":" + moneyJson(kEur)))));
+    operations::poker::cashedOut(request<PokerCashedOutValidator>(jsonObject(operationFields(player, stepId("co", stepNumber), UpdateBalanceReason::Cashout) +
+                                                                             "," + jsonText("table_id", table) + ",\"money_config\":" + moneyJson(kEur)))));
   tables_.erase(seat);
   return result;
 }
@@ -371,14 +371,14 @@ PostingResult Scenario::activateBonus(const std::uint64_t stepNumber) noexcept
   const std::string bonusId    = stepId("bonus", stepNumber);
   const std::string depositId  = uuid(4000000 + stepNumber);
   const std::int64_t reserve   = randomAmount(20);
-  const PostingResult reserved = post(templates::casino::depositReserved(request<CasinoDepositReservedValidator>(
+  const PostingResult reserved = post(operations::casino::depositReserved(request<CasinoDepositReservedValidator>(
     jsonObject(jsonNumber("player_id", player) + "," + jsonText("deposit_id", depositId) + "," + jsonFunds("funds", kEur, reserve)))));
   if (reserved != PostingResult::Posted)
   {
     return reserved;
   }
   const std::int64_t cap        = randomAmount(100);
-  const PostingResult activated = post(templates::casino::bonusActivated(request<CasinoBonusActivatedValidator>(
+  const PostingResult activated = post(operations::casino::bonusActivated(request<CasinoBonusActivatedValidator>(
     jsonObject(jsonNumber("player_id", player) + "," + jsonText("bonus_id", bonusId) + "," + jsonText("deposit_id", depositId) +
                ",\"money_config\":" + moneyJson(kEur) + "," + jsonFunds("cashout_cap", kEur, cap)))));
   if (activated == PostingResult::Posted)
@@ -393,7 +393,7 @@ PostingResult Scenario::placeBet(const std::uint64_t stepNumber) noexcept
 {
   const std::uint64_t player   = randomPlayer();
   const std::int64_t stake     = randomAmount(40);
-  const PostingOutcome outcome = ledger_.post(templates::casino::betPlaced(request<CasinoBetPlacedValidator>(
+  const PostingOutcome outcome = ledger_.post(operations::casino::betPlaced(request<CasinoBetPlacedValidator>(
     jsonObject(casinoRoundFields(player, stepId("round", stepNumber), stepId("bet", stepNumber), UpdateBalanceReason::CasinoBet) + "," +
                jsonFunds("stake", kEur, stake)))));
   if (outcome.result() == PostingResult::Posted && outcome.journal_entry_id())
@@ -407,7 +407,7 @@ PostingResult Scenario::payWin(const std::uint64_t stepNumber) noexcept
 {
   const std::uint64_t player = randomPlayer();
   const std::int64_t amount  = randomAmount(30);
-  return post(templates::casino::winPaid(request<CasinoWinPaidValidator>(
+  return post(operations::casino::winPaid(request<CasinoWinPaidValidator>(
     jsonObject(casinoRoundFields(player, stepId("round", stepNumber), stepId("win", stepNumber), UpdateBalanceReason::CasinoWin) + "," +
                jsonFunds("funds", kEur, amount)))));
 }

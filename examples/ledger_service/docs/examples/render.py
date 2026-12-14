@@ -73,7 +73,7 @@ SHARDED = set()  # account types whose ref is a shard
 
 
 def load_catalog():
-    for table in ["account_type", "journal_template", "reason", "link_type", "money_type", "currency", "account_status"]:
+    for table in ["account_type", "operation", "reason", "link_type", "money_type", "currency", "account_status"]:
         CATALOG[table] = {row["id"]: row["code"] for row in sql(f"SELECT id, code FROM ledger_{table}")}
     shard = sql("SELECT id FROM ledger_ref_type WHERE code = 'shard'")[0]["id"]
     SHARDED.update(row["id"] for row in sql(f"SELECT id FROM ledger_account_type WHERE ref_type_id = {shard}"))
@@ -203,7 +203,7 @@ def balance_change(before, after):
 def render_rows(first_entry, accounts_before):
     """Everything the operation wrote after `first_entry` (entries with a bigger id)."""
     entries = sql(
-        "SELECT id, template_id, template_version, reason_id, service, idempotency_key, request_hash, metadata,"
+        "SELECT id, operation_id, operation_version, reason_id, service, idempotency_key, request_hash, metadata,"
         f" reverses_journal_entry_id, actor, comment FROM ledger_journal_entry WHERE id > {first_entry} ORDER BY id"
     )
     now = accounts()
@@ -212,13 +212,13 @@ def render_rows(first_entry, accounts_before):
         with_reverses = any(e["reverses_journal_entry_id"] for e in entries)
         with_actor = any(e["actor"] for e in entries)
         with_metadata = any(e["metadata"] for e in entries)
-        header = ["id", "template", "reason", "idempotency_key"]
+        header = ["id", "operation", "reason", "idempotency_key"]
         header += ["reverses"] if with_reverses else []
         header += ["actor", "comment"] if with_actor else []
         header += ["metadata"] if with_metadata else []
         rows = []
         for e in entries:
-            row = [f"**{e['id']}**", code("journal_template", e["template_id"]), code("reason", e["reason_id"]), f"`{e['idempotency_key']}`"]
+            row = [f"**{e['id']}**", code("operation", e["operation_id"]), code("reason", e["reason_id"]), f"`{e['idempotency_key']}`"]
             row += [e["reverses_journal_entry_id"]] if with_reverses else []
             row += [e["actor"], e["comment"]] if with_actor else []
             row += [f"`{json.dumps(e['metadata'])}`" if e["metadata"] else ""] if with_metadata else []

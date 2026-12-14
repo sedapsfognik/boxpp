@@ -8,7 +8,7 @@
 #include <boxpp/adapters/sql/PostgresSqlppRowReader.hpp>
 
 // `auto` here names only a sqlpp11 type (a result, one of its rows, an iterator over them), whose
-// name is the library's own template.
+// name is the library's own operation.
 
 namespace ledger::pg
 {

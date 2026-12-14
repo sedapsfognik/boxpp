@@ -24,8 +24,8 @@ namespace
 JournalEntryData::Fields journalEntryFields(const NewJournalEntryData& journalEntry, const JournalEntryId& id) noexcept
 {
   return JournalEntryData::Fields{
-    .template_id               = journalEntry.template_id(),
-    .template_version          = journalEntry.template_version(),
+    .operation_id              = journalEntry.operation_id(),
+    .operation_version         = journalEntry.operation_version(),
     .reason_id                 = journalEntry.reason_id(),
     .service                   = journalEntry.service(),
     .idempotency_key           = journalEntry.idempotency_key(),

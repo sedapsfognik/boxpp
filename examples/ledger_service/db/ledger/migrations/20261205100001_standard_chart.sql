@@ -1,4 +1,4 @@
--- Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp). Do not edit by
+-- Generated from ledger::chart::standardCatalog() (ledger/src/operations/chart.cpp). Do not edit by
 -- hand: a test fails when this file and the C++ catalog differ. Regenerate with ledger_seed_sql.
 
 -- migrate:up

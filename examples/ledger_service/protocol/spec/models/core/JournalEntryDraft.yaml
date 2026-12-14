@@ -1,15 +1,15 @@
 name: JournalEntryDraft
-type: JournalTemplateRef
+type: LedgerOperationRef
 description: >
-  What a template asks the engine to post: the rule, why, who, and the transfers it fixed. The
+  What an operation asks the engine to post: the rule, why, who, and the transfers it fixed. The
   engine adds the posting service, checks it against the chart under the locks, runs the
-  template's planner (if any) for more transfers, and writes it.
+  operation's planner (if any) for more transfers, and writes it.
 properties:
   reason_id: UpdateBalanceReason
   idempotency_key: optional<IdempotencyKey>
   actor: optional<Actor>
   comment: optional<Comment>
-  metadata: optional<string> # JSON the template keeps on the entry
+  metadata: optional<string> # JSON the operation keeps on the entry
   links: array<JournalEntryLink>
   transfers: array<TransferLine> # fixed transfers
   reads: array<Account> # extra accounts the planner reads (locked, not moved)

@@ -1,7 +1,7 @@
 -- The ledger's core schema (PostgreSQL). Game-agnostic: everything domain-specific (account
--- types, ref types, link types) is seed data owned by the template modules, see the next migration.
+-- types, ref types, link types) is seed data owned by the operation modules, see the next migration.
 --
--- Ids of the catalog tables are the C++ catalog's (ledger/src/templates/chart.cpp); row ids of
+-- Ids of the catalog tables are the C++ catalog's (ledger/src/operations/chart.cpp); row ids of
 -- accounts, entries, transfers and postings are the database's. Amounts are signed minor units
 -- (BIGINT), never floating point. Text compares exactly (PostgreSQL's equality is byte-wise), so
 -- refs and idempotency keys that differ only in case or trailing spaces are different.
@@ -50,8 +50,8 @@ CREATE INDEX idx_ledger_account_owner ON ledger_account (owner_id, type_id);
 
 CREATE TABLE ledger_journal_entry (
   id                        BIGSERIAL     PRIMARY KEY,
-  template_id               INTEGER       NOT NULL,
-  template_version          INTEGER       NOT NULL,
+  operation_id               INTEGER       NOT NULL,
+  operation_version          INTEGER       NOT NULL,
   reason_id                 BIGINT        NOT NULL,
   service                   VARCHAR(32)   NOT NULL,
   idempotency_key           VARCHAR(128)  NULL UNIQUE,

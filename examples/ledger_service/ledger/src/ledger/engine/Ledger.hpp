@@ -24,10 +24,10 @@ namespace ledger
 {
 
 // The posting engine. Generic: it knows ledger accounts, money configs, transfers and postings, and checks
-// every journal entry against the catalog. Domain knowledge lives in the template modules. Nothing
+// every journal entry against the catalog. Domain knowledge lives in the operation modules. Nothing
 // throws: every posting answers a PostingOutcome (the API's Receipt, plus the transfers it posted
 // and the accounts it closed), every read a ReadResult. It writes LedgerOptions.service on every
-// journal entry it posts; the catalog's per-template service allow-list checks that name.
+// journal entry it posts; the catalog's per-operation service allow-list checks that name.
 class Ledger
 {
 public:
@@ -38,7 +38,7 @@ public:
   // Self-contained: opens, retries (LedgerOptions.max_retries) and commits its own transaction. A
   // database that fails, or stays busy through every retry, is Unavailable (nothing was posted).
   PostingOutcome post(const JournalEntrySpec& spec) noexcept;
-  // A template's result: its error is Invalid, nothing is posted.
+  // An operation's result: its error is Invalid, nothing is posted.
   PostingOutcome post(const Result<JournalEntrySpec>& spec) noexcept;
 
   // Joins the caller's open transaction (e.g. account_service writing its own rows and the journal
@@ -70,9 +70,9 @@ public:
   balancesOf(OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
   ReadResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) const noexcept;
   ReadResult<std::vector<JournalEntryData>> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
-  // The newest journal entry of `journalTemplate` that posted to any account of `type` the owner has
+  // The newest journal entry of `ledgerOperation` that posted to any account of `type` the owner has
   // (any money config), e.g. the player's latest withdrawal request.
-  ReadResult<std::optional<JournalEntryId>> latestJournalEntryOf(const OwnerId& owner, AccountType type, JournalTemplate journalTemplate) const noexcept;
+  ReadResult<std::optional<JournalEntryId>> latestJournalEntryOf(const OwnerId& owner, AccountType type, LedgerOperation ledgerOperation) const noexcept;
 
   // Whether the ledger can work: a catalog without errors and a storage.
   bool ready() const noexcept;
@@ -85,7 +85,7 @@ private:
   PostingOutcome withRetries(const std::function<PostingOutcome(StorageTx&)>& postOnce) noexcept;
   // Checks the journal entry against the catalog and posts it in `tx` (detail/PostingRun.hpp).
   // `reverses`: the journal entry a reversal mirrors (its reason isn't checked, its flows read
-  // backwards), absent for a template's journal entry.
+  // backwards), absent for an operation's journal entry.
   PostingOutcome postCore(StorageTx& tx, const JournalEntrySpec& spec, const std::optional<JournalEntryId>& reverses) noexcept;
   // The mirror image of journal entry `id`, read and posted in `tx`.
   PostingOutcome postReversal(

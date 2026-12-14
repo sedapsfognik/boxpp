@@ -38,7 +38,7 @@ from available, or from a waitlist entry, which closes.
 
 | | |
 | --- | --- |
-| Template | `34 TournamentBoughtIn` |
+| Operation | `34 TournamentBoughtIn` |
 | Reason | the caller's: `12 BuyIn`, `13 Rebuy` or `14 AutoRebuy` |
 | Idempotency key | the caller's |
 | Allowed flows | `player_available → tournament_pool` · `player_available → house_fee_income` · `player_in_waitlist → tournament_pool` · `player_in_waitlist → house_fee_income` · `player_in_waitlist → player_available` · `tournament_chip_issuer → player_in_play` |
@@ -78,7 +78,7 @@ are 0 (`Invalid`: nothing to post); the waitlist entry is closed (`PreconditionF
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **29** | 34 TournamentBoughtIn | 12 BuyIn | `T-100:101:register` |
 
@@ -198,7 +198,7 @@ are 0 (`Invalid`: nothing to post); the waitlist entry is closed (`PreconditionF
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **31** | 34 TournamentBoughtIn | 12 BuyIn | `T-100:102:register` |
 
@@ -321,7 +321,7 @@ pool, the fee from the house, and the player's chips are burned.
 
 | | |
 | --- | --- |
-| Template | `31 TournamentRefunded` |
+| Operation | `31 TournamentRefunded` |
 | Reason | the caller's: `22 TournamentLogicErrorRestore` or `23 TournamentMaintenanceRestore` |
 | Idempotency key | the caller's |
 | Allowed flows | `tournament_pool → player_available` · `house_fee_income → player_available` · `player_in_play → tournament_chip_issuer` |
@@ -354,7 +354,7 @@ pool, the fee from the house, and the player's chips are burned.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **33** | 31 TournamentRefunded | 22 TournamentLogicErrorRestore | `T-100:103:refund` |
 
@@ -482,7 +482,7 @@ chips left) has the chip account closed by the hand.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **34** | 27 PokerHandNetsSettled | 16 WinLoss | `hand:T-100-table-1:1` |
 
@@ -557,7 +557,7 @@ and the chip account closes. (Prizes are paid separately, in money.)
 
 | | |
 | --- | --- |
-| Template | `37 TournamentCashedOut` |
+| Operation | `37 TournamentCashedOut` |
 | Reason | `20 TournamentCashout`, fixed |
 | Idempotency key | the caller's |
 | Allowed flows | `player_in_play → tournament_chip_issuer` |
@@ -585,7 +585,7 @@ the account closes. With no chips, nothing moves (`NothingToPost`).
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **35** | 37 TournamentCashedOut | 20 TournamentCashout | `T-100:101:cash-out` |
 
@@ -660,7 +660,7 @@ below zero.
 
 | | |
 | --- | --- |
-| Template | `33 TournamentPrizeAwarded` |
+| Operation | `33 TournamentPrizeAwarded` |
 | Reason | `28 AwardTournamentPrizes`, fixed |
 | Idempotency key | `tournament:<tournament_id>:prize:<prize_id>` |
 | Allowed flows | `tournament_pool → player_available` · `house_overlay_expense → tournament_pool` |
@@ -692,7 +692,7 @@ created, with 0.)
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **36** | 33 TournamentPrizeAwarded | 28 AwardTournamentPrizes | `tournament:T-100:prize:place-1` |
 
@@ -777,7 +777,7 @@ created, with 0.)
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **39** | 33 TournamentPrizeAwarded | 28 AwardTournamentPrizes | `tournament:T-200:prize:place-1` |
 
@@ -864,7 +864,7 @@ issuer close.
 
 | | |
 | --- | --- |
-| Template | `36 TournamentClosed` |
+| Operation | `36 TournamentClosed` |
 | Reason | `100 TournamentClosed`, fixed |
 | Idempotency key | `tournament:<tournament_id>:close` |
 | Allowed flows | `tournament_pool → house_fee_income` |
@@ -898,7 +898,7 @@ close would keep a balance").
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **37** | 36 TournamentClosed | 100 TournamentClosed | `tournament:T-100:close` |
 

@@ -1,7 +1,7 @@
 #pragma once
 
 // Accounts the tests name that no account builder makes as such. A test names any other account
-// through ledger/templates/Accounts.hpp (templates::playerInPlayAccount(…)).
+// through ledger/operations/Accounts.hpp (operations::playerInPlayAccount(…)).
 
 #include "Account.hpp"
 #include "MoneyConfig.hpp"

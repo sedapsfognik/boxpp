@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerHandNetsSettle.hpp"
 
-#include "ledger/templates/poker/PokerTemplates.hpp"
+#include "ledger/operations/poker/PokerOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -12,7 +12,7 @@ namespace
 {
 Receipt postItem(const PokerHandNetsSettled& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::poker::handNetsSettled(body));
+  return ledger_service::receiptOfPosting(ledger::operations::poker::handNetsSettled(body));
 }
 } // namespace
 

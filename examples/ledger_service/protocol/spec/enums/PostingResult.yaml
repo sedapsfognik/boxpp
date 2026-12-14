@@ -11,8 +11,8 @@ values:
   - NothingToPost: 3
   - InsufficientFunds: 4 # a non-negative account would go below zero
   - AccountClosed: 5 # an account the entry moves is closed
-  - PreconditionFailed: 6 # the template refused on the locked balances
+  - PreconditionFailed: 6 # the operation refused on the locked balances
   - IdempotencyConflict: 7 # the key was used for a different request
-  - Invalid: 8 # the request breaks the catalog or the template
+  - Invalid: 8 # the request breaks the catalog or the operation
   - Unavailable: 9 # the database failed or stayed busy: nothing was posted, retrying the item is safe
   - RetryTransaction: 10 # postInTransaction only: the caller's transaction is dead, retry it whole

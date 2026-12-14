@@ -10,8 +10,8 @@
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/engine/Ledger.hpp"
+#include "ledger/operations/chart/StandardCatalog.hpp"
 #include "ledger/storage/MemoryStorage.hpp"
-#include "ledger/templates/chart/StandardCatalog.hpp"
 #include "support/CheckedReads.hpp"
 #include "support/TestMoney.hpp"
 #include "support/TestOptions.hpp"
@@ -36,7 +36,7 @@ struct MemoryLedger
   std::optional<JournalEntryData> journalEntry(const PostingOutcome& outcome) const noexcept;
   std::vector<JournalEntryData> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
   std::vector<AccountData> balancesOf(OwnerType ownerType, std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
-  std::optional<JournalEntryId> latestJournalEntryOf(std::uint64_t owner, AccountType type, JournalTemplate journalTemplate) const noexcept;
+  std::optional<JournalEntryId> latestJournalEntryOf(std::uint64_t owner, AccountType type, LedgerOperation ledgerOperation) const noexcept;
 
   // Credits player `player`'s available money (any other account: test::fund).
   void fund(std::uint64_t player, std::int64_t amount, const MoneyConfig& moneyConfig = kEur) noexcept;

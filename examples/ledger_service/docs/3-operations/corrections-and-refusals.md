@@ -16,7 +16,7 @@ operation. The original is never touched.
 
 | | |
 | --- | --- |
-| Template | the original's (and its version) |
+| Operation | the original's (and its version) |
 | Reason | the caller's: why the correction (e.g. `3 LogicErrorRestore`) |
 | Idempotency key | `reverse:<journal_entry_id>` |
 | Links | the original's |
@@ -52,7 +52,7 @@ operation. The original is never touched.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key | reverses | actor | comment |
+| id | operation | reason | idempotency_key | reverses | actor | comment |
 |---|---|---|---|---|---|---|
 | **76** | 51 CompensationPaid | 3 LogicErrorRestore | `reverse:67` | 67 | anna.ops | Compensation paid to the wrong player |
 
@@ -412,7 +412,7 @@ again returns the same entries item by item. (There is no all-or-nothing batch.)
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **77** | 53 P2pTransferred | 48 TransferMoneyP2P | `p2p-carol-bob-1` |
 

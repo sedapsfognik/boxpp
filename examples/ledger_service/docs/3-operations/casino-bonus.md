@@ -60,7 +60,7 @@ it is released.
 
 | | |
 | --- | --- |
-| Template | `45 CasinoDepositReserved` |
+| Operation | `45 CasinoDepositReserved` |
 | Reason | `97 CasinoDepositReserved`, fixed |
 | Idempotency key | `casino-deposit:<deposit_id>:reserve` |
 | Links | `PaymentTransaction` (the deposit) |
@@ -88,7 +88,7 @@ it is released.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **52** | 45 CasinoDepositReserved | 97 CasinoDepositReserved | `casino-deposit:00000000-0000-4000-8000-000000000011:reserve` |
 
@@ -161,7 +161,7 @@ No bonus took the reservation: it goes back to available and closes.
 
 | | |
 | --- | --- |
-| Template | `46 CasinoDepositReleased` |
+| Operation | `46 CasinoDepositReleased` |
 | Reason | `98 CasinoDepositReleased`, fixed |
 | Idempotency key | `casino-deposit:<deposit_id>:release` |
 | Links | `PaymentTransaction` |
@@ -192,7 +192,7 @@ player_available`; it closes.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **66** | 46 CasinoDepositReleased | 98 CasinoDepositReleased | `casino-deposit:00000000-0000-4000-8000-000000000013:release` |
 
@@ -266,7 +266,7 @@ The bonus goes live: the deposit's reservation becomes the bonus's principal, th
 
 | | |
 | --- | --- |
-| Template | `47 CasinoBonusActivated` |
+| Operation | `47 CasinoBonusActivated` |
 | Reason | `99 CasinoBonusActivated`, fixed |
 | Idempotency key | `wallet:<bonus_id>:activate` |
 | Links | `Bonus`; `PaymentTransaction` with a deposit |
@@ -304,7 +304,7 @@ the cap is in another money config (`Invalid`).
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **53** | 47 CasinoBonusActivated | 99 CasinoBonusActivated | `wallet:bonus-e1:activate` |
 
@@ -449,7 +449,7 @@ accounts are created (read), only the flags move.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **60** | 47 CasinoBonusActivated | 99 CasinoBonusActivated | `wallet:bonus-e2:activate` |
 
@@ -569,7 +569,7 @@ winnings, each `→ casino_aggregator_clearing`. A full stake the three can't co
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **55** | 41 CasinoBetPlaced | 74 CasinoBet | `casino:evo-tx-9` |
 
@@ -654,7 +654,7 @@ winnings, each `→ casino_aggregator_clearing`. A full stake the three can't co
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **56** | 42 CasinoWinPaid | 75 CasinoWin | `casino:evo-tx-10` |
 
@@ -740,7 +740,7 @@ forfeited.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **63** | 42 CasinoWinPaid | 75 CasinoWin | `casino:evo-tx-12` |
 
@@ -816,7 +816,7 @@ becomes held winnings, like a casino win would.
 
 | | |
 | --- | --- |
-| Template | `48 CasinoBonusWinHeld` |
+| Operation | `48 CasinoBonusWinHeld` |
 | Reason | the caller's: the win's own (`16 WinLoss`, `24 ShowdownWinLoss`, `28 AwardTournamentPrizes`, …) |
 | Idempotency key | the caller's |
 | Links | `Bonus` |
@@ -846,7 +846,7 @@ becomes held winnings, like a casino win would.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **57** | 48 CasinoBonusWinHeld | 16 WinLoss | `hold:hand:table-3:77:105` |
 
@@ -921,7 +921,7 @@ within what is left of the allowance.
 
 | | |
 | --- | --- |
-| Template | `49 CasinoBonusSettled` |
+| Operation | `49 CasinoBonusSettled` |
 | Reason | `93 CasinoBonusCompleted` when completed, `96 CasinoBonusForfeiture` when cancelled |
 | Idempotency key | `wallet:<bonus_id>:settle:<settlement_id>` |
 | Links | `Bonus`, `Campaign` |
@@ -974,7 +974,7 @@ campaign. The allowance drops to €370; Eve's available gets €70 + €90 + �
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **58** | 49 CasinoBonusSettled | 93 CasinoBonusCompleted | `wallet:bonus-e1:settle:bonus-e1` |
 
@@ -1143,7 +1143,7 @@ campaign. The allowance drops to €370; Eve's available gets €70 + €90 + �
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **59** | 49 CasinoBonusSettled | 93 CasinoBonusCompleted | `wallet:bonus-e1:settle:late-win-1` |
 
@@ -1251,7 +1251,7 @@ forfeited, every account of the bonus closes.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **62** | 49 CasinoBonusSettled | 96 CasinoBonusForfeiture | `wallet:bonus-e2:settle:bonus-e2` |
 

@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoBonusActivate.hpp"
 
-#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "ledger/operations/casino/CasinoOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -11,7 +11,7 @@ namespace
 {
 Receipt postItem(const CasinoBonusActivated& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::casino::bonusActivated(body));
+  return ledger_service::receiptOfPosting(ledger::operations::casino::bonusActivated(body));
 }
 } // namespace
 

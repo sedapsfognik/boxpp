@@ -1,13 +1,13 @@
 # =============================================================================
-# ledger — the double-entry ledger library (engine, templates, reconciliation)
+# ledger — the double-entry ledger library (engine, operations, reconciliation)
 # =============================================================================
 # Built as part of examples/ledger_service (add_subdirectory(ledger)): its
 # PostgreSQL storage uses boxpp's sqlpp11 stack and the tables generated from
 # the service's schema snapshot (db/ledger/schema.sql).
-#   ledger_core      engine, catalog, templates, reconciliation, in-memory storage, storage models (no I/O)
+#   ledger_core      engine, catalog, operations, reconciliation, in-memory storage, storage models (no I/O)
 #   ledger_postgres  the PostgreSQL storage (sqlpp11)
 #   ledger_seed_sql  prints the chart's seed migration
-#   ledger_tests     GTest: unit, template, property, differential and PostgreSQL tests
+#   ledger_tests     GTest: unit, operation, property, differential and PostgreSQL tests
 # =============================================================================
 
 set(LEDGER_DB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../db")
@@ -22,9 +22,9 @@ set(LEDGER_POSTGRES_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/PostgresTx.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/SqlppBoundary.cpp)
 
-# --- ledger_core: generic engine, in-memory storage, templates, reconciliation (no I/O deps) ----
-# One .cpp per journal template, named like its JournalTemplate, in a folder per module
-# (src/ledger/templates/<module>/<JournalTemplate>.cpp, beside the module's helpers).
+# --- ledger_core: generic engine, in-memory storage, operations, reconciliation (no I/O deps) ----
+# One .cpp per operation, named like its LedgerOperation, in a folder per module
+# (src/ledger/operations/<module>/<LedgerOperation>.cpp, beside the module's helpers).
 file(GLOB_RECURSE LEDGER_CORE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/*.cpp)
 list(REMOVE_ITEM LEDGER_CORE_SOURCES ${LEDGER_POSTGRES_SOURCES})
 add_library(ledger_core STATIC ${LEDGER_CORE_SOURCES})

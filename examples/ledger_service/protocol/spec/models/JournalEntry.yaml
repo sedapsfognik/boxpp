@@ -1,7 +1,7 @@
 name: JournalEntry
 type: JournalEntryHeader
 description: >
-  One business event, as the ledger stored it: what template posted it, why,
+  One business event, as the ledger stored it: what operation posted it, why,
   and every transfer and posting. Entries never change; a mistake is corrected
   by a reversal (a new entry), never by editing this one.
 properties:

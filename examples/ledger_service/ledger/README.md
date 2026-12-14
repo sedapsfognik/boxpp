@@ -1,7 +1,7 @@
 # ledger — the double-entry ledger library
 
 A generic double-entry ledger in C++20: the engine, the chart of accounts and the journal entry
-templates of a poker, casino and payments platform, and the reconciliation of its invariants. It
+operations of a poker, casino and payments platform, and the reconciliation of its invariants. It
 implements the double-entry ledger decision record (2026-11-05); the appendices it cites (A, B, C, F)
 are that record's.
 
@@ -13,12 +13,12 @@ schema snapshot).
 
 | Path | Contents |
 | --- | --- |
-| `src/ledger/core` | The vocabulary, pure: `ProtocolTypes.hpp` (the protocol's enums and strong types by the ledger's names), `AsCents.hpp` (any amount, or what arithmetic on amounts gives, as a `Cents`), the results (`Result`, `StorageResult`, `ReadResult`, `StorageStatus`, and `asResult`/`expectValid`/`valueOf`/`failureOf`), the words for people (`TextForPeople.hpp`), a money config or an account as JSON (`JsonText.hpp`; an idempotency key takes the model's generated `digest()`), the catalog (owner/ref/link types, account types, templates, balance links), validation, the request hash, `JournalEntrySpec` with its `Planner` and `BalanceView`. |
+| `src/ledger/core` | The vocabulary, pure: `ProtocolTypes.hpp` (the protocol's enums and strong types by the ledger's names), `AsCents.hpp` (any amount, or what arithmetic on amounts gives, as a `Cents`), the results (`Result`, `StorageResult`, `ReadResult`, `StorageStatus`, and `asResult`/`expectValid`/`valueOf`/`failureOf`), the words for people (`TextForPeople.hpp`), a money config or an account as JSON (`JsonText.hpp`; an idempotency key takes the model's generated `digest()`), the catalog (owner/ref/link types, account types, operations, balance links), validation, the request hash, `JournalEntrySpec` with its `Planner` and `BalanceView`. |
 | `src/ledger/engine` | `Ledger` (post, postInTransaction, reverse, closeAccount, reads), one posting's steps (`detail/PostingRun`), and the storage port (`Storage`, `StorageReader`, `StorageTx`). |
 | `src/ledger/storage` | `MemoryStorage` (tests, the oracle) and `pg::PostgresStorage` (sqlpp11), their parts in `storage/detail/`. |
-| `src/ledger/templates` | What every template builds with (`Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp`, `JournalEntries.hpp`), the standard chart (`chart/`), and the template modules: `payments` (namespaces `deposit`, `withdrawal`, `funds`, `debt`), `poker`, `casino`, `other` (`tournament`, `promo`, `compensation`, `payroll`, `p2p`, `managed`, `balance`, `currency`), each a `<Module>Templates.hpp` and one `<JournalTemplate>.cpp` per template beside the module's helpers. Each function takes only the validated request of the operation it is named after and builds its journal entry: `deposit::approved(const DepositApproved&)`. The only code that knows about tables, hands, rounds or providers. |
+| `src/ledger/operations` | What every operation builds with (`Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp`, `JournalEntries.hpp`), the standard chart (`chart/`), and the operation modules: `payments` (namespaces `deposit`, `withdrawal`, `funds`, `debt`), `poker`, `casino`, `other` (`tournament`, `promo`, `compensation`, `payroll`, `p2p`, `managed`, `balance`, `currency`), each a `<Module>Operations.hpp` and one `<LedgerOperation>.cpp` per operation beside the module's helpers. Each function takes only the validated request of the operation it is named after and builds its journal entry: `deposit::approved(const DepositApproved&)`. The only code that knows about tables, hands, rounds or providers. |
 | `src/ledger/reconcile` | Incremental invariant checks I1–I11 with checkpoints (I11: the catalog's balance links, e.g. rake points = rake × 10⁶). |
-| `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests; `CompatTest.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). `tests/support/` holds the helpers: values and models from JSON or fields (`TestValues.hpp`), the in-memory ledger (`MemoryLedger.hpp`), the PostgreSQL test database (`PostgresTestDb.hpp`, `PostgresLedgerTest.hpp`), and `Scenario.hpp`, the random operation stream over every template. |
+| `tests` | GTest: unit, operation, property, differential (PostgreSQL vs in-memory) and concurrency tests; `CompatTest.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). `tests/support/` holds the helpers: values and models from JSON or fields (`TestValues.hpp`), the in-memory ledger (`MemoryLedger.hpp`), the PostgreSQL test database (`PostgresTestDb.hpp`, `PostgresLedgerTest.hpp`), and `Scenario.hpp`, the random operation stream over every operation. |
 | `tools/SeedSql.cpp` | Prints the chart's seed migration. |
 
 The schema is the service's: `../db/ledger/migrations` (dbmate) and its snapshot `../db/ledger/schema.sql`.
@@ -45,7 +45,7 @@ After changing the chart, regenerate the seed (a test fails until you do):
 ```
 
 The ids themselves are the service's spec enums (`../protocol/spec/enums`: `AccountType`,
-`JournalTemplate`, `OwnerType`, `RefType`, `LinkType`, `MoneyType`, …). The library includes the
+`LedgerOperation`, `OwnerType`, `RefType`, `LinkType`, `MoneyType`, …). The library includes the
 generated headers (`generated/cpp/enums/*.hpp`, namespace `ledger_api`) and never defines its own: a
 new account type is a YAML value first, then its description in the chart.
 
@@ -55,7 +55,7 @@ migration, and the seed test then compares against the chart as of that migratio
 ## Models in, models out
 
 Every value the library takes and gives is a generated model or strong type of the service's
-protocol (`../protocol/spec`): a template takes its operation's request and builds a
+protocol (`../protocol/spec`): an operation takes its request and builds a
 `JournalEntryDraft` (with a planner, a `JournalEntrySpec`); the engine answers a `PostingOutcome`,
 whose ancestor is the API's `Receipt`; the storage takes and returns `…Data` models
 (`AccountData`, `JournalEntryData`, …), and the engine's reads hand them out by value. A model is
@@ -65,20 +65,20 @@ narrowed back to an ancestor only with `XValidator::toAncestor()` (`AccountDataV
 
 ## How a posting works
 
-Nothing in the library throws (boxpp's error model): a template that can refuse returns
+Nothing in the library throws (boxpp's error model): an operation that can refuse returns
 `Result<JournalEntrySpec>`, a posting a `PostingOutcome`, a read a `ReadResult`, the storage a
 `StorageResult` with a `StorageFault`. sqlpp11's exceptions are caught at one boundary, `storage/detail/SqlppBoundary.hpp`.
 
 `Ledger::post(spec)`: validate against the catalog → resolve/lazily create every declared
 account → `SELECT … FOR UPDATE` in id order → idempotency check (locking read; same key with a
-different request = `IdempotencyConflict`) → run the template's planner on the locked balances →
+different request = `IdempotencyConflict`) → run the operation's planner on the locked balances →
 compute postings (`seq`, `balance_after`) → reject forbidden negatives / non-zero closes → insert
 entry, links, transfers, postings → `UPDATE … WHERE seq = expected` → commit. Deadlocks are retried
 by `post`; `postInTransaction` answers `RetryTransaction` so the caller retries its whole
 transaction. A database that fails, or stays busy through every retry, is
 `PostingResult::Unavailable` (nothing posted).
 
-Templates that decide amounts under the lock use a **planner**: a function of the locked balances
+Operations that decide amounts under the lock use a **planner**: a function of the locked balances
 that adds transfers (deposit repaying debt, a casino stake's split between the bonus deposit,
 available and held winnings, a bonus settlement, drains on cashout). The planner's parameters go into `planner_input`, which is part of
 the request hash.
@@ -114,7 +114,7 @@ The storage was first written for MySQL (the MySQL C API); this copy runs on Pos
 
 - Rejected-casino-bet compensation, `WinLossFinalization` as its own reason (today a hand's
   `left_table`), and `PokerHandSettled` (23) from the game server's player-to-player transfers.
-- Reason allow-lists per template (`Catalog::restrictReasons`) with the real `UpdateBalanceReason`
-  values: the catalog accepts any reason until the reason → template table is signed off.
+- Reason allow-lists per operation (`Catalog::restrictReasons`) with the real `UpdateBalanceReason`
+  values: the catalog accepts any reason until the reason → operation table is signed off.
 - Per-service DB users/grants, metrics.
 - Benchmarks on production-like hardware and data volume (the MySQL benchmark was not ported).

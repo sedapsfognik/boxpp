@@ -294,14 +294,14 @@ PostingOutcome Ledger::postReversal(
     return outcome(PostingResult::Invalid, "reversal: " + key.error);
   }
   const Result<JournalEntryDraft> draft = asResult(JournalEntryDraftValidator::create({
-    .template_id      = original.template_id(),
-    .template_version = original.template_version(),
-    .reason_id        = reason,
-    .idempotency_key  = *key.value,
-    .actor            = actor,
-    .comment          = comment,
-    .links            = original.links(),
-    .transfers        = std::move(transfers),
+    .operation_id      = original.operation_id(),
+    .operation_version = original.operation_version(),
+    .reason_id         = reason,
+    .idempotency_key   = *key.value,
+    .actor             = actor,
+    .comment           = comment,
+    .links             = original.links(),
+    .transfers         = std::move(transfers),
   }));
   if (!draft.value)
   {
@@ -321,12 +321,12 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
   {
     return outcome(PostingResult::Invalid, *error);
   }
-  const TemplateDef* const templateDef = catalog->templateDef(JournalEntryDraftValidator::toJournalTemplateRef(spec));
-  if (!templateDef)
+  const LedgerOperationDef* const operationDef = catalog->operationDef(JournalEntryDraftValidator::toLedgerOperationRef(spec));
+  if (!operationDef)
   {
-    return outcome(PostingResult::Invalid, "unknown template");
+    return outcome(PostingResult::Invalid, "unknown operation");
   }
-  return PostingRun(tx, *catalog, *templateDef, spec, options_.service(), reverses).run();
+  return PostingRun(tx, *catalog, *operationDef, spec, options_.service(), reverses).run();
 }
 
 PostingResult Ledger::closeAccount(const Account& account) noexcept
@@ -419,7 +419,7 @@ Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::o
 }
 
 ReadResult<std::optional<JournalEntryId>>
-Ledger::latestJournalEntryOf(const OwnerId& owner, const AccountType type, const JournalTemplate journalTemplate) const noexcept
+Ledger::latestJournalEntryOf(const OwnerId& owner, const AccountType type, const LedgerOperation ledgerOperation) const noexcept
 {
   Storage* const storage = this->storage();
   if (!storage)
@@ -438,7 +438,7 @@ Ledger::latestJournalEntryOf(const OwnerId& owner, const AccountType type, const
   {
     ids.push_back(account.id());
   }
-  return storage->latestJournalEntryOf(ids, journalTemplate);
+  return storage->latestJournalEntryOf(ids, ledgerOperation);
 }
 
 ReadResult<std::optional<JournalEntryData>> Ledger::journalEntry(const JournalEntryId& id) const noexcept

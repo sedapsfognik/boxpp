@@ -110,7 +110,7 @@ StorageResult<std::vector<JournalEntryId>> MemoryStorage::journalEntriesByLink(c
 }
 
 StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf(const std::vector<AccountId>& accounts,
-                                                                                 const JournalTemplate journalTemplate) noexcept
+                                                                                 const LedgerOperation ledgerOperation) noexcept
 {
   const std::lock_guard lock(mutex_);
   std::optional<JournalEntryId> latest;
@@ -125,7 +125,7 @@ StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf
     {
       const JournalEntryId& id                   = posting.journal_entry_id();
       const JournalEntryData* const journalEntry = boxpp::valueAt(tables_->journalEntries, id);
-      if (journalEntry && journalEntry->template_id() == journalTemplate && (!latest || *latest < id))
+      if (journalEntry && journalEntry->operation_id() == ledgerOperation && (!latest || *latest < id))
       {
         latest = id;
       }

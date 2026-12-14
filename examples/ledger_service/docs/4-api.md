@@ -164,6 +164,8 @@ One entry with its transfers and postings (404 if there is none).
 {
   "id": 1,
   "idempotency_key": "00000000-0000-4000-8000-000000000001:deposit_approved",
+  "operation_id": 1,
+  "operation_version": 1,
   "postings": [
     {
       "account": {
@@ -192,8 +194,6 @@ One entry with its transfers and postings (404 if there is none).
   ],
   "reason_id": 5,
   "service": "ledger_service",
-  "template_id": 1,
-  "template_version": 1,
   "transfers": [
     {
       "amount": 10000,

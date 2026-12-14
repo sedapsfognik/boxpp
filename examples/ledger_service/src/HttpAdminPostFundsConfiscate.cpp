@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostFundsConfiscate.hpp"
 
-#include "ledger/templates/payments/PaymentsTemplates.hpp"
+#include "ledger/operations/payments/PaymentsOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -12,7 +12,7 @@ namespace
 {
 Receipt postItem(const FundsConfiscated& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::funds::confiscated(body));
+  return ledger_service::receiptOfPosting(ledger::operations::funds::confiscated(body));
 }
 } // namespace
 

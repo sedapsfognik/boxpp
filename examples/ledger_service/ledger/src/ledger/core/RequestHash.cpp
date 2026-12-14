@@ -25,8 +25,8 @@ void addAccount(boxpp::Fnv1a& hash, const Account& account) noexcept
 std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service) noexcept
 {
   boxpp::Fnv1a hash;
-  hash.addNumber(ledger_api::toInt(spec.template_id()));
-  hash.addNumber(spec.template_version().value());
+  hash.addNumber(ledger_api::toInt(spec.operation_id()));
+  hash.addNumber(spec.operation_version().value());
   hash.addNumber(ledger_api::toInt(spec.reason_id()));
   hash.addText(service.value());
   hash.addNumber(spec.links().size());

@@ -8,13 +8,13 @@
 #include "PotValidator.hpp"
 #include "PotWinnerValidator.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/operations/Accounts.hpp"
+#include "ledger/operations/Links.hpp"
+#include "ledger/operations/Shards.hpp"
+#include "ledger/operations/chart/RakePoints.hpp"
+#include "ledger/operations/poker/AllocateHand.hpp"
+#include "ledger/operations/poker/PokerOperations.hpp"
 #include "ledger/reconcile/IsClean.hpp"
-#include "ledger/templates/Accounts.hpp"
-#include "ledger/templates/Links.hpp"
-#include "ledger/templates/Shards.hpp"
-#include "ledger/templates/chart/RakePoints.hpp"
-#include "ledger/templates/poker/AllocateHand.hpp"
-#include "ledger/templates/poker/PokerTemplates.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/RequestJson.hpp"
@@ -35,7 +35,7 @@
 
 using namespace ledger;
 using namespace ledger::chart;
-using namespace ledger::templates::poker;
+using namespace ledger::operations::poker;
 using ledger::test::kEur;
 using ledger::test::MemoryLedger;
 
@@ -48,7 +48,7 @@ constexpr std::uint64_t carol = 3;
 
 Account inPlayAccount(const std::uint64_t player, const std::string& table = "t1") noexcept
 {
-  return templates::playerInPlayAccount(test::strong<ledger_api::PlayerId>(player), kEur, test::strong<ExternalRefId>(table));
+  return operations::playerInPlayAccount(test::strong<ledger_api::PlayerId>(player), kEur, test::strong<ExternalRefId>(table));
 }
 
 void seat(MemoryLedger& memoryLedger, const std::uint64_t player, const std::int64_t chips, const std::string& table = "t1") noexcept
@@ -302,7 +302,7 @@ TEST(Poker, CashGameRoundTrip)
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice)), 50);
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(bob)), 70);
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(carol)), 177);
-  EXPECT_EQ(memoryLedger.balance(templates::houseRakeAccount(kEur, templates::shardOf(test::strong<ExternalRefId>("h1"), 16))), 3);
+  EXPECT_EQ(memoryLedger.balance(operations::houseRakeAccount(kEur, operations::shardOf(test::strong<ExternalRefId>("h1"), 16))), 3);
 
   // The journal entry records who paid whom, per pot, and links table and hand; then each raked
   // player's rake points (exact here: rake x 10^6), which carry no pot.
@@ -326,10 +326,10 @@ TEST(Poker, CashGameRoundTrip)
   std::int64_t issued = 0;
   for (const std::uint64_t player : {alice, bob, carol})
   {
-    issued += memoryLedger.balance(templates::playerRakePointsAccount(test::strong<ledger_api::PlayerId>(player), *pointsMoneyConfig)).value();
+    issued += memoryLedger.balance(operations::playerRakePointsAccount(test::strong<ledger_api::PlayerId>(player), *pointsMoneyConfig)).value();
   }
   EXPECT_EQ(issued, 3 * kRakePointsPerMinor);
-  EXPECT_EQ(memoryLedger.journalEntriesByLink(templates::gameRoundLink(test::strong<ExternalRefId>("h1"))).size(), 1u);
+  EXPECT_EQ(memoryLedger.journalEntriesByLink(operations::gameRoundLink(test::strong<ExternalRefId>("h1"))).size(), 1u);
   EXPECT_EQ(memoryLedger.ledger.post(*settlement.value).result(), PostingResult::AlreadyPosted) << "a resent hand result posts nothing";
 
   ASSERT_EQ(memoryLedger.ledger
@@ -378,7 +378,7 @@ TEST(Poker, WaitlistToSeatAndRestore)
             PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice, "t9")), 60);
   EXPECT_EQ(test::statusOf(
-              memoryLedger.account(templates::playerInWaitlistAccount(test::strong<ledger_api::PlayerId>(alice), kEur, test::strong<ExternalRefId>("w1")))),
+              memoryLedger.account(operations::playerInWaitlistAccount(test::strong<ledger_api::PlayerId>(alice), kEur, test::strong<ExternalRefId>("w1")))),
             AccountStatus::Closed);
 
   // Game server crash: the API restart returns hanging chips, once per restore run.

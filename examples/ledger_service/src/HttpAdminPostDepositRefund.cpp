@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDepositRefund.hpp"
 
-#include "ledger/templates/payments/PaymentsTemplates.hpp"
+#include "ledger/operations/payments/PaymentsOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -11,7 +11,7 @@ namespace
 {
 Receipt postItem(const DepositRefunded& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::deposit::refunded(body));
+  return ledger_service::receiptOfPosting(ledger::operations::deposit::refunded(body));
 }
 } // namespace
 

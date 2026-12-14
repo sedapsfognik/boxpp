@@ -43,9 +43,9 @@ CheckedReads::balancesOf(const OwnerType ownerType, const std::uint64_t owner, c
 }
 
 std::optional<JournalEntryId>
-CheckedReads::latestJournalEntryOf(const std::uint64_t owner, const AccountType type, const JournalTemplate journalTemplate) const noexcept
+CheckedReads::latestJournalEntryOf(const std::uint64_t owner, const AccountType type, const LedgerOperation ledgerOperation) const noexcept
 {
-  return expectRead(ledger.latestJournalEntryOf(strong<OwnerId>(owner), type, journalTemplate));
+  return expectRead(ledger.latestJournalEntryOf(strong<OwnerId>(owner), type, ledgerOperation));
 }
 
 } // namespace ledger::test

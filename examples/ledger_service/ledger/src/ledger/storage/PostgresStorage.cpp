@@ -25,7 +25,7 @@
 #include <sqlpp11/sqlpp11.h>
 
 // `auto` in this file names only a sqlpp11 type (a statement, a query's result, one of its rows), whose
-// name is the library's own template.
+// name is the library's own operation.
 
 namespace ledger::pg
 {
@@ -298,7 +298,7 @@ StorageResult<std::vector<JournalEntryId>> PostgresStorage::journalEntriesByLink
 }
 
 StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntryOf(const std::vector<AccountId>& accounts,
-                                                                                   const JournalTemplate journalTemplate) noexcept
+                                                                                   const LedgerOperation ledgerOperation) noexcept
 {
   if (accounts.empty())
   {
@@ -313,7 +313,7 @@ StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntry
       auto found =
         connection(sqlpp::select(sqlpp::max(postings.journalEntryId).as(latest))
                      .from(postings.join(journalEntries).on(journalEntries.id == postings.journalEntryId))
-                     .where(postings.accountId.in(sqlpp::value_list(asBigints(accounts))) && journalEntries.templateId == enumAsBigint(journalTemplate)));
+                     .where(postings.accountId.in(sqlpp::value_list(asBigints(accounts))) && journalEntries.operationId == enumAsBigint(ledgerOperation)));
       const auto* const row = firstRow(found);
       if (!row || row->latest.is_null())
       {

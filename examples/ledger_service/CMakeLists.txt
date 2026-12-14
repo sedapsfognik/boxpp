@@ -5,7 +5,7 @@
 # tree as examples/demo_service):
 #   cmake -S examples/ledger_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
 #
-#   ledger/            the ledger library: engine, templates, reconciliation, PostgreSQL storage
+#   ledger/            the ledger library: engine, operations, reconciliation, PostgreSQL storage
 #   protocol/          the spec → generated models, service skeleton, clients
 #   src/               the service: one handler per endpoint; src/glue/ wires the engine
 #   db/ledger/         dbmate migrations → schema.sql → the storage's sqlpp11 tables

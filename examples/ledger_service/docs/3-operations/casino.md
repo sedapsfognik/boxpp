@@ -25,7 +25,7 @@ A stake: the player pays the aggregator.
 
 | | |
 | --- | --- |
-| Template | `41 CasinoBetPlaced` |
+| Operation | `41 CasinoBetPlaced` |
 | Reason | the caller's: `74 CasinoBet`, or `94 CasinoWageringBet` for a stake that counts toward a bonus's wagering |
 | Idempotency key | `casino:<aggregator_tx_id>` |
 | Allowed flows | `player_available → casino_aggregator_clearing` · `player_bonus_deposit → casino_aggregator_clearing` · `player_bonus_winnings → casino_aggregator_clearing` |
@@ -60,7 +60,7 @@ nothing (`PreconditionFailed`, "no money for the stake").
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **40** | 41 CasinoBetPlaced | 74 CasinoBet | `casino:evo-tx-1` |
 
@@ -145,7 +145,7 @@ the ledger takes his €3.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **44** | 41 CasinoBetPlaced | 94 CasinoWageringBet | `casino:evo-tx-5` |
 
@@ -220,7 +220,7 @@ round**: accepted, nothing moves.
 
 | | |
 | --- | --- |
-| Template | `42 CasinoWinPaid` |
+| Operation | `42 CasinoWinPaid` |
 | Reason | the caller's: `75 CasinoWin` or `76 CasinoRefund` |
 | Idempotency key | `casino:<aggregator_tx_id>` |
 | Allowed flows | `casino_aggregator_clearing → player_available` · `casino_aggregator_clearing → house_bonus_forfeit` · `casino_aggregator_clearing → player_bonus_winnings` · `bonus_allowance → bonus_control_source` |
@@ -248,7 +248,7 @@ With a `bonus_id`: [a win on a bonus](casino-bonus.md#bets-and-wins-on-a-bonus).
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **41** | 42 CasinoWinPaid | 75 CasinoWin | `casino:evo-tx-2` |
 
@@ -359,7 +359,7 @@ negative. A refund of one bet (`CasinoRefund` naming its bet) is the same operat
 
 | | |
 | --- | --- |
-| Template | `44 CasinoRolledBack` |
+| Operation | `44 CasinoRolledBack` |
 | Reason | the caller's: `77 CasinoRollback`, or `76 CasinoRefund` of one bet |
 | Idempotency key | `casino:<aggregator_tx_id>` (the rollback's own callback) |
 | Links | the round, the rollback's callback and every target's callback (`AggregatorTx`), and every target's journal entry (`JournalEntry`) |
@@ -409,7 +409,7 @@ the win goes back (−€50): net −€40. Her €5 pays part; €35 becomes de
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **49** | 44 CasinoRolledBack | 77 CasinoRollback | `casino:evo-tx-8` |
 

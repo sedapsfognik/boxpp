@@ -47,7 +47,7 @@ into the pages. Nothing in a "Rows written" block is typed by hand.
 - **Values are the database's own.** A request's ids (a payment's transaction uuid
   `00000000-0000-4000-8000-0000000000NN`, a table `table-7`) appear in the tables exactly as sent;
   only an account's name is composed from its columns (below).
-- **Codes** are written `number name`: template `1 DepositApproved`, reason `5 DepositApproveByPp`.
+- **Codes** are written `number name`: operation `1 DepositApproved`, reason `5 DepositApproveByPp`.
   The number is what the database and the wire carry; the name is the spec's.
 - **Balances change as `before → after`**; `new → 10000` is an account the operation created, `new, 0`
   one it created without moving money (it only read it), `Open → Closed` one it closed.
@@ -76,8 +76,8 @@ write-off on the payments page writes off a debt a casino rollback created.
 | What | Machine-readable spec | Where these pages describe it |
 | --- | --- | --- |
 | Account types, money types, currencies, refs, links, results, reasons | `protocol/spec/enums/*.yaml` | [The catalogue](2-catalogue.md) |
-| What each account type is (owner, ref, may it go negative) and which flows each operation may post | `ledger/src/ledger/templates/chart/StandardCatalog.cpp` | [The catalogue](2-catalogue.md#account-types), each operation's "Allowed flows" |
+| What each account type is (owner, ref, may it go negative) and which flows each operation may post | `ledger/src/ledger/operations/chart/StandardCatalog.cpp` | [The catalogue](2-catalogue.md#account-types), each operation's "Allowed flows" |
 | Requests, answers, amounts | `protocol/spec/models`, `protocol/spec/types` | each operation's "Request", [the API](4-api.md) |
 | Endpoints, queues, the schedule | `protocol/spec/service/LedgerService.yaml` | [the API](4-api.md) |
-| The posting rules (who pays whom, how much) | `ledger/src/ledger/templates/<area>/<Operation>.cpp` | each operation's "Rules" |
+| The posting rules (who pays whom, how much) | `ledger/src/ledger/operations/<area>/<Operation>.cpp` | each operation's "Rules" |
 | Tables | `db/ledger/schema.sql` (from `db/ledger/migrations`) | [How the ledger works](1-how-the-ledger-works.md#the-tables) |

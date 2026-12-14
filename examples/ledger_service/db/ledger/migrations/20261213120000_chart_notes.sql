@@ -1,4 +1,4 @@
--- Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp) by
+-- Generated from ledger::chart::standardCatalog() (ledger/src/operations/chart.cpp) by
 -- ledger::chart::chartNotesSql(). Do not edit by hand: a test fails when this file and the C++ catalog
 -- differ. Regenerate with ledger_seed_sql --notes. Brings every account type's notes to the chart's
 -- words, in a database seeded with older ones (20261205100001 seeds the current words).

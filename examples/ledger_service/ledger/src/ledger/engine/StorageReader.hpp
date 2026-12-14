@@ -35,9 +35,9 @@ public:
   virtual StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) noexcept                                = 0;
   virtual StorageResult<std::vector<JournalEntryId>> journalEntriesByLink(const JournalEntryLink& link) noexcept                        = 0;
   virtual StorageResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept                  = 0;
-  // The newest journal entry of a template that posted to any of the accounts.
+  // The newest journal entry of an operation that posted to any of the accounts.
   virtual StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const std::vector<AccountId>& accounts,
-                                                                            JournalTemplate journalTemplate) noexcept = 0;
+                                                                            LedgerOperation ledgerOperation) noexcept = 0;
 
   // Reconciliation scans. `after` is exclusive; absent - from the first.
   virtual StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept                 = 0;

@@ -23,7 +23,7 @@ depends on. An image therefore only exists when the tests are green.
 | Redis adapters | `core/tests/adapters/redis/`, need Redis at `localhost:6379` |
 | Validators | `core/tests/validators/{field,object,integration}` |
 | Generated clients | `examples/demo_service/tests/ClientTest.cpp`: the demo's generated C++ client against a recording transport (`demo_service_client_test`, run in the tester stage) |
-| The ledger | `examples/ledger_service/ledger/tests/` (`ledger_tests`): unit, template, property, a differential test (PostgreSQL vs the in-memory oracle) and concurrency tests, in the ledger image's tester stage (`examples/ledger_service/docker/Dockerfile.builder`), next to `boxpp_core_tests` |
+| The ledger | `examples/ledger_service/ledger/tests/` (`ledger_tests`): unit, operation, property, a differential test (PostgreSQL vs the in-memory oracle) and concurrency tests, in the ledger image's tester stage (`examples/ledger_service/docker/Dockerfile.builder`), next to `boxpp_core_tests` |
 | Service runtime pieces | `core/tests/service/`: `WsEnvelopeTest`, `TgTextParsingTest`, `TgRepliesTest`, `RmqDispatchTest`, `ResourceNamesTest`, `NamedResourcesTest`, `LogPreviewTest`, `TelegramModelsTest`, `HandlerGuardTest` (a handler that throws becomes the transport's error). Their runtime sources are listed in `core/CMakeLists.txt` (`BOXPP_TESTS_SERVICE_SOURCES`). Test pure logic here, not live servers |
 
 `service/tests/E2E_TEST_PLAN.md` is a wish list. It describes no existing tests.

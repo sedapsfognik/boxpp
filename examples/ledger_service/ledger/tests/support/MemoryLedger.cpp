@@ -51,9 +51,9 @@ MemoryLedger::balancesOf(const OwnerType ownerType, const std::uint64_t owner, c
 }
 
 std::optional<JournalEntryId>
-MemoryLedger::latestJournalEntryOf(const std::uint64_t owner, const AccountType type, const JournalTemplate journalTemplate) const noexcept
+MemoryLedger::latestJournalEntryOf(const std::uint64_t owner, const AccountType type, const LedgerOperation ledgerOperation) const noexcept
 {
-  return reads().latestJournalEntryOf(owner, type, journalTemplate);
+  return reads().latestJournalEntryOf(owner, type, ledgerOperation);
 }
 
 void MemoryLedger::fund(const std::uint64_t player, const std::int64_t amount, const MoneyConfig& moneyConfig) noexcept

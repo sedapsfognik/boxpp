@@ -21,7 +21,7 @@ player's chips at a table.
 
 | | |
 | --- | --- |
-| Template | `50 PromoCredited` |
+| Operation | `50 PromoCredited` |
 | Reason | the caller's: `19 ReferralBonus`, `26`, `29 DepositBonus`, `49`–`51`, `56`–`59`, `62`, `63`, `65`–`67`, `69`, `95 PromoCodeBonus` ([reasons](../2-catalogue.md#reasons)) |
 | Idempotency key | the caller's |
 | Links | `Campaign`; `GameSession` when paid to a table |
@@ -51,7 +51,7 @@ A campaign needs no setup: its expense account appears with its first credit.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **43** | 50 PromoCredited | 50 SignUpBonus | `signup-106` |
 
@@ -124,7 +124,7 @@ The house makes good a problem it caused.
 
 | | |
 | --- | --- |
-| Template | `51 CompensationPaid` |
+| Operation | `51 CompensationPaid` |
 | Reason | the caller's: `61 MoralDamageRefund` |
 | Idempotency key | the caller's |
 | Allowed flows | `house_compensation_expense → player_available` |
@@ -149,7 +149,7 @@ The house makes good a problem it caused.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **67** | 51 CompensationPaid | 61 MoralDamageRefund | `compensation-ticket-981` |
 
@@ -217,7 +217,7 @@ back (the platform's signed end-of-session edits).
 
 | | |
 | --- | --- |
-| Template | `52 PayrollPaid` |
+| Operation | `52 PayrollPaid` |
 | Reason | the caller's: `60 VolunteerSalary`, `70`–`73` (volunteer and employee start/end of session) |
 | Idempotency key | the caller's |
 | Allowed flows | `house_payroll_expense → player_available` · `player_available → house_payroll_expense` |
@@ -246,7 +246,7 @@ never 0).
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **68** | 52 PayrollPaid | 60 VolunteerSalary | `payroll-2026-12-102-start` |
 
@@ -323,7 +323,7 @@ never 0).
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **69** | 52 PayrollPaid | 71 VolunteerEndSession | `payroll-2026-12-102-end` |
 
@@ -391,7 +391,7 @@ are the same entry here).
 
 | | |
 | --- | --- |
-| Template | `53 P2pTransferred` |
+| Operation | `53 P2pTransferred` |
 | Reason | `48 TransferMoneyP2P`, fixed |
 | Idempotency key | the caller's |
 | Allowed flows | `player_available → player_available` |
@@ -421,7 +421,7 @@ are the same entry here).
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **14** | 53 P2pTransferred | 48 TransferMoneyP2P | `p2p-bob-carol-1` |
 
@@ -488,7 +488,7 @@ Money the house gives a player it manages (a house account playing on the platfo
 
 | | |
 | --- | --- |
-| Template | `54 ManagedToppedUp` |
+| Operation | `54 ManagedToppedUp` |
 | Reason | `78 ManagedPlayerTopUp`, fixed |
 | Idempotency key | the caller's |
 | Allowed flows | `house_managed_float → player_available` |
@@ -515,7 +515,7 @@ Money the house gives a player it manages (a house account playing on the platfo
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **70** | 54 ManagedToppedUp | 78 ManagedPlayerTopUp | `managed-104-top-up-1` |
 
@@ -582,7 +582,7 @@ Everything a managed player has available goes back to the house, whatever it is
 
 | | |
 | --- | --- |
-| Template | `55 ManagedFlushed` |
+| Operation | `55 ManagedFlushed` |
 | Reason | `79 ManagedPlayerFlushBalance`, fixed |
 | Idempotency key | the caller's |
 | Allowed flows | `player_available → house_managed_float` |
@@ -608,7 +608,7 @@ balance: `NothingToPost`.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **71** | 55 ManagedFlushed | 79 ManagedPlayerFlushBalance | `managed-104-flush-1` |
 
@@ -676,7 +676,7 @@ manual operation: actor and comment required.
 
 | | |
 | --- | --- |
-| Template | `60 BalanceAdjusted` |
+| Operation | `60 BalanceAdjusted` |
 | Reason | the caller's: usually `2 ManualBalanceEdit` |
 | Idempotency key | the caller's |
 | Needs an actor | yes |
@@ -711,7 +711,7 @@ wrong: it keeps the link to what it corrects. An adjustment is for what no entry
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key | actor | comment |
+| id | operation | reason | idempotency_key | actor | comment |
 |---|---|---|---|---|---|
 | **72** | 60 BalanceAdjusted | 2 ManualBalanceEdit | `adjust-ticket-5521` | anna.ops | Ticket 5521: missed tournament prize |
 
@@ -788,7 +788,7 @@ wrong: it keeps the link to what it corrects. An adjustment is for what no entry
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key | actor | comment |
+| id | operation | reason | idempotency_key | actor | comment |
 |---|---|---|---|---|---|
 | **73** | 60 BalanceAdjusted | 2 ManualBalanceEdit | `adjust-ticket-5530` | anna.ops | Ticket 5530: duplicate credit |
 
@@ -856,7 +856,7 @@ bots), or a presaved balance found at KYC.
 
 | | |
 | --- | --- |
-| Template | `61 BalanceOpened` |
+| Operation | `61 BalanceOpened` |
 | Reason | the caller's: `1 Initial` or `83 PresavedBalance` |
 | Idempotency key | the caller's (the library's own default: `opening:<the account's digest>`, once per account) |
 | Allowed flows | `house_opening_balance → player_available` · `→ player_in_play` · `→ player_in_waitlist` · `→ player_pending_withdrawal` · `→ player_withheld` |
@@ -886,7 +886,7 @@ the endpoint opens available only.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **74** | 61 BalanceOpened | 1 Initial | `open-108-play` |
 
@@ -954,7 +954,7 @@ balances on its own, through the house's position in it: two transfers, one per 
 
 | | |
 | --- | --- |
-| Template | `62 CurrencyConverted` |
+| Operation | `62 CurrencyConverted` |
 | Reason | `101 CurrencyConverted`, fixed |
 | Idempotency key | the caller's |
 | Metadata | `{"rate": "<the rate>"}` |
@@ -992,7 +992,7 @@ house's exposure per currency.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key | metadata |
+| id | operation | reason | idempotency_key | metadata |
 |---|---|---|---|---|
 | **75** | 62 CurrencyConverted | 101 CurrencyConverted | `fx-101-1` | `{"rate": "1.08"}` |
 

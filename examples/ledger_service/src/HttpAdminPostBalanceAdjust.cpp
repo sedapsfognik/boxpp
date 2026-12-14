@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostBalanceAdjust.hpp"
 
-#include "ledger/templates/other/OtherTemplates.hpp"
+#include "ledger/operations/other/OtherOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -12,7 +12,7 @@ namespace
 {
 Receipt postItem(const BalanceAdjusted& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::balance::adjusted(body));
+  return ledger_service::receiptOfPosting(ledger::operations::balance::adjusted(body));
 }
 } // namespace
 

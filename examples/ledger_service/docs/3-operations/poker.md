@@ -29,7 +29,7 @@ entry's own account, so it can't be spent while the player waits. Tournament wai
 
 | | |
 | --- | --- |
-| Template | `20 PokerWaitlistReserved` |
+| Operation | `20 PokerWaitlistReserved` |
 | Reason | `10 WaitlistReserve`, fixed |
 | Idempotency key | the caller's |
 | Allowed flows | `player_available → player_in_waitlist` |
@@ -54,7 +54,7 @@ entry's own account, so it can't be spent while the player waits. Tournament wai
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **17** | 20 PokerWaitlistReserved | 10 WaitlistReserve | `wl-1:reserve` |
 
@@ -122,7 +122,7 @@ entry** goes back to available and the entry closes.
 
 | | |
 | --- | --- |
-| Template | `21 PokerWaitlistReturned` |
+| Operation | `21 PokerWaitlistReturned` |
 | Reason | `11 WaitlistReturn`, fixed |
 | Idempotency key | the caller's |
 | Allowed flows | `player_in_waitlist → player_available` |
@@ -150,7 +150,7 @@ player_available`; the entry closes.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **18** | 21 PokerWaitlistReturned | 11 WaitlistReturn | `wl-1:return` |
 
@@ -222,7 +222,7 @@ Chips onto a table. Two ways:
 
 | | |
 | --- | --- |
-| Template | `22 PokerBoughtIn` |
+| Operation | `22 PokerBoughtIn` |
 | Reason | the caller's: `12 BuyIn`, `13 Rebuy` or `14 AutoRebuy` |
 | Idempotency key | the caller's |
 | Links | `GameSession` (the table) |
@@ -261,7 +261,7 @@ entry lacks (`InsufficientFunds`).
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **19** | 22 PokerBoughtIn | 12 BuyIn | `table-7:101:buy-in-1` |
 
@@ -345,7 +345,7 @@ entry lacks (`InsufficientFunds`).
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **21** | 22 PokerBoughtIn | 12 BuyIn | `table-7:102:seat` |
 
@@ -432,7 +432,7 @@ result after rake, and every player's **participation** in the rake. One entry p
 
 | | |
 | --- | --- |
-| Template | `27 PokerHandNetsSettled` |
+| Operation | `27 PokerHandNetsSettled` |
 | Reason | the caller's: `16 WinLoss` or `24 ShowdownWinLoss` (a finalization is a player's `left_table`) |
 | Idempotency key | the caller's: the game server sends `hand:<table_id>:<hand_id>` |
 | Links | `GameSession` (the table), `GameRound` (the hand) |
@@ -484,7 +484,7 @@ is 300000 and Bob's 200000 (60% and 40%): of the 50,000,000 points the hand issu
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **22** | 27 PokerHandNetsSettled | 16 WinLoss | `hand:table-7:1001` |
 
@@ -618,7 +618,7 @@ account ends at 0 and closes in the same entry. This hand lands on shard 12.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **25** | 27 PokerHandNetsSettled | 16 WinLoss | `hand:table-7:1002` |
 
@@ -770,7 +770,7 @@ games) or to the player's chips at a table.
 
 | | |
 | --- | --- |
-| Template | `26 PokerRakebackPaid` |
+| Operation | `26 PokerRakebackPaid` |
 | Reason | `18 Rakeback`, fixed |
 | Idempotency key | the caller's |
 | Links | `GameSession` when paid to a table |
@@ -799,7 +799,7 @@ games) or to the player's chips at a table.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **23** | 26 PokerRakebackPaid | 18 Rakeback | `rakeback-2026-12-14-101` |
 
@@ -867,7 +867,7 @@ or **part** (`funds`; the account closes if that empties it).
 
 | | |
 | --- | --- |
-| Template | `24 PokerCashedOut` |
+| Operation | `24 PokerCashedOut` |
 | Reason | the caller's: `15 Cashout`, or `3 LogicErrorRestore` after a game-server logic error |
 | Idempotency key | the caller's |
 | Links | `GameSession` |
@@ -905,7 +905,7 @@ from a closed table (`PreconditionFailed`, "table: already closed"); more than t
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **24** | 24 PokerCashedOut | 15 Cashout | `table-7:102:cash-out-1` |
 
@@ -988,7 +988,7 @@ from a closed table (`PreconditionFailed`, "table: already closed"); more than t
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **26** | 24 PokerCashedOut | 15 Cashout | `table-7:102:leave` |
 
@@ -1062,7 +1062,7 @@ waitlist entry — to available, and closes the account.
 
 | | |
 | --- | --- |
-| Template | `25 PokerRestored` |
+| Operation | `25 PokerRestored` |
 | Reason | `4 MaintenanceRestore`, fixed |
 | Idempotency key | `restore:<restore_run_id>:<the account's digest>` — once per run and account |
 | Links | `RestoreRun` |
@@ -1093,7 +1093,7 @@ waitlist entry — to available, and closes the account.
 
 `ledger_journal_entry`
 
-| id | template | reason | idempotency_key |
+| id | operation | reason | idempotency_key |
 |---|---|---|---|
 | **28** | 25 PokerRestored | 4 MaintenanceRestore | `restore:restore-2026-12-14:6926c1f609715128` |
 

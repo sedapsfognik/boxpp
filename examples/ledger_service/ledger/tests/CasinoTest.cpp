@@ -3,9 +3,9 @@
 #include "CasinoDepositReservedValidator.hpp"
 #include "CasinoWinPaidValidator.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/operations/Accounts.hpp"
+#include "ledger/operations/casino/CasinoOperations.hpp"
 #include "ledger/reconcile/IsClean.hpp"
-#include "ledger/templates/Accounts.hpp"
-#include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/RequestJson.hpp"
@@ -24,7 +24,7 @@
 // wallet's lifecycle (activation, settlement, rollbacks) is in CompatTest.cpp.
 
 using namespace ledger;
-using namespace ledger::templates::casino;
+using namespace ledger::operations::casino;
 using ledger::test::kEur;
 using ledger::test::MemoryLedger;
 
@@ -36,17 +36,17 @@ const std::string kBonus        = "b-uuid-1";
 
 Account bonusDepositAccount() noexcept
 {
-  return templates::playerBonusDepositAccount(test::strong<ledger_api::PlayerId>(kPlayer), kEur, test::strong<ledger_api::ExternalRefId>(kBonus));
+  return operations::playerBonusDepositAccount(test::strong<ledger_api::PlayerId>(kPlayer), kEur, test::strong<ledger_api::ExternalRefId>(kBonus));
 }
 
 Account winningsAccount() noexcept
 {
-  return templates::playerBonusWinningsAccount(test::strong<ledger_api::PlayerId>(kPlayer), kEur, test::strong<ledger_api::ExternalRefId>(kBonus));
+  return operations::playerBonusWinningsAccount(test::strong<ledger_api::PlayerId>(kPlayer), kEur, test::strong<ledger_api::ExternalRefId>(kBonus));
 }
 
 Account clearingAccount() noexcept
 {
-  return templates::casinoAggregatorClearingAccount(test::strong<ledger_api::ExternalRefId>("slotegrator"), kEur);
+  return operations::casinoAggregatorClearingAccount(test::strong<ledger_api::ExternalRefId>("slotegrator"), kEur);
 }
 
 // A deposit's transaction uuid.

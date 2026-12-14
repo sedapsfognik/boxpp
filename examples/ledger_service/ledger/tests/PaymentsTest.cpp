@@ -16,11 +16,11 @@
 #include "generated/cpp/types/ExternalRefId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/operations/Accounts.hpp"
+#include "ledger/operations/Links.hpp"
+#include "ledger/operations/other/OtherOperations.hpp"
+#include "ledger/operations/payments/PaymentsOperations.hpp"
 #include "ledger/reconcile/IsClean.hpp"
-#include "ledger/templates/Accounts.hpp"
-#include "ledger/templates/Links.hpp"
-#include "ledger/templates/other/OtherTemplates.hpp"
-#include "ledger/templates/payments/PaymentsTemplates.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/RequestJson.hpp"
@@ -37,7 +37,7 @@
 #include <gtest/gtest.h>
 
 using namespace ledger;
-using namespace ledger::templates;
+using namespace ledger::operations;
 using ledger::test::kEur;
 using ledger::test::MemoryLedger;
 
@@ -183,7 +183,7 @@ TEST(Payments, ChargebackTurnsIntoDebtAndDepositsRepayItFirst)
   ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(100, kDeposit1, kStateRow))).result(), PostingResult::Posted);
   // Player spends 70 elsewhere (P2P to player 2), keeps 30.
   ASSERT_EQ(memoryLedger.ledger
-              .post(templates::p2p::transferred(
+              .post(operations::p2p::transferred(
                 test::request<P2pTransferredValidator>(R"({"from_player_id":1,"to_player_id":2,"funds":)" + eurJson(70) + R"(,"idempotency_key":"p2p"})")))
               .result(),
             PostingResult::Posted);

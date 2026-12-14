@@ -18,7 +18,7 @@ casino bonus wallet v2 is from `origin/fix/welcome-pack-withdrawal-v2`, which ca
 - the daily-bonus period and the birthday prize.
 
 The caller applies them and posts the amount it allowed. The ledger enforces only what keeps it
-correct: no overdraft on a non-negative account, closed accounts, idempotency, and the template's
+correct: no overdraft on a non-negative account, closed accounts, idempotency, and the operation's
 allowed flows.
 
 ## Reasons → endpoints

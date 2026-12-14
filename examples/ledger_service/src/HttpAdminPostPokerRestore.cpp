@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerRestore.hpp"
 
-#include "ledger/templates/poker/PokerTemplates.hpp"
+#include "ledger/operations/poker/PokerOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -11,7 +11,7 @@ namespace
 {
 Receipt postItem(const PokerRestored& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::poker::restored(body));
+  return ledger_service::receiptOfPosting(ledger::operations::poker::restored(body));
 }
 } // namespace
 

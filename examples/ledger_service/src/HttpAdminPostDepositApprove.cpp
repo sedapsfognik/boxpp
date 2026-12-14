@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDepositApprove.hpp"
 
-#include "ledger/templates/payments/PaymentsTemplates.hpp"
+#include "ledger/operations/payments/PaymentsOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -13,7 +13,7 @@ namespace
 {
 Receipt postItem(const DepositApproved& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::deposit::approved(body));
+  return ledger_service::receiptOfPosting(ledger::operations::deposit::approved(body));
 }
 } // namespace
 

@@ -10,8 +10,8 @@
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/ReadResult.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
-#include "ledger/templates/Links.hpp"
-#include "ledger/templates/casino/RollbackLegs.hpp"
+#include "ledger/operations/Links.hpp"
+#include "ledger/operations/casino/RollbackLegs.hpp"
 #include "src/glue/LedgerLifetime.hpp"
 #include "src/glue/RunningLedger.hpp"
 #include "src/glue/StorageFailureText.hpp"
@@ -139,8 +139,8 @@ JournalEntry
 journalEntryAnswer(const JournalEntryData& stored, const std::map<ledger::AccountId, Account>& accounts, const std::vector<PostingLine>& postings) noexcept
 {
   return ledger::expectValid(JournalEntryValidator::create({
-                               .template_id               = stored.template_id(),
-                               .template_version          = stored.template_version(),
+                               .operation_id              = stored.operation_id(),
+                               .operation_version         = stored.operation_version(),
                                .reason_id                 = stored.reason_id(),
                                .service                   = stored.service(),
                                .idempotency_key           = stored.idempotency_key(),
@@ -207,7 +207,7 @@ ReadAnswer<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& pl
     return ReadAnswer<WithdrawalRevision>{.unavailable = logCorrupt("player " + player.toString() + " is no OwnerId")};
   }
   const ledger::ReadResult<std::optional<ledger::JournalEntryId>> read =
-    engine().latestJournalEntryOf(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::JournalTemplate::WithdrawalRequested);
+    engine().latestJournalEntryOf(*owner, ledger::AccountType::PlayerPendingWithdrawal, ledger::LedgerOperation::WithdrawalRequested);
   const std::optional<ledger::JournalEntryId>* const revision = ledger::valueOf(read);
   if (!revision)
   {
@@ -254,7 +254,7 @@ CasinoLegs casinoLegsOf(const std::vector<ledger_api::ExternalRefId>& callbackId
   std::optional<std::string> firstReadFailure;
   for (const ledger_api::ExternalRefId& callbackId : callbackIds)
   {
-    const ledger::ReadResult<std::vector<JournalEntryData>> read = engine().journalEntriesByLink(ledger::templates::aggregatorTxLink(callbackId));
+    const ledger::ReadResult<std::vector<JournalEntryData>> read = engine().journalEntriesByLink(ledger::operations::aggregatorTxLink(callbackId));
     const std::vector<JournalEntryData>* const linked            = ledger::valueOf(read);
     if (!linked)
     {
@@ -265,11 +265,11 @@ CasinoLegs casinoLegsOf(const std::vector<ledger_api::ExternalRefId>& callbackId
     {
       return CasinoLegs{.missing = callbackId.value()};
     }
-    const std::vector<RolledBack> legs = ledger::templates::casino::legsOf(*callback,
-                                                                           [&firstReadFailure](const ledger::AccountId& accountId) noexcept
-                                                                           {
-                                                                             return accountForLegs(accountId, firstReadFailure);
-                                                                           });
+    const std::vector<RolledBack> legs = ledger::operations::casino::legsOf(*callback,
+                                                                            [&firstReadFailure](const ledger::AccountId& accountId) noexcept
+                                                                            {
+                                                                              return accountForLegs(accountId, firstReadFailure);
+                                                                            });
     if (firstReadFailure)
     {
       return CasinoLegs{.unavailable = firstReadFailure};

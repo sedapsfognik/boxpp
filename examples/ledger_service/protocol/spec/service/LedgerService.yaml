@@ -10,7 +10,7 @@ info:
     derived, entries are append-only, and every posting is idempotent. The
     same postings arrive over HTTP (the admin server) and as payment events
     over RabbitMQ; a scheduled job re-checks the ledger's invariants.
-    The engine and its templates are ledger/ (the ledger library); this
+    The engine and its operations are ledger/ (the ledger library); this
     service is the thin boxpp layer around it.
 
 # Every resource, by name. The generated LedgerService has a typed accessor per
