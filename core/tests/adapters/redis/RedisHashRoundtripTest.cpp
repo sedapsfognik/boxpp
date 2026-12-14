@@ -267,7 +267,7 @@ TEST_F(RedisRoundtrip, MissingKeyReturnsError)
   const auto r = reader();
 
   std::optional<int64_t> val;
-  const auto err = r.getInt64Field("v", val);
+  const std::optional<std::string> err = r.getInt64Field("v", val);
   EXPECT_TRUE(err.has_value()) << "Expected an error for missing key";
 }
 
@@ -305,7 +305,7 @@ TEST(RedisHashReaderUnreachable, ReportsTheErrorOnEveryRead)
 
   const RedisHashReader r(unreachable, "boxpp_test:unreachable");
   std::optional<int64_t> val;
-  const auto err = r.getInt64Field("v", val);
-  ASSERT_TRUE(err.has_value());
-  EXPECT_NE(err->find("HGETALL boxpp_test:unreachable failed"), std::string::npos) << *err;
+  const std::optional<std::string> error = r.getInt64Field("v", val);
+  ASSERT_TRUE(error.has_value());
+  EXPECT_NE(error->find("HGETALL boxpp_test:unreachable failed"), std::string::npos) << *error;
 }

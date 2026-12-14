@@ -10,10 +10,12 @@
 namespace boxpp
 {
 
+/// What a generated validator reads a model from: one implementation per source (JSON,
+/// protobuf, a query string, a database row…). Every read returns its error as a value.
 class IDataReader
 {
 public:
-  virtual ~IDataReader() noexcept = default;
+  virtual ~IDataReader() noexcept;
 
   virtual std::string_view getMimeType() const noexcept = 0;
 

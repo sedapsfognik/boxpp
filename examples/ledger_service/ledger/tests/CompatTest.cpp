@@ -25,7 +25,6 @@
 #include "PokerRakebackPaidValidator.hpp"
 #include "PokerWaitlistReservedValidator.hpp"
 #include "PromoCreditedValidator.hpp"
-#include "TestSupport.hpp"
 #include "TournamentBoughtInValidator.hpp"
 #include "TournamentCashedOutValidator.hpp"
 #include "TournamentClosedValidator.hpp"
@@ -34,6 +33,31 @@
 #include "WithdrawalExtrasValidator.hpp"
 #include "WithdrawalPaidValidator.hpp"
 #include "WithdrawalRequestedValidator.hpp"
+#include "ledger/core/Amount.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/StorageResultAccess.hpp"
+#include "ledger/core/Words.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/casino/BonusMoneyConfigs.hpp"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "ledger/templates/casino/RollbackLegs.hpp"
+#include "ledger/templates/chart/RakePoints.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
+#include "ledger/templates/other/OtherTemplates.hpp"
+#include "ledger/templates/payments/PaymentsTemplates.hpp"
+#include "ledger/templates/poker/PokerTemplates.hpp"
+#include "ledger/templates/poker/RakePointsShares.hpp"
+#include "support/LedgerAnswers.hpp"
+#include "support/MemoryLedger.hpp"
+#include "support/RequestJson.hpp"
+#include "support/RollbackTargets.hpp"
+#include "support/TestAccess.hpp"
+#include "support/TestMoney.hpp"
+#include "support/TestValues.hpp"
 
 #include <cmath>
 #include <cstdint>
@@ -473,15 +497,8 @@ PostingOutcome realWin(MemoryLedger& m, const std::uint64_t p, const std::string
   return win(m, p, "r-" + tx, tx, amount, std::nullopt);
 }
 
-// What a rollback of the callbacks `txs` acts on: their legs and their journal entries, as the
-// handler looks them up.
-struct Targets
-{
-  std::vector<RolledBack> legs        = {};
-  std::vector<JournalEntryId> entries = {};
-};
-
-Targets targetsOf(MemoryLedger& m, const std::vector<std::string>& txs) noexcept
+// What a rollback of the callbacks `txs` acts on.
+test::RollbackTargets targetsOf(MemoryLedger& m, const std::vector<std::string>& txs) noexcept
 {
   const auto accountOf = [&m](const AccountId& id) noexcept -> std::optional<Account>
   {
@@ -489,7 +506,7 @@ Targets targetsOf(MemoryLedger& m, const std::vector<std::string>& txs) noexcept
     const auto* const data = ledger::valueOf(stored);
     return data && data->has_value() ? std::optional<Account>(AccountDataValidator::toAccount(**data)) : std::nullopt;
   };
-  Targets out;
+  test::RollbackTargets out;
   for (const auto& tx : txs)
   {
     const auto entries = m.journalEntriesByLink(aggregatorTxLink(strong<RefId>(tx)));

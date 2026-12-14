@@ -7,7 +7,7 @@
 #
 #   ledger/            the ledger library: engine, templates, reconciliation, PostgreSQL storage
 #   protocol/          the spec → generated models, service skeleton, clients
-#   src/               the service: one handler per endpoint, src/Ledger.cpp wires the engine
+#   src/               the service: one handler per endpoint; src/glue/ wires the engine
 #   db/ledger/         dbmate migrations → schema.sql → the storage's sqlpp11 tables
 #   infra/local/       Terraform: PostgreSQL, RabbitMQ, migrations, the service
 # Spec: protocol/spec/service/LedgerService.yaml
@@ -44,7 +44,8 @@ find_package(protobuf CONFIG REQUIRED)
 # =============================================================================
 # The service
 # =============================================================================
-file(GLOB LEDGER_SERVICE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+# The handlers (src/*.cpp) and the glue between them and the engine (src/glue/*.cpp)
+file(GLOB_RECURSE LEDGER_SERVICE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 add_library(ledger_service_endpoints OBJECT ${LEDGER_SERVICE_SOURCES})
 target_include_directories(ledger_service_endpoints PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ledger_service_endpoints PUBLIC

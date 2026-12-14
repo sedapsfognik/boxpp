@@ -17,7 +17,7 @@ TEST(DoubleFieldValidatorTest, NaNIsRefused)
   const boxpp::DoubleFieldValidator<double> unbounded("price", std::nullopt, std::nullopt);
   const boxpp::DoubleFieldValidator<float> narrow("ratio", std::nullopt, std::nullopt);
 
-  const auto error = unbounded.validateValue(std::numeric_limits<double>::quiet_NaN());
+  const std::optional<std::string> error = unbounded.validateValue(std::numeric_limits<double>::quiet_NaN());
   ASSERT_TRUE(error.has_value());
   EXPECT_NE(error->find("price"), std::string::npos);
   EXPECT_TRUE(narrow.validateValue(std::numeric_limits<float>::quiet_NaN()).has_value());

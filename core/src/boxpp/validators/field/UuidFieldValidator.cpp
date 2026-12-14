@@ -43,7 +43,7 @@ bool isUuidText(const std::string& s) noexcept
 std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapter) const noexcept
 {
   // First check if field is present
-  if (const auto err = adapter.hasField(fieldName_))
+  if (const std::optional<std::string> error = adapter.hasField(fieldName_))
   {
     // Field missing
     if (isOptional_)
@@ -54,7 +54,7 @@ std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapt
   }
 
   // Check if field is null (must check before getting value)
-  if (const auto nullErr = adapter.isNullField(fieldName_); !nullErr)
+  if (const std::optional<std::string> notNullError = adapter.isNullField(fieldName_); !notNullError)
   {
     // Field is null
     if (isNullable_)
@@ -66,9 +66,9 @@ std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapt
 
   // Field is present and not null, get the value
   std::optional<std::string> value;
-  if (const auto err = adapter.getStringField(fieldName_, value))
+  if (const std::optional<std::string> error = adapter.getStringField(fieldName_, value))
   {
-    return "Field '" + fieldName_ + "' is not a string: " + *err;
+    return "Field '" + fieldName_ + "' is not a string: " + *error;
   }
 
   // Value should be present since field exists and is not null

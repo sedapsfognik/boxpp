@@ -3,8 +3,6 @@
 #include "generated/cpp/models/EchoResponse.hpp"
 #include "generated/cpp/models/EchoResponseValidator.hpp"
 
-using boxpp::WsResult;
-
 // WebSocket server `public`, message Echo — a PublicMessage with
 // `type_id: const 1` (models/requests/Echo.yaml). Declared in the spec as
 // `ws/public/Echo`; clients connect to ws://host:9002/public and send
@@ -14,5 +12,5 @@ using boxpp::WsResult;
 
 BOXPP_WS(DemoService, Echo, body)
 {
-  return WsResult<EchoResponse>(EchoResponseValidator::create(body->text()).model);
+  return boxpp::WsResult<EchoResponse>(EchoResponseValidator::create(body->text()).model);
 }

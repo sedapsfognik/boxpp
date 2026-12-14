@@ -1,5 +1,12 @@
-#include "PokerShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/core/ToText.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
+#include "ledger/templates/poker/DrainAndClose.hpp"
 #include "ledger/templates/poker/PokerTemplates.hpp"
 
 namespace ledger::templates::poker
@@ -41,9 +48,9 @@ Result<JournalEntrySpec> cashedOutPart(const PokerCashedOut& request, const Fund
       .planner_input    = "close-if-empty",
     },
     // The planner sees the balance before this journal entry: taking all of it closes the table.
-    [inPlayAccount, chips](const BalanceView& v) noexcept
+    [inPlayAccount, chips](const BalanceView& balances) noexcept
     {
-      return v.balance(inPlayAccount) == chips ? planned({}, {inPlayAccount}) : planned({});
+      return balances.balance(inPlayAccount) == chips ? planned({}, {inPlayAccount}) : planned({});
     });
 }
 

@@ -1,0 +1,20 @@
+#include "ledger/templates/other/SignedTransfer.hpp"
+
+#include "ledger/core/CheckedArithmetic.hpp"
+#include "ledger/templates/Transfers.hpp"
+
+namespace ledger::templates::other
+{
+
+Result<TransferLine> signedTransfer(const Account& houseAccount, const Account& availableAccount, const FundsChange& funds) noexcept
+{
+  const Amount amount = funds.amount().value();
+  const auto taken    = checked::neg(amount);
+  if (amount == 0 || !taken)
+  {
+    return Result<TransferLine>::fail("amount must not be 0 (nor the lowest int64, which has no positive counterpart)");
+  }
+  return amount > 0 ? transfer(houseAccount, availableAccount, amount) : transfer(availableAccount, houseAccount, *taken);
+}
+
+} // namespace ledger::templates::other

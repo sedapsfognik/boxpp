@@ -273,7 +273,7 @@ class TestGeneratedService(unittest.TestCase):
             "http/main/post/order": {"body": "json::Order", "responses": {200: "json::Receipt"}}}))}
         reads = gen.generate_endpoint_header(_spec(main), ops["http/main/post/orders"])
         self.assertIn('#include "generated/cpp/models/Order.pb.h"', reads)
-        self.assertIn("#include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>", reads)
+        self.assertIn("#include <boxpp/service/http/HttpProtobufBody.hpp>", reads)
         writes = gen.generate_endpoint_header(_spec(main), ops["http/main/post/receipts"])
         self.assertIn('#include "generated/cpp/models/Receipt.pb.h"', writes)
         self.assertIn("#include <boxpp/adapters/protobuf/ProtobufMessageWriter.hpp>", writes)

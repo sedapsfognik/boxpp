@@ -3,13 +3,21 @@
 namespace boxpp::detail
 {
 
+SqlppRowWriterBase::SqlppRowWriterBase() noexcept = default;
+
 SqlppRowWriterBase::SqlppRowWriterBase(const uint64_t id) noexcept : id_(id)
 {
 }
 
-void SqlppRowWriterBase::setExecutor(Executor exec) noexcept
+SqlppRowWriterBase::SqlppRowWriterBase(SqlppRowWriterBase&& other) noexcept = default;
+
+SqlppRowWriterBase& SqlppRowWriterBase::operator=(SqlppRowWriterBase&& other) noexcept = default;
+
+SqlppRowWriterBase::~SqlppRowWriterBase() noexcept = default;
+
+void SqlppRowWriterBase::setExecutor(Executor executor) noexcept
 {
-  executor_ = std::move(exec);
+  executor_ = std::move(executor);
 }
 
 bool SqlppRowWriterBase::hasExecutor() const noexcept
@@ -69,6 +77,11 @@ CommitResult SqlppRowWriterBase::commit() noexcept
   }
 
   return executor_(*this);
+}
+
+CommitResult SqlppRowWriterBase::failedWrite(const std::exception& error) const noexcept
+{
+  return CommitResult{std::nullopt, std::string(isUpdate() ? "UPDATE" : "INSERT") + " failed: " + error.what()};
 }
 
 std::optional<std::string> SqlppRowWriterBase::setInt8Field(const std::string_view fieldName, const int8_t value) noexcept

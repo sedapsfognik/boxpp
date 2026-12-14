@@ -13,13 +13,13 @@ schema snapshot).
 
 | Path | Contents |
 | --- | --- |
-| `include/ledger/core` | The vocabulary (`types.h`: the protocol's models and strong types by the ledger's names), catalog (owner/ref/link types, account types, templates), validation, request hash, errors. Pure. |
-| `include/ledger/engine` | `Ledger` (post, postInTransaction, reverse, closeAccount, reads) and the storage port. |
-| `include/ledger/storage` | `MemoryStorage` (tests, the oracle) and `pg::PostgresStorage` (sqlpp11). |
-| `include/ledger/templates` | The standard chart (`chart.h`) and template modules: `payments` (namespaces `deposit`, `withdrawal`, `funds`, `debt`), `poker`, `casino`, `other` (`tournament`, `promo`, `compensation`, `payroll`, `p2p`, `managed`, `balance`, `currency`). Each function takes only the validated request of the operation it is named after and builds its journal entry: `deposit::approved(const DepositApproved&)`. The only code that knows about tables, hands, rounds or providers. |
-| `include/ledger/reconcile` | Incremental invariant checks I1–I11 with checkpoints (I11: the catalog's balance links, e.g. rake points = rake × 10⁶). |
-| `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests; `compat_test.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). `test_support.h` builds requests from JSON and any other model from its fields, and holds the fixtures (in-memory ledger, PostgreSQL test database); `scenario.h` is the random operation stream over every template. |
-| `tools/seed_sql.cpp` | Prints the chart's seed migration. |
+| `src/ledger/core` | The vocabulary, pure: `ProtocolTypes.hpp` (the protocol's enums and strong types by the ledger's names), `Amount.hpp`, the results (`Result`, `StorageResult`, `ReadResult`, `StorageStatus`, and `made`/`certain`/`valueOf`/`failureOf`), the words for people (`Words.hpp`), the catalog (owner/ref/link types, account types, templates, balance links), validation, the request hash, `JournalEntrySpec` with its `Planner` and `BalanceView`. |
+| `src/ledger/engine` | `Ledger` (post, postInTransaction, reverse, closeAccount, reads) and the storage port (`Storage`, `StorageReader`, `StorageTx`). |
+| `src/ledger/storage` | `MemoryStorage` (tests, the oracle) and `pg::PostgresStorage` (sqlpp11), their parts in `storage/detail/`. |
+| `src/ledger/templates` | What every template builds with (`Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp`, `Spec.hpp`), the standard chart (`chart/`), and the template modules: `payments` (namespaces `deposit`, `withdrawal`, `funds`, `debt`), `poker`, `casino`, `other` (`tournament`, `promo`, `compensation`, `payroll`, `p2p`, `managed`, `balance`, `currency`), each a `<Module>Templates.hpp` and one `<JournalTemplate>.cpp` per template beside the module's helpers. Each function takes only the validated request of the operation it is named after and builds its journal entry: `deposit::approved(const DepositApproved&)`. The only code that knows about tables, hands, rounds or providers. |
+| `src/ledger/reconcile` | Incremental invariant checks I1–I11 with checkpoints (I11: the catalog's balance links, e.g. rake points = rake × 10⁶). |
+| `tests` | GTest: unit, template, property, differential (PostgreSQL vs in-memory) and concurrency tests; `CompatTest.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). `tests/support/` holds the helpers: values and models from JSON or fields (`TestValues.hpp`), the in-memory ledger (`MemoryLedger.hpp`), the PostgreSQL test database (`PostgresTestDb.hpp`, `PostgresLedgerTest.hpp`), and `Scenario.hpp`, the random operation stream over every template. |
+| `tools/SeedSql.cpp` | Prints the chart's seed migration. |
 
 The schema is the service's: `../db/ledger/migrations` (dbmate) and its snapshot `../db/ledger/schema.sql`.
 
@@ -67,7 +67,7 @@ narrowed back to an ancestor only with `XValidator::toAncestor()` (`AccountDataV
 
 Nothing in the library throws (boxpp's error model): a template that can refuse returns
 `Result<JournalEntrySpec>`, a posting a `PostingOutcome`, a read a `ReadResult`, the storage a
-`StorageResult` with a `StorageFault`. sqlpp11's exceptions are caught in `postgres_storage.cpp`.
+`StorageResult` with a `StorageFault`. sqlpp11's exceptions are caught at one boundary, `storage/detail/SqlppBoundary.hpp`.
 
 `Ledger::post(spec)`: validate against the catalog → resolve/lazily create every declared
 account → `SELECT … FOR UPDATE` in id order → idempotency check (locking read; same key with a

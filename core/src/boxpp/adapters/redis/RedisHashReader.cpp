@@ -5,90 +5,11 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/adapters/detail/NumberText.hpp>
+#include <boxpp/adapters/detail/FieldTextNumber.hpp>
 #include <boxpp/adapters/redis/RedisHashReader.hpp>
 
 namespace boxpp
 {
-
-namespace
-{
-
-template<typename T>
-std::optional<std::string> parseSignedInt(const std::string_view fieldName, const std::string& raw, std::optional<T>& out) noexcept
-{
-  int64_t tmp{};
-  const auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
-  if (ec != std::errc{} || ptr != raw.data() + raw.size())
-  {
-    return "Field '" + std::string(fieldName) + "' cannot be parsed as integer: '" + raw + "'";
-  }
-  constexpr auto lo = static_cast<int64_t>(std::numeric_limits<T>::min());
-  constexpr auto hi = static_cast<int64_t>(std::numeric_limits<T>::max());
-  if (tmp < lo || tmp > hi)
-  {
-    return "Field '" + std::string(fieldName) + "' value out of range";
-  }
-  out = static_cast<T>(tmp);
-  return std::nullopt;
-}
-
-template<>
-std::optional<std::string> parseSignedInt<int64_t>(std::string_view fieldName, const std::string& raw, std::optional<int64_t>& out) noexcept
-{
-  int64_t tmp{};
-  const auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
-  if (ec != std::errc{} || ptr != raw.data() + raw.size())
-  {
-    return "Field '" + std::string(fieldName) + "' cannot be parsed as integer: '" + raw + "'";
-  }
-  out = tmp;
-  return std::nullopt;
-}
-
-template<typename T>
-std::optional<std::string> parseUnsignedInt(const std::string_view fieldName, const std::string& raw, std::optional<T>& out) noexcept
-{
-  uint64_t tmp{};
-  const auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
-  if (ec != std::errc{} || ptr != raw.data() + raw.size())
-  {
-    return "Field '" + std::string(fieldName) + "' cannot be parsed as unsigned integer: '" + raw + "'";
-  }
-  constexpr auto hi = static_cast<uint64_t>(std::numeric_limits<T>::max());
-  if (tmp > hi)
-  {
-    return "Field '" + std::string(fieldName) + "' value out of range";
-  }
-  out = static_cast<T>(tmp);
-  return std::nullopt;
-}
-
-template<>
-std::optional<std::string> parseUnsignedInt<uint64_t>(std::string_view fieldName, const std::string& raw, std::optional<uint64_t>& out) noexcept
-{
-  uint64_t tmp{};
-  const auto [ptr, ec] = std::from_chars(raw.data(), raw.data() + raw.size(), tmp);
-  if (ec != std::errc{} || ptr != raw.data() + raw.size())
-  {
-    return "Field '" + std::string(fieldName) + "' cannot be parsed as unsigned integer: '" + raw + "'";
-  }
-  out = tmp;
-  return std::nullopt;
-}
-
-std::optional<std::string> parseDouble(const std::string_view fieldName, const std::string& raw, double& out) noexcept
-{
-  const auto parsed = detail::numberFromText<double>(raw);
-  if (!parsed)
-  {
-    return "Field '" + std::string(fieldName) + "' cannot be parsed as float: '" + raw + "'";
-  }
-  out = *parsed;
-  return std::nullopt;
-}
-
-} // namespace
 
 // =============================================================================
 
@@ -103,9 +24,9 @@ RedisHashReader::RedisHashReader(sw::redis::Redis& redis, std::string key) noexc
       connectionError_ = "HGETALL " + key_ + ": key does not exist";
     }
   }
-  catch (const std::exception& e)
+  catch (const std::exception& exception)
   {
-    connectionError_ = "HGETALL " + key_ + " failed: " + e.what();
+    connectionError_ = "HGETALL " + key_ + " failed: " + exception.what();
   }
 }
 
@@ -143,8 +64,8 @@ std::optional<std::string> RedisHashReader::isNullField(const std::string_view f
   {
     return connectionError_;
   }
-  const auto* val = findField(fieldName);
-  if (!val)
+  const std::string* field = findField(fieldName);
+  if (!field)
   {
     return "Field '" + std::string(fieldName) + "' not found";
   }
@@ -162,13 +83,13 @@ std::optional<std::string> RedisHashReader::getInt8Field(const std::string_view 
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  return parseSignedInt(fieldName, *raw, value);
+  return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
 std::optional<std::string> RedisHashReader::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
@@ -177,13 +98,13 @@ std::optional<std::string> RedisHashReader::getInt16Field(const std::string_view
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  return parseSignedInt(fieldName, *raw, value);
+  return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
 std::optional<std::string> RedisHashReader::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
@@ -192,13 +113,13 @@ std::optional<std::string> RedisHashReader::getInt32Field(const std::string_view
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  return parseSignedInt(fieldName, *raw, value);
+  return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
 std::optional<std::string> RedisHashReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
@@ -207,13 +128,13 @@ std::optional<std::string> RedisHashReader::getInt64Field(const std::string_view
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  return parseSignedInt(fieldName, *raw, value);
+  return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
 // -----------------------------------------------------------------------------
@@ -226,13 +147,13 @@ std::optional<std::string> RedisHashReader::getUInt8Field(const std::string_view
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  return parseUnsignedInt(fieldName, *raw, value);
+  return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
 std::optional<std::string> RedisHashReader::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
@@ -241,13 +162,13 @@ std::optional<std::string> RedisHashReader::getUInt16Field(const std::string_vie
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  return parseUnsignedInt(fieldName, *raw, value);
+  return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
 std::optional<std::string> RedisHashReader::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
@@ -256,13 +177,13 @@ std::optional<std::string> RedisHashReader::getUInt32Field(const std::string_vie
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  return parseUnsignedInt(fieldName, *raw, value);
+  return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
 std::optional<std::string> RedisHashReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
@@ -271,13 +192,13 @@ std::optional<std::string> RedisHashReader::getUInt64Field(const std::string_vie
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  return parseUnsignedInt(fieldName, *raw, value);
+  return detail::numberFromFieldText(fieldName, *raw, value);
 }
 
 // -----------------------------------------------------------------------------
@@ -303,7 +224,7 @@ std::optional<std::string> RedisHashReader::getStringField(const std::string_vie
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
@@ -325,7 +246,7 @@ std::optional<std::string> RedisHashReader::isBoolField(const std::string_view f
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     return "Field '" + std::string(fieldName) + "' not found";
@@ -343,7 +264,7 @@ std::optional<std::string> RedisHashReader::getBoolField(const std::string_view 
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
@@ -372,18 +293,18 @@ std::optional<std::string> RedisHashReader::getF64Field(const std::string_view f
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  double tmp{};
-  if (auto err = parseDouble(fieldName, *raw, tmp))
+  double number{};
+  if (const std::optional<std::string> error = detail::numberFromFieldText(fieldName, *raw, number))
   {
-    return err;
+    return error;
   }
-  value = tmp;
+  value = number;
   return std::nullopt;
 }
 
@@ -393,21 +314,21 @@ std::optional<std::string> RedisHashReader::getF32Field(const std::string_view f
   {
     return connectionError_;
   }
-  std::optional<double> tmp;
-  if (auto err = getF64Field(fieldName, tmp))
+  std::optional<double> asDouble;
+  if (const std::optional<std::string> error = getF64Field(fieldName, asDouble))
   {
-    return err;
+    return error;
   }
-  if (!tmp.has_value())
+  if (!asDouble.has_value())
   {
     value = std::nullopt;
     return std::nullopt;
   }
-  if (*tmp < -static_cast<double>(std::numeric_limits<float>::max()) || *tmp > static_cast<double>(std::numeric_limits<float>::max()))
+  if (*asDouble < -static_cast<double>(std::numeric_limits<float>::max()) || *asDouble > static_cast<double>(std::numeric_limits<float>::max()))
   {
     return "Field '" + std::string(fieldName) + "' value out of range for float";
   }
-  value = static_cast<float>(*tmp);
+  value = static_cast<float>(*asDouble);
   return std::nullopt;
 }
 
@@ -462,7 +383,7 @@ std::optional<std::string> RedisHashReader::getRawJsonField(const std::string_vi
   {
     return connectionError_;
   }
-  const auto* raw = findField(fieldName);
+  const std::string* raw = findField(fieldName);
   if (!raw)
   {
     value = std::nullopt;

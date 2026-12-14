@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostBalanceAdjust.hpp"
 
 #include "ledger/templates/other/OtherTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /balance/adjust on the `admin` server: a manual correction by staff, against the house's
 // house_manual_adjustment account. The model guarantees a signed, non-zero amount; the actor, the
@@ -9,13 +10,13 @@
 
 namespace
 {
-Receipt post(const BalanceAdjusted& body) noexcept
+Receipt postItem(const BalanceAdjusted& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::balance::adjusted(body));
+  return ledger_service::receiptOfPosting(ledger::templates::balance::adjusted(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, BalanceAdjusted, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

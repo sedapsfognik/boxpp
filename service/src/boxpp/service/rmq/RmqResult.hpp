@@ -8,98 +8,59 @@ namespace boxpp
 {
 
 /**
- * @brief Result type for RMQ endpoint handlers, (an HTTP handler answers its endpoint's generated Result).
+ * @brief What a RabbitMQ handler with a `response:` (BOXPP_RMQ) returns: the response model, or an
+ * error.
  *
- * Strategy::ReplyTo  — publish the response to the exchange/routing-key defined
- *                      in the endpoint header macros (default).
- * Strategy::Publish  — override and publish to an explicit exchange/routingKey
- *                      supplied at construction time.
+ * Strategy::ReplyTo publishes the response to the exchange and routing key of the endpoint's
+ * `response:` (the default); Strategy::Publish to the exchange and routing key given to the result.
  *
- * Use RmqResult<T>::makeError() to signal a handler failure: the message is
- * nacked (not requeued) and nothing is published. makeRetry() is for a transient
- * failure (a database that is down or busy): the message is nacked and requeued,
- * so it comes back — only for a handler whose effect is idempotent.
+ * makeError() is a handler failure: the message is nacked (not requeued) and nothing is published.
+ * makeRetry() is a transient failure (a database that is down or busy): the message is nacked and
+ * requeued, so it comes back. Only for a handler whose effect is idempotent.
+ *
+ * A handler without a `response:` returns RmqResult<void>, spelled RmqAck (RmqAck.hpp).
  */
-template<typename T>
+template<typename Model>
 class RmqResult
 {
 public:
   enum class Strategy
   {
-    ReplyTo, // Use BOXPP_ENDPOINT_*_RESPONSE_EXCHANGE / _RESPONSE_ROUTING_KEY
-    Publish  // Use exchange/routingKey supplied to this result
+    ReplyTo, ///< the exchange and routing key of the endpoint's `response:`
+    Publish  ///< the exchange and routing key given to this result
   };
 
-  // Success — response routed via endpoint-header defaults
-  explicit RmqResult(std::shared_ptr<T> model) noexcept : model_(std::move(model)), strategy_(Strategy::ReplyTo)
-  {
-  }
+  /// Success: the response goes where the endpoint's `response:` says.
+  explicit RmqResult(std::shared_ptr<Model> model) noexcept;
 
-  // Success — response routed to explicit target (overrides endpoint header defaults)
-  RmqResult(std::shared_ptr<T> model, std::string exchange, std::string routingKey) noexcept
-    : model_(std::move(model))
-    , strategy_(Strategy::Publish)
-    , exchange_(std::move(exchange))
-    , routingKey_(std::move(routingKey))
-  {
-  }
+  /// Success: the response goes to `exchange` with `routingKey` instead.
+  RmqResult(std::shared_ptr<Model> model, std::string exchange, std::string routingKey) noexcept;
 
-  // Error — message will be nacked
-  static RmqResult<T> makeError(std::string error) noexcept
-  {
-    return RmqResult<T>(std::move(error), false);
-  }
+  /// Error: the message is nacked.
+  static RmqResult<Model> makeError(std::string error) noexcept;
 
-  // Transient error — message will be nacked and requeued
-  static RmqResult<T> makeRetry(std::string error) noexcept
-  {
-    return RmqResult<T>(std::move(error), true);
-  }
+  /// Transient error: the message is nacked and requeued.
+  static RmqResult<Model> makeRetry(std::string error) noexcept;
 
-  bool isError() const noexcept
-  {
-    return error_.has_value();
-  }
+  bool isError() const noexcept;
 
-  bool shouldRequeue() const noexcept
-  {
-    return requeue_;
-  }
+  bool shouldRequeue() const noexcept;
 
-  const std::optional<std::string>& getError() const noexcept
-  {
-    return error_;
-  }
+  const std::optional<std::string>& getError() const noexcept;
 
-  std::shared_ptr<T> getModel() const noexcept
-  {
-    return model_;
-  }
+  std::shared_ptr<Model> getModel() const noexcept;
 
-  Strategy getStrategy() const noexcept
-  {
-    return strategy_;
-  }
+  Strategy getStrategy() const noexcept;
 
-  const std::string& getExchange() const noexcept
-  {
-    return exchange_;
-  }
+  const std::string& getExchange() const noexcept;
 
-  const std::string& getRoutingKey() const noexcept
-  {
-    return routingKey_;
-  }
+  const std::string& getRoutingKey() const noexcept;
 
 private:
-  RmqResult() = default;
+  /// Error: nacked, and requeued when `requeue` is set.
+  RmqResult(std::string error, bool requeue) noexcept;
 
-  // Error — nacked, and requeued when requeue is set
-  RmqResult(std::string error, bool requeue) noexcept : error_(std::move(error)), requeue_(requeue)
-  {
-  }
-
-  std::shared_ptr<T> model_;
+  std::shared_ptr<Model> model_;
   Strategy strategy_ = Strategy::ReplyTo;
   std::string exchange_;
   std::string routingKey_;
@@ -107,55 +68,7 @@ private:
   bool requeue_ = false;
 };
 
-/**
- * @brief The result of a handler without a `response:` — the message is acked
- * (ok()), nacked (makeError()) or nacked and requeued (makeRetry()). Spelled boxpp::RmqAck.
- */
-template<>
-class RmqResult<void>
-{
-public:
-  static RmqResult<void> ok() noexcept
-  {
-    return RmqResult<void>();
-  }
-
-  static RmqResult<void> makeError(std::string error) noexcept
-  {
-    return RmqResult<void>(std::move(error), false);
-  }
-
-  static RmqResult<void> makeRetry(std::string error) noexcept
-  {
-    return RmqResult<void>(std::move(error), true);
-  }
-
-  bool isError() const noexcept
-  {
-    return error_.has_value();
-  }
-
-  bool shouldRequeue() const noexcept
-  {
-    return requeue_;
-  }
-
-  const std::optional<std::string>& getError() const noexcept
-  {
-    return error_;
-  }
-
-private:
-  RmqResult() = default;
-
-  RmqResult(std::string error, bool requeue) noexcept : error_(std::move(error)), requeue_(requeue)
-  {
-  }
-
-  std::optional<std::string> error_;
-  bool requeue_ = false;
-};
-
-using RmqAck = RmqResult<void>;
-
 } // namespace boxpp
+
+#include <boxpp/service/rmq/RmqAck.hpp>
+#include <boxpp/service/rmq/RmqResult.tpp>

@@ -1,6 +1,12 @@
-#include "PaymentsShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Certain.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
+#include "ledger/templates/payments/PaymentLinks.hpp"
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
+#include "ledger/templates/payments/PlannerInput.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -9,9 +15,7 @@
 namespace ledger::templates::deposit
 {
 
-using payments::R;
-
-R chargedBack(const DepositChargedBack& request) noexcept
+Result<JournalEntrySpec> chargedBack(const DepositChargedBack& request) noexcept
 {
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
   // A uuid (36), ":chargeback:" (12) and a RefId (at most 64) always fit an IdempotencyKey (128).
@@ -32,9 +36,9 @@ R chargedBack(const DepositChargedBack& request) noexcept
       .planner_input =
         payments::plannerInput({std::to_string(request.player_id().value()), ledger_api::toStringStd(request.provider()), std::to_string(amount.value())}),
     },
-    [amount, availableAccount, debtAccount, clearingAccount](const BalanceView& v) noexcept
+    [amount, availableAccount, debtAccount, clearingAccount](const BalanceView& balances) noexcept
     {
-      const Amount fromAvailable = std::min<Amount>(amount.value(), std::max<Amount>(0, v.balance(availableAccount)));
+      const Amount fromAvailable = std::min<Amount>(amount.value(), std::max<Amount>(0, balances.balance(availableAccount)));
       return moves({transferIfAny(availableAccount, clearingAccount, fromAvailable), transferIfAny(debtAccount, clearingAccount, amount - fromAvailable)});
     });
 }

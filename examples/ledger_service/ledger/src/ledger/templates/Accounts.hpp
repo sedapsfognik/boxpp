@@ -5,7 +5,7 @@
 // only through these. Each takes the parts that identify the account, already typed (a PlayerId, a
 // RefId, a PaymentProvider, a uuid), so the account is always valid and the builder returns it, never
 // a Result. The owner is the player for a player's account and 0 for the others (OwnerType.yaml);
-// the ref is what the type's RefType names, written by the builder (chart.cpp describes each type).
+// the ref is what the type's RefType names, written by the builder (chart/StandardCatalog.cpp describes each type).
 //
 // Argument order: a player's account takes the player, the money config, then its ref; an external
 // or pool account takes the counterparty or tournament it belongs to, then the money config; a house
@@ -13,12 +13,9 @@
 // currency: for a counter (an allowance, a live-bonus slot, rake points, tournament chips) it is the
 // counter's money config, not the money it counts.
 
-#include "generated/cpp/enums/PaymentProvider.hpp"
-#include "generated/cpp/types/AccountRef.hpp"
-#include "generated/cpp/types/CountryCode.hpp"
-#include "generated/cpp/types/PlayerId.hpp"
-#include "generated/cpp/types/RefId.hpp"
-#include "ledger/core/Types.hpp"
+#include "Account.hpp"
+#include "MoneyConfig.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
 
 #include <cstdint>
 
@@ -26,12 +23,6 @@
 
 namespace ledger::templates
 {
-
-using ledger_api::AccountRef;
-using ledger_api::CountryCode;
-using ledger_api::PaymentProvider;
-using ledger_api::PlayerId;
-using ledger_api::RefId;
 
 // Any account, by what identifies it: for the engine and the tests. Templates use the builders below.
 // The catalog checks the shape (an owner where the owner type has ids, a ref where the type takes one)
@@ -76,10 +67,10 @@ Account bonusLiveSlotAccount(const PlayerId& playerId, const MoneyConfig& moneyC
 // Ref: the bonus.
 Account bonusLiveAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& bonusId) noexcept;
 // PlayerRakePoints (owner: the player): the player's participation rake in points; moneyConfig is the
-// rake points money config (chart.h). No ref.
+// rake points money config (chart/RakePoints.hpp). No ref.
 Account playerRakePointsAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept;
 // HouseRakePointsIssuer (owner: the house): the counterpart of rake points; moneyConfig is the rake
-// points money config. Ref: the shard (shardOf).
+// points money config. Ref: the shard (Shards.hpp, shardOf).
 Account houseRakePointsIssuerAccount(const MoneyConfig& moneyConfig, std::uint32_t shard) noexcept;
 
 // --- Tournaments (owner: the pool) ---------------------------------------------------------------
@@ -92,7 +83,7 @@ Account tournamentChipIssuerAccount(const RefId& tournamentId, const MoneyConfig
 
 // --- House income (owner: the house) -------------------------------------------------------------
 
-// HouseRake: rake from player-vs-player games. Ref: the shard (shardOf).
+// HouseRake: rake from player-vs-player games. Ref: the shard (Shards.hpp, shardOf).
 Account houseRakeAccount(const MoneyConfig& moneyConfig, std::uint32_t shard) noexcept;
 // HouseFeeIncome: fees the house keeps other than rake. Ref: the shard, 0 unless the caller spreads it.
 Account houseFeeIncomeAccount(const MoneyConfig& moneyConfig, std::uint32_t shard = 0) noexcept;
@@ -137,9 +128,5 @@ Account houseFxPositionAccount(const MoneyConfig& moneyConfig) noexcept;
 Account houseManualAdjustmentAccount(const MoneyConfig& moneyConfig) noexcept;
 // HouseOpeningBalance: the counterpart of balances from outside the ledger's history. No ref.
 Account houseOpeningBalanceAccount(const MoneyConfig& moneyConfig) noexcept;
-
-// The shard of a busy house account (HouseRake, HouseRakePointsIssuer) that `id` posts to: stable
-// (FNV-1a), so the same hand always lands on the same shard; 0 when there is one shard or none.
-std::uint32_t shardOf(const RefId& id, std::uint32_t shards) noexcept;
 
 } // namespace ledger::templates

@@ -31,7 +31,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | `spec/enums.py` | The one enum reader: `parse_enum_yaml`, `find_enum_spec` |
 | `common/` | `naming.py` (`pascal`, `camel`), `output.py` (`write_file`: atomic, only when changed; `banner`), `errors.py` (`SpecError`, the base of every spec error) |
 | `emit/models.py` | Model YAML → five files: `<Model>.hpp` (the model, declared) and `<Model>.cpp` (its constructor, getters, `fields()`, operators); `<Model>Validator.hpp` (declared; its last line includes `<Model>Validator.tpp`, the template members: `create<Reader>(source)`, `write<Output>()`, a one-field model's `create(value)`) and `<Model>Validator.cpp` (every other member). `read(reader)` reads from an open `IDataReader`. Nested models by value, fields in the spec's order everywhere (`_unique_fields`), `==`/`!=`/`<` on every model, `M::Fields` with `create(Fields)` and `fields()`, `array<SomeEnum>` as a vector of the enum (`spec-dialect.md`, "Models"), and on a derived model `to<Ancestor>()` by value for every ancestor up the `type:` chain (`_generate_upcasts`; `spec-dialect.md`, "Derived models"). `<Model>Validator.hpp` includes `<Model>.hpp` first (it names `M::Fields`). An enum spec goes to `emit/enums.py` |
-| `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` / `.cpp` and its `std::hash`, `<Name>Hash.hpp` / `.cpp` (`run`; `--list` names them for CMake); a number derives from `boxpp::StrongNumber` and lists its `lineage` (`core/src/boxpp/types/StrongNumber.hpp` holds the operators); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
+| `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` / `.cpp` and its `std::hash`, `<Name>Hash.hpp` / `.cpp` (`run`; `--list` names them for CMake); a number derives from `boxpp::StrongNumber` and lists its `lineage` (`core/src/boxpp/types/StrongNumberArithmetic.hpp` holds the operators); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
 | `emit/enums.py`, `emit/js_enums.py` | Enums: `<Name>.hpp` (the `enum class` alone), `<Name>Conversions.hpp` / `.cpp` (`toString`, `toStringStd`, `toInt`, and the specializations of boxpp's `fromString`, `fromInt`, `allValues` from `<boxpp/EnumConversions.hpp>`; every value in the spec's order), `<Name>Groups.hpp` / `.cpp` when the spec has `groups:`, `set_groups:` or `pot_type:`; `--list` names them for CMake. And `BoxppEnums.js` |
 | `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message, imported from the same folder or, for `requests/`, from the models root (shared models such as a `Funds`; `protoc` gets the root as a second `--proto_path`); an `integer_enum` `int32`, a `string_enum` `string` |
 | `emit/service.py` | The service class (`<Service>.hpp` / `.cpp`), one endpoint header per key (`endpoints/`: its macros), and per HTTP endpoint its `Result` (`results/<Name>Result.hpp` / `.cpp`); `--list` names the files for CMake |
@@ -58,8 +58,8 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   messages only when an HTTP endpoint of one of the services has a `protobuf::`
   body or response (`boxpp uses-protobuf`, `spec/service.py` `uses_protobuf`);
   `ON` always does, `OFF` never. The protobuf targets exist either way. An endpoint
-  header includes a message's `.pb.h` and the protobuf reader or writer only when that
-  endpoint reads or writes protobuf.
+  header includes a message's `.pb.h` and `HttpProtobufBody.hpp` (the protobuf reader) or the
+  protobuf writer only when that endpoint reads or writes protobuf.
 - Every generated `.cpp` is compiled, in a unity build (8 to a translation unit):
   `service_protocol_validators` (with boxpp's precompiled model headers,
   `cmake/BoxppPrecompiledHeaders.cmake`), `<Name>_generated_code` (the Results; the service

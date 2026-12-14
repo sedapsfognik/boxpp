@@ -14,7 +14,7 @@ TEST(BoolFieldValidatorTest, PresentTrueValidates)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::BoolFieldValidator validator("active");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -25,7 +25,7 @@ TEST(BoolFieldValidatorTest, MissingRequiredFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::BoolFieldValidator validator("active");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -36,7 +36,7 @@ TEST(BoolFieldValidatorTest, NullAllowedWhenNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::BoolFieldValidator validator("active", false, true);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -47,6 +47,6 @@ TEST(BoolFieldValidatorTest, NullRejectedWhenNotNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::BoolFieldValidator validator("active");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }

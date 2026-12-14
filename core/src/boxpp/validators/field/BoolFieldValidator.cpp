@@ -15,7 +15,7 @@ std::optional<std::string> BoolFieldValidator::validate(const IDataReader& adapt
   const std::string& fieldName = getFieldName();
 
   // First check if field is present
-  if (const auto err = adapter.hasField(fieldName))
+  if (const std::optional<std::string> error = adapter.hasField(fieldName))
   {
     // Field missing
     if (isOptional())
@@ -26,7 +26,7 @@ std::optional<std::string> BoolFieldValidator::validate(const IDataReader& adapt
   }
 
   // Check if field is null (must check before getting value)
-  if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
+  if (const std::optional<std::string> notNullError = adapter.isNullField(fieldName); !notNullError)
   {
     // Field is null
     if (isNullable())
@@ -38,11 +38,16 @@ std::optional<std::string> BoolFieldValidator::validate(const IDataReader& adapt
 
   // Field is present and not null, get the value
   std::optional<bool> value;
-  if (const auto err = adapter.getBoolField(fieldName, value))
+  if (const std::optional<std::string> error = adapter.getBoolField(fieldName, value))
   {
-    return "Field '" + fieldName + "' is not a boolean: " + *err;
+    return "Field '" + fieldName + "' is not a boolean: " + *error;
   }
 
+  return std::nullopt;
+}
+
+std::optional<std::string> BoolFieldValidator::validateValue(const bool /*value*/) const noexcept
+{
   return std::nullopt;
 }
 

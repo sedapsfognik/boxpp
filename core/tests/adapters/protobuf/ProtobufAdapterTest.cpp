@@ -25,7 +25,7 @@ TEST(ProtobufAdapterTest, UsernameFieldValidates)
   const boxpp::ProtobufMessageReader adapter(profile);
   const boxpp::StringFieldValidator usernameValidator("username", std::nullopt, 3, 20);
 
-  const auto error = usernameValidator.validate(adapter);
+  const std::optional<std::string> error = usernameValidator.validate(adapter);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -36,7 +36,7 @@ TEST(ProtobufAdapterTest, MissingUsernameFails)
   const boxpp::ProtobufMessageReader adapter(profile);
   const boxpp::StringFieldValidator usernameValidator("username", std::nullopt, 3, 20);
 
-  const auto error = usernameValidator.validate(adapter);
+  const std::optional<std::string> error = usernameValidator.validate(adapter);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -48,7 +48,7 @@ TEST(ProtobufAdapterTest, AgeInRangeValidates)
   const boxpp::ProtobufMessageReader adapter(profile);
   const boxpp::IntegerFieldValidator<int32_t> ageValidator("age", 0, 130);
 
-  const auto error = ageValidator.validate(adapter);
+  const std::optional<std::string> error = ageValidator.validate(adapter);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -60,7 +60,7 @@ TEST(ProtobufAdapterTest, AgeOutOfRangeFails)
   const boxpp::ProtobufMessageReader adapter(profile);
   const boxpp::IntegerFieldValidator<int32_t> ageValidator("age", 0, 130);
 
-  const auto error = ageValidator.validate(adapter);
+  const std::optional<std::string> error = ageValidator.validate(adapter);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -105,7 +105,7 @@ TEST(ProtobufAdapterTest, BoolFieldValidates)
   const boxpp::ProtobufMessageReader adapter(profile);
   const boxpp::BoolFieldValidator activeValidator("isActive");
 
-  const auto error = activeValidator.validate(adapter);
+  const std::optional<std::string> error = activeValidator.validate(adapter);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -180,7 +180,7 @@ TEST(ProtobufAdapterTest, TagsFieldValidates)
   const boxpp::ProtobufMessageReader adapter(profile);
   const boxpp::ArrayFieldValidator<boxpp::StringFieldValidator> tagsValidator("tags", std::nullopt, std::nullopt, true, false);
 
-  const auto error = tagsValidator.validate(adapter);
+  const std::optional<std::string> error = tagsValidator.validate(adapter);
   EXPECT_FALSE(error.has_value());
 }
 

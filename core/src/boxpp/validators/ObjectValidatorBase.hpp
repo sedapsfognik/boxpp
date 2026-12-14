@@ -18,8 +18,8 @@ class IDataReader;
 class ObjectValidatorBase : public IObjectValidator
 {
 public:
-  ObjectValidatorBase() noexcept          = default;
-  virtual ~ObjectValidatorBase() noexcept = default;
+  ObjectValidatorBase() noexcept;
+  ~ObjectValidatorBase() noexcept override;
 
   // Register a field validator to be checked during validation.
   // @param validator - Reference to the field validator

@@ -1,5 +1,10 @@
-#include "PaymentsShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
+#include "ledger/templates/payments/PaymentKeys.hpp"
+#include "ledger/templates/payments/PaymentLinks.hpp"
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
 
 #include <optional>
@@ -8,15 +13,13 @@
 namespace ledger::templates::withdrawal
 {
 
-using payments::R;
-
-R requested(const WithdrawalRequested& request, const std::optional<WithdrawalExtras>& extras) noexcept
+Result<JournalEntrySpec> requested(const WithdrawalRequested& request, const std::optional<WithdrawalExtras>& extras) noexcept
 {
   const MoneyConfig moneyConfig               = moneyConfigOf(request.funds());
   const std::optional<Funds>& bonusForfeiture = request.bonus_forfeiture();
-  if (!payments::isIn(bonusForfeiture, moneyConfig))
+  if (!inMoneyConfig(bonusForfeiture, moneyConfig))
   {
-    return R::fail("the bonus forfeiture must be in the withdrawal's money type and currency");
+    return Result<JournalEntrySpec>::fail("the bonus forfeiture must be in the withdrawal's money type and currency");
   }
   const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_requested");
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
@@ -26,7 +29,7 @@ R requested(const WithdrawalRequested& request, const std::optional<WithdrawalEx
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::WithdrawalRequestByPlayer,
     .idempotency_key  = key,
-    .links            = payments::links(request, extras),
+    .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
     .transfers        = bonusForfeiture
                           ? std::vector<TransferLine>{withdrawn, transfer(availableAccount, houseBonusForfeitAccount(moneyConfig), bonusForfeiture->amount())}
                           : std::vector<TransferLine>{withdrawn},

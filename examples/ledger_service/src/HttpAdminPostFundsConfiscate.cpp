@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostFundsConfiscate.hpp"
 
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /funds/confiscate on the `admin` server: FundsConfiscated. Money taken from a player for good,
 // from available, pending withdrawal or a withheld withdrawal (named by its transaction). Actor and
@@ -9,13 +10,13 @@
 
 namespace
 {
-Receipt post(const FundsConfiscated& body) noexcept
+Receipt postItem(const FundsConfiscated& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::funds::confiscated(body));
+  return ledger_service::receiptOfPosting(ledger::templates::funds::confiscated(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, FundsConfiscated, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

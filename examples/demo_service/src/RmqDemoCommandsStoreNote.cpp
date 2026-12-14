@@ -2,8 +2,6 @@
 
 #include "src/storage/NotesStorage.hpp"
 
-using boxpp::RmqResult;
-
 // Queue demo_commands, message StoreNote — a DemoCommand with
 // `type_id: const 2`: the same queue as EchoCommand, another type_id. The
 // RabbitMQ twin of POST /notes (admin HTTP server): the same storage call, then a
@@ -12,10 +10,10 @@ using boxpp::RmqResult;
 
 BOXPP_RMQ(DemoService, StoreNote, body)
 {
-  const auto stored = demo::storage::createNote(*this, body->note());
+  const boxpp::CreateResult<Note> stored = demo::storage::createNote(*this, body->note());
   if (!stored.model)
   {
-    return RmqResult<NoteStored>::makeError(stored.error.value_or("database error"));
+    return boxpp::RmqResult<NoteStored>::makeError(stored.error.value_or("database error"));
   }
-  return RmqResult<NoteStored>(NoteStoredValidator::create(*stored.model).model);
+  return boxpp::RmqResult<NoteStored>(NoteStoredValidator::create(*stored.model).model);
 }

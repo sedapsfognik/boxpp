@@ -10,7 +10,7 @@
 
 BOXPP_RMQ(DemoService, NoteStored, body)
 {
-  const auto count = demo::storage::increment(*this, "demo:notes_stored");
+  const demo::storage::Counted count = demo::storage::increment(*this, "demo:notes_stored");
   if (count.error)
   {
     return boxpp::RmqAck::makeError(*count.error);

@@ -1,7 +1,5 @@
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoCommandsEchoCommand.hpp"
 
-using boxpp::RmqResult;
-
 // Queue demo_commands (connection `bus`), message EchoCommand — a DemoCommand
 // with `type_id: const 1`. The queue is bound to demo.events / demo.commands.#
 // (the spec, not the model, says so); a body {"type_id": 1, "text": "…"} is
@@ -10,5 +8,5 @@ using boxpp::RmqResult;
 
 BOXPP_RMQ(DemoService, EchoCommand, body)
 {
-  return RmqResult<Echoed>(EchoedValidator::create(body->text()).model);
+  return boxpp::RmqResult<Echoed>(EchoedValidator::create(body->text()).model);
 }

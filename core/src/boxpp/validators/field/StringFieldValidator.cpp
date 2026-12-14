@@ -14,24 +14,24 @@ namespace
 
 // The value as quoted in an error message: at most 64 characters, so a huge
 // rejected value does not become a huge error message (and log line).
-std::string quoteValue(const std::string& v) noexcept
+std::string quoteValue(const std::string& value) noexcept
 {
-  constexpr std::uint64_t kMax = 64;
-  if (v.size() <= kMax)
+  constexpr std::uint64_t kMaxQuoted = 64;
+  if (value.size() <= kMaxQuoted)
   {
-    return "'" + v + "'";
+    return "'" + value + "'";
   }
-  return "'" + std::string(slice(v, 0, kMax)) + "...' (" + std::to_string(v.size()) + " characters)";
+  return "'" + std::string(slice(value, 0, kMaxQuoted)) + "...' (" + std::to_string(value.size()) + " characters)";
 }
 
 // regex_match that never throws: Boost.Regex reports a pattern whose matching
 // would backtrack too much with an exception instead of hanging.
-bool matches(const std::string& v, const boost::regex& re, bool& failed) noexcept
+bool matches(const std::string& value, const boost::regex& pattern, bool& failed) noexcept
 {
   failed = false;
   try // nothrow: Boost.Regex
   {
-    return boost::regex_match(v, re);
+    return boost::regex_match(value, pattern);
   }
   catch (const std::exception&)
   {
@@ -47,7 +47,7 @@ struct StringFieldValidator::CompiledPattern
   boost::regex regex;
 };
 
-StringFieldValidator::~StringFieldValidator()                                          = default;
+StringFieldValidator::~StringFieldValidator() noexcept                                 = default;
 StringFieldValidator::StringFieldValidator(StringFieldValidator&&) noexcept            = default;
 StringFieldValidator& StringFieldValidator::operator=(StringFieldValidator&&) noexcept = default;
 
@@ -102,23 +102,23 @@ std::optional<std::string> StringFieldValidator::validate(const IDataReader& ada
   const std::string& fieldName = getFieldName();
 
   // First check if field is present
-  if (const auto err = adapter.hasField(fieldName))
+  if (const std::optional<std::string> error = adapter.hasField(fieldName))
   {
     // Field missing
     if (isOptional())
     {
       return std::nullopt;
     }
-    std::string msg = "Field '" + fieldName + "' is missing from JSON object";
+    std::string message = "Field '" + fieldName + "' is missing from JSON object";
     if (example_)
     {
-      msg += ". Example: \"" + *example_ + "\"";
+      message += ". Example: \"" + *example_ + "\"";
     }
-    return msg;
+    return message;
   }
 
   // Check if field is null (must check before getting value)
-  if (const auto nullErr = adapter.isNullField(fieldName); !nullErr)
+  if (const std::optional<std::string> notNullError = adapter.isNullField(fieldName); !notNullError)
   {
     // Field is null
     if (isNullable())
@@ -130,9 +130,9 @@ std::optional<std::string> StringFieldValidator::validate(const IDataReader& ada
 
   // Field is present and not null, get the value
   std::optional<std::string> value;
-  if (const auto err = adapter.getStringField(fieldName, value))
+  if (const std::optional<std::string> error = adapter.getStringField(fieldName, value))
   {
-    return "Field '" + fieldName + "' is not a string: " + *err;
+    return "Field '" + fieldName + "' is not a string: " + *error;
   }
 
   // Value should be present since field exists and is not null
@@ -145,24 +145,24 @@ std::optional<std::string> StringFieldValidator::validate(const IDataReader& ada
 
   if (minLength_ && v.length() < *minLength_)
   {
-    std::ostringstream oss;
-    oss << "Field '" << fieldName << "' length " << v.length() << " is less than minimum required length " << *minLength_;
+    std::ostringstream message;
+    message << "Field '" << fieldName << "' length " << v.length() << " is less than minimum required length " << *minLength_;
     if (example_)
     {
-      oss << ". Example: \"" << *example_ << "\"";
+      message << ". Example: \"" << *example_ << "\"";
     }
-    return oss.str();
+    return message.str();
   }
 
   if (maxLength_ && v.length() > *maxLength_)
   {
-    std::ostringstream oss;
-    oss << "Field '" << fieldName << "' length " << v.length() << " exceeds maximum allowed length " << *maxLength_;
+    std::ostringstream message;
+    message << "Field '" << fieldName << "' length " << v.length() << " exceeds maximum allowed length " << *maxLength_;
     if (example_)
     {
-      oss << ". Example: \"" << *example_ << "\"";
+      message << ". Example: \"" << *example_ << "\"";
     }
-    return oss.str();
+    return message.str();
   }
 
   if (pattern_ && regex_)
@@ -170,18 +170,18 @@ std::optional<std::string> StringFieldValidator::validate(const IDataReader& ada
     bool boxppRegexFailed = false;
     if (!matches(v, regex_->regex, boxppRegexFailed))
     {
-      std::ostringstream oss;
+      std::ostringstream message;
       if (boxppRegexFailed)
       {
-        oss << "Field '" << fieldName << "' value could not be checked against pattern '" << *pattern_ << "'";
-        return oss.str();
+        message << "Field '" << fieldName << "' value could not be checked against pattern '" << *pattern_ << "'";
+        return message.str();
       }
-      oss << "Field '" << fieldName << "' value " << quoteValue(v) << " does not match pattern '" << *pattern_ << "'";
+      message << "Field '" << fieldName << "' value " << quoteValue(v) << " does not match pattern '" << *pattern_ << "'";
       if (example_)
       {
-        oss << ". Example: \"" << *example_ << "\"";
+        message << ". Example: \"" << *example_ << "\"";
       }
-      return oss.str();
+      return message.str();
     }
   }
 
@@ -194,24 +194,24 @@ std::optional<std::string> StringFieldValidator::validateValue(const std::string
 
   if (minLength_ && value.length() < *minLength_)
   {
-    std::ostringstream oss;
-    oss << "Field '" << fieldName << "' length " << value.length() << " is less than minimum required length " << *minLength_;
+    std::ostringstream message;
+    message << "Field '" << fieldName << "' length " << value.length() << " is less than minimum required length " << *minLength_;
     if (example_)
     {
-      oss << ". Example: \"" << *example_ << "\"";
+      message << ". Example: \"" << *example_ << "\"";
     }
-    return oss.str();
+    return message.str();
   }
 
   if (maxLength_ && value.length() > *maxLength_)
   {
-    std::ostringstream oss;
-    oss << "Field '" << fieldName << "' length " << value.length() << " exceeds maximum allowed length " << *maxLength_;
+    std::ostringstream message;
+    message << "Field '" << fieldName << "' length " << value.length() << " exceeds maximum allowed length " << *maxLength_;
     if (example_)
     {
-      oss << ". Example: \"" << *example_ << "\"";
+      message << ". Example: \"" << *example_ << "\"";
     }
-    return oss.str();
+    return message.str();
   }
 
   if (pattern_ && regex_)
@@ -219,18 +219,18 @@ std::optional<std::string> StringFieldValidator::validateValue(const std::string
     bool boxppRegexFailed = false;
     if (!matches(value, regex_->regex, boxppRegexFailed))
     {
-      std::ostringstream oss;
+      std::ostringstream message;
       if (boxppRegexFailed)
       {
-        oss << "Field '" << fieldName << "' value could not be checked against pattern '" << *pattern_ << "'";
-        return oss.str();
+        message << "Field '" << fieldName << "' value could not be checked against pattern '" << *pattern_ << "'";
+        return message.str();
       }
-      oss << "Field '" << fieldName << "' value " << quoteValue(value) << " does not match pattern '" << *pattern_ << "'";
+      message << "Field '" << fieldName << "' value " << quoteValue(value) << " does not match pattern '" << *pattern_ << "'";
       if (example_)
       {
-        oss << ". Example: \"" << *example_ << "\"";
+        message << ". Example: \"" << *example_ << "\"";
       }
-      return oss.str();
+      return message.str();
     }
   }
 

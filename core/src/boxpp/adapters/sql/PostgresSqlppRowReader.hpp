@@ -25,21 +25,13 @@ namespace boxpp
 class PostgresSqlppRowReader final : public detail::SqlppRowReaderBase
 {
 public:
+  /// Copies the row's fields (a sqlpp11 result row: anything with _apply()).
   template<typename Row>
-  explicit PostgresSqlppRowReader(const Row& row) noexcept : SqlppRowReaderBase(row)
-  {
-  }
+  explicit PostgresSqlppRowReader(const Row& row) noexcept;
 
-  PostgresSqlppRowReader(const PostgresSqlppRowReader&)                = default;
-  PostgresSqlppRowReader& operator=(const PostgresSqlppRowReader&)     = default;
-  PostgresSqlppRowReader(PostgresSqlppRowReader&&) noexcept            = default;
-  PostgresSqlppRowReader& operator=(PostgresSqlppRowReader&&) noexcept = default;
-  ~PostgresSqlppRowReader() noexcept override                          = default;
-
-  std::string_view getMimeType() const noexcept override
-  {
-    return "application/x-postgres-row";
-  }
+  std::string_view getMimeType() const noexcept override;
 };
 
 } // namespace boxpp
+
+#include "PostgresSqlppRowReader.tpp"

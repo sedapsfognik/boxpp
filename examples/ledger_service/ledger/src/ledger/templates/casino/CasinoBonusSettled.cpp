@@ -1,5 +1,14 @@
-#include "CasinoShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Made.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/RefusalWords.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "ledger/templates/casino/CasinoWallets.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 
 #include <algorithm>
 #include <string>
@@ -7,18 +16,18 @@
 namespace ledger::templates::casino
 {
 
-R bonusSettled(const CasinoBonusSettled& request) noexcept
+Result<JournalEntrySpec> bonusSettled(const CasinoBonusSettled& request) noexcept
 {
   const MoneyConfig moneyConfig   = moneyConfigOf(request.bonus_balance()); // the casino's bonus balance being settled
   const std::optional<Funds>& cap = request.cashout_cap();                  // freespin mode: the cap, frozen now
-  if (!inMoneyConfig(moneyConfig, cap))
+  if (!inMoneyConfig(cap, moneyConfig))
   {
-    return R::fail(notInBonusMoneyConfig());
+    return Result<JournalEntrySpec>::fail(notInBonusMoneyConfig());
   }
   const auto key = made(IdempotencyKey::create("wallet:" + request.bonus_id().value() + ":settle:" + request.settlement_id().value()));
   if (!key.value)
   {
-    return R::fail(key.error);
+    return Result<JournalEntrySpec>::fail(key.error);
   }
   const bool completed           = request.completed();
   const Amount bonusBalance      = +request.bonus_balance().amount();
@@ -28,26 +37,26 @@ R bonusSettled(const CasinoBonusSettled& request) noexcept
   // house_bonus_expense(campaign) pays the bonus money that becomes real.
   const Account expenseAccount = houseBonusExpenseAccount(moneyConfig, request.campaign_id());
   const Amount frozenCap       = cap ? +cap->amount() : 0;
-  const auto planner           = [completed, frozenCap, bonusBalance, wallet, availableAccount, forfeitAccount, expenseAccount](const BalanceView& v) noexcept
+  const auto planner = [completed, frozenCap, bonusBalance, wallet, availableAccount, forfeitAccount, expenseAccount](const BalanceView& balances) noexcept
   {
-    const BonusState state = stateOf(v, wallet);
-    if (state == BonusState::NotActive)
+    const CasinoBonusState state = stateOf(balances, wallet);
+    if (state == CasinoBonusState::NotActive)
     {
       return rejected("the bonus is not active");
     }
-    if (state == BonusState::Cancelled || (state == BonusState::Completed && !completed))
+    if (state == CasinoBonusState::Cancelled || (state == CasinoBonusState::Completed && !completed))
     {
       return planned({}); // a late settle of a cancelled bonus pays nothing
     }
-    if (state == BonusState::Completed)
+    if (state == CasinoBonusState::Completed)
     {
-      const Amount paid = std::min(bonusBalance, v.balance(wallet.allowance()));
+      const Amount paid = std::min(bonusBalance, balances.balance(wallet.allowance()));
       return moves({transferIfAny(expenseAccount, availableAccount, paid), transferIfAny(wallet.allowance(), wallet.allowance_source(), paid)});
     }
 
     // Live: this settle ends it. The principal is unlocked, the bonus no longer live.
-    const Amount held      = v.balance(wallet.winnings());
-    const Amount principal = v.balance(wallet.restricted());
+    const Amount held      = balances.balance(wallet.winnings());
+    const Amount principal = balances.balance(wallet.restricted());
     if (!completed)
     {
       return moves(
@@ -56,11 +65,11 @@ R bonusSettled(const CasinoBonusSettled& request) noexcept
           transferIfAny(wallet.live(), wallet.slot_source(), 1),
           transferIfAny(wallet.slot(), wallet.slot_source(), 1),
           transferIfAny(wallet.winnings(), forfeitAccount, held),
-          transferIfAny(wallet.allowance(), wallet.allowance_source(), v.balance(wallet.allowance())),
+          transferIfAny(wallet.allowance(), wallet.allowance_source(), balances.balance(wallet.allowance())),
         },
         {wallet.winnings(), wallet.restricted(), wallet.live(), wallet.allowance()});
     }
-    const Amount allowance    = v.balance(wallet.allowance()) + frozenCap;
+    const Amount allowance    = balances.balance(wallet.allowance()) + frozenCap;
     const Amount released     = std::min(held + bonusBalance, allowance);
     const Amount realReleased = std::min(held, released);
     const Amount bonusCredit  = released - realReleased;

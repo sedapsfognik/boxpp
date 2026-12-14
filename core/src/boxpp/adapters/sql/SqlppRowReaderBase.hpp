@@ -2,7 +2,6 @@
 
 #include <chrono>
 #include <cstdint>
-#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -12,7 +11,6 @@
 #include <boxpp/adapters/IDataReader.hpp>
 
 #include <string_view>
-#include <type_traits>
 
 namespace boxpp
 {
@@ -22,14 +20,14 @@ namespace detail
 // Database-agnostic part of the sqlpp11 row readers.
 //
 // Not used directly: pick the reader for the database the row came from —
-// MysqlSqlppRowReader (<boxpp/adapters/mysql/sqlpp/mysql_sqlpp_row_reader.hpp>)
-// or PostgresSqlppRowReader (<boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_reader.hpp>).
+// MysqlSqlppRowReader (<boxpp/adapters/sql/MysqlSqlppRowReader.hpp>)
+// or PostgresSqlppRowReader (<boxpp/adapters/sql/PostgresSqlppRowReader.hpp>).
 // Copies every non-NULL field of a sqlpp11 result row (anything with _apply())
 // into a name → scalar map; SQL NULL is treated as "field absent".
 class SqlppRowReaderBase : public IDataReader
 {
 public:
-  ~SqlppRowReaderBase() noexcept override = default;
+  ~SqlppRowReaderBase() noexcept override;
 
   std::optional<std::string> hasField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;
@@ -67,10 +65,10 @@ protected:
   template<typename Row>
   explicit SqlppRowReaderBase(const Row& row) noexcept;
 
-  SqlppRowReaderBase(const SqlppRowReaderBase&)                = default;
-  SqlppRowReaderBase& operator=(const SqlppRowReaderBase&)     = default;
-  SqlppRowReaderBase(SqlppRowReaderBase&&) noexcept            = default;
-  SqlppRowReaderBase& operator=(SqlppRowReaderBase&&) noexcept = default;
+  SqlppRowReaderBase(const SqlppRowReaderBase& other);
+  SqlppRowReaderBase& operator=(const SqlppRowReaderBase& other);
+  SqlppRowReaderBase(SqlppRowReaderBase&& other) noexcept;
+  SqlppRowReaderBase& operator=(SqlppRowReaderBase&& other) noexcept;
 
   /// The stored value of a non-NULL field, or nullptr when the field is absent/NULL.
   const ScalarValue* findScalar(std::string_view fieldName) const noexcept;
@@ -83,192 +81,43 @@ private:
   /// A JSON reader for a JSON text column, keyed by the field's own name.
   std::optional<std::string> jsonFieldReader(std::string_view fieldName, std::unique_ptr<IDataReader>& reader) const noexcept;
 
+  /// The stored field as a Target number (one of the eight integers, float or double).
   template<typename Target>
   std::optional<std::string> getNumericField(std::string_view fieldName, std::optional<Target>& value) const noexcept;
 
-  template<typename T>
-  void storeValue(const std::string& name, T&& value) noexcept;
+  /// Stores one field of a sqlpp11 result row, unless it is SQL NULL.
+  template<typename Field>
+  void storeField(const Field& field) noexcept;
+
+  // A column's value by its C++ type. Narrower integers keep their type; text is a string.
+  void storeValue(const std::string& name, bool value) noexcept;
+  void storeValue(const std::string& name, int8_t value) noexcept;
+  void storeValue(const std::string& name, int16_t value) noexcept;
+  void storeValue(const std::string& name, int32_t value) noexcept;
+  void storeValue(const std::string& name, int64_t value) noexcept;
+  void storeValue(const std::string& name, uint8_t value) noexcept;
+  void storeValue(const std::string& name, uint16_t value) noexcept;
+  void storeValue(const std::string& name, uint32_t value) noexcept;
+  void storeValue(const std::string& name, uint64_t value) noexcept;
+  void storeValue(const std::string& name, float value) noexcept;
+  void storeValue(const std::string& name, double value) noexcept;
+  void storeValue(const std::string& name, const std::string& value) noexcept;
+
+  /// boxpp's `timestamp`: milliseconds since the Unix epoch, whatever the column's precision
+  /// (sqlpp11 gives microseconds for DATETIME/TIMESTAMP, days for DATE).
+  template<typename Clock, typename Duration>
+  void storeValue(const std::string& name, const std::chrono::time_point<Clock, Duration>& value) noexcept;
+
+  /// boxpp's `ms`: a duration (a TIME column) in milliseconds.
+  template<typename Rep, typename Period>
+  void storeValue(const std::string& name, const std::chrono::duration<Rep, Period>& value) noexcept;
+
+  /// Any other column type (a blob…) has no model field type: the field is left out.
+  template<typename Other>
+  void storeValue(const std::string& name, const Other& value) noexcept;
 };
-
-template<typename Target>
-struct NumericExtractor
-{
-  std::optional<Target> result;
-  std::optional<std::string> error;
-
-  template<typename Source>
-  void operator()(const Source& src) noexcept
-  {
-    if constexpr (std::is_same_v<Source, std::string> || std::is_same_v<Source, bool>)
-    {
-      error = std::string("Type mismatch: expected numeric, got ") + (std::is_same_v<Source, std::string> ? "string" : "bool");
-    }
-    else if constexpr (std::is_arithmetic_v<Source> && std::is_arithmetic_v<Target>)
-    {
-      if constexpr (std::is_integral_v<Target> && std::is_floating_point_v<Source>)
-      {
-        const auto tgtVal = static_cast<Target>(src);
-        if (src != static_cast<Source>(tgtVal))
-        {
-          error = "Value cannot be exactly represented in target integer type";
-          return;
-        }
-        result = tgtVal;
-      }
-      else if constexpr (std::is_integral_v<Target> && std::is_integral_v<Source>)
-      {
-        if constexpr (std::is_signed_v<Source> && std::is_unsigned_v<Target>)
-        {
-          if (src < 0)
-          {
-            error = "Negative value cannot be stored in unsigned type";
-            return;
-          }
-          if (static_cast<uint64_t>(src) > static_cast<uint64_t>(std::numeric_limits<Target>::max()))
-          {
-            error = "Value out of range for target type";
-            return;
-          }
-          result = static_cast<Target>(src);
-        }
-        else if constexpr (std::is_unsigned_v<Source> && std::is_signed_v<Target>)
-        {
-          if (static_cast<uint64_t>(src) > static_cast<uint64_t>(std::numeric_limits<Target>::max()))
-          {
-            error = "Value out of range for target type";
-            return;
-          }
-          result = static_cast<Target>(src);
-        }
-        else
-        {
-          const auto srcLD = static_cast<long double>(src);
-          if (srcLD < static_cast<long double>(std::numeric_limits<Target>::min()) || srcLD > static_cast<long double>(std::numeric_limits<Target>::max()))
-          {
-            error = "Value out of range for target type";
-            return;
-          }
-          result = static_cast<Target>(src);
-        }
-      }
-      else
-      {
-        result = static_cast<Target>(src);
-      }
-    }
-    else
-    {
-      error = "Type mismatch: cannot convert to numeric";
-    }
-  }
-};
-
-template<typename T>
-struct IsTimePoint : std::false_type
-{
-};
-
-template<typename Clock, typename Duration>
-struct IsTimePoint<std::chrono::time_point<Clock, Duration>> : std::true_type
-{
-};
-
-template<typename T>
-struct IsDuration : std::false_type
-{
-};
-
-template<typename Rep, typename Period>
-struct IsDuration<std::chrono::duration<Rep, Period>> : std::true_type
-{
-};
-
-template<typename Target>
-std::optional<std::string> SqlppRowReaderBase::getNumericField(std::string_view fieldName, std::optional<Target>& value) const noexcept
-{
-  const auto it = scalars_.find(fieldName);
-  if (it == scalars_.end())
-  {
-    value = std::nullopt;
-    return std::nullopt;
-  }
-
-  NumericExtractor<Target> extractor;
-  std::visit(extractor, it->second);
-
-  if (extractor.error)
-  {
-    return "Field '" + std::string(fieldName) + "': " + *extractor.error;
-  }
-  value = extractor.result;
-  return std::nullopt;
-}
-
-template<typename T>
-void SqlppRowReaderBase::storeValue(const std::string& name, T&& value) noexcept
-{
-  using D = std::decay_t<T>;
-
-  if constexpr (std::is_same_v<D, int8_t> || std::is_same_v<D, int16_t> || std::is_same_v<D, int32_t> || std::is_same_v<D, int64_t> ||
-                std::is_same_v<D, uint8_t> || std::is_same_v<D, uint16_t> || std::is_same_v<D, uint32_t> || std::is_same_v<D, uint64_t> ||
-                std::is_same_v<D, float> || std::is_same_v<D, double> || std::is_same_v<D, bool>)
-  {
-    scalars_.insert_or_assign(name, ScalarValue{static_cast<D>(value)});
-  }
-  else if constexpr (std::is_same_v<D, std::string>)
-  {
-    scalars_.insert_or_assign(name, ScalarValue{std::forward<T>(value)});
-  }
-  else if constexpr (std::is_convertible_v<D, std::string>)
-  {
-    scalars_.insert_or_assign(name, ScalarValue{std::string(std::forward<T>(value))});
-  }
-  else if constexpr (IsTimePoint<D>::value)
-  {
-    // boxpp's `timestamp`: milliseconds since the Unix epoch, whatever the
-    // column's precision (sqlpp11 gives microseconds for DATETIME/TIMESTAMP,
-    // days for DATE).
-    const auto ms = std::chrono::floor<std::chrono::milliseconds>(value.time_since_epoch());
-    scalars_.insert_or_assign(name, ScalarValue{static_cast<int64_t>(ms.count())});
-  }
-  else if constexpr (IsDuration<D>::value)
-  {
-    // boxpp's `ms`: a duration in milliseconds.
-    const auto ms = std::chrono::floor<std::chrono::milliseconds>(value);
-    scalars_.insert_or_assign(name, ScalarValue{static_cast<int64_t>(ms.count())});
-  }
-  else if constexpr (std::is_integral_v<D> && !std::is_same_v<D, bool> && std::is_signed_v<D>)
-  {
-    scalars_.insert_or_assign(name, ScalarValue{static_cast<int64_t>(value)});
-  }
-  else if constexpr (std::is_integral_v<D> && !std::is_same_v<D, bool> && std::is_unsigned_v<D>)
-  {
-    scalars_.insert_or_assign(name, ScalarValue{static_cast<uint64_t>(value)});
-  }
-  else if constexpr (std::is_floating_point_v<D>)
-  {
-    scalars_.insert_or_assign(name, ScalarValue{static_cast<double>(value)});
-  }
-  else
-  {
-  }
-}
-
-template<typename Row>
-SqlppRowReaderBase::SqlppRowReaderBase(const Row& row) noexcept
-{
-  row._apply(
-    [this](const auto& field)
-    {
-      using Field = std::decay_t<decltype(field)>;
-      const std::string name(Field::_alias_t::_literal);
-      if (field.is_null())
-      {
-        return;
-      }
-      storeValue(name, field.value());
-    });
-}
 
 } // namespace detail
 } // namespace boxpp
+
+#include "SqlppRowReaderBase.tpp"

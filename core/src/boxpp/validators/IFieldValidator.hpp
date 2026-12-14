@@ -8,13 +8,11 @@
 namespace boxpp
 {
 
-// Core interface for all field-level validators.
-// This was previously declared in validators/field/i_field_validator.hpp.
-
+/// Core interface for all field-level validators.
 class IFieldValidator
 {
 public:
-  virtual ~IFieldValidator() noexcept = default;
+  virtual ~IFieldValidator() noexcept;
 
   virtual std::optional<std::string> validate(const IDataReader& adapter) const noexcept = 0;
 

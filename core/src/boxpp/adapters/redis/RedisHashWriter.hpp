@@ -39,9 +39,8 @@ public:
 
   std::string_view getMimeType() const noexcept override;
 
-  /// Writes all accumulated fields to Redis via HSET (synchronous).
-  /// Returns std::nullopt always — Redis HSET carries no row-ID.
-  /// Throws sw::redis::Error when Redis rejects the write or is unreachable.
+  /// Writes all accumulated fields to Redis via HSET (synchronous). Never an id (a Redis
+  /// hash has no row id); the error when Redis rejects the write or can't be reached.
   CommitResult commit() noexcept override;
 
   std::optional<std::string> setInt8Field(std::string_view fieldName, int8_t value) noexcept override;

@@ -23,7 +23,7 @@ Trust `service/src/boxpp/service/BaseService.cpp` over any prose.
   `resources.http` name), MySQL, PostgreSQL, Redis, RabbitMQ, the WebSocket
   servers, the Telegram bots and the chron scheduler.
 
-## Resources (`Resources.hpp`)
+## Resources (`DeclaredResources.hpp`, `NamedResources.hpp`)
 
 - Spec `resources:` ↔ settings: one list per kind, entries with `name`.
   `start()` refuses to start, logging every problem, when:
@@ -91,17 +91,29 @@ send (a null or refused model, a serialization error) is the same 500 / reply / 
 body is already a valid model, so a rule belongs in the spec (a type, a constraint,
 an enum).
 
-The route headers share `RouteCommon.hpp` (token pasting, the handler log, request
-UUID and `debug_data`, JSON writing); their non-template helpers live in
-`src/RouteCommon.cpp` and `src/HttpRoutes.cpp`, so an endpoint file compiles no JSON
-library. Only `HttpRoutes.hpp` includes Pistache's router.
+Each transport has the same pieces, in its folder (`http/`, `ws/`, `rmq/`, `telegram/`,
+`chron/`):
+
+- `<Kind>RouteMacros.hpp`: the handler macro, as thin as it can be. It declares the handler in a
+  route helper (`RouteHelper.hpp`) and registers a `<Kind>Route` (a plain struct:
+  `HttpRoute`, `WsRoute`, …) for the service class with `boxpp::registerRoute`
+  (`RouteRegistry.hpp`); the route's function calls `<Kind>HandlerCall.hpp`.
+- `<Kind>HandlerCall.hpp` (`.tpp` for the template, `.cpp` for the rest): validate the input,
+  run the handler inside `guardHandler`, time it, answer.
+- `<Kind>RouteBinding.hpp`: `boxpp::bind<Kind>Routes(service, routes…)`, which the generated
+  `setup*Routes()` calls with `boxpp::registeredRoutes<Service, <Kind>Route>()`.
+
+Shared: `RouteMacros.hpp` (token pasting), `RequestUuid.hpp`, `DebugData.hpp`,
+`ModelSerialization.hpp` / `ModelFromJson.hpp` (models to and from JSON, the JSON library
+compiled once in the runtime), `HandlerTiming.hpp`. Only the runtime's `.cpp` files and
+`HttpServiceBase.hpp` include Pistache's router.
 
 Method, path, type ids, commands and queues all come from the generated endpoint
-header. Never repeat them in the `.cpp`. Everything else in the `*Routes.hpp`
-headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
-`BOXPP_BIND_REGISTERED_*`…) is internal; endpoint files never call it.
+header. Never repeat them in the `.cpp`. Everything in the `*RouteMacros.hpp`
+headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VALIDATE_*`,
+`BOXPP_*_CURRENT_*`…) is internal; endpoint files never call it.
 
-## HTTP invariants (`HttpRoutes.hpp`, `HttpResponse.hpp`)
+## HTTP invariants (`http/`: `HttpRouteBinding.cpp`, `HttpHandlerCall.hpp`, `HttpResponse.hpp`)
 
 - The route lambda wraps Pistache's request in one `boxpp::HttpRequest`
   (`HttpRequest.hpp`) and everything after it reads that: the header map, a header,
@@ -119,8 +131,8 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
   made only through one static constructor per status the spec declares; its
   constructor is private, so a handler can't answer an undeclared status or body.
   Never add a public way to build an `HttpResponse` from a code. The route helpers
-  are reached by `reinterpret_cast` from the service, so they must stay empty:
-  never add data members.
+  are reached by `reinterpret_cast` from the service (`boxpp::asRouteHelper`,
+  `RouteHelper.hpp`), so they must stay empty: never add data members.
 - Requests are capped at 1 MiB (`maxRequestSize`). Changing that is a runtime
   decision, not a per-service tweak.
 - JWT (`JwtAuthorization.hpp`) checks only the HMAC-SHA512 signature and `exp`.
@@ -145,7 +157,7 @@ headers (`BOXPP_HTTP_0..3`, `BOXPP_HTTP_REGISTER_`, `BOXPP_VALIDATE_*`,
 - `acquireConnection()` returns `std::optional<…ConnectionGuard>`: empty when the pool
   isn't connected; the caller returns its error. A leaked guard exhausts the pool, and
   `acquireConnection()` then blocks every other request. Let guards go out of scope.
-- Every response goes out through `boxpp::sendHttp` (`HttpResponse.hpp`), the one place
+- Every response goes out through `boxpp::sendHttp` (`HttpSending.hpp`), the one place
   that catches Pistache; `HttpServiceBase::init` / `start` return `false` (and `start()`
   fails) when Pistache can't bind or serve.
 - `RmqClient`, `WsServer`, `TgBotClient` and `ChronScheduler` each run their own

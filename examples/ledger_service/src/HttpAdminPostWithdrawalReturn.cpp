@@ -1,20 +1,21 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostWithdrawalReturn.hpp"
 
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
-#include "src/Ledger.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /withdrawal/return on the `admin` server: WithdrawalReturned. Cancelled or declined: pending →
 // available. The body says why (WithdrawalCancelByPlayer, WithdrawalWebhookDeclineByPp, ...).
 
 namespace
 {
-Receipt post(const WithdrawalReturned& body) noexcept
+Receipt postItem(const WithdrawalReturned& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::withdrawal::returned(body));
+  return ledger_service::receiptOfPosting(ledger::templates::withdrawal::returned(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, WithdrawalReturned, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

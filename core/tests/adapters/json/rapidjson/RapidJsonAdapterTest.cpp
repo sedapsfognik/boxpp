@@ -5,7 +5,7 @@
 #include <gtest/gtest.h>
 
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
-#include "support/RapidJsonAccess.hpp"
+#include "support/rapidjson/RapidJsonAccess.hpp"
 
 #include <boxpp/adapters/json/RapidJsonReader.hpp>
 #include <boxpp/adapters/json/RapidJsonWriter.hpp>
@@ -56,9 +56,9 @@ TEST(JsonAdapterLegacyTest, HandlesInvalidJson)
   const JSON_READER_CLASS reader(json);
 
   std::optional<std::string> name;
-  const auto err = reader.getStringField("name", name);
-  EXPECT_TRUE(err.has_value());
-  EXPECT_NE(err->find("Invalid JSON"), std::string::npos);
+  const std::optional<std::string> error = reader.getStringField("name", name);
+  EXPECT_TRUE(error.has_value());
+  EXPECT_NE(error->find("Invalid JSON"), std::string::npos);
 }
 
 TEST(JsonAdapterLegacyTest, HandlesMissingFields)
@@ -67,7 +67,7 @@ TEST(JsonAdapterLegacyTest, HandlesMissingFields)
   const JSON_READER_CLASS reader(json);
 
   std::optional<int32_t> age;
-  const auto err = reader.getInt32Field("age", age);
+  const std::optional<std::string> err = reader.getInt32Field("age", age);
   EXPECT_FALSE(err.has_value()); // Missing field no longer returns error
   EXPECT_FALSE(age.has_value()); // Value is nullopt
 }
@@ -121,7 +121,7 @@ TEST(JsonAdapterLegacyTest, HandlesArrays)
   EXPECT_FALSE(reader.getArrayFieldSize("items", size).has_value());
   EXPECT_EQ(size, 3);
 
-  const auto elem = reader.getArrayFieldElement("items", 1);
+  const std::unique_ptr<boxpp::IDataReader> elem = reader.getArrayFieldElement("items", 1);
   ASSERT_NE(elem, nullptr);
 
   std::optional<std::string> name;
@@ -137,7 +137,7 @@ TEST(JsonAdapterLegacyTest, HandlesNestedObjects)
 
   EXPECT_FALSE(reader.isNestedObjectField("person").has_value());
 
-  const auto nested = reader.getNestedObjectField("person");
+  const std::unique_ptr<boxpp::IDataReader> nested = reader.getNestedObjectField("person");
   ASSERT_NE(nested, nullptr);
 
   std::optional<std::string> name;

@@ -90,7 +90,7 @@ hand. BOXPP generates all of the latter from a single YAML specification.
 
 | Path | What it is |
 | --- | --- |
-| `core/` | `boxpp::core` — models, validators, readers/writers, adapter registry, HTTP client transport (headers under `core/include/boxpp/`, umbrella `<boxpp/boxpp.hpp>`) |
+| `core/` | `boxpp::core` — models, validators, readers/writers, adapter registry, HTTP client transport (headers and sources side by side under `core/src/boxpp/`; include each header you use) |
 | `service/` | `boxpp::service` — the service runtime: lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, Redis, MySQL, PostgreSQL, Telegram bot, chron scheduler, routing macros and auth (headers included as `<boxpp/service/…>`; runtime settings specs in `service/settings/`) |
 | `tools/` | `tools/boxpp`: the generators (YAML → code) and the database tool, one command (`tools/boxpp --help`) |
 | `cmake/` | `BoxppCodegen.cmake`: `boxpp_generate_protocol()`, `boxpp_generate_sql_tables()`; `BoxppService.cmake`: `boxpp_precompile_service_headers()`; `BoxppPrecompiledHeaders.cmake`: what boxpp's targets precompile |
@@ -1292,8 +1292,8 @@ auto [user, err] = UserProfileValidator::create(reader);
 
 #### MySQL / PostgreSQL row and result readers (sqlpp11)
 
-SQL adapters are organised by **where the data comes from, then the library**:
-`<boxpp/adapters/mysql/sqlpp/…>` and `<boxpp/adapters/postgres/sqlpp/…>`. Use the
+SQL adapters live in `<boxpp/adapters/sql/…>`, named for the database and the library:
+`MysqlSqlpp…` and `PostgresSqlpp…`. Use the
 adapter of the database the rows came from; the API is the same.
 
 | | MySQL | PostgreSQL |
@@ -1521,7 +1521,7 @@ Regardless of which adapter is selected, client code uses the same API:
 
 ```cpp
 // Reader - same API for both adapters
-auto reader = DataReaderFactory::createReader<std::string>("application/json", jsonString);
+auto reader = DataReaderFactory::createReader("application/json", jsonString);
 
 // Writer - same API for both adapters
 nlohmann::json json;  // or rapidjson::Document

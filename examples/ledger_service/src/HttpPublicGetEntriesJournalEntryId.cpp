@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpPublicGetEntriesJournalEntryId.hpp"
 
-#include "src/Ledger.hpp"
+#include "src/glue/LedgerReads.hpp"
 
 // GET /entries/{journal_entry_id} on the `public` server: one journal entry as the ledger stored it — the
 // template that posted it, why, and every transfer and posting — accounts, templates and reasons
@@ -8,7 +8,7 @@
 
 BOXPP_HTTP(LedgerService, JournalEntryRef, query)
 {
-  const auto read = ledger_service::journalEntry(query->journal_entry_id());
+  const ledger_service::ReadAnswer<JournalEntry> read = ledger_service::journalEntry(query->journal_entry_id());
   if (read.model)
   {
     return Result::ok(*read.model);

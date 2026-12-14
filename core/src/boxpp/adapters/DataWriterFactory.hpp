@@ -1,28 +1,25 @@
 #pragma once
 
-#include "AdapterRegistry.hpp"
 #include "IDataWriter.hpp"
 
 #include <memory>
-#include <string>
 
 #include <string_view>
 
 namespace boxpp
 {
 
+/// A writer chosen by MIME type, from the writers registered in AdapterRegistry; nullptr when
+/// none is registered for it.
 class DataWriterFactory
 {
 public:
-  // Create a writer based on MIME type
-  // Supports: "application/json" (json types), "application/x-protobuf"
-  // (protobuf::Message&) Writers accept an output reference where they write
-  // data directly
-  template<typename T>
-  static std::unique_ptr<IDataWriter> createWriter(std::string_view mimeType, T& output) noexcept
-  {
-    return AdapterRegistry::instance().createWriter(mimeType, output);
-  }
+  /// A writer into `output`: "application/json" (a JSON document), "application/x-protobuf"
+  /// (a protobuf message). The writer writes into `output` directly.
+  template<typename Output>
+  static std::unique_ptr<IDataWriter> createWriter(std::string_view mimeType, Output& output) noexcept;
 };
 
 } // namespace boxpp
+
+#include "DataWriterFactory.tpp"

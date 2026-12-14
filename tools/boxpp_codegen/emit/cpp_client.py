@@ -431,8 +431,10 @@ def _client_header(spec: Dict, class_name: str, server: str, operations: List[Di
 #include <string_view>
 #include <vector>
 
-// HTTP transport interface and client result types (IHttpTransport,
-// HttpClientResponse, ClientResult<T>, ClientVoidResult)
+// HTTP transport interface and client result types
+#include <boxpp/client/ClientResult.hpp>
+#include <boxpp/client/ClientVoidResult.hpp>
+#include <boxpp/client/HttpClientResponse.hpp>
 #include <boxpp/client/IHttpTransport.hpp>
 
 {model_includes}
@@ -520,6 +522,7 @@ def _client_impl(spec: Dict, class_name: str, operations: List[Dict], models_dir
 
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <boxpp/adapters/json/NlohmannJsonWriter.hpp>
+#include <boxpp/adapters/json/NlohmannJsonWriterRegistration.hpp>
 #include <nlohmann/json.hpp>
 #include <boxpp/model/IModelValidator.hpp>
 

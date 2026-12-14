@@ -9,7 +9,9 @@
 //   BOXPP_TEST_MYSQL_DATABASE  default boxpp_test (must exist)
 // The tests drop and recreate the table boxpp_it_items in that database.
 
-#include "adapters/sql/SqlppIntegrationCases.hpp"
+#include "adapters/sql/SqlppIntegrationTest.hpp"
+#include "adapters/sql/SqlppTestEnvironment.hpp"
+#include "adapters/sql/SqlppTestTable.hpp"
 
 #include <memory>
 #include <optional>

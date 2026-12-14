@@ -1,6 +1,12 @@
-#include "OtherShared.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Made.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
 
 #include <algorithm>
@@ -9,12 +15,12 @@
 namespace ledger::templates::tournament
 {
 
-R prizeAwarded(const TournamentPrizeAwarded& request) noexcept
+Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noexcept
 {
   const auto key = made(IdempotencyKey::create("tournament:" + request.tournament_id().value() + ":prize:" + request.prize_id().value()));
   if (!key.value)
   {
-    return R::fail(key.error);
+    return Result<JournalEntrySpec>::fail(key.error);
   }
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
   const Amount amount           = request.funds().amount().value();

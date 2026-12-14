@@ -1,66 +1,12 @@
 #pragma once
 
-#include <memory>
-#include <optional>
-#include <string>
-#include <utility>
-
-#include <boxpp/adapters/DataReaderFactory.hpp>
 #include <boxpp/adapters/IDataReader.hpp>
-#include <boxpp/adapters/IDataWriter.hpp>
+#include <boxpp/model/CreateResult.hpp>
 
 #include <string_view>
 
 namespace boxpp
 {
-
-/// Result of a create() operation.
-/// - model: the constructed model instance (nullptr on error)
-/// - error: validation error message
-template<typename ModelT>
-struct CreateResult
-{
-  std::shared_ptr<ModelT> model    = nullptr;
-  std::optional<std::string> error = std::nullopt;
-
-  bool ok() const noexcept
-  {
-    return !error.has_value();
-  }
-};
-
-/// "No <what> registered for MIME type: <mime>". Defined out of line (model_validator.cpp): GCC 13
-/// reports a false -Warray-bounds on the string it builds once that is inlined into a validator.
-std::string noCodecRegistered(std::string_view what, std::string_view mimeType) noexcept;
-
-/// Result of a write() operation.
-/// - error: validation or write error message
-/// - id:    inserted/affected row id (SQL inserts)
-/// - data:  serialized output object (JSON, protobuf, etc.) — present when DataT != void
-template<typename DataT = void>
-struct WriteResult
-{
-  std::optional<std::string> error = std::nullopt;
-  std::optional<int64_t> id        = std::nullopt;
-  std::optional<DataT> data        = std::nullopt;
-
-  bool ok() const noexcept
-  {
-    return !error.has_value();
-  }
-};
-
-template<>
-struct WriteResult<void>
-{
-  std::optional<std::string> error = std::nullopt;
-  std::optional<int64_t> id        = std::nullopt;
-
-  bool ok() const noexcept
-  {
-    return !error.has_value();
-  }
-};
 
 /**
  * @brief Base interface for all model validators.
@@ -80,7 +26,7 @@ template<typename ModelT>
 class IModelValidator
 {
 public:
-  virtual ~IModelValidator() = default;
+  virtual ~IModelValidator() noexcept;
 
   /// Result type for creation operations
   using CreateResult = boxpp::CreateResult<ModelT>;
@@ -92,8 +38,7 @@ public:
    * instance.
    *
    * @param reader The data source to read and validate from
-   * @return A pair containing either the valid model pointer or an error
-   * message
+   * @return The valid model, or the error
    */
   virtual CreateResult create(IDataReader& reader) noexcept = 0;
 
@@ -107,19 +52,12 @@ public:
    * @param mimeType The MIME type to select the reader (e.g.,
    * "application/json")
    * @param data The raw data to parse and validate
-   * @return A pair containing either the valid model pointer or an error
-   * message
+   * @return The valid model, or the error (also when no reader is registered for the MIME type)
    */
   template<typename T>
-  CreateResult create(std::string_view mimeType, const T& data) noexcept
-  {
-    const auto reader = DataReaderFactory::createReader(mimeType, data);
-    if (!reader)
-    {
-      return {nullptr, noCodecRegistered("reader", mimeType)};
-    }
-    return create(*reader);
-  }
+  CreateResult create(std::string_view mimeType, const T& data) noexcept;
 };
 
 } // namespace boxpp
+
+#include "IModelValidator.tpp"

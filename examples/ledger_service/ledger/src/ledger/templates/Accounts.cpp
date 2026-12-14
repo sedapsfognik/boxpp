@@ -1,7 +1,7 @@
 #include "ledger/templates/Accounts.hpp"
 
 #include "AccountValidator.hpp"
-#include "ledger/core/Errors.hpp"
+#include "ledger/core/Certain.hpp"
 
 #include <string>
 
@@ -232,21 +232,6 @@ Account houseManualAdjustmentAccount(const MoneyConfig& moneyConfig) noexcept
 Account houseOpeningBalanceAccount(const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByNoPlayer(AccountType::HouseOpeningBalance, moneyConfig);
-}
-
-std::uint32_t shardOf(const RefId& id, const std::uint32_t shards) noexcept
-{
-  if (shards <= 1)
-  {
-    return 0;
-  }
-  std::uint64_t hash = 1469598103934665603ULL;
-  for (const std::uint8_t c : id.value())
-  {
-    hash ^= c;
-    hash *= 1099511628211ULL;
-  }
-  return static_cast<std::uint32_t>(hash % shards); // below `shards`, a std::uint32_t
 }
 
 } // namespace ledger::templates

@@ -13,7 +13,7 @@ TEST(EnumFieldValidatorTest, AllowedValueValidates)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::StringEnumFieldValidator validator("status", {"active", "inactive", "suspended"});
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -24,6 +24,6 @@ TEST(EnumFieldValidatorTest, DisallowedValueFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::StringEnumFieldValidator validator("status", {"active", "inactive", "suspended"});
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }

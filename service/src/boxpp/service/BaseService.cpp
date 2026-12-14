@@ -3,10 +3,11 @@
 #include <thread>
 
 #include <boxpp/service/BaseService.hpp>
+#include <boxpp/service/ResourceNames.hpp>
 #include <boxpp/service/databases/MysqlClient.hpp>
 #include <boxpp/service/databases/PostgresClient.hpp>
 #include <boxpp/service/databases/RedisClient.hpp>
-#include <boxpp/service/http/HttpService.hpp>
+#include <boxpp/service/http/HttpServiceBase.hpp>
 #include <boxpp/service/rmq/RmqClient.hpp>
 #include <boxpp/service/telegram/TgBotClient.hpp>
 #include <boxpp/service/ws/WsServer.hpp>
@@ -18,15 +19,16 @@ namespace boxpp
 namespace
 {
 
-template<typename SettingsT>
-std::vector<std::string> configuredNames(const std::optional<std::vector<SettingsT>>& entries) noexcept
+/// The names of a kind's settings entries.
+template<typename ResourceSettings>
+std::vector<std::string> configuredNames(const std::optional<std::vector<ResourceSettings>>& entries) noexcept
 {
   std::vector<std::string> names;
   if (entries)
   {
-    for (const auto& e : *entries)
+    for (const ResourceSettings& entry : *entries)
     {
-      names.push_back(e.name());
+      names.push_back(entry.name());
     }
   }
   return names;
@@ -35,14 +37,16 @@ std::vector<std::string> configuredNames(const std::optional<std::vector<Setting
 // Each entry's settings as a CPtr that shares ownership with the whole
 // Settings object (aliasing constructor): no copies, and it lives as long as
 // the service does.
-template<typename SettingsT, typename Registry>
-void addEntries(Registry& registry, const Settings::CPtr& owner, const std::optional<std::vector<SettingsT>>& entries) noexcept
+template<typename Resource, typename ResourceSettings>
+void addEntries(NamedResources<Resource, ResourceSettings>& resources,
+                const Settings::CPtr& owner,
+                const std::optional<std::vector<ResourceSettings>>& entries) noexcept
 {
   if (entries)
   {
-    for (const auto& e : *entries)
+    for (const ResourceSettings& entry : *entries)
     {
-      registry.add(e.name(), std::shared_ptr<const SettingsT>(owner, &e));
+      resources.add(entry.name(), std::shared_ptr<const ResourceSettings>(owner, &entry));
     }
   }
 }
@@ -67,16 +71,16 @@ BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared) no
 {
 }
 
-BaseService::~BaseService() = default;
+BaseService::~BaseService() noexcept = default;
 
 bool BaseService::collectResources() noexcept
 {
   std::vector<std::string> errors;
   const auto check = [&errors](const std::string& kind, const std::vector<std::string>& declared, const std::vector<std::string>& configured)
   {
-    for (auto& e : checkResourceNames(kind, declared, configured))
+    for (std::string& error : checkResourceNames(kind, declared, configured))
     {
-      errors.push_back(std::move(e));
+      errors.push_back(std::move(error));
     }
   };
   check("http", declared_.http, configuredNames(settings_->http()));
@@ -89,9 +93,9 @@ bool BaseService::collectResources() noexcept
   if (!errors.empty())
   {
     spdlog::error("Service '{}' settings do not match its declared resources:", serviceName_);
-    for (const auto& e : errors)
+    for (const std::string& error : errors)
     {
-      spdlog::error("  - {}", e);
+      spdlog::error("  - {}", error);
     }
     return false;
   }
@@ -114,45 +118,50 @@ void BaseService::logSettings() const noexcept
   spdlog::info("  Crash Dumps:  {}", base.crash_dumps_folder());
   spdlog::info("  Logs Folder:  {}", base.logs_folder());
 
-  for (const auto& e : http_)
+  for (const auto& entry : http_)
   {
-    spdlog::info("  http      '{}': port={} threads={} jwt_ttl={}s", e.name, e.settings->service_port(), e.settings->threads_count(), e.settings->jwt_ttl());
+    spdlog::info("  http      '{}': port={} threads={} jwt_ttl={}s",
+                 entry.name,
+                 entry.settings->service_port(),
+                 entry.settings->threads_count(),
+                 entry.settings->jwt_ttl());
   }
-  for (const auto& e : mysql_)
+  for (const auto& entry : mysql_)
   {
     spdlog::info("  mysql     '{}': {}:{} database={} user={} pool={}",
-                 e.name,
-                 e.settings->host(),
-                 e.settings->port(),
-                 e.settings->database(),
-                 e.settings->user(),
-                 e.settings->pool_size());
+                 entry.name,
+                 entry.settings->host(),
+                 entry.settings->port(),
+                 entry.settings->database(),
+                 entry.settings->user(),
+                 entry.settings->pool_size());
   }
-  for (const auto& e : postgres_)
+  for (const auto& entry : postgres_)
   {
     spdlog::info("  postgres  '{}': {}:{} database={} user={} pool={}",
-                 e.name,
-                 e.settings->host(),
-                 e.settings->port(),
-                 e.settings->database(),
-                 e.settings->user(),
-                 e.settings->pool_size());
+                 entry.name,
+                 entry.settings->host(),
+                 entry.settings->port(),
+                 entry.settings->database(),
+                 entry.settings->user(),
+                 entry.settings->pool_size());
   }
-  for (const auto& e : redis_)
+  for (const auto& entry : redis_)
   {
-    spdlog::info("  redis     '{}': {}:{} db={} pool={}", e.name, e.settings->host(), e.settings->port(), e.settings->db(), e.settings->pool_size());
+    spdlog::info(
+      "  redis     '{}': {}:{} db={} pool={}", entry.name, entry.settings->host(), entry.settings->port(), entry.settings->db(), entry.settings->pool_size());
   }
-  for (const auto& e : rabbitmq_)
+  for (const auto& entry : rabbitmq_)
   {
-    spdlog::info("  rabbitmq  '{}': {}:{} vhost={}", e.name, e.settings->host(), e.settings->port(), e.settings->vhost());
+    spdlog::info("  rabbitmq  '{}': {}:{} vhost={}", entry.name, entry.settings->host(), entry.settings->port(), entry.settings->vhost());
   }
-  for (const auto& e : websocket_)
+  for (const auto& entry : websocket_)
   {
-    spdlog::info("  websocket '{}': {}:{} threads={}", e.name, e.settings->host(), e.settings->port(), e.settings->threads_count());
+    spdlog::info("  websocket '{}': {}:{} threads={}", entry.name, entry.settings->host(), entry.settings->port(), entry.settings->threads_count());
   }
-  for (const auto& e : tgbot_)
+  for (const auto& entry : tgbot_)
   {
-    spdlog::info("  tgbot     '{}': polling_timeout={}s", e.name, e.settings->polling_timeout());
+    spdlog::info("  tgbot     '{}': polling_timeout={}s", entry.name, entry.settings->polling_timeout());
   }
 }
 
@@ -180,88 +189,88 @@ bool BaseService::start() noexcept
   // Every resource is brought up first so that onInit() (called last) may use
   // any of them. Stores first, then the transports that call handlers.
 
-  for (auto& e : mysql_)
+  for (auto& entry : mysql_)
   {
-    e.resource = std::make_unique<MysqlClient>(e.settings);
-    if (!e.resource->connect())
+    entry.resource = std::make_unique<MysqlClient>(entry.settings);
+    if (!entry.resource->connect())
     {
-      spdlog::error("Failed to connect to MySQL '{}'", e.name);
+      spdlog::error("Failed to connect to MySQL '{}'", entry.name);
       return false;
     }
   }
 
-  for (auto& e : postgres_)
+  for (auto& entry : postgres_)
   {
-    e.resource = std::make_unique<PostgresClient>(e.settings);
-    if (!e.resource->connect())
+    entry.resource = std::make_unique<PostgresClient>(entry.settings);
+    if (!entry.resource->connect())
     {
-      spdlog::error("Failed to connect to PostgreSQL '{}'", e.name);
+      spdlog::error("Failed to connect to PostgreSQL '{}'", entry.name);
       return false;
     }
   }
 
-  for (auto& e : redis_)
+  for (auto& entry : redis_)
   {
-    e.resource = std::make_unique<RedisClient>(e.settings);
-    if (!e.resource->connect())
+    entry.resource = std::make_unique<RedisClient>(entry.settings);
+    if (!entry.resource->connect())
     {
-      spdlog::error("Failed to connect to Redis '{}'", e.name);
+      spdlog::error("Failed to connect to Redis '{}'", entry.name);
       return false;
     }
   }
 
   // --- RabbitMQ: connect every connection, register consumers, then start each
   // connection's event loop (its own thread). ---
-  for (auto& e : rabbitmq_)
+  for (auto& entry : rabbitmq_)
   {
-    e.resource = std::make_unique<RmqClient>(e.settings);
-    if (!e.resource->connect())
+    entry.resource = std::make_unique<RmqClient>(entry.settings);
+    if (!entry.resource->connect())
     {
-      spdlog::error("Failed to connect to RabbitMQ '{}'", e.name);
+      spdlog::error("Failed to connect to RabbitMQ '{}'", entry.name);
       return false;
     }
   }
   if (!rabbitmq_.empty())
   {
     setupRmqRoutes();
-    for (auto& e : rabbitmq_)
+    for (auto& entry : rabbitmq_)
     {
-      if (!e.resource->start())
+      if (!entry.resource->start())
       {
-        spdlog::error("Failed to start RabbitMQ '{}'", e.name);
+        spdlog::error("Failed to start RabbitMQ '{}'", entry.name);
         return false;
       }
     }
   }
 
   // --- WebSocket: create every server, register handlers, start serving ---
-  for (auto& e : websocket_)
+  for (auto& entry : websocket_)
   {
-    e.resource = std::make_unique<WsServer>(e.settings);
+    entry.resource = std::make_unique<WsServer>(entry.settings);
   }
   if (!websocket_.empty())
   {
     setupWsRoutes();
-    for (auto& e : websocket_)
+    for (auto& entry : websocket_)
     {
-      e.resource->start();
-      spdlog::info("[ws] '{}' server started on port {}", e.name, e.settings->port());
+      entry.resource->start();
+      spdlog::info("[ws] '{}' server started on port {}", entry.name, entry.settings->port());
     }
   }
 
   // --- Telegram bots: create, register handlers, start long-polling ---
-  for (auto& e : tgbot_)
+  for (auto& entry : tgbot_)
   {
-    e.resource = std::make_unique<TgBotClient>(e.settings);
+    entry.resource = std::make_unique<TgBotClient>(entry.settings);
   }
   if (!tgbot_.empty())
   {
     setupTgBotRoutes();
-    for (auto& e : tgbot_)
+    for (auto& entry : tgbot_)
     {
-      if (!e.resource->start())
+      if (!entry.resource->start())
       {
-        spdlog::error("Failed to start Telegram bot '{}'", e.name);
+        spdlog::error("Failed to start Telegram bot '{}'", entry.name);
         return false;
       }
     }
@@ -274,22 +283,22 @@ bool BaseService::start() noexcept
 
   // --- HTTP: create every server, register routes, bind and serve on
   // background worker threads (non-blocking). ---
-  for (auto& e : http_)
+  for (auto& entry : http_)
   {
-    e.resource = std::make_unique<HttpServiceBase>();
+    entry.resource = std::make_unique<HttpServiceBase>();
   }
   if (!http_.empty())
   {
     setupHttpRoutes();
-    for (auto& e : http_)
+    for (auto& entry : http_)
     {
-      if (!e.resource->init(Pistache::Address(Pistache::Ipv4::any(), Pistache::Port(e.settings->service_port())), e.settings->threads_count()) ||
-          !e.resource->start())
+      if (!entry.resource->init(Pistache::Address(Pistache::Ipv4::any(), Pistache::Port(entry.settings->service_port())), entry.settings->threads_count()) ||
+          !entry.resource->start())
       {
-        spdlog::error("[http] '{}' could not serve on port {}", e.name, e.settings->service_port());
+        spdlog::error("[http] '{}' could not serve on port {}", entry.name, entry.settings->service_port());
         return false;
       }
-      spdlog::info("[http] '{}' listening on port {}", e.name, e.settings->service_port());
+      spdlog::info("[http] '{}' listening on port {}", entry.name, entry.settings->service_port());
     }
   }
 
@@ -331,36 +340,36 @@ void BaseService::stop() noexcept
   onShutdown();
 
   // Stop the Telegram long-polls first so no new commands arrive mid-teardown.
-  for (auto& e : tgbot_)
+  for (auto& entry : tgbot_)
   {
-    if (e.resource)
+    if (entry.resource)
     {
-      e.resource->stop();
+      entry.resource->stop();
     }
   }
 
   // Stop every RabbitMQ connection: its event loop, then the connection.
-  for (auto& e : rabbitmq_)
+  for (auto& entry : rabbitmq_)
   {
-    if (e.resource)
+    if (entry.resource)
     {
-      e.resource->disconnect();
+      entry.resource->disconnect();
     }
   }
 
-  for (auto& e : websocket_)
+  for (auto& entry : websocket_)
   {
-    if (e.resource)
+    if (entry.resource)
     {
-      e.resource->stop();
+      entry.resource->stop();
     }
   }
 
-  for (auto& e : http_)
+  for (auto& entry : http_)
   {
-    if (e.resource)
+    if (entry.resource)
     {
-      e.resource->shutdown();
+      entry.resource->shutdown();
     }
   }
 
@@ -368,25 +377,25 @@ void BaseService::stop() noexcept
   chronScheduler_.stop();
 
   // Disconnect the stores last: handlers that were still running could use them.
-  for (auto& e : redis_)
+  for (auto& entry : redis_)
   {
-    if (e.resource)
+    if (entry.resource)
     {
-      e.resource->disconnect();
+      entry.resource->disconnect();
     }
   }
-  for (auto& e : mysql_)
+  for (auto& entry : mysql_)
   {
-    if (e.resource)
+    if (entry.resource)
     {
-      e.resource->disconnect();
+      entry.resource->disconnect();
     }
   }
-  for (auto& e : postgres_)
+  for (auto& entry : postgres_)
   {
-    if (e.resource)
+    if (entry.resource)
     {
-      e.resource->disconnect();
+      entry.resource->disconnect();
     }
   }
 
@@ -402,6 +411,134 @@ bool BaseService::isShutdownRequested() const noexcept
 const std::string& BaseService::getServiceName() const noexcept
 {
   return serviceName_;
+}
+
+const Settings::CPtr& BaseService::getSettings() const noexcept
+{
+  return settings_;
+}
+
+const BaseSettings& BaseService::getBaseSettings() const noexcept
+{
+  return settings_->base();
+}
+
+const DeclaredResources& BaseService::getDeclaredResources() const noexcept
+{
+  return declared_;
+}
+
+Logger& BaseService::getLogger() noexcept
+{
+  return logger_;
+}
+
+const Logger& BaseService::getLogger() const noexcept
+{
+  return logger_;
+}
+
+HttpServiceBase& BaseService::getHttpServer(const std::string_view name) const noexcept
+{
+  return http_.get(name, serviceName_);
+}
+
+HttpSettings::CPtr BaseService::getHttpSettings(const std::string_view name) const noexcept
+{
+  return http_.settings(name, serviceName_);
+}
+
+MysqlClient& BaseService::getMysql(const std::string_view name) const noexcept
+{
+  return mysql_.get(name, serviceName_);
+}
+
+DbSettings::CPtr BaseService::getMysqlSettings(const std::string_view name) const noexcept
+{
+  return mysql_.settings(name, serviceName_);
+}
+
+PostgresClient& BaseService::getPostgres(const std::string_view name) const noexcept
+{
+  return postgres_.get(name, serviceName_);
+}
+
+DbSettings::CPtr BaseService::getPostgresSettings(const std::string_view name) const noexcept
+{
+  return postgres_.settings(name, serviceName_);
+}
+
+RedisClient& BaseService::getRedis(const std::string_view name) const noexcept
+{
+  return redis_.get(name, serviceName_);
+}
+
+RedisSettings::CPtr BaseService::getRedisSettings(const std::string_view name) const noexcept
+{
+  return redis_.settings(name, serviceName_);
+}
+
+RmqClient& BaseService::getRmq(const std::string_view name) const noexcept
+{
+  return rabbitmq_.get(name, serviceName_);
+}
+
+RmqSettings::CPtr BaseService::getRmqSettings(const std::string_view name) const noexcept
+{
+  return rabbitmq_.settings(name, serviceName_);
+}
+
+WsServer& BaseService::getWsServer(const std::string_view name) const noexcept
+{
+  return websocket_.get(name, serviceName_);
+}
+
+WsSettings::CPtr BaseService::getWsSettings(const std::string_view name) const noexcept
+{
+  return websocket_.settings(name, serviceName_);
+}
+
+TgBotClient& BaseService::getTgBot(const std::string_view name) const noexcept
+{
+  return tgbot_.get(name, serviceName_);
+}
+
+TgBotSettings::CPtr BaseService::getTgBotSettings(const std::string_view name) const noexcept
+{
+  return tgbot_.settings(name, serviceName_);
+}
+
+ChronScheduler& BaseService::getChronScheduler() noexcept
+{
+  return chronScheduler_;
+}
+
+const ChronScheduler& BaseService::getChronScheduler() const noexcept
+{
+  return chronScheduler_;
+}
+
+// A service without endpoints of a kind binds nothing: the generated service overrides the hooks of
+// the kinds its spec has.
+
+void BaseService::setupHttpRoutes() noexcept
+{
+}
+
+void BaseService::setupRmqRoutes() noexcept
+{
+}
+
+void BaseService::setupWsRoutes() noexcept
+{
+}
+
+void BaseService::setupTgBotRoutes() noexcept
+{
+}
+
+void BaseService::setupChronRoutes() noexcept
+{
 }
 
 } // namespace boxpp

@@ -1,6 +1,12 @@
-#include "PaymentsShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
+#include "ledger/templates/payments/PaymentKeys.hpp"
+#include "ledger/templates/payments/PaymentLinks.hpp"
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
+#include "ledger/templates/payments/PlannerInput.hpp"
 
 #include <optional>
 #include <string>
@@ -8,9 +14,7 @@
 namespace ledger::templates::deposit
 {
 
-using payments::R;
-
-R refunded(const DepositRefunded& request, const std::optional<DepositExtras>& extras) noexcept
+Result<JournalEntrySpec> refunded(const DepositRefunded& request, const std::optional<DepositExtras>& extras) noexcept
 {
   const MoneyConfig& moneyConfig = request.money_config();
   const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), extras, "deposit_refunded");
@@ -23,14 +27,14 @@ R refunded(const DepositRefunded& request, const std::optional<DepositExtras>& e
       .template_version = chart::version1(),
       .reason_id        = request.reason_id(),
       .idempotency_key  = key,
-      .links            = payments::links(request, extras),
+      .links            = payments::links(request.transaction_id(), payments::stateRowIdOf(extras), request.provider_tx_id()),
       .reads            = {holdAccount, clearingAccount},
       .planner_input    = payments::plannerInput({std::to_string(request.player_id().value()), transaction, ledger_api::toStringStd(request.provider())}),
       .close_after      = {holdAccount},
     },
-    [holdAccount, clearingAccount, transaction](const BalanceView& v) noexcept
+    [holdAccount, clearingAccount, transaction](const BalanceView& balances) noexcept
     {
-      const Amount held = v.balance(holdAccount);
+      const Amount held = balances.balance(holdAccount);
       return held <= 0 ? rejected("nothing held for " + transaction) : moves({transferIfAny(holdAccount, clearingAccount, held)});
     });
 }

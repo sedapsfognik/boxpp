@@ -1,5 +1,12 @@
-#include "OtherShared.hpp"
-#include "ledger/templates/Chart.hpp"
+#include "ledger/core/Plans.hpp"
+#include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/Links.hpp"
+#include "ledger/templates/MoneyConfigs.hpp"
+#include "ledger/templates/RefusalWords.hpp"
+#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/Transfers.hpp"
+#include "ledger/templates/chart/TemplateVersions.hpp"
+#include "ledger/templates/other/OptionalTransfers.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
 
 #include <algorithm>
@@ -8,12 +15,12 @@
 namespace ledger::templates::tournament
 {
 
-R boughtIn(const TournamentBoughtIn& request) noexcept
+Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept
 {
   const MoneyConfig moneyConfig = moneyConfigOf(request.buy_in());
   if (moneyConfigOf(request.fee()) != moneyConfig)
   {
-    return R::fail(other::notOneMoneyConfig());
+    return Result<JournalEntrySpec>::fail(notOneMoneyConfig());
   }
   const MoneyConfig chipsMoneyConfig = moneyConfigOf(request.chips());
   const Account availableAccount     = playerAvailableAccount(request.player_id(), moneyConfig);

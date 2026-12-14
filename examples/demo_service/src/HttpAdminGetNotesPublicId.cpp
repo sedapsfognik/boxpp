@@ -12,7 +12,7 @@
 
 BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders, headers, NoteRef, query)
 {
-  auto found = demo::storage::findNote(*this, query->public_id());
+  const std::optional<boxpp::CreateResult<Note>> found = demo::storage::findNote(*this, query->public_id());
   if (!found)
   {
     return Result::notFound("no note with public id " + query->public_id().value());
