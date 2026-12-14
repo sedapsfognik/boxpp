@@ -17,7 +17,7 @@ namespace boxpp::detail
 
 /// One WebSocket connection, handled synchronously on its own thread: the HTTP upgrade (refused
 /// when the server serves nothing on the path), then every message it reads goes to
-/// WsServer::dispatch. WsServer::WsConnectionHdl points at one.
+/// WsServer::dispatch. WsServer::Connection points at one.
 class WsSession : public std::enable_shared_from_this<WsSession>
 {
 public:

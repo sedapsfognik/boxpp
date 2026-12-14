@@ -74,7 +74,7 @@ void WsServer::stop() noexcept
   spdlog::info("WebSocket server stopped");
 }
 
-void WsServer::send(const WsConnectionHdl connection, const std::string& message) noexcept
+void WsServer::send(const Connection connection, const std::string& message) noexcept
 {
   if (connection)
   {
@@ -82,17 +82,17 @@ void WsServer::send(const WsConnectionHdl connection, const std::string& message
   }
 }
 
-void WsServer::reply(WsConnectionHdl connection, const WsMessage& to, const std::string& dataJson) noexcept
+void WsServer::reply(Connection connection, const WsMessage& to, const std::string& dataJson) noexcept
 {
   send(std::move(connection), wsReply(to, dataJson));
 }
 
-void WsServer::replyError(WsConnectionHdl connection, const WsMessage& to, const std::int32_t code, const std::string& message) noexcept
+void WsServer::replyError(Connection connection, const WsMessage& to, const std::int32_t code, const std::string& message) noexcept
 {
   send(std::move(connection), wsError(to.typeId, to.id, code, message));
 }
 
-std::string WsServer::getRemoteIp(const WsConnectionHdl& connection) noexcept
+std::string WsServer::getRemoteIp(const Connection& connection) noexcept
 {
   if (!connection)
   {
@@ -101,7 +101,7 @@ std::string WsServer::getRemoteIp(const WsConnectionHdl& connection) noexcept
   return connection->remoteIp();
 }
 
-void WsServer::dispatch(const WsConnectionHdl& connection, const std::string& path, const std::string& text) noexcept
+void WsServer::dispatch(const Connection& connection, const std::string& path, const std::string& text) noexcept
 {
   const std::variant<WsMessage, WsEnvelopeError> parsed = parseWsEnvelope(text);
   if (const WsEnvelopeError* const invalid = std::get_if<WsEnvelopeError>(&parsed))

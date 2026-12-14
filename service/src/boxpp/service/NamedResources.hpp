@@ -58,7 +58,7 @@ private:
   const Entry* find(std::string_view name) const noexcept;
 
   /// The fatal message for a name that is not configured.
-  std::string missing(std::string_view name, const std::string& service) const noexcept;
+  std::string notConfiguredMessage(std::string_view name, const std::string& service) const noexcept;
 
   std::string kind_;
   std::deque<Entry> entries_; // a deque: add() never moves the entries already there

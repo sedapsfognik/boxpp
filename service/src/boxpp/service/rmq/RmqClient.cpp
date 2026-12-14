@@ -277,7 +277,7 @@ std::string RmqClient::consume(const std::string& queue, const MessageCallback o
   {
     const std::int32_t flags = autoAck ? AMQP::noack : 0;
 
-    auto& consumer = channel_->consume(queue, flags);
+    AMQP::DeferredConsumer& consumer = channel_->consume(queue, flags);
 
     consumer.onReceived(
       [onMessage](const AMQP::Message& message, uint64_t deliveryTag, [[maybe_unused]] bool redelivered)

@@ -47,7 +47,7 @@ Resource& NamedResources<Resource, ResourceSettings>::get(const std::string_view
   const Entry* const entry = find(name);
   if (entry == nullptr)
   {
-    fatal(missing(name, service));
+    fatal(notConfiguredMessage(name, service));
   }
   if (entry->resource == nullptr)
   {
@@ -63,7 +63,7 @@ std::shared_ptr<const ResourceSettings> NamedResources<Resource, ResourceSetting
   const Entry* const entry = find(name);
   if (entry == nullptr)
   {
-    fatal(missing(name, service));
+    fatal(notConfiguredMessage(name, service));
   }
   return entry->settings;
 }
@@ -130,7 +130,7 @@ const typename NamedResources<Resource, ResourceSettings>::Entry* NamedResources
 }
 
 template<typename Resource, typename ResourceSettings>
-std::string NamedResources<Resource, ResourceSettings>::missing(const std::string_view name, const std::string& service) const noexcept
+std::string NamedResources<Resource, ResourceSettings>::notConfiguredMessage(const std::string_view name, const std::string& service) const noexcept
 {
   return "service '" + service + "' has no " + kind_ + " named '" + std::string(name) + "' (declared: " + joinResourceNames(names()) + ")";
 }

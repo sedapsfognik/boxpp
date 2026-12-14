@@ -39,7 +39,7 @@ std::string withoutTrailingLineBreaks(std::string text) noexcept
 } // namespace
 
 void replyWsInvalidData(
-  BaseService& service, const WsRoute& route, const WsServer::WsConnectionHdl& connection, const WsMessage& message, std::string error) noexcept
+  BaseService& service, const WsRoute& route, const WsServer::Connection& connection, const WsMessage& message, std::string error) noexcept
 {
   const std::string reason = withoutTrailingLineBreaks(std::move(error));
   spdlog::warn("[ws] {} invalid data: {}", route.label, reason);
@@ -48,7 +48,7 @@ void replyWsInvalidData(
 
 void replyWsError(BaseService& service,
                   const WsRoute& route,
-                  const WsServer::WsConnectionHdl& connection,
+                  const WsServer::Connection& connection,
                   const WsMessage& message,
                   const std::int32_t code,
                   const std::string& error) noexcept
@@ -62,7 +62,7 @@ void replyWsError(BaseService& service,
 
 void replyWsData(BaseService& service,
                  const WsRoute& route,
-                 const WsServer::WsConnectionHdl& connection,
+                 const WsServer::Connection& connection,
                  const WsMessage& message,
                  const WriteResult<std::string>& written,
                  const double handlerMilliseconds) noexcept

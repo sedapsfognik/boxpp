@@ -37,7 +37,7 @@ class ChronScheduler
 {
 public:
   /// A job: what runs on each tick.
-  using JobFn = std::function<ChronResult()>;
+  using JobFunction = std::function<ChronResult()>;
 
   ChronScheduler() noexcept;
   ~ChronScheduler() noexcept;
@@ -51,7 +51,7 @@ public:
    * A cron schedule that fails to parse is logged and the job is dropped
    * (the scheduler still runs the remaining jobs).
    */
-  void addJob(std::string name, ChronSchedule schedule, JobFn fn) noexcept;
+  void addJob(std::string name, ChronSchedule schedule, JobFunction function) noexcept;
 
   /** @brief Launch the scheduler thread. No-op if already running. */
   void start() noexcept;
@@ -71,7 +71,7 @@ private:
   {
     std::string name;
     ChronSchedule schedule;
-    JobFn fn;
+    JobFunction function;
 
     detail::CronExpression cron{}; // the parsed schedule.cron (Kind::Cron only)
 
@@ -81,12 +81,12 @@ private:
 
   /// The job, its schedule checked and its cron expression parsed (a problem logged and the job
   /// not valid).
-  static Job makeJob(std::string name, ChronSchedule schedule, JobFn fn) noexcept;
+  static Job makeJob(std::string name, ChronSchedule schedule, JobFunction function) noexcept;
 
   void run() noexcept;
   void computeInitialRuns(std::chrono::steady_clock::time_point now) noexcept;
   std::chrono::steady_clock::time_point computeNextRun(const Job& job, std::chrono::steady_clock::time_point now) const noexcept;
-  void executeJob(const std::string& name, const JobFn& fn) noexcept;
+  void executeJob(const std::string& name, const JobFunction& function) noexcept;
 
   std::vector<Job> jobs_;
   std::atomic<bool> running_{false};

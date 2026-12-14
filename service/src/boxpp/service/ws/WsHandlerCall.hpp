@@ -21,8 +21,7 @@ class BaseService;
 ///   3. its WsResult<Response> is the reply: the model written by ResponseValidator, with
 ///      debug_data, or the result's error. A model that can't be written is a 500 error reply.
 template<typename Model, typename Validator, typename Response, typename ResponseValidator, typename Handler>
-void callWsHandler(
-  BaseService& service, const WsRoute& route, const WsServer::WsConnectionHdl& connection, const WsMessage& message, Handler&& handler) noexcept;
+void callWsHandler(BaseService& service, const WsRoute& route, const WsServer::Connection& connection, const WsMessage& message, Handler&& handler) noexcept;
 
 namespace detail
 {
@@ -31,12 +30,12 @@ namespace detail
 
 /// The 400 error reply to data that does not validate as the handler's model.
 void replyWsInvalidData(
-  BaseService& service, const WsRoute& route, const WsServer::WsConnectionHdl& connection, const WsMessage& message, std::string error) noexcept;
+  BaseService& service, const WsRoute& route, const WsServer::Connection& connection, const WsMessage& message, std::string error) noexcept;
 
 /// The error reply of a handler's error result.
 void replyWsError(BaseService& service,
                   const WsRoute& route,
-                  const WsServer::WsConnectionHdl& connection,
+                  const WsServer::Connection& connection,
                   const WsMessage& message,
                   std::int32_t code,
                   const std::string& error) noexcept;
@@ -45,7 +44,7 @@ void replyWsError(BaseService& service,
 /// be written.
 void replyWsData(BaseService& service,
                  const WsRoute& route,
-                 const WsServer::WsConnectionHdl& connection,
+                 const WsServer::Connection& connection,
                  const WsMessage& message,
                  const WriteResult<std::string>& written,
                  double handlerMilliseconds) noexcept;

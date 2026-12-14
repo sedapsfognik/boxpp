@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <exception>
 #include <mutex>
+#include <optional>
+#include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
@@ -235,11 +237,11 @@ void TgBotClient::pollLoop() noexcept
       continue;
     }
 
-    for (const auto& update : *answer->result())
+    for (const TelegramUpdate& update : *answer->result())
     {
       offset_ = update.update_id() + 1; // acknowledge by advancing the cursor
 
-      const auto& message = update.message();
+      const std::optional<TelegramMessage>& message = update.message();
       if (!message)
       {
         continue; // ignore edited messages, callbacks, etc. for now
@@ -251,7 +253,7 @@ void TgBotClient::pollLoop() noexcept
       {
         continue; // "/cmd@other_bot" in a group: not ours to answer
       }
-      const auto& from = message->from();
+      const std::optional<TelegramUser>& from = message->from();
       const TgMessage msg{
         .updateId = update.update_id(),
         .chatId   = message->chat().id(),
@@ -271,13 +273,13 @@ void TgBotClient::pollLoop() noexcept
 
 bool TgBotClient::isAuthorized(const std::int64_t userId) const noexcept
 {
-  const auto& allow = settings_->allowed_user_ids();
+  const std::optional<std::vector<std::int64_t>>& allowed = settings_->allowed_user_ids();
   // No allowlist configured (absent or empty) => the bot is open to everyone.
-  if (!allow.has_value() || allow->empty())
+  if (!allowed.has_value() || allowed->empty())
   {
     return true;
   }
-  return std::find(allow->begin(), allow->end(), userId) != allow->end();
+  return std::find(allowed->begin(), allowed->end(), userId) != allowed->end();
 }
 
 void TgBotClient::dispatch(const TgMessage& msg) noexcept

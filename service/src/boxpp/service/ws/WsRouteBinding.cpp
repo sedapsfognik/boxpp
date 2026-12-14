@@ -20,7 +20,7 @@ void bindWsRoutes(BaseService& service, const std::vector<WsRoute>& routes) noex
     service.getWsServer(route.server)
       .registerHandler(route.path,
                        route.typeId,
-                       [&service, route, logRequests](const WsServer::WsConnectionHdl connection, const WsMessage& message)
+                       [&service, route, logRequests](const WsServer::Connection connection, const WsMessage& message)
                        {
                          threadRequestUuid() = generateRequestUuid();
                          if (logRequests)

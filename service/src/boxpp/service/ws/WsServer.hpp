@@ -36,8 +36,8 @@ class WsServer
 {
 public:
   /// One client connection: what a handler replies to.
-  using WsConnectionHdl = std::shared_ptr<detail::WsSession>;
-  using MessageCallback = std::function<void(WsConnectionHdl, const WsMessage&)>;
+  using Connection      = std::shared_ptr<detail::WsSession>;
+  using MessageCallback = std::function<void(Connection, const WsMessage&)>;
 
   explicit WsServer(WsSettings::CPtr settings) noexcept;
   ~WsServer() noexcept;
@@ -60,23 +60,23 @@ public:
   void stop() noexcept;
 
   /// Sends a text message to one connection.
-  void send(WsConnectionHdl connection, const std::string& message) noexcept;
+  void send(Connection connection, const std::string& message) noexcept;
 
   /// Replies to a message: its type_id and id, and the data (JSON text of the reply model).
-  void reply(WsConnectionHdl connection, const WsMessage& to, const std::string& dataJson) noexcept;
+  void reply(Connection connection, const WsMessage& to, const std::string& dataJson) noexcept;
 
   /// Replies to a message with an error {code, message}.
-  void replyError(WsConnectionHdl connection, const WsMessage& to, std::int32_t code, const std::string& message) noexcept;
+  void replyError(Connection connection, const WsMessage& to, std::int32_t code, const std::string& message) noexcept;
 
   /// The remote IP address of a connection (captured when it was accepted).
-  static std::string getRemoteIp(const WsConnectionHdl& connection) noexcept;
+  static std::string getRemoteIp(const Connection& connection) noexcept;
 
 private:
   friend class detail::WsAcceptor;
   friend class detail::WsSession;
 
   /// Parses the envelope and runs the path's handler for its type_id, or replies with an error.
-  void dispatch(const WsConnectionHdl& connection, const std::string& path, const std::string& text) noexcept;
+  void dispatch(const Connection& connection, const std::string& path, const std::string& text) noexcept;
 
   /// The handler of `typeId` on `path`; empty when there is none.
   MessageCallback handlerOf(const std::string& path, std::uint32_t typeId) noexcept;

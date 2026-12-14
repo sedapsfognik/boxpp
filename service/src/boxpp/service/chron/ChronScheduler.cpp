@@ -18,7 +18,7 @@ ChronScheduler::~ChronScheduler() noexcept
   stop();
 }
 
-ChronScheduler::Job ChronScheduler::makeJob(std::string name, ChronSchedule schedule, JobFn fn) noexcept
+ChronScheduler::Job ChronScheduler::makeJob(std::string name, ChronSchedule schedule, JobFunction function) noexcept
 {
   if (schedule.kind == ChronSchedule::Kind::Interval)
   {
@@ -30,7 +30,7 @@ ChronScheduler::Job ChronScheduler::makeJob(std::string name, ChronSchedule sche
     return Job{
       .name     = std::move(name),
       .schedule = std::move(schedule),
-      .fn       = std::move(fn),
+      .function = std::move(function),
       .valid    = valid,
     };
   }
@@ -43,15 +43,15 @@ ChronScheduler::Job ChronScheduler::makeJob(std::string name, ChronSchedule sche
   return Job{
     .name     = std::move(name),
     .schedule = std::move(schedule),
-    .fn       = std::move(fn),
+    .function = std::move(function),
     .cron     = cron,
     .valid    = !cron.error,
   };
 }
 
-void ChronScheduler::addJob(std::string name, ChronSchedule schedule, JobFn fn) noexcept
+void ChronScheduler::addJob(std::string name, ChronSchedule schedule, JobFunction function) noexcept
 {
-  jobs_.push_back(makeJob(std::move(name), std::move(schedule), std::move(fn)));
+  jobs_.push_back(makeJob(std::move(name), std::move(schedule), std::move(function)));
 }
 
 void ChronScheduler::start() noexcept
@@ -135,13 +135,13 @@ std::chrono::steady_clock::time_point ChronScheduler::computeNextRun(const Job& 
   return now + std::chrono::hours(24 * 366);
 }
 
-void ChronScheduler::executeJob(const std::string& name, const JobFn& fn) noexcept
+void ChronScheduler::executeJob(const std::string& name, const JobFunction& function) noexcept
 {
   const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 
   spdlog::info("[chron] job '{}' started", name);
 
-  const ChronResult result               = fn();
+  const ChronResult result               = function();
   const std::int64_t elapsedMilliseconds = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
   if (result.isError())
   {
@@ -204,12 +204,12 @@ void ChronScheduler::run() noexcept
         continue;
       }
 
-      job.nextRun            = computeNextRun(job, std::chrono::steady_clock::now());
-      const std::string name = job.name;
-      const JobFn fn         = job.fn;
+      job.nextRun                = computeNextRun(job, std::chrono::steady_clock::now());
+      const std::string name     = job.name;
+      const JobFunction function = job.function;
 
       lock.unlock();
-      executeJob(name, fn);
+      executeJob(name, function);
       lock.lock();
     }
   }

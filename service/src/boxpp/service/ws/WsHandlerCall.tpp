@@ -20,8 +20,7 @@ namespace boxpp
 {
 
 template<typename Model, typename Validator, typename Response, typename ResponseValidator, typename Handler>
-void callWsHandler(
-  BaseService& service, const WsRoute& route, const WsServer::WsConnectionHdl& connection, const WsMessage& message, Handler&& handler) noexcept
+void callWsHandler(BaseService& service, const WsRoute& route, const WsServer::Connection& connection, const WsMessage& message, Handler&& handler) noexcept
 {
   const CreateResult<Model> data = modelFromJson<Model, Validator>(message.data);
   if (data.error)

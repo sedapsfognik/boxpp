@@ -21,7 +21,7 @@ struct WsRoute
   std::uint32_t typeId; ///< the envelope's type_id
   std::string label;    ///< "public/JoinTable", for the logs
   /// Runs the handler on a message of this type (boxpp::callWsHandler); gets its own route.
-  std::function<void(BaseService& service, const WsRoute& route, WsServer::WsConnectionHdl connection, const WsMessage& message)> handler;
+  std::function<void(BaseService& service, const WsRoute& route, WsServer::Connection connection, const WsMessage& message)> handler;
 };
 
 } // namespace boxpp

@@ -84,7 +84,7 @@
     .typeId = static_cast<std::uint32_t>(BOXPP_WS_CURRENT_TYPE_ID),                                                                                            \
     .label  = BOXPP_WS_CURRENT_LABEL,                                                                                                                          \
     .handler =                                                                                                                                                 \
-      [](boxpp::BaseService& service, const boxpp::WsRoute& route, const boxpp::WsServer::WsConnectionHdl connection, const boxpp::WsMessage& message)         \
+      [](boxpp::BaseService& service, const boxpp::WsRoute& route, const boxpp::WsServer::Connection connection, const boxpp::WsMessage& message)              \
     {                                                                                                                                                          \
       boxpp::callWsHandler<ModelType, ModelType##Validator, BOXPP_WS_CURRENT_RESPONSE_TYPE, BOXPP_WS_CURRENT_RESPONSE_VALIDATOR>(                              \
         service,                                                                                                                                               \
