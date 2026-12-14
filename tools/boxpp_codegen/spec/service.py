@@ -234,7 +234,7 @@ _RESPONSE_NOTATION = ("a response is `<status>: <encoding>::<Model>` (`200: json
 # constructor, so a spec doesn't declare them; 400 is boxpp's for invalid input and may also
 # be declared for a handler's own refusals.
 HTTP_STATUSES = {
-    200: "ok", 201: "created", 202: "accepted", 204: "noContent",
+    200: "ok", 201: "created", 202: "accepted", 204: "noContent", 207: "multiStatus",
     400: "badRequest", 403: "forbidden", 404: "notFound", 405: "methodNotAllowed",
     409: "conflict", 410: "gone", 412: "preconditionFailed", 413: "payloadTooLarge",
     415: "unsupportedMediaType", 422: "unprocessableEntity", 423: "locked", 429: "tooManyRequests",

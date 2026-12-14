@@ -140,4 +140,4 @@ Today account_service truncates each hand's participation rake to whole cents in
   - bonuses come from a campaign's expense.
 - **Withheld money stays the player's.** A PRM decline doesn't erase it.
 - **Nothing to post is not an error.** A lost casino round, a late settle with no allowance left,
-  or an empty flush answers 200 with `NothingToPost`.
+  or an empty flush answers its item with `NothingToPost` (in the 207 Multi-Status list).

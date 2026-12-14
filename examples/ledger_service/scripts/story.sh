@@ -67,7 +67,7 @@ post() {
   local out status
   out=$(batch "$1" "[$2]")
   status=${out%% *}
-  if [[ $status != 200 ]]; then echo "$out"; return; fi
+  if [[ $status != 207 ]]; then echo "$out"; return; fi
   echo "${out#* }" | python3 -c '
 import json, sys
 r = json.load(sys.stdin)[0]
@@ -156,7 +156,7 @@ available=$(get "/players/$bob/balances" | python3 -c 'import json,sys; print(su
 step "Carol ($carol) and Dave ($dave) deposit 100.00 each, in one batch with a bad third item"
 deposit=$(uuid)
 out=$(batch /deposit/approve "[{\"player_id\":$carol,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction_id\":\"$deposit\"},{\"player_id\":$dave,\"funds\":$(funds 10000),\"provider\":$SKRILL,\"transaction_id\":\"$(uuid)\"},{\"player_id\":$dave,\"funds\":$(funds 500),\"provider\":$SKRILL,\"transaction_id\":\"$deposit\"}]")
-expect 200 "$out" "the batch is answered item by item"
+expect 207 "$out" "the batch is answered item by item"
 results=$(echo "${out#* }" | python3 -c 'import json,sys; print(" ".join(str(r["result"]) for r in json.load(sys.stdin)))')
 [[ $results == "1 1 7" ]] && printf '\033[32mok\033[0m two deposits posted, the third (a reused transaction) refused on its own\n' \
   || { printf '\033[31mFAILED\033[0m results %s, expected 1 1 7\n' "$results"; exit 1; }

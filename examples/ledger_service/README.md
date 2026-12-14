@@ -118,7 +118,7 @@ account_service can hand them to the ledger — [COMPATIBILITY.md](COMPATIBILITY
 | `/promo/credit`, `/compensation/pay`, `/payroll/pay`, `/managed/{top_up,flush}`, `/balance/open`, `/currency/convert` | bonuses and prizes (to available or a table), compensation, pay, managed players, starting grants, FX |
 
 Every posting endpoint takes a JSON list of its operation (a batch; one operation is a list of
-one) and answers 200 with a list of `Receipt`s in the same order. Items are independent: each is
+one) and answers 207 Multi-Status with a list of `Receipt`s in the same order, each its item's status. Items are independent: each is
 posted on its own, and its `Receipt` says what happened — `Posted`, `AlreadyPosted` for a repeat,
 `NothingToPost` when the balances leave nothing to move (a lost casino round), or a refusal
 (`InsufficientFunds`, `AccountClosed`, `PreconditionFailed`, `IdempotencyConflict`, `Invalid`,

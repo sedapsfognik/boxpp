@@ -18,5 +18,5 @@ Receipt postItem(const BalanceAdjusted& body) noexcept
 
 BOXPP_HTTP(LedgerService, BalanceAdjusted, items)
 {
-  return Result::ok(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

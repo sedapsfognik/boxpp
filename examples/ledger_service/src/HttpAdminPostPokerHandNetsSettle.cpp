@@ -18,5 +18,5 @@ Receipt postItem(const PokerHandNetsSettled& body) noexcept
 
 BOXPP_HTTP(LedgerService, PokerHandNetsSettled, items)
 {
-  return Result::ok(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

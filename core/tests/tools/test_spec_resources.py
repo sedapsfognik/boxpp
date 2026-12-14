@@ -345,6 +345,7 @@ class TestGeneratedService(unittest.TestCase):
             "responses": {200: "json::Note", "404": "json::Error", 409: "json::Conflict"}}}))[0]
         self.assertEqual([(r["code"], r["name"], r["model"]) for r in op["responses"]],
                          [(200, "ok", "Note"), (404, "notFound", "Error"), (409, "conflict", "Conflict")])
+        self.assertEqual(svc.HTTP_STATUSES[207], "multiStatus", "a batch answers each item's status")
         self.assertEqual(op["derivedStatuses"], [400, 401, 500])
         self.assertEqual((op["successStatus"], op["responseModel"]), (200, "Note"))
         public = svc.http_operations(_spec(main, **{"http/main/get/health": _HEALTH}))[0]

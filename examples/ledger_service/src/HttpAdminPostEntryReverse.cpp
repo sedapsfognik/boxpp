@@ -18,5 +18,5 @@ Receipt postItem(const EntryReversed& body) noexcept
 
 BOXPP_HTTP(LedgerService, EntryReversed, items)
 {
-  return Result::ok(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

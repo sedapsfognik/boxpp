@@ -18,5 +18,5 @@ Receipt postItem(const P2pTransferred& body) noexcept
 
 BOXPP_HTTP(LedgerService, P2pTransferred, items)
 {
-  return Result::ok(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

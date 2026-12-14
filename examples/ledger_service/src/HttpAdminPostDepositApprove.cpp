@@ -19,5 +19,5 @@ Receipt postItem(const DepositApproved& body) noexcept
 
 BOXPP_HTTP(LedgerService, DepositApproved, items)
 {
-  return Result::ok(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

@@ -17,5 +17,5 @@ Receipt postItem(const TournamentRefunded& body) noexcept
 
 BOXPP_HTTP(LedgerService, TournamentRefunded, items)
 {
-  return Result::ok(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(ledger_service::postEach(items, postItem));
 }
