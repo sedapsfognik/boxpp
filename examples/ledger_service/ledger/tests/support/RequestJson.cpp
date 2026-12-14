@@ -1,5 +1,8 @@
 #include "support/RequestJson.hpp"
 
+#include "generated/cpp/enums/CurrencyConversions.hpp"
+#include "generated/cpp/enums/MoneyTypeConversions.hpp"
+
 namespace ledger::test
 {
 

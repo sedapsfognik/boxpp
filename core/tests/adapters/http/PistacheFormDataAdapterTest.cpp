@@ -208,7 +208,7 @@ TEST(PistacheFormDataReaderTest, ValidatesAddressFromFormData)
 
   PistacheFormDataReader reader(formData);
 
-  const auto [model, error] = AddressValidator::create(reader);
+  const auto [model, error] = AddressValidator::read(reader);
   EXPECT_TRUE(model != nullptr) << "Validation failed: " << error.value_or("");
   EXPECT_FALSE(error.has_value());
 }
@@ -219,7 +219,7 @@ TEST(PistacheFormDataReaderTest, AddressValidationFailsWithMissingCity)
 
   PistacheFormDataReader reader(formData);
 
-  const auto [model, error] = AddressValidator::create(reader);
+  const auto [model, error] = AddressValidator::read(reader);
   EXPECT_TRUE(model == nullptr) << "Should fail without 'city'";
   EXPECT_TRUE(error.has_value());
   EXPECT_NE(error.value().find("[city]"), std::string::npos);
@@ -231,7 +231,7 @@ TEST(PistacheFormDataReaderTest, AddressValidationFailsWithInvalidZipcode)
 
   PistacheFormDataReader reader(formData);
 
-  const auto [model, error] = AddressValidator::create(reader);
+  const auto [model, error] = AddressValidator::read(reader);
   EXPECT_TRUE(model == nullptr) << "Should fail with invalid zipcode";
   EXPECT_TRUE(error.has_value());
   EXPECT_NE(error.value().find("[zipcode]"), std::string::npos);
@@ -243,7 +243,7 @@ TEST(PistacheFormDataReaderTest, AddressValidationFailsWithTooShortStreet)
 
   PistacheFormDataReader reader(formData);
 
-  const auto [model, error] = AddressValidator::create(reader);
+  const auto [model, error] = AddressValidator::read(reader);
   EXPECT_TRUE(model == nullptr) << "Should fail with street < 3 chars";
   EXPECT_TRUE(error.has_value());
   EXPECT_NE(error.value().find("[street]"), std::string::npos);

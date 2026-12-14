@@ -1,4 +1,5 @@
 #include "generated/enums/UserStatus.hpp"
+#include "generated/enums/UserStatusConversions.hpp"
 
 #include <cstdint>
 

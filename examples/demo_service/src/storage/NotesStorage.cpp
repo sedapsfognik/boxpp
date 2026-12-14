@@ -51,7 +51,7 @@ std::optional<boxpp::CreateResult<Note>> readNote(sqlpp::postgresql::connection&
     return std::nullopt;
   }
   boxpp::PostgresSqlppRowReader reader(*row);
-  return NoteValidator::create(reader);
+  return NoteValidator::read(reader);
 }
 
 /// INSERTs the note with a new public id into the `notes` database and reads it back.
@@ -146,7 +146,7 @@ boxpp::CreateResult<NoteList> listNotes(DemoService& service) noexcept
   {
     const db::notes::Notes notes{};
     boxpp::PostgresSqlppResultReader reader((**connection)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.asc())));
-    return NoteListValidator::create(reader);
+    return NoteListValidator::read(reader);
   }
   catch (const std::exception& error)
   {
@@ -166,7 +166,7 @@ boxpp::CreateResult<NoteList> latestNotes(DemoService& service, const std::uint3
     const db::notes::Notes notes{};
     boxpp::PostgresSqlppResultReader reader(
       (**connection)(sqlpp::select(sqlpp::all_of(notes)).from(notes).unconditionally().order_by(notes.id.desc()).limit(limit)));
-    return NoteListValidator::create(reader);
+    return NoteListValidator::read(reader);
   }
   catch (const std::exception& error)
   {
@@ -191,7 +191,7 @@ std::optional<boxpp::CreateResult<Note>> findNote(DemoService& service, const bo
       return std::nullopt;
     }
     boxpp::PostgresSqlppRowReader reader(*row);
-    return NoteValidator::create(reader);
+    return NoteValidator::read(reader);
   }
   catch (const std::exception& error)
   {

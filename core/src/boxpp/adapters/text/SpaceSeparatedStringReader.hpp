@@ -32,7 +32,7 @@ namespace boxpp
 ///
 /// Usage:
 ///   boxpp::SpaceSeparatedStringReader reader(msg.text, { "player_id", "percent" });
-///   auto [model, err] = PercentPerPlayerValidator::create(reader);
+///   auto [model, err] = PercentPerPlayerValidator::read(reader);
 ///   if (err) { /* reply with *err */ }
 class SpaceSeparatedStringReader : public IDataReader
 {

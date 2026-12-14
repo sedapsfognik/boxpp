@@ -112,8 +112,9 @@ add_executable(demo_service_client_test tests/ClientTest.cpp tests/RecordingTran
 add_dependencies(demo_service_client_test DemoService_client_codegen)
 # The demo's root is the include root: #include "tests/RecordingTransport.hpp"
 target_include_directories(demo_service_client_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-# The models only (service_protocol_validators): a client needs no service.
+# The clients (service_protocol_client) and the models: a client needs no service.
 target_link_libraries(demo_service_client_test PRIVATE
+    service_protocol_client
     service_protocol_validators
     boxpp::service
     protobuf::libprotobuf

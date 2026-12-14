@@ -1,17 +1,16 @@
 #include "generated/enums/UserStatus.hpp"
+#include "generated/enums/UserStatusConversions.hpp"
 
-#include <array>
+#include <vector>
 
 #include <gtest/gtest.h>
 
 using namespace boxpp;
 
-// allValues: every value, in the spec's order, usable at compile time
-static_assert(allValues<UserStatus>().size() == 4);
-
+// allValues: every value, in the spec's order
 TEST(EnumConversionsTest, AllValuesListsEveryValueInOrder)
 {
-  const std::array<UserStatus, 4> expected{UserStatus::Pending, UserStatus::Active, UserStatus::Suspended, UserStatus::Deactivated};
+  const std::vector<UserStatus> expected{UserStatus::Pending, UserStatus::Active, UserStatus::Suspended, UserStatus::Deactivated};
   EXPECT_EQ(allValues<UserStatus>(), expected);
   for (const auto value : allValues<UserStatus>())
   {

@@ -13,7 +13,7 @@ namespace boxpp
 //   for (const auto& row : (*conn)(sqlpp::select(sqlpp::all_of(t)).from(t).unconditionally()))
 //   {
 //     boxpp::PostgresSqlppRowReader reader(row);
-//     auto [model, err] = MyModelValidator::create(reader);
+//     auto [model, err] = MyModelValidator::read(reader);
 //   }
 //
 // PostgreSQL specifics:

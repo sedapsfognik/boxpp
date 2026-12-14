@@ -133,7 +133,7 @@ TEST(ProtobufAdapterTest, NestedModelsAreMessages)
   profile.add_previousaddresses()->set_city("Shelbyville");
 
   boxpp::ProtobufMessageReader reader(profile);
-  const auto result = UserProfileValidator::create(reader);
+  const auto result = UserProfileValidator::read(reader);
   ASSERT_TRUE(result.ok()) << result.error.value_or("");
   EXPECT_EQ(result.model->address().city(), "Springfield");
   ASSERT_TRUE(result.model->previousAddresses().has_value());
@@ -151,7 +151,7 @@ TEST(ProtobufAdapterTest, StringEnumFieldTakesOnlyItsValues)
   auto profile = validProfile();
   profile.set_role("Overlord");
   boxpp::ProtobufMessageReader reader(profile);
-  const auto result = UserProfileValidator::create(reader);
+  const auto result = UserProfileValidator::read(reader);
   ASSERT_FALSE(result.ok());
   EXPECT_NE(result.error->find("role"), std::string::npos) << *result.error;
 }
@@ -165,7 +165,7 @@ TEST(ProtobufAdapterTest, IntegerEnumFieldTakesOnlyItsValues)
     auto profile = validProfile();
     profile.set_statuscode(value);
     boxpp::ProtobufMessageReader reader(profile);
-    const auto result = UserProfileValidator::create(reader);
+    const auto result = UserProfileValidator::read(reader);
     ASSERT_FALSE(result.ok()) << value;
     EXPECT_NE(result.error->find("statusCode"), std::string::npos) << *result.error;
   }

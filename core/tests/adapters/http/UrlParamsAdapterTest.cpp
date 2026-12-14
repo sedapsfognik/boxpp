@@ -197,7 +197,7 @@ TEST(CrossAdapterTest, AddressModelValidatesWithAllAdapters)
     addressProto.set_city("Springfield");
 
     boxpp::ProtobufMessageReader reader(addressProto);
-    const auto [model, error] = AddressValidator::create(reader);
+    const auto [model, error] = AddressValidator::read(reader);
     EXPECT_TRUE(model != nullptr) << "Protobuf adapter validation failed: " << error.value_or("");
     EXPECT_FALSE(error.has_value());
   }
@@ -231,7 +231,7 @@ TEST(CrossAdapterTest, AddressModelFailsValidationWithMissingRequiredFields)
     // city not set
 
     boxpp::ProtobufMessageReader reader(addressProto);
-    const auto [model, error] = AddressValidator::create(reader);
+    const auto [model, error] = AddressValidator::read(reader);
     EXPECT_TRUE(model == nullptr) << "Protobuf adapter should fail without 'city'";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[city]"), std::string::npos);
@@ -268,7 +268,7 @@ TEST(CrossAdapterTest, AddressModelFailsValidationWithInvalidZipcode)
     addressProto.set_zipcode("invalid");
 
     boxpp::ProtobufMessageReader reader(addressProto);
-    const auto [model, error] = AddressValidator::create(reader);
+    const auto [model, error] = AddressValidator::read(reader);
     EXPECT_TRUE(model == nullptr) << "Protobuf adapter should fail with invalid zipcode";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[zipcode]"), std::string::npos);
@@ -305,7 +305,7 @@ TEST(CrossAdapterTest, AddressModelFailsValidationWithTooShortStreet)
     addressProto.set_city("Springfield");
 
     boxpp::ProtobufMessageReader reader(addressProto);
-    const auto [model, error] = AddressValidator::create(reader);
+    const auto [model, error] = AddressValidator::read(reader);
     EXPECT_TRUE(model == nullptr) << "Protobuf adapter should fail with street < 3 chars";
     EXPECT_TRUE(error.has_value());
     EXPECT_NE(error.value().find("[street]"), std::string::npos);

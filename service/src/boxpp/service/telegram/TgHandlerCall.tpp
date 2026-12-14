@@ -14,7 +14,7 @@ void callTgHandler(BaseService& service, const TgRoute& route, const TgMessage& 
 {
   Validator validator;
   SpaceSeparatedStringReader reader(route.command.empty() ? message.text : message.args, validator.fieldNames(), route.restOfLine);
-  const CreateResult<Model> arguments = Validator::create(reader);
+  const CreateResult<Model> arguments = Validator::read(reader);
   if (arguments.error || !arguments.model)
   {
     detail::replyTgInvalidArguments(service, route, message, arguments.error.value_or("invalid"));

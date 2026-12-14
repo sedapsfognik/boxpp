@@ -125,9 +125,10 @@ Code is read far more than it is written; a construct the reader has to decode i
 ## Enums come from the spec
 
 - **The YAML enum (`spec/enums/*.yaml`) is the only definition.** Code uses the generated
-  `enum class` and its `toInt` / `fromInt` / `toStringStd`. No hand-written `enum`, no numeric
-  constants standing for enum values, no `using X = std::uint32_t` where the spec has an enum, and
-  no code that generates YAML from C++ or a test that keeps the two in sync.
+  `enum class` and its `toInt` / `fromInt` / `toStringStd` (`enums/<Enum>Conversions.hpp`). No
+  hand-written `enum`, no numeric constants standing for enum values, no `using X = std::uint32_t`
+  where the spec has an enum, and no code that generates YAML from C++ or a test that keeps the
+  two in sync.
 - A new kind of value (an account type, a template, a result) is a new YAML value first; the
   code follows.
 - Raw numbers become enums at the boundary (`fromInt`, which returns `std::nullopt` for an unknown

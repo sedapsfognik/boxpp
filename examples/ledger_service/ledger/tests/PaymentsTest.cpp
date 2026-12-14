@@ -13,6 +13,7 @@
 #include "WithdrawalReturnedValidator.hpp"
 #include "WithdrawalWithheldValidator.hpp"
 #include "generated/cpp/enums/PaymentProvider.hpp"
+#include "generated/cpp/enums/PaymentProviderConversions.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CountryCode.hpp"
 #include "generated/cpp/types/PlayerId.hpp"

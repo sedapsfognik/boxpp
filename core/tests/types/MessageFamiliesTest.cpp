@@ -20,7 +20,6 @@
 
 static_assert(JoinTable::kTypeId == 1);
 static_assert(LeaveTable::kTypeId == 2);
-static_assert(JoinTable::type_id() == 1);
 static_assert(std::is_same_v<decltype(JoinTable::kTypeId), const std::uint32_t>);
 // The family base leaves it open: an ordinary field there.
 static_assert(std::is_same_v<decltype(std::declval<TableMessage>().type_id()), std::uint32_t>);
