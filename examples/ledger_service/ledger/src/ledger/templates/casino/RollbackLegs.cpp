@@ -1,7 +1,10 @@
 #include "ledger/templates/casino/RollbackLegs.hpp"
 
 #include "RolledBackValidator.hpp"
-#include "ledger/core/Certain.hpp"
+#include "TransferData.hpp"
+#include "ledger/core/ExpectValid.hpp"
+
+#include <boxpp/types/ValueResult.hpp>
 
 namespace ledger::templates::casino
 {
@@ -13,10 +16,10 @@ std::vector<RolledBack> legsOf(const JournalEntryData& entry, const std::functio
   {
     return legs; // nothing names the accounts
   }
-  for (const auto& storedTransfer : entry.transfers())
+  for (const TransferData& storedTransfer : entry.transfers())
   {
-    const auto fromAccount = accountOf(storedTransfer.from_account_id());
-    const auto toAccount   = accountOf(storedTransfer.to_account_id());
+    const std::optional<Account> fromAccount = accountOf(storedTransfer.from_account_id());
+    const std::optional<Account> toAccount   = accountOf(storedTransfer.to_account_id());
     if (!fromAccount || !toAccount)
     {
       continue;
@@ -29,16 +32,16 @@ std::vector<RolledBack> legsOf(const JournalEntryData& entry, const std::functio
     }
     // A win moved money to the player-side account (> 0), a stake from it (< 0). A transfer's amount
     // is at least 1, so neither is 0.
-    const auto toPlayer = NonZeroCents::create(fromAggregator ? +storedTransfer.amount() : -storedTransfer.amount());
+    const boxpp::ValueResult<NonZeroCents> toPlayer = NonZeroCents::create(fromAggregator ? +storedTransfer.amount() : -storedTransfer.amount());
     if (!toPlayer.value)
     {
       continue;
     }
-    legs.push_back(certain(RolledBackValidator::create({
-                             .type_id   = fromAggregator ? toAccount->type_id() : fromAccount->type_id(),
-                             .to_player = *toPlayer.value,
-                           }),
-                           "a casino rollback leg"));
+    legs.push_back(expectValid(RolledBackValidator::create({
+                                 .type_id   = fromAggregator ? toAccount->type_id() : fromAccount->type_id(),
+                                 .to_player = *toPlayer.value,
+                               }),
+                               "a casino rollback leg"));
   }
   return legs;
 }

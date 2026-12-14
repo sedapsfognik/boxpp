@@ -9,8 +9,8 @@
 #include "TemplateDefValidator.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
-#include "ledger/core/Certain.hpp"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/templates/chart/RakePoints.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 
@@ -27,24 +27,21 @@ namespace ledger::chart
 namespace
 {
 
-using ledger_api::CatalogCode;
-using ledger_api::CatalogNotes;
-
 // A chart code ("player_available") as its type; the error names the code.
-Result<CatalogCode> codeOf(const char* code) noexcept
+Result<ledger_api::CatalogCode> codeOf(const char* code) noexcept
 {
-  const auto typed = made(CatalogCode::create(code));
-  return typed.value ? typed : Result<CatalogCode>::fail(std::string(code) + ": " + typed.error);
+  const Result<ledger_api::CatalogCode> typed = asResult(ledger_api::CatalogCode::create(code));
+  return typed.value ? typed : Result<ledger_api::CatalogCode>::fail(std::string(code) + ": " + typed.error);
 }
 
 Result<OwnerTypeDef> ownerType(const OwnerType id, const char* code, const bool hasOwnerId) noexcept
 {
-  const auto typeCode = codeOf(code);
+  const Result<ledger_api::CatalogCode> typeCode = codeOf(code);
   if (!typeCode.value)
   {
     return Result<OwnerTypeDef>::fail(typeCode.error);
   }
-  return made(OwnerTypeDefValidator::create({
+  return asResult(OwnerTypeDefValidator::create({
     .id           = id,
     .code         = *typeCode.value,
     .has_owner_id = hasOwnerId,
@@ -53,12 +50,12 @@ Result<OwnerTypeDef> ownerType(const OwnerType id, const char* code, const bool 
 
 Result<RefTypeDef> refType(const RefType id, const char* code) noexcept
 {
-  const auto typeCode = codeOf(code);
+  const Result<ledger_api::CatalogCode> typeCode = codeOf(code);
   if (!typeCode.value)
   {
     return Result<RefTypeDef>::fail(typeCode.error);
   }
-  return made(RefTypeDefValidator::create({
+  return asResult(RefTypeDefValidator::create({
     .id   = id,
     .code = *typeCode.value,
   }));
@@ -66,357 +63,450 @@ Result<RefTypeDef> refType(const RefType id, const char* code) noexcept
 
 Result<LinkTypeDef> linkType(const LinkType id, const char* code) noexcept
 {
-  const auto typeCode = codeOf(code);
+  const Result<ledger_api::CatalogCode> typeCode = codeOf(code);
   if (!typeCode.value)
   {
     return Result<LinkTypeDef>::fail(typeCode.error);
   }
-  return made(LinkTypeDefValidator::create({
+  return asResult(LinkTypeDefValidator::create({
     .id   = id,
     .code = *typeCode.value,
   }));
 }
 
-void accountTypes(Catalog& catalog) noexcept
+// Adds one account type of the chart to `catalog` (a code or notes their types refuse is the
+// catalog's error).
+void describeAccountType(Catalog& catalog,
+                         const AccountType id,
+                         const char* code,
+                         const OwnerType ownerTypeId,
+                         const std::optional<RefType> refTypeId,
+                         const bool allowNegative,
+                         const char* notes) noexcept
 {
-  using enum AccountType;
-  const auto add =
-    [&catalog](AccountType id, const char* code, OwnerType ownerType, std::optional<RefType> refType, bool allowNegative, const char* notes) noexcept
+  const Result<ledger_api::CatalogCode> typeCode = codeOf(code);
+  const Result<ledger_api::CatalogNotes> words   = asResult(ledger_api::CatalogNotes::create(notes));
+  if (!typeCode.value || !words.value)
   {
-    const auto typeCode = codeOf(code);
-    const auto words    = made(CatalogNotes::create(notes));
-    if (!typeCode.value || !words.value)
-    {
-      catalog.addAccountType(Result<AccountTypeDef>::fail(typeCode.value ? std::string(code) + ": " + words.error : typeCode.error));
-      return;
-    }
-    catalog.addAccountType(made(AccountTypeDefValidator::create({
-      .id             = id,
-      .code           = *typeCode.value,
-      .owner_type_id  = ownerType,
-      .ref_type_id    = refType,
-      .allow_negative = allowNegative,
-      .notes          = *words.value,
-    })));
-  };
-
-  // Player money
-  add(PlayerAvailable,
-      "player_available",
-      OwnerType::Player,
-      std::nullopt,
-      false,
-      "Spendable and withdrawable money. Every credit to a player ends here unless it is locked.");
-  add(PlayerInWaitlist,
-      "player_in_waitlist",
-      OwnerType::Player,
-      RefType::QueueEntry,
-      false,
-      "Buy-in reserved while the player waits for a seat. Closed when the entry ends.");
-  add(PlayerInPlay,
-      "player_in_play",
-      OwnerType::Player,
-      RefType::GameSession,
-      false,
-      "Money brought into a game session and not yet taken out. Poker: chips on a table as of the last finished hand.");
-  add(PlayerPendingWithdrawal, "player_pending_withdrawal", OwnerType::Player, std::nullopt, false, "Money the player asked to withdraw, not yet paid out.");
-  add(PlayerWithheld,
-      "player_withheld",
-      OwnerType::Player,
-      RefType::PaymentTransaction,
-      false,
-      "Withdrawal declined by PRM: still the player's money, not playable or withdrawable. Terminal.");
-  add(PlayerDepositHold,
-      "player_deposit_hold",
-      OwnerType::Player,
-      RefType::PaymentTransaction,
-      false,
-      "Deposit received from the provider but held for PRM review.");
-  add(PlayerBonusDeposit,
-      "player_bonus_deposit",
-      OwnerType::Player,
-      RefType::Bonus,
-      false,
-      "The qualifying deposit a casino bonus locks: keyed by the deposit's uuid until the bonus activates, then by the bonus. "
-      "Playable, not withdrawable.");
-  add(PlayerDebt,
-      "player_debt",
-      OwnerType::Player,
-      std::nullopt,
-      true,
-      "Player debt from a chargeback, a refund after credit or a casino rollback of spent money. Negative = owed. Deposits repay it first.");
-  add(PlayerBonusWinnings,
-      "player_bonus_winnings",
-      OwnerType::Player,
-      RefType::Bonus,
-      false,
-      "Real winnings held by a live casino bonus: the player's money, playable, not withdrawable until the bonus settles.");
-
-  // Casino bonus counters, not money
-  add(BonusAllowance,
-      "bonus_allowance",
-      OwnerType::Player,
-      RefType::Bonus,
-      false,
-      "What a casino bonus may still pay into real money: its cash-out cap minus what it delivered (money type Allowance). "
-      "Closed when the bonus is cancelled.");
-  add(BonusControlSource,
-      "bonus_control_source",
-      OwnerType::House,
-      std::nullopt,
-      true,
-      "Counterpart of bonus allowances and live-bonus slots (money types Allowance and BonusSlot).");
-  add(BonusLiveSlot,
-      "bonus_live_slot",
-      OwnerType::Player,
-      std::nullopt,
-      false,
-      "1 while the player has a live casino bonus in the currency (money type BonusSlot): one at a time per currency.");
-  add(BonusLive, "bonus_live", OwnerType::Player, RefType::Bonus, false, "1 while this casino bonus is live (money type BonusSlot); closed when it settles.");
-  add(PlayerRakePoints,
-      "player_rake_points",
-      OwnerType::Player,
-      std::nullopt,
-      false,
-      "The player's participation rake, exact (a RakePoints money type: millionths of a minor unit). A counter, not money: the rake itself "
-      "is in house_rake. Only grows; rakeback, deposit and referral bonuses read it and pay money rounded once.");
-  add(HouseRakePointsIssuer,
-      "house_rake_points_issuer",
-      OwnerType::House,
-      RefType::Shard,
-      true,
-      "Counterpart of rake attribution (a RakePoints money type): minus every point issued, i.e. minus house_rake x 1,000,000. Sharded.");
-
-  // Tournaments
-  add(TournamentPool,
-      "tournament_pool",
-      OwnerType::Pool,
-      RefType::Competition,
-      false,
-      "Prize pool held for the participants (a liability, not house income). Must be 0 when the tournament closes.");
-  add(TournamentChipIssuer,
-      "tournament_chip_issuer",
-      OwnerType::Pool,
-      RefType::Competition,
-      true,
-      "Issues a tournament's chips (money type TournamentChips): minus the chips in play. Must be 0 when the tournament closes.");
-
-  // House income
-  add(HouseRake,
-      "house_rake",
-      OwnerType::House,
-      RefType::Shard,
-      false,
-      "Commission from player-vs-player games (poker rake). Sharded; who paid is on each transfer.");
-  add(HouseFeeIncome,
-      "house_fee_income",
-      OwnerType::House,
-      RefType::Shard,
-      true,
-      "Fees the house charges and keeps, other than rake (tournament fee, withdrawal fee, a closed pool's rest). Negative only after refunds.");
-  add(HouseConfiscation, "house_confiscation", OwnerType::House, std::nullopt, false, "Money taken from players for good (FundsConfiscated).");
-  add(HouseBonusForfeit,
-      "house_bonus_forfeit",
-      OwnerType::House,
-      std::nullopt,
-      false,
-      "Bonus money the player loses: cancel, expiry, above the max-cashout cap, wins on a dead bonus.");
-
-  // House expenses
-  add(HouseBonusExpense, "house_bonus_expense", OwnerType::House, RefType::Campaign, true, "Every promotional credit, per campaign.");
-  add(HouseRakebackExpense, "house_rakeback_expense", OwnerType::House, std::nullopt, true, "Rakeback returned to players.");
-  add(HousePayrollExpense, "house_payroll_expense", OwnerType::House, std::nullopt, true, "Money paid to people for work, credited to their game balance.");
-  add(HouseCompensationExpense, "house_compensation_expense", OwnerType::House, std::nullopt, true, "Money paid to make good a problem the house caused.");
-  add(HouseOverlayExpense, "house_overlay_expense", OwnerType::House, std::nullopt, true, "Tournament overlay: the house tops up a guaranteed prize pool.");
-  add(HousePspFeeExpense, "house_psp_fee_expense", OwnerType::House, RefType::Counterparty, true, "Payment-provider fees the house absorbs.");
-  add(HouseBadDebtExpense, "house_bad_debt_expense", OwnerType::House, std::nullopt, true, "Player debt the house writes off.");
-  add(HouseManagedFloat, "house_managed_float", OwnerType::House, std::nullopt, true, "Source and sink of money for house-managed players.");
-
-  // Counterparties and operations
-  add(ProviderClearing,
-      "provider_clearing",
-      OwnerType::External,
-      RefType::Counterparty,
-      true,
-      "Money in transit with a payment provider; must match its settlement reports.");
-  add(CasinoAggregatorClearing,
-      "casino_aggregator_clearing",
-      OwnerType::External,
-      RefType::Counterparty,
-      true,
-      "Money in transit with a casino aggregator (net casino result, GGR).");
-  add(TaxPayable, "tax_payable", OwnerType::External, RefType::Country, false, "Country tax we withhold from players and owe to a tax authority.");
-  add(HouseFxPosition,
-      "house_fx_position",
-      OwnerType::House,
-      std::nullopt,
-      true,
-      "Open currency exposure from conversions, one per currency (its money config).");
-  add(HouseManualAdjustment,
-      "house_manual_adjustment",
-      OwnerType::House,
-      std::nullopt,
-      true,
-      "Counterpart of manual balance edits by staff (actor and comment mandatory).");
-  add(HouseOpeningBalance,
-      "house_opening_balance",
-      OwnerType::House,
-      std::nullopt,
-      true,
-      "Counterpart of balances that come from outside the ledger's history: cut-over openings, presaved balances, starting grants.");
+    catalog.addAccountType(Result<AccountTypeDef>::fail(typeCode.value ? std::string(code) + ": " + words.error : typeCode.error));
+    return;
+  }
+  catalog.addAccountType(asResult(AccountTypeDefValidator::create({
+    .id             = id,
+    .code           = *typeCode.value,
+    .owner_type_id  = ownerTypeId,
+    .ref_type_id    = refTypeId,
+    .allow_negative = allowNegative,
+    .notes          = *words.value,
+  })));
 }
 
-void templates(Catalog& catalog) noexcept
+// Adds one journal entry template of the chart, version 1, enabled, with the flows it allows (a
+// code its type refuses is the catalog's error).
+void describeTemplate(Catalog& catalog,
+                      const JournalTemplate id,
+                      const char* code,
+                      const std::initializer_list<std::pair<AccountType, AccountType>> flows,
+                      const bool requiresActor = false) noexcept
 {
-  using enum AccountType;
-  const auto add =
-    [&catalog](JournalTemplate id, const char* code, std::initializer_list<std::pair<AccountType, AccountType>> flows, bool requiresActor = false) noexcept
+  const Result<ledger_api::CatalogCode> templateCode = codeOf(code);
+  if (!templateCode.value)
   {
-    const auto templateCode = codeOf(code);
-    if (!templateCode.value)
-    {
-      catalog.addTemplate(Result<TemplateDef>::fail(templateCode.error));
-      return;
-    }
-    std::vector<AccountFlow> allowed;
-    allowed.reserve(flows.size());
-    for (const auto& [from, to] : flows)
-    {
-      allowed.push_back(certain(AccountFlowValidator::create({
-                                  .from_type_id = from,
-                                  .to_type_id   = to,
-                                }),
-                                "a flow"));
-    }
-    catalog.addTemplate(made(TemplateDefValidator::create({
-      .template_id      = id,
-      .template_version = version1(),
-      .code             = *templateCode.value,
-      .flows            = std::move(allowed),
-      .requires_actor   = requiresActor,
-      .enabled          = true,
-    })));
-  };
+    catalog.addTemplate(Result<TemplateDef>::fail(templateCode.error));
+    return;
+  }
+  std::vector<AccountFlow> allowed;
+  allowed.reserve(flows.size());
+  for (const auto& [from, to] : flows)
+  {
+    allowed.push_back(expectValid(AccountFlowValidator::create({
+                                    .from_type_id = from,
+                                    .to_type_id   = to,
+                                  }),
+                                  "a flow"));
+  }
+  catalog.addTemplate(asResult(TemplateDefValidator::create({
+    .template_id      = id,
+    .template_version = version1(),
+    .code             = *templateCode.value,
+    .flows            = std::move(allowed),
+    .requires_actor   = requiresActor,
+    .enabled          = true,
+  })));
+}
+
+// The chart of accounts: every AccountType's owner, ref, sign and notes.
+void addAccountTypes(Catalog& catalog) noexcept
+{
+  using enum AccountType; // the account types by their bare names in this table
+
+  // Player money
+  describeAccountType(catalog,
+                      PlayerAvailable,
+                      "player_available",
+                      OwnerType::Player,
+                      std::nullopt,
+                      false,
+                      "Spendable and withdrawable money. Every credit to a player ends here unless it is locked.");
+  describeAccountType(catalog,
+                      PlayerInWaitlist,
+                      "player_in_waitlist",
+                      OwnerType::Player,
+                      RefType::QueueEntry,
+                      false,
+                      "Buy-in reserved while the player waits for a seat. Closed when the entry ends.");
+  describeAccountType(catalog,
+                      PlayerInPlay,
+                      "player_in_play",
+                      OwnerType::Player,
+                      RefType::GameSession,
+                      false,
+                      "Money brought into a game session and not yet taken out. Poker: chips on a table as of the last finished hand.");
+  describeAccountType(catalog,
+                      PlayerPendingWithdrawal,
+                      "player_pending_withdrawal",
+                      OwnerType::Player,
+                      std::nullopt,
+                      false,
+                      "Money the player asked to withdraw, not yet paid out.");
+  describeAccountType(catalog,
+                      PlayerWithheld,
+                      "player_withheld",
+                      OwnerType::Player,
+                      RefType::PaymentTransaction,
+                      false,
+                      "Withdrawal declined by PRM: still the player's money, not playable or withdrawable. Terminal.");
+  describeAccountType(catalog,
+                      PlayerDepositHold,
+                      "player_deposit_hold",
+                      OwnerType::Player,
+                      RefType::PaymentTransaction,
+                      false,
+                      "Deposit received from the provider but held for PRM review.");
+  describeAccountType(catalog,
+                      PlayerBonusDeposit,
+                      "player_bonus_deposit",
+                      OwnerType::Player,
+                      RefType::Bonus,
+                      false,
+                      "The qualifying deposit a casino bonus locks: keyed by the deposit's uuid until the bonus activates, then by the bonus. "
+                      "Playable, not withdrawable.");
+  describeAccountType(catalog,
+                      PlayerDebt,
+                      "player_debt",
+                      OwnerType::Player,
+                      std::nullopt,
+                      true,
+                      "Player debt from a chargeback, a refund after credit or a casino rollback of spent money. Negative = owed. Deposits repay it first.");
+  describeAccountType(catalog,
+                      PlayerBonusWinnings,
+                      "player_bonus_winnings",
+                      OwnerType::Player,
+                      RefType::Bonus,
+                      false,
+                      "Real winnings held by a live casino bonus: the player's money, playable, not withdrawable until the bonus settles.");
+
+  // Casino bonus counters, not money
+  describeAccountType(catalog,
+                      BonusAllowance,
+                      "bonus_allowance",
+                      OwnerType::Player,
+                      RefType::Bonus,
+                      false,
+                      "What a casino bonus may still pay into real money: its cash-out cap minus what it delivered (money type Allowance). "
+                      "Closed when the bonus is cancelled.");
+  describeAccountType(catalog,
+                      BonusControlSource,
+                      "bonus_control_source",
+                      OwnerType::House,
+                      std::nullopt,
+                      true,
+                      "Counterpart of bonus allowances and live-bonus slots (money types Allowance and BonusSlot).");
+  describeAccountType(catalog,
+                      BonusLiveSlot,
+                      "bonus_live_slot",
+                      OwnerType::Player,
+                      std::nullopt,
+                      false,
+                      "1 while the player has a live casino bonus in the currency (money type BonusSlot): one at a time per currency.");
+  describeAccountType(catalog,
+                      BonusLive,
+                      "bonus_live",
+                      OwnerType::Player,
+                      RefType::Bonus,
+                      false,
+                      "1 while this casino bonus is live (money type BonusSlot); closed when it settles.");
+  describeAccountType(catalog,
+                      PlayerRakePoints,
+                      "player_rake_points",
+                      OwnerType::Player,
+                      std::nullopt,
+                      false,
+                      "The player's participation rake, exact (a RakePoints money type: millionths of a minor unit). A counter, not money: the rake itself "
+                      "is in house_rake. Only grows; rakeback, deposit and referral bonuses read it and pay money rounded once.");
+  describeAccountType(catalog,
+                      HouseRakePointsIssuer,
+                      "house_rake_points_issuer",
+                      OwnerType::House,
+                      RefType::Shard,
+                      true,
+                      "Counterpart of rake attribution (a RakePoints money type): minus every point issued, i.e. minus house_rake x 1,000,000. Sharded.");
+
+  // Tournaments
+  describeAccountType(catalog,
+                      TournamentPool,
+                      "tournament_pool",
+                      OwnerType::Pool,
+                      RefType::Competition,
+                      false,
+                      "Prize pool held for the participants (a liability, not house income). Must be 0 when the tournament closes.");
+  describeAccountType(catalog,
+                      TournamentChipIssuer,
+                      "tournament_chip_issuer",
+                      OwnerType::Pool,
+                      RefType::Competition,
+                      true,
+                      "Issues a tournament's chips (money type TournamentChips): minus the chips in play. Must be 0 when the tournament closes.");
+
+  // House income
+  describeAccountType(catalog,
+                      HouseRake,
+                      "house_rake",
+                      OwnerType::House,
+                      RefType::Shard,
+                      false,
+                      "Commission from player-vs-player games (poker rake). Sharded; who paid is on each transfer.");
+  describeAccountType(catalog,
+                      HouseFeeIncome,
+                      "house_fee_income",
+                      OwnerType::House,
+                      RefType::Shard,
+                      true,
+                      "Fees the house charges and keeps, other than rake (tournament fee, withdrawal fee, a closed pool's rest). Negative only after refunds.");
+  describeAccountType(
+    catalog, HouseConfiscation, "house_confiscation", OwnerType::House, std::nullopt, false, "Money taken from players for good (FundsConfiscated).");
+  describeAccountType(catalog,
+                      HouseBonusForfeit,
+                      "house_bonus_forfeit",
+                      OwnerType::House,
+                      std::nullopt,
+                      false,
+                      "Bonus money the player loses: cancel, expiry, above the max-cashout cap, wins on a dead bonus.");
+
+  // House expenses
+  describeAccountType(catalog, HouseBonusExpense, "house_bonus_expense", OwnerType::House, RefType::Campaign, true, "Every promotional credit, per campaign.");
+  describeAccountType(catalog, HouseRakebackExpense, "house_rakeback_expense", OwnerType::House, std::nullopt, true, "Rakeback returned to players.");
+  describeAccountType(catalog,
+                      HousePayrollExpense,
+                      "house_payroll_expense",
+                      OwnerType::House,
+                      std::nullopt,
+                      true,
+                      "Money paid to people for work, credited to their game balance.");
+  describeAccountType(catalog,
+                      HouseCompensationExpense,
+                      "house_compensation_expense",
+                      OwnerType::House,
+                      std::nullopt,
+                      true,
+                      "Money paid to make good a problem the house caused.");
+  describeAccountType(catalog,
+                      HouseOverlayExpense,
+                      "house_overlay_expense",
+                      OwnerType::House,
+                      std::nullopt,
+                      true,
+                      "Tournament overlay: the house tops up a guaranteed prize pool.");
+  describeAccountType(
+    catalog, HousePspFeeExpense, "house_psp_fee_expense", OwnerType::House, RefType::Counterparty, true, "Payment-provider fees the house absorbs.");
+  describeAccountType(catalog, HouseBadDebtExpense, "house_bad_debt_expense", OwnerType::House, std::nullopt, true, "Player debt the house writes off.");
+  describeAccountType(
+    catalog, HouseManagedFloat, "house_managed_float", OwnerType::House, std::nullopt, true, "Source and sink of money for house-managed players.");
+
+  // Counterparties and operations
+  describeAccountType(catalog,
+                      ProviderClearing,
+                      "provider_clearing",
+                      OwnerType::External,
+                      RefType::Counterparty,
+                      true,
+                      "Money in transit with a payment provider; must match its settlement reports.");
+  describeAccountType(catalog,
+                      CasinoAggregatorClearing,
+                      "casino_aggregator_clearing",
+                      OwnerType::External,
+                      RefType::Counterparty,
+                      true,
+                      "Money in transit with a casino aggregator (net casino result, GGR).");
+  describeAccountType(
+    catalog, TaxPayable, "tax_payable", OwnerType::External, RefType::Country, false, "Country tax we withhold from players and owe to a tax authority.");
+  describeAccountType(catalog,
+                      HouseFxPosition,
+                      "house_fx_position",
+                      OwnerType::House,
+                      std::nullopt,
+                      true,
+                      "Open currency exposure from conversions, one per currency (its money config).");
+  describeAccountType(catalog,
+                      HouseManualAdjustment,
+                      "house_manual_adjustment",
+                      OwnerType::House,
+                      std::nullopt,
+                      true,
+                      "Counterpart of manual balance edits by staff (actor and comment mandatory).");
+  describeAccountType(catalog,
+                      HouseOpeningBalance,
+                      "house_opening_balance",
+                      OwnerType::House,
+                      std::nullopt,
+                      true,
+                      "Counterpart of balances that come from outside the ledger's history: cut-over openings, presaved balances, starting grants.");
+}
+
+// The template registry: every JournalTemplate and the flows between account types it allows.
+void addTemplates(Catalog& catalog) noexcept
+{
+  using enum AccountType; // the account types by their bare names in this table
 
   // payments
-  add(JournalTemplate::DepositApproved,
-      "deposit_approved",
-      {{ProviderClearing, PlayerDebt}, {ProviderClearing, PlayerAvailable}, {HousePspFeeExpense, ProviderClearing}});
-  add(JournalTemplate::DepositHeld, "deposit_held", {{ProviderClearing, PlayerDepositHold}});
-  add(JournalTemplate::DepositReleased, "deposit_released", {{PlayerDepositHold, PlayerDebt}, {PlayerDepositHold, PlayerAvailable}});
-  add(JournalTemplate::DepositRefunded, "deposit_refunded", {{PlayerDepositHold, ProviderClearing}});
-  add(JournalTemplate::WithdrawalRequested, "withdrawal_requested", {{PlayerAvailable, PlayerPendingWithdrawal}, {PlayerAvailable, HouseBonusForfeit}});
-  add(JournalTemplate::WithdrawalPaid,
-      "withdrawal_paid",
-      {{PlayerPendingWithdrawal, ProviderClearing}, {PlayerPendingWithdrawal, HouseFeeIncome}, {PlayerPendingWithdrawal, TaxPayable}});
-  add(JournalTemplate::WithdrawalReturned, "withdrawal_returned", {{PlayerPendingWithdrawal, PlayerAvailable}});
-  add(JournalTemplate::WithdrawalWithheld, "withdrawal_withheld", {{PlayerPendingWithdrawal, PlayerWithheld}});
-  add(JournalTemplate::FundsConfiscated,
-      "funds_confiscated",
-      {{PlayerAvailable, HouseConfiscation}, {PlayerPendingWithdrawal, HouseConfiscation}, {PlayerWithheld, HouseConfiscation}},
-      true);
-  add(JournalTemplate::DepositChargedBack, "deposit_charged_back", {{PlayerAvailable, ProviderClearing}, {PlayerDebt, ProviderClearing}});
-  add(JournalTemplate::DebtWrittenOff, "debt_written_off", {{HouseBadDebtExpense, PlayerDebt}}, true);
+  describeTemplate(catalog,
+                   JournalTemplate::DepositApproved,
+                   "deposit_approved",
+                   {{ProviderClearing, PlayerDebt}, {ProviderClearing, PlayerAvailable}, {HousePspFeeExpense, ProviderClearing}});
+  describeTemplate(catalog, JournalTemplate::DepositHeld, "deposit_held", {{ProviderClearing, PlayerDepositHold}});
+  describeTemplate(catalog, JournalTemplate::DepositReleased, "deposit_released", {{PlayerDepositHold, PlayerDebt}, {PlayerDepositHold, PlayerAvailable}});
+  describeTemplate(catalog, JournalTemplate::DepositRefunded, "deposit_refunded", {{PlayerDepositHold, ProviderClearing}});
+  describeTemplate(
+    catalog, JournalTemplate::WithdrawalRequested, "withdrawal_requested", {{PlayerAvailable, PlayerPendingWithdrawal}, {PlayerAvailable, HouseBonusForfeit}});
+  describeTemplate(catalog,
+                   JournalTemplate::WithdrawalPaid,
+                   "withdrawal_paid",
+                   {{PlayerPendingWithdrawal, ProviderClearing}, {PlayerPendingWithdrawal, HouseFeeIncome}, {PlayerPendingWithdrawal, TaxPayable}});
+  describeTemplate(catalog, JournalTemplate::WithdrawalReturned, "withdrawal_returned", {{PlayerPendingWithdrawal, PlayerAvailable}});
+  describeTemplate(catalog, JournalTemplate::WithdrawalWithheld, "withdrawal_withheld", {{PlayerPendingWithdrawal, PlayerWithheld}});
+  describeTemplate(catalog,
+                   JournalTemplate::FundsConfiscated,
+                   "funds_confiscated",
+                   {{PlayerAvailable, HouseConfiscation}, {PlayerPendingWithdrawal, HouseConfiscation}, {PlayerWithheld, HouseConfiscation}},
+                   true);
+  describeTemplate(catalog, JournalTemplate::DepositChargedBack, "deposit_charged_back", {{PlayerAvailable, ProviderClearing}, {PlayerDebt, ProviderClearing}});
+  describeTemplate(catalog, JournalTemplate::DebtWrittenOff, "debt_written_off", {{HouseBadDebtExpense, PlayerDebt}}, true);
 
   // poker
-  add(JournalTemplate::PokerWaitlistReserved, "poker_waitlist_reserved", {{PlayerAvailable, PlayerInWaitlist}});
-  add(JournalTemplate::PokerWaitlistReturned, "poker_waitlist_returned", {{PlayerInWaitlist, PlayerAvailable}});
-  add(JournalTemplate::PokerBoughtIn,
-      "poker_bought_in",
-      {{PlayerAvailable, PlayerInPlay}, {PlayerInWaitlist, PlayerInPlay}, {PlayerInWaitlist, PlayerAvailable}});
-  add(JournalTemplate::PokerHandSettled,
-      "poker_hand_settled",
-      {{PlayerInPlay, PlayerInPlay}, {PlayerInPlay, HouseRake}, {HouseRakePointsIssuer, PlayerRakePoints}});
-  add(JournalTemplate::PokerCashedOut, "poker_cashed_out", {{PlayerInPlay, PlayerAvailable}});
-  add(JournalTemplate::PokerRestored, "poker_restored", {{PlayerInPlay, PlayerAvailable}, {PlayerInWaitlist, PlayerAvailable}});
-  add(JournalTemplate::PokerRakebackPaid, "poker_rakeback_paid", {{HouseRakebackExpense, PlayerAvailable}, {HouseRakebackExpense, PlayerInPlay}});
-  add(JournalTemplate::PokerHandNetsSettled,
-      "poker_hand_nets_settled",
-      {{PlayerInPlay, PlayerInPlay}, {PlayerInPlay, HouseRake}, {HouseRakePointsIssuer, PlayerRakePoints}});
+  describeTemplate(catalog, JournalTemplate::PokerWaitlistReserved, "poker_waitlist_reserved", {{PlayerAvailable, PlayerInWaitlist}});
+  describeTemplate(catalog, JournalTemplate::PokerWaitlistReturned, "poker_waitlist_returned", {{PlayerInWaitlist, PlayerAvailable}});
+  describeTemplate(catalog,
+                   JournalTemplate::PokerBoughtIn,
+                   "poker_bought_in",
+                   {{PlayerAvailable, PlayerInPlay}, {PlayerInWaitlist, PlayerInPlay}, {PlayerInWaitlist, PlayerAvailable}});
+  describeTemplate(catalog,
+                   JournalTemplate::PokerHandSettled,
+                   "poker_hand_settled",
+                   {{PlayerInPlay, PlayerInPlay}, {PlayerInPlay, HouseRake}, {HouseRakePointsIssuer, PlayerRakePoints}});
+  describeTemplate(catalog, JournalTemplate::PokerCashedOut, "poker_cashed_out", {{PlayerInPlay, PlayerAvailable}});
+  describeTemplate(catalog, JournalTemplate::PokerRestored, "poker_restored", {{PlayerInPlay, PlayerAvailable}, {PlayerInWaitlist, PlayerAvailable}});
+  describeTemplate(
+    catalog, JournalTemplate::PokerRakebackPaid, "poker_rakeback_paid", {{HouseRakebackExpense, PlayerAvailable}, {HouseRakebackExpense, PlayerInPlay}});
+  describeTemplate(catalog,
+                   JournalTemplate::PokerHandNetsSettled,
+                   "poker_hand_nets_settled",
+                   {{PlayerInPlay, PlayerInPlay}, {PlayerInPlay, HouseRake}, {HouseRakePointsIssuer, PlayerRakePoints}});
 
   // tournaments
-  add(JournalTemplate::TournamentRefunded,
-      "tournament_refunded",
-      {{TournamentPool, PlayerAvailable}, {HouseFeeIncome, PlayerAvailable}, {PlayerInPlay, TournamentChipIssuer}});
-  add(JournalTemplate::TournamentPrizeAwarded, "tournament_prize_awarded", {{TournamentPool, PlayerAvailable}, {HouseOverlayExpense, TournamentPool}});
-  add(JournalTemplate::TournamentBoughtIn,
-      "tournament_bought_in",
-      {{PlayerAvailable, TournamentPool},
-       {PlayerAvailable, HouseFeeIncome},
-       {PlayerInWaitlist, TournamentPool},
-       {PlayerInWaitlist, HouseFeeIncome},
-       {PlayerInWaitlist, PlayerAvailable},
-       {TournamentChipIssuer, PlayerInPlay}});
-  add(JournalTemplate::TournamentClosed, "tournament_closed", {{TournamentPool, HouseFeeIncome}});
-  add(JournalTemplate::TournamentCashedOut, "tournament_cashed_out", {{PlayerInPlay, TournamentChipIssuer}});
+  describeTemplate(catalog,
+                   JournalTemplate::TournamentRefunded,
+                   "tournament_refunded",
+                   {{TournamentPool, PlayerAvailable}, {HouseFeeIncome, PlayerAvailable}, {PlayerInPlay, TournamentChipIssuer}});
+  describeTemplate(
+    catalog, JournalTemplate::TournamentPrizeAwarded, "tournament_prize_awarded", {{TournamentPool, PlayerAvailable}, {HouseOverlayExpense, TournamentPool}});
+  describeTemplate(catalog,
+                   JournalTemplate::TournamentBoughtIn,
+                   "tournament_bought_in",
+                   {{PlayerAvailable, TournamentPool},
+                    {PlayerAvailable, HouseFeeIncome},
+                    {PlayerInWaitlist, TournamentPool},
+                    {PlayerInWaitlist, HouseFeeIncome},
+                    {PlayerInWaitlist, PlayerAvailable},
+                    {TournamentChipIssuer, PlayerInPlay}});
+  describeTemplate(catalog, JournalTemplate::TournamentClosed, "tournament_closed", {{TournamentPool, HouseFeeIncome}});
+  describeTemplate(catalog, JournalTemplate::TournamentCashedOut, "tournament_cashed_out", {{PlayerInPlay, TournamentChipIssuer}});
 
   // casino
-  add(JournalTemplate::CasinoBetPlaced,
-      "casino_bet_placed",
-      {{PlayerAvailable, CasinoAggregatorClearing}, {PlayerBonusDeposit, CasinoAggregatorClearing}, {PlayerBonusWinnings, CasinoAggregatorClearing}});
-  add(JournalTemplate::CasinoWinPaid,
-      "casino_win_paid",
-      {{CasinoAggregatorClearing, PlayerAvailable},
-       {CasinoAggregatorClearing, HouseBonusForfeit},
-       {CasinoAggregatorClearing, PlayerBonusWinnings},
-       {BonusAllowance, BonusControlSource}});
-  add(JournalTemplate::CasinoRolledBack,
-      "casino_rolled_back",
-      {{CasinoAggregatorClearing, PlayerAvailable},
-       {PlayerAvailable, CasinoAggregatorClearing},
-       {PlayerDebt, CasinoAggregatorClearing},
-       {CasinoAggregatorClearing, PlayerBonusDeposit},
-       {CasinoAggregatorClearing, PlayerBonusWinnings},
-       {PlayerBonusWinnings, CasinoAggregatorClearing},
-       {CasinoAggregatorClearing, HouseBonusForfeit},
-       {HouseBonusForfeit, CasinoAggregatorClearing},
-       {BonusAllowance, BonusControlSource}});
-  add(JournalTemplate::CasinoDepositReserved, "casino_deposit_reserved", {{PlayerAvailable, PlayerBonusDeposit}});
-  add(JournalTemplate::CasinoDepositReleased, "casino_deposit_released", {{PlayerBonusDeposit, PlayerAvailable}});
-  add(JournalTemplate::CasinoBonusActivated,
-      "casino_bonus_activated",
-      {{PlayerBonusDeposit, PlayerBonusDeposit}, {BonusControlSource, BonusAllowance}, {BonusControlSource, BonusLiveSlot}, {BonusControlSource, BonusLive}});
-  add(JournalTemplate::CasinoBonusWinHeld, "casino_bonus_win_held", {{PlayerAvailable, PlayerBonusWinnings}});
-  add(JournalTemplate::CasinoBonusSettled,
-      "casino_bonus_settled",
-      {{PlayerBonusWinnings, PlayerAvailable},
-       {PlayerBonusWinnings, HouseBonusForfeit},
-       {HouseBonusExpense, PlayerAvailable},
-       {PlayerBonusDeposit, PlayerAvailable},
-       {BonusControlSource, BonusAllowance},
-       {BonusAllowance, BonusControlSource},
-       {BonusLiveSlot, BonusControlSource},
-       {BonusLive, BonusControlSource}});
+  describeTemplate(
+    catalog,
+    JournalTemplate::CasinoBetPlaced,
+    "casino_bet_placed",
+    {{PlayerAvailable, CasinoAggregatorClearing}, {PlayerBonusDeposit, CasinoAggregatorClearing}, {PlayerBonusWinnings, CasinoAggregatorClearing}});
+  describeTemplate(catalog,
+                   JournalTemplate::CasinoWinPaid,
+                   "casino_win_paid",
+                   {{CasinoAggregatorClearing, PlayerAvailable},
+                    {CasinoAggregatorClearing, HouseBonusForfeit},
+                    {CasinoAggregatorClearing, PlayerBonusWinnings},
+                    {BonusAllowance, BonusControlSource}});
+  describeTemplate(catalog,
+                   JournalTemplate::CasinoRolledBack,
+                   "casino_rolled_back",
+                   {{CasinoAggregatorClearing, PlayerAvailable},
+                    {PlayerAvailable, CasinoAggregatorClearing},
+                    {PlayerDebt, CasinoAggregatorClearing},
+                    {CasinoAggregatorClearing, PlayerBonusDeposit},
+                    {CasinoAggregatorClearing, PlayerBonusWinnings},
+                    {PlayerBonusWinnings, CasinoAggregatorClearing},
+                    {CasinoAggregatorClearing, HouseBonusForfeit},
+                    {HouseBonusForfeit, CasinoAggregatorClearing},
+                    {BonusAllowance, BonusControlSource}});
+  describeTemplate(catalog, JournalTemplate::CasinoDepositReserved, "casino_deposit_reserved", {{PlayerAvailable, PlayerBonusDeposit}});
+  describeTemplate(catalog, JournalTemplate::CasinoDepositReleased, "casino_deposit_released", {{PlayerBonusDeposit, PlayerAvailable}});
+  describeTemplate(
+    catalog,
+    JournalTemplate::CasinoBonusActivated,
+    "casino_bonus_activated",
+    {{PlayerBonusDeposit, PlayerBonusDeposit}, {BonusControlSource, BonusAllowance}, {BonusControlSource, BonusLiveSlot}, {BonusControlSource, BonusLive}});
+  describeTemplate(catalog, JournalTemplate::CasinoBonusWinHeld, "casino_bonus_win_held", {{PlayerAvailable, PlayerBonusWinnings}});
+  describeTemplate(catalog,
+                   JournalTemplate::CasinoBonusSettled,
+                   "casino_bonus_settled",
+                   {{PlayerBonusWinnings, PlayerAvailable},
+                    {PlayerBonusWinnings, HouseBonusForfeit},
+                    {HouseBonusExpense, PlayerAvailable},
+                    {PlayerBonusDeposit, PlayerAvailable},
+                    {BonusControlSource, BonusAllowance},
+                    {BonusAllowance, BonusControlSource},
+                    {BonusLiveSlot, BonusControlSource},
+                    {BonusLive, BonusControlSource}});
 
   // promotions, transfers and operations
-  add(JournalTemplate::PromoCredited, "promo_credited", {{HouseBonusExpense, PlayerAvailable}, {HouseBonusExpense, PlayerInPlay}});
-  add(JournalTemplate::CompensationPaid, "compensation_paid", {{HouseCompensationExpense, PlayerAvailable}});
-  add(JournalTemplate::PayrollPaid, "payroll_paid", {{HousePayrollExpense, PlayerAvailable}, {PlayerAvailable, HousePayrollExpense}});
-  add(JournalTemplate::P2pTransferred, "p2p_transferred", {{PlayerAvailable, PlayerAvailable}});
-  add(JournalTemplate::ManagedToppedUp, "managed_topped_up", {{HouseManagedFloat, PlayerAvailable}});
-  add(JournalTemplate::ManagedFlushed, "managed_flushed", {{PlayerAvailable, HouseManagedFloat}});
-  add(JournalTemplate::BalanceAdjusted, "balance_adjusted", {{HouseManualAdjustment, PlayerAvailable}, {PlayerAvailable, HouseManualAdjustment}}, true);
-  add(JournalTemplate::BalanceOpened,
-      "balance_opened",
-      {{HouseOpeningBalance, PlayerAvailable},
-       {HouseOpeningBalance, PlayerInPlay},
-       {HouseOpeningBalance, PlayerInWaitlist},
-       {HouseOpeningBalance, PlayerPendingWithdrawal},
-       {HouseOpeningBalance, PlayerWithheld}});
-  add(JournalTemplate::CurrencyConverted, "currency_converted", {{PlayerAvailable, HouseFxPosition}, {HouseFxPosition, PlayerAvailable}});
+  describeTemplate(catalog, JournalTemplate::PromoCredited, "promo_credited", {{HouseBonusExpense, PlayerAvailable}, {HouseBonusExpense, PlayerInPlay}});
+  describeTemplate(catalog, JournalTemplate::CompensationPaid, "compensation_paid", {{HouseCompensationExpense, PlayerAvailable}});
+  describeTemplate(catalog, JournalTemplate::PayrollPaid, "payroll_paid", {{HousePayrollExpense, PlayerAvailable}, {PlayerAvailable, HousePayrollExpense}});
+  describeTemplate(catalog, JournalTemplate::P2pTransferred, "p2p_transferred", {{PlayerAvailable, PlayerAvailable}});
+  describeTemplate(catalog, JournalTemplate::ManagedToppedUp, "managed_topped_up", {{HouseManagedFloat, PlayerAvailable}});
+  describeTemplate(catalog, JournalTemplate::ManagedFlushed, "managed_flushed", {{PlayerAvailable, HouseManagedFloat}});
+  describeTemplate(
+    catalog, JournalTemplate::BalanceAdjusted, "balance_adjusted", {{HouseManualAdjustment, PlayerAvailable}, {PlayerAvailable, HouseManualAdjustment}}, true);
+  describeTemplate(catalog,
+                   JournalTemplate::BalanceOpened,
+                   "balance_opened",
+                   {{HouseOpeningBalance, PlayerAvailable},
+                    {HouseOpeningBalance, PlayerInPlay},
+                    {HouseOpeningBalance, PlayerInWaitlist},
+                    {HouseOpeningBalance, PlayerPendingWithdrawal},
+                    {HouseOpeningBalance, PlayerWithheld}});
+  describeTemplate(catalog, JournalTemplate::CurrencyConverted, "currency_converted", {{PlayerAvailable, HouseFxPosition}, {HouseFxPosition, PlayerAvailable}});
 }
 
 // Invariant I11's link: the rake points issued (-Σ house_rake_points_issuer) are house_rake x
 // kRakePointsPerMinor, per money config.
 Result<BalanceLinkDef> rakePointsLink() noexcept
 {
-  const auto name  = codeOf("rake_points");
-  const auto ratio = made(PositiveCents::create(kRakePointsPerMinor));
+  const Result<ledger_api::CatalogCode> name = codeOf("rake_points");
+  const Result<PositiveCents> ratio          = asResult(PositiveCents::create(kRakePointsPerMinor));
   if (!name.value || !ratio.value)
   {
     return Result<BalanceLinkDef>::fail(name.value ? ratio.error : name.error);
   }
-  return made(BalanceLinkDefValidator::create({
+  return asResult(BalanceLinkDefValidator::create({
     .name           = *name.value,
     .source_type_id = AccountType::HouseRake,
     .target_type_id = AccountType::HouseRakePointsIssuer,
@@ -456,8 +546,8 @@ std::shared_ptr<Catalog> standardCatalog() noexcept
   catalog->addLinkType(linkType(LinkType::Campaign, "campaign"));
   catalog->addLinkType(linkType(LinkType::JournalEntry, "journal_entry"));
 
-  accountTypes(*catalog);
-  templates(*catalog);
+  addAccountTypes(*catalog);
+  addTemplates(*catalog);
   catalog->addBalanceLink(rakePointsLink(), rakePointsMoneyConfig);
   return catalog;
 }

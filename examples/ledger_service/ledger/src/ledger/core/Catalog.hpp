@@ -34,18 +34,18 @@ class Catalog
 public:
   // Each returns the error it recorded, or nullopt. A definition its model refused (a Result
   // without a value) is recorded as an error too.
-  std::optional<std::string> addOwnerType(const OwnerTypeDef& def) noexcept;
-  std::optional<std::string> addRefType(const RefTypeDef& def) noexcept;
-  std::optional<std::string> addLinkType(const LinkTypeDef& def) noexcept;
-  std::optional<std::string> addAccountType(const AccountTypeDef& def) noexcept;
-  std::optional<std::string> addTemplate(const TemplateDef& def) noexcept;
+  std::optional<std::string> addOwnerType(const OwnerTypeDef& definition) noexcept;
+  std::optional<std::string> addRefType(const RefTypeDef& definition) noexcept;
+  std::optional<std::string> addLinkType(const LinkTypeDef& definition) noexcept;
+  std::optional<std::string> addAccountType(const AccountTypeDef& definition) noexcept;
+  std::optional<std::string> addTemplate(const TemplateDef& definition) noexcept;
   std::optional<std::string> addBalanceLink(const BalanceLink& link) noexcept;
-  std::optional<std::string> addOwnerType(const Result<OwnerTypeDef>& def) noexcept;
-  std::optional<std::string> addRefType(const Result<RefTypeDef>& def) noexcept;
-  std::optional<std::string> addLinkType(const Result<LinkTypeDef>& def) noexcept;
-  std::optional<std::string> addAccountType(const Result<AccountTypeDef>& def) noexcept;
-  std::optional<std::string> addTemplate(const Result<TemplateDef>& def) noexcept;
-  std::optional<std::string> addBalanceLink(const Result<BalanceLinkDef>& def, BalanceLink::TargetMoneyConfig targetMoneyConfig) noexcept;
+  std::optional<std::string> addOwnerType(const Result<OwnerTypeDef>& definition) noexcept;
+  std::optional<std::string> addRefType(const Result<RefTypeDef>& definition) noexcept;
+  std::optional<std::string> addLinkType(const Result<LinkTypeDef>& definition) noexcept;
+  std::optional<std::string> addAccountType(const Result<AccountTypeDef>& definition) noexcept;
+  std::optional<std::string> addTemplate(const Result<TemplateDef>& definition) noexcept;
+  std::optional<std::string> addBalanceLink(const Result<BalanceLinkDef>& definition, BalanceLink::TargetMoneyConfig targetMoneyConfig) noexcept;
 
   // Adjustments a consumer may make at startup.
   std::optional<std::string> setTemplateEnabled(const JournalTemplateRef& ref, bool enabled) noexcept;

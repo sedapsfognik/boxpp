@@ -3,7 +3,8 @@
 A double-entry ledger as a boxpp service: HTTP `public` (reads) and `admin` (postings), RabbitMQ
 `payments` (payment events in, `EntryPosted` out), `chron/reconcile`, PostgreSQL `ledger`. The spec
 is `protocol/spec/service/LedgerService.yaml`; handlers are `src/<EndpointHeaderName>.cpp`;
-`src/Ledger.cpp` wires the engine. The engine is the library in `ledger/` (its own README).
+`src/glue/` wires the engine (`LedgerLifetime.cpp` starts it, `Receipts.cpp` / `RmqAnswers.cpp` turn
+outcomes into answers, `LedgerReads.cpp` serves the reads). The engine is the library in `ledger/` (its own README).
 `README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the
 map from every platform balance operation (`UpdateBalanceReason`) to its endpoint — keep it in
 step when an endpoint or template changes.
@@ -45,10 +46,11 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   templates, owner/ref/link types, money types, currencies, reasons, posting results and storage
   faults are `protocol/spec/enums/*.yaml`; the ledger library includes the generated headers and
   never defines its own enum or numeric constant for them. A new account type or template is a YAML
-  value first, then the chart's description of it (`ledger/src/templates/chart.cpp`).
+  value first, then the chart's description of it (`ledger/src/ledger/templates/chart/StandardCatalog.cpp`).
 - **Nothing in the ledger throws.** Templates that can refuse return `Result<JournalEntrySpec>`,
   postings a `PostingOutcome`, reads a `ReadResult`, the storage a `StorageResult`; sqlpp11's
-  exceptions are caught in `postgres_storage.cpp` (`guarded()`, `try // nothrow: sqlpp11`) and,
+  exceptions are caught at one boundary, `ledger/storage/detail/SqlppBoundary.hpp` (`guarded()`,
+  `try // nothrow: sqlpp11`) and,
   in the tests, where they connect. Every ledger function is `noexcept`, and nothing is undefined
   behaviour: checked access (`<boxpp/CheckedAccess.hpp>`), overflow-checked sums. The repository's C++
   rules (`../../.claude/rules/cpp-code.md`: fixed-width integers, `const` one-statement
@@ -86,7 +88,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   posting depends on is checked inside that transaction, never read before it: an entry that acts
   on other entries (a rollback's targets) declares them in `acts_on`, and the engine refuses, under
   the locks, a target that was reversed or already acted on.
-- **Everything the ledger passes is a generated model or strong type** (`ledger/core/Types.hpp` names
+- **Everything the ledger passes is a generated model or strong type** (`ledger/core/ProtocolTypes.hpp` names
   them). A template takes only its operation's validated request (`deposit::approved(const
   DepositApproved&)`): the reason, actor and comment come from the request (the operation's own
   reason where it has none), the posting service from the engine's `LedgerOptions`. The engine
@@ -97,16 +99,17 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   a balance `AccountDataValidator::toAccountBalance`, never field-by-field copies. No hand-written
   data struct a model could be; what a model can't hold (a planner, a callback) rides in a thin
   class deriving from it (`JournalEntrySpec`, `Reconciliation`). A model built only from valid parts
-  is `certain(...)` (its refusal is a bug, `boxpp::fatal`); one from input is `made(...)`, a
+  is `expectValid(...)` (its refusal is a bug, `boxpp::fatal`); one from input is `asResult(...)`, a
   `Result`.
 - **A builder of validated parts never returns a Result.** An account from a `PlayerId`, a
   `MoneyConfig` and a `RefId`, a transfer of a `PositiveCents` between two accounts, a link from a
   `RefId` or a uuid: their models can't refuse them, so the builder returns the model (`Account`,
-  `TransferLine`, `JournalEntryLink`) and uses `certain(...)` inside. Only what really can fail
+  `TransferLine`, `JournalEntryLink`) and uses `expectValid(...)` inside. Only what really can fail
   returns a `Result`: a transfer of a computed `Amount` (refused at 0 or less; `transferIfAny` in a
   planner, none for 0), a value composed from several parts that could exceed its type (type the
-  parts so it can't, where possible), and the journal entry (`spec(...)`). The builders are
-  `ledger/templates/Accounts.hpp` and `ledger/templates/Common.hpp`.
+  parts so it can't, where possible), and the journal entry (`journalEntrySpec(...)`). The builders are
+  `ledger/templates/Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp` and
+  `JournalEntries.hpp`.
 - **Check what can fail step by step, returning the first failure at once.** Build a `Result`, check
   it, return its error when it failed, then go on; never build several and collect them afterwards
   (no `firstError`, no `all(...)` over results, no `Result<Account>` passed on to the next builder).
@@ -120,14 +123,14 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   after their `AccountType` plus `Account` (`playerAvailableAccount(playerId, moneyConfig)`,
   `providerClearingAccount(provider, moneyConfig)`), one per type, all in
   `ledger/templates/Accounts.hpp`, and templates name accounts only through them; links likewise
-  (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `common.h`.
+  (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `ledger/templates/Links.hpp`.
 - **The storage hands out validated models, never raw values.** `ledger/engine/Storage.hpp` returns
   the protocol's storage models (`protocol/spec/models/storage/`, every one named `…Data`:
   `AccountData`, `JournalEntryData`, `TransferData`, `PostingData`, …) and takes them for what it
   writes. There is no hand-written row struct and nothing converts between the engine and a
   storage: the PostgreSQL storage reads a row into its model with boxpp's row reader, the in-memory
   storage keeps the models themselves. A stored row that breaks its model is a `Corrupt` storage
-  failure (`ledger/storage/Rows.hpp`, `stored()`). The storage is hand-written (no storage spec).
+  failure (`ledger/storage/detail/PostgresRows.hpp`, `modelFrom()` / `corrupt()`). The storage is hand-written (no storage spec).
 - **One name per concept, database and protocol alike.** A column has its model field's name, so a
   row reads into its model with no mapping. A column or field that references another row or a
   catalog row is `<what>_id`, named from its own table's point of view: `ledger_account.type_id`
@@ -137,18 +140,18 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   entry is always "journal entry" (`JournalEntryId`, `journal_entry_id`, `JournalEntryHeader`), never
   a bare "entry", which also names a poker `waitlist_entry_id`. References in requests, events and
   answers follow the same rule: `player_id`, `table_id`, `aggregator_tx_id`, `transaction_id`.
-- **Postings go through templates** (`ledger/src/templates/`), never ad-hoc `JournalEntrySpec`s in a
+- **Postings go through templates** (`ledger/src/ledger/templates/`), never ad-hoc `JournalEntrySpec`s in a
   handler, and never SQL against the journal tables: they are append-only, and the reconciler
   reports anything that writes around the engine.
 - **Every posting has an idempotency key**, from the caller or the template (payments: transaction
   + state).
 - **A schema change is a new migration**, then `tools/boxpp db snapshot examples/ledger_service`;
   commit `schema.sql` with it. The storage's table classes come from that snapshot.
-- **The seed migration is generated** from the chart (`ledger_seed_sql`); `core_test` fails when
-  they differ.
+- **The seed migration is generated** from the chart (`ledger_seed_sql`); `ledger_tests` fails when
+  they differ (`CoreTest.cpp`, `Chart.*`).
 - Every posting endpoint takes a list (`array<Model>`) and answers a list of Receipts: the handler
-  is `ledger_service::each(items, post)` over a per-item `post` that is one line,
-  `return ledger_service::answer(ledger::templates::<area>::<fn>(body));`, so every outcome becomes
-  the same Receipt (`refused()` for what the handler refuses itself). RabbitMQ handlers answer
-  through `published()`. `src/Ledger.cpp` is glue only: the engine's start, outcomes as answers, and
-  reads as the API's models through `toAncestor`.
+  is `ledger_service::postEach(items, postItem)` (`src/glue/Batch.hpp`) over a per-item `postItem`
+  that is one line, `return ledger_service::receiptOfPosting(ledger::templates::<area>::<fn>(body));`,
+  so every outcome becomes the same Receipt (`refusedReceipt()` for what the handler refuses
+  itself). RabbitMQ handlers answer through `rmqAnswerOf()`. `src/glue/` is glue only: the engine's
+  start, outcomes as answers, and reads as the API's models through `toAncestor`.

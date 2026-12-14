@@ -1,6 +1,6 @@
-#include "ledger/core/Words.hpp"
+#include "ledger/core/TextForPeople.hpp"
 
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
 
@@ -22,7 +22,7 @@ bool continuesCharacter(const char character) noexcept
 
 } // namespace
 
-std::string cut(const std::string& words, const std::uint64_t maxBytes) noexcept
+std::string cutToBytes(const std::string& words, const std::uint64_t maxBytes) noexcept
 {
   if (words.empty())
   {
@@ -40,14 +40,14 @@ std::string cut(const std::string& words, const std::uint64_t maxBytes) noexcept
   return end == 0 ? std::string(boxpp::slice(words, 0, maxBytes)) : std::string(boxpp::slice(words, 0, end));
 }
 
-Refusal refusal(const std::string& why) noexcept
+Refusal asRefusal(const std::string& why) noexcept
 {
-  return certain(Refusal::create(cut(why, kMaxRefusal)), "a refusal cut to its type");
+  return expectValid(Refusal::create(cutToBytes(why, kMaxRefusal)), "a refusal cut to its type");
 }
 
-Message message(const std::string& words) noexcept
+Message asMessage(const std::string& words) noexcept
 {
-  return certain(Message::create(cut(words, kMaxMessage)), "a message cut to its type");
+  return expectValid(Message::create(cutToBytes(words, kMaxMessage)), "a message cut to its type");
 }
 
 } // namespace ledger

@@ -1,7 +1,7 @@
 #include "ledger/templates/chart/RakePoints.hpp"
 
 #include "MoneyConfigValidator.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 
 namespace ledger::chart
@@ -39,11 +39,11 @@ std::optional<MoneyConfig> rakePointsMoneyConfig(const MoneyConfig& rakedMoneyCo
   {
     return std::nullopt;
   }
-  return certain(MoneyConfigValidator::create({
-                   .money_type_id = *points,
-                   .currency_id   = rakedMoneyConfig.currency_id(),
-                 }),
-                 "a rake points money config");
+  return expectValid(MoneyConfigValidator::create({
+                       .money_type_id = *points,
+                       .currency_id   = rakedMoneyConfig.currency_id(),
+                     }),
+                     "a rake points money config");
 }
 
 } // namespace ledger::chart

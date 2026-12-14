@@ -12,7 +12,7 @@ namespace ledger::test
 {
 
 // The variable `name`, or `fallback` when it is unset.
-std::string env(const char* name, const char* fallback) noexcept;
+std::string environmentOr(const char* name, const char* fallback) noexcept;
 
 // LEDGER_TEST_POSTGRES_PORT, 5432 when it is unset or not a port.
 std::uint32_t postgresPort() noexcept;

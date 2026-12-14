@@ -1,6 +1,6 @@
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/payments/PaymentKeys.hpp"
@@ -36,9 +36,9 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request, const std::optional
   {
     return Result<JournalEntrySpec>::fail("tax needs a country");
   }
-  const IdempotencyKey key     = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_paid");
-  const Account pendingAccount = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
-  const auto paidOut           = transfer(pendingAccount, providerClearingAccount(request.provider(), moneyConfig), amount - fee - taxed);
+  const IdempotencyKey key           = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_paid");
+  const Account pendingAccount       = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
+  const Result<TransferLine> paidOut = transfer(pendingAccount, providerClearingAccount(request.provider(), moneyConfig), amount - fee - taxed);
   if (!paidOut.value)
   {
     return Result<JournalEntrySpec>::fail(paidOut.error);
@@ -53,7 +53,7 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request, const std::optional
   {
     transfers.push_back(transfer(pendingAccount, taxPayableAccount(*taxCountry, moneyConfig), tax->amount()));
   }
-  return spec({
+  return journalEntrySpec({
     .template_id      = JournalTemplate::WithdrawalPaid,
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::WithdrawalApproveByPp,

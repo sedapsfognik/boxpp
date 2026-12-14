@@ -1,8 +1,8 @@
 #include "ledger/templates/poker/DrainAndClose.hpp"
 
 #include "ledger/core/Plans.hpp"
-#include "ledger/core/ToText.hpp"
-#include "ledger/templates/Spec.hpp"
+#include "ledger/core/StableText.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 
@@ -17,7 +17,7 @@ Result<JournalEntrySpec> drainAndClose(const JournalTemplate journalTemplate,
                                        const Account& toAccount,
                                        const std::string& what) noexcept
 {
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = journalTemplate,
       .template_version = chart::version1(),
@@ -25,7 +25,7 @@ Result<JournalEntrySpec> drainAndClose(const JournalTemplate journalTemplate,
       .idempotency_key  = idempotencyKey,
       .links            = links,
       .reads            = {fromAccount, toAccount},
-      .planner_input    = toText(fromAccount) + "->" + toText(toAccount),
+      .planner_input    = stableText(fromAccount) + "->" + stableText(toAccount),
       .close_after      = {fromAccount},
     },
     [fromAccount, toAccount, what](const BalanceView& balances) noexcept

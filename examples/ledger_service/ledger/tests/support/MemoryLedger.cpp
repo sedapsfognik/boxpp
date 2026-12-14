@@ -9,9 +9,9 @@
 namespace ledger::test
 {
 
-Reads MemoryLedger::reads() const noexcept
+CheckedReads MemoryLedger::reads() const noexcept
 {
-  return Reads{ledger};
+  return CheckedReads{ledger};
 }
 
 Amount MemoryLedger::available(const std::uint64_t player, const MoneyConfig& moneyConfig) const noexcept

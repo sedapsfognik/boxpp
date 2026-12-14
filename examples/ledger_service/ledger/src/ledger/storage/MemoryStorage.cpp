@@ -2,9 +2,9 @@
 
 #include "AccountDataValidator.hpp"
 #include "MoneyConfigSumDataValidator.hpp"
-#include "ledger/core/Certain.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
-#include "ledger/core/ToText.hpp"
+#include "ledger/core/ExpectValid.hpp"
+#include "ledger/core/StableText.hpp"
 #include "ledger/storage/detail/MemoryRows.hpp"
 #include "ledger/storage/detail/MemoryTables.hpp"
 #include "ledger/storage/detail/MemoryTx.hpp"
@@ -33,26 +33,27 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
     {
       continue;
     }
-    const MoneyConfig moneyConfig = AccountDataValidator::toMoneyConfig(account);
-    Amount& sum                   = sums.try_emplace(moneyConfig, Amount{0}).first->second;
-    const auto next               = checked::add(sum, account.balance().value());
+    const MoneyConfig moneyConfig    = AccountDataValidator::toMoneyConfig(account);
+    Amount& sum                      = sums.try_emplace(moneyConfig, Amount{0}).first->second;
+    const std::optional<Amount> next = checked::add(sum, account.balance().value());
     if (!next)
     {
-      return StorageResult<std::vector<MoneyConfigSumData>>::fail(StorageFault::Failed, "the balances of money config " + toText(moneyConfig) + " overflow");
+      return StorageResult<std::vector<MoneyConfigSumData>>::fail(StorageFault::Failed,
+                                                                  "the balances of money config " + stableText(moneyConfig) + " overflow");
     }
     sum = *next;
   }
-  std::vector<MoneyConfigSumData> out;
+  std::vector<MoneyConfigSumData> moneyConfigSums;
   for (const auto& [moneyConfig, total] : sums)
   {
-    out.push_back(certain(MoneyConfigSumDataValidator::create({
-                            .money_type_id = moneyConfig.money_type_id(),
-                            .currency_id   = moneyConfig.currency_id(),
-                            .sum           = certain(Cents::create(total), "a sum of balances"),
-                          }),
-                          "a sum of balances"));
+    moneyConfigSums.push_back(expectValid(MoneyConfigSumDataValidator::create({
+                                            .money_type_id = moneyConfig.money_type_id(),
+                                            .currency_id   = moneyConfig.currency_id(),
+                                            .sum           = expectValid(Cents::create(total), "a sum of balances"),
+                                          }),
+                                          "a sum of balances"));
   }
-  return StorageResult<std::vector<MoneyConfigSumData>>::of(std::move(out));
+  return StorageResult<std::vector<MoneyConfigSumData>>::of(std::move(moneyConfigSums));
 }
 
 } // namespace
@@ -71,7 +72,7 @@ StorageResult<std::unique_ptr<StorageTx>> MemoryStorage::begin() noexcept
 StorageResult<std::optional<AccountData>> MemoryStorage::findAccount(const Account& account) noexcept
 {
   const std::lock_guard lock(mutex_);
-  const auto* const id = boxpp::valueAt(tables_->accountIds, account);
+  const AccountId* const id = boxpp::valueAt(tables_->accountIds, account);
   return id ? copyOf(tables_->accounts, *id) : StorageResult<std::optional<AccountData>>::of(std::nullopt);
 }
 
@@ -85,15 +86,15 @@ StorageResult<std::vector<AccountData>> MemoryStorage::accountsOfOwner(const Own
 {
   const std::lock_guard lock(mutex_);
   const std::set<AccountType> wanted(types.begin(), types.end());
-  std::vector<AccountData> out;
+  std::vector<AccountData> owned;
   for (const auto& [id, storedAccount] : tables_->accounts)
   {
     if (storedAccount.owner_id() == owner && wanted.contains(storedAccount.type_id()))
     {
-      out.push_back(storedAccount);
+      owned.push_back(storedAccount);
     }
   }
-  return StorageResult<std::vector<AccountData>>::of(std::move(out));
+  return StorageResult<std::vector<AccountData>>::of(std::move(owned));
 }
 
 StorageResult<std::optional<JournalEntryData>> MemoryStorage::journalEntry(const JournalEntryId& id) noexcept
@@ -113,17 +114,17 @@ StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf
 {
   const std::lock_guard lock(mutex_);
   std::optional<JournalEntryId> latest;
-  for (const auto& account : accounts)
+  for (const AccountId& account : accounts)
   {
-    const auto* const postings = boxpp::valueAt(tables_->postingsByAccount, account);
+    const std::vector<PostingData>* const postings = boxpp::valueAt(tables_->postingsByAccount, account);
     if (!postings)
     {
       continue;
     }
-    for (const auto& posting : *postings)
+    for (const PostingData& posting : *postings)
     {
-      const JournalEntryId& id       = posting.journal_entry_id();
-      const auto* const journalEntry = boxpp::valueAt(tables_->journalEntries, id);
+      const JournalEntryId& id                   = posting.journal_entry_id();
+      const JournalEntryData* const journalEntry = boxpp::valueAt(tables_->journalEntries, id);
       if (journalEntry && journalEntry->template_id() == journalTemplate && (!latest || *latest < id))
       {
         latest = id;
@@ -136,19 +137,19 @@ StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf
 StorageResult<std::vector<TransferData>> MemoryStorage::transfersOf(const AccountId& account, std::uint64_t limit) noexcept
 {
   const std::lock_guard lock(mutex_);
-  std::vector<TransferData> out;
+  std::vector<TransferData> accountTransfers;
   for (const auto& [id, transfer] : tables_->transfers)
   {
-    if (out.size() >= limit)
+    if (accountTransfers.size() >= limit)
     {
       break;
     }
     if (transfer.from_account_id() == account || transfer.to_account_id() == account)
     {
-      out.push_back(transfer);
+      accountTransfers.push_back(transfer);
     }
   }
-  return StorageResult<std::vector<TransferData>>::of(std::move(out));
+  return StorageResult<std::vector<TransferData>>::of(std::move(accountTransfers));
 }
 
 StorageResult<std::vector<AccountData>> MemoryStorage::accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept
@@ -160,18 +161,18 @@ StorageResult<std::vector<AccountData>> MemoryStorage::accountsAfter(const std::
 StorageResult<std::vector<PostingData>> MemoryStorage::postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept
 {
   const std::lock_guard lock(mutex_);
-  std::vector<PostingData> out;
-  if (const auto* const postings = boxpp::valueAt(tables_->postingsByAccount, account))
+  std::vector<PostingData> postingsAfter;
+  if (const std::vector<PostingData>* const postings = boxpp::valueAt(tables_->postingsByAccount, account))
   {
-    for (const auto& posting : *postings)
+    for (const PostingData& posting : *postings)
     {
       if (!afterSeq || afterSeq->value() < posting.seq().value())
       {
-        out.push_back(posting);
+        postingsAfter.push_back(posting);
       }
     }
   }
-  return StorageResult<std::vector<PostingData>>::of(std::move(out));
+  return StorageResult<std::vector<PostingData>>::of(std::move(postingsAfter));
 }
 
 StorageResult<std::vector<JournalEntryData>> MemoryStorage::journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept
@@ -208,15 +209,15 @@ StorageStatus MemoryStorage::saveCheckpoint(const CheckpointData& checkpoint) no
 void MemoryStorage::tamperBalance(const AccountId& id, Amount balance) noexcept
 {
   const std::lock_guard lock(mutex_);
-  const auto* const stored = boxpp::valueAt(tables_->accounts, id);
+  const AccountData* const stored = boxpp::valueAt(tables_->accounts, id);
   if (!stored)
   {
     return;
   }
   // Any i64 is a valid balance (Cents), so the account always builds.
-  auto fields    = stored->fields();
-  fields.balance = certain(Cents::create(balance), "a tampered balance");
-  tables_->accounts.insert_or_assign(id, certain(AccountDataValidator::create(fields), "a tampered account"));
+  AccountData::Fields fields = stored->fields();
+  fields.balance             = expectValid(Cents::create(balance), "a tampered balance");
+  tables_->accounts.insert_or_assign(id, expectValid(AccountDataValidator::create(fields), "a tampered account"));
 }
 
 void MemoryStorage::injectRetryableFailures(std::uint32_t count) noexcept

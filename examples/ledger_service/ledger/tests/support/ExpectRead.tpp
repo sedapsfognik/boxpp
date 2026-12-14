@@ -8,7 +8,7 @@ namespace ledger::test
 {
 
 template<class T>
-T read(const ReadResult<T>& result) noexcept
+T expectRead(const ReadResult<T>& result) noexcept
 {
   EXPECT_TRUE(result.ok()) << (result.failure ? result.failure->message().value() : std::string("no value"));
   return result.value.value_or(T{});

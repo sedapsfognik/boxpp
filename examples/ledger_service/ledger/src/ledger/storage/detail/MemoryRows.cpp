@@ -4,7 +4,7 @@
 #include "CheckpointData.hpp"
 #include "JournalEntryData.hpp"
 #include "TransferData.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageFailures.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
@@ -21,30 +21,30 @@ template<class Id, class Row>
 Id nextIdOf(const std::map<Id, Row>& table) noexcept
 {
   const std::uint64_t count = table.size();
-  return certain(Id::create(count + 1), "a memory storage id");
+  return expectValid(Id::create(count + 1), "a memory storage id");
 }
 
 template<class Id, class Row>
 StorageResult<std::optional<Row>> copyOf(const std::map<Id, Row>& table, const Id& id) noexcept
 {
-  const auto* const row = boxpp::valueAt(table, id);
+  const Row* const row = boxpp::valueAt(table, id);
   return StorageResult<std::optional<Row>>::of(row ? std::optional<Row>(*row) : std::nullopt);
 }
 
 template<class Id, class Row>
 std::vector<Row> rowsAfter(const std::map<Id, Row>& table, const std::optional<Id>& after, const std::uint64_t limit) noexcept
 {
-  std::vector<Row> out;
-  for (auto it = after ? table.upper_bound(*after) : table.begin(); it != table.end() && out.size() < limit; ++it)
+  std::vector<Row> rows;
+  for (auto it = after ? table.upper_bound(*after) : table.begin(); it != table.end() && rows.size() < limit; ++it)
   {
-    out.push_back(it->second);
+    rows.push_back(it->second);
   }
-  return out;
+  return rows;
 }
 
 std::vector<JournalEntryId> linkedTo(const std::map<JournalEntryLink, std::set<JournalEntryId>>& index, const JournalEntryLink& link) noexcept
 {
-  const auto* const ids = boxpp::valueAt(index, link);
+  const std::set<JournalEntryId>* const ids = boxpp::valueAt(index, link);
   return ids ? std::vector<JournalEntryId>(ids->begin(), ids->end()) : std::vector<JournalEntryId>{};
 }
 

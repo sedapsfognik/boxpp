@@ -18,9 +18,9 @@ namespace
 // The whole file, or "" when it can't be read.
 std::string fileText(const std::string& path) noexcept
 {
-  std::ifstream in(path);
+  std::ifstream file(path);
   std::stringstream text;
-  text << in.rdbuf();
+  text << file.rdbuf();
   return text.str();
 }
 
@@ -38,15 +38,17 @@ StorageStatus execute(sqlpp::postgresql::connection& connection, const std::stri
 
 StorageStatus applyMigrationFile(sqlpp::postgresql::connection& connection, const std::string& path) noexcept
 {
-  const std::string all = fileText(path);
-  if (all.empty())
+  const std::string migration = fileText(path);
+  if (migration.empty())
   {
     return storageFailure(StorageFault::Failed, "can't read migration " + path);
   }
-  const std::uint64_t up   = all.find("-- migrate:up");
-  const std::uint64_t down = all.find("-- migrate:down");
-  const std::uint64_t from = up == std::string::npos ? 0 : up;
-  return execute(connection, std::string(boxpp::slice(all, from, down == std::string::npos || down < from ? UINT64_MAX : down - from)));
+  // From the `up` marker (or the start) to the `down` marker (or the end).
+  const std::uint64_t upMarker   = migration.find("-- migrate:up");
+  const std::uint64_t downMarker = migration.find("-- migrate:down");
+  const std::uint64_t upStart    = upMarker == std::string::npos ? 0 : upMarker;
+  const std::uint64_t upLength   = downMarker == std::string::npos || downMarker < upStart ? UINT64_MAX : downMarker - upStart;
+  return execute(connection, std::string(boxpp::slice(migration, upStart, upLength)));
 }
 
 } // namespace ledger::pg

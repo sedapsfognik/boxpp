@@ -1,8 +1,8 @@
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "ledger/templates/casino/CasinoWallets.hpp"
@@ -17,7 +17,7 @@ Result<JournalEntrySpec> bonusWinHeld(const CasinoBonusWinHeld& request) noexcep
   const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
   const CasinoWallet wallet      = walletOf(request.player_id(), moneyConfig, request.bonus_id());
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::CasinoBonusWinHeld,
       .template_version = chart::version1(),
@@ -30,7 +30,7 @@ Result<JournalEntrySpec> bonusWinHeld(const CasinoBonusWinHeld& request) noexcep
     },
     [wallet](const BalanceView& balances) noexcept
     {
-      return stateOf(balances, wallet) == CasinoBonusState::Active ? planned({}) : rejected("the bonus is not active");
+      return bonusStateOf(balances, wallet) == CasinoBonusState::Active ? planned({}) : rejected("the bonus is not active");
     });
 }
 

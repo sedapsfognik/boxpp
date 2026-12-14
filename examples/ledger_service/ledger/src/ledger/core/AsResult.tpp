@@ -4,13 +4,13 @@ namespace ledger
 {
 
 template<class Model>
-Result<Model> made(const boxpp::CreateResult<Model>& created) noexcept
+Result<Model> asResult(const boxpp::CreateResult<Model>& created) noexcept
 {
   return created.model ? Result<Model>::of(*created.model) : Result<Model>::fail(created.error.value_or("invalid"));
 }
 
 template<class T>
-Result<T> made(const boxpp::ValueResult<T>& created) noexcept
+Result<T> asResult(const boxpp::ValueResult<T>& created) noexcept
 {
   return created.value ? Result<T>::of(*created.value) : Result<T>::fail(created.error.value_or("invalid"));
 }

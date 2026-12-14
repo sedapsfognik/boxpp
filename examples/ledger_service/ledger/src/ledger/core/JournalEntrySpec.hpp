@@ -11,7 +11,7 @@ struct JournalEntrySpec : JournalEntryDraft
 {
   Planner planner = nullptr;
 
-  JournalEntrySpec(JournalEntryDraft draft, Planner plan = nullptr) noexcept;
+  JournalEntrySpec(JournalEntryDraft draft, Planner planner = nullptr) noexcept;
 };
 
 } // namespace ledger

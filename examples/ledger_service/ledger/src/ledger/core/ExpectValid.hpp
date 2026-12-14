@@ -12,13 +12,13 @@ namespace ledger
 // their type): its validator can't refuse it, so a refusal is a programming error and stops the
 // process (boxpp::fatal), like the generated toAncestor(). `what` names it in that message.
 template<class Model>
-Model certain(const boxpp::CreateResult<Model>& created, std::string_view what) noexcept;
+Model expectValid(const boxpp::CreateResult<Model>& created, std::string_view what) noexcept;
 
 // The same for a strong type built from a value that fits it (a RefId as an AccountRef, a player's
-// id as an OwnerId): `certain(AccountRef::create(text), "an account ref")`.
+// id as an OwnerId): `expectValid(AccountRef::create(text), "an account ref")`.
 template<class T>
-T certain(const boxpp::ValueResult<T>& created, std::string_view what) noexcept;
+T expectValid(const boxpp::ValueResult<T>& created, std::string_view what) noexcept;
 
 } // namespace ledger
 
-#include "ledger/core/Certain.tpp"
+#include "ledger/core/ExpectValid.tpp"

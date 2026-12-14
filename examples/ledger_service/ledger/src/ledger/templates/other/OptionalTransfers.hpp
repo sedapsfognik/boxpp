@@ -17,6 +17,6 @@ namespace ledger::templates::other
 std::optional<TransferLine> transferIfAny(const Account& fromAccount, const Account& toAccount, const CentsOrZero& amount) noexcept;
 
 // The transfers that move something, in their order.
-std::vector<TransferLine> moving(std::initializer_list<std::optional<TransferLine>> transfers) noexcept;
+std::vector<TransferLine> transfersThatMove(std::initializer_list<std::optional<TransferLine>> transfers) noexcept;
 
 } // namespace ledger::templates::other

@@ -35,45 +35,67 @@ public:
 private:
   // A random element, or nullptr when there is none (no draw then).
   template<class Container>
-  const typename Container::value_type* pick(const Container& container) noexcept;
-  std::uint64_t player() noexcept;
-  Amount amount(std::uint64_t max) noexcept;
+  const typename Container::value_type* pickRandom(const Container& container) noexcept;
+  std::uint64_t randomPlayer() noexcept;
+  // 1 to `max`.
+  Amount randomAmount(std::uint64_t max) noexcept;
   MoneyConfig randomMoneyConfig() noexcept;
-  // `prefix` and `counter`: an id unique to the step ("bonus12").
-  static std::string id(const char* prefix, std::uint64_t counter) noexcept;
+  // `prefix` and the step's number: an id unique to the step ("bonus12").
+  static std::string stepId(const char* prefix, std::uint64_t stepNumber) noexcept;
+  // Posts a template's journal entry; a posted one may be reversed or replayed by a later step.
   PostingResult post(const Result<JournalEntrySpec>& spec) noexcept;
 
-  // A JSON object of these fields (without the braces).
-  static std::string object(const std::string& fields) noexcept;
-  static std::string text(const char* name, const std::string& value) noexcept;
-  static std::string number(const char* name, std::uint64_t value) noexcept;
-  static std::string fundsField(const char* name, const MoneyConfig& moneyConfig, Amount amount) noexcept;
+  // A JSON object of these fields (without the braces), and its fields.
+  static std::string jsonObject(const std::string& fields) noexcept;
+  static std::string jsonText(const char* name, const std::string& value) noexcept;
+  static std::string jsonNumber(const char* name, std::uint64_t value) noexcept;
+  static std::string jsonFunds(const char* name, const MoneyConfig& moneyConfig, Amount amount) noexcept;
 
   // A payment's fields (Payment): what a withdrawal's every step names, whatever its request.
-  static std::string
-  payment(std::uint64_t player, const MoneyConfig& moneyConfig, Amount amount, ledger_api::PaymentProvider provider, const std::string& transactionId) noexcept;
+  static std::string paymentFields(
+    std::uint64_t player, const MoneyConfig& moneyConfig, Amount amount, ledger_api::PaymentProvider provider, const std::string& transactionId) noexcept;
 
   // The fields every player operation starts with (PlayerOperationWithReason).
-  static std::string operation(std::uint64_t player, const std::string& key, UpdateBalanceReason reason) noexcept;
+  static std::string operationFields(std::uint64_t player, const std::string& key, UpdateBalanceReason reason) noexcept;
 
   // A casino round's fields (CasinoRound).
-  std::string casinoRound(std::uint64_t player, const std::string& roundId, const std::string& txId, UpdateBalanceReason reason) const noexcept;
+  std::string casinoRoundFields(std::uint64_t player, const std::string& roundId, const std::string& txId, UpdateBalanceReason reason) const noexcept;
 
-  // A hand between seated players `playerA` and `playerB` at `table`: one pot, `playerB` wins it.
-  PostingResult hand(const std::string& table, const std::string& handId, std::uint64_t playerA, std::uint64_t playerB) noexcept;
+  // One random operation: step() draws which, the others are the operations it draws from.
   PostingResult step(std::uint64_t stepNumber) noexcept;
+  PostingResult approveDeposit(std::uint64_t stepNumber) noexcept;
+  PostingResult requestWithdrawal(std::uint64_t stepNumber) noexcept;
+  // Pays, returns or withholds a withdrawal requested before.
+  PostingResult finishWithdrawal() noexcept;
+  PostingResult chargeBackDeposit(std::uint64_t stepNumber) noexcept;
+  PostingResult transferP2p(std::uint64_t stepNumber) noexcept;
+  PostingResult creditPromo(std::uint64_t stepNumber) noexcept;
+  PostingResult buyIntoPoker(std::uint64_t stepNumber) noexcept;
+  // A hand between two players seated at the same table.
+  PostingResult playHandAtATable(std::uint64_t stepNumber) noexcept;
+  // A hand between seated players `playerA` and `playerB` at `table`: one pot, `playerB` wins it.
+  PostingResult playHand(const std::string& table, const std::string& handId, std::uint64_t playerA, std::uint64_t playerB) noexcept;
+  PostingResult cashOutOfPoker(std::uint64_t stepNumber) noexcept;
+  // Reserves a deposit and activates a casino bonus on it.
+  PostingResult activateBonus(std::uint64_t stepNumber) noexcept;
+  PostingResult placeBet(std::uint64_t stepNumber) noexcept;
+  PostingResult payWin(std::uint64_t stepNumber) noexcept;
+  // Reverses a journal entry posted before.
+  PostingResult reversePosted() noexcept;
+  // Posts a journal entry posted before again: AlreadyPosted.
+  PostingResult replayPosted() noexcept;
 
   // The live bonus of a player, if the scenario activated one.
   std::optional<std::string> bonusOf(std::uint64_t player) const noexcept;
 
   Ledger& ledger_;
-  std::mt19937 rng_;
+  std::mt19937 random_;
   std::uint32_t players_;
-  std::vector<JournalEntryId> posted_;
-  std::vector<JournalEntrySpec> replay_;
-  std::vector<std::string> pendingWithdrawals_; // each requested withdrawal's payment fields (Payment), whatever request takes them
-  std::set<std::pair<std::uint64_t, std::string>> tables_;
-  std::vector<std::pair<std::uint64_t, std::string>> bonuses_;
+  std::vector<JournalEntryId> postedEntries_;
+  std::vector<JournalEntrySpec> postedSpecs_;                  // some of the posted journal entries, to replay
+  std::vector<std::string> pendingWithdrawals_;                // each requested withdrawal's payment fields (Payment), whatever request takes them
+  std::set<std::pair<std::uint64_t, std::string>> tables_;     // (player, table) for every seated player
+  std::vector<std::pair<std::uint64_t, std::string>> bonuses_; // (player, bonus id) for every bonus activated
 };
 
 } // namespace ledger::test

@@ -1,7 +1,7 @@
 #include "ledger/templates/Accounts.hpp"
 
 #include "AccountValidator.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 
 #include <string>
 
@@ -14,20 +14,20 @@ namespace
 // The owner of a player's accounts: the player's id (a PlayerId is an OwnerId above 0).
 OwnerId ownerOf(const PlayerId& playerId) noexcept
 {
-  return certain(OwnerId::create(playerId.value()), "a player as an owner");
+  return expectValid(OwnerId::create(playerId.value()), "a player as an owner");
 }
 
 // The owner of the house's, the counterparties' and the pools' accounts.
 OwnerId noOwner() noexcept
 {
-  return certain(OwnerId::create(0), "owner 0");
+  return expectValid(OwnerId::create(0), "owner 0");
 }
 
 // An account ref from the text of a typed id that fits it (a RefId, a uuid, a provider's name, a
 // country, a shard: none longer than an AccountRef); empty for a type that takes no ref.
 AccountRef refOf(const std::string& text) noexcept
 {
-  return certain(AccountRef::create(text), "an account ref");
+  return expectValid(AccountRef::create(text), "an account ref");
 }
 
 Account ownedByPlayer(const AccountType type, const PlayerId& playerId, const MoneyConfig& moneyConfig, const std::string& ref = {}) noexcept
@@ -44,14 +44,14 @@ Account ownedByNoPlayer(const AccountType type, const MoneyConfig& moneyConfig, 
 
 Account account(const AccountType type, const OwnerId& ownerId, const MoneyConfig& moneyConfig, const AccountRef& ref) noexcept
 {
-  return certain(AccountValidator::create({
-                   .money_type_id = moneyConfig.money_type_id(),
-                   .currency_id   = moneyConfig.currency_id(),
-                   .type_id       = type,
-                   .owner_id      = ownerId,
-                   .ref           = ref,
-                 }),
-                 "an account");
+  return expectValid(AccountValidator::create({
+                       .money_type_id = moneyConfig.money_type_id(),
+                       .currency_id   = moneyConfig.currency_id(),
+                       .type_id       = type,
+                       .owner_id      = ownerId,
+                       .ref           = ref,
+                     }),
+                     "an account");
 }
 
 Account playerAvailableAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept

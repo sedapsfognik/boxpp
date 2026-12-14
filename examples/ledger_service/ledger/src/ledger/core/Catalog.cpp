@@ -2,7 +2,7 @@
 
 #include "JournalTemplateRefValidator.hpp"
 #include "TemplateDefValidator.hpp"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
 
 #include <algorithm>
 #include <string>
@@ -32,56 +32,56 @@ std::optional<std::string> Catalog::fail(std::string error) noexcept
   return error;
 }
 
-std::optional<std::string> Catalog::addOwnerType(const OwnerTypeDef& def) noexcept
+std::optional<std::string> Catalog::addOwnerType(const OwnerTypeDef& definition) noexcept
 {
-  return ownerTypes_.emplace(def.id(), def).second ? std::nullopt : fail("duplicate owner type " + ledger_api::toStringStd(def.id()));
+  return ownerTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate owner type " + ledger_api::toStringStd(definition.id()));
 }
 
-std::optional<std::string> Catalog::addRefType(const RefTypeDef& def) noexcept
+std::optional<std::string> Catalog::addRefType(const RefTypeDef& definition) noexcept
 {
-  return refTypes_.emplace(def.id(), def).second ? std::nullopt : fail("duplicate ref type " + ledger_api::toStringStd(def.id()));
+  return refTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate ref type " + ledger_api::toStringStd(definition.id()));
 }
 
-std::optional<std::string> Catalog::addLinkType(const LinkTypeDef& def) noexcept
+std::optional<std::string> Catalog::addLinkType(const LinkTypeDef& definition) noexcept
 {
-  return linkTypes_.emplace(def.id(), def).second ? std::nullopt : fail("duplicate link type " + ledger_api::toStringStd(def.id()));
+  return linkTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate link type " + ledger_api::toStringStd(definition.id()));
 }
 
-std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& def) noexcept
+std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& definition) noexcept
 {
-  const std::string code = def.code().value();
-  if (!ownerType(def.owner_type_id()))
+  const std::string code = definition.code().value();
+  if (!ownerType(definition.owner_type_id()))
   {
     return fail("account type " + code + ": unknown owner type");
   }
-  if (def.ref_type_id() && !refType(*def.ref_type_id()))
+  if (definition.ref_type_id() && !refType(*definition.ref_type_id()))
   {
     return fail("account type " + code + ": unknown ref type");
   }
   const bool codeTaken = std::any_of(accountTypes_.begin(),
                                      accountTypes_.end(),
-                                     [&def](const auto& entry) noexcept
+                                     [&definition](const std::pair<const AccountType, AccountTypeDef>& entry) noexcept
                                      {
-                                       return entry.second.code() == def.code();
+                                       return entry.second.code() == definition.code();
                                      });
   if (codeTaken)
   {
     return fail("duplicate account type code " + code);
   }
-  return accountTypes_.emplace(def.id(), def).second ? std::nullopt : fail("duplicate account type " + name(def.id()));
+  return accountTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate account type " + name(definition.id()));
 }
 
-std::optional<std::string> Catalog::addTemplate(const TemplateDef& def) noexcept
+std::optional<std::string> Catalog::addTemplate(const TemplateDef& definition) noexcept
 {
-  for (const auto& flow : def.flows())
+  for (const AccountFlow& flow : definition.flows())
   {
     if (!accountType(flow.from_type_id()) || !accountType(flow.to_type_id()))
     {
-      return fail("template " + def.code().value() + ": flow references an unknown account type");
+      return fail("template " + definition.code().value() + ": flow references an unknown account type");
     }
   }
-  const JournalTemplateRef ref = TemplateDefValidator::toJournalTemplateRef(def);
-  return templates_.emplace(ref, def).second ? std::nullopt : fail("duplicate template " + name(ref));
+  const JournalTemplateRef ref = TemplateDefValidator::toJournalTemplateRef(definition);
+  return templates_.emplace(ref, definition).second ? std::nullopt : fail("duplicate template " + name(ref));
 }
 
 std::optional<std::string> Catalog::addBalanceLink(const BalanceLink& link) noexcept
@@ -99,51 +99,51 @@ std::optional<std::string> Catalog::addBalanceLink(const BalanceLink& link) noex
   return std::nullopt;
 }
 
-std::optional<std::string> Catalog::addOwnerType(const Result<OwnerTypeDef>& def) noexcept
+std::optional<std::string> Catalog::addOwnerType(const Result<OwnerTypeDef>& definition) noexcept
 {
-  return def.value ? addOwnerType(*def.value) : fail("owner type: " + def.error);
+  return definition.value ? addOwnerType(*definition.value) : fail("owner type: " + definition.error);
 }
 
-std::optional<std::string> Catalog::addRefType(const Result<RefTypeDef>& def) noexcept
+std::optional<std::string> Catalog::addRefType(const Result<RefTypeDef>& definition) noexcept
 {
-  return def.value ? addRefType(*def.value) : fail("ref type: " + def.error);
+  return definition.value ? addRefType(*definition.value) : fail("ref type: " + definition.error);
 }
 
-std::optional<std::string> Catalog::addLinkType(const Result<LinkTypeDef>& def) noexcept
+std::optional<std::string> Catalog::addLinkType(const Result<LinkTypeDef>& definition) noexcept
 {
-  return def.value ? addLinkType(*def.value) : fail("link type: " + def.error);
+  return definition.value ? addLinkType(*definition.value) : fail("link type: " + definition.error);
 }
 
-std::optional<std::string> Catalog::addAccountType(const Result<AccountTypeDef>& def) noexcept
+std::optional<std::string> Catalog::addAccountType(const Result<AccountTypeDef>& definition) noexcept
 {
-  return def.value ? addAccountType(*def.value) : fail("account type: " + def.error);
+  return definition.value ? addAccountType(*definition.value) : fail("account type: " + definition.error);
 }
 
-std::optional<std::string> Catalog::addTemplate(const Result<TemplateDef>& def) noexcept
+std::optional<std::string> Catalog::addTemplate(const Result<TemplateDef>& definition) noexcept
 {
-  return def.value ? addTemplate(*def.value) : fail("template: " + def.error);
+  return definition.value ? addTemplate(*definition.value) : fail("template: " + definition.error);
 }
 
-std::optional<std::string> Catalog::addBalanceLink(const Result<BalanceLinkDef>& def, BalanceLink::TargetMoneyConfig targetMoneyConfig) noexcept
+std::optional<std::string> Catalog::addBalanceLink(const Result<BalanceLinkDef>& definition, BalanceLink::TargetMoneyConfig targetMoneyConfig) noexcept
 {
-  return def.value ? addBalanceLink(BalanceLink(*def.value, std::move(targetMoneyConfig))) : fail("balance link: " + def.error);
+  return definition.value ? addBalanceLink(BalanceLink(*definition.value, std::move(targetMoneyConfig))) : fail("balance link: " + definition.error);
 }
 
 std::optional<std::string> Catalog::changeTemplate(const JournalTemplateRef& ref, const std::function<void(TemplateDef::Fields&)>& change) noexcept
 {
-  const auto it = templates_.find(ref);
-  if (it == templates_.end())
+  const auto found = templates_.find(ref);
+  if (found == templates_.end())
   {
     return fail("unknown template " + name(ref));
   }
-  auto fields = it->second.fields();
+  TemplateDef::Fields fields = found->second.fields();
   change(fields);
-  const auto changed = made(TemplateDefValidator::create(fields));
+  const Result<TemplateDef> changed = asResult(TemplateDefValidator::create(fields));
   if (!changed.value)
   {
     return fail("template " + name(ref) + ": " + changed.error);
   }
-  it->second = *changed.value;
+  found->second = *changed.value;
   return std::nullopt;
 }
 
@@ -216,13 +216,13 @@ const TemplateDef* Catalog::templateDef(const JournalTemplateRef& ref) const noe
 
 std::optional<std::string> Catalog::checkAccountShape(const Account& account) const noexcept
 {
-  const auto* const type = accountType(account.type_id());
+  const AccountTypeDef* const type = accountType(account.type_id());
   if (!type)
   {
     return "unknown account type " + name(account.type_id());
   }
-  const std::string code  = type->code().value();
-  const auto* const owner = ownerType(type->owner_type_id());
+  const std::string code          = type->code().value();
+  const OwnerTypeDef* const owner = ownerType(type->owner_type_id());
   if (!owner)
   {
     return code + ": unknown owner type";

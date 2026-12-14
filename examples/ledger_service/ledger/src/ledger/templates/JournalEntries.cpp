@@ -1,16 +1,16 @@
-#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 
 #include "JournalEntryDraftValidator.hpp"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
 
 #include <utility>
 
 namespace ledger::templates
 {
 
-Result<JournalEntrySpec> spec(const JournalEntryDraft::Fields& fields, Planner planner) noexcept
+Result<JournalEntrySpec> journalEntrySpec(const JournalEntryDraft::Fields& fields, Planner planner) noexcept
 {
-  const auto draft = made(JournalEntryDraftValidator::create(fields));
+  const Result<JournalEntryDraft> draft = asResult(JournalEntryDraftValidator::create(fields));
   if (!draft.value)
   {
     return Result<JournalEntrySpec>::fail("journal entry: " + draft.error);

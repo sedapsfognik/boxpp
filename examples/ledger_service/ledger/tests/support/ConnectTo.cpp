@@ -7,20 +7,20 @@
 namespace ledger::test
 {
 
-Connected connectTo(const std::string& database) noexcept
+TestConnection connectTo(const std::string& database) noexcept
 {
   try // nothrow: sqlpp11
   {
-    return Connected{
-      .conn  = std::make_unique<sqlpp::postgresql::connection>(postgresConfig(database)),
-      .error = {},
+    return TestConnection{
+      .connection = std::make_unique<sqlpp::postgresql::connection>(postgresConfig(database)),
+      .error      = {},
     };
   }
-  catch (const std::exception& e)
+  catch (const std::exception& error)
   {
-    return Connected{
-      .conn  = nullptr,
-      .error = e.what(),
+    return TestConnection{
+      .connection = nullptr,
+      .error      = error.what(),
     };
   }
 }

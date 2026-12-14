@@ -17,22 +17,22 @@ namespace ledger::pg
 
 // A u64 (a row id, a seq) as the BIGINT column holds it. A value past BIGINT's range can't be a
 // stored one: it becomes BIGINT's largest, which no row reaches.
-std::int64_t big(std::uint64_t value) noexcept;
+std::int64_t asBigint(std::uint64_t value) noexcept;
 
 // A strong u64 (AccountId, JournalEntryId, TransferId, OwnerId, Seq) as its BIGINT column.
 template<class StrongNumber>
-std::int64_t big(const StrongNumber& value) noexcept;
+std::int64_t asBigint(const StrongNumber& value) noexcept;
 
 // Account ids as BIGINTs, for an IN list.
-std::vector<std::int64_t> bigs(const std::vector<AccountId>& ids) noexcept;
+std::vector<std::int64_t> asBigints(const std::vector<AccountId>& ids) noexcept;
 
 // The exclusive lower bound of a scan: the given row id or seq, or below every one (-1) when absent.
 template<class StrongNumber>
-std::int64_t after(const std::optional<StrongNumber>& value) noexcept;
+std::int64_t exclusiveLowerBound(const std::optional<StrongNumber>& value) noexcept;
 
 // An enum as the integer column stores it (AccountStatus, AccountType, LinkType, …).
 template<class Enum>
-std::int64_t col(Enum value) noexcept;
+std::int64_t enumAsBigint(Enum value) noexcept;
 
 // An optional text field as a nullable column: a plain string (the metadata JSON) as it is, a
 // model's strong string (an idempotency key, an actor) by its value.

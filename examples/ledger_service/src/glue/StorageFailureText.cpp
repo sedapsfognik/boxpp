@@ -6,7 +6,7 @@
 namespace ledger_service
 {
 
-std::string describe(const StorageFailure& failure) noexcept
+std::string storageFailureText(const StorageFailure& failure) noexcept
 {
   return ledger_api::toStringStd(failure.fault()) + ": " + failure.message().value();
 }

@@ -22,6 +22,6 @@ std::vector<Account> walletReads(const CasinoWallet& wallet, std::initializer_li
 
 // The bonus's state on the locked balances: Active while bonus_live holds 1; after it settled,
 // Completed if its allowance is still open, Cancelled if not.
-CasinoBonusState stateOf(const BalanceView& balances, const CasinoWallet& wallet) noexcept;
+CasinoBonusState bonusStateOf(const BalanceView& balances, const CasinoWallet& wallet) noexcept;
 
 } // namespace ledger::templates::casino

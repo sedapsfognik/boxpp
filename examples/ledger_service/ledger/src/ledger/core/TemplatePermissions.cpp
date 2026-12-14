@@ -1,4 +1,4 @@
-#include "ledger/core/Allows.hpp"
+#include "ledger/core/TemplatePermissions.hpp"
 
 #include <algorithm>
 

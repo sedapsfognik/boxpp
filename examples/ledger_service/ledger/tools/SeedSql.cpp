@@ -7,7 +7,9 @@
 
 #include <cstdint>
 #include <iostream>
+#include <memory>
 #include <span>
+#include <string>
 
 #include <boxpp/CheckedAccess.hpp>
 
@@ -16,14 +18,14 @@
 int main(int argc, char** argv)
 {
   const std::span<char*> args(argv, static_cast<std::uint64_t>(argc < 0 ? 0 : argc)); // main's C signature, as a checked span
-  const auto* const option = boxpp::elementAt(args, 1);
+  char* const* const option = boxpp::elementAt(args, 1);
   if (option && std::string_view(*option) == "--enums")
   {
     std::cout << ledger::chart::enumCatalogSql();
     return 0;
   }
-  const auto catalog = ledger::chart::standardCatalog();
-  for (const auto& error : catalog->errors())
+  const std::shared_ptr<ledger::Catalog> catalog = ledger::chart::standardCatalog();
+  for (const std::string& error : catalog->errors())
   {
     std::cerr << "chart error: " << error << "\n";
   }

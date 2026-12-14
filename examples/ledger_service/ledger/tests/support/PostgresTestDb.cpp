@@ -36,15 +36,15 @@ PostgresTestDb::~PostgresTestDb() noexcept
 
 CreatedTestDb PostgresTestDb::create() noexcept
 {
-  auto admin = connectTo(env("LEDGER_TEST_POSTGRES_ADMIN_DATABASE", "postgres"));
-  if (!admin.conn)
+  TestConnection admin = connectTo(environmentOr("LEDGER_TEST_POSTGRES_ADMIN_DATABASE", "postgres"));
+  if (!admin.connection)
   {
     return CreatedTestDb{
       .db          = nullptr,
       .unavailable = admin.error,
     };
   }
-  auto db = std::make_unique<PostgresTestDb>(ConstructKey{}, std::move(admin.conn));
+  auto db = std::make_unique<PostgresTestDb>(ConstructKey{}, std::move(admin.connection));
   db->migrate();
   return CreatedTestDb{
     .db          = std::move(db),
@@ -57,7 +57,7 @@ const StorageStatus& PostgresTestDb::failure() const noexcept
   return failure_;
 }
 
-Connected PostgresTestDb::connect() const noexcept
+TestConnection PostgresTestDb::connect() const noexcept
 {
   return connectTo(name_);
 }
@@ -75,12 +75,12 @@ const std::string& PostgresTestDb::name() const noexcept
 
 void PostgresTestDb::migrate() noexcept
 {
-  keep(pg::execute(*admin_, "DROP DATABASE IF EXISTS " + name_ + " WITH (FORCE)"));
-  keep(pg::execute(*admin_, "CREATE DATABASE " + name_));
-  const auto connected = connect();
-  if (!connected.conn)
+  keepFirstFailure(pg::execute(*admin_, "DROP DATABASE IF EXISTS " + name_ + " WITH (FORCE)"));
+  keepFirstFailure(pg::execute(*admin_, "CREATE DATABASE " + name_));
+  const TestConnection connected = connect();
+  if (!connected.connection)
   {
-    keep(storageFailure(StorageFault::Failed, "can't connect to " + name_ + ": " + connected.error));
+    keepFirstFailure(storageFailure(StorageFault::Failed, "can't connect to " + name_ + ": " + connected.error));
     return;
   }
   std::vector<std::string> files;
@@ -91,17 +91,17 @@ void PostgresTestDb::migrate() noexcept
   }
   if (error)
   {
-    keep(storageFailure(StorageFault::Failed, std::string("can't list ") + LEDGER_MIGRATIONS_DIR + ": " + error.message()));
+    keepFirstFailure(storageFailure(StorageFault::Failed, std::string("can't list ") + LEDGER_MIGRATIONS_DIR + ": " + error.message()));
     return;
   }
   std::sort(files.begin(), files.end());
-  for (const auto& file : files)
+  for (const std::string& file : files)
   {
-    keep(pg::applyMigrationFile(*connected.conn, file));
+    keepFirstFailure(pg::applyMigrationFile(*connected.connection, file));
   }
 }
 
-void PostgresTestDb::keep(const StorageStatus& status) noexcept
+void PostgresTestDb::keepFirstFailure(const StorageStatus& status) noexcept
 {
   if (status && !failure_)
   {

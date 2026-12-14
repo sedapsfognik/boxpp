@@ -24,15 +24,15 @@ std::uint32_t FaultyStorage::calls() const noexcept
 
 StorageResult<std::unique_ptr<StorageTx>> FaultyStorage::begin() noexcept
 {
-  auto tx = inner_->begin();
-  if (!tx.ok())
+  StorageResult<std::unique_ptr<StorageTx>> transaction = inner_->begin();
+  if (!transaction.ok())
   {
-    return tx;
+    return transaction;
   }
-  calls_            = 0;
-  const auto failAt = failAt_;
-  failAt_           = 0;
-  return StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<FaultyTx>(std::move(*tx.value), calls_, failAt, fault_));
+  calls_                     = 0;
+  const std::uint32_t failAt = failAt_;
+  failAt_                    = 0;
+  return StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<FaultyTx>(std::move(*transaction.value), calls_, failAt, fault_));
 }
 
 StorageResult<std::optional<AccountData>> FaultyStorage::findAccount(const Account& account) noexcept

@@ -6,7 +6,7 @@
 // (deposit::approved takes DepositApproved, the endpoint /deposit/approve). The reason is the
 // request's when it has one, else the operation's own; actor and comment are the request's. A
 // provider's clearing account is named by the provider ("Skrill"). Each function lives in the file
-// named after its operation (ledger/src/templates/payments/DepositApproved.cpp); what they share is
+// named after its operation (ledger/src/ledger/templates/payments/DepositApproved.cpp); what they share is
 // in the other files of payments/ (PaymentKeys.hpp, PaymentLinks.hpp, DebtRepayment.hpp, …).
 //
 // What an entry can carry that no request does comes as the operation's extras (DepositExtras,

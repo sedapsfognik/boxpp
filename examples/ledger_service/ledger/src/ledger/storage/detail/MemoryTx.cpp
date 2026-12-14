@@ -4,7 +4,7 @@
 #include "JournalEntryDataValidator.hpp"
 #include "TransferDataValidator.hpp"
 #include "ledger/core/Amount.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/storage/detail/MemoryRows.hpp"
 
@@ -57,24 +57,24 @@ MemoryTx::~MemoryTx() noexcept
 
 StorageResult<AccountId> MemoryTx::resolveAccount(const Account& account) noexcept
 {
-  if (const auto* const known = boxpp::valueAt(tables_.accountIds, account))
+  if (const AccountId* const known = boxpp::valueAt(tables_.accountIds, account))
   {
     return StorageResult<AccountId>::of(*known);
   }
   const AccountId id = nextIdOf(tables_.accounts);
   tables_.accounts.insert_or_assign(id,
-                                    certain(AccountDataValidator::create({
-                                              .money_type_id = account.money_type_id(),
-                                              .currency_id   = account.currency_id(),
-                                              .type_id       = account.type_id(),
-                                              .owner_id      = account.owner_id(),
-                                              .ref           = account.ref(),
-                                              .balance       = certain(Cents::create(Amount{0}), "a new account's balance"),
-                                              .status_id     = AccountStatus::Open,
-                                              .id            = id,
-                                              .seq           = certain(Seq::create(std::uint64_t{0}), "a new account's seq"),
-                                            }),
-                                            "a new account"));
+                                    expectValid(AccountDataValidator::create({
+                                                  .money_type_id = account.money_type_id(),
+                                                  .currency_id   = account.currency_id(),
+                                                  .type_id       = account.type_id(),
+                                                  .owner_id      = account.owner_id(),
+                                                  .ref           = account.ref(),
+                                                  .balance       = expectValid(Cents::create(Amount{0}), "a new account's balance"),
+                                                  .status_id     = AccountStatus::Open,
+                                                  .id            = id,
+                                                  .seq           = expectValid(Seq::create(std::uint64_t{0}), "a new account's seq"),
+                                                }),
+                                                "a new account"));
   tables_.accountIds.insert_or_assign(account, id);
   undo_.push_back(
     [this, account, id]() noexcept
@@ -92,27 +92,27 @@ StorageResult<std::vector<AccountData>> MemoryTx::lockAccounts(const std::vector
     --tables_.injectedFailures;
     return StorageResult<std::vector<AccountData>>::fail(StorageFault::Retryable, "injected deadlock");
   }
-  std::vector<AccountData> out;
-  for (const auto& id : sortedIds)
+  std::vector<AccountData> locked;
+  for (const AccountId& id : sortedIds)
   {
-    const auto* const account = boxpp::valueAt(tables_.accounts, id);
+    const AccountData* const account = boxpp::valueAt(tables_.accounts, id);
     if (!account)
     {
       return StorageResult<std::vector<AccountData>>::fail(missingRow("account", id.value()));
     }
-    out.push_back(*account);
+    locked.push_back(*account);
   }
-  return StorageResult<std::vector<AccountData>>::of(std::move(out));
+  return StorageResult<std::vector<AccountData>>::of(std::move(locked));
 }
 
 StorageResult<std::optional<JournalEntryHeaderData>> MemoryTx::findByIdempotencyKey(const IdempotencyKey& key) noexcept
 {
-  const auto* const id = boxpp::valueAt(tables_.journalEntryByIdempotencyKey, key);
+  const JournalEntryId* const id = boxpp::valueAt(tables_.journalEntryByIdempotencyKey, key);
   if (!id)
   {
     return StorageResult<std::optional<JournalEntryHeaderData>>::of(std::nullopt);
   }
-  const auto* const journalEntry = boxpp::valueAt(tables_.journalEntries, *id);
+  const JournalEntryData* const journalEntry = boxpp::valueAt(tables_.journalEntries, *id);
   if (!journalEntry)
   {
     return StorageResult<std::optional<JournalEntryHeaderData>>::fail(missingRow("journal entry", id->value()));
@@ -132,8 +132,8 @@ StorageResult<std::vector<JournalEntryId>> MemoryTx::journalEntriesWithLink(cons
 
 StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept
 {
-  const auto& key      = journalEntry.idempotency_key();
-  const auto& reverses = journalEntry.reverses_journal_entry_id();
+  const std::optional<IdempotencyKey>& key      = journalEntry.idempotency_key();
+  const std::optional<JournalEntryId>& reverses = journalEntry.reverses_journal_entry_id();
   if (key && tables_.journalEntryByIdempotencyKey.contains(*key))
   {
     return StorageResult<JournalEntryId>::fail(StorageFault::Duplicate, "duplicate idempotency key");
@@ -143,7 +143,7 @@ StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJournalEntry
     return StorageResult<JournalEntryId>::fail(StorageFault::Duplicate, "duplicate reversal");
   }
   const JournalEntryId id = nextIdOf(tables_.journalEntries);
-  tables_.journalEntries.insert_or_assign(id, certain(JournalEntryDataValidator::create(journalEntryFields(journalEntry, id)), "a new journal entry"));
+  tables_.journalEntries.insert_or_assign(id, expectValid(JournalEntryDataValidator::create(journalEntryFields(journalEntry, id)), "a new journal entry"));
   if (key)
   {
     tables_.journalEntryByIdempotencyKey.insert_or_assign(*key, id);
@@ -170,14 +170,14 @@ StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJournalEntry
 
 StorageStatus MemoryTx::insertLinks(const JournalEntryId& journalEntry, const std::vector<JournalEntryLink>& links) noexcept
 {
-  const auto* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
+  const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
   if (!stored)
   {
     return missingRow("journal entry", journalEntry.value());
   }
   // A journal entry carries a link once (PostgreSQL's primary key): a repeated one writes none.
   std::set<JournalEntryLink> carried(stored->links().begin(), stored->links().end());
-  for (const auto& link : links)
+  for (const JournalEntryLink& link : links)
   {
     if (!carried.insert(link).second)
     {
@@ -185,16 +185,16 @@ StorageStatus MemoryTx::insertLinks(const JournalEntryId& journalEntry, const st
     }
   }
   // In the order PostgreSQL reads them back: type, then ref.
-  auto fields = stored->fields();
+  JournalEntryData::Fields fields = stored->fields();
   fields.links.assign(carried.begin(), carried.end());
-  replace(tables_.journalEntries, journalEntry, certain(JournalEntryDataValidator::create(fields), "a journal entry with its links"));
-  for (const auto& link : links)
+  replace(tables_.journalEntries, journalEntry, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its links"));
+  for (const JournalEntryLink& link : links)
   {
     tables_.journalEntriesByLink.try_emplace(link).first->second.insert(journalEntry);
     undo_.push_back(
       [this, link, journalEntry]() noexcept
       {
-        if (auto* const ids = boxpp::valueAt(tables_.journalEntriesByLink, link))
+        if (std::set<JournalEntryId>* const ids = boxpp::valueAt(tables_.journalEntriesByLink, link))
         {
           ids->erase(journalEntry);
           if (ids->empty())
@@ -209,25 +209,25 @@ StorageStatus MemoryTx::insertLinks(const JournalEntryId& journalEntry, const st
 
 StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData& transfer) noexcept
 {
-  const JournalEntryId& journalEntry = transfer.journal_entry_id();
-  const auto* const stored           = boxpp::valueAt(tables_.journalEntries, journalEntry);
+  const JournalEntryId& journalEntry   = transfer.journal_entry_id();
+  const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
   if (!stored)
   {
     return StorageResult<TransferId>::fail(missingRow("journal entry", journalEntry.value()));
   }
-  const TransferId id    = nextIdOf(tables_.transfers);
-  const TransferData row = certain(TransferDataValidator::create({
-                                     .journal_entry_id = transfer.journal_entry_id(),
-                                     .from_account_id  = transfer.from_account_id(),
-                                     .to_account_id    = transfer.to_account_id(),
-                                     .amount           = transfer.amount(),
-                                     .group_ref        = transfer.group_ref(),
-                                     .id               = id,
-                                   }),
-                                   "a new transfer");
-  auto fields            = stored->fields();
+  const TransferId id             = nextIdOf(tables_.transfers);
+  const TransferData row          = expectValid(TransferDataValidator::create({
+                                                  .journal_entry_id = transfer.journal_entry_id(),
+                                                  .from_account_id  = transfer.from_account_id(),
+                                                  .to_account_id    = transfer.to_account_id(),
+                                                  .amount           = transfer.amount(),
+                                                  .group_ref        = transfer.group_ref(),
+                                                  .id               = id,
+                                       }),
+                                       "a new transfer");
+  JournalEntryData::Fields fields = stored->fields();
   fields.transfers.push_back(row);
-  replace(tables_.journalEntries, journalEntry, certain(JournalEntryDataValidator::create(fields), "a journal entry with its transfers"));
+  replace(tables_.journalEntries, journalEntry, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its transfers"));
   tables_.transfers.insert_or_assign(id, row);
   undo_.push_back(
     [this, id]() noexcept
@@ -239,31 +239,31 @@ StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData& transf
 
 StorageStatus MemoryTx::insertPostings(const std::vector<PostingData>& postings) noexcept
 {
-  for (const auto& posting : postings)
+  for (const PostingData& posting : postings)
   {
-    const AccountId& account           = posting.account_id();
-    const JournalEntryId& journalEntry = posting.journal_entry_id();
-    const auto* const stored           = boxpp::valueAt(tables_.journalEntries, journalEntry);
+    const AccountId& account             = posting.account_id();
+    const JournalEntryId& journalEntry   = posting.journal_entry_id();
+    const JournalEntryData* const stored = boxpp::valueAt(tables_.journalEntries, journalEntry);
     if (!stored)
     {
       return missingRow("journal entry", journalEntry.value());
     }
-    if (const auto* const ofAccount = boxpp::valueAt(tables_.postingsByAccount, account))
+    if (const std::vector<PostingData>* const ofAccount = boxpp::valueAt(tables_.postingsByAccount, account))
     {
-      const auto* const latest = boxpp::lastOf(*ofAccount);
+      const PostingData* const latest = boxpp::lastOf(*ofAccount);
       if (latest && posting.seq().value() <= latest->seq().value())
       {
         return storageFailure(StorageFault::Failed, "duplicate (account_id, seq)");
       }
     }
-    auto fields = stored->fields();
+    JournalEntryData::Fields fields = stored->fields();
     fields.postings.push_back(posting);
-    replace(tables_.journalEntries, journalEntry, certain(JournalEntryDataValidator::create(fields), "a journal entry with its postings"));
+    replace(tables_.journalEntries, journalEntry, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its postings"));
     tables_.postingsByAccount.try_emplace(account).first->second.push_back(posting);
     undo_.push_back(
       [this, account]() noexcept
       {
-        if (auto* const ofAccount = boxpp::valueAt(tables_.postingsByAccount, account))
+        if (std::vector<PostingData>* const ofAccount = boxpp::valueAt(tables_.postingsByAccount, account))
         {
           if (!ofAccount->empty())
           {
@@ -281,8 +281,8 @@ StorageStatus MemoryTx::insertPostings(const std::vector<PostingData>& postings)
 
 StorageResult<bool> MemoryTx::updateAccount(const AccountData& updated, const Seq& expectedSeq) noexcept
 {
-  const AccountId& id      = updated.id();
-  const auto* const stored = boxpp::valueAt(tables_.accounts, id);
+  const AccountId& id             = updated.id();
+  const AccountData* const stored = boxpp::valueAt(tables_.accounts, id);
   if (!stored)
   {
     return StorageResult<bool>::fail(missingRow("account", id.value()));
@@ -292,16 +292,16 @@ StorageResult<bool> MemoryTx::updateAccount(const AccountData& updated, const Se
     return StorageResult<bool>::of(false);
   }
   // Balance and seq from the engine's model; what identifies the account and its status stay.
-  auto fields    = stored->fields();
-  fields.balance = updated.balance();
-  fields.seq     = updated.seq();
-  replace(tables_.accounts, id, certain(AccountDataValidator::create(fields), "an updated account"));
+  AccountData::Fields fields = stored->fields();
+  fields.balance             = updated.balance();
+  fields.seq                 = updated.seq();
+  replace(tables_.accounts, id, expectValid(AccountDataValidator::create(fields), "an updated account"));
   return StorageResult<bool>::of(true);
 }
 
 StorageStatus MemoryTx::closeAccount(const AccountId& id) noexcept
 {
-  const auto* const stored = boxpp::valueAt(tables_.accounts, id);
+  const AccountData* const stored = boxpp::valueAt(tables_.accounts, id);
   if (!stored)
   {
     return missingRow("account", id.value());
@@ -310,9 +310,9 @@ StorageStatus MemoryTx::closeAccount(const AccountId& id) noexcept
   {
     return std::nullopt;
   }
-  auto fields      = stored->fields();
-  fields.status_id = AccountStatus::Closed;
-  replace(tables_.accounts, id, certain(AccountDataValidator::create(fields), "a closed account"));
+  AccountData::Fields fields = stored->fields();
+  fields.status_id           = AccountStatus::Closed;
+  replace(tables_.accounts, id, expectValid(AccountDataValidator::create(fields), "a closed account"));
   return std::nullopt;
 }
 
@@ -343,7 +343,7 @@ StorageStatus MemoryTx::rollback() noexcept
 template<class Id, class Row>
 void MemoryTx::replace(std::map<Id, Row>& table, const Id& id, const Row& next) noexcept
 {
-  if (const auto* const previous = boxpp::valueAt(table, id))
+  if (const Row* const previous = boxpp::valueAt(table, id))
   {
     undo_.push_back(
       [&table, id, before = *previous]() noexcept

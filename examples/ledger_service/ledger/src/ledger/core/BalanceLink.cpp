@@ -5,7 +5,9 @@
 namespace ledger
 {
 
-BalanceLink::BalanceLink(BalanceLinkDef def, TargetMoneyConfig target) noexcept : BalanceLinkDef(std::move(def)), targetMoneyConfig(std::move(target))
+BalanceLink::BalanceLink(BalanceLinkDef definition, TargetMoneyConfig target) noexcept
+  : BalanceLinkDef(std::move(definition))
+  , targetMoneyConfig(std::move(target))
 {
 }
 

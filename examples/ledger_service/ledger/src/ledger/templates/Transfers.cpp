@@ -1,10 +1,10 @@
 #include "ledger/templates/Transfers.hpp"
 
 #include "TransferLineValidator.hpp"
-#include "ledger/core/Certain.hpp"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/Plans.hpp"
-#include "ledger/core/ToText.hpp"
+#include "ledger/core/StableText.hpp"
 
 #include <string>
 #include <utility>
@@ -14,28 +14,29 @@ namespace ledger::templates
 
 TransferLine transfer(const Account& fromAccount, const Account& toAccount, const PositiveCents& amount, const std::optional<GroupRef>& group) noexcept
 {
-  return certain(TransferLineValidator::create({
-                   .from      = fromAccount,
-                   .to        = toAccount,
-                   .amount    = amount,
-                   .group_ref = group,
-                 }),
-                 "a transfer");
+  return expectValid(TransferLineValidator::create({
+                       .from      = fromAccount,
+                       .to        = toAccount,
+                       .amount    = amount,
+                       .group_ref = group,
+                     }),
+                     "a transfer");
 }
 
 Result<TransferLine> transfer(const Account& fromAccount, const Account& toAccount, const Amount amount, const std::optional<GroupRef>& group) noexcept
 {
-  const auto moved = made(PositiveCents::create(amount));
+  const Result<PositiveCents> moved = asResult(PositiveCents::create(amount));
   if (!moved.value)
   {
-    return Result<TransferLine>::fail("transfer of " + std::to_string(amount) + " (" + toText(fromAccount) + " -> " + toText(toAccount) + "): " + moved.error);
+    return Result<TransferLine>::fail("transfer of " + std::to_string(amount) + " (" + stableText(fromAccount) + " -> " + stableText(toAccount) +
+                                      "): " + moved.error);
   }
   return Result<TransferLine>::of(transfer(fromAccount, toAccount, *moved.value, group));
 }
 
 PositiveCents one() noexcept
 {
-  return certain(PositiveCents::create(1), "one");
+  return expectValid(PositiveCents::create(1), "one");
 }
 
 Result<std::optional<TransferLine>>
@@ -45,7 +46,7 @@ transferIfAny(const Account& fromAccount, const Account& toAccount, const Amount
   {
     return Result<std::optional<TransferLine>>::of(std::nullopt);
   }
-  const auto line = transfer(fromAccount, toAccount, amount, group);
+  const Result<TransferLine> line = transfer(fromAccount, toAccount, amount, group);
   return line.value ? Result<std::optional<TransferLine>>::of(*line.value) : Result<std::optional<TransferLine>>::fail(line.error);
 }
 
@@ -53,7 +54,7 @@ Plan moves(std::initializer_list<Result<std::optional<TransferLine>>> transfers,
 {
   std::vector<TransferLine> lines;
   lines.reserve(transfers.size());
-  for (const auto& transferResult : transfers)
+  for (const Result<std::optional<TransferLine>>& transferResult : transfers)
   {
     if (!transferResult.value)
     {

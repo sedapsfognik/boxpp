@@ -2,8 +2,8 @@
 
 #include "ledger/core/StorageStatus.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
-#include "support/Connected.hpp"
 #include "support/CreatedTestDb.hpp"
+#include "support/TestConnection.hpp"
 
 #include <atomic>
 #include <cstdint>
@@ -33,13 +33,14 @@ public:
   static CreatedTestDb create() noexcept;
 
   const StorageStatus& failure() const noexcept;
-  Connected connect() const noexcept;
+  TestConnection connect() const noexcept;
   std::shared_ptr<pg::PostgresStorage> storage() const noexcept;
   const std::string& name() const noexcept;
 
 private:
   void migrate() noexcept;
-  void keep(const StorageStatus& status) noexcept;
+  // Keeps `status` as failure() when it is the first statement that failed.
+  void keepFirstFailure(const StorageStatus& status) noexcept;
 
   static inline std::atomic<std::uint32_t> counter_{0};
   std::string name_;

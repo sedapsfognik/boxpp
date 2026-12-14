@@ -96,3 +96,34 @@ generated/cpp/types/<Type>.hpp (std::hash<Type>) -> generated/cpp/types/<Type>.h
 (new, hand-written) -> <boxpp/EnumConversions.hpp> (the fromString/fromInt/allValues templates every enum specializes)
 (new) -> generated/cpp/service/<Service>/results/<Name>Result.hpp (the endpoint's Result; endpoints/<Endpoint>.hpp includes it, handlers need no change)
 (new) -> <Model>.cpp, <Model>Validator.tpp, <Type>.cpp, <Type>Hash.cpp, <Enum>Conversions.cpp, <Enum>Groups.cpp, results/<Name>Result.cpp, <Service><Server>Client.cpp (compiled by the CMake that generates them; nothing includes them but their own .hpp)
+
+# Wave 3, the ledger reads at first sight (refactor/layout-ledger2). Include paths, relative to the
+# ledger's include root (examples/ledger_service/ledger/src), tests to ledger/tests. They rename
+# some of the new names above again.
+ledger/core/Made.hpp -> ledger/core/AsResult.hpp
+ledger/core/Certain.hpp -> ledger/core/ExpectValid.hpp
+ledger/core/Posted.hpp -> ledger/core/PostingWentThrough.hpp
+ledger/core/ToText.hpp -> ledger/core/StableText.hpp
+ledger/core/Allows.hpp -> ledger/core/TemplatePermissions.hpp
+ledger/core/Words.hpp -> ledger/core/TextForPeople.hpp
+ledger/reconcile/Clean.hpp -> ledger/reconcile/IsClean.hpp
+ledger/templates/Spec.hpp -> ledger/templates/JournalEntries.hpp
+ledger/templates/poker/RakePointsShares.hpp -> ledger/templates/poker/SplitRakePoints.hpp
+(new) -> ledger/engine/detail/PostingRun.hpp, ledger/engine/detail/PostingOutcomes.hpp, ledger/engine/detail/IdText.hpp (out of engine/Ledger.cpp)
+support/Read.hpp -> support/ExpectRead.hpp
+support/Reads.hpp -> support/CheckedReads.hpp
+support/Connected.hpp -> support/TestConnection.hpp
+# Symbols renamed in wave 3, for docs and code that name them
+ledger::made -> ledger::asResult
+ledger::certain -> ledger::expectValid
+ledger::posted(const PostingOutcome&) -> ledger::postingWentThrough
+ledger::toText -> ledger::stableText
+ledger::cut / ledger::refusal / ledger::message -> ledger::cutToBytes / ledger::asRefusal / ledger::asMessage
+ledger::clean(const ReconcileReport&) -> ledger::isClean
+ledger::templates::spec -> ledger::templates::journalEntrySpec
+ledger::templates::poker::rakePoints -> ledger::templates::poker::splitRakePoints
+ledger::chart::v1 -> ledger::chart::version1Of
+ledger::pg::Lease::conn / Lease::hold -> Lease::connection / Lease::poolGuard
+ledger_service::describe(const StorageFailure&) -> ledger_service::storageFailureText
+ledger_service::CasinoLegs::entries -> CasinoLegs::journalEntries
+ledger::test::read / Reads / Connected{conn} / p2p / options / words / describe / plain -> expectRead / CheckedReads / TestConnection{connection} / p2pSpec / testOptions / refusalWords / findingsText / plainValue

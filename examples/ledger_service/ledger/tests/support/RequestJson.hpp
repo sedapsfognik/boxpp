@@ -16,7 +16,7 @@ namespace ledger::test
 std::string moneyJson(const MoneyConfig& moneyConfig) noexcept;
 std::string fundsJson(const MoneyConfig& moneyConfig, Amount amount) noexcept;
 
-// A uuid (a payment's transaction_id, a casino deposit_id) numbered `n`: the same n, the same uuid.
-std::string uuid(std::uint64_t n) noexcept;
+// A uuid (a payment's transaction_id, a casino deposit_id) numbered `number`: the same number, the same uuid.
+std::string uuid(std::uint64_t number) noexcept;
 
 } // namespace ledger::test

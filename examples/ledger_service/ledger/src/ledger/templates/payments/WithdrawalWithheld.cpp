@@ -1,6 +1,6 @@
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/payments/PaymentKeys.hpp"
@@ -18,7 +18,7 @@ Result<JournalEntrySpec> withheld(const WithdrawalWithheld& request, const std::
   const IdempotencyKey key      = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_withheld");
   const Account pendingAccount  = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
   const Account withheldAccount = playerWithheldAccount(request.player_id(), moneyConfig, request.transaction_id());
-  return spec({
+  return journalEntrySpec({
     .template_id      = JournalTemplate::WithdrawalWithheld,
     .template_version = chart::version1(),
     .reason_id        = request.reason_id(),

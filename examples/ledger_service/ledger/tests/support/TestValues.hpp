@@ -31,7 +31,7 @@ ModelOf<Validator> make(const typename ModelOf<Validator>::Fields& fields) noexc
 template<class T>
 T strong(const typename T::value_type& raw) noexcept;
 
-// The value of what a builder that can refuse (templates::transfer of an Amount, spec, …) returned.
+// The value of what a builder that can refuse (templates::transfer of an Amount, journalEntrySpec, …) returned.
 template<class T>
 T must(const Result<T>& result) noexcept;
 

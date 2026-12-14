@@ -1,14 +1,15 @@
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/poker/DrainAndClose.hpp"
 #include "ledger/templates/poker/PokerTemplates.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 
 namespace ledger::templates::poker
@@ -23,7 +24,7 @@ Result<JournalEntrySpec> boughtInFromAvailable(const PokerBoughtIn& request) noe
   const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const Account inPlayAccount    = playerInPlayAccount(request.player_id(), moneyConfig, request.table_id());
-  return spec({
+  return journalEntrySpec({
     .template_id      = JournalTemplate::PokerBoughtIn,
     .template_version = chart::version1(),
     .reason_id        = request.reason_id(),
@@ -43,7 +44,7 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
   const Account inPlayAccount    = playerInPlayAccount(request.player_id(), moneyConfig, request.table_id());
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const PositiveCents chips      = request.funds().amount();
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::PokerBoughtIn,
       .template_version = chart::version1(),
@@ -61,7 +62,7 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
         return rejected("waitlist entry: already closed");
       }
       const Amount held = balances.balance(waitlistAccount);
-      const Amount used = std::min(held, +chips); // +chips: the chips as an Amount
+      const Amount used = std::min(held, chips.value());
       return moves({transferIfAny(waitlistAccount, inPlayAccount, used),
                     transferIfAny(waitlistAccount, availableAccount, held - used),
                     transferIfAny(availableAccount, inPlayAccount, chips - used)});
@@ -72,7 +73,7 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
 
 Result<JournalEntrySpec> boughtIn(const PokerBoughtIn& request) noexcept
 {
-  const auto& waitlistEntryId = request.waitlist_entry_id();
+  const std::optional<RefId>& waitlistEntryId = request.waitlist_entry_id();
   return waitlistEntryId ? boughtInFromWaitlist(request, *waitlistEntryId) : boughtInFromAvailable(request);
 }
 

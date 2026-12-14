@@ -8,7 +8,7 @@ namespace ledger
 {
 
 template<class Model>
-Model certain(const boxpp::CreateResult<Model>& created, const std::string_view what) noexcept
+Model expectValid(const boxpp::CreateResult<Model>& created, const std::string_view what) noexcept
 {
   if (!created.model)
   {
@@ -18,7 +18,7 @@ Model certain(const boxpp::CreateResult<Model>& created, const std::string_view 
 }
 
 template<class T>
-T certain(const boxpp::ValueResult<T>& created, const std::string_view what) noexcept
+T expectValid(const boxpp::ValueResult<T>& created, const std::string_view what) noexcept
 {
   if (!created.value)
   {

@@ -30,13 +30,13 @@ std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service
   hash.addNumber(ledger_api::toInt(spec.reason_id()));
   hash.addText(service.value());
   hash.addNumber(spec.links().size());
-  for (const auto& link : std::set<JournalEntryLink>(spec.links().begin(), spec.links().end()))
+  for (const JournalEntryLink& link : std::set<JournalEntryLink>(spec.links().begin(), spec.links().end()))
   {
     hash.addNumber(ledger_api::toInt(link.type_id()));
     hash.addText(link.ref().value());
   }
   hash.addNumber(spec.transfers().size());
-  for (const auto& transfer : spec.transfers())
+  for (const TransferLine& transfer : spec.transfers())
   {
     addAccount(hash, transfer.from());
     addAccount(hash, transfer.to());
@@ -44,17 +44,17 @@ std::string requestHash(const JournalEntrySpec& spec, const ServiceName& service
     hash.addOptionalText(transfer.group_ref() ? std::optional<std::string>(transfer.group_ref()->value()) : std::nullopt);
   }
   hash.addNumber(spec.reads().size());
-  for (const auto& account : spec.reads())
+  for (const Account& account : spec.reads())
   {
     addAccount(hash, account);
   }
   hash.addNumber(spec.acts_on().size());
-  for (const auto& id : spec.acts_on())
+  for (const JournalEntryId& actedOn : spec.acts_on())
   {
-    hash.addNumber(id.value());
+    hash.addNumber(actedOn.value());
   }
   hash.addNumber(spec.close_after().size());
-  for (const auto& account : spec.close_after())
+  for (const Account& account : spec.close_after())
   {
     addAccount(hash, account);
   }

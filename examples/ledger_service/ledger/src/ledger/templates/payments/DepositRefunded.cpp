@@ -1,6 +1,6 @@
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
-#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/payments/PaymentKeys.hpp"
@@ -21,7 +21,7 @@ Result<JournalEntrySpec> refunded(const DepositRefunded& request, const std::opt
   const std::string transaction  = request.transaction_id().value();
   const Account holdAccount      = playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
   const Account clearingAccount  = providerClearingAccount(request.provider(), moneyConfig);
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::DepositRefunded,
       .template_version = chart::version1(),

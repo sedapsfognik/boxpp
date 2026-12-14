@@ -6,6 +6,6 @@ namespace ledger
 {
 
 // Whether the posting went through (Posted, AlreadyPosted, NothingToPost).
-bool posted(const PostingOutcome& outcome) noexcept;
+bool postingWentThrough(const PostingOutcome& outcome) noexcept;
 
 } // namespace ledger

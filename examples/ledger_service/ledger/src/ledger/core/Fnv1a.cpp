@@ -47,13 +47,13 @@ std::uint64_t Fnv1a::value() const noexcept
 std::string Fnv1a::hex() const noexcept
 {
   constexpr std::string_view kDigits = "0123456789abcdef";
-  std::string out;
-  out.reserve(16);
+  std::string hexText;
+  hexText.reserve(16);
   for (std::int32_t shift = 60; shift >= 0; shift -= 4)
   {
-    out.push_back(boxpp::charAt(kDigits, (hash_ >> shift) & 0xF));
+    hexText.push_back(boxpp::charAt(kDigits, (hash_ >> shift) & 0xF));
   }
-  return out;
+  return hexText;
 }
 
 } // namespace ledger

@@ -14,7 +14,7 @@
 #include "TournamentRefundedValidator.hpp"
 #include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/poker/PokerTemplates.hpp"
 #include "support/LedgerAnswers.hpp"
@@ -46,94 +46,94 @@ constexpr const char* kCloseT1 =
 
 TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
 {
-  MemoryLedger m;
-  for (std::uint64_t p = 1; p <= 3; ++p)
+  MemoryLedger memoryLedger;
+  for (std::uint64_t player = 1; player <= 3; ++player)
   {
-    m.fund(p, 11);
-    const auto buyIn = test::request<TournamentBoughtInValidator>(
-      R"({"player_id":)" + std::to_string(p) + R"(,"idempotency_key":"t1-buy-in-)" + std::to_string(p) +
+    memoryLedger.fund(player, 11);
+    const TournamentBoughtIn buyIn = test::request<TournamentBoughtInValidator>(
+      R"({"player_id":)" + std::to_string(player) + R"(,"idempotency_key":"t1-buy-in-)" + std::to_string(player) +
       R"(","tournament_id":"T1","session_id":"T1-table","reason_id":12,"buy_in":{"money_type_id":1,"currency_id":978,"amount":10},)"
       R"("fee":{"money_type_id":1,"currency_id":978,"amount":1},"chips":{"money_type_id":4,"currency_id":2001,"amount":100}})");
-    ASSERT_EQ(m.ledger.post(tournament::boughtIn(buyIn)).result(), PostingResult::Posted);
+    ASSERT_EQ(memoryLedger.ledger.post(tournament::boughtIn(buyIn)).result(), PostingResult::Posted);
   }
   const Account poolAccount = tournamentPoolAccount(test::strong<RefId>("T1"), kEur);
-  EXPECT_EQ(m.balance(poolAccount), 30);
-  EXPECT_EQ(m.balance(houseFeeIncomeAccount(kEur)), 3);
+  EXPECT_EQ(memoryLedger.balance(poolAccount), 30);
+  EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur)), 3);
 
   // Player 3 is refunded: buy-in and fee back, chips burned.
-  const auto refund = test::request<TournamentRefundedValidator>(
+  const TournamentRefunded refund = test::request<TournamentRefundedValidator>(
     R"({"player_id":3,"idempotency_key":"t1-refund-3","tournament_id":"T1","session_id":"T1-table","reason_id":22,)"
     R"("buy_in":{"money_type_id":1,"currency_id":978,"amount":10},"fee":{"money_type_id":1,"currency_id":978,"amount":1},)"
     R"("chip_config":{"money_type_id":4,"currency_id":2001}})");
-  ASSERT_EQ(m.ledger.post(tournament::refunded(refund)).result(), PostingResult::Posted);
-  EXPECT_EQ(m.available(3), 11);
+  ASSERT_EQ(memoryLedger.ledger.post(tournament::refunded(refund)).result(), PostingResult::Posted);
+  EXPECT_EQ(memoryLedger.available(3), 11);
 
-  // A prize of 15 from the pool of 20 (an overlay is in compat_test); the close takes the rest.
-  const auto prize = test::request<TournamentPrizeAwardedValidator>(
+  // A prize of 15 from the pool of 20 (an overlay is in CompatTest.cpp); the close takes the rest.
+  const TournamentPrizeAwarded prize = test::request<TournamentPrizeAwardedValidator>(
     R"({"player_id":1,"tournament_id":"T1","prize_id":"1","funds":{"money_type_id":1,"currency_id":978,"amount":15}})");
-  ASSERT_EQ(m.ledger.post(tournament::prizeAwarded(prize)).result(), PostingResult::Posted);
-  EXPECT_EQ(m.balance(poolAccount), 5);
+  ASSERT_EQ(memoryLedger.ledger.post(tournament::prizeAwarded(prize)).result(), PostingResult::Posted);
+  EXPECT_EQ(memoryLedger.balance(poolAccount), 5);
 
   // Closing with chips still in play is refused; after the cashouts the pool's rest goes to the house.
-  const auto close = test::request<TournamentClosedValidator>(kCloseT1);
-  EXPECT_EQ(m.ledger.post(tournament::closed(close)).result(), PostingResult::PreconditionFailed);
-  for (std::uint64_t p = 1; p <= 2; ++p)
+  const TournamentClosed close = test::request<TournamentClosedValidator>(kCloseT1);
+  EXPECT_EQ(memoryLedger.ledger.post(tournament::closed(close)).result(), PostingResult::PreconditionFailed);
+  for (std::uint64_t player = 1; player <= 2; ++player)
   {
-    const auto out =
-      test::request<TournamentCashedOutValidator>(R"({"player_id":)" + std::to_string(p) + R"(,"idempotency_key":"t1-out-)" + std::to_string(p) +
+    const TournamentCashedOut cashOut =
+      test::request<TournamentCashedOutValidator>(R"({"player_id":)" + std::to_string(player) + R"(,"idempotency_key":"t1-out-)" + std::to_string(player) +
                                                   R"(","tournament_id":"T1","session_id":"T1-table","money_config":{"money_type_id":4,"currency_id":2001}})");
-    ASSERT_EQ(m.ledger.post(tournament::cashedOut(out)).result(), PostingResult::Posted);
+    ASSERT_EQ(memoryLedger.ledger.post(tournament::cashedOut(cashOut)).result(), PostingResult::Posted);
   }
-  ASSERT_EQ(m.ledger.post(tournament::closed(close)).result(), PostingResult::Posted);
-  EXPECT_EQ(test::statusOf(m.account(poolAccount)), AccountStatus::Closed);
-  EXPECT_EQ(m.balance(houseFeeIncomeAccount(kEur)), 2 + 5);
-  EXPECT_EQ(m.available(1), 15); // paid 11 to register, won 15
-  EXPECT_TRUE(ledger::clean(m.reconcile()));
+  ASSERT_EQ(memoryLedger.ledger.post(tournament::closed(close)).result(), PostingResult::Posted);
+  EXPECT_EQ(test::statusOf(memoryLedger.account(poolAccount)), AccountStatus::Closed);
+  EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur)), 2 + 5);
+  EXPECT_EQ(memoryLedger.available(1), 15); // paid 11 to register, won 15
+  EXPECT_TRUE(ledger::isClean(memoryLedger.reconcile()));
 }
 
 TEST(Promo, CreditsCompensationPayrollP2PAndManagedFloat)
 {
-  MemoryLedger m;
-  ASSERT_EQ(m.ledger
+  MemoryLedger memoryLedger;
+  ASSERT_EQ(memoryLedger.ledger
               .post(promo::credited(test::request<PromoCreditedValidator>(R"({"player_id":1,"idempotency_key":"d1","reason_id":51,"campaign_id":"daily",)"
                                                                           R"("funds":{"money_type_id":1,"currency_id":978,"amount":10}})")))
               .result(),
             PostingResult::Posted);
-  ASSERT_EQ(m.ledger
+  ASSERT_EQ(memoryLedger.ledger
               .post(compensation::paid(test::request<CompensationPaidValidator>(
                 R"({"player_id":1,"idempotency_key":"c1","reason_id":61,"funds":{"money_type_id":1,"currency_id":978,"amount":5}})")))
               .result(),
             PostingResult::Posted);
-  ASSERT_EQ(m.ledger
+  ASSERT_EQ(memoryLedger.ledger
               .post(payroll::paid(test::request<PayrollPaidValidator>(
                 R"({"player_id":1,"idempotency_key":"pay1","reason_id":60,"funds":{"money_type_id":1,"currency_id":978,"amount":20}})")))
               .result(),
             PostingResult::Posted);
-  ASSERT_EQ(m.ledger
+  ASSERT_EQ(memoryLedger.ledger
               .post(payroll::paid(test::request<PayrollPaidValidator>(
                 R"({"player_id":1,"idempotency_key":"pay2","reason_id":60,"funds":{"money_type_id":1,"currency_id":978,"amount":-3}})")))
               .result(),
             PostingResult::Posted);
-  ASSERT_EQ(m.ledger
+  ASSERT_EQ(memoryLedger.ledger
               .post(managed::toppedUp(
                 test::request<ManagedToppedUpValidator>(R"({"player_id":1,"idempotency_key":"mf","funds":{"money_type_id":1,"currency_id":978,"amount":8}})")))
               .result(),
             PostingResult::Posted);
-  EXPECT_EQ(m.available(1), 40);
+  EXPECT_EQ(memoryLedger.available(1), 40);
 
   // P2P is one entry with one edge between the two players.
-  const auto out = m.ledger.post(p2p::transferred(test::request<P2pTransferredValidator>(
+  const PostingOutcome transferred = memoryLedger.ledger.post(p2p::transferred(test::request<P2pTransferredValidator>(
     R"({"from_player_id":1,"to_player_id":2,"funds":{"money_type_id":1,"currency_id":978,"amount":15},"idempotency_key":"p2p-1"})")));
-  ASSERT_EQ(out.result(), PostingResult::Posted);
-  EXPECT_EQ(out.transfers().size(), 1u);
-  EXPECT_EQ(m.available(2), 15);
-  EXPECT_EQ(m.balance(houseBonusExpenseAccount(kEur, test::strong<RefId>("daily"))), -10);
-  EXPECT_EQ(m.balance(housePayrollExpenseAccount(kEur)), -17);
+  ASSERT_EQ(transferred.result(), PostingResult::Posted);
+  EXPECT_EQ(transferred.transfers().size(), 1u);
+  EXPECT_EQ(memoryLedger.available(2), 15);
+  EXPECT_EQ(memoryLedger.balance(houseBonusExpenseAccount(kEur, test::strong<RefId>("daily"))), -10);
+  EXPECT_EQ(memoryLedger.balance(housePayrollExpenseAccount(kEur)), -17);
 }
 
 TEST(Ops, ManualAdjustmentNeedsActorAndComment)
 {
-  MemoryLedger m;
+  MemoryLedger memoryLedger;
   // An adjustment's JSON: the request's fields, then who did it and why (`staff`).
   const auto adjustmentJson = [](const std::string& key, const Amount amount, const std::string& staff) noexcept
   {
@@ -146,32 +146,32 @@ TEST(Ops, ManualAdjustmentNeedsActorAndComment)
   // The request names its actor and comment: without either it is refused before any template.
   EXPECT_TRUE(test::refused<BalanceAdjustedValidator>(adjustmentJson("m1", 10, R"(,"comment":"support ticket 42")"))) << "needs actor";
   EXPECT_TRUE(test::refused<BalanceAdjustedValidator>(adjustmentJson("m1", 10, R"(,"actor":"admin:7")"))) << "needs comment";
-  const auto out = m.ledger.post(balance::adjusted(adjustment("m1", 10)));
-  ASSERT_EQ(out.result(), PostingResult::Posted);
-  const auto entry = m.journalEntry(out);
+  const PostingOutcome adjusted = memoryLedger.ledger.post(balance::adjusted(adjustment("m1", 10)));
+  ASSERT_EQ(adjusted.result(), PostingResult::Posted);
+  const std::optional<JournalEntryData> entry = memoryLedger.journalEntry(adjusted);
   ASSERT_TRUE(entry);
-  EXPECT_EQ(test::plain(entry->actor()), "admin:7");
-  ASSERT_EQ(m.ledger.post(balance::adjusted(adjustment("m2", -4))).result(), PostingResult::Posted);
-  EXPECT_EQ(m.available(1), 6);
-  EXPECT_EQ(m.ledger.post(balance::adjusted(adjustment("m3", -7))).result(), PostingResult::InsufficientFunds);
+  EXPECT_EQ(test::plainValue(entry->actor()), "admin:7");
+  ASSERT_EQ(memoryLedger.ledger.post(balance::adjusted(adjustment("m2", -4))).result(), PostingResult::Posted);
+  EXPECT_EQ(memoryLedger.available(1), 6);
+  EXPECT_EQ(memoryLedger.ledger.post(balance::adjusted(adjustment("m3", -7))).result(), PostingResult::InsufficientFunds);
 }
 
 TEST(Ops, OpeningBalancesForEveryBucket)
 {
-  MemoryLedger m;
-  const auto open = [&m](const Account& openedAccount, const Amount amount) noexcept
+  MemoryLedger memoryLedger;
+  const auto open = [&memoryLedger](const Account& openedAccount, const Amount amount) noexcept
   {
-    return m.ledger.post(balance::opened(openedAccount, test::strong<PositiveCents>(amount), UpdateBalanceReason::Initial)).result();
+    return memoryLedger.ledger.post(balance::opened(openedAccount, test::strong<PositiveCents>(amount), UpdateBalanceReason::Initial)).result();
   };
   ASSERT_EQ(open(test::availableAccount(1), 100), PostingResult::Posted);
   ASSERT_EQ(open(playerInPlayAccount(test::strong<PlayerId>(1), kEur, test::strong<RefId>("t1")), 40), PostingResult::Posted);
   EXPECT_EQ(open(test::availableAccount(1), 100), PostingResult::AlreadyPosted) << "one opening balance per account";
-  EXPECT_EQ(m.balance(houseOpeningBalanceAccount(kEur)), -140);
+  EXPECT_EQ(memoryLedger.balance(houseOpeningBalanceAccount(kEur)), -140);
 
   // The endpoint's form: the player's available balance, with the caller's key.
-  const auto request = test::request<BalanceOpenedValidator>(
+  const BalanceOpened request = test::request<BalanceOpenedValidator>(
     R"({"player_id":2,"idempotency_key":"open-2","reason_id":83,"funds":{"money_type_id":1,"currency_id":978,"amount":25}})");
-  ASSERT_EQ(m.ledger.post(balance::opened(request)).result(), PostingResult::Posted);
-  EXPECT_EQ(m.available(2), 25);
-  EXPECT_EQ(m.balance(houseOpeningBalanceAccount(kEur)), -165);
+  ASSERT_EQ(memoryLedger.ledger.post(balance::opened(request)).result(), PostingResult::Posted);
+  EXPECT_EQ(memoryLedger.available(2), 25);
+  EXPECT_EQ(memoryLedger.balance(houseOpeningBalanceAccount(kEur)), -165);
 }

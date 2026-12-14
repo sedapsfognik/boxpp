@@ -7,16 +7,16 @@ namespace ledger::templates::payments
 
 std::vector<JournalEntryLink> links(const boxpp::Uuid& transactionId, const std::optional<RefId>& stateRowId, const std::optional<RefId>& providerTxId) noexcept
 {
-  std::vector<JournalEntryLink> out{paymentTransactionLink(transactionId)};
+  std::vector<JournalEntryLink> paymentLinks{paymentTransactionLink(transactionId)};
   if (stateRowId)
   {
-    out.push_back(paymentTransactionStateLink(*stateRowId));
+    paymentLinks.push_back(paymentTransactionStateLink(*stateRowId));
   }
   if (providerTxId)
   {
-    out.push_back(providerTxLink(*providerTxId));
+    paymentLinks.push_back(providerTxLink(*providerTxId));
   }
-  return out;
+  return paymentLinks;
 }
 
 std::optional<RefId> stateRowIdOf(const std::optional<DepositExtras>& extras) noexcept

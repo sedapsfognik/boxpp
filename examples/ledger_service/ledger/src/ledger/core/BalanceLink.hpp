@@ -21,7 +21,7 @@ struct BalanceLink : BalanceLinkDef
 
   TargetMoneyConfig targetMoneyConfig = nullptr;
 
-  BalanceLink(BalanceLinkDef def, TargetMoneyConfig target) noexcept;
+  BalanceLink(BalanceLinkDef definition, TargetMoneyConfig target) noexcept;
 };
 
 } // namespace ledger

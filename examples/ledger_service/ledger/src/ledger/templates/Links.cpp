@@ -1,7 +1,7 @@
 #include "ledger/templates/Links.hpp"
 
 #include "JournalEntryLinkValidator.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 
 #include <string>
 
@@ -15,18 +15,18 @@ namespace
 // entry's id: never empty, never longer than 128).
 JournalEntryLink linkOf(const LinkType type, const std::string& text) noexcept
 {
-  return link(type, certain(LinkRef::create(text), "a link ref"));
+  return link(type, expectValid(LinkRef::create(text), "a link ref"));
 }
 
 } // namespace
 
 JournalEntryLink link(const LinkType type, const LinkRef& ref) noexcept
 {
-  return certain(JournalEntryLinkValidator::create({
-                   .type_id = type,
-                   .ref     = ref,
-                 }),
-                 "a link");
+  return expectValid(JournalEntryLinkValidator::create({
+                       .type_id = type,
+                       .ref     = ref,
+                     }),
+                     "a link");
 }
 
 JournalEntryLink paymentTransactionLink(const boxpp::Uuid& transactionId) noexcept

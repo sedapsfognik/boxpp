@@ -1,0 +1,110 @@
+#pragma once
+
+#include "Account.hpp"
+#include "AccountData.hpp"
+#include "NewJournalEntryData.hpp"
+#include "PostedTransfer.hpp"
+#include "PostingLegData.hpp"
+#include "PostingOutcome.hpp"
+#include "StorageFailure.hpp"
+#include "TemplateDef.hpp"
+#include "TransferLine.hpp"
+#include "ledger/core/Catalog.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/Result.hpp"
+#include "ledger/core/StorageResult.hpp"
+#include "ledger/engine/StorageTx.hpp"
+
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace ledger
+{
+
+// One posting of a journal entry the catalog already validated, inside an open transaction: the
+// posting algorithm of Ledger::post, step by step. Used once: build it, run() it.
+class PostingRun
+{
+public:
+  // `reverses`: the journal entry a reversal mirrors (its flows read backwards), absent for a
+  // template's journal entry. Everything is borrowed for the run.
+  PostingRun(StorageTx& tx,
+             const Catalog& catalog,
+             const TemplateDef& templateDef,
+             const JournalEntrySpec& spec,
+             const ServiceName& service,
+             const std::optional<JournalEntryId>& reverses) noexcept;
+
+  // The steps below, in order. Never commits: the caller does, or rolls back.
+  PostingOutcome run() noexcept;
+
+private:
+  // Each step returns the posting's answer when the posting ends there (a refusal, a storage
+  // failure, the answer given to the same request before), or nullopt to go on.
+
+  // 1. Resolves (or lazily creates) every declared account, then locks them in ascending id order:
+  // fills ids_ and lockedStates_.
+  std::optional<PostingOutcome> lockDeclaredAccounts() noexcept;
+  // 2. Idempotency, checked under the locks with a locking read so a concurrent twin is seen.
+  std::optional<PostingOutcome> answerIfPostedBefore() noexcept;
+  // 2b. Journal entries acted on (a rollback's targets) and reversals, also under the locks: a
+  // target that was reversed or already acted on, or a reversal of a journal entry something acted
+  // on, would return the same money twice.
+  std::optional<PostingOutcome> checkActedOn() noexcept;
+  std::optional<PostingOutcome> checkActedOnTarget(const JournalEntryId& target) noexcept;
+  // 3. The planner, if any, decides on the locked balances: its transfers and closes join
+  // transfers_ and closeAfter_.
+  std::optional<PostingOutcome> runPlanner() noexcept;
+  // 3b. Nothing moves. Accounts the journal entry would close are closed if they are empty: no
+  // journal entry is written, but the call commits (e.g. a tournament whose pool is already empty).
+  PostingOutcome closeEmptyAccounts() noexcept;
+  // 4. The effect: every account a transfer moves, from its locked state (accountsAfter_), then the
+  // postings with seq and balance_after, per account in transfer order (legs_).
+  std::optional<PostingOutcome> collectMovedAccounts() noexcept;
+  std::optional<PostingOutcome> computeLegs() noexcept;
+  // 4b. No account ends below zero where its type forbids it, and every account to close ends at 0.
+  std::optional<PostingOutcome> checkFinalBalances() const noexcept;
+  // 5. Writes the journal entry, its links, transfers and postings, the account balances and the
+  // closes, and answers Posted.
+  PostingOutcome write() noexcept;
+  Result<NewJournalEntryData> newJournalEntry() const noexcept;
+  // The answer when the journal entry couldn't be inserted: a concurrent twin's, or the failure's.
+  PostingOutcome answerToFailedInsert(const StorageFailure& failure) noexcept;
+  std::optional<PostingOutcome> insertLinks(const JournalEntryId& journalEntryId) noexcept;
+  std::optional<PostingOutcome> insertTransfersAndPostings(const JournalEntryId& journalEntryId) noexcept;
+  std::optional<PostingOutcome> updateBalances() noexcept;
+  std::optional<PostingOutcome> closeAccounts() noexcept;
+  PostingOutcome posted(const JournalEntryId& journalEntryId) const noexcept;
+
+  // The answer to this request if it was posted before (by key, or as the reversal of reverses_),
+  // or nullopt.
+  StorageResult<std::optional<PostingOutcome>> postedBefore() noexcept;
+
+  StorageTx& tx_;
+  const Catalog& catalog_;
+  const TemplateDef& templateDef_;
+  const JournalEntrySpec& spec_;
+  const ServiceName& service_;
+  const std::optional<JournalEntryId> reverses_;
+  const std::string requestHash_;
+
+  // Every declared account's id, and its state as locked.
+  std::map<Account, AccountId> ids_;
+  std::map<Account, AccountData> lockedStates_;
+  // The journal entry's transfers and the accounts it closes: the spec's, then the planner's.
+  std::vector<TransferLine> transfers_;
+  std::vector<Account> closeAfter_;
+  // Every account a transfer moves, as it is after the journal entry.
+  std::map<Account, AccountData> accountsAfter_;
+  // What each transfer does to its two accounts, before the journal entry and the transfer have
+  // ids: the transfer at index i made legs 2 x i (from) and 2 x i + 1 (to).
+  std::vector<PostingLegData> legs_;
+  std::vector<PostedTransfer> postedTransfers_;
+  std::set<AccountId> closed_;
+};
+
+} // namespace ledger

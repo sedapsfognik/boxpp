@@ -1,6 +1,6 @@
 #include "ledger/engine/detail/LockedView.hpp"
 
-#include "ledger/core/ToText.hpp"
+#include "ledger/core/StableText.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
 
@@ -13,13 +13,13 @@ LockedView::LockedView(const std::map<Account, AccountData>& states) noexcept : 
 
 Amount LockedView::balance(const Account& account) const noexcept
 {
-  const auto* const state = stateOf(account);
+  const AccountData* const state = stateOf(account);
   return state ? state->balance().value() : 0;
 }
 
 AccountStatus LockedView::status(const Account& account) const noexcept
 {
-  const auto* const state = stateOf(account);
+  const AccountData* const state = stateOf(account);
   return state ? state->status_id() : AccountStatus::Closed;
 }
 
@@ -30,10 +30,10 @@ const std::optional<std::string>& LockedView::misuse() const noexcept
 
 const AccountData* LockedView::stateOf(const Account& account) const noexcept
 {
-  const auto* const found = boxpp::valueAt(states_, account);
+  const AccountData* const found = boxpp::valueAt(states_, account);
   if (!found && !misuse_)
   {
-    misuse_ = "planner read an undeclared account: " + toText(account);
+    misuse_ = "planner read an undeclared account: " + stableText(account);
   }
   return found;
 }

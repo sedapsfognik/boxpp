@@ -18,7 +18,7 @@ namespace ledger::test
 {
 
 // The ledger's reads, checked (a failed read fails the test): what the tests compare.
-struct Reads
+struct CheckedReads
 {
   const Ledger& ledger;
 

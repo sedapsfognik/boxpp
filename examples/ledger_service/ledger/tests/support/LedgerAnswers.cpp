@@ -1,7 +1,7 @@
 #include "support/LedgerAnswers.hpp"
 
 #include "AccountBalanceValidator.hpp"
-#include "ledger/core/ToText.hpp"
+#include "ledger/core/StableText.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
 #include <gtest/gtest.h>
@@ -11,18 +11,18 @@ namespace ledger::test
 
 std::optional<Amount> balanceAfter(const PostingOutcome& outcome, const Account& account) noexcept
 {
-  for (const auto& balance : outcome.balances())
+  for (const AccountBalance& balance : outcome.balances())
   {
     if (AccountBalanceValidator::toAccount(balance) == account)
     {
       return balance.balance().value();
     }
   }
-  ADD_FAILURE() << "the posting left no balance on " << toText(account);
+  ADD_FAILURE() << "the posting left no balance on " << stableText(account);
   return std::nullopt;
 }
 
-std::string words(const PostingOutcome& outcome) noexcept
+std::string refusalWords(const PostingOutcome& outcome) noexcept
 {
   return outcome.error() ? outcome.error()->value() : std::string();
 }
@@ -34,14 +34,14 @@ std::optional<AccountStatus> statusOf(const std::optional<AccountData>& account)
 
 std::string firstError(const Catalog& catalog) noexcept
 {
-  const auto* const error = boxpp::firstOf(catalog.errors());
+  const std::string* const error = boxpp::firstOf(catalog.errors());
   return error ? *error : std::string();
 }
 
-std::string describe(const ReconcileReport& report) noexcept
+std::string findingsText(const ReconcileReport& report) noexcept
 {
   std::string lines;
-  for (const auto& violation : report.violations())
+  for (const Violation& violation : report.violations())
   {
     lines += violation.invariant().value() + " #" + std::to_string(violation.subject()) + ": " + violation.message().value() + "\n";
   }

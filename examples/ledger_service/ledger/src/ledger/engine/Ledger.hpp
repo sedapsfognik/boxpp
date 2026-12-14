@@ -84,9 +84,11 @@ private:
   // The self-contained calls (post, reverse, closeAccount): `postOnce` runs in a transaction of its own,
   // retried up to max_retries times while the transaction dies.
   PostingOutcome withRetries(const std::function<PostingOutcome(StorageTx&)>& postOnce) noexcept;
+  // Checks the journal entry against the catalog and posts it in `tx` (detail/PostingRun.hpp).
   // `reverses`: the journal entry a reversal mirrors (its reason isn't checked, its flows read
   // backwards), absent for a template's journal entry.
   PostingOutcome postCore(StorageTx& tx, const JournalEntrySpec& spec, const std::optional<JournalEntryId>& reverses) noexcept;
+  // The mirror image of journal entry `id`, read and posted in `tx`.
   PostingOutcome postReversal(
     StorageTx& tx, const JournalEntryId& id, UpdateBalanceReason reason, const std::optional<Actor>& actor, const std::optional<Comment>& comment) noexcept;
   // The storage when the ledger is ready(), else nullptr.

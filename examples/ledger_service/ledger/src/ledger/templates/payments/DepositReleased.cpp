@@ -1,7 +1,7 @@
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
-#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/payments/DebtRepayment.hpp"
 #include "ledger/templates/payments/PaymentKeys.hpp"
@@ -23,7 +23,7 @@ Result<JournalEntrySpec> released(const DepositReleased& request, const std::opt
   const Account holdAccount      = playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::DepositReleased,
       .template_version = chart::version1(),
@@ -37,7 +37,7 @@ Result<JournalEntrySpec> released(const DepositReleased& request, const std::opt
     [holdAccount, debtAccount, availableAccount, transaction](const BalanceView& balances) noexcept
     {
       // Nothing held (0 or less) is no PositiveCents.
-      const auto held = made(PositiveCents::create(balances.balance(holdAccount)));
+      const Result<PositiveCents> held = asResult(PositiveCents::create(balances.balance(holdAccount)));
       return held.value ? payments::creditRepayingDebt(balances, holdAccount, debtAccount, availableAccount, *held.value)
                         : rejected("nothing held for " + transaction);
     });

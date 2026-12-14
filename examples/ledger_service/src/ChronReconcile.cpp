@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/ChronReconcile.hpp"
 
-#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "ledger/reconcile/Reconciler.hpp"
 #include "src/glue/LedgerLifetime.hpp"
 #include "src/glue/RunningLedger.hpp"
@@ -50,7 +50,7 @@ BOXPP_CHRON(LedgerService)
   }
   ledger::Reconciler reconciler(*running->catalog, *running->storage);
   const ReconcileReport report = reconciler.run();
-  if (ledger::clean(report))
+  if (ledger::isClean(report))
   {
     spdlog::info("[ledger] reconciled: {} accounts, {} postings, {} journal entries — clean",
                  report.accounts_checked(),

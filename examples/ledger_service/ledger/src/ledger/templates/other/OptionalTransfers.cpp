@@ -1,6 +1,6 @@
 #include "ledger/templates/other/OptionalTransfers.hpp"
 
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/templates/Transfers.hpp"
 
 namespace ledger::templates::other
@@ -12,14 +12,14 @@ std::optional<TransferLine> transferIfAny(const Account& fromAccount, const Acco
   {
     return std::nullopt;
   }
-  return transfer(fromAccount, toAccount, certain(PositiveCents::create(amount.value()), "a CentsOrZero above 0"));
+  return transfer(fromAccount, toAccount, expectValid(PositiveCents::create(amount.value()), "a CentsOrZero above 0"));
 }
 
-std::vector<TransferLine> moving(std::initializer_list<std::optional<TransferLine>> transfers) noexcept
+std::vector<TransferLine> transfersThatMove(std::initializer_list<std::optional<TransferLine>> transfers) noexcept
 {
   std::vector<TransferLine> moved;
   moved.reserve(transfers.size());
-  for (const auto& line : transfers)
+  for (const std::optional<TransferLine>& line : transfers)
   {
     if (line)
     {

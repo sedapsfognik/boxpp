@@ -11,10 +11,10 @@
 namespace ledger::checked
 {
 
-std::optional<Amount> add(Amount a, Amount b) noexcept;
-std::optional<Amount> sub(Amount a, Amount b) noexcept;
-std::optional<Amount> mul(Amount a, Amount b) noexcept;
-// -a; nullopt for the one value that has no negation (INT64_MIN).
-std::optional<Amount> neg(Amount a) noexcept;
+std::optional<Amount> add(Amount left, Amount right) noexcept;
+std::optional<Amount> sub(Amount left, Amount right) noexcept;
+std::optional<Amount> mul(Amount left, Amount right) noexcept;
+// -value; nullopt for the one value that has no negation (INT64_MIN).
+std::optional<Amount> neg(Amount value) noexcept;
 
 } // namespace ledger::checked

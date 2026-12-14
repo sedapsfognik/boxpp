@@ -1,6 +1,6 @@
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/payments/PaymentKeys.hpp"
@@ -18,7 +18,7 @@ Result<JournalEntrySpec> held(const DepositHeld& request, const std::optional<De
   const IdempotencyKey key      = payments::idempotencyKey(request.transaction_id(), extras, "deposit_held");
   const Account clearingAccount = providerClearingAccount(request.provider(), moneyConfig);
   const Account holdAccount     = playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
-  return spec({
+  return journalEntrySpec({
     .template_id      = JournalTemplate::DepositHeld,
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::DepositHeld,
