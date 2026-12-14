@@ -172,7 +172,7 @@ One entry with its transfers and postings (404 if there is none).
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "Skrill",
+        "ref": "Skrill:0",
         "type_id": 70
       },
       "amount": -10000,
@@ -201,7 +201,7 @@ One entry with its transfers and postings (404 if there is none).
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "Skrill",
+        "ref": "Skrill:0",
         "type_id": 70
       },
       "to": {

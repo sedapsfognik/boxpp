@@ -115,6 +115,7 @@ void BaseService::logSettings() const noexcept
   spdlog::info("  Service Name: {}", base.service_name());
   spdlog::info("  Crash Dumps:  {}", base.crash_dumps_folder());
   spdlog::info("  Logs Folder:  {}", base.logs_folder());
+  spdlog::info("  Chron Jobs:   {}", base.chron_enabled().value_or(true) ? "run here" : "disabled here");
 
   for (const auto& entry : http_)
   {
@@ -309,7 +310,14 @@ bool BaseService::start() noexcept
     return false;
   }
 
-  chronScheduler_.start();
+  if (settings_->base().chron_enabled().value_or(true))
+  {
+    chronScheduler_.start();
+  }
+  else
+  {
+    spdlog::info("[chron] disabled on this instance (base.chron_enabled = false): no job runs here");
+  }
 
   spdlog::info("Service '{}' started successfully", serviceName_);
 

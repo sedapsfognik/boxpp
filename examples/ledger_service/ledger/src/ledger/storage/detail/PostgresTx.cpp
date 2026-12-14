@@ -14,6 +14,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <string>
 #include <utility>
 
 #include <sqlpp11/postgresql/postgresql.h>
@@ -43,10 +44,12 @@ StorageResult<JournalEntryId> insertJournalEntryRow(sqlpp::postgresql::connectio
                                    journalEntries.reversesJournalEntryId = idOrNull(journalEntry.reverses_journal_entry_id()),
                                    journalEntries.actor                  = textOrNull(journalEntry.actor()),
                                    journalEntries.comment                = textOrNull(journalEntry.comment()))
+                              .on_conflict()
+                              .do_nothing()
                               .returning(journalEntries.id));
   const auto* const row = firstRow(created);
   return row ? idFrom<JournalEntryId>(row->id.value(), "ledger_journal_entry")
-             : StorageResult<JournalEntryId>::fail(StorageFault::Failed, "the journal entry's INSERT returned no id");
+             : StorageResult<JournalEntryId>::fail(StorageFault::Duplicate, "the idempotency key or the reversed journal entry is already recorded");
 }
 
 } // namespace
@@ -141,31 +144,14 @@ StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWithLink(co
 
 StorageResult<JournalEntryId> PostgresTx::insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept
 {
-  // In PostgreSQL a failed statement aborts the whole transaction, but the engine still reads
-  // after a duplicate key (to answer AlreadyPosted / IdempotencyConflict): the insert runs in a
-  // savepoint, so only the insert is undone.
-  if (const StorageStatus failure = execute(connection_, "SAVEPOINT ledger_entry"))
-  {
-    return StorageResult<JournalEntryId>::fail(*failure);
-  }
-  const StorageResult<JournalEntryId> inserted = guarded<JournalEntryId>(
+  // ON CONFLICT DO NOTHING: a duplicate idempotency key or reversed journal entry inserts nothing
+  // and fails nothing, so the transaction stays usable for the engine's reads after it (to answer
+  // AlreadyPosted / IdempotencyConflict) without a savepoint's two extra round trips under the locks.
+  return guarded<JournalEntryId>(
     [&]
     {
       return insertJournalEntryRow(connection_, journalEntry);
     });
-  if (inserted.ok())
-  {
-    const StorageStatus released = execute(connection_, "RELEASE SAVEPOINT ledger_entry");
-    return released ? StorageResult<JournalEntryId>::fail(*released) : inserted;
-  }
-  if (inserted.failure && inserted.failure->fault() == StorageFault::Duplicate)
-  {
-    if (const StorageStatus failure = execute(connection_, "ROLLBACK TO SAVEPOINT ledger_entry"))
-    {
-      return StorageResult<JournalEntryId>::fail(*failure);
-    }
-  }
-  return inserted;
 }
 
 StorageStatus PostgresTx::insertLinks(const JournalEntryId& journalEntry, const std::vector<JournalEntryLink>& links) noexcept
@@ -236,15 +222,34 @@ StorageStatus PostgresTx::insertPostings(const std::vector<PostingData>& posting
     });
 }
 
-StorageResult<bool> PostgresTx::updateAccount(const AccountData& updated, const Seq& expectedSeq) noexcept
+StorageResult<bool> PostgresTx::updateAccounts(const std::vector<AccountData>& updated, const std::vector<Seq>& expectedSeqs) noexcept
 {
+  if (updated.size() != expectedSeqs.size())
+  {
+    return StorageResult<bool>::fail(StorageFault::Failed, "updateAccounts: one expected seq per account");
+  }
+  if (updated.empty())
+  {
+    return StorageResult<bool>::of(true);
+  }
+  // One statement for every account. sqlpp11 has no multi-row UPDATE, so it is text: only integers
+  // from validated models go in it.
+  std::string rows;
+  for (std::uint64_t index = 0; index < updated.size(); ++index)
+  {
+    const AccountData& account = updated.at(index);
+    rows += (rows.empty() ? "(" : ", (") + std::to_string(asBigint(account.id())) + "::bigint, " + std::to_string(account.balance().value()) + "::bigint, " +
+            std::to_string(asBigint(account.seq())) + "::bigint, " + std::to_string(asBigint(expectedSeqs.at(index))) + "::bigint)";
+  }
+  const std::string sql = "UPDATE ledger_account AS account SET balance = changed.balance, seq = changed.seq FROM (VALUES " + rows +
+                          ") AS changed (id, balance, seq, expected_seq) WHERE account.id = changed.id AND account.seq = changed.expected_seq";
+  const std::uint64_t expected = updated.size();
   return guarded<bool>(
     [&]
     {
-      const db::ledger::LedgerAccount accounts{};
-      return StorageResult<bool>::of(connection_(sqlpp::update(accounts)
-                                                   .set(accounts.balance = updated.balance().value(), accounts.seq = asBigint(updated.seq()))
-                                                   .where(accounts.id == asBigint(updated.id()) && accounts.seq == asBigint(expectedSeq))) == 1);
+      auto statement              = connection_.execute(sql);
+      const std::uint64_t written = statement ? static_cast<std::uint64_t>(statement->result.affected_rows()) : 0;
+      return StorageResult<bool>::of(written == expected);
     });
 }
 

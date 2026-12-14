@@ -1,0 +1,88 @@
+# Builds the ledger_service image for linux/amd64 (DigitalOcean's nodes; a Mac
+# builds arm64) and pushes it to the DigitalOcean registry as
+# ledger-service:<commit sha>, the tag examples/ledger_service/infra/digitalocean/k8s
+# deploys. The Dockerfile's tester stage runs every test, so a pushed image passed them.
+#
+# It runs on a pull request and a push to develop that touch what the image is built
+# from, and by hand (Actions → ledger image → Run workflow; GitHub offers that only for a
+# workflow on the default branch). A pull request's image is tagged with its head
+# commit, not GitHub's merge commit, so the tag names a commit you can check out. It needs:
+#   secret   DIGITALOCEAN_ACCESS_TOKEN  a DigitalOcean API token with registry write access
+#   variable DIGITALOCEAN_REGISTRY      the registry's name (the cloud stack's registry_name)
+
+name: ledger image
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/ledger-image.yml
+      - CMakeLists.txt
+      - cmake/**
+      - core/**
+      - service/**
+      - spec/**
+      - tools/**
+      - examples/ledger_service/**
+      - '!examples/ledger_service/infra/**'
+      - '!examples/ledger_service/docs/**'
+      - '!examples/ledger_service/scripts/**'
+      - '!**/*.md'
+  push:
+    branches: [develop]
+    paths:
+      - .github/workflows/ledger-image.yml
+      - CMakeLists.txt
+      - cmake/**
+      - core/**
+      - service/**
+      - spec/**
+      - tools/**
+      - examples/ledger_service/**
+      - '!examples/ledger_service/infra/**'
+      - '!examples/ledger_service/docs/**'
+      - '!examples/ledger_service/scripts/**'
+      - '!**/*.md'
+
+# One build per branch at a time; a newer commit cancels the older build.
+concurrency:
+  group: ledger-image-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      # The build needs more disk than a runner has free: the toolchains it doesn't use go.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+
+      - name: Log in to the registry
+        run: doctl registry login --expiry-seconds 14400
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: examples/ledger_service/docker/Dockerfile.builder
+          target: runtime
+          platforms: linux/amd64
+          push: true
+          tags: registry.digitalocean.com/${{ vars.DIGITALOCEAN_REGISTRY }}/ledger-service:${{ github.event.pull_request.head.sha || github.sha }}
+          cache-from: type=gha,scope=ledger-image
+          cache-to: type=gha,scope=ledger-image,mode=max

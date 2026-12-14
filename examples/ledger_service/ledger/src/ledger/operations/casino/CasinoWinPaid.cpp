@@ -64,7 +64,7 @@ Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& f
   const MoneyConfig moneyConfig  = moneyConfigOf(funds);
   const CasinoWallet wallet      = walletOf(round.player_id(), moneyConfig, bonusId);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
-  const Account clearingAccount  = roundClearingAccount(round, moneyConfig);
+  const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
   const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig);
   return journalEntrySpec(
     {
@@ -89,7 +89,7 @@ Result<JournalEntrySpec> plainWin(const CasinoRound& round, const FundsOrZero& f
   }
   const MoneyConfig moneyConfig  = moneyConfigOf(funds);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
-  const Account clearingAccount  = roundClearingAccount(round, moneyConfig);
+  const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
   if (funds.amount() == 0)
   {
     // A lost round: accepted, nothing moves.

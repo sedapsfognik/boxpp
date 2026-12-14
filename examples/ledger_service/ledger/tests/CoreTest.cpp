@@ -3,6 +3,7 @@
 #include "BalanceAdjustedValidator.hpp"
 #include "LedgerOperationDefValidator.hpp"
 #include "OwnerTypeDefValidator.hpp"
+#include "generated/cpp/enums/PaymentProviderConversions.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
 #include "ledger/core/AsCents.hpp"
@@ -192,7 +193,8 @@ TEST(Validation, RejectsBadTransfers)
     changed(p2pSpec(1, 2, 5),
             [](JournalEntryDraft::Fields& fields) noexcept
             {
-              fields.transfers = {operations::transfer(availableAccount(1), operations::houseRakeAccount(kEur, 0), strong<PositiveCents>(5))};
+              fields.transfers = {
+                operations::transfer(availableAccount(1), operations::houseRakeAccount(kEur, strong<ExternalRefId>("hand-1")), strong<PositiveCents>(5))};
             });
   const std::optional<std::string> error = validateSpec(*catalog, wrongFlow, service());
   ASSERT_TRUE(error);
@@ -338,6 +340,11 @@ TEST(Chart, ShardCountsFitTheirAccounts)
   EXPECT_FALSE(AggregatorId::create(longestAggregator + "a").value.has_value()) << "AggregatorId grew: check the clearing ref still fits";
   const std::string longestRef = longestAggregator + ":" + std::to_string(shardCount(AccountType::CasinoAggregatorClearing) - 1);
   EXPECT_TRUE(AccountRef::create(longestRef).value.has_value()) << longestRef.size() << " characters";
+  for (const PaymentProvider provider : ledger_api::allValues<PaymentProvider>())
+  {
+    const std::string clearingRef = ledger_api::toStringStd(provider) + ":" + std::to_string(shardCount(AccountType::PspClearing) - 1);
+    EXPECT_TRUE(AccountRef::create(clearingRef).value.has_value()) << clearingRef;
+  }
 }
 
 // jsonText(Account) is in error words and planner inputs, and Account::digest() in idempotency keys

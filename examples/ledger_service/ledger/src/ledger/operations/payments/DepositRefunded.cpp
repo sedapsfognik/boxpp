@@ -20,7 +20,7 @@ Result<JournalEntrySpec> refunded(const DepositRefunded& request) noexcept
   const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), "deposit_refunded");
   const std::string transaction  = request.transaction_id().value();
   const Account holdAccount      = playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
-  const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig);
+  const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig, request.transaction_id());
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::DepositRefunded,

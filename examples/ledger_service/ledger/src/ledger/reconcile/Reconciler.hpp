@@ -5,7 +5,9 @@
 // and the report are the protocol's models (ReconcileOptions, ReconcileReport, Violation).
 
 #include "AccountData.hpp"
+#include "CheckpointData.hpp"
 #include "MoneyConfig.hpp"
+#include "PostingData.hpp"
 #include "ReconcileOptions.hpp"
 #include "ReconcileReport.hpp"
 #include "ledger/core/BalanceLink.hpp"
@@ -17,6 +19,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace ledger
 {
@@ -38,9 +41,19 @@ private:
   // journal entries' checks.
   std::optional<std::string>
   checkAccounts(const Reconciliation& reconciliation, ReconcileReport::Fields& report, std::map<AccountId, MoneyConfig>& moneyConfigs) noexcept;
-  // One account: I2 (balance = chain), I3 (seq contiguous), I4 (no forbidden negative), I10 (shape,
-  // owner), closed accounts hold 0 (I7, generic form); a clean account's checkpoint moves on.
-  std::optional<std::string> checkAccount(const Reconciliation& reconciliation, const AccountData& account, ReconcileReport::Fields& report) noexcept;
+  // One batch of accounts, in a few round trips whatever its size: their checkpoints, the postings
+  // of those that moved since, then the checkpoints that move on (checkAccount).
+  std::optional<std::string>
+  checkAccountBatch(const Reconciliation& reconciliation, const std::vector<AccountData>& accounts, ReconcileReport::Fields& report) noexcept;
+  // One account, from its checkpoint (`verified`, null when it has none) and its postings since: I2
+  // (balance = chain), I3 (seq contiguous), I4 (no forbidden negative), I10 (shape, owner), closed
+  // accounts hold 0 (I7, generic form). A clean account's new checkpoint goes in `verifiedNow`.
+  std::optional<std::string> checkAccount(const Reconciliation& reconciliation,
+                                          const AccountData& account,
+                                          const CheckpointData* verified,
+                                          const std::vector<PostingData>& postings,
+                                          ReconcileReport::Fields& report,
+                                          std::vector<CheckpointData>& verifiedNow) noexcept;
   // Every journal entry after the run's start, `batch` at a time (checkJournalEntry).
   std::optional<std::string>
   checkJournalEntries(const Reconciliation& reconciliation, const std::map<AccountId, MoneyConfig>& moneyConfigs, ReconcileReport::Fields& report) noexcept;

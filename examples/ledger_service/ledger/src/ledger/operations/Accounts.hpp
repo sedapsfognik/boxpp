@@ -70,8 +70,9 @@ Account bonusLiveAccount(const PlayerId& playerId, const MoneyConfig& moneyConfi
 // rake points money config (chart/RakePoints.hpp). No ref.
 Account playerRakePointsAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept;
 // HouseRakePointsIssuer (owner: the house): the counterpart of rake points; moneyConfig is the rake
-// points money config. Ref: the shard (Shards.hpp, shardOf).
-Account houseRakePointsIssuerAccount(const MoneyConfig& moneyConfig, std::uint32_t shard) noexcept;
+// points money config. Ref: the hand's shard (shardOf over its id, chart::shardCount), the same as
+// its rake's.
+Account houseRakePointsIssuerAccount(const MoneyConfig& moneyConfig, const ExternalRefId& handId) noexcept;
 
 // --- Tournaments (owner: the pool) ---------------------------------------------------------------
 
@@ -83,10 +84,10 @@ Account tournamentChipIssuerAccount(const ExternalRefId& tournamentId, const Mon
 
 // --- House income (owner: the house) -------------------------------------------------------------
 
-// HouseRake: rake from player-vs-player games. Ref: the shard (Shards.hpp, shardOf).
-Account houseRakeAccount(const MoneyConfig& moneyConfig, std::uint32_t shard) noexcept;
-// HouseFeeIncome: fees the house keeps other than rake. Ref: the shard, 0 unless the caller spreads it.
-Account houseFeeIncomeAccount(const MoneyConfig& moneyConfig, std::uint32_t shard = 0) noexcept;
+// HouseRake: rake from player-vs-player games. Ref: the hand's shard (shardOf over its id).
+Account houseRakeAccount(const MoneyConfig& moneyConfig, const ExternalRefId& handId) noexcept;
+// HouseFeeIncome: fees the house keeps other than rake. Ref: "0" (one shard: chart::shardCount).
+Account houseFeeIncomeAccount(const MoneyConfig& moneyConfig) noexcept;
 // HouseConfiscation: money taken from players for good. No ref.
 Account houseConfiscationAccount(const MoneyConfig& moneyConfig) noexcept;
 // HouseBonusForfeit: bonus money players lose. No ref.
@@ -113,11 +114,14 @@ Account houseManagedFloatAccount(const MoneyConfig& moneyConfig) noexcept;
 
 // --- Counterparties (owner: external) ------------------------------------------------------------
 
-// PspClearing: money in transit with a payment provider. Ref: the provider (counterparty), by name.
-Account pspClearingAccount(PaymentProvider provider, const MoneyConfig& moneyConfig) noexcept;
-// CasinoAggregatorClearing: money in transit with a casino aggregator. Ref: the aggregator (counterparty)
-// and the shard, <aggregator_id>:<shard> (a round's shard: casino::roundClearingAccount).
-Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, std::uint32_t shard) noexcept;
+// PspClearing: money in transit with a payment provider, one account per shard (chart::shardCount).
+// Ref: "<provider>:<shard>", the shard of the payment's transaction, so everything that happens to
+// one transaction meets on one account.
+Account pspClearingAccount(PaymentProvider provider, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept;
+// CasinoAggregatorClearing: money in transit with a casino aggregator, one account per shard.
+// Ref: "<aggregator_id>:<shard>", the shard of the round, so a round's bet, win and rollback meet
+// on one account.
+Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, const ExternalRefId& roundId) noexcept;
 // TaxPayable: tax withheld from players, owed to a tax authority. Ref: the country.
 Account taxPayableAccount(const CountryCode& country, const MoneyConfig& moneyConfig) noexcept;
 

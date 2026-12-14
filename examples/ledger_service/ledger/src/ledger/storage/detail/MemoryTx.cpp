@@ -279,23 +279,39 @@ StorageStatus MemoryTx::insertPostings(const std::vector<PostingData>& postings)
   return std::nullopt;
 }
 
-StorageResult<bool> MemoryTx::updateAccount(const AccountData& updated, const Seq& expectedSeq) noexcept
+StorageResult<bool> MemoryTx::updateAccounts(const std::vector<AccountData>& updated, const std::vector<Seq>& expectedSeqs) noexcept
 {
-  const AccountId& id             = updated.id();
-  const AccountData* const stored = boxpp::valueAt(tables_.accounts, id);
-  if (!stored)
+  if (updated.size() != expectedSeqs.size())
   {
-    return StorageResult<bool>::fail(missingRow("account", id.value()));
+    return StorageResult<bool>::fail(StorageFault::Failed, "updateAccounts: one expected seq per account");
   }
-  if (stored->seq() != expectedSeq)
+  // Every guard first, like the one statement PostgreSQL runs: nothing is written when one fails.
+  for (std::uint64_t index = 0; index < updated.size(); ++index)
   {
-    return StorageResult<bool>::of(false);
+    const AccountId& id             = updated.at(index).id();
+    const AccountData* const stored = boxpp::valueAt(tables_.accounts, id);
+    if (!stored)
+    {
+      return StorageResult<bool>::fail(missingRow("account", id.value()));
+    }
+    if (stored->seq() != expectedSeqs.at(index))
+    {
+      return StorageResult<bool>::of(false);
+    }
   }
-  // Balance and seq from the engine's model; what identifies the account and its status stay.
-  AccountData::Fields fields = stored->fields();
-  fields.balance             = updated.balance();
-  fields.seq                 = updated.seq();
-  replace(tables_.accounts, id, expectValid(AccountDataValidator::create(fields), "an updated account"));
+  for (const AccountData& account : updated)
+  {
+    const AccountData* const stored = boxpp::valueAt(tables_.accounts, account.id());
+    if (!stored)
+    {
+      return StorageResult<bool>::fail(missingRow("account", account.id().value()));
+    }
+    // Balance and seq from the engine's model; what identifies the account and its status stay.
+    AccountData::Fields fields = stored->fields();
+    fields.balance             = account.balance();
+    fields.seq                 = account.seq();
+    replace(tables_.accounts, account.id(), expectValid(AccountDataValidator::create(fields), "an updated account"));
+  }
   return StorageResult<bool>::of(true);
 }
 

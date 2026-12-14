@@ -11,6 +11,7 @@ std::uint32_t shardCount(const AccountType type) noexcept
     case AccountType::HouseRakePointsIssuer:
       return 16;
     case AccountType::CasinoAggregatorClearing:
+    case AccountType::PspClearing:
       return 64;
     default:
       return 1;

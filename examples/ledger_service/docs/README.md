@@ -39,7 +39,7 @@ into the pages. Nothing in a "Rows written" block is typed by hand.
 - **Account names** are the one thing composed for reading: a `ledger_account` row's id, its type's
   code, its owner and its ref, as `#id type · owner · ref`. `#18 player_in_play · p101 · table-7` is
   account 18: type `player_in_play`, `owner_id` 101 (Alice), `ref` `table-7`. House and counterparty
-  accounts have no owner (`psp_clearing · Skrill`); a sharded house account's ref is its shard
+  accounts have no owner (`psp_clearing · Skrill:12`); a sharded house account's ref is its shard
   (`house_rake · shard 5` has `ref` `5`). Prose names accounts without their id.
 - **Money** in a table is the account's money type and currency: `EUR` is real money in euros;
   `chips`, `play money`, `allowance EUR`, `slot EUR`, `points EUR` are the others

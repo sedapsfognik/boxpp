@@ -12,3 +12,9 @@ properties:
   logs_folder:
     type: string
     description: Folder path for log files
+  chron_enabled:
+    type: optional<bool>
+    description: >
+      Whether this instance runs the spec's chron jobs (default: true). With
+      several replicas of a service, set it false on all but one instance, so
+      each job runs once, not once per replica.

@@ -58,7 +58,8 @@ Trust `service/src/boxpp/service/BaseService.cpp` over any prose.
    (`serveThreaded`, non-blocking).
 10. **`onInit()` last**, when every resource is up.
 11. The chron scheduler starts, so a job (`runOnStart` included) sees what
-    `onInit()` prepared.
+    `onInit()` prepared, unless `base.chron_enabled` is false: with several
+    replicas, exactly one instance runs the jobs.
 12. Waits for a signal, then calls `stop()`.
 
 Any failure returns `false`. Never add a path that logs an error and carries on.
@@ -133,6 +134,10 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   Never add a public way to build an `HttpResponse` from a code. The route helpers
   are reached by `reinterpret_cast` from the service (`boxpp::asRouteHelper`,
   `RouteHelper.hpp`), so they must stay empty: never add data members.
+- Connections stay open (`keepConnectionAlive`, `http/HttpKeepAlive.hpp`, called by the route
+  binding before anything else): Pistache 0.4.25 answers `Connection: Close` to every request that
+  sends no Connection header, which made every HTTP/1.1 client open a TCP connection per call. An
+  HTTP/1.1 request without the header gets `Connection: keep-alive`; one that asks keeps its answer.
 - Requests are capped at 1 MiB (`maxRequestSize`). Changing that is a runtime
   decision, not a per-service tweak.
 - JWT (`JwtAuthorization.hpp`) checks only the HMAC-SHA512 signature and `exp`.

@@ -681,6 +681,8 @@ std::optional<PostingOutcome> PostingRun::insertTransfersAndPostings(const Journ
 
 std::optional<PostingOutcome> PostingRun::updateBalances() noexcept
 {
+  std::vector<AccountData> updated;
+  std::vector<Seq> expectedSeqs;
   for (const auto& [account, after] : accountsAfter_)
   {
     const AccountData* const locked = boxpp::valueAt(lockedStates_, account);
@@ -688,18 +690,20 @@ std::optional<PostingOutcome> PostingRun::updateBalances() noexcept
     {
       return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + jsonText(account));
     }
-    const StorageResult<bool> updated = tx_.updateAccount(after, locked->seq());
-    const bool* const wrote           = valueOf(updated);
-    if (!wrote)
-    {
-      return storageOutcome(failureOf(updated));
-    }
-    // The seq guard failed although we held the lock: something wrote around the engine. Never
-    // retried silently.
-    if (!*wrote)
-    {
-      return storageOutcome(storageFailure(StorageFault::ConcurrencyViolation, "seq guard failed on ledger account " + after.id().toString()));
-    }
+    updated.push_back(after);
+    expectedSeqs.push_back(locked->seq());
+  }
+  const StorageResult<bool> written = tx_.updateAccounts(updated, expectedSeqs);
+  const bool* const wrote           = valueOf(written);
+  if (!wrote)
+  {
+    return storageOutcome(failureOf(written));
+  }
+  // A seq guard failed although we held the locks: something wrote around the engine. Never
+  // retried silently.
+  if (!*wrote)
+  {
+    return storageOutcome(storageFailure(StorageFault::ConcurrencyViolation, "seq guard failed on one of the posting's ledger accounts"));
   }
   return std::nullopt;
 }

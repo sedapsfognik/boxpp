@@ -5,7 +5,8 @@
 // the entry of the operation it is named after from that operation's validated request
 // (deposit::approved takes DepositApproved, the endpoint /deposit/approve). The reason is the
 // request's when it has one, else the operation's own; actor and comment are the request's. A
-// provider's clearing account is named by the provider ("Skrill"). Each function lives in the file
+// provider's clearing account is named by the provider and the transaction's shard ("Skrill:12").
+// Each function lives in the file
 // named after its operation (ledger/src/ledger/operations/payments/DepositApproved.cpp); what they share is
 // in the other files of payments/ (PaymentKeys.hpp, PaymentLinks.hpp, DebtRepayment.hpp, …).
 // Every payment links its transaction, and the request's provider transaction and platform state

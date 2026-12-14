@@ -123,7 +123,7 @@ none. (A journal entry's links have refs too; what those name is their [link typ
 | 1 | `GameSession` | a poker table or a tournament table (session) | `player_in_play` | `table-7`, `T-100-table-1` |
 | 2 | `QueueEntry` | a waitlist entry, for a cash table or a tournament | `player_in_waitlist` | `wl-1`, `wl-T-100-102` |
 | 3 | `Competition` | a tournament | `tournament_pool`, `tournament_chip_issuer` | `T-100` |
-| 4 | `Counterparty` | a payment provider's name; for a casino aggregator, its id and the shard, `<aggregator_id>:<shard>` (`0`…`63`) | `psp_clearing`, `casino_aggregator_clearing`, `house_psp_fee_expense` | `Skrill`, `Neteller`, `evo:7` |
+| 4 | `Counterparty` | a payment provider's name (`house_psp_fee_expense`), with the shard for its clearing account, `<provider>:<shard>`; for a casino aggregator, its id and the shard, `<aggregator_id>:<shard>` (shards `0`…`63`) | `psp_clearing`, `casino_aggregator_clearing`, `house_psp_fee_expense` | `Skrill:12`, `Skrill`, `evo:7` |
 | 5 | `Campaign` | a promotional campaign | `house_bonus_expense` | `welcome-2026`, `welcome-v2` |
 | 6 | `Bonus` | one casino bonus (before activation, the qualifying deposit's uuid) | `player_bonus_deposit`, `player_bonus_winnings`, `bonus_allowance`, `bonus_live` | `bonus-e1`, `00000000-0000-4000-8000-000000000011` |
 | 7 | `Shard` | a slice of a busy house account, `0`…`15` | `house_rake`, `house_rake_points_issuer`, `house_fee_income` | `5`, `12`, `0` |
@@ -141,9 +141,16 @@ the round's id, so the round's bet, win and rollback meet on one account and cal
 one row. Measured on one PostgreSQL with 8 cores, one row took about 900 bets a second whatever the
 load; 64 took about 6700, where the database's CPU became the limit.
 
+Payments do the same with the provider's clearing account: each payment books to one of 64
+`psp_clearing` accounts of its provider (ref `<provider>:<shard>`), chosen from the payment's
+transaction uuid, so everything that happens to one transaction (a deposit and its chargeback, a
+held deposit and its refund, a withdrawal's payout) meets on one account. On DigitalOcean's managed
+PostgreSQL, where a posting holds its locks for a dozen network round trips, deposits spread over
+20 providers peaked at about 170 a second with one account per provider, the database's CPU at 10%.
+
 **The counts are rules of the chart, not settings**: 16 for `house_rake` and
 `house_rake_points_issuer` (always the same, a hand's rake and its points share a shard), 64 for
-`casino_aggregator_clearing`, 1 for every other type (`chart::shardCount`). A count decides which
+`casino_aggregator_clearing` and `psp_clearing`, 1 for every other type (`chart::shardCount`). A count decides which
 account a request books to, so it is part of the rule: changed at runtime, a retried request would
 book to another shard and be refused as a conflict (its request differs from the first), a round's
 win could miss its bet's shard, and two instances could disagree. A count changes only with the
@@ -388,10 +395,15 @@ the opposite sign, is the cost.
 
 #### 70 `psp_clearing`
 
-Money in transit with a payment service provider (PSP), one per provider (its name is the ref) and
-money config.
+Money in transit with a payment service provider (PSP). Each provider has 64 of them per money
+config, one per shard (ref `<provider>:<shard>`, the provider's name and the shard): a payment books
+to the shard of its transaction uuid, so a deposit, its chargeback or refund and a withdrawal's
+payout of one transaction use the same account.
 Deposits come from it (it goes negative: the provider owes us what it collected), withdrawals go to
-it. Must match the provider's settlement reports.
+it. The provider's balance, the one to match against its settlement reports, is the sum of its
+shards; a shard alone may be positive even when the sum isn't. An account booked before the
+sharding (ref the bare provider name) keeps its balance and counts in the sum; a chargeback or
+refund of a payment booked there goes to its transaction's shard.
 
 #### 71 `casino_aggregator_clearing`
 

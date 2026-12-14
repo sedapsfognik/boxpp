@@ -302,8 +302,7 @@ TEST(Poker, CashGameRoundTrip)
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice)), 50);
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(bob)), 70);
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(carol)), 177);
-  EXPECT_EQ(
-    memoryLedger.balance(operations::houseRakeAccount(kEur, operations::shardOf(test::strong<ExternalRefId>("h1"), shardCount(AccountType::HouseRake)))), 3);
+  EXPECT_EQ(memoryLedger.balance(operations::houseRakeAccount(kEur, test::strong<ExternalRefId>("h1"))), 3);
 
   // The journal entry records who paid whom, per pot, and links table and hand; then each raked
   // player's rake points (exact here: rake x 10^6), which carry no pot.

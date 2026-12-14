@@ -26,7 +26,7 @@ Result<JournalEntrySpec> approved(const DepositApproved& request) noexcept
   }
   const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), "deposit_approved");
   const PositiveCents amount     = request.funds().amount();
-  const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig);
+  const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig, request.transaction_id());
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   // The fee the house absorbs, when there is one: the house pays it to the provider.

@@ -8,11 +8,9 @@
 #include "ledger/operations/Accounts.hpp"
 #include "ledger/operations/JournalEntries.hpp"
 #include "ledger/operations/Links.hpp"
-#include "ledger/operations/Shards.hpp"
 #include "ledger/operations/Transfers.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
 #include "ledger/operations/chart/RakePoints.hpp"
-#include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/operations/poker/AllocateHand.hpp"
 #include "ledger/operations/poker/PokerOperations.hpp"
 
@@ -83,14 +81,13 @@ std::optional<std::string> checkReported(const HandSettlement& hand, const HandA
   return std::nullopt;
 }
 
-// The hand's transfers: every edge of the allocation on the table (the rake to house_rake on
-// `shard`), then the rake points from house_rake_points_issuer to each player who paid rake.
-Result<std::vector<TransferLine>>
-handTransfers(const HandSettlement& hand, const HandAllocation& allocated, const MoneyConfig& rakePointsMoneyConfig, const std::uint32_t shard) noexcept
+// The hand's transfers: every edge of the allocation on the table (the rake to the hand's
+// house_rake), then the rake points from house_rake_points_issuer to each player who paid rake.
+Result<std::vector<TransferLine>> handTransfers(const HandSettlement& hand, const HandAllocation& allocated, const MoneyConfig& rakePointsMoneyConfig) noexcept
 {
   const MoneyConfig& moneyConfig        = hand.money_config();
-  const Account rakeAccount             = houseRakeAccount(moneyConfig, shard);
-  const Account rakePointsIssuerAccount = houseRakePointsIssuerAccount(rakePointsMoneyConfig, shard);
+  const Account rakeAccount             = houseRakeAccount(moneyConfig, hand.hand_id());
+  const Account rakePointsIssuerAccount = houseRakePointsIssuerAccount(rakePointsMoneyConfig, hand.hand_id());
   std::vector<TransferLine> transfers;
   std::map<PlayerId, Cents> raked; // who paid how much rake: exact here, so points = rake x 10^6
   for (const HandEdge& edge : allocated.edges())
@@ -153,8 +150,7 @@ Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept
   {
     return Result<JournalEntrySpec>::fail("money type " + ledger_api::toStringStd(moneyConfig.money_type_id()) + " is never raked");
   }
-  const Result<std::vector<TransferLine>> transfers =
-    handTransfers(hand, allocated, *rakePointsMoneyConfig, shardOf(hand.hand_id(), chart::shardCount(AccountType::HouseRake)));
+  const Result<std::vector<TransferLine>> transfers = handTransfers(hand, allocated, *rakePointsMoneyConfig);
   if (!transfers.value)
   {
     return Result<JournalEntrySpec>::fail(transfers.error);

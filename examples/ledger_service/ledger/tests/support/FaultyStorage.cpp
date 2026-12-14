@@ -76,11 +76,6 @@ StorageResult<std::vector<AccountData>> FaultyStorage::accountsAfter(const std::
   return inner_->accountsAfter(after, limit);
 }
 
-StorageResult<std::vector<PostingData>> FaultyStorage::postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept
-{
-  return inner_->postingsOf(account, afterSeq);
-}
-
 StorageResult<std::vector<JournalEntryData>> FaultyStorage::journalEntriesAfter(const std::optional<JournalEntryId>& after, const std::uint64_t limit) noexcept
 {
   return inner_->journalEntriesAfter(after, limit);
@@ -96,14 +91,19 @@ StorageResult<std::vector<MoneyConfigSumData>> FaultyStorage::balanceSumsOfType(
   return inner_->balanceSumsOfType(type);
 }
 
-StorageResult<std::optional<CheckpointData>> FaultyStorage::checkpoint(const AccountId& account) noexcept
+StorageResult<std::vector<CheckpointData>> FaultyStorage::checkpointsOf(const std::vector<AccountId>& accounts) noexcept
 {
-  return inner_->checkpoint(account);
+  return inner_->checkpointsOf(accounts);
 }
 
-StorageStatus FaultyStorage::saveCheckpoint(const CheckpointData& checkpoint) noexcept
+StorageResult<std::vector<PostingData>> FaultyStorage::postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
 {
-  return inner_->saveCheckpoint(checkpoint);
+  return inner_->postingsSinceCheckpoints(accounts);
+}
+
+StorageStatus FaultyStorage::saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept
+{
+  return inner_->saveCheckpoints(checkpoints);
 }
 
 } // namespace ledger::test

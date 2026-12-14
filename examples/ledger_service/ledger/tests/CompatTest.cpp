@@ -308,7 +308,7 @@ TEST(HandFromNets, ReconciliationCatchesRakeWithoutPoints)
     .operation_version = chart::version1(),
     .reason_id         = UpdateBalanceReason::ShowdownWinLoss,
     .idempotency_key   = test::strong<IdempotencyKey>("hand:t1:raw"),
-    .transfers         = {operations::transfer(inPlayAccount(alice), houseRakeAccount(kEur, 0), strong<PositiveCents>(5))},
+    .transfers         = {operations::transfer(inPlayAccount(alice), houseRakeAccount(kEur, strong<ExternalRefId>("hand-1")), strong<PositiveCents>(5))},
   }));
   expectPosted(memoryLedger.ledger.post(raw));
   const ReconcileReport report = memoryLedger.reconcile();
@@ -399,7 +399,7 @@ TEST(Tournament, PoolFeeAndChipsFromBuyInToClose)
   expectPosted(memoryLedger.ledger.post(tournament::boughtIn(registration(bob, "T1", "tt1", 100, 10, 1500))));
   const Account poolAccount = tournamentPoolAccount(strong<ExternalRefId>("T1"), kEur);
   EXPECT_EQ(memoryLedger.balance(poolAccount), 200);
-  EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur, 0)), 20);
+  EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur)), 20);
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice, "tt1", kChips)), 1500);
   EXPECT_FALSE(isOpen(memoryLedger, waitlistAccount(alice, "e1")));
 
@@ -606,8 +606,7 @@ TEST(CasinoCompat, ARoundBooksToItsOwnClearingShard)
   expectPosted(bet(memoryLedger, alice, "round-a", "b1", 40, false, std::nullopt));
   expectPosted(win(memoryLedger, alice, "round-a", "w1", 10, std::nullopt));
   expectPosted(rollBack(memoryLedger, UpdateBalanceReason::CasinoRollback, "round-a", "rb1", {"b1"}));
-  const CasinoRound round    = test::request<CasinoRoundValidator>(roundJson(alice, "round-a", "b1", UpdateBalanceReason::CasinoBet) + "}");
-  const Account roundAccount = casino::roundClearingAccount(round, kEur);
+  const Account roundAccount = casinoAggregatorClearingAccount(strong<AggregatorId>(kAggregator), kEur, strong<ExternalRefId>("round-a"));
   EXPECT_EQ(roundAccount.ref().value(),
             kAggregator + ":" + std::to_string(shardOf(strong<ExternalRefId>("round-a"), chart::shardCount(AccountType::CasinoAggregatorClearing))));
   // The stake (40) came in and went back, the win (10) went out: all of it on the round's shard.
@@ -817,7 +816,7 @@ TEST(Wallet, PokerWinningsAreHeldWhileTheBonusIsLive)
 
 namespace
 {
-// A payment's fields (Payment) for `player` through Skrill (1, its clearing account "Skrill"): EUR
+// A payment's fields (Payment) for `player` through Skrill (1, its clearing accounts "Skrill:<shard>"): EUR
 // `amount` of transaction `transactionId`, then `more` (",\"field\":…").
 std::string skrillPayment(const std::uint64_t player, const std::int64_t amount, const std::string& transactionId, const std::string& more = {}) noexcept
 {

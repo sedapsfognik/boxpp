@@ -158,23 +158,6 @@ StorageResult<std::vector<AccountData>> MemoryStorage::accountsAfter(const std::
   return StorageResult<std::vector<AccountData>>::of(rowsAfter(tables_->accounts, after, limit));
 }
 
-StorageResult<std::vector<PostingData>> MemoryStorage::postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept
-{
-  const std::lock_guard lock(mutex_);
-  std::vector<PostingData> postingsAfter;
-  if (const std::vector<PostingData>* const postings = boxpp::valueAt(tables_->postingsByAccount, account))
-  {
-    for (const PostingData& posting : *postings)
-    {
-      if (!afterSeq || afterSeq->value() < posting.seq().value())
-      {
-        postingsAfter.push_back(posting);
-      }
-    }
-  }
-  return StorageResult<std::vector<PostingData>>::of(std::move(postingsAfter));
-}
-
 StorageResult<std::vector<JournalEntryData>> MemoryStorage::journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept
 {
   const std::lock_guard lock(mutex_);
@@ -193,16 +176,49 @@ StorageResult<std::vector<MoneyConfigSumData>> MemoryStorage::balanceSumsOfType(
   return balanceSums(tables_->accounts, type);
 }
 
-StorageResult<std::optional<CheckpointData>> MemoryStorage::checkpoint(const AccountId& account) noexcept
+StorageResult<std::vector<CheckpointData>> MemoryStorage::checkpointsOf(const std::vector<AccountId>& accounts) noexcept
 {
   const std::lock_guard lock(mutex_);
-  return copyOf(tables_->checkpoints, account);
+  std::vector<CheckpointData> checkpoints;
+  for (const AccountId& account : accounts)
+  {
+    if (const CheckpointData* const checkpoint = boxpp::valueAt(tables_->checkpoints, account))
+    {
+      checkpoints.push_back(*checkpoint);
+    }
+  }
+  return StorageResult<std::vector<CheckpointData>>::of(std::move(checkpoints));
 }
 
-StorageStatus MemoryStorage::saveCheckpoint(const CheckpointData& checkpoint) noexcept
+StorageResult<std::vector<PostingData>> MemoryStorage::postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
 {
   const std::lock_guard lock(mutex_);
-  tables_->checkpoints.insert_or_assign(checkpoint.account_id(), checkpoint);
+  std::vector<PostingData> postingsAfter;
+  for (const AccountId& account : accounts)
+  {
+    const CheckpointData* const checkpoint = boxpp::valueAt(tables_->checkpoints, account);
+    const std::uint64_t verifiedSeq        = checkpoint ? checkpoint->verified_seq().value() : 0;
+    if (const std::vector<PostingData>* const postings = boxpp::valueAt(tables_->postingsByAccount, account))
+    {
+      for (const PostingData& posting : *postings)
+      {
+        if (verifiedSeq < posting.seq().value())
+        {
+          postingsAfter.push_back(posting);
+        }
+      }
+    }
+  }
+  return StorageResult<std::vector<PostingData>>::of(std::move(postingsAfter));
+}
+
+StorageStatus MemoryStorage::saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept
+{
+  const std::lock_guard lock(mutex_);
+  for (const CheckpointData& checkpoint : checkpoints)
+  {
+    tables_->checkpoints.insert_or_assign(checkpoint.account_id(), checkpoint);
+  }
   return std::nullopt;
 }
 

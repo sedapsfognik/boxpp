@@ -16,7 +16,7 @@ Result<JournalEntrySpec> held(const DepositHeld& request) noexcept
 {
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
   const IdempotencyKey key      = payments::idempotencyKey(request.transaction_id(), "deposit_held");
-  const Account clearingAccount = pspClearingAccount(request.provider(), moneyConfig);
+  const Account clearingAccount = pspClearingAccount(request.provider(), moneyConfig, request.transaction_id());
   const Account holdAccount     = playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
   return journalEntrySpec({
     .operation_id      = LedgerOperation::DepositHeld,

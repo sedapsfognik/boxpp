@@ -25,7 +25,7 @@ Result<JournalEntrySpec> chargedBack(const DepositChargedBack& request) noexcept
   const PositiveCents amount     = request.funds().amount();
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
-  const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig);
+  const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig, request.transaction_id());
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::DepositChargedBack,

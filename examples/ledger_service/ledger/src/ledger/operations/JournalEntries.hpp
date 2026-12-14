@@ -23,7 +23,7 @@
 //       .reason_id        = UpdateBalanceReason::DepositHeld,
 //       .idempotency_key  = *key.value,
 //       .links            = {paymentTransactionLink(request.transaction_id())},
-//       .transfers        = {transfer(pspClearingAccount(request.provider(), moneyConfig),
+//       .transfers        = {transfer(pspClearingAccount(request.provider(), moneyConfig, request.transaction_id()),
 //                                     playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id()),
 //                                     request.funds().amount())},
 //     });

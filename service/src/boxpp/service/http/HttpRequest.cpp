@@ -24,6 +24,11 @@ Pistache::Http::Method HttpRequest::method() const noexcept
   return request_.method();
 }
 
+Pistache::Http::Version HttpRequest::version() const noexcept
+{
+  return request_.version();
+}
+
 const char* HttpRequest::methodName() const noexcept
 {
   return httpMethodName(request_.method());
