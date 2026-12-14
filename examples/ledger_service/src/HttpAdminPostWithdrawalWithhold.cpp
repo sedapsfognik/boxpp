@@ -17,5 +17,5 @@ Receipt postItem(const WithdrawalWithheld& body) noexcept
 
 BOXPP_HTTP(LedgerService, WithdrawalWithheld, items)
 {
-  return Result::ok(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

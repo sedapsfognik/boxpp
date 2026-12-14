@@ -154,8 +154,9 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   commit `schema.sql` with it. The storage's table classes come from that snapshot.
 - **The seed migration is generated** from the chart (`ledger_seed_sql`); `ledger_tests` fails when
   they differ (`CoreTest.cpp`, `Chart.*`).
-- Every posting endpoint takes a list (`array<Model>`) and answers a list of Receipts: the handler
-  is `ledger_service::postEach(items, postItem)` (`src/glue/Batch.hpp`) over a per-item `postItem`
+- Every posting endpoint takes a list (`array<Model>`) and answers 207 Multi-Status with a list of
+  Receipts, each its item's status (refusals and `Unavailable` included; never a 5xx for one item):
+  the handler is `return Result::multiStatus(ledger_service::postEach(items, postItem));` (`src/glue/Batch.hpp`) over a per-item `postItem`
   that is one line, `return ledger_service::receiptOfPosting(ledger::templates::<area>::<fn>(body));`,
   so every outcome becomes the same Receipt (`refusedReceipt()` for what the handler refuses
   itself). RabbitMQ handlers answer through `rmqAnswerOf()`. `src/glue/` is glue only: the engine's

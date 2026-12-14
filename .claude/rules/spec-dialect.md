@@ -227,7 +227,8 @@ resources:            # every kind is a list of names; each name needs a setting
   GET and DELETE take no `body:`.
 - `responses:` declares every status the handler answers, each with its body:
   `<status>: <encoding>::<Model>` (`json::`, `protobuf::` for the 2xx;
-  `json::array<Model>` for a list) or `<status>: none`. Exactly one 2xx.
+  `json::array<Model>` for a list) or `<status>: none`. Exactly one 2xx; `207` (`multiStatus`) is
+  for a list whose items carry their own status (a batch's receipts).
   `json::Error` is boxpp's error body (`{"error", "code"}`), for a 4xx or 5xx.
   boxpp answers 400 (an input fails validation), 401 (authorization fails) and
   500 (a handler that throws, or a result it can't send: a null, refused or unwritable model) by itself, as a JSON Error; a spec doesn't declare
