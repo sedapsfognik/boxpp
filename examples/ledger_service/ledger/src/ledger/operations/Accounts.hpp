@@ -3,7 +3,7 @@
 // Every ledger account an operation names, one builder per AccountType (protocol/spec/enums/AccountType.yaml),
 // named after the type: `playerAvailableAccount(playerId, moneyConfig)`. An operation names its accounts
 // only through these. Each takes the parts that identify the account, already typed (a PlayerId, a
-// ExternalRefId, a PaymentProvider, a uuid), so the account is always valid and the builder returns it, never
+// ExternalRefId, a PspId, a uuid), so the account is always valid and the builder returns it, never
 // a Result. The owner is the player for a player's account and 0 for the others (OwnerType.yaml);
 // the ref is what the type's AccountRefType names, written by the builder (chart/StandardCatalog.cpp describes each type).
 //
@@ -109,7 +109,7 @@ Account houseCompensationExpenseAccount(const MoneyConfig& moneyConfig, const Pl
 Account houseOverlayExpenseAccount(const MoneyConfig& moneyConfig, const ExternalRefId& tournamentId) noexcept;
 // HousePspFeeExpense: payment-provider fees the house absorbs. Ref: "<provider>:<shard>", the
 // payment's transaction's shard, as its psp_clearing.
-Account housePspFeeExpenseAccount(const MoneyConfig& moneyConfig, PaymentProvider provider, const boxpp::Uuid& transactionId) noexcept;
+Account housePspFeeExpenseAccount(const MoneyConfig& moneyConfig, PspId provider, const boxpp::Uuid& transactionId) noexcept;
 // HouseBadDebtExpense: player debt the house writes off. Ref: the shard of the player the posting is for.
 Account houseBadDebtExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
 // HouseManagedFloat: source and sink of money for house-managed players. Ref: the shard of the player the posting is for.
@@ -120,7 +120,7 @@ Account houseManagedFloatAccount(const MoneyConfig& moneyConfig, const PlayerId&
 // PspClearing: money in transit with a payment provider, one account per shard (chart::shardCount).
 // Ref: "<provider>:<shard>", the shard of the payment's transaction, so everything that happens to
 // one transaction meets on one account.
-Account pspClearingAccount(PaymentProvider provider, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept;
+Account pspClearingAccount(PspId provider, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept;
 // CasinoAggregatorClearing: money in transit with a casino aggregator, one account per shard.
 // Ref: "<aggregator_id>:<shard>", the shard of the round, so a round's bet, win and rollback meet
 // on one account.

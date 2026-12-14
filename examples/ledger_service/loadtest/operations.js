@@ -107,7 +107,7 @@ const pick = list => list[Math.floor(Math.random() * list.length)];
 const between = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 // Players from a range of a trillion ids, so two iterations never share one.
 const newPlayer = () => 1000000000000 + Math.floor(Math.random() * 1000000000000);
-const provider = () => between(1, 20); // PaymentProvider: each one is its own clearing account
+const provider = () => between(1, 20); // PspId: each one is its own clearing account
 const aggregator = () => pick(['evo', 'pragmatic', 'slotegrator']);
 const campaign = () => `lt-campaign-${between(1, 8)}`;
 const funds = (amount, config = EUR) => Object.assign({}, config, { amount });

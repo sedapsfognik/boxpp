@@ -3,7 +3,7 @@
 #include "BalanceAdjustedValidator.hpp"
 #include "LedgerOperationDefValidator.hpp"
 #include "OwnerTypeDefValidator.hpp"
-#include "generated/cpp/enums/PaymentProviderConversions.hpp"
+#include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
 #include "ledger/core/AsCents.hpp"
@@ -324,7 +324,7 @@ TEST(Chart, ShardCountsFitTheirAccounts)
   EXPECT_FALSE(AggregatorId::create(longestAggregator + "a").value.has_value()) << "AggregatorId grew: check the clearing ref still fits";
   const std::string longestRef = longestAggregator + ":" + std::to_string(shardCount(AccountType::CasinoAggregatorClearing) - 1);
   EXPECT_TRUE(AccountRef::create(longestRef).value.has_value()) << longestRef.size() << " characters";
-  for (const PaymentProvider provider : ledger_api::allValues<PaymentProvider>())
+  for (const PspId provider : ledger_api::allValues<PspId>())
   {
     const std::string clearingRef = ledger_api::toStringStd(provider) + ":" + std::to_string(shardCount(AccountType::PspClearing) - 1);
     EXPECT_TRUE(AccountRef::create(clearingRef).value.has_value()) << clearingRef;

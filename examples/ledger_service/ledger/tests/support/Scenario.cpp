@@ -163,7 +163,7 @@ std::string Scenario::jsonFunds(const char* name, const MoneyConfig& moneyConfig
 std::string Scenario::paymentFields(const std::uint64_t player,
                                     const MoneyConfig& moneyConfig,
                                     const std::int64_t amount,
-                                    const ledger_api::PaymentProvider provider,
+                                    const ledger_api::PspId provider,
                                     const std::string& transactionId) noexcept
 {
   return jsonNumber("player_id", player) + "," + jsonFunds("funds", moneyConfig, amount) + "," + jsonNumber("provider", ledger_api::toInt(provider)) + "," +
@@ -225,13 +225,13 @@ PostingResult Scenario::step(const std::uint64_t stepNumber) noexcept
 
 PostingResult Scenario::approveDeposit(const std::uint64_t stepNumber) noexcept
 {
-  const MoneyConfig moneyConfig              = randomMoneyConfig();
-  const std::uint64_t player                 = randomPlayer();
-  const std::int64_t amount                  = randomAmount(500);
-  const ledger_api::PaymentProvider provider = random_() % 2 ? ledger_api::PaymentProvider::Skrill : ledger_api::PaymentProvider::MuchBetter;
-  const std::optional<std::int64_t> fee      = random_() % 3 == 0 ? std::optional<std::int64_t>(randomAmount(5)) : std::nullopt;
-  const std::string payment                  = paymentFields(player, moneyConfig, amount, provider, uuid(1000000 + stepNumber));
-  const std::string absorbedFee              = fee ? "," + jsonFunds("house_absorbed_fee", moneyConfig, *fee) : std::string();
+  const MoneyConfig moneyConfig         = randomMoneyConfig();
+  const std::uint64_t player            = randomPlayer();
+  const std::int64_t amount             = randomAmount(500);
+  const ledger_api::PspId provider      = random_() % 2 ? ledger_api::PspId::Skrill : ledger_api::PspId::MuchBetter;
+  const std::optional<std::int64_t> fee = random_() % 3 == 0 ? std::optional<std::int64_t>(randomAmount(5)) : std::nullopt;
+  const std::string payment             = paymentFields(player, moneyConfig, amount, provider, uuid(1000000 + stepNumber));
+  const std::string absorbedFee         = fee ? "," + jsonFunds("house_absorbed_fee", moneyConfig, *fee) : std::string();
   return post(operations::deposit::approved(request<DepositApprovedValidator>(jsonObject(payment + absorbedFee))));
 }
 
@@ -240,7 +240,7 @@ PostingResult Scenario::requestWithdrawal(const std::uint64_t stepNumber) noexce
   const std::uint64_t player    = randomPlayer();
   const MoneyConfig moneyConfig = randomMoneyConfig();
   const std::int64_t amount     = randomAmount(200);
-  const std::string withdrawal{paymentFields(player, moneyConfig, amount, ledger_api::PaymentProvider::Skrill, uuid(2000000 + stepNumber))};
+  const std::string withdrawal{paymentFields(player, moneyConfig, amount, ledger_api::PspId::Skrill, uuid(2000000 + stepNumber))};
   pendingWithdrawals_.push_back(withdrawal);
   return post(operations::withdrawal::requested(request<WithdrawalRequestedValidator>(jsonObject(withdrawal))));
 }
@@ -271,9 +271,8 @@ PostingResult Scenario::chargeBackDeposit(const std::uint64_t stepNumber) noexce
   const std::uint64_t player    = randomPlayer();
   const MoneyConfig moneyConfig = randomMoneyConfig();
   const std::int64_t amount     = randomAmount(100);
-  return post(operations::deposit::chargedBack(request<DepositChargedBackValidator>(
-    jsonObject(paymentFields(player, moneyConfig, amount, ledger_api::PaymentProvider::MuchBetter, uuid(3000000 + stepNumber)) + "," +
-               jsonText("provider_status", "cb")))));
+  return post(operations::deposit::chargedBack(request<DepositChargedBackValidator>(jsonObject(
+    paymentFields(player, moneyConfig, amount, ledger_api::PspId::MuchBetter, uuid(3000000 + stepNumber)) + "," + jsonText("provider_status", "cb")))));
 }
 
 PostingResult Scenario::transferP2p(const std::uint64_t stepNumber) noexcept

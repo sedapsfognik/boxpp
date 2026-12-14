@@ -208,7 +208,7 @@ Account houseOverlayExpenseAccount(const MoneyConfig& moneyConfig, const Externa
   return ownedByNoPlayer(AccountType::HouseOverlayExpense, moneyConfig, shardRef(AccountType::HouseOverlayExpense, tournamentId));
 }
 
-Account housePspFeeExpenseAccount(const MoneyConfig& moneyConfig, const PaymentProvider provider, const boxpp::Uuid& transactionId) noexcept
+Account housePspFeeExpenseAccount(const MoneyConfig& moneyConfig, const PspId provider, const boxpp::Uuid& transactionId) noexcept
 {
   // The transaction's shard, as its psp_clearing: a provider's name (at most 22) and a shard fit an AccountRef.
   const std::uint32_t shard = shardOf(transactionId, chart::shardCount(AccountType::HousePspFeeExpense));
@@ -225,7 +225,7 @@ Account houseManagedFloatAccount(const MoneyConfig& moneyConfig, const PlayerId&
   return ownedByNoPlayer(AccountType::HouseManagedFloat, moneyConfig, shardRef(AccountType::HouseManagedFloat, playerId));
 }
 
-Account pspClearingAccount(const PaymentProvider provider, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept
+Account pspClearingAccount(const PspId provider, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept
 {
   // A provider's name is at most 22 characters and a shard below chart::shardCount (64): the ref
   // fits an AccountRef (CoreTest, Chart.ShardCountsFitTheirAccounts).

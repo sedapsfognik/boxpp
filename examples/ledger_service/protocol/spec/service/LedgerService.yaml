@@ -66,7 +66,7 @@ http/public/get/entries/{journal_entry_id}:
 # --- postings (admin) --------------------------------------------------------------
 # Everything on the wire is a number or an enum (currencies are ISO 4217 numeric
 # codes, reasons are the platform's UpdateBalanceReason, providers its
-# PaymentProvider); strings are only ids (idempotency keys) and free text (actor,
+# PspId); strings are only ids (idempotency keys) and free text (actor,
 # comment). Every posting endpoint takes a JSON list of its operation (a batch; one
 # operation is a list of one) and answers 207 with a list of Receipts, one per item in
 # the same order. The items are independent: each is posted on its own, and its

@@ -10,8 +10,8 @@
 #include "WithdrawalRequestedValidator.hpp"
 #include "WithdrawalReturnedValidator.hpp"
 #include "WithdrawalWithheldValidator.hpp"
-#include "generated/cpp/enums/PaymentProvider.hpp"
-#include "generated/cpp/enums/PaymentProviderConversions.hpp"
+#include "generated/cpp/enums/PspId.hpp"
+#include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/types/CountryCode.hpp"
 #include "generated/cpp/types/ExternalRefId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
@@ -64,7 +64,7 @@ const std::string kNetDeposit          = test::uuid(21);
 const std::string kNetWithdrawal       = test::uuid(22);
 
 // The provider of every payment here, PayplaceCard (19): its name and a shard are its clearing accounts' refs.
-const PaymentProvider kProvider = PaymentProvider::PayplaceCard;
+const PspId kProvider = PspId::PayplaceCard;
 
 // The player of every payment here.
 const PlayerId kPlayer = test::strong<PlayerId>(1);

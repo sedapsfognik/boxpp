@@ -28,7 +28,7 @@ def tx(n):
     return f"00000000-0000-4000-8000-{n:012d}"
 
 
-# PaymentProvider
+# PspId
 SKRILL, NETELLER = 1, 3
 
 # UpdateBalanceReason

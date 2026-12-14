@@ -569,7 +569,7 @@ the caller's reason accepts any of them. The table below is the intended mapping
 
 ## Smaller enums
 
-**Payment providers** (`PaymentProvider`, the platform's numbers; the provider's name is the ref of
+**Payment providers** (`PspId`, the platform's numbers; the provider's name is the ref of
 its clearing account): 1 Skrill, 2 MuchBetter, 3 Neteller, 4 Paysoft, 5 InterKassa, 6 Test,
 7 Internal, 8 GumBallPay, 9 P2Pay, 10 Kvitum, 11 MonoFop, 12 InternalCrypto, 13 FourBillPix,
 14 UnityFinance, 15 InsideEx, 16 Payplay, 17 FourBillMercadoPago, 18 PayplaceIban,

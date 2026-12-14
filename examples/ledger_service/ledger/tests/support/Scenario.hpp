@@ -52,7 +52,7 @@ private:
 
   // A payment's fields (Payment): what a withdrawal's every step names, whatever its request.
   static std::string paymentFields(
-    std::uint64_t player, const MoneyConfig& moneyConfig, std::int64_t amount, ledger_api::PaymentProvider provider, const std::string& transactionId) noexcept;
+    std::uint64_t player, const MoneyConfig& moneyConfig, std::int64_t amount, ledger_api::PspId provider, const std::string& transactionId) noexcept;
 
   // The fields every player operation starts with (PlayerOperationWithReason).
   static std::string operationFields(std::uint64_t player, const std::string& key, UpdateBalanceReason reason) noexcept;
