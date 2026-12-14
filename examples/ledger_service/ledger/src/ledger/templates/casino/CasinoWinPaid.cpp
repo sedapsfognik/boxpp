@@ -1,4 +1,5 @@
 #include "CasinoWinPaidValidator.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/Planner.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
@@ -23,7 +24,7 @@ namespace
 // The planner of a win on a bonus: held while it is live, paid within the allowance after a
 // completion (the rest forfeited), forfeited after a cancel.
 Planner winIntoBonusWallet(
-  const Amount amount, const CasinoWallet& wallet, const Account& availableAccount, const Account& clearingAccount, const Account& forfeitAccount) noexcept
+  const Cents& amount, const CasinoWallet& wallet, const Account& availableAccount, const Account& clearingAccount, const Account& forfeitAccount) noexcept
 {
   return [amount, wallet, availableAccount, clearingAccount, forfeitAccount](const BalanceView& balances) noexcept
   {
@@ -33,10 +34,10 @@ Planner winIntoBonusWallet(
         return moves({transferIfAny(clearingAccount, wallet.winnings(), amount)});
       case CasinoBonusState::Completed:
       {
-        const Amount paid = std::min(amount, balances.balance(wallet.allowance()));
+        const Cents paid = std::min(amount, balances.balance(wallet.allowance()));
         return moves({transferIfAny(clearingAccount, availableAccount, paid),
                       transferIfAny(wallet.allowance(), wallet.allowance_source(), paid),
-                      transferIfAny(clearingAccount, forfeitAccount, amount - paid)});
+                      transferIfAny(clearingAccount, forfeitAccount, asCents(amount - paid))});
       }
       case CasinoBonusState::Cancelled:
         return moves({transferIfAny(clearingAccount, forfeitAccount, amount)});
@@ -75,7 +76,7 @@ Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& f
       .reads            = walletReads(wallet, {availableAccount, clearingAccount, forfeitAccount}),
       .planner_input    = std::to_string(funds.amount().value()),
     },
-    winIntoBonusWallet(funds.amount().value(), wallet, availableAccount, clearingAccount, forfeitAccount));
+    winIntoBonusWallet(asCents(funds.amount()), wallet, availableAccount, clearingAccount, forfeitAccount));
 }
 
 // A win without a bonus: the aggregator → available; a win of 0 posts nothing (NothingToPost).
@@ -104,7 +105,7 @@ Result<JournalEntrySpec> plainWin(const CasinoRound& round, const FundsOrZero& f
       },
       nothingToMove);
   }
-  const Result<TransferLine> win = transfer(clearingAccount, availableAccount, funds.amount().value());
+  const Result<TransferLine> win = transfer(clearingAccount, availableAccount, asCents(funds.amount()));
   if (!win.value)
   {
     return Result<JournalEntrySpec>::fail(win.error);

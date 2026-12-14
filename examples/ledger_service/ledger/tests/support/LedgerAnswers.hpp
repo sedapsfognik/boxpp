@@ -6,7 +6,6 @@
 #include "AccountData.hpp"
 #include "PostingOutcome.hpp"
 #include "ReconcileReport.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 
@@ -18,7 +17,7 @@ namespace ledger::test
 
 // The balance a posting left on `account` (its Receipt's balances), or a failed expectation and
 // nullopt when the posting didn't touch it.
-std::optional<Amount> balanceAfter(const PostingOutcome& outcome, const Account& account) noexcept;
+std::optional<Cents> balanceAfter(const PostingOutcome& outcome, const Account& account) noexcept;
 
 // A posting's refusal, for a failure message ("" when it went through).
 std::string refusalWords(const PostingOutcome& outcome) noexcept;

@@ -7,7 +7,6 @@
 #include "MoneyConfig.hpp"
 #include "PostingOutcome.hpp"
 #include "ReconcileReport.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/engine/Ledger.hpp"
@@ -34,8 +33,8 @@ struct MemoryLedger
 
   CheckedReads reads() const noexcept;
   // Player `player`'s available money.
-  Amount available(std::uint64_t player, const MoneyConfig& moneyConfig = kEur) const noexcept;
-  Amount balance(const Account& account) const noexcept;
+  Cents available(std::uint64_t player, const MoneyConfig& moneyConfig = kEur) const noexcept;
+  Cents balance(const Account& account) const noexcept;
   std::optional<AccountData> account(const Account& account) const noexcept;
   std::optional<JournalEntryData> journalEntry(const JournalEntryId& id) const noexcept;
   std::optional<JournalEntryData> journalEntry(const PostingOutcome& outcome) const noexcept;
@@ -44,7 +43,7 @@ struct MemoryLedger
   std::optional<JournalEntryId> latestJournalEntryOf(std::uint64_t owner, AccountType type, JournalTemplate journalTemplate) const noexcept;
 
   // Credits player `player`'s available money (any other account: test::fund).
-  void fund(std::uint64_t player, Amount amount, const MoneyConfig& moneyConfig = kEur) noexcept;
+  void fund(std::uint64_t player, std::int64_t amount, const MoneyConfig& moneyConfig = kEur) noexcept;
 
   ReconcileReport reconcile() noexcept;
 

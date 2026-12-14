@@ -83,6 +83,11 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 - **Amount types carry meaning, not invented limits**: `Cents` is any `i64`, `PositiveCents` is at
   least 1, `CentsOrZero` at least 0, `NonZeroCents` `except: [0]`. Templates that add, negate or
   scale request amounts use `ledger/core/CheckedArithmetic.hpp` and refuse an overflow as Invalid.
+- **Every amount the ledger computes is a `Cents`**: balances, sums, what a planner moves. Arithmetic
+  on strong numbers gives the plain `int64` (boxpp's rule), and `asCents(...)`
+  (`ledger/core/AsCents.hpp`) types the result again; it also widens a `PositiveCents`,
+  `CentsOrZero` or `NonZeroCents`. No alias for a raw amount; a plain `std::int64_t` only for what
+  isn't money (participation weights, the rake-points ratio) and at the database boundary.
 - **One posting, one transaction.** A handler posts one entry; the engine runs it in one database
   transaction (accounts locked, idempotency and the template's checks under the locks). Anything a
   posting depends on is checked inside that transaction, never read before it: an entry that acts
@@ -105,7 +110,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   `MoneyConfig` and a `RefId`, a transfer of a `PositiveCents` between two accounts, a link from a
   `RefId` or a uuid: their models can't refuse them, so the builder returns the model (`Account`,
   `TransferLine`, `JournalEntryLink`) and uses `expectValid(...)` inside. Only what really can fail
-  returns a `Result`: a transfer of a computed `Amount` (refused at 0 or less; `transferIfAny` in a
+  returns a `Result`: a transfer of a computed `Cents` (refused at 0 or less; `transferIfAny` in a
   planner, none for 0), a value composed from several parts that could exceed its type (type the
   parts so it can't, where possible), and the journal entry (`journalEntrySpec(...)`). The builders are
   `ledger/templates/Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp` and

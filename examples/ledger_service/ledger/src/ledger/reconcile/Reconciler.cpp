@@ -6,7 +6,7 @@
 #include "ReconcileReportValidator.hpp"
 #include "ViolationValidator.hpp"
 #include "generated/cpp/types/InvariantCode.hpp"
-#include "ledger/core/Amount.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
@@ -27,7 +27,7 @@ namespace ledger
 namespace
 {
 
-// A sum wider than an Amount (Σ over a journal entry, a balance link's Σ x ratio) in decimal.
+// A sum wider than a Cents (Σ over a journal entry, a balance link's Σ x ratio) in decimal.
 std::string toDecimal(const __int128 number) noexcept
 {
   if (number == 0)
@@ -75,12 +75,12 @@ bool matchesItsPostings(const TransferData& transfer, const std::vector<const Po
   {
     return false;
   }
-  const Amount amount           = transfer.amount().value();
-  const bool firstIsDebit       = (*first)->amount().value() < 0;
+  const Cents amount            = asCents(transfer.amount());
+  const bool firstIsDebit       = (*first)->amount() < 0;
   const PostingData* const from = firstIsDebit ? *first : *second;
   const PostingData* const to   = firstIsDebit ? *second : *first;
-  return from->account_id() == transfer.from_account_id() && to->account_id() == transfer.to_account_id() && from->amount().value() == -amount &&
-         to->amount().value() == amount;
+  return from->account_id() == transfer.from_account_id() && to->account_id() == transfer.to_account_id() && asCents(from->amount()) == -amount &&
+         asCents(to->amount()) == amount;
 }
 
 // One journal entry: I1 (Σ = 0 per money config), I1b (two matching postings per transfer), I5 (no
@@ -212,9 +212,9 @@ Reconciler::checkAccounts(const Reconciliation& reconciliation, ReconcileReport:
 
 std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconciliation, const AccountData& account, ReconcileReport::Fields& report) noexcept
 {
-  const std::uint64_t id      = account.id().value();
-  const std::uint64_t seqNow  = account.seq().value();
-  const Amount accountBalance = account.balance().value();
+  const std::uint64_t id     = account.id().value();
+  const std::uint64_t seqNow = account.seq().value();
+  const Cents accountBalance = account.balance();
   ++report.accounts_checked;
   const std::uint64_t violationsBefore = report.violations.size();
   const AccountTypeDef* const type     = catalog_.accountType(account.type_id());
@@ -244,18 +244,18 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
     return storageFailedWhile("reading postings", failureOf(read));
   }
   std::uint64_t seq = verifiedSeq;
-  Amount balance    = verified ? verified->verified_balance().value() : 0;
+  Cents balance     = verified ? verified->verified_balance() : asCents(0);
   for (const PostingData& posting : *postings)
   {
     const std::uint64_t postingSeq = posting.seq().value();
-    const Amount balanceAfter      = posting.balance_after().value();
+    const Cents balanceAfter       = posting.balance_after();
     ++report.postings_checked;
     if (postingSeq != seq + 1)
     {
       addViolation(report, "I3", id, "seq gap or duplicate: expected " + std::to_string(seq + 1) + ", found " + std::to_string(postingSeq));
     }
-    seq                                        = postingSeq;
-    const std::optional<Amount> chainedBalance = checked::add(balance, posting.amount().value());
+    seq                                       = postingSeq;
+    const std::optional<Cents> chainedBalance = checked::add(balance, asCents(posting.amount()));
     if (!chainedBalance || balanceAfter != *chainedBalance)
     {
       addViolation(report, "I2", id, "balance_after chain broken at seq " + std::to_string(postingSeq));
@@ -276,7 +276,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
   }
   if (balance != accountBalance)
   {
-    addViolation(report, "I2", id, "running balance " + std::to_string(accountBalance) + " != sum of postings " + std::to_string(balance));
+    addViolation(report, "I2", id, "running balance " + std::to_string(accountBalance.value()) + " != sum of postings " + std::to_string(balance.value()));
   }
   if (type && !type->allow_negative() && accountBalance < 0)
   {
@@ -284,7 +284,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
   }
   if (account.status_id() == AccountStatus::Closed && accountBalance != 0)
   {
-    addViolation(report, "I7", id, "closed account holds " + std::to_string(accountBalance));
+    addViolation(report, "I7", id, "closed account holds " + std::to_string(accountBalance.value()));
   }
 
   const bool clean = report.violations.size() == violationsBefore;
@@ -375,20 +375,20 @@ std::optional<std::string> Reconciler::checkBalanceLink(const BalanceLink& link,
   for (const MoneyConfigSumData& sourceSum : *sources)
   {
     const MoneyConfig moneyConfig = MoneyConfigSumDataValidator::toMoneyConfig(sourceSum);
-    const Amount sum              = sourceSum.sum().value();
+    const Cents sum               = sourceSum.sum();
     if (const std::optional<MoneyConfig> target = link.targetMoneyConfig ? link.targetMoneyConfig(moneyConfig) : std::nullopt)
     {
-      expected.try_emplace(*target, 0).first->second += static_cast<__int128>(sum) * link.ratio().value();
+      expected.try_emplace(*target, 0).first->second += static_cast<__int128>(sum.value()) * link.ratio().value();
     }
     else if (sum != 0)
     {
       addViolation(report, "I11", 0, linkName + ": money config " + stableText(moneyConfig) + " has no linked money config");
     }
   }
-  std::map<MoneyConfig, Amount> actual;
+  std::map<MoneyConfig, Cents> actual;
   for (const MoneyConfigSumData& targetSum : *targets)
   {
-    actual.insert_or_assign(MoneyConfigSumDataValidator::toMoneyConfig(targetSum), targetSum.sum().value());
+    actual.insert_or_assign(MoneyConfigSumDataValidator::toMoneyConfig(targetSum), targetSum.sum());
   }
   std::set<MoneyConfig> linkedMoneyConfigs;
   for (const auto& [moneyConfig, sum] : expected)
@@ -402,9 +402,9 @@ std::optional<std::string> Reconciler::checkBalanceLink(const BalanceLink& link,
   for (const MoneyConfig& moneyConfig : linkedMoneyConfigs)
   {
     const __int128* const expectedSum = boxpp::valueAt(expected, moneyConfig);
-    const Amount* const actualSum     = boxpp::valueAt(actual, moneyConfig);
+    const Cents* const actualSum      = boxpp::valueAt(actual, moneyConfig);
     const __int128 sourcesTimesRatio  = expectedSum ? *expectedSum : 0;
-    const __int128 targetsSum         = actualSum ? *actualSum : 0;
+    const __int128 targetsSum         = actualSum ? actualSum->value() : 0;
     if (sourcesTimesRatio + targetsSum != 0)
     {
       addViolation(report,

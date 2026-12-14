@@ -9,7 +9,7 @@
 namespace ledger::test
 {
 
-void fund(Ledger& ledger, const Account& account, const Amount amount, const std::string& key) noexcept
+void fund(Ledger& ledger, const Account& account, const std::int64_t amount, const std::string& key) noexcept
 {
   const PostingOutcome outcome =
     ledger.post(templates::balance::opened(account, strong<PositiveCents>(amount), UpdateBalanceReason::Initial, strong<IdempotencyKey>(key)));

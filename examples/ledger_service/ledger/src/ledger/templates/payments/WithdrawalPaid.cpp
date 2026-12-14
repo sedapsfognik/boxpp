@@ -1,3 +1,4 @@
+#include "ledger/core/AsCents.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
@@ -24,9 +25,9 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request, const std::optional
     return Result<JournalEntrySpec>::fail("fee and tax must be in the withdrawal's money type and currency");
   }
   // Arithmetic on the amounts (an absent fee or tax is 0).
-  const Amount amount = request.funds().amount().value();
-  const Amount fee    = feeToHouse ? feeToHouse->amount().value() : 0;
-  const Amount taxed  = tax ? tax->amount().value() : 0;
+  const Cents amount = asCents(request.funds().amount());
+  const Cents fee    = feeToHouse ? asCents(feeToHouse->amount()) : asCents(0);
+  const Cents taxed  = tax ? asCents(tax->amount()) : asCents(0);
   // fee >= amount first, so amount - fee can't overflow; fee + tax could.
   if (fee < 0 || taxed < 0 || fee >= amount || taxed >= amount - fee)
   {
@@ -38,7 +39,7 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request, const std::optional
   }
   const IdempotencyKey key           = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_paid");
   const Account pendingAccount       = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
-  const Result<TransferLine> paidOut = transfer(pendingAccount, providerClearingAccount(request.provider(), moneyConfig), amount - fee - taxed);
+  const Result<TransferLine> paidOut = transfer(pendingAccount, providerClearingAccount(request.provider(), moneyConfig), asCents(amount - fee - taxed));
   if (!paidOut.value)
   {
     return Result<JournalEntrySpec>::fail(paidOut.error);

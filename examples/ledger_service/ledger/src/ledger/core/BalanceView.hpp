@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Account.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 
 namespace ledger
@@ -14,7 +13,7 @@ class BalanceView
 {
 public:
   virtual ~BalanceView() noexcept                                     = default;
-  virtual Amount balance(const Account& account) const noexcept       = 0;
+  virtual Cents balance(const Account& account) const noexcept        = 0;
   virtual AccountStatus status(const Account& account) const noexcept = 0;
 };
 

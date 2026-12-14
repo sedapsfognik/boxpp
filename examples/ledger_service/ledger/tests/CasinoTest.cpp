@@ -2,7 +2,6 @@
 #include "CasinoBonusActivatedValidator.hpp"
 #include "CasinoDepositReservedValidator.hpp"
 #include "CasinoWinPaidValidator.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Accounts.hpp"
@@ -54,7 +53,7 @@ Account clearingAccount() noexcept
 const std::string kDeposit = test::uuid(1);
 
 // EUR real money as a request's Funds.
-std::string eur(const Amount amount) noexcept
+std::string eur(const std::int64_t amount) noexcept
 {
   return test::fundsJson(kEur, amount);
 }
@@ -68,7 +67,7 @@ std::string roundFields(const std::string& callbackId, const std::optional<std::
 }
 
 PostingOutcome placeBet(MemoryLedger& memoryLedger,
-                        const Amount stake,
+                        const std::int64_t stake,
                         const std::string& callbackId,
                         const std::optional<std::string>& bonus = std::nullopt,
                         const bool partial                      = false) noexcept
@@ -80,7 +79,7 @@ PostingOutcome placeBet(MemoryLedger& memoryLedger,
 }
 
 PostingOutcome
-payWin(MemoryLedger& memoryLedger, const Amount amount, const std::string& callbackId, const std::optional<std::string>& bonus = std::nullopt) noexcept
+payWin(MemoryLedger& memoryLedger, const std::int64_t amount, const std::string& callbackId, const std::optional<std::string>& bonus = std::nullopt) noexcept
 {
   const CasinoWinPaid win =
     test::request<CasinoWinPaidValidator>("{" + roundFields(callbackId, bonus, UpdateBalanceReason::CasinoWin) + R"(,"funds":)" + eur(amount) + "}");
@@ -88,7 +87,7 @@ payWin(MemoryLedger& memoryLedger, const Amount amount, const std::string& callb
 }
 
 // A live bonus whose principal is `deposit` (reserved from available, then activated).
-void activateWithDeposit(MemoryLedger& memoryLedger, const Amount deposit) noexcept
+void activateWithDeposit(MemoryLedger& memoryLedger, const std::int64_t deposit) noexcept
 {
   const CasinoDepositReserved reserve = test::request<CasinoDepositReservedValidator>(R"({"player_id":)" + std::to_string(kPlayer) + R"(,"deposit_id":")" +
                                                                                       kDeposit + R"(","funds":)" + eur(deposit) + "}");

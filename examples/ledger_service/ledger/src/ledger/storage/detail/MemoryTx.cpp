@@ -3,7 +3,7 @@
 #include "AccountDataValidator.hpp"
 #include "JournalEntryDataValidator.hpp"
 #include "TransferDataValidator.hpp"
-#include "ledger/core/Amount.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/storage/detail/MemoryRows.hpp"
@@ -69,7 +69,7 @@ StorageResult<AccountId> MemoryTx::resolveAccount(const Account& account) noexce
                                                   .type_id       = account.type_id(),
                                                   .owner_id      = account.owner_id(),
                                                   .ref           = account.ref(),
-                                                  .balance       = expectValid(Cents::create(Amount{0}), "a new account's balance"),
+                                                  .balance       = asCents(0),
                                                   .status_id     = AccountStatus::Open,
                                                   .id            = id,
                                                   .seq           = expectValid(Seq::create(std::uint64_t{0}), "a new account's seq"),

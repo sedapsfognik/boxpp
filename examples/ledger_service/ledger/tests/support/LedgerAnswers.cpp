@@ -9,13 +9,13 @@
 namespace ledger::test
 {
 
-std::optional<Amount> balanceAfter(const PostingOutcome& outcome, const Account& account) noexcept
+std::optional<Cents> balanceAfter(const PostingOutcome& outcome, const Account& account) noexcept
 {
   for (const AccountBalance& balance : outcome.balances())
   {
     if (AccountBalanceValidator::toAccount(balance) == account)
     {
-      return balance.balance().value();
+      return balance.balance();
     }
   }
   ADD_FAILURE() << "the posting left no balance on " << stableText(account);

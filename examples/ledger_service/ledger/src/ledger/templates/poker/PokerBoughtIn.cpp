@@ -1,3 +1,4 @@
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/JournalEntries.hpp"
@@ -61,11 +62,11 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
       {
         return rejected("waitlist entry: already closed");
       }
-      const Amount held = balances.balance(waitlistAccount);
-      const Amount used = std::min(held, chips.value());
+      const Cents held = balances.balance(waitlistAccount);
+      const Cents used = std::min(held, asCents(chips));
       return moves({transferIfAny(waitlistAccount, inPlayAccount, used),
-                    transferIfAny(waitlistAccount, availableAccount, held - used),
-                    transferIfAny(availableAccount, inPlayAccount, chips - used)});
+                    transferIfAny(waitlistAccount, availableAccount, asCents(held - used)),
+                    transferIfAny(availableAccount, inPlayAccount, asCents(chips - used))});
     });
 }
 

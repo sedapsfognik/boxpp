@@ -2,6 +2,7 @@
 
 #include "AccountDataValidator.hpp"
 #include "MoneyConfigSumDataValidator.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StableText.hpp"
@@ -26,16 +27,16 @@ namespace
 StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<AccountId, AccountData>& accounts,
                                                            const std::optional<AccountType>& onlyType) noexcept
 {
-  std::map<MoneyConfig, Amount> sums;
+  std::map<MoneyConfig, Cents> sums;
   for (const auto& [id, account] : accounts)
   {
     if (onlyType && account.type_id() != *onlyType)
     {
       continue;
     }
-    const MoneyConfig moneyConfig    = AccountDataValidator::toMoneyConfig(account);
-    Amount& sum                      = sums.try_emplace(moneyConfig, Amount{0}).first->second;
-    const std::optional<Amount> next = checked::add(sum, account.balance().value());
+    const MoneyConfig moneyConfig   = AccountDataValidator::toMoneyConfig(account);
+    Cents& sum                      = sums.try_emplace(moneyConfig, asCents(0)).first->second;
+    const std::optional<Cents> next = checked::add(sum, account.balance());
     if (!next)
     {
       return StorageResult<std::vector<MoneyConfigSumData>>::fail(StorageFault::Failed,
@@ -49,7 +50,7 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
     moneyConfigSums.push_back(expectValid(MoneyConfigSumDataValidator::create({
                                             .money_type_id = moneyConfig.money_type_id(),
                                             .currency_id   = moneyConfig.currency_id(),
-                                            .sum           = expectValid(Cents::create(total), "a sum of balances"),
+                                            .sum           = total,
                                           }),
                                           "a sum of balances"));
   }
@@ -206,7 +207,7 @@ StorageStatus MemoryStorage::saveCheckpoint(const CheckpointData& checkpoint) no
   return std::nullopt;
 }
 
-void MemoryStorage::tamperBalance(const AccountId& id, Amount balance) noexcept
+void MemoryStorage::tamperBalance(const AccountId& id, const Cents& balance) noexcept
 {
   const std::lock_guard lock(mutex_);
   const AccountData* const stored = boxpp::valueAt(tables_->accounts, id);
@@ -214,9 +215,8 @@ void MemoryStorage::tamperBalance(const AccountId& id, Amount balance) noexcept
   {
     return;
   }
-  // Any i64 is a valid balance (Cents), so the account always builds.
   AccountData::Fields fields = stored->fields();
-  fields.balance             = expectValid(Cents::create(balance), "a tampered balance");
+  fields.balance             = balance;
   tables_->accounts.insert_or_assign(id, expectValid(AccountDataValidator::create(fields), "a tampered account"));
 }
 

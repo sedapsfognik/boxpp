@@ -23,12 +23,12 @@ TransferLine transfer(const Account& fromAccount, const Account& toAccount, cons
                      "a transfer");
 }
 
-Result<TransferLine> transfer(const Account& fromAccount, const Account& toAccount, const Amount amount, const std::optional<GroupRef>& group) noexcept
+Result<TransferLine> transfer(const Account& fromAccount, const Account& toAccount, const Cents& amount, const std::optional<GroupRef>& group) noexcept
 {
-  const Result<PositiveCents> moved = asResult(PositiveCents::create(amount));
+  const Result<PositiveCents> moved = asResult(PositiveCents::create(amount.value()));
   if (!moved.value)
   {
-    return Result<TransferLine>::fail("transfer of " + std::to_string(amount) + " (" + stableText(fromAccount) + " -> " + stableText(toAccount) +
+    return Result<TransferLine>::fail("transfer of " + std::to_string(amount.value()) + " (" + stableText(fromAccount) + " -> " + stableText(toAccount) +
                                       "): " + moved.error);
   }
   return Result<TransferLine>::of(transfer(fromAccount, toAccount, *moved.value, group));
@@ -40,7 +40,7 @@ PositiveCents one() noexcept
 }
 
 Result<std::optional<TransferLine>>
-transferIfAny(const Account& fromAccount, const Account& toAccount, const Amount amount, const std::optional<GroupRef>& group) noexcept
+transferIfAny(const Account& fromAccount, const Account& toAccount, const Cents& amount, const std::optional<GroupRef>& group) noexcept
 {
   if (amount == 0)
   {

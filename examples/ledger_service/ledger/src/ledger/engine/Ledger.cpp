@@ -3,6 +3,7 @@
 #include "AccountDataValidator.hpp"
 #include "JournalEntryDraftValidator.hpp"
 #include "TransferLineValidator.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/Validation.hpp"
@@ -355,20 +356,20 @@ PostingResult Ledger::closeAccount(const Account& account) noexcept
     .result();
 }
 
-ReadResult<Amount> Ledger::balanceOf(const Account& account) const noexcept
+ReadResult<Cents> Ledger::balanceOf(const Account& account) const noexcept
 {
   Storage* const storage = this->storage();
   if (!storage)
   {
-    return ReadResult<Amount>::fail(StorageFault::Failed, notReady(catalog_));
+    return ReadResult<Cents>::fail(StorageFault::Failed, notReady(catalog_));
   }
   const StorageResult<std::optional<AccountData>> read = storage->findAccount(account);
   const std::optional<AccountData>* const found        = valueOf(read);
   if (!found)
   {
-    return ReadResult<Amount>::fail(failureOf(read));
+    return ReadResult<Cents>::fail(failureOf(read));
   }
-  return ReadResult<Amount>::of(*found ? (*found)->balance().value() : 0);
+  return ReadResult<Cents>::of(*found ? (*found)->balance() : asCents(0));
 }
 
 ReadResult<std::optional<AccountData>> Ledger::account(const Account& account) const noexcept

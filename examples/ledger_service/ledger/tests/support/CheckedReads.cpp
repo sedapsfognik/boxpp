@@ -1,5 +1,6 @@
 #include "support/CheckedReads.hpp"
 
+#include "ledger/core/AsCents.hpp"
 #include "support/ExpectRead.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/TestValues.hpp"
@@ -9,9 +10,9 @@
 namespace ledger::test
 {
 
-Amount CheckedReads::balance(const Account& account) const noexcept
+Cents CheckedReads::balance(const Account& account) const noexcept
 {
-  return expectRead(ledger.balanceOf(account));
+  return expectRead(ledger.balanceOf(account), asCents(0));
 }
 
 std::optional<AccountData> CheckedReads::account(const Account& account) const noexcept

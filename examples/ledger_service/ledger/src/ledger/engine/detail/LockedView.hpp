@@ -19,7 +19,7 @@ class LockedView final : public BalanceView
 public:
   explicit LockedView(const std::map<Account, AccountData>& states) noexcept;
 
-  Amount balance(const Account& account) const noexcept override;
+  Cents balance(const Account& account) const noexcept override;
   AccountStatus status(const Account& account) const noexcept override;
 
   // The first account the planner read without declaring it.

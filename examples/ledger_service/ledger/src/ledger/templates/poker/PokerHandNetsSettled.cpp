@@ -1,4 +1,5 @@
 #include "HandPlayer.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/Planner.hpp"
 #include "ledger/core/Plans.hpp"
@@ -33,14 +34,14 @@ namespace
 constexpr std::uint32_t kHandRakeShards = 16;
 
 // The rules of the request no type states: each player once, every net in the rake's money config,
-// sums that fit an Amount, results that balance the rake, participation where there is rake. The
+// sums that fit a Cents, results that balance the rake, participation where there is rake. The
 // error, or nullopt.
 std::optional<std::string> checkHand(const PokerHandNetsSettled& request, const MoneyConfig& moneyConfig) noexcept
 {
-  const Amount rakeAmount = request.rake().amount().value();
+  const Cents rakeAmount = asCents(request.rake().amount());
   std::set<PlayerId> seen;
-  Amount sum     = 0;
-  Amount weights = 0;
+  Cents sum            = asCents(0);
+  std::int64_t weights = 0;
   for (const HandPlayer& handPlayer : request.players())
   {
     const std::string player = std::to_string(handPlayer.player_id().value());
@@ -52,23 +53,23 @@ std::optional<std::string> checkHand(const PokerHandNetsSettled& request, const 
     {
       return "the net of player " + player + " isn't in the rake's money type and currency";
     }
-    const std::optional<Amount> nextSum     = checked::add(sum, handPlayer.net().amount().value());
-    const std::optional<Amount> nextWeights = checked::add(weights, handPlayer.participation().value());
-    if (!nextSum || !nextWeights || !checked::neg(handPlayer.net().amount().value()))
+    const std::optional<Cents> nextSum            = checked::add(sum, handPlayer.net().amount());
+    const std::optional<std::int64_t> nextWeights = checked::add(weights, handPlayer.participation().value());
+    if (!nextSum || !nextWeights || !checked::neg(handPlayer.net().amount()))
     {
       return "the results or participations of the hand overflow";
     }
     sum     = *nextSum;
     weights = *nextWeights;
   }
-  if (rakeAmount > std::numeric_limits<Amount>::max() / chart::kRakePointsPerMinor)
+  if (rakeAmount > std::numeric_limits<std::int64_t>::max() / chart::kRakePointsPerMinor)
   {
     return "the rake is too large to count in points";
   }
-  const std::optional<Amount> total = checked::add(sum, rakeAmount);
+  const std::optional<Cents> total = checked::add(sum, rakeAmount);
   if (!total || *total != 0)
   {
-    return "results don't balance the rake: they sum to " + std::to_string(sum) + ", rake is " + std::to_string(rakeAmount);
+    return "results don't balance the rake: they sum to " + std::to_string(sum.value()) + ", rake is " + std::to_string(rakeAmount.value());
   }
   if (rakeAmount > 0 && weights == 0)
   {
@@ -81,16 +82,16 @@ std::optional<std::string> checkHand(const PokerHandNetsSettled& request, const 
 // below zero inside the journal entry and the house takes exactly what the pots were raked.
 Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& request, const MoneyConfig& moneyConfig, const Account& rakeAccount) noexcept
 {
-  const RefId& tableId    = request.table_id();
-  const Amount rakeAmount = request.rake().amount().value();
-  std::vector<std::pair<PlayerId, Amount>> losers;
-  std::vector<std::pair<std::optional<PlayerId>, Amount>> winners;
+  const RefId& tableId   = request.table_id();
+  const Cents rakeAmount = asCents(request.rake().amount());
+  std::vector<std::pair<PlayerId, Cents>> losers;
+  std::vector<std::pair<std::optional<PlayerId>, Cents>> winners;
   for (const HandPlayer& handPlayer : request.players())
   {
-    const Amount net = handPlayer.net().amount().value();
+    const Cents net = handPlayer.net().amount();
     if (net < 0)
     {
-      losers.emplace_back(handPlayer.player_id(), -net);
+      losers.emplace_back(handPlayer.player_id(), asCents(-net));
     }
     else if (net > 0)
     {
@@ -107,13 +108,13 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
   {
     while (owes > 0)
     {
-      std::pair<std::optional<PlayerId>, Amount>* const next = boxpp::elementAt(winners, winnerIndex);
+      std::pair<std::optional<PlayerId>, Cents>* const next = boxpp::elementAt(winners, winnerIndex);
       if (!next)
       {
         return Result<std::vector<TransferLine>>::fail("the losers owe more than the winners and the rake take");
       }
       auto& [winner, due]             = *next;
-      const Amount moved              = std::min(owes, due);
+      const Cents moved               = std::min(owes, due);
       const Account fromAccount       = playerInPlayAccount(loser, moneyConfig, tableId);
       const Account toAccount         = winner ? playerInPlayAccount(*winner, moneyConfig, tableId) : rakeAccount;
       const Result<TransferLine> line = transfer(fromAccount, toAccount, moved);
@@ -122,8 +123,8 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
         return Result<std::vector<TransferLine>>::fail(line.error);
       }
       transfers.push_back(*line.value);
-      owes -= moved;
-      due -= moved;
+      owes = asCents(owes - moved);
+      due  = asCents(due - moved);
       if (due == 0)
       {
         ++winnerIndex;
@@ -138,13 +139,13 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
 Result<std::vector<TransferLine>>
 rakePointsTransfers(const PokerHandNetsSettled& request, const MoneyConfig& rakePointsMoneyConfig, const std::uint32_t shard) noexcept
 {
-  const std::vector<Amount> points      = splitRakePoints(request.rake().amount().value(), request.players());
+  const std::vector<Cents> points       = splitRakePoints(asCents(request.rake().amount()), request.players());
   const Account rakePointsIssuerAccount = houseRakePointsIssuerAccount(rakePointsMoneyConfig, shard);
   std::vector<TransferLine> transfers;
   std::uint64_t playerIndex = 0;
   for (const HandPlayer& handPlayer : request.players())
   {
-    const Amount* const mine = boxpp::elementAt(points, playerIndex++);
+    const Cents* const mine = boxpp::elementAt(points, playerIndex++);
     if (!mine || *mine <= 0)
     {
       continue;
@@ -160,14 +161,14 @@ rakePointsTransfers(const PokerHandNetsSettled& request, const MoneyConfig& rake
 }
 
 // The table account of each player who left with the hand, and that player's net in it.
-std::vector<std::pair<Account, Amount>> leavingPlayers(const PokerHandNetsSettled& request, const MoneyConfig& moneyConfig) noexcept
+std::vector<std::pair<Account, Cents>> leavingPlayers(const PokerHandNetsSettled& request, const MoneyConfig& moneyConfig) noexcept
 {
-  std::vector<std::pair<Account, Amount>> leaving;
+  std::vector<std::pair<Account, Cents>> leaving;
   for (const HandPlayer& handPlayer : request.players())
   {
     if (handPlayer.left_table())
     {
-      leaving.emplace_back(playerInPlayAccount(handPlayer.player_id(), moneyConfig, request.table_id()), handPlayer.net().amount().value());
+      leaving.emplace_back(playerInPlayAccount(handPlayer.player_id(), moneyConfig, request.table_id()), handPlayer.net().amount());
     }
   }
   return leaving;
@@ -189,7 +190,7 @@ std::string leavingPlannerInput(const PokerHandNetsSettled& request) noexcept
 
 // Finalization: a player who left closes their table account when the hand empties it. None when
 // nobody left.
-Planner closeLeavers(const std::vector<std::pair<Account, Amount>>& leaving) noexcept
+Planner closeLeavers(const std::vector<std::pair<Account, Cents>>& leaving) noexcept
 {
   if (leaving.empty())
   {
@@ -200,7 +201,7 @@ Planner closeLeavers(const std::vector<std::pair<Account, Amount>>& leaving) noe
     std::vector<Account> close;
     for (const auto& [inPlayAccount, net] : leaving)
     {
-      if (balances.status(inPlayAccount) == AccountStatus::Open && checked::add(balances.balance(inPlayAccount), net) == std::optional<Amount>(0))
+      if (balances.status(inPlayAccount) == AccountStatus::Open && checked::add(balances.balance(inPlayAccount), net) == std::optional<Cents>(asCents(0)))
       {
         close.push_back(inPlayAccount);
       }
@@ -249,7 +250,7 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
     return Result<JournalEntrySpec>::fail("hand moves no money");
   }
 
-  const std::vector<std::pair<Account, Amount>> leaving = leavingPlayers(request, moneyConfig);
+  const std::vector<std::pair<Account, Cents>> leaving = leavingPlayers(request, moneyConfig);
   std::vector<Account> reads;
   for (const auto& [inPlayAccount, net] : leaving)
   {

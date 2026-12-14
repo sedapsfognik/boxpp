@@ -10,6 +10,7 @@
 #include "PostingLegDataValidator.hpp"
 #include "generated/cpp/types/LinkRef.hpp"
 #include "generated/cpp/types/RequestHash.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
@@ -79,29 +80,28 @@ StorageResult<std::vector<JournalEntryId>> actorsOf(StorageTx& tx, const Journal
 }
 
 // The account after `delta` moved on it: its balance, and its seq one further.
-Result<AccountData> moved(const AccountData& account, const Amount delta) noexcept
+Result<AccountData> moved(const AccountData& account, const Cents& delta) noexcept
 {
-  const std::optional<Amount> balance = checked::add(account.balance().value(), delta);
+  const std::optional<Cents> balance = checked::add(account.balance(), delta);
   if (!balance)
   {
     return Result<AccountData>::fail("balance overflow");
   }
-  const Result<Cents> held  = asResult(Cents::create(*balance));
   const Result<Seq> version = asResult(Seq::create(account.seq().value() + 1));
-  if (!held.value || !version.value)
+  if (!version.value)
   {
-    return Result<AccountData>::fail("ledger account " + idText(account.id()) + ": " + (held.value ? version.error : held.error));
+    return Result<AccountData>::fail("ledger account " + idText(account.id()) + ": " + version.error);
   }
   AccountData::Fields changed = account.fields();
-  changed.balance             = *held.value;
+  changed.balance             = *balance;
   changed.seq                 = *version.value;
   return asResult(AccountDataValidator::create(changed));
 }
 
 // One side of a transfer, on the account as it is after it.
-Result<PostingLegData> legOf(const AccountData& after, const Amount amount) noexcept
+Result<PostingLegData> legOf(const AccountData& after, const Cents& amount) noexcept
 {
-  const Result<NonZeroCents> signedAmount = asResult(NonZeroCents::create(amount));
+  const Result<NonZeroCents> signedAmount = asResult(NonZeroCents::create(amount.value()));
   if (!signedAmount.value)
   {
     return Result<PostingLegData>::fail("posting on ledger account " + idText(after.id()) + ": " + signedAmount.error);
@@ -453,8 +453,8 @@ std::optional<PostingOutcome> PostingRun::computeLegs() noexcept
     {
       return outcome(PostingResult::Invalid, "a transfer on an undeclared account");
     }
-    const Amount amount                = transferLine.amount().value();
-    const Result<AccountData> debited  = moved(movedFrom->second, -amount);
+    const Cents amount                 = asCents(transferLine.amount());
+    const Result<AccountData> debited  = moved(movedFrom->second, asCents(-amount));
     const Result<AccountData> credited = moved(movedTo->second, amount);
     if (!debited.value || !credited.value)
     {
@@ -473,7 +473,7 @@ std::optional<PostingOutcome> PostingRun::computeLegs() noexcept
     }
     movedFrom->second                   = *debited.value;
     movedTo->second                     = *credited.value;
-    const Result<PostingLegData> debit  = legOf(movedFrom->second, -amount);
+    const Result<PostingLegData> debit  = legOf(movedFrom->second, asCents(-amount));
     const Result<PostingLegData> credit = legOf(movedTo->second, amount);
     if (!debit.value || !credit.value)
     {

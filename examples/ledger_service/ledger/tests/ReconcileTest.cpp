@@ -1,3 +1,4 @@
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/reconcile/DefaultReconcileOptions.hpp"
 #include "ledger/reconcile/IsClean.hpp"
@@ -52,7 +53,7 @@ TEST(Reconcile, DetectsABalanceEditedBehindTheEnginesBack)
   memoryLedger.fund(1, 100);
   const std::optional<AccountData> account = memoryLedger.account(test::availableAccount(1));
   ASSERT_TRUE(account.has_value());
-  memoryLedger.storage->tamperBalance(account->id(), 1000);
+  memoryLedger.storage->tamperBalance(account->id(), asCents(1000));
   const ReconcileReport report = memoryLedger.reconcile();
   EXPECT_TRUE(hasViolation(report, "I2")) << test::findingsText(report);
   EXPECT_TRUE(hasViolation(report, "I9")) << "global sum no longer zero";

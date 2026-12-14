@@ -1,7 +1,6 @@
 #pragma once
 
 #include "ReconcileReport.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
@@ -26,7 +25,7 @@ protected:
   CheckedReads reads() const noexcept;
 
   // Credits player `player`'s available EUR.
-  void fund(std::uint64_t player, Amount amount) noexcept;
+  void fund(std::uint64_t player, std::int64_t amount) noexcept;
   ReconcileReport reconcile() noexcept;
 
   std::unique_ptr<PostgresTestDb> db_;

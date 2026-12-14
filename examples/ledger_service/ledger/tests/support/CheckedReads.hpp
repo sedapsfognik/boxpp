@@ -6,7 +6,6 @@
 #include "JournalEntryLink.hpp"
 #include "MoneyConfig.hpp"
 #include "PostingOutcome.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/engine/Ledger.hpp"
 
@@ -22,7 +21,7 @@ struct CheckedReads
 {
   const Ledger& ledger;
 
-  Amount balance(const Account& account) const noexcept;
+  Cents balance(const Account& account) const noexcept;
   std::optional<AccountData> account(const Account& account) const noexcept;
   std::optional<JournalEntryData> journalEntry(const JournalEntryId& id) const noexcept;
   // The journal entry a posting wrote (or found: AlreadyPosted), or a failed expectation and nullopt

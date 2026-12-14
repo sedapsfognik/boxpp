@@ -5,7 +5,7 @@
 #include "TemplateDefValidator.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
-#include "ledger/core/Amount.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
@@ -175,8 +175,8 @@ TEST(Validation, RejectsBadTransfers)
 {
   const std::shared_ptr<Catalog> catalog = standardCatalog();
   // An amount of 0 or less isn't a transfer: TransferLine's PositiveCents refuses it before any check.
-  EXPECT_FALSE(templates::transfer(availableAccount(1), availableAccount(2), 0).ok());
-  EXPECT_FALSE(templates::transfer(availableAccount(1), availableAccount(2), -5).ok());
+  EXPECT_FALSE(templates::transfer(availableAccount(1), availableAccount(2), asCents(0)).ok());
+  EXPECT_FALSE(templates::transfer(availableAccount(1), availableAccount(2), asCents(-5)).ok());
   EXPECT_TRUE(validateSpec(*catalog, p2pSpec(1, 1, 5), service())) << "same account";
 
   const JournalEntrySpec crossing =

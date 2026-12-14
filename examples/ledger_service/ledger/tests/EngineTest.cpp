@@ -9,7 +9,7 @@
 #include "TemplateDefValidator.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
-#include "ledger/core/Amount.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/BalanceView.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
@@ -260,13 +260,13 @@ TEST(Engine, PlannerDecidesOnLockedBalances)
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 40);
   // Move half of whatever player 1 has; a transfer of 0 is none.
-  const PostingOutcome halved = memoryLedger.ledger.post(
-    plannedEntry({availableAccount(1), availableAccount(2)},
-                 [](const BalanceView& balances) noexcept
-                 {
-                   return templates::moves({templates::transferIfAny(availableAccount(1), availableAccount(2), balances.balance(availableAccount(1)) / 2),
-                                            templates::transferIfAny(availableAccount(2), availableAccount(1), 0)});
-                 }));
+  const PostingOutcome halved = memoryLedger.ledger.post(plannedEntry(
+    {availableAccount(1), availableAccount(2)},
+    [](const BalanceView& balances) noexcept
+    {
+      return templates::moves({templates::transferIfAny(availableAccount(1), availableAccount(2), asCents(balances.balance(availableAccount(1)) / 2)),
+                               templates::transferIfAny(availableAccount(2), availableAccount(1), asCents(0))});
+    }));
   ASSERT_EQ(halved.result(), PostingResult::Posted) << test::refusalWords(halved);
   EXPECT_EQ(memoryLedger.available(1), 20);
   EXPECT_EQ(halved.transfers().size(), 1u);
@@ -410,7 +410,7 @@ TEST(Engine, BalancesOfOwner)
   EXPECT_EQ(memoryLedger.balancesOf(OwnerType::Player, 1).size(), 3u);
   const std::vector<AccountData> eurAccounts = memoryLedger.balancesOf(OwnerType::Player, 1, kEur);
   ASSERT_EQ(eurAccounts.size(), 2u);
-  Amount total = 0;
+  std::int64_t total = 0;
   for (const AccountData& account : eurAccounts)
   {
     total += account.balance().value();
@@ -497,7 +497,7 @@ TEST(Engine, ConcurrentTransfersConserveMoney)
           {
             continue;
           }
-          if (memoryLedger.ledger.post(p2pSpec(from, to, static_cast<Amount>(random() % 50) + 1)).result() == PostingResult::Posted)
+          if (memoryLedger.ledger.post(p2pSpec(from, to, static_cast<std::int64_t>(random() % 50) + 1)).result() == PostingResult::Posted)
           {
             ++posted;
           }
@@ -508,12 +508,12 @@ TEST(Engine, ConcurrentTransfersConserveMoney)
   {
     thread.join();
   }
-  Amount total = 0;
+  std::int64_t total = 0;
   for (std::uint64_t player = 1; player <= kPlayers; ++player)
   {
-    total += memoryLedger.available(player);
+    total += memoryLedger.available(player).value();
   }
-  EXPECT_EQ(total, static_cast<Amount>(kPlayers) * 1000);
+  EXPECT_EQ(total, static_cast<std::int64_t>(kPlayers) * 1000);
   EXPECT_GT(posted.load(), 1000u);
   const ReconcileReport report = memoryLedger.reconcile();
   EXPECT_TRUE(isClean(report)) << test::findingsText(report);

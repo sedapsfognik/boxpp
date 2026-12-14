@@ -18,7 +18,6 @@
 #include "generated/cpp/types/CountryCode.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "generated/cpp/types/RefId.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Accounts.hpp"
@@ -91,14 +90,14 @@ Account pendingAccount() noexcept
 }
 
 // EUR real money as a request's Funds.
-std::string eurJson(const Amount amount) noexcept
+std::string eurJson(const std::int64_t amount) noexcept
 {
   return test::fundsJson(kEur, amount);
 }
 
 // A payment's fields (Payment) for player 1 and PayplaceCard: its funds and transaction, then
 // `more` (",\"field\":…").
-std::string paymentJson(const Amount amount, const std::string& uuid, const std::string& more = {}) noexcept
+std::string paymentJson(const std::int64_t amount, const std::string& uuid, const std::string& more = {}) noexcept
 {
   return R"({"player_id":1,"funds":)" + eurJson(amount) + R"(,"provider":19,"transaction_id":")" + uuid + R"(")" + more + "}";
 }
@@ -111,7 +110,7 @@ std::string holdJson(const std::string& uuid, const std::string& more = {}) noex
 
 // What the platform adds to a deposit entry: its state row 777, the state in the key (empty: the
 // operation's own) and the fee the house absorbs.
-DepositExtras depositExtras(const std::string& state = {}, const std::optional<Amount>& houseAbsorbedFee = std::nullopt) noexcept
+DepositExtras depositExtras(const std::string& state = {}, const std::optional<std::int64_t>& houseAbsorbedFee = std::nullopt) noexcept
 {
   return test::make<DepositExtrasValidator>({
     .state_row_id       = test::strong<ledger_api::RefId>("777"),
@@ -120,27 +119,27 @@ DepositExtras depositExtras(const std::string& state = {}, const std::optional<A
   });
 }
 
-DepositApproved approvedOf(const Amount amount, const std::string& uuid = kDeposit1) noexcept
+DepositApproved approvedOf(const std::int64_t amount, const std::string& uuid = kDeposit1) noexcept
 {
   return test::request<DepositApprovedValidator>(paymentJson(amount, uuid));
 }
 
-DepositHeld heldOf(const Amount amount, const std::string& uuid) noexcept
+DepositHeld heldOf(const std::int64_t amount, const std::string& uuid) noexcept
 {
   return test::request<DepositHeldValidator>(paymentJson(amount, uuid));
 }
 
-WithdrawalRequested requestedOf(const Amount amount, const std::string& uuid = kWithdrawal1) noexcept
+WithdrawalRequested requestedOf(const std::int64_t amount, const std::string& uuid = kWithdrawal1) noexcept
 {
   return test::request<WithdrawalRequestedValidator>(paymentJson(amount, uuid));
 }
 
-WithdrawalPaid paidOf(const Amount amount, const std::string& uuid, const std::string& more = {}) noexcept
+WithdrawalPaid paidOf(const std::int64_t amount, const std::string& uuid, const std::string& more = {}) noexcept
 {
   return test::request<WithdrawalPaidValidator>(paymentJson(amount, uuid, more));
 }
 
-DepositChargedBack chargebackOf(const Amount amount, const std::string& uuid, const std::string& status) noexcept
+DepositChargedBack chargebackOf(const std::int64_t amount, const std::string& uuid, const std::string& status) noexcept
 {
   return test::request<DepositChargedBackValidator>(paymentJson(amount, uuid, R"(,"provider_status":")" + status + R"(")"));
 }

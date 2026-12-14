@@ -7,7 +7,6 @@
 #include "PotContributionValidator.hpp"
 #include "PotValidator.hpp"
 #include "PotWinnerValidator.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Accounts.hpp"
@@ -52,7 +51,7 @@ Account inPlayAccount(const std::uint64_t player, const std::string& table = "t1
   return templates::playerInPlayAccount(test::strong<ledger_api::PlayerId>(player), kEur, test::strong<RefId>(table));
 }
 
-void seat(MemoryLedger& memoryLedger, const std::uint64_t player, const Amount chips, const std::string& table = "t1") noexcept
+void seat(MemoryLedger& memoryLedger, const std::uint64_t player, const std::int64_t chips, const std::string& table = "t1") noexcept
 {
   memoryLedger.fund(player, chips);
   const std::string playerText         = std::to_string(player);
@@ -70,21 +69,21 @@ PokerRestored restoreOf(const std::uint64_t player, const std::string& table, co
 }
 
 // A pot's JSON: its rake, contributions and winners (JSON arrays).
-std::string potJson(const Amount rake, const std::string& contributions, const std::string& winners) noexcept
+std::string potJson(const std::int64_t rake, const std::string& contributions, const std::string& winners) noexcept
 {
   return R"({"rake":)" + std::to_string(rake) + R"(,"contributions":)" + contributions + R"(,"winners":)" + winners + "}";
 }
 
 // A hand at table t1 in EUR (16 rake shards, reason WinLoss): its pots and the game server's
 // reported results (JSON arrays).
-std::string handJson(const std::string& handId, const std::string& pots, const std::string& reportedNets = "[]", const Amount reportedRake = 0) noexcept
+std::string handJson(const std::string& handId, const std::string& pots, const std::string& reportedNets = "[]", const std::int64_t reportedRake = 0) noexcept
 {
   return R"({"table_id":"t1","hand_id":")" + handId + R"(","money_config":)" + test::moneyJson(kEur) + R"(,"pots":)" + pots + R"(,"reported_nets":)" +
          reportedNets + R"(,"reported_rake":)" + std::to_string(reportedRake) + R"(,"rake_shards":16,"reason_id":)" +
          std::to_string(ledger_api::toInt(UpdateBalanceReason::WinLoss)) + "}";
 }
 
-HandSettlement hand(const std::string& handId, const std::string& pots, const std::string& reportedNets = "[]", const Amount reportedRake = 0) noexcept
+HandSettlement hand(const std::string& handId, const std::string& pots, const std::string& reportedNets = "[]", const std::int64_t reportedRake = 0) noexcept
 {
   return test::request<HandSettlementValidator>(handJson(handId, pots, reportedNets, reportedRake));
 }
@@ -95,7 +94,7 @@ const std::string kCarolWins        = R"([{"player_id":3,"share":1}])";
 
 // Appendix F §F.2: pot 80, A put in 50, B put in 30, C wins, rake 3; the game server reports C's net
 // as `carolNet` and the rake as `reportedRake`.
-HandSettlement docExample(const Amount carolNet = 77, const Amount reportedRake = 3) noexcept
+HandSettlement docExample(const std::int64_t carolNet = 77, const std::int64_t reportedRake = 3) noexcept
 {
   return hand("h1",
               "[" + potJson(3, kDocContributions, kCarolWins) + "]",
@@ -105,7 +104,7 @@ HandSettlement docExample(const Amount carolNet = 77, const Amount reportedRake 
 
 // Player `player`'s net in an allocation, or a failed expectation and 0 when the allocation moves
 // none of `player`'s chips.
-Amount netOf(const HandAllocation& allocation, const std::uint64_t player) noexcept
+std::int64_t netOf(const HandAllocation& allocation, const std::uint64_t player) noexcept
 {
   for (const PlayerNet& net : allocation.nets())
   {
@@ -118,7 +117,7 @@ Amount netOf(const HandAllocation& allocation, const std::uint64_t player) noexc
   return 0;
 }
 
-PotContribution contribution(const std::uint64_t player, const Amount amount) noexcept
+PotContribution contribution(const std::uint64_t player, const std::int64_t amount) noexcept
 {
   return test::make<PotContributionValidator>({
     .player_id = test::strong<ledger_api::PlayerId>(player),
@@ -143,7 +142,7 @@ TEST(HandAllocation, DocExampleIsPairwiseAndExact)
   const HandAllocation& allocation = *allocated.value;
   // Rake 3 split 1.875 / 1.125 → largest remainder gives the odd chip to A.
   using Edge = std::pair<std::uint64_t, std::optional<std::uint64_t>>;
-  std::map<Edge, Amount> edges;
+  std::map<Edge, std::int64_t> edges;
   for (const HandEdge& edge : allocation.edges())
   {
     edges.try_emplace(Edge{edge.from_player_id().value(), test::plainValue(edge.to_player_id())}, 0).first->second += edge.amount().value();
@@ -225,15 +224,15 @@ TEST(HandAllocation, RandomHandsConserveChips)
   {
     const std::uint32_t potCount = random() % 3 + 1;
     std::vector<Pot> pots;
-    Amount rake = 0;
+    std::int64_t rake = 0;
     for (std::uint32_t pot = 0; pot < potCount; ++pot)
     {
       const std::uint32_t contributors = random() % 6 + 2;
       std::vector<PotContribution> contributions;
-      Amount total = 0;
+      std::int64_t total = 0;
       for (std::uint32_t i = 0; i < contributors; ++i)
       {
-        const Amount amount = static_cast<Amount>(random() % 1000) + 1;
+        const std::int64_t amount = static_cast<std::int64_t>(random() % 1000) + 1;
         contributions.push_back(contribution(i + 1, amount));
         total += amount;
       }
@@ -250,7 +249,7 @@ TEST(HandAllocation, RandomHandsConserveChips)
       {
         winners.push_back(winner(who, share));
       }
-      const Amount potRake = static_cast<Amount>(random() % static_cast<std::uint64_t>(total / 10 + 1));
+      const std::int64_t potRake = static_cast<std::int64_t>(random() % static_cast<std::uint64_t>(total / 10 + 1));
       rake += potRake;
       pots.push_back(test::make<PotValidator>({
         .rake          = test::strong<ledger_api::CentsOrZero>(potRake),
@@ -269,13 +268,13 @@ TEST(HandAllocation, RandomHandsConserveChips)
       .reason_id     = UpdateBalanceReason::WinLoss,
     }));
     ASSERT_TRUE(allocation.ok()) << allocation.error;
-    Amount netSum = 0;
+    std::int64_t netSum = 0;
     for (const PlayerNet& net : allocation.value->nets())
     {
       netSum += net.net().value();
     }
     EXPECT_EQ(netSum, -rake);
-    Amount rakeEdges = 0;
+    std::int64_t rakeEdges = 0;
     for (const HandEdge& edge : allocation.value->edges())
     {
       EXPECT_GT(edge.amount().value(), 0);
@@ -324,10 +323,10 @@ TEST(Poker, CashGameRoundTrip)
   }
   const std::optional<MoneyConfig> pointsMoneyConfig = rakePointsMoneyConfig(kEur);
   ASSERT_TRUE(pointsMoneyConfig);
-  Amount issued = 0;
+  std::int64_t issued = 0;
   for (const std::uint64_t player : {alice, bob, carol})
   {
-    issued += memoryLedger.balance(templates::playerRakePointsAccount(test::strong<ledger_api::PlayerId>(player), *pointsMoneyConfig));
+    issued += memoryLedger.balance(templates::playerRakePointsAccount(test::strong<ledger_api::PlayerId>(player), *pointsMoneyConfig)).value();
   }
   EXPECT_EQ(issued, 3 * kRakePointsPerMinor);
   EXPECT_EQ(memoryLedger.journalEntriesByLink(templates::gameRoundLink(test::strong<RefId>("h1"))).size(), 1u);

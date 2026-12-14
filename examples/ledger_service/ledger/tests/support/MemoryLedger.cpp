@@ -14,12 +14,12 @@ CheckedReads MemoryLedger::reads() const noexcept
   return CheckedReads{ledger};
 }
 
-Amount MemoryLedger::available(const std::uint64_t player, const MoneyConfig& moneyConfig) const noexcept
+Cents MemoryLedger::available(const std::uint64_t player, const MoneyConfig& moneyConfig) const noexcept
 {
   return reads().balance(availableAccount(player, moneyConfig));
 }
 
-Amount MemoryLedger::balance(const Account& account) const noexcept
+Cents MemoryLedger::balance(const Account& account) const noexcept
 {
   return reads().balance(account);
 }
@@ -56,7 +56,7 @@ MemoryLedger::latestJournalEntryOf(const std::uint64_t owner, const AccountType 
   return reads().latestJournalEntryOf(owner, type, journalTemplate);
 }
 
-void MemoryLedger::fund(const std::uint64_t player, const Amount amount, const MoneyConfig& moneyConfig) noexcept
+void MemoryLedger::fund(const std::uint64_t player, const std::int64_t amount, const MoneyConfig& moneyConfig) noexcept
 {
   test::fund(ledger, availableAccount(player, moneyConfig), amount, "fund:" + std::to_string(player) + ":" + std::to_string(++fundSeq_));
 }

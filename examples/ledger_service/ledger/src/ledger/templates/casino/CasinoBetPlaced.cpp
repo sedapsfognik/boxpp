@@ -1,4 +1,5 @@
 #include "CasinoBetPlacedValidator.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/Planner.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
@@ -23,7 +24,7 @@ namespace
 // The planner of a stake on a live bonus: its deposit first, then available, then held winnings.
 // `partial`: take what the wallet holds, the casino covers the rest.
 Planner stakeFromBonusWallet(
-  const Amount stakeAmount, const bool partial, const CasinoWallet& wallet, const Account& availableAccount, const Account& clearingAccount) noexcept
+  const Cents& stakeAmount, const bool partial, const CasinoWallet& wallet, const Account& availableAccount, const Account& clearingAccount) noexcept
 {
   return [stakeAmount, partial, wallet, availableAccount, clearingAccount](const BalanceView& balances) noexcept
   {
@@ -31,32 +32,32 @@ Planner stakeFromBonusWallet(
     {
       return rejected("the bonus is not active");
     }
-    const Amount principal = balances.balance(wallet.restricted());
-    const Amount free      = std::max<Amount>(0, balances.balance(availableAccount));
-    const Amount held      = balances.balance(wallet.winnings());
+    const Cents principal = balances.balance(wallet.restricted());
+    const Cents free      = std::max(asCents(0), balances.balance(availableAccount));
+    const Cents held      = balances.balance(wallet.winnings());
     // Three balances can add up past int64; the stake can't, so the minimum fits.
-    const __int128 spendable = static_cast<__int128>(principal) + free + held;
-    const Amount wanted      = partial ? static_cast<Amount>(std::min<__int128>(stakeAmount, spendable)) : stakeAmount;
+    const __int128 spendable = static_cast<__int128>(principal.value()) + free.value() + held.value();
+    const Cents wanted       = partial ? asCents(static_cast<std::int64_t>(std::min<__int128>(stakeAmount.value(), spendable))) : stakeAmount;
     if (wanted == 0)
     {
       return rejected("no money for the stake");
     }
-    const Amount fromPrincipal = std::min(wanted, principal);
-    const Amount fromFree      = std::min(wanted - fromPrincipal, free);
-    const Amount fromHeld      = std::min(wanted - fromPrincipal - fromFree, held);
-    const Amount rest          = wanted - fromPrincipal - fromFree - fromHeld;
+    const Cents fromPrincipal = std::min(wanted, principal);
+    const Cents fromFree      = std::min(asCents(wanted - fromPrincipal), free);
+    const Cents fromHeld      = std::min(asCents(wanted - fromPrincipal - fromFree), held);
+    const Cents rest          = asCents(wanted - fromPrincipal - fromFree - fromHeld);
     return moves({transferIfAny(wallet.restricted(), clearingAccount, fromPrincipal),
-                  transferIfAny(availableAccount, clearingAccount, fromFree + rest), // short: the engine refuses
+                  transferIfAny(availableAccount, clearingAccount, asCents(fromFree + rest)), // short: the engine refuses
                   transferIfAny(wallet.winnings(), clearingAccount, fromHeld)});
   };
 }
 
 // The planner of a partial stake without a bonus: what available holds, up to the stake.
-Planner partialStakeFromAvailable(const Amount stakeAmount, const Account& availableAccount, const Account& clearingAccount) noexcept
+Planner partialStakeFromAvailable(const Cents& stakeAmount, const Account& availableAccount, const Account& clearingAccount) noexcept
 {
   return [stakeAmount, availableAccount, clearingAccount](const BalanceView& balances) noexcept
   {
-    const Amount taken = std::min(stakeAmount, std::max<Amount>(0, balances.balance(availableAccount)));
+    const Cents taken = std::min(stakeAmount, std::max(asCents(0), balances.balance(availableAccount)));
     return taken == 0 ? rejected("no money for the stake") : moves({transferIfAny(availableAccount, clearingAccount, taken)});
   };
 }
@@ -83,7 +84,7 @@ Result<JournalEntrySpec> bonusBet(const CasinoRound& round, const Funds& stake, 
       .reads            = walletReads(wallet, {availableAccount, clearingAccount}),
       .planner_input    = std::to_string(stake.amount().value()) + (partial ? ";partial" : ""),
     },
-    stakeFromBonusWallet(stake.amount().value(), partial, wallet, availableAccount, clearingAccount));
+    stakeFromBonusWallet(asCents(stake.amount()), partial, wallet, availableAccount, clearingAccount));
 }
 
 // A stake without a bonus: available → the aggregator; `partial`, what available holds.
@@ -121,7 +122,7 @@ Result<JournalEntrySpec> plainBet(const CasinoRound& round, const Funds& stake, 
       .reads            = {availableAccount, clearingAccount},
       .planner_input    = plannerInput + ";partial",
     },
-    partialStakeFromAvailable(stake.amount().value(), availableAccount, clearingAccount));
+    partialStakeFromAvailable(asCents(stake.amount()), availableAccount, clearingAccount));
 }
 
 } // namespace

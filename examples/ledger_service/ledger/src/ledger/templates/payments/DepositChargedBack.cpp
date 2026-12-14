@@ -1,3 +1,4 @@
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/JournalEntries.hpp"
@@ -38,8 +39,9 @@ Result<JournalEntrySpec> chargedBack(const DepositChargedBack& request) noexcept
     },
     [amount, availableAccount, debtAccount, clearingAccount](const BalanceView& balances) noexcept
     {
-      const Amount fromAvailable = std::min<Amount>(amount.value(), std::max<Amount>(0, balances.balance(availableAccount)));
-      return moves({transferIfAny(availableAccount, clearingAccount, fromAvailable), transferIfAny(debtAccount, clearingAccount, amount - fromAvailable)});
+      const Cents fromAvailable = std::min(asCents(amount), std::max(asCents(0), balances.balance(availableAccount)));
+      return moves(
+        {transferIfAny(availableAccount, clearingAccount, fromAvailable), transferIfAny(debtAccount, clearingAccount, asCents(amount - fromAvailable))});
     });
 }
 

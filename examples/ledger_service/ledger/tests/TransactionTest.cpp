@@ -15,7 +15,6 @@
 #include "PokerWaitlistReservedValidator.hpp"
 #include "RolledBackValidator.hpp"
 #include "WithdrawalRequestedValidator.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/PostingWentThrough.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
@@ -60,11 +59,11 @@ namespace
 
 // Everything the ledger holds, to compare before and after a failed posting: every account's
 // balance, seq and status, and the number of journal entries.
-using Snapshot = std::tuple<std::map<Account, std::tuple<Amount, std::uint64_t, AccountStatus>>, std::uint64_t>;
+using Snapshot = std::tuple<std::map<Account, std::tuple<std::int64_t, std::uint64_t, AccountStatus>>, std::uint64_t>;
 
 Snapshot snapshot(StorageReader& storage) noexcept
 {
-  std::map<Account, std::tuple<Amount, std::uint64_t, AccountStatus>> accounts;
+  std::map<Account, std::tuple<std::int64_t, std::uint64_t, AccountStatus>> accounts;
   const StorageResult<std::vector<AccountData>> stored = storage.accountsAfter(std::nullopt, 100000);
   EXPECT_TRUE(stored.ok());
   if (const std::vector<AccountData>* const rows = valueOf(stored))
@@ -95,7 +94,7 @@ const std::string kCarolWithdrawal = test::uuid(11);
 using Step = std::pair<std::string, std::function<Result<JournalEntrySpec>(const MemoryLedger&)>>;
 
 // EUR money in a request: Funds of `amount`, and the MoneyConfig.
-std::string eur(const Amount amount) noexcept
+std::string eur(const std::int64_t amount) noexcept
 {
   return test::fundsJson(kEur, amount);
 }

@@ -8,7 +8,6 @@
 
 #include "Account.hpp"
 #include "MoneyConfig.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/Result.hpp"
@@ -38,7 +37,7 @@ private:
   const typename Container::value_type* pickRandom(const Container& container) noexcept;
   std::uint64_t randomPlayer() noexcept;
   // 1 to `max`.
-  Amount randomAmount(std::uint64_t max) noexcept;
+  std::int64_t randomAmount(std::uint64_t max) noexcept;
   MoneyConfig randomMoneyConfig() noexcept;
   // `prefix` and the step's number: an id unique to the step ("bonus12").
   static std::string stepId(const char* prefix, std::uint64_t stepNumber) noexcept;
@@ -49,11 +48,11 @@ private:
   static std::string jsonObject(const std::string& fields) noexcept;
   static std::string jsonText(const char* name, const std::string& value) noexcept;
   static std::string jsonNumber(const char* name, std::uint64_t value) noexcept;
-  static std::string jsonFunds(const char* name, const MoneyConfig& moneyConfig, Amount amount) noexcept;
+  static std::string jsonFunds(const char* name, const MoneyConfig& moneyConfig, std::int64_t amount) noexcept;
 
   // A payment's fields (Payment): what a withdrawal's every step names, whatever its request.
   static std::string paymentFields(
-    std::uint64_t player, const MoneyConfig& moneyConfig, Amount amount, ledger_api::PaymentProvider provider, const std::string& transactionId) noexcept;
+    std::uint64_t player, const MoneyConfig& moneyConfig, std::int64_t amount, ledger_api::PaymentProvider provider, const std::string& transactionId) noexcept;
 
   // The fields every player operation starts with (PlayerOperationWithReason).
   static std::string operationFields(std::uint64_t player, const std::string& key, UpdateBalanceReason reason) noexcept;

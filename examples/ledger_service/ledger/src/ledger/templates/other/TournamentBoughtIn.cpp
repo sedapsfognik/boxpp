@@ -1,3 +1,4 @@
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/Planner.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
@@ -22,8 +23,8 @@ namespace
 
 // The planner of a buy-in paid from a waitlist entry: the entry pays the buy-in, then the fee;
 // available covers what it lacks and gets what it holds beyond them.
-Planner waitlistEntryPaysFirst(const Amount buyIn,
-                               const Amount fee,
+Planner waitlistEntryPaysFirst(const Cents& buyIn,
+                               const Cents& fee,
                                const Account& waitlistAccount,
                                const Account& availableAccount,
                                const Account& poolAccount,
@@ -35,18 +36,18 @@ Planner waitlistEntryPaysFirst(const Amount buyIn,
     {
       return rejected("waitlist entry: already closed");
     }
-    const Amount held = balances.balance(waitlistAccount);
+    const Cents held = balances.balance(waitlistAccount);
     if (held < 0)
     {
       return rejected("waitlist entry: a negative balance");
     }
-    const Amount buyInFromEntry = std::min(held, buyIn);
-    const Amount feeFromEntry   = std::min(held - buyInFromEntry, fee);
+    const Cents buyInFromEntry = std::min(held, buyIn);
+    const Cents feeFromEntry   = std::min(asCents(held - buyInFromEntry), fee);
     return moves({transferIfAny(waitlistAccount, poolAccount, buyInFromEntry),
                   transferIfAny(waitlistAccount, feeIncomeAccount, feeFromEntry),
-                  transferIfAny(waitlistAccount, availableAccount, held - buyInFromEntry - feeFromEntry),
-                  transferIfAny(availableAccount, poolAccount, buyIn - buyInFromEntry),
-                  transferIfAny(availableAccount, feeIncomeAccount, fee - feeFromEntry)});
+                  transferIfAny(waitlistAccount, availableAccount, asCents(held - buyInFromEntry - feeFromEntry)),
+                  transferIfAny(availableAccount, poolAccount, asCents(buyIn - buyInFromEntry)),
+                  transferIfAny(availableAccount, feeIncomeAccount, asCents(fee - feeFromEntry))});
   };
 }
 
@@ -82,8 +83,8 @@ Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept
     });
   }
   // From the waitlist entry, which closes.
-  const Amount buyIn            = request.buy_in().amount().value();
-  const Amount fee              = request.fee().amount().value();
+  const Cents buyIn             = asCents(request.buy_in().amount());
+  const Cents fee               = asCents(request.fee().amount());
   const Account waitlistAccount = playerInWaitlistAccount(request.player_id(), moneyConfig, *waitlistEntryId);
   return journalEntrySpec(
     {
@@ -94,7 +95,7 @@ Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept
       .links            = {competitionLink(request.tournament_id())},
       .transfers        = other::transfersThatMove({chips}),
       .reads            = {waitlistAccount, availableAccount, poolAccount, feeIncomeAccount},
-      .planner_input    = std::to_string(buyIn) + ";" + std::to_string(fee),
+      .planner_input    = std::to_string(buyIn.value()) + ";" + std::to_string(fee.value()),
       .close_after      = {waitlistAccount},
     },
     waitlistEntryPaysFirst(buyIn, fee, waitlistAccount, availableAccount, poolAccount, feeIncomeAccount));

@@ -1,5 +1,6 @@
 #include "ledger/engine/detail/LockedView.hpp"
 
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/StableText.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
@@ -11,10 +12,10 @@ LockedView::LockedView(const std::map<Account, AccountData>& states) noexcept : 
 {
 }
 
-Amount LockedView::balance(const Account& account) const noexcept
+Cents LockedView::balance(const Account& account) const noexcept
 {
   const AccountData* const state = stateOf(account);
-  return state ? state->balance().value() : 0;
+  return state ? state->balance() : asCents(0);
 }
 
 AccountStatus LockedView::status(const Account& account) const noexcept

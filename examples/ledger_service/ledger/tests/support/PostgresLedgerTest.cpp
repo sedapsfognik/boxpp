@@ -41,7 +41,7 @@ CheckedReads PostgresLedgerTest::reads() const noexcept
   return CheckedReads{*ledger_};
 }
 
-void PostgresLedgerTest::fund(const std::uint64_t player, const Amount amount) noexcept
+void PostgresLedgerTest::fund(const std::uint64_t player, const std::int64_t amount) noexcept
 {
   test::fund(*ledger_, availableAccount(player), amount, "fund:" + std::to_string(player) + ":" + std::to_string(++funded_));
 }

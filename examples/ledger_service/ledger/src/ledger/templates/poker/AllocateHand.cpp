@@ -6,7 +6,7 @@
 #include "Pot.hpp"
 #include "PotContribution.hpp"
 #include "PotWinner.hpp"
-#include "ledger/core/Amount.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
@@ -29,31 +29,32 @@ namespace ledger::templates::poker
 namespace
 {
 
-// Largest-remainder split of `total` by `weights`; ties go to the lower index.
-std::vector<Amount> splitByWeights(const Amount total, const std::vector<Amount>& weights) noexcept
+// Largest-remainder split of `total` by `weights` (plain numbers: contributions or winners' shares);
+// ties go to the lower index.
+std::vector<Cents> splitByWeights(const Cents& total, const std::vector<std::int64_t>& weights) noexcept
 {
   // The callers' weights are positive and `total` is at least 0; anything else gets nothing.
   __int128 weightSum = 0;
-  for (const Amount weight : weights)
+  for (const std::int64_t weight : weights)
   {
     if (weight <= 0)
     {
-      return std::vector<Amount>(weights.size(), 0);
+      return std::vector<Cents>(weights.size(), asCents(0));
     }
     weightSum += weight;
   }
   if (weightSum <= 0 || total < 0)
   {
-    return std::vector<Amount>(weights.size(), 0);
+    return std::vector<Cents>(weights.size(), asCents(0));
   }
-  std::vector<Amount> shares;
+  std::vector<std::int64_t> shares;
   shares.reserve(weights.size());
   std::vector<std::pair<__int128, std::uint64_t>> remainders; // (remainder, index)
   __int128 given = 0;
-  for (const Amount weight : weights)
+  for (const std::int64_t weight : weights)
   {
-    const __int128 scaled = static_cast<__int128>(total) * weight;
-    const Amount share    = static_cast<Amount>(scaled / weightSum); // at most total: weight <= weightSum
+    const __int128 scaled    = static_cast<__int128>(total.value()) * weight;
+    const std::int64_t share = static_cast<std::int64_t>(scaled / weightSum); // at most total: weight <= weightSum
     remainders.emplace_back(scaled % weightSum, shares.size());
     shares.push_back(share);
     given += share;
@@ -65,26 +66,32 @@ std::vector<Amount> splitByWeights(const Amount total, const std::vector<Amount>
                      return one.first > other.first;
                    });
   // Largest remainder: fewer odd minor units than weights are left over.
-  __int128 left = total - given;
+  __int128 left = total.value() - given;
   for (const auto& [remainder, index] : remainders)
   {
     if (left <= 0)
     {
       break;
     }
-    if (Amount* const share = boxpp::elementAt(shares, index))
+    if (std::int64_t* const share = boxpp::elementAt(shares, index))
     {
       *share += 1;
       --left;
     }
   }
-  return shares;
+  std::vector<Cents> sharesAsCents;
+  sharesAsCents.reserve(shares.size());
+  for (const std::int64_t share : shares)
+  {
+    sharesAsCents.push_back(asCents(share));
+  }
+  return sharesAsCents;
 }
 
 // One movement of a hand: `amount` (more than 0) from a player to a winner, or to the rake.
-Result<HandEdge> handEdge(const PlayerId& from, const std::optional<PlayerId>& to, const Amount amount, const std::uint32_t pot) noexcept
+Result<HandEdge> handEdge(const PlayerId& from, const std::optional<PlayerId>& to, const Cents& amount, const std::uint32_t pot) noexcept
 {
-  const Result<PositiveCents> moved = asResult(PositiveCents::create(amount));
+  const Result<PositiveCents> moved = asResult(PositiveCents::create(amount.value()));
   if (!moved.value)
   {
     return Result<HandEdge>::fail(moved.error);
@@ -98,46 +105,46 @@ Result<HandEdge> handEdge(const PlayerId& from, const std::optional<PlayerId>& t
 }
 
 // A pot's contributions as weights (each player once), or the error; `where` names the pot.
-Result<std::vector<Amount>> contributionsOf(const Pot& pot, const std::string& where) noexcept
+Result<std::vector<std::int64_t>> contributionsOf(const Pot& pot, const std::string& where) noexcept
 {
   std::set<PlayerId> seen;
-  std::vector<Amount> contributions;
-  Amount total = 0;
+  std::vector<std::int64_t> contributions;
+  Cents total = asCents(0);
   for (const PotContribution& contribution : pot.contributions())
   {
     if (!seen.insert(contribution.player_id()).second)
     {
-      return Result<std::vector<Amount>>::fail(where + "player contributes twice");
+      return Result<std::vector<std::int64_t>>::fail(where + "player contributes twice");
     }
     contributions.push_back(contribution.amount().value());
-    const std::optional<Amount> sum = checked::add(total, contribution.amount().value());
+    const std::optional<Cents> sum = checked::add(total, asCents(contribution.amount()));
     if (!sum)
     {
-      return Result<std::vector<Amount>>::fail(where + "contributions overflow");
+      return Result<std::vector<std::int64_t>>::fail(where + "contributions overflow");
     }
     total = *sum;
   }
   if (pot.rake().value() > total)
   {
-    return Result<std::vector<Amount>>::fail(where + "rake must be within the pot");
+    return Result<std::vector<std::int64_t>>::fail(where + "rake must be within the pot");
   }
-  return Result<std::vector<Amount>>::of(contributions);
+  return Result<std::vector<std::int64_t>>::of(contributions);
 }
 
 // A pot's winners' shares as weights (each winner once), or the error; `where` names the pot.
-Result<std::vector<Amount>> winnerSharesOf(const Pot& pot, const std::string& where) noexcept
+Result<std::vector<std::int64_t>> winnerSharesOf(const Pot& pot, const std::string& where) noexcept
 {
   std::set<PlayerId> seen;
-  std::vector<Amount> shares;
+  std::vector<std::int64_t> shares;
   for (const PotWinner& potWinner : pot.winners())
   {
     if (!seen.insert(potWinner.player_id()).second)
     {
-      return Result<std::vector<Amount>>::fail(where + "winner listed twice");
+      return Result<std::vector<std::int64_t>>::fail(where + "winner listed twice");
     }
     shares.push_back(potWinner.share().value());
   }
-  return Result<std::vector<Amount>>::of(shares);
+  return Result<std::vector<std::int64_t>>::of(shares);
 }
 
 // The movements of one pot (steps 1 and 2 of allocateHand, AllocateHand.hpp), or the error.
@@ -152,22 +159,22 @@ Result<std::vector<HandEdge>> potEdges(const Pot& pot, const std::uint32_t potIn
   {
     return Result<std::vector<HandEdge>>::fail(where + "no winners");
   }
-  const Result<std::vector<Amount>> contributions = contributionsOf(pot, where);
+  const Result<std::vector<std::int64_t>> contributions = contributionsOf(pot, where);
   if (!contributions.value)
   {
     return Result<std::vector<HandEdge>>::fail(contributions.error);
   }
-  const Result<std::vector<Amount>> shares = winnerSharesOf(pot, where);
+  const Result<std::vector<std::int64_t>> shares = winnerSharesOf(pot, where);
   if (!shares.value)
   {
     return Result<std::vector<HandEdge>>::fail(shares.error);
   }
   std::vector<HandEdge> edges;
-  const std::vector<Amount> rakeShares = splitByWeights(pot.rake().value(), *contributions.value);
-  std::uint64_t contributionIndex      = 0;
+  const std::vector<Cents> rakeShares = splitByWeights(asCents(pot.rake()), *contributions.value);
+  std::uint64_t contributionIndex     = 0;
   for (const PotContribution& contribution : pot.contributions())
   {
-    const Amount* const rakeShare = boxpp::elementAt(rakeShares, contributionIndex++);
+    const Cents* const rakeShare = boxpp::elementAt(rakeShares, contributionIndex++);
     if (!rakeShare)
     {
       return Result<std::vector<HandEdge>>::fail(where + "the rake split lost a contribution");
@@ -181,11 +188,11 @@ Result<std::vector<HandEdge>> potEdges(const Pot& pot, const std::uint32_t potIn
       }
       edges.push_back(*raked.value);
     }
-    const std::vector<Amount> prizes = splitByWeights(contribution.amount().value() - *rakeShare, *shares.value);
-    std::uint64_t winnerIndex        = 0;
+    const std::vector<Cents> prizes = splitByWeights(asCents(contribution.amount() - *rakeShare), *shares.value);
+    std::uint64_t winnerIndex       = 0;
     for (const PotWinner& winner : pot.winners())
     {
-      const Amount* const prize = boxpp::elementAt(prizes, winnerIndex++);
+      const Cents* const prize = boxpp::elementAt(prizes, winnerIndex++);
       if (!prize || *prize == 0 || winner.player_id() == contribution.player_id())
       {
         continue;
@@ -204,11 +211,11 @@ Result<std::vector<HandEdge>> potEdges(const Pot& pot, const std::uint32_t potIn
 // Every player an edge moves, with what the edges add up to for them, by player id.
 Result<std::vector<PlayerNet>> netsOf(const std::vector<HandEdge>& edges) noexcept
 {
-  std::map<PlayerId, Amount> net;
+  std::map<PlayerId, Cents> net;
   for (const HandEdge& edge : edges)
   {
-    Amount& from                     = net.try_emplace(edge.from_player_id(), 0).first->second;
-    const std::optional<Amount> lost = checked::sub(from, edge.amount().value());
+    Cents& from                     = net.try_emplace(edge.from_player_id(), asCents(0)).first->second;
+    const std::optional<Cents> lost = checked::sub(from, asCents(edge.amount()));
     if (!lost)
     {
       return Result<std::vector<PlayerNet>>::fail("a player's net overflows");
@@ -216,8 +223,8 @@ Result<std::vector<PlayerNet>> netsOf(const std::vector<HandEdge>& edges) noexce
     from = *lost;
     if (const std::optional<PlayerId>& winner = edge.to_player_id())
     {
-      Amount& to                      = net.try_emplace(*winner, 0).first->second;
-      const std::optional<Amount> won = checked::add(to, edge.amount().value());
+      Cents& to                      = net.try_emplace(*winner, asCents(0)).first->second;
+      const std::optional<Cents> won = checked::add(to, asCents(edge.amount()));
       if (!won)
       {
         return Result<std::vector<PlayerNet>>::fail("a player's net overflows");
@@ -229,14 +236,9 @@ Result<std::vector<PlayerNet>> netsOf(const std::vector<HandEdge>& edges) noexce
   nets.reserve(net.size());
   for (const auto& [player, amount] : net)
   {
-    const Result<Cents> cents = asResult(Cents::create(amount));
-    if (!cents.value)
-    {
-      return Result<std::vector<PlayerNet>>::fail(cents.error);
-    }
     nets.push_back(expectValid(PlayerNetValidator::create({
                                  .player_id = player,
-                                 .net       = *cents.value,
+                                 .net       = amount,
                                }),
                                "a player's net"));
   }
@@ -256,7 +258,7 @@ Result<HandAllocation> allocateHand(const HandSettlement& hand) noexcept
     return Result<HandAllocation>::fail("hand has too many pots");
   }
   std::vector<HandEdge> edges;
-  Amount rake            = 0;
+  Cents rake             = asCents(0);
   std::uint32_t potIndex = 0;
   for (const Pot& pot : hand.pots())
   {
@@ -266,7 +268,7 @@ Result<HandAllocation> allocateHand(const HandSettlement& hand) noexcept
       return Result<HandAllocation>::fail(moved.error);
     }
     edges.insert(edges.end(), moved.value->begin(), moved.value->end());
-    const std::optional<Amount> sum = checked::add(rake, pot.rake().value());
+    const std::optional<Cents> sum = checked::add(rake, asCents(pot.rake()));
     if (!sum)
     {
       return Result<HandAllocation>::fail("the hand's rake overflows");
@@ -279,7 +281,7 @@ Result<HandAllocation> allocateHand(const HandSettlement& hand) noexcept
   {
     return Result<HandAllocation>::fail(nets.error);
   }
-  const Result<CentsOrZero> total = asResult(CentsOrZero::create(rake));
+  const Result<CentsOrZero> total = asResult(CentsOrZero::create(rake.value()));
   if (!total.value)
   {
     return Result<HandAllocation>::fail("the hand's rake: " + total.error);

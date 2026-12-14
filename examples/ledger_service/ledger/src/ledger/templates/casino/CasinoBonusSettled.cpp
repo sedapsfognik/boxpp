@@ -1,3 +1,4 @@
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/Planner.hpp"
 #include "ledger/core/Plans.hpp"
@@ -24,9 +25,9 @@ namespace
 // A settle of a bonus that already completed (late wins, refunds): the bonus balance, from the
 // campaign's expense, within what is left of the allowance.
 Plan payWithinAllowance(
-  const BalanceView& balances, const CasinoWallet& wallet, const Amount bonusBalance, const Account& availableAccount, const Account& expenseAccount) noexcept
+  const BalanceView& balances, const CasinoWallet& wallet, const Cents& bonusBalance, const Account& availableAccount, const Account& expenseAccount) noexcept
 {
-  const Amount paid = std::min(bonusBalance, balances.balance(wallet.allowance()));
+  const Cents paid = std::min(bonusBalance, balances.balance(wallet.allowance()));
   return moves({transferIfAny(expenseAccount, availableAccount, paid), transferIfAny(wallet.allowance(), wallet.allowance_source(), paid)});
 }
 
@@ -37,8 +38,8 @@ Plan cancelLiveBonus(const BalanceView& balances, const CasinoWallet& wallet, co
   return moves(
     {
       transferIfAny(wallet.restricted(), availableAccount, balances.balance(wallet.restricted())),
-      transferIfAny(wallet.live(), wallet.slot_source(), 1),
-      transferIfAny(wallet.slot(), wallet.slot_source(), 1),
+      transferIfAny(wallet.live(), wallet.slot_source(), asCents(1)),
+      transferIfAny(wallet.slot(), wallet.slot_source(), asCents(1)),
       transferIfAny(wallet.winnings(), forfeitAccount, balances.balance(wallet.winnings())),
       transferIfAny(wallet.allowance(), wallet.allowance_source(), balances.balance(wallet.allowance())),
     },
@@ -50,26 +51,26 @@ Plan cancelLiveBonus(const BalanceView& balances, const CasinoWallet& wallet, co
 // campaign's expense; the rest of the winnings forfeited.
 Plan completeLiveBonus(const BalanceView& balances,
                        const CasinoWallet& wallet,
-                       const Amount bonusBalance,
-                       const Amount frozenCap,
+                       const Cents& bonusBalance,
+                       const Cents& frozenCap,
                        const Account& availableAccount,
                        const Account& forfeitAccount,
                        const Account& expenseAccount) noexcept
 {
-  const Amount held         = balances.balance(wallet.winnings());
-  const Amount principal    = balances.balance(wallet.restricted());
-  const Amount allowance    = balances.balance(wallet.allowance()) + frozenCap;
-  const Amount released     = std::min(held + bonusBalance, allowance);
-  const Amount realReleased = std::min(held, released);
-  const Amount bonusCredit  = released - realReleased;
+  const Cents held         = balances.balance(wallet.winnings());
+  const Cents principal    = balances.balance(wallet.restricted());
+  const Cents allowance    = asCents(balances.balance(wallet.allowance()) + frozenCap);
+  const Cents released     = std::min(asCents(held + bonusBalance), allowance);
+  const Cents realReleased = std::min(held, released);
+  const Cents bonusCredit  = asCents(released - realReleased);
   return moves(
     {
       transferIfAny(wallet.restricted(), availableAccount, principal),
-      transferIfAny(wallet.live(), wallet.slot_source(), 1),
-      transferIfAny(wallet.slot(), wallet.slot_source(), 1),
+      transferIfAny(wallet.live(), wallet.slot_source(), asCents(1)),
+      transferIfAny(wallet.slot(), wallet.slot_source(), asCents(1)),
       transferIfAny(wallet.allowance_source(), wallet.allowance(), frozenCap),
       transferIfAny(wallet.winnings(), availableAccount, realReleased),
-      transferIfAny(wallet.winnings(), forfeitAccount, held - realReleased),
+      transferIfAny(wallet.winnings(), forfeitAccount, asCents(held - realReleased)),
       transferIfAny(expenseAccount, availableAccount, bonusCredit),
       transferIfAny(wallet.allowance(), wallet.allowance_source(), released),
     },
@@ -79,8 +80,8 @@ Plan completeLiveBonus(const BalanceView& balances,
 // The planner of a settle, by the bonus's state on the locked balances: a live bonus ends
 // (`completed` or cancelled), a completed one pays within its allowance, a cancelled one nothing.
 Planner settleOnLockedBalances(const bool completed,
-                               const Amount frozenCap,
-                               const Amount bonusBalance,
+                               const Cents& frozenCap,
+                               const Cents& bonusBalance,
                                const CasinoWallet& wallet,
                                const Account& availableAccount,
                                const Account& forfeitAccount,
@@ -123,13 +124,13 @@ Result<JournalEntrySpec> bonusSettled(const CasinoBonusSettled& request) noexcep
     return Result<JournalEntrySpec>::fail(key.error);
   }
   const bool completed           = request.completed();
-  const Amount bonusBalance      = request.bonus_balance().amount().value();
+  const Cents bonusBalance       = asCents(request.bonus_balance().amount());
   const CasinoWallet wallet      = walletOf(request.player_id(), moneyConfig, request.bonus_id());
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig);
   // house_bonus_expense(campaign) pays the bonus money that becomes real.
   const Account expenseAccount = houseBonusExpenseAccount(moneyConfig, request.campaign_id());
-  const Amount frozenCap       = cap ? +cap->amount() : 0;
+  const Cents frozenCap        = cap ? asCents(cap->amount()) : asCents(0);
   return journalEntrySpec(
     {
       .template_id      = JournalTemplate::CasinoBonusSettled,
@@ -138,7 +139,8 @@ Result<JournalEntrySpec> bonusSettled(const CasinoBonusSettled& request) noexcep
       .idempotency_key  = *key.value,
       .links            = {bonusLink(request.bonus_id()), campaignLink(request.campaign_id())},
       .reads            = walletReads(wallet, {availableAccount, forfeitAccount, expenseAccount}),
-      .planner_input = std::to_string(bonusBalance) + ";" + (completed ? "completed" : "cancelled") + ";" + (cap ? std::to_string(cap->amount().value()) : ""),
+      .planner_input =
+        std::to_string(bonusBalance.value()) + ";" + (completed ? "completed" : "cancelled") + ";" + (cap ? std::to_string(cap->amount().value()) : ""),
     },
     settleOnLockedBalances(completed, frozenCap, bonusBalance, wallet, availableAccount, forfeitAccount, expenseAccount));
 }

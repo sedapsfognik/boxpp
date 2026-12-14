@@ -1,6 +1,7 @@
 #include "HandAllocationValidator.hpp"
 #include "HandEdgeValidator.hpp"
 #include "PlayerNetValidator.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
@@ -31,12 +32,12 @@ namespace
 {
 
 // What the allocation gives each player, by player id.
-std::map<PlayerId, Amount> netsByPlayer(const std::vector<PlayerNet>& nets) noexcept
+std::map<PlayerId, Cents> netsByPlayer(const std::vector<PlayerNet>& nets) noexcept
 {
-  std::map<PlayerId, Amount> byPlayer;
+  std::map<PlayerId, Cents> byPlayer;
   for (const PlayerNet& playerNet : nets)
   {
-    byPlayer.emplace(playerNet.player_id(), playerNet.net().value());
+    byPlayer.emplace(playerNet.player_id(), playerNet.net());
   }
   return byPlayer;
 }
@@ -49,15 +50,15 @@ std::optional<std::string> checkReported(const HandSettlement& hand, const HandA
   {
     return "rake mismatch: allocated " + std::to_string(allocated.rake().value()) + ", reported " + std::to_string(hand.reported_rake().value());
   }
-  std::map<PlayerId, Amount> reportedNets;
+  std::map<PlayerId, Cents> reportedNets;
   for (const PlayerNet& playerNet : hand.reported_nets())
   {
-    if (!reportedNets.emplace(playerNet.player_id(), playerNet.net().value()).second)
+    if (!reportedNets.emplace(playerNet.player_id(), playerNet.net()).second)
     {
       return "player " + std::to_string(playerNet.player_id().value()) + " reported twice";
     }
   }
-  const std::map<PlayerId, Amount> allocatedNets = netsByPlayer(allocated.nets());
+  const std::map<PlayerId, Cents> allocatedNets = netsByPlayer(allocated.nets());
   std::set<PlayerId> players;
   for (const auto& [player, net] : allocatedNets)
   {
@@ -69,13 +70,14 @@ std::optional<std::string> checkReported(const HandSettlement& hand, const HandA
   }
   for (const PlayerId& player : players)
   {
-    const auto mine     = allocatedNets.find(player);
-    const auto sent     = reportedNets.find(player);
-    const Amount ours   = mine != allocatedNets.end() ? mine->second : 0;
-    const Amount theirs = sent != reportedNets.end() ? sent->second : 0;
+    const auto mine    = allocatedNets.find(player);
+    const auto sent    = reportedNets.find(player);
+    const Cents ours   = mine != allocatedNets.end() ? mine->second : asCents(0);
+    const Cents theirs = sent != reportedNets.end() ? sent->second : asCents(0);
     if (ours != theirs)
     {
-      return "net mismatch for player " + std::to_string(player.value()) + ": allocated " + std::to_string(ours) + ", reported " + std::to_string(theirs);
+      return "net mismatch for player " + std::to_string(player.value()) + ": allocated " + std::to_string(ours.value()) + ", reported " +
+             std::to_string(theirs.value());
     }
   }
   return std::nullopt;
@@ -90,7 +92,7 @@ handTransfers(const HandSettlement& hand, const HandAllocation& allocated, const
   const Account rakeAccount             = houseRakeAccount(moneyConfig, shard);
   const Account rakePointsIssuerAccount = houseRakePointsIssuerAccount(rakePointsMoneyConfig, shard);
   std::vector<TransferLine> transfers;
-  std::map<PlayerId, Amount> raked; // who paid how much rake: exact here, so points = rake x 10^6
+  std::map<PlayerId, Cents> raked; // who paid how much rake: exact here, so points = rake x 10^6
   for (const HandEdge& edge : allocated.edges())
   {
     // The pot's index is the transfer's group: a u32 is at most 10 digits, always a GroupRef.
@@ -101,8 +103,8 @@ handTransfers(const HandSettlement& hand, const HandAllocation& allocated, const
     transfers.push_back(transfer(fromAccount, toAccount, edge.amount(), pot));
     if (!winner)
     {
-      Amount& sum                      = raked.try_emplace(edge.from_player_id(), 0).first->second;
-      const std::optional<Amount> paid = checked::add(sum, edge.amount().value());
+      Cents& sum                      = raked.try_emplace(edge.from_player_id(), asCents(0)).first->second;
+      const std::optional<Cents> paid = checked::add(sum, asCents(edge.amount()));
       if (!paid)
       {
         return Result<std::vector<TransferLine>>::fail("a player's rake overflows");
@@ -112,7 +114,7 @@ handTransfers(const HandSettlement& hand, const HandAllocation& allocated, const
   }
   for (const auto& [player, amount] : raked)
   {
-    const std::optional<Amount> points = checked::mul(amount, chart::kRakePointsPerMinor);
+    const std::optional<Cents> points = checked::mul(amount, chart::kRakePointsPerMinor);
     if (!points)
     {
       return Result<std::vector<TransferLine>>::fail("the rake of player " + std::to_string(player.value()) + " is too large to count in points");

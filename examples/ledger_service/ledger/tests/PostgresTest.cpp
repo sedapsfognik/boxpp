@@ -11,7 +11,7 @@
 #include "PromoCreditedValidator.hpp"
 #include "RolledBackValidator.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
-#include "ledger/core/Amount.hpp"
+#include "ledger/core/AsCents.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
@@ -75,7 +75,7 @@ namespace
 {
 
 // Player `player` buys `chips` (EUR) in at `table` with `key`.
-PokerBoughtIn buyIn(const std::uint64_t player, const std::string& table, const Amount chips, const std::string& key) noexcept
+PokerBoughtIn buyIn(const std::uint64_t player, const std::string& table, const std::int64_t chips, const std::string& key) noexcept
 {
   return test::request<PokerBoughtInValidator>(R"({"player_id":)" + std::to_string(player) + R"(,"idempotency_key":")" + key +
                                                R"(","reason_id":12,"table_id":")" + table + R"(","funds":)" + fundsJson(kEur, chips) + "}");
@@ -102,9 +102,9 @@ JournalEntrySpec changed(const JournalEntrySpec& spec, const std::function<void(
 }
 
 // Every account a storage holds: its balance and status.
-std::map<Account, std::pair<Amount, AccountStatus>> snapshot(StorageReader& storage) noexcept
+std::map<Account, std::pair<std::int64_t, AccountStatus>> snapshot(StorageReader& storage) noexcept
 {
-  std::map<Account, std::pair<Amount, AccountStatus>> accounts;
+  std::map<Account, std::pair<std::int64_t, AccountStatus>> accounts;
   std::optional<AccountId> after;
   for (;;)
   {
@@ -341,7 +341,8 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
             const std::uint64_t to   = random() % kPlayers + 1;
             if (from != to)
             {
-              transfers.push_back(must(templates::transfer(availableAccount(from), availableAccount(to), static_cast<Amount>(random() % 20) + 1)));
+              transfers.push_back(
+                must(templates::transfer(availableAccount(from), availableAccount(to), asCents(static_cast<std::int64_t>(random() % 20) + 1))));
             }
           }
           if (transfers.empty())
@@ -371,12 +372,12 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
   {
     thread.join();
   }
-  Amount total = 0;
+  std::int64_t total = 0;
   for (std::uint64_t player = 1; player <= kPlayers; ++player)
   {
-    total += reads().balance(availableAccount(player));
+    total += reads().balance(availableAccount(player)).value();
   }
-  EXPECT_EQ(total, static_cast<Amount>(kPlayers) * 10'000);
+  EXPECT_EQ(total, static_cast<std::int64_t>(kPlayers) * 10'000);
   EXPECT_GT(posted.load(), 2000u);
   EXPECT_EQ(gaveUp.load(), 0u);
   const ReconcileReport report = reconcile();

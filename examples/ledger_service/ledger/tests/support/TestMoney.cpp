@@ -6,7 +6,7 @@
 namespace ledger::test
 {
 
-Funds funds(const MoneyConfig& moneyConfig, const Amount amount) noexcept
+Funds funds(const MoneyConfig& moneyConfig, const std::int64_t amount) noexcept
 {
   return make<FundsValidator>({
     .money_type_id = moneyConfig.money_type_id(),

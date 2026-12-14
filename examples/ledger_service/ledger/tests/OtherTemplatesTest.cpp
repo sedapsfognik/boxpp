@@ -12,7 +12,6 @@
 #include "TournamentClosedValidator.hpp"
 #include "TournamentPrizeAwardedValidator.hpp"
 #include "TournamentRefundedValidator.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Accounts.hpp"
@@ -135,11 +134,11 @@ TEST(Ops, ManualAdjustmentNeedsActorAndComment)
 {
   MemoryLedger memoryLedger;
   // An adjustment's JSON: the request's fields, then who did it and why (`staff`).
-  const auto adjustmentJson = [](const std::string& key, const Amount amount, const std::string& staff) noexcept
+  const auto adjustmentJson = [](const std::string& key, const std::int64_t amount, const std::string& staff) noexcept
   {
     return R"({"player_id":1,"idempotency_key":")" + key + R"(","reason_id":2,"funds":)" + test::fundsJson(kEur, amount) + staff + "}";
   };
-  const auto adjustment = [&adjustmentJson](const std::string& key, const Amount amount) noexcept
+  const auto adjustment = [&adjustmentJson](const std::string& key, const std::int64_t amount) noexcept
   {
     return test::request<BalanceAdjustedValidator>(adjustmentJson(key, amount, R"(,"actor":"admin:7","comment":"support ticket 42")"));
   };
@@ -159,7 +158,7 @@ TEST(Ops, ManualAdjustmentNeedsActorAndComment)
 TEST(Ops, OpeningBalancesForEveryBucket)
 {
   MemoryLedger memoryLedger;
-  const auto open = [&memoryLedger](const Account& openedAccount, const Amount amount) noexcept
+  const auto open = [&memoryLedger](const Account& openedAccount, const std::int64_t amount) noexcept
   {
     return memoryLedger.ledger.post(balance::opened(openedAccount, test::strong<PositiveCents>(amount), UpdateBalanceReason::Initial)).result();
   };

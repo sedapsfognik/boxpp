@@ -7,7 +7,6 @@
 #include "LedgerOptions.hpp"
 #include "MoneyConfig.hpp"
 #include "PostingOutcome.hpp"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
@@ -64,7 +63,7 @@ public:
   PostingResult closeAccount(const Account& account) noexcept;
 
   // Reads (committed data).
-  ReadResult<Amount> balanceOf(const Account& account) const noexcept; // 0 for an account not created yet
+  ReadResult<Cents> balanceOf(const Account& account) const noexcept; // 0 for an account not created yet
   ReadResult<std::optional<AccountData>> account(const Account& account) const noexcept;
   // Every account the owner has of the owner type's account types, in one money config or all.
   ReadResult<std::vector<AccountData>>

@@ -8,7 +8,6 @@
 #include "PostingDataValidator.hpp"
 #include "TransferDataValidator.hpp"
 #include "db/ledger.h"
-#include "ledger/core/Amount.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/storage/RawSql.hpp"
 #include "ledger/storage/detail/PostgresColumns.hpp"
@@ -438,7 +437,7 @@ StorageStatus PostgresStorage::saveCheckpoint(const CheckpointData& checkpoint) 
 {
   const std::int64_t account = asBigint(checkpoint.account_id());
   const std::int64_t seq     = asBigint(checkpoint.verified_seq());
-  const Amount balance       = checkpoint.verified_balance().value();
+  const std::int64_t balance = checkpoint.verified_balance().value();
   return withConnectionStatus(
     source_,
     [&](sqlpp::postgresql::connection& connection) -> StorageStatus

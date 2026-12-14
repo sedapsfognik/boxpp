@@ -7,7 +7,6 @@
 // stored model, a write replaces it with one derived through fields(), and the undo log keeps the one
 // it replaced.
 
-#include "ledger/core/Amount.hpp"
 #include "ledger/engine/Storage.hpp"
 
 #include <cstdint>
@@ -46,8 +45,8 @@ public:
   StorageStatus saveCheckpoint(const CheckpointData& checkpoint) noexcept override;
 
   // Test hooks.
-  void tamperBalance(const AccountId& id, Amount balance) noexcept; // bypasses the engine (for reconciliation tests)
-  void injectRetryableFailures(std::uint32_t count) noexcept;       // the next `count` lockAccounts calls fail as Retryable
+  void tamperBalance(const AccountId& id, const Cents& balance) noexcept; // bypasses the engine (for reconciliation tests)
+  void injectRetryableFailures(std::uint32_t count) noexcept;             // the next `count` lockAccounts calls fail as Retryable
 
 private:
   std::recursive_mutex mutex_;
