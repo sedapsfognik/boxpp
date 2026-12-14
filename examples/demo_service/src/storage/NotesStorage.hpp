@@ -2,8 +2,8 @@
 
 // Notes storage — the one door to the demo's tables.
 //
-// Nothing here throws: sqlpp11's exceptions are caught at
-// the one boundary in NotesStorage.cpp and come back as the result's error.
+// Nothing here throws: sqlpp11's exceptions are caught in NotesStorage.cpp,
+// around each function's own queries, and come back as the result's error.
 //
 // Models in, models out. The notes live in the `notes` PostgreSQL database;
 // every stored note is also recorded in the `audit` MySQL database. Both are
@@ -22,8 +22,8 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/model/model_validator.hpp>
-#include <boxpp/types/uuid.hpp>
+#include <boxpp/model/ModelValidator.hpp>
+#include <boxpp/types/Uuid.hpp>
 
 namespace demo::storage
 {

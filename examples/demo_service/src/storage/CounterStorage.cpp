@@ -2,7 +2,7 @@
 
 #include <exception>
 
-#include <boxpp/service/RedisClient.hpp>
+#include <boxpp/service/databases/RedisClient.hpp>
 
 namespace demo::storage
 {

@@ -24,8 +24,9 @@ How a type looks in C++ (`TypeInfo.kind`):
                       type. A project's types are generated into the project
                       namespace ("types/<Pascal(name)>.hpp"); boxpp's own
                       (uuid, base64) once, into boxpp:: by boxpp core
-                      (<boxpp/types/<name>.hpp>, which may add free functions,
-                      e.g. boxpp::generateUuid()).
+                      (<boxpp/types/<Pascal(name)>.hpp>; their free functions,
+                      e.g. boxpp::generateUuid(), are in hand-written headers
+                      beside: <boxpp/types/UuidGeneration.hpp>).
     "representation"  an existing C++ type whose shape differs from the wire
                       value (spec `cpp.type` + `cpp.from` / `cpp.to`
                       expressions), e.g. timestamp →
@@ -65,7 +66,6 @@ from .primitives import FLOAT_PRIMITIVES, INTEGER_PRIMITIVES, PRIMITIVE_CPP  # n
 _REPO = Path(__file__).resolve().parents[3]
 BOXPP_TYPES_DIR = _REPO / "spec" / "types"
 # Hand-written headers that include a boxpp type's generated class and add its free functions.
-BOXPP_TYPE_HEADERS_DIR = _REPO / "core" / "include" / "boxpp" / "types"
 
 _NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CONSTRAINT_KEYS = ("minimum", "maximum", "minLength", "maxLength", "pattern", "except")
@@ -152,14 +152,11 @@ class TypeRegistry:
     def strong_class(t: "TypeInfo", namespace: str):
         """(qualified class, include) of a strong type.
 
-        boxpp's own types are generated once into boxpp:: by boxpp core; their
-        header is <boxpp/types/<name>.hpp> when boxpp has one (it adds free
-        functions), else the generated one.
+        boxpp's own types are generated once into boxpp:: by boxpp core, as
+        <boxpp/types/<Class>.hpp> (Uuid.hpp, Base64.hpp, ...).
         """
         if t.is_boxpp:
-            facade = BOXPP_TYPE_HEADERS_DIR / f"{t.name}.hpp"
-            include = f"<boxpp/types/{t.name}.hpp>" if facade.exists() else f"<boxpp/types/generated/{t.name}.hpp>"
-            return f"boxpp::{t.cpp_class}", include
+            return f"boxpp::{t.cpp_class}", f"<boxpp/types/{t.cpp_class}.hpp>"
         return f"{namespace}::{t.cpp_class}", f"\"types/{t.cpp_class}.hpp\""
 
     def field_cpp(self, name: str, namespace: str) -> Dict[str, str]:

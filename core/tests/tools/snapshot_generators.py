@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 
-"""Write every generator's output for the demo protocol, the runtime settings and
-the core test fixtures into one folder — the way CMake runs `tools/boxpp`.
+"""Write every generator's output for the demo and ledger protocols, the runtime settings,
+the Telegram Bot API models and the core test fixtures into one folder — the way CMake runs
+`tools/boxpp`.
 
 Used to restructure tools/ safely: snapshot before a change, snapshot after,
 and compare (only intended differences may remain).
@@ -60,8 +61,10 @@ def main(argv=None) -> int:
     out, tools = a.out.resolve(), a.tools.resolve()
 
     _protocol(tools, _ROOT / "examples/demo_service/protocol/spec", out / "demo/generated", "demo")
+    _protocol(tools, _ROOT / "examples/ledger_service/protocol/spec", out / "ledger/generated", "ledger_api")
 
     _run(tools, "models", *sorted((_ROOT / "service/settings").glob("*.yaml")), "-o", out / "settings")
+    _run(tools, "models", *sorted((_ROOT / "service/telegram").glob("*.yaml")), "-o", out / "telegram")
 
     fixtures = _ROOT / "core/tests/spec"
     fixture_models = sorted((fixtures / "models").glob("*.yaml"))

@@ -1,20 +1,21 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoBetPlace.hpp"
 
-#include "ledger/templates/casino.h"
-#include "src/Ledger.hpp"
+#include "ledger/templates/casino/CasinoTemplates.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /casino/bet/place on the `admin` server - a casino stake: the player → the aggregator.
 // CasinoBetPlaced (CasinoBet, CasinoWageringBet): available, or with a live bonus its deposit, then available, then held winnings → casino_aggregator_clearing.
 
 namespace
 {
-Receipt post(const CasinoBetPlaced& body) noexcept
+Receipt postItem(const CasinoBetPlaced& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::casino::betPlaced(body));
+  return ledger_service::receiptOfPosting(ledger::templates::casino::betPlaced(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, CasinoBetPlaced, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

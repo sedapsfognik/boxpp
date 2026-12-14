@@ -142,133 +142,101 @@ def _cpp_type(boxpp_type: str) -> str:
     }
     return type_map.get(boxpp_type, "std::string")
 
+_READERS = {"i32": "getInt32Field", "i64": "getInt64Field", "u32": "getUInt32Field", "u64": "getUInt64Field",
+            "bool": "getBoolField", "double": "getF64Field"}
+
+
+def _validator_member(h: Dict) -> str:
+    """The field validator of one (resolved) header, as a member."""
+    field_name = _cpp_field_name(h["name"])
+    # The header's name in lower case, as PistacheHeaderReader reads it
+    header_name = h["name"].lower()
+    boxpp_type = h["type"]
+    if boxpp_type == "uuid":
+        return f"    boxpp::UuidFieldValidator {field_name}Validator_{{\"{header_name}\"}};\n"
+    if boxpp_type in ("i32", "i64", "u32", "u64"):
+        cpp_type = {"i32": "int32_t", "i64": "int64_t", "u32": "uint32_t", "u64": "uint64_t"}[boxpp_type]
+        return (f"    boxpp::IntegerFieldValidator<{cpp_type}> {field_name}Validator_"
+                f"{{\"{header_name}\"{_validator_args(h, cpp_type)}}};\n")
+    if boxpp_type == "double":
+        return f"    boxpp::DoubleFieldValidator<double> {field_name}Validator_{{\"{header_name}\"{_validator_args(h, 'double')}}};\n"
+    if boxpp_type == "bool":
+        return f"    boxpp::BoolFieldValidator {field_name}Validator_{{\"{header_name}\"}};\n"
+    # string (including derived string types such as boxpp's uuid)
+    return f"    boxpp::StringFieldValidator {field_name}Validator_{{\"{header_name}\"{_validator_args(h, 'std::string')}}};\n"
+
+
 def generate_header_model(model_name: str, headers: List[Dict], service_dir: Path, source: str):
-    """Generate C++ validator header and implementation for headers model."""
-    
-    # Generate .hpp file
-    hpp_content = f"""{banner("service-headers", source)}
+    """<Model>.hpp (the headers' validator, declared) and <Model>.cpp (its members)."""
+    headers = [_resolve_header_type(h) for h in headers]
+
+    hpp = [f"""{banner("service-headers", source)}
 #pragma once
 
-// Generated header validator for {model_name}
-
-#include <boxpp/validators/object/object_validator_base.hpp>
-#include <boxpp/validators/field/uuid_field_validator.hpp>
-#include <boxpp/validators/field/string_validator.hpp>
-#include <boxpp/validators/field/integer_field_validator.hpp>
-#include <boxpp/validators/field/bool_field_validator.hpp>
-#include <boxpp/validators/field/double_field_validator.hpp>
+#include <boxpp/validators/ObjectValidatorBase.hpp>
+#include <boxpp/validators/field/UuidFieldValidator.hpp>
+#include <boxpp/validators/field/StringFieldValidator.hpp>
+#include <boxpp/validators/field/IntegerFieldValidator.hpp>
+#include <boxpp/validators/field/BoolFieldValidator.hpp>
+#include <boxpp/validators/field/DoubleFieldValidator.hpp>
 #include <string>
 #include <cstdint>
 #include <optional>
 
+/// The HTTP headers of one endpoint: validate() checks them and keeps their values, which the
+/// getters return.
 class {model_name} : public boxpp::ObjectValidatorBase {{
-private:
-"""
-    
-    headers = [_resolve_header_type(h) for h in headers]
+public:
+    {model_name}() noexcept;
 
-    # Add validator members
+    /// Checks every header, then keeps their values.
+    std::optional<std::string> validate(const boxpp::DataReader& adapter) const noexcept override;
+
+"""]
     for h in headers:
         field_name = _cpp_field_name(h["name"])
-        # Normalize header name to lowercase for consistency with PistacheHeaderReader
-        header_name_lower = h["name"].lower()
-        boxpp_type = h["type"]
-        
-        if boxpp_type == "uuid":
-            hpp_content += f"    boxpp::UuidFieldValidator {field_name}Validator_{{\"{header_name_lower}\"}};\n"
-        elif boxpp_type in ("i32", "i64"):
-            cpp_type = "int32_t" if boxpp_type == "i32" else "int64_t"
-            hpp_content += f"    boxpp::IntegerFieldValidator<{cpp_type}> {field_name}Validator_{{\"{header_name_lower}\"{_validator_args(h, cpp_type)}}};\n"
-        elif boxpp_type in ("u32", "u64"):
-            cpp_type = "uint32_t" if boxpp_type == "u32" else "uint64_t"
-            hpp_content += f"    boxpp::IntegerFieldValidator<{cpp_type}> {field_name}Validator_{{\"{header_name_lower}\"{_validator_args(h, cpp_type)}}};\n"
-        elif boxpp_type == "double":
-            hpp_content += f"    boxpp::DoubleFieldValidator<double> {field_name}Validator_{{\"{header_name_lower}\"{_validator_args(h, 'double')}}};\n"
-        elif boxpp_type == "bool":
-            hpp_content += f"    boxpp::BoolFieldValidator {field_name}Validator_{{\"{header_name_lower}\"}};\n"
-        else:  # string (including derived string types such as boxpp's uuid)
-            hpp_content += f"    boxpp::StringFieldValidator {field_name}Validator_{{\"{header_name_lower}\"{_validator_args(h, 'std::string')}}};\n"
-    
-    # Add value storage members (using std::optional for the new API)
+        hpp.append(f"    const std::optional<{_cpp_type(h['type'])}>& {field_name}() const noexcept;\n")
+    hpp.append("\nprivate:\n")
+    for h in headers:
+        hpp.append(_validator_member(h))
     for h in headers:
         field_name = _cpp_field_name(h["name"])
-        cpp_type = _cpp_type(h["type"])
-        hpp_content += f"    mutable std::optional<{cpp_type}> {field_name}_;  // filled by validate()\n"
-    
-    hpp_content += f"""public:
-    {model_name}() noexcept {{
-"""
-    
-    # Register validators
+        hpp.append(f"    mutable std::optional<{_cpp_type(h['type'])}> {field_name}_;  // filled by validate()\n")
+    hpp.append("};\n")
+
+    cpp = [f"""{banner("service-headers", source)}
+#include "{model_name}.hpp"
+
+{model_name}::{model_name}() noexcept
+{{
+"""]
+    for h in headers:
+        cpp.append(f"    registerValidator({_cpp_field_name(h['name'])}Validator_);\n")
+    cpp.append(f"""}}
+
+std::optional<std::string> {model_name}::validate(const boxpp::DataReader& adapter) const noexcept
+{{
+    const std::optional<std::string> error = ObjectValidatorBase::validate(adapter);
+    if (error) {{
+        return error;
+    }}
+    // Valid: keep the values
+""")
     for h in headers:
         field_name = _cpp_field_name(h["name"])
-        hpp_content += f"        registerValidator({field_name}Validator_);\n"
-    
-    hpp_content += """    }
-    
-    // Override validate to also extract values
-    std::optional<std::string> validate(const boxpp::IDataReader& adapter) const noexcept override {
-        const auto error = ObjectValidatorBase::validate(adapter);
-        if (error) {
-            return error;
-        }
-        
-        // Extract values after validation passes
-"""
-    
-    # Extract values from adapter
+        reader = _READERS.get(h["type"], "getStringField")
+        cpp.append(f"    (void)adapter.{reader}(\"{h['name'].lower()}\", {field_name}_);\n")
+    cpp.append("    return std::nullopt;\n}\n")
     for h in headers:
         field_name = _cpp_field_name(h["name"])
-        header_name_lower = h["name"].lower()
-        boxpp_type = h["type"]
-        cpp_type = _cpp_type(h["type"])
-        
-        if boxpp_type in ("i32", "i64", "u32", "u64"):
-            if boxpp_type == "i32":
-                getter = "getInt32Field"
-            elif boxpp_type == "i64":
-                getter = "getInt64Field"
-            elif boxpp_type == "u32":
-                getter = "getUInt32Field"
-            else:  # u64
-                getter = "getUInt64Field"
-            hpp_content += f"        (void)adapter.{getter}(\"{header_name_lower}\", {field_name}_);\n"
-        elif boxpp_type == "bool":
-            hpp_content += f"        (void)adapter.getBoolField(\"{header_name_lower}\", {field_name}_);\n"
-        elif boxpp_type == "double":
-            hpp_content += f"        (void)adapter.getF64Field(\"{header_name_lower}\", {field_name}_);\n"
-        else:  # string or uuid
-            hpp_content += f"        (void)adapter.getStringField(\"{header_name_lower}\", {field_name}_);\n"
-    
-    hpp_content += """        return std::nullopt;
-    }
-    
-    // Getters for header values
-"""
-    
-    # Add getters (return optional reference)
-    for h in headers:
-        field_name = _cpp_field_name(h["name"])
-        cpp_type = _cpp_type(h["type"])
-        hpp_content += f"    const std::optional<{cpp_type}>& {field_name}() const noexcept {{ return {field_name}_; }}\n"
-    
-    hpp_content += """};
-"""
-    
-    # Generate .cpp file (empty for header-only)
-    cpp_content = banner("service-headers", source) + "\n// Intentionally left empty; all validator logic is header-only.\n"
-    
-    # Write files
+        cpp.append(f"\nconst std::optional<{_cpp_type(h['type'])}>& {model_name}::{field_name}() const noexcept\n"
+                   f"{{\n    return {field_name}_;\n}}\n")
+
     headers_dir = service_dir / "generated" / "cpp" / "service" / "http_headers"
-    
-    hpp_path = headers_dir / f"{model_name}.hpp"
-    cpp_path = headers_dir / f"{model_name}.cpp"
-    
-    write_file(hpp_path, hpp_content)
-    write_file(cpp_path, cpp_content)
-    
-    print(f"Generated {hpp_path}")
-    print(f"Generated {cpp_path}")
+    for path, content in ((headers_dir / f"{model_name}.hpp", "".join(hpp)),
+                          (headers_dir / f"{model_name}.cpp", "".join(cpp))):
+        write_file(path, content)
+        print(f"Generated {path}")
 
 
 def list_models(spec_path: Path) -> List[str]:

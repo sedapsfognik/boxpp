@@ -17,7 +17,7 @@ if [ "$major" != "21" ]; then
   exit 2
 fi
 
-files=$(git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' '*.h' | grep -v -E '(^|/)generated/|\.pb\.(cc|h)$|^third_party/' || true)
+files=$(git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' '*.tpp' '*.h' | grep -v -E '(^|/)generated/|\.pb\.(cc|h)$|^third_party/' || true)
 # Tracked files deleted in the working tree are skipped.
 files=$(for f in $files; do if [ -f "$f" ]; then echo "$f"; fi; done)
 if [ "${1:-}" = "--check" ]; then

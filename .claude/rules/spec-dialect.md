@@ -20,7 +20,7 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   is rejected).
 - **A number has its root primitive's arithmetic, and every result is that
   primitive** (decided 2026-12-12): `+ - * / %`, unary `+ -` and the comparisons
-  (`<boxpp/types/strong_number.hpp>`). The way back to the strong type is
+  (`<boxpp/types/StrongNumber.hpp>`). The way back to the strong type is
   `create()`, which validates. Operands are a primitive number or a strong type
   of the same line (ancestors and descendants, never siblings). Overflow behaves
   as the primitive's: the caller checks untrusted values.
@@ -97,11 +97,11 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 - Constraints: `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, and for
   integers `except: [..]` (values the range allows but the field doesn't, e.g.
   `except: [0]`; each must lie in the range). Patterns use Boost.Regex.
-- Generated: `<Model>.hpp`, an immutable class with const getters and a
-  constructor that takes a private key (`ConstructKey`) only its validator can name,
-  plus `<Model>Validator.hpp`, the only way to build one
-  (`create(...)` → `CreateResult`, `write<T>()` → `WriteResult`). A model instance
-  is valid by construction.
+- Generated: `<Model>.hpp` / `.cpp`, an immutable class with const getters and a
+  constructor that takes a key (`ConstructKey`) only its validator can make,
+  plus `<Model>Validator.hpp` / `.tpp` / `.cpp`, the only way to build one
+  (`create(...)` → `CreateResult`, `read(reader)` from an open reader, `write<T>()` →
+  `WriteResult`). A model instance is valid by construction.
 - A model holds the models it nests **by value**: a required one is a plain member
   (`const Address& home()`, never null, so reading fails when it is missing), an optional or
   nullable one a `std::optional` (`const std::optional<Address>&`), an array a `std::vector`.
@@ -112,12 +112,17 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   model: its parents' fields first, then its own).
 - Every model has `struct M::Fields`: its fields in the same order, named as in the spec, with the
   model's member types. A required field has no default (a required strong type or model left out
-  doesn't compile); an optional one is `std::nullopt`, an array empty. `create(const M::Fields&)`
+  doesn't compile); an optional one is `std::nullopt`, an array empty. `create(M::Fields)`
   validates like `create(...)`, so business code names what it means
   (`create({.reason_id = …, .close_after = {hold}})`, C++20; member order in C++17), and
   `fields()` returns a copy of a model's values, to derive a changed one. A braced list always
   means `Fields`: a one-field model's `create(value)` is a template for that reason. So no field
   may be named `fields` (`spec/models.py` refuses it).
+- Every model has `digest()`: 16 hex digits of FNV-1a 64 over its fields in the spec's order
+  (`<boxpp/Fnv1a.hpp>`; a number as 8 bytes, a string or an array as its size then its contents, an
+  optional as a presence flag, a nested model through its own `addTo(hash)`). The same values give
+  the same digest on every machine and build while the spec stays the same, so it can go in a
+  stored key; a spec change to the model changes it.
 - Every model has `==`, `!=` and `<`, lexicographic over its fields in the spec's order
   (`std::tie`), so it can key a `std::map`. Every field type compares: a `json` field is its text,
   and an `f32`/`f64` is never NaN (`DoubleFieldValidator` refuses it).
@@ -133,7 +138,8 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   duplicate, a primitive's name or a cycle fails generation.
 - Each type is one of two kinds:
   - **strong** (the default): a generated class with `create()` → `ValueResult`,
-    `value()`, comparisons and `std::hash`, and no conversions. A number also
+    `value()`, `toString()` (the value as text: a number in decimal, a bool as true or false, a
+    string as it is), comparisons and `std::hash` (`<Type>Hash.hpp`), and no conversions. A number also
     derives from `boxpp::StrongNumber` and lists its `lineage` (itself and its
     strong ancestors), which gives it its root's arithmetic.
   - **representation**: `cpp.type`, `cpp.from`, `cpp.to`, `cpp.include` map it

@@ -36,21 +36,21 @@ set(BOXPP_PCH_STD
 
 set(BOXPP_PCH_MODELS
     ${BOXPP_PCH_STD}
-    <boxpp/adapters/adapter_registry.hpp>
-    <boxpp/adapters/data_reader.hpp>
-    <boxpp/adapters/data_writer.hpp>
-    <boxpp/model/model_validator.hpp>
-    <boxpp/validators/error_list.hpp>
-    <boxpp/validators/field/array_field_validator.hpp>
-    <boxpp/validators/field/bool_field_validator.hpp>
-    <boxpp/validators/field/double_field_validator.hpp>
-    <boxpp/validators/field/integer_enum_field_validator.hpp>
-    <boxpp/validators/field/integer_field_validator.hpp>
-    <boxpp/validators/field/json_field_validator.hpp>
-    <boxpp/validators/field/nested_object_field_validator.hpp>
-    <boxpp/validators/field/string_enum_field_validator.hpp>
-    <boxpp/validators/field/string_validator.hpp>
-    <boxpp/validators/object/object_validator_base.hpp>
+    <boxpp/adapters/AdapterRegistry.hpp>
+    <boxpp/adapters/DataReader.hpp>
+    <boxpp/adapters/DataWriter.hpp>
+    <boxpp/model/ModelValidator.hpp>
+    <boxpp/validators/ErrorList.hpp>
+    <boxpp/validators/field/ArrayFieldValidator.hpp>
+    <boxpp/validators/field/BoolFieldValidator.hpp>
+    <boxpp/validators/field/DoubleFieldValidator.hpp>
+    <boxpp/validators/field/IntegerEnumFieldValidator.hpp>
+    <boxpp/validators/field/IntegerFieldValidator.hpp>
+    <boxpp/validators/field/JsonFieldValidator.hpp>
+    <boxpp/validators/field/NestedObjectFieldValidator.hpp>
+    <boxpp/validators/field/StringEnumFieldValidator.hpp>
+    <boxpp/validators/field/StringFieldValidator.hpp>
+    <boxpp/validators/ObjectValidatorBase.hpp>
     CACHE INTERNAL "boxpp: model and validator headers to precompile")
 
 # boxpp_precompile_headers(<target> <header>...)

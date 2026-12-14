@@ -37,7 +37,7 @@ Procedures are skills:
   `tools/boxpp-nothrow` checks them): errors are values (`std::optional<std::string>`,
   `CreateResult`, `WriteResult`); a library that throws is caught at the one call that uses it
   (`try // nothrow: <library>`); functions are `noexcept`; nothing is undefined behaviour:
-  `.at()` or checked access (`<boxpp/safe.hpp>`) instead of `[]`, `front()`, `substr`. A
+  `.at()` or checked access (`<boxpp/CheckedAccess.hpp>`) instead of `[]`, `front()`, `substr`. A
   programming error is `boxpp::fatal`, which aborts.
 - **Every declared resource is required**, and endpoints name theirs in the spec key.
   No optional resources, no runtime "is it configured?" fallbacks.
@@ -52,6 +52,11 @@ Procedures are skills:
   A number-based strong type has its root primitive's arithmetic; every result is
   the primitive, typed again only through `create()`.
 - **Style:** `boxpp::` namespace, trailing-underscore members, 2-space Allman braces.
+- **One thing per file, headers are pure interfaces** (`.claude/rules/cpp-code.md`, "Files";
+  `tools/boxpp-layout` checks it): one class, enum or function set per file, named after it in
+  PascalCase; `.hpp` declares (`= default` included), `.cpp` defines, `.tpp` holds template bodies;
+  never `.h`; `.hpp`/`.cpp` side by side under `src/`. No construct a reader must decode
+  ("Readable at first sight": no metaprogramming, no immediately-invoked lambdas, no abbreviations).
 - **C++ code** (`.claude/rules/cpp-code.md`): only fixed-width integers (`std::int32_t`, never
   `int`, `long` or `std::size_t`); every unchanged variable `const`, initialised in one statement
   (designated initialisers in C++20); enums only from the spec's YAML, never hand-written or

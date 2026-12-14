@@ -1,0 +1,110 @@
+#include "support/PostgresTestDb.hpp"
+
+#include "ledger/core/StorageFailures.hpp"
+#include "ledger/storage/RawSql.hpp"
+#include "support/ConnectTo.hpp"
+#include "support/PostgresSettings.hpp"
+#include "support/TestPool.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <unistd.h>
+#include <utility>
+#include <vector>
+
+#include <system_error>
+
+namespace ledger::test
+{
+
+PostgresTestDb::PostgresTestDb(ConstructKey, std::unique_ptr<sqlpp::postgresql::connection> admin) noexcept
+  : name_("ledger_test_" + std::to_string(::getpid()) + "_" + std::to_string(counter_++))
+  , admin_(std::move(admin))
+{
+}
+
+PostgresTestDb::~PostgresTestDb() noexcept
+{
+  if (std::getenv("LEDGER_TEST_KEEP_DB") == nullptr)
+  {
+    pg::execute(*admin_, "DROP DATABASE IF EXISTS " + name_ + " WITH (FORCE)");
+  }
+}
+
+CreatedTestDb PostgresTestDb::create() noexcept
+{
+  TestConnection admin = connectTo(environmentOr("LEDGER_TEST_POSTGRES_ADMIN_DATABASE", "postgres"));
+  if (!admin.connection)
+  {
+    return CreatedTestDb{
+      .db          = nullptr,
+      .unavailable = admin.error,
+    };
+  }
+  auto db = std::make_unique<PostgresTestDb>(ConstructKey{}, std::move(admin.connection));
+  db->migrate();
+  return CreatedTestDb{
+    .db          = std::move(db),
+    .unavailable = {},
+  };
+}
+
+const StorageStatus& PostgresTestDb::failure() const noexcept
+{
+  return failure_;
+}
+
+TestConnection PostgresTestDb::connect() const noexcept
+{
+  return connectTo(name_);
+}
+
+std::shared_ptr<pg::PostgresStorage> PostgresTestDb::storage() const noexcept
+{
+  const auto pool = std::make_shared<TestPool>(postgresConfig(name_));
+  return std::make_shared<pg::PostgresStorage>(pool->source());
+}
+
+const std::string& PostgresTestDb::name() const noexcept
+{
+  return name_;
+}
+
+void PostgresTestDb::migrate() noexcept
+{
+  keepFirstFailure(pg::execute(*admin_, "DROP DATABASE IF EXISTS " + name_ + " WITH (FORCE)"));
+  keepFirstFailure(pg::execute(*admin_, "CREATE DATABASE " + name_));
+  const TestConnection connected = connect();
+  if (!connected.connection)
+  {
+    keepFirstFailure(storageFailure(StorageFault::Failed, "can't connect to " + name_ + ": " + connected.error));
+    return;
+  }
+  std::vector<std::string> files;
+  std::error_code error;
+  for (std::filesystem::directory_iterator it(LEDGER_MIGRATIONS_DIR, error), end; !error && it != end; it.increment(error))
+  {
+    files.push_back(it->path().string());
+  }
+  if (error)
+  {
+    keepFirstFailure(storageFailure(StorageFault::Failed, std::string("can't list ") + LEDGER_MIGRATIONS_DIR + ": " + error.message()));
+    return;
+  }
+  std::sort(files.begin(), files.end());
+  for (const std::string& file : files)
+  {
+    keepFirstFailure(pg::applyMigrationFile(*connected.connection, file));
+  }
+}
+
+void PostgresTestDb::keepFirstFailure(const StorageStatus& status) noexcept
+{
+  if (status && !failure_)
+  {
+    failure_ = status;
+  }
+}
+
+} // namespace ledger::test

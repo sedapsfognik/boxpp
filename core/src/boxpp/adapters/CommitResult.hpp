@@ -1,0 +1,21 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+namespace boxpp
+{
+
+/// What DataWriter::commit() did: the row id a database write stored (an INSERT's new id,
+/// an UPDATE's id), or the error that stopped it. A writer that only builds a document
+/// (JSON, protobuf) commits nothing and returns {}.
+struct CommitResult
+{
+  bool ok() const noexcept;
+
+  std::optional<int64_t> id        = std::nullopt;
+  std::optional<std::string> error = std::nullopt;
+};
+
+} // namespace boxpp

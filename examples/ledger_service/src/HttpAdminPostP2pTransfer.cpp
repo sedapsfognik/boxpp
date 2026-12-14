@@ -1,7 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostP2pTransfer.hpp"
 
-#include "ledger/templates/other.h"
-#include "src/Ledger.hpp"
+#include "ledger/templates/other/OtherTemplates.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /p2p/transfer on the `admin` server: player to player, one entry with one transfer. The
 // sender's available balance must cover it (422 otherwise); the caller's idempotency key makes a
@@ -9,13 +10,13 @@
 
 namespace
 {
-Receipt post(const P2pTransferred& body) noexcept
+Receipt postItem(const P2pTransferred& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::p2p::transferred(body));
+  return ledger_service::receiptOfPosting(ledger::templates::p2p::transferred(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, P2pTransferred, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

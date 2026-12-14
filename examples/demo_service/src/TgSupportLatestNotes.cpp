@@ -8,7 +8,7 @@
 
 BOXPP_TG_MESSAGE(DemoService, LatestNotes, msg)
 {
-  const auto notes = demo::storage::latestNotes(*this, model.limit());
+  const boxpp::CreateResult<NoteList> notes = demo::storage::latestNotes(*this, model.limit());
   if (!notes.model)
   {
     bot().sendMessage(msg.chatId, "Could not read the notes: " + notes.error.value_or("database error"));
@@ -20,9 +20,9 @@ BOXPP_TG_MESSAGE(DemoService, LatestNotes, msg)
     return;
   }
   std::string text = "Latest notes:";
-  for (const auto& note : notes.model->items())
+  for (const Note& note : notes.model->items())
   {
-    text += "\n#" + std::to_string(note.id().value()) + " " + note.public_id().value() + ": " + note.text().value();
+    text += "\n#" + note.id().toString() + " " + note.public_id().value() + ": " + note.text().value();
   }
   bot().sendMessage(msg.chatId, text);
 }

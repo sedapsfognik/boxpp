@@ -8,7 +8,7 @@
 
 BOXPP_TG_MESSAGE(DemoService, ShowNote, msg)
 {
-  const auto found = demo::storage::findNote(*this, model.public_id());
+  const std::optional<boxpp::CreateResult<Note>> found = demo::storage::findNote(*this, model.public_id());
   if (!found)
   {
     bot().sendMessage(msg.chatId, "No note with public id " + model.public_id().value());
@@ -19,6 +19,6 @@ BOXPP_TG_MESSAGE(DemoService, ShowNote, msg)
     bot().sendMessage(msg.chatId, "Could not read the note: " + found->error.value_or("database error"));
     return;
   }
-  const auto& note = *found->model;
-  bot().sendMessage(msg.chatId, "#" + std::to_string(note.id().value()) + (note.pinned() ? " (pinned)" : "") + ": " + note.text().value());
+  const Note& note = *found->model;
+  bot().sendMessage(msg.chatId, "#" + note.id().toString() + (note.pinned() ? " (pinned)" : "") + ": " + note.text().value());
 }

@@ -1,0 +1,68 @@
+#pragma once
+
+// PostgreSQL implementation of the storage port, on sqlpp11. The tables are the ones the service's
+// migrations create (db/ledger/migrations); their sqlpp11 classes are generated at build time from
+// the committed snapshot, db/ledger/schema.sql (`boxpp sql-tables`), so a query that names a column
+// the schema doesn't have fails to compile. A column has its model field's name, so every read is
+// boxpp's row reader (PostgresSqlppRowReader) into the storage model, with no row struct between; a
+// row its model refuses is a Corrupt failure. Writes are sqlpp11 statements fed from the models.
+//
+// Connections come from the caller: in the service, boxpp's pool for the `ledger` database
+// (LedgerService::ledgerPostgres()); in tests, a small pool of their own.
+
+#include "ledger/core/Catalog.hpp"
+#include "ledger/engine/Storage.hpp"
+#include "ledger/storage/Lease.hpp"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include <sqlpp11/postgresql/connection.h>
+
+namespace ledger::pg
+{
+
+class PostgresStorage final : public Storage
+{
+public:
+  // Lends a connection, or a Lease without one when it has none (a Failed result).
+  using ConnectionSource = std::function<Lease()>;
+
+  // `source` may connect through sqlpp11, which throws (the tests' pool): the storage calls it inside
+  // the boundary that turns sqlpp11's exceptions into failures, so nothing escapes.
+  explicit PostgresStorage(ConnectionSource source) noexcept;
+
+  // A transaction on a borrowed connection, owned by the ledger.
+  StorageResult<std::unique_ptr<StorageTx>> begin() noexcept override;
+  // Joins a transaction the caller already started on its own connection (same database). The
+  // returned object never commits or rolls back.
+  static std::unique_ptr<StorageTx> join(sqlpp::postgresql::connection& callerConnection) noexcept;
+
+  StorageResult<std::optional<AccountData>> findAccount(const Account& account) noexcept override;
+  StorageResult<std::optional<AccountData>> account(const AccountId& id) noexcept override;
+  StorageResult<std::vector<AccountData>> accountsOfOwner(const OwnerId& owner, const std::vector<AccountType>& types) noexcept override;
+  StorageResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) noexcept override;
+  StorageResult<std::vector<JournalEntryId>> journalEntriesByLink(const JournalEntryLink& link) noexcept override;
+  StorageResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept override;
+  StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const std::vector<AccountId>& accounts, JournalTemplate journalTemplate) noexcept override;
+  StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<PostingData>> postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept override;
+  StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept override;
+  StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept override;
+  StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(AccountType type) noexcept override;
+  StorageResult<std::optional<CheckpointData>> checkpoint(const AccountId& account) noexcept override;
+  StorageStatus saveCheckpoint(const CheckpointData& checkpoint) noexcept override;
+
+  // Compares the seeded catalog tables with the C++ catalog. Returns the differences (empty = in
+  // sync). Call at startup and refuse to post if they differ (Appendix B, B1).
+  StorageResult<std::vector<std::string>> verifyCatalog(const Catalog& catalog) noexcept;
+
+private:
+  ConnectionSource source_;
+};
+
+} // namespace ledger::pg

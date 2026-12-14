@@ -1,20 +1,21 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerWaitlistReserve.hpp"
 
-#include "ledger/templates/poker.h"
-#include "src/Ledger.hpp"
+#include "ledger/templates/poker/PokerTemplates.hpp"
+#include "src/glue/Batch.hpp"
+#include "src/glue/Receipts.hpp"
 
 // POST /poker/waitlist/reserve on the `admin` server - join a waitlist: available → the entry.
 // WaitlistReserve: available → player_in_waitlist(entry).
 
 namespace
 {
-Receipt post(const PokerWaitlistReserved& body) noexcept
+Receipt postItem(const PokerWaitlistReserved& body) noexcept
 {
-  return ledger_service::answer(ledger::templates::poker::waitlistReserved(body));
+  return ledger_service::receiptOfPosting(ledger::templates::poker::waitlistReserved(body));
 }
 } // namespace
 
 BOXPP_HTTP(LedgerService, PokerWaitlistReserved, items)
 {
-  return ledger_service::each<Result>(items, post);
+  return Result::ok(ledger_service::postEach(items, postItem));
 }

@@ -90,7 +90,7 @@ hand. BOXPP generates all of the latter from a single YAML specification.
 
 | Path | What it is |
 | --- | --- |
-| `core/` | `boxpp::core` — models, validators, readers/writers, adapter registry, HTTP client transport (headers under `core/include/boxpp/`, umbrella `<boxpp/boxpp.hpp>`) |
+| `core/` | `boxpp::core` — models, validators, readers/writers, adapter registry, HTTP client transport (headers and sources side by side under `core/src/boxpp/`; include each header you use) |
 | `service/` | `boxpp::service` — the service runtime: lifecycle, HTTP (Pistache), WebSocket, RabbitMQ, Redis, MySQL, PostgreSQL, Telegram bot, chron scheduler, routing macros and auth (headers included as `<boxpp/service/…>`; runtime settings specs in `service/settings/`) |
 | `tools/` | `tools/boxpp`: the generators (YAML → code) and the database tool, one command (`tools/boxpp --help`) |
 | `cmake/` | `BoxppCodegen.cmake`: `boxpp_generate_protocol()`, `boxpp_generate_sql_tables()`; `BoxppService.cmake`: `boxpp_precompile_service_headers()`; `BoxppPrecompiledHeaders.cmake`: what boxpp's targets precompile |
@@ -285,14 +285,14 @@ public:
     bool operator!=(const UserProfile& other) const noexcept;
     bool operator<(const UserProfile& other) const noexcept;
 
-    // Public, but it takes a key only UserProfileValidator can name (a passkey):
-    // the validator is still the only way to build one, with std::make_shared.
+    // Only UserProfileValidator can make a key (a passkey), so the validator is still the
+    // only way to build one, with std::make_shared.
+    class ConstructKey { friend class UserProfileValidator; explicit ConstructKey() noexcept = default; };
+
+    // Public for std::make_shared, but it takes the key.
     UserProfile(ConstructKey, /* every field, in the spec's order */) noexcept;
 
 private:
-    friend class UserProfileValidator;
-    struct ConstructKey { explicit ConstructKey() = default; };
-
     // No setters: nothing changes a model after its validator built it
     int64_t userId_;
     std::optional<double> rating_;
@@ -384,7 +384,7 @@ When data comes from external sources, use the template API with the desired `Re
 
 ```cpp
 #include "generated/cpp/models/UserProfile.hpp"
-#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 
 std::string jsonStr = R"({
     "userId": 42,
@@ -400,7 +400,7 @@ auto [user, error] = UserProfileValidator::create<boxpp::NlohmannJsonReader>(jso
 The same pattern works with any reader:
 
 ```cpp
-#include <boxpp/adapters/protobuf/protobuf_reader.hpp>
+#include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>
 
 // From Protobuf message
 myproto::UserProfile protoMessage;
@@ -411,11 +411,11 @@ protoMessage.set_isactive(true);
 protoMessage.set_role(myproto::UserRole::Admin);
 
 boxpp::ProtobufMessageReader reader(protoMessage);
-auto [user, error] = UserProfileValidator::create(reader);
+auto [user, error] = UserProfileValidator::read(reader);
 ```
 
 ```cpp
-#include <boxpp/adapters/pistache/url_params_reader.hpp>
+#include <boxpp/adapters/http/UrlParamsReader.hpp>
 
 // From URL query parameters
 std::string queryString = "userId=42&email=alice@example.com&username=alice&isActive=true&role=Admin";
@@ -435,7 +435,7 @@ auto [user, error] = UserProfileValidator::create<boxpp::UrlParamsReader>(queryS
 - `boxpp::MysqlSqlppResultReader` / `boxpp::PostgresSqlppResultReader` — a full SQL result set → list model (sqlpp11)
 - `boxpp::SpaceSeparatedStringReader` — whitespace-separated text (bot/CLI input)
 
-> Adding a new input source is as simple as implementing the `IDataReader`
+> Adding a new input source is as simple as implementing the `DataReader`
 > interface once — every existing model and validator then works with it for free.
 
 #### Writing to Any Output Format
@@ -482,12 +482,12 @@ Once you have a model object, it is:
 An abstraction for reading fields from any input format. Implementations exist for JSON, Protobuf, URL parameters, form data, and HTTP headers. The reader doesn't validate—it just extracts field values for the validator to check.
 
 <details>
-<summary>IDataReader interface</summary>
+<summary>DataReader interface</summary>
 
 ```cpp
-class IDataReader {
+class DataReader {
 public:
-  virtual ~IDataReader() noexcept = default;
+  virtual ~DataReader() noexcept = default;
 
   virtual std::string_view getMimeType() const = 0;
 
@@ -547,13 +547,13 @@ public:
   virtual std::optional<std::string>
   getArrayFieldSize(std::string_view fieldName,
                     size_t &size) const noexcept = 0;
-  virtual std::unique_ptr<IDataReader>
+  virtual std::unique_ptr<DataReader>
   getArrayFieldElement(std::string_view fieldName,
                        size_t index) const noexcept = 0;
 
   virtual std::optional<std::string>
   isNestedObjectField(std::string_view fieldName) const noexcept = 0;
-  virtual std::unique_ptr<IDataReader>
+  virtual std::unique_ptr<DataReader>
   getNestedObjectField(std::string_view fieldName) const noexcept = 0;
 };
 ```
@@ -564,12 +564,12 @@ public:
 An abstraction for writing fields to any output format. Implementations exist for JSON and Protobuf. Since model objects are guaranteed valid, serialization never fails.
 
 <details>
-<summary>IDataWriter interface</summary>
+<summary>DataWriter interface</summary>
 
 ```cpp
-class IDataWriter {
+class DataWriter {
 public:
-  virtual ~IDataWriter() noexcept = default;
+  virtual ~DataWriter() noexcept = default;
 
   virtual std::string_view getMimeType() const = 0;
 
@@ -652,7 +652,7 @@ build):
   Everything else uses the library's non-throwing form (`std::from_chars`, nlohmann's
   `parse(…, nullptr, false)`, Asio's `error_code` overloads).
 - **Checked access, never undefined behaviour.** No `v[i]`, `m[key]`, `front()` or
-  `substr` on data that might not be there: `<boxpp/safe.hpp>` gives
+  `substr` on data that might not be there: `<boxpp/CheckedAccess.hpp>` gives
   `boxpp::elementAt(v, i)` (a pointer, `nullptr` past the end), `valueAt(m, key)`,
   `firstOf`/`lastOf`, `charAt(text, i)` and `slice(text, pos, len)`.
 - **A programming error is fatal.** What a correct program can't do — a MIME type
@@ -771,20 +771,21 @@ the database commands, or to generate outside that CMake function:
 
 | Command | Writes |
 | --- | --- |
-| `models <spec>… -o <dir> [--namespace <ns>]` | `<Model>.hpp`, `<Model>Validator.hpp` (an enum spec: `<Enum>.hpp`) |
-| `enums <spec>… -o <dir> [--namespace <ns>]` | `<Enum>.hpp` |
-| `types <spec/types> -o <dir> [--namespace <ns>]` | the project's strong types |
+| `models <spec>… -o <dir> [--namespace <ns>]` | five files per model: `<Model>.hpp` / `.cpp`, `<Model>Validator.hpp` / `.tpp` / `.cpp` (an enum spec: as `enums`) |
+| `enums <spec>… -o <dir> [--namespace <ns>] [--list]` | `<Enum>.hpp` (the enum), `<Enum>Conversions.hpp` / `.cpp`, and `<Enum>Groups.hpp` / `.cpp` when the spec groups values |
+| `types <spec/types> -o <dir> [--namespace <ns>] [--list]` | the project's strong types: `<Type>.hpp` / `.cpp`, `<Type>Hash.hpp` / `.cpp` |
 | `proto <spec>… -o <dir> [--namespace <ns> \| --package <pkg>]` | `<Model>.proto` (then run `protoc`) |
-| `service <spec> -o <dir> [--namespace <ns>]` | the service class, `endpoints/<Endpoint>.hpp`, the route tables |
+| `service <spec> -o <dir> [--namespace <ns>] [--list]` | the service class, `endpoints/<Endpoint>.hpp`, `results/<Name>Result.hpp` / `.cpp` |
 | `service-headers <spec> -o <protocol dir>` | the HTTP header validators |
-| `cpp-client <spec> -o <dir> --models <dir>` | `<Service>Client.hpp` |
+| `cpp-client <spec> -o <dir> --models <dir> [--list]` | `<Service><Server>Client.hpp` / `.cpp`, one per HTTP server |
 | `js-client <spec> -o <dir> --models <dir> --enums <dir>` | `<Service>Client.ts` |
 | `js-enums <spec/enums> -o <file>`, `qml-models <spec/models> -o <dir>` | `BoxppEnums.js`, QML models |
 | `uses-protobuf <service spec>…` | `ON` when an HTTP endpoint has a `protobuf::` body or response, else `OFF` (read by CMake) |
 | `sql-tables <schema.sql> -o <file> …` | sqlpp11 tables (see [Databases](#databases-migrations-and-infrastructure)) |
 | `db new \| snapshot \| check <service dir>` | migrations and schema snapshots |
 
-`tools/boxpp <command> --help` gives the details. Every generated file starts with
+`--list` prints the files a command writes, without writing them (CMake compiles every
+generated `.cpp`). `tools/boxpp <command> --help` gives the details. Every generated file starts with
 `// Generated by boxpp <command> from <Spec>.yaml — DO NOT EDIT`, and a file is
 rewritten only when its content changes, so regenerating does not recompile what
 did not change. A spec that breaks the rules stops the command with `ERROR: …`
@@ -918,6 +919,12 @@ properties:
     type: optional<PaymentMethod>
 ```
 
+In C++, `enums/<Enum>.hpp` is the `enum class` alone. Its conversions are in
+`enums/<Enum>Conversions.hpp`: `toString`, `toStringStd`, `toInt`, and `fromString<E>`,
+`fromInt<E>` (`std::nullopt` for an unknown value) and `allValues<E>()` (a `std::vector`, in the
+spec's order), which specialize boxpp's templates (`<boxpp/EnumConversions.hpp>`). A spec's
+`groups:` are functions of their own, in `enums/<Enum>Groups.hpp`.
+
 ### Object References
 
 Any model defined under `spec/models/` can be used as a field type by name, letting
@@ -1033,7 +1040,7 @@ uint64_t raw = id->value();                  // extract the primitive
 There are **no conversions** to or from any other type — not to `uint64_t`, not
 to its parent `id`, not to a `TableId` that is also a `u64`. A function that
 takes a `NoteId` can only be given a `NoteId`. `==`, `!=`, `<` and `std::hash`
-work within one type. Model getters return the strong type
+(`<NoteId>Hash.hpp`) work within one type. Model getters return the strong type
 (`const demo::NoteId& id() const`) and `XxxValidator::create(...)` takes it.
 
 **A number has its root primitive's arithmetic** (a type whose chain ends at an
@@ -1065,7 +1072,7 @@ overflow and division by zero are the caller's to check, as for the primitive.
 
 `uuid` and `base64` are plain specs like your own (a `string` and a `pattern`):
 boxpp core generates their classes once, into `boxpp::`, so every protocol shares
-the same `boxpp::Uuid`; `<boxpp/types/uuid.hpp>` adds the free functions.
+the same `boxpp::Uuid`; `<boxpp/types/UuidGeneration.hpp>` adds the free functions.
 
 Types can derive from these too: `SessionId: type: uuid` keeps the UUID pattern;
 `Deadline: type: timestamp` is a strong type whose `value()` is a `time_point`;
@@ -1167,7 +1174,7 @@ adding a field to a parent never renumbers its children. Pin a number with
 ## Readers & Writers
 
 Every model is serialized and deserialized through a pair of thin adapter
-interfaces: **`IDataReader`** (input → model) and **`IDataWriter`** (model →
+interfaces: **`DataReader`** (input → model) and **`DataWriter`** (model →
 output). A validator's `create(reader)` pulls typed fields out of any reader, and
 `write(model, writer)` pushes them into any writer — so the *same* model contract
 is enforced no matter where the bytes come from or go to (JSON, Protobuf, HTTP
@@ -1202,10 +1209,10 @@ Reads a model from JSON, backed by `nlohmann::json`. Construct from raw JSON tex
 or an existing `nlohmann::json`. This is the default `application/json` reader.
 
 ```cpp
-#include <boxpp/adapters/json/nlohmann/nlohmann_reader.hpp>
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 
 boxpp::NlohmannJsonReader reader(R"({"userId":1,"email":"a@b.com"})");
-auto [user, err] = UserProfileValidator::create(reader);
+auto [user, err] = UserProfileValidator::read(reader);
 ```
 
 #### RapidJsonReader
@@ -1214,10 +1221,10 @@ Same JSON contract as `NlohmannJsonReader`, but backed by RapidJSON for speed.
 Construct from raw JSON text or a `rapidjson::Value`.
 
 ```cpp
-#include <boxpp/adapters/json/rapidjson/rapidjson_reader.hpp>
+#include <boxpp/adapters/json/RapidJsonReader.hpp>
 
 boxpp::RapidJsonReader reader(jsonText);
-auto [user, err] = UserProfileValidator::create(reader);
+auto [user, err] = UserProfileValidator::read(reader);
 ```
 
 #### ProtobufMessageReader
@@ -1226,11 +1233,11 @@ Reads a model directly from a populated `google::protobuf::Message`, mapping fie
 names onto the message's fields.
 
 ```cpp
-#include <boxpp/adapters/protobuf/protobuf_reader.hpp>
+#include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>
 
 myproto::UserProfile msg = /* ... populated protobuf message ... */;
 boxpp::ProtobufMessageReader reader(msg);
-auto [user, err] = UserProfileValidator::create(reader);
+auto [user, err] = UserProfileValidator::read(reader);
 ```
 
 #### PistacheHeaderReader
@@ -1239,11 +1246,11 @@ Binds a model to **HTTP headers** (case-insensitive names). Used to validate
 declared `header:` parameters on an endpoint into a typed headers model.
 
 ```cpp
-#include <boxpp/adapters/pistache/pistache_header_reader.hpp>
+#include <boxpp/adapters/http/PistacheHeaderReader.hpp>
 
 std::map<std::string, std::string> headers = { { "X-Request-Id", "…" } };
 boxpp::PistacheHeaderReader reader(headers);
-auto [hdrs, err] = RequestHeadersValidator::create(reader);
+auto [hdrs, err] = RequestHeadersValidator::read(reader);
 ```
 
 #### PistacheFormDataReader
@@ -1252,7 +1259,7 @@ Binds a model to **`multipart/form-data`** fields — form uploads and multi-fie
 posts. Flat key/value; values are coerced to the model's declared types.
 
 ```cpp
-#include <boxpp/adapters/pistache/pistache_form_data_reader.hpp>
+#include <boxpp/adapters/http/PistacheFormDataReader.hpp>
 
 std::map<std::string, std::string> form = {
     { "userId", "1" },
@@ -1260,7 +1267,7 @@ std::map<std::string, std::string> form = {
     { "username", "john" },
 };
 boxpp::PistacheFormDataReader reader(form);
-auto [user, err] = UserProfileValidator::create(reader);
+auto [user, err] = UserProfileValidator::read(reader);
 ```
 
 #### UrlParamsReader
@@ -1269,10 +1276,10 @@ Binds a model to **URL path parameters + query string**, validated together as o
 model. Give it the path pattern, the actual path, and the query string.
 
 ```cpp
-#include <boxpp/adapters/pistache/url_params_reader.hpp>
+#include <boxpp/adapters/http/UrlParamsReader.hpp>
 
 boxpp::UrlParamsReader reader("/balance/{userId}", "/balance/123", "currency=USD");
-auto [params, err] = GetBalanceByIdParamsValidator::create(reader);
+auto [params, err] = GetBalanceByIdParamsValidator::read(reader);
 ```
 
 #### RedisHashReader
@@ -1282,18 +1289,18 @@ nested objects/arrays); string values are coerced to declared types on demand. I
 the `HGETALL` fails, every read returns a clear error; nothing throws.
 
 ```cpp
-#include <boxpp/adapters/redis/redis_plus_plus/redis_hash_reader.hpp>
+#include <boxpp/adapters/redis/RedisHashReader.hpp>
 
 sw::redis::Redis& redis = cacheRedis().getClient(); // a service's `cache` Redis (redis-plus-plus)
 
 boxpp::RedisHashReader reader(redis, "user:123");
-auto [user, err] = UserProfileValidator::create(reader);
+auto [user, err] = UserProfileValidator::read(reader);
 ```
 
 #### MySQL / PostgreSQL row and result readers (sqlpp11)
 
-SQL adapters are organised by **where the data comes from, then the library**:
-`<boxpp/adapters/mysql/sqlpp/…>` and `<boxpp/adapters/postgres/sqlpp/…>`. Use the
+SQL adapters live in `<boxpp/adapters/sql/…>`, named for the database and the library:
+`MysqlSqlpp…` and `PostgresSqlpp…`. Use the
 adapter of the database the rows came from; the API is the same.
 
 | | MySQL | PostgreSQL |
@@ -1307,12 +1314,12 @@ SQL `NULL` reads as an absent field (an empty `optional<>`); JSON/JSONB text
 columns feed nested-object and array fields.
 
 ```cpp
-#include <boxpp/adapters/mysql/sqlpp/mysql_sqlpp_row_reader.hpp>
+#include <boxpp/adapters/sql/MysqlSqlppRowReader.hpp>
 
 for (const auto& row : (*conn)(select(all_of(t)).from(t).unconditionally()))
 {
     boxpp::MysqlSqlppRowReader reader(row);          // PostgresSqlppRowReader on PostgreSQL
-    auto [user, err] = UserProfileValidator::create(reader);
+    auto [user, err] = UserProfileValidator::read(reader);
     if (err) { /* the row violated the model contract */ }
 }
 ```
@@ -1321,10 +1328,10 @@ A result reader turns an **entire SQL result set** into a single validated *list
 model (`UserProfileList { items: array<UserProfile> }`) in one step:
 
 ```cpp
-#include <boxpp/adapters/postgres/sqlpp/postgres_sqlpp_result_reader.hpp>
+#include <boxpp/adapters/sql/PostgresSqlppResultReader.hpp>
 
 boxpp::PostgresSqlppResultReader reader((*conn)(select(all_of(t)).from(t).unconditionally()));
-auto [users, err] = UserProfileListValidator::create(reader);
+auto [users, err] = UserProfileListValidator::read(reader);
 ```
 
 #### SpaceSeparatedStringReader
@@ -1336,11 +1343,11 @@ a token-count mismatch yields a clear `"expected N value(s), got M"` error, and 
 field's declared constraints (ranges, patterns, enums) are enforced.
 
 ```cpp
-#include <boxpp/adapters/string/space_separated_string_reader.hpp>
+#include <boxpp/adapters/text/SpaceSeparatedStringReader.hpp>
 
 // message.text == "42 0.75"
 boxpp::SpaceSeparatedStringReader reader(message.text, { "user_id", "percent" });
-auto [entry, err] = DiscountPerUserValidator::create(reader);
+auto [entry, err] = DiscountPerUserValidator::read(reader);
 if (err) {
     // e.g. "expected 2 value(s), got 1" — reply with *err
 }
@@ -1354,7 +1361,7 @@ Serializes a model to JSON via `nlohmann::json`. The default `application/json`
 writer.
 
 ```cpp
-#include <boxpp/adapters/json/nlohmann/nlohmann_writer.hpp>
+#include <boxpp/adapters/json/NlohmannJsonWriter.hpp>
 
 nlohmann::json j;
 boxpp::NlohmannJsonWriter writer(j);
@@ -1367,7 +1374,7 @@ std::string body = j.dump();
 Same JSON output contract as `NlohmannJsonWriter`, backed by RapidJSON.
 
 ```cpp
-#include <boxpp/adapters/json/rapidjson/rapidjson_writer.hpp>
+#include <boxpp/adapters/json/RapidJsonWriter.hpp>
 
 rapidjson::Document doc;
 boxpp::RapidJsonWriter writer(doc);
@@ -1379,7 +1386,7 @@ UserProfileValidator::write(user, writer);
 Writes a model into a `google::protobuf::Message`, ready to serialize on the wire.
 
 ```cpp
-#include <boxpp/adapters/protobuf/protobuf_writer.hpp>
+#include <boxpp/adapters/protobuf/ProtobufMessageWriter.hpp>
 
 MyProto msg;
 boxpp::ProtobufMessageWriter writer(msg);
@@ -1393,7 +1400,7 @@ serialized to their string representation; nested objects/arrays are not support
 by flat hashes.
 
 ```cpp
-#include <boxpp/adapters/redis/redis_plus_plus/redis_hash_writer.hpp>
+#include <boxpp/adapters/redis/RedisHashWriter.hpp>
 
 sw::redis::Redis& redis = cacheRedis().getClient();
 
@@ -1410,7 +1417,7 @@ via sqlpp11. Use `skip({...})` to exclude auto-managed columns (e.g. `id`,
 `must_not_insert` / `must_not_update` in the sqlpp11 table are never written.
 
 ```cpp
-#include <boxpp/adapters/mysql/sqlpp/mysql_sqlpp_row_writer.hpp>
+#include <boxpp/adapters/sql/MysqlSqlppRowWriter.hpp>
 
 // Insert
 boxpp::MysqlSqlppRowWriter writer(*conn, buyInConfigTable);
@@ -1423,7 +1430,7 @@ auto insertedId = *result.id;
 boxpp::MysqlSqlppRowWriter updater(*conn, buyInConfigTable, rowId);
 ```
 
-`boxpp::PostgresSqlppRowWriter` (`<boxpp/adapters/postgres/sqlpp/postgres_sqlpp_row_writer.hpp>`)
+`boxpp::PostgresSqlppRowWriter` (`<boxpp/adapters/sql/PostgresSqlppRowWriter.hpp>`)
 has the same API. How the inserted id is found differs:
 
 - **MySQL** — the server reports the generated `AUTO_INCREMENT` id with every
@@ -1438,7 +1445,7 @@ statement's row, so they are safe with many threads and services inserting at
 once.
 
 A database error is `result.error`: the writer catches the sqlpp11 connector's
-exception at the one call that runs the statement (`IDataWriter::commit()` returns a
+exception at the one call that runs the statement (`DataWriter::commit()` returns a
 `boxpp::CommitResult`).
 
 ---
@@ -1449,16 +1456,16 @@ The same service spec that generates your server handlers also generates **typed
 clients** — so callers never form HTTP requests or parse responses by hand. Every
 client reuses the exact same models, enums, and validation contract as the server.
 
-### C++ client (header-only)
+### C++ client
 
-Generated `<ServiceName>Client.hpp` exposes one typed method per endpoint over a
-pluggable transport:
+Generated `<Service><Server>Client.hpp` / `.cpp` (one class per HTTP server, compiled into
+`service_protocol_client`) exposes one typed method per endpoint over a pluggable transport:
 
 ```cpp
-#include "WalletServiceClient.hpp"
+#include "WalletServicePublicClient.hpp"
 
 auto transport = std::make_shared<boxpp::CurlTransport>();
-WalletServiceClient client("https://api.example.com", transport);
+WalletServicePublicClient client(transport, {}, "", "https://api.example.com");
 
 boxpp::ClientResult<Balance> res = client.httpGetBalanceById(params, headers);
 if (res.ok()) {
@@ -1468,7 +1475,7 @@ if (res.ok()) {
 }
 ```
 
-- `IHttpTransport` — inject `CurlTransport` in production or a mock in tests
+- `HttpTransport` — inject `CurlTransport` in production or a mock in tests
 - `ClientResult<T>` / `ClientVoidResult` — result + error + status, `.ok()` helper
 - Request models are serialized and responses deserialized with boxpp validators
 
@@ -1478,7 +1485,7 @@ Generated `<ServiceName>Client.ts` ships with:
 - TypeScript interfaces for every referenced model (including transitive deps)
 - String/numeric enums for every referenced enum
 - A built-in `FetchTransport` (native `fetch`, no extra dependencies)
-- An `IHttpTransport` interface for injecting mocks or custom adapters
+- An `HttpTransport` interface for injecting mocks or custom adapters
 
 ### QML models
 
@@ -1521,7 +1528,7 @@ Regardless of which adapter is selected, client code uses the same API:
 
 ```cpp
 // Reader - same API for both adapters
-auto reader = DataReaderFactory::createReader<std::string>("application/json", jsonString);
+auto reader = DataReaderFactory::createReader("application/json", jsonString);
 
 // Writer - same API for both adapters
 nlohmann::json json;  // or rapidjson::Document
@@ -1532,7 +1539,7 @@ writer->setStringField("name", "John");
 ### No Runtime Overhead
 
 - No runtime adapter selection overhead
-- No extra vtable indirection beyond normal IDataReader/IDataWriter
+- No extra vtable indirection beyond normal DataReader/DataWriter
 - Smaller binary (only one JSON implementation linked)
 
 ### When to Use Each
@@ -1892,7 +1899,7 @@ needs — each usable from any handler and configured through the generated
 | Feature | Provided by | What it does |
 | --- | --- | --- |
 | **Lifecycle hooks** | `BaseService` / `ServiceLifecycle` | `onInit` / `onShutdown` for wiring dependencies and graceful teardown. |
-| **Structured logging** | `Logger` (spdlog) | Rotating file + console logging; handler entry/exit and timings logged automatically. |
+| **Structured logging** | `Logger` (spdlog) | Rotating file + console logging; requests, responses and chron jobs (with their timing) logged per the transports' log flags. |
 | **Crash handling** | `CrashHandler` | Signal handlers that write a crash dump/backtrace on fault. |
 | **MySQL** | `MysqlClient` (`mysql` settings) | Pooled MySQL access (sqlpp11) — pairs with the [MySQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11) to read/write validated models. |
 | **PostgreSQL** | `PostgresClient` (`postgres` settings) | Pooled PostgreSQL access (sqlpp11) — pairs with the [PostgreSQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11). |
@@ -1937,7 +1944,7 @@ http/admin/get/orders:        # every transport names its resource in the key
   it names — always written out, even when the service declares only one resource of
   that kind, so a reviewer sees on every endpoint which resource it runs on.
   The service header only declares the resource types: a file that calls a resource
-  includes its client, `<boxpp/service/PostgresClient.hpp>`, `MysqlClient.hpp`,
+  includes its client, `<boxpp/service/databases/PostgresClient.hpp>`, `MysqlClient.hpp`,
   `RedisClient.hpp`, `RmqClient.hpp` (a WebSocket or Telegram endpoint already has its own).
 - **Every declared resource is required.** The service refuses to start on a resource
   missing from the settings, or on a settings entry the spec does not declare. It
@@ -2049,7 +2056,7 @@ binary, waits for its health endpoint to go green, and guarantees cleanup
 (`SIGTERM`, then `SIGKILL`) when it leaves scope.
 
 ```cpp
-#include <boxpp/client/service_process.hpp>
+#include <boxpp/client/ServiceProcess.hpp>
 
 boxpp::ServiceProcess svc;
 svc.start("./build/wallet_service", "config/test.json");

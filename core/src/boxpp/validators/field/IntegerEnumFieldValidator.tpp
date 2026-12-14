@@ -1,0 +1,108 @@
+#pragma once
+
+#include <cstdint>
+#include <limits>
+#include <sstream>
+
+#include <boxpp/FromInt.hpp>
+
+#include <type_traits>
+
+namespace boxpp
+{
+
+template<typename EnumType>
+IntegerEnumFieldValidator<EnumType>::IntegerEnumFieldValidator(const std::string& fieldName, bool isOptional, bool isNullable) noexcept
+  : FieldValidatorBase(fieldName, isOptional, isNullable)
+{
+  static_assert(std::is_enum_v<EnumType>, "EnumType must be an enum");
+}
+
+template<typename EnumType>
+std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validate(const DataReader& adapter) const noexcept
+{
+  const std::string& fieldName = getFieldName();
+
+  // First check if field is present
+  if (const std::optional<std::string> error = adapter.hasField(fieldName))
+  {
+    // Field missing
+    if (isOptional())
+    {
+      return std::nullopt;
+    }
+    return "Field '" + fieldName + "' is missing";
+  }
+
+  // Check if field is null (must check before getting value)
+  if (const std::optional<std::string> notNullError = adapter.isNullField(fieldName); !notNullError)
+  {
+    // Field is null
+    if (isNullable())
+    {
+      return std::nullopt;
+    }
+    return "Field '" + fieldName + "' cannot be null";
+  }
+
+  // Field is present and not null, get the value
+  std::optional<int64_t> rawValue;
+  if (const std::optional<std::string> error = adapter.getInt64Field(fieldName, rawValue))
+  {
+    return *error;
+  }
+
+  // Value should be present since field exists and is not null
+  if (!rawValue.has_value())
+  {
+    return "Field '" + fieldName + "' could not be read";
+  }
+
+  // Check if value fits in underlying type
+  using UnderlyingType = std::underlying_type_t<EnumType>;
+  if (*rawValue < std::numeric_limits<UnderlyingType>::min() || *rawValue > std::numeric_limits<UnderlyingType>::max())
+  {
+    std::stringstream message;
+    message << "Field '" << fieldName << "' value " << *rawValue << " is out of range for enum underlying type";
+    return message.str();
+  }
+
+  // Validate using fromInt template
+  auto result = boxpp::fromInt<EnumType>(static_cast<UnderlyingType>(*rawValue));
+  if (!result)
+  {
+    std::stringstream message;
+    message << "Field '" << fieldName << "' has invalid enum value: " << *rawValue;
+    return message.str();
+  }
+
+  return std::nullopt;
+}
+
+template<typename EnumType>
+std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validateValue(EnumType value) const noexcept
+{
+  const std::string& fieldName = getFieldName();
+  using UnderlyingType         = std::underlying_type_t<EnumType>;
+
+  // Validate using fromInt template (round-trip check)
+  auto result = boxpp::fromInt<EnumType>(static_cast<UnderlyingType>(value));
+  if (!result)
+  {
+    std::stringstream message;
+    // As a number: a std::uint8_t underlying type would stream as a character.
+    if constexpr (std::is_signed_v<UnderlyingType>)
+    {
+      message << "Field '" << fieldName << "' has invalid enum value: " << static_cast<std::int64_t>(value);
+    }
+    else
+    {
+      message << "Field '" << fieldName << "' has invalid enum value: " << static_cast<std::uint64_t>(value);
+    }
+    return message.str();
+  }
+
+  return std::nullopt;
+}
+
+} // namespace boxpp

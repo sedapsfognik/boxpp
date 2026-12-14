@@ -1,0 +1,101 @@
+#pragma once
+
+#include "Account.hpp"
+#include "AccountData.hpp"
+#include "JournalEntryData.hpp"
+#include "JournalEntryLink.hpp"
+#include "LedgerOptions.hpp"
+#include "MoneyConfig.hpp"
+#include "PostingOutcome.hpp"
+#include "ledger/core/Catalog.hpp"
+#include "ledger/core/JournalEntrySpec.hpp"
+#include "ledger/core/ProtocolTypes.hpp"
+#include "ledger/core/ReadResult.hpp"
+#include "ledger/core/Result.hpp"
+#include "ledger/engine/Storage.hpp"
+#include "ledger/engine/StorageTx.hpp"
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
+
+namespace ledger
+{
+
+// The posting engine. Generic: it knows ledger accounts, money configs, transfers and postings, and checks
+// every journal entry against the catalog. Domain knowledge lives in the template modules. Nothing
+// throws: every posting answers a PostingOutcome (the API's Receipt, plus the transfers it posted
+// and the accounts it closed), every read a ReadResult. It writes LedgerOptions.service on every
+// journal entry it posts; the catalog's per-template service allow-list checks that name.
+class Ledger
+{
+public:
+  // A ledger without a catalog or a storage, or with a catalog that has errors, refuses every
+  // posting (Invalid) and every read (Failed).
+  Ledger(std::shared_ptr<const Catalog> catalog, std::shared_ptr<Storage> storage, LedgerOptions options) noexcept;
+
+  // Self-contained: opens, retries (LedgerOptions.max_retries) and commits its own transaction. A
+  // database that fails, or stays busy through every retry, is Unavailable (nothing was posted).
+  PostingOutcome post(const JournalEntrySpec& spec) noexcept;
+  // A template's result: its error is Invalid, nothing is posted.
+  PostingOutcome post(const Result<JournalEntrySpec>& spec) noexcept;
+
+  // Joins the caller's open transaction (e.g. account_service writing its own rows and the journal
+  // entry atomically). Never commits. RetryTransaction on a deadlock: retry the whole caller
+  // transaction. Call it last before commit and do no external I/O afterwards (Appendix B, B7/B8).
+  PostingOutcome postInTransaction(StorageTx& tx, const JournalEntrySpec& spec) noexcept;
+
+  // Posts the mirror image of a journal entry. At most once per journal entry (idempotent: a repeat
+  // returns AlreadyPosted). A reversal can't be reversed, nor a journal entry another one acted on.
+  PostingOutcome reverse(const JournalEntryId& id,
+                         UpdateBalanceReason reason,
+                         const std::optional<Actor>& actor     = std::nullopt,
+                         const std::optional<Comment>& comment = std::nullopt) noexcept;
+  PostingOutcome reverseInTransaction(StorageTx& tx,
+                                      const JournalEntryId& id,
+                                      UpdateBalanceReason reason,
+                                      const std::optional<Actor>& actor     = std::nullopt,
+                                      const std::optional<Comment>& comment = std::nullopt) noexcept;
+
+  // Closes an account whose balance is 0: Posted. Idempotent: an account already closed is
+  // AlreadyPosted; one with money, or one that doesn't exist, PreconditionFailed.
+  PostingResult closeAccount(const Account& account) noexcept;
+
+  // Reads (committed data).
+  ReadResult<Cents> balanceOf(const Account& account) const noexcept; // 0 for an account not created yet
+  ReadResult<std::optional<AccountData>> account(const Account& account) const noexcept;
+  // Every account the owner has of the owner type's account types, in one money config or all.
+  ReadResult<std::vector<AccountData>>
+  balancesOf(OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
+  ReadResult<std::optional<JournalEntryData>> journalEntry(const JournalEntryId& id) const noexcept;
+  ReadResult<std::vector<JournalEntryData>> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
+  // The newest journal entry of `journalTemplate` that posted to any account of `type` the owner has
+  // (any money config), e.g. the player's latest withdrawal request.
+  ReadResult<std::optional<JournalEntryId>> latestJournalEntryOf(const OwnerId& owner, AccountType type, JournalTemplate journalTemplate) const noexcept;
+
+  // Whether the ledger can work: a catalog without errors and a storage.
+  bool ready() const noexcept;
+  const Catalog& catalog() const noexcept; // ready() only: without a catalog it stops the process
+  const LedgerOptions& options() const noexcept;
+
+private:
+  // The self-contained calls (post, reverse, closeAccount): `postOnce` runs in a transaction of its own,
+  // retried up to max_retries times while the transaction dies.
+  PostingOutcome withRetries(const std::function<PostingOutcome(StorageTx&)>& postOnce) noexcept;
+  // Checks the journal entry against the catalog and posts it in `tx` (detail/PostingRun.hpp).
+  // `reverses`: the journal entry a reversal mirrors (its reason isn't checked, its flows read
+  // backwards), absent for a template's journal entry.
+  PostingOutcome postCore(StorageTx& tx, const JournalEntrySpec& spec, const std::optional<JournalEntryId>& reverses) noexcept;
+  // The mirror image of journal entry `id`, read and posted in `tx`.
+  PostingOutcome postReversal(
+    StorageTx& tx, const JournalEntryId& id, UpdateBalanceReason reason, const std::optional<Actor>& actor, const std::optional<Comment>& comment) noexcept;
+  // The storage when the ledger is ready(), else nullptr.
+  Storage* storage() const noexcept;
+
+  std::shared_ptr<const Catalog> catalog_;
+  std::shared_ptr<Storage> storage_;
+  LedgerOptions options_;
+};
+
+} // namespace ledger

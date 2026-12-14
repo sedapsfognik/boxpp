@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+"""Checks boxpp's file rules (.claude/rules/cpp-code.md, "Files: one thing each, the interface
+apart from the code").
+
+    tools/boxpp-layout              check the repository's hand-written C++
+    tools/boxpp-layout <path>...    check these files or folders (generated code included)
+
+Exit status 1 lists every violation as `file:line: rule`. The rules it can see:
+
+- no `.h` file (a third-party tool's output aside, which lives in `generated/` or `db/`);
+- a file name is PascalCase (`main.cpp` aside) and has no `I` prefix (`DataReader.hpp`, never
+  `IDataReader.hpp`);
+- a `.hpp` has no function body (a `*Macros.hpp` header holds macros, whose bodies expand in the
+  handler's `.cpp`, so it is exempt from this rule only); `= default` is a declaration and stays
+  there, so a `.cpp` holding nothing but `= default` definitions is flagged;
+- a `.hpp` defines one thing: at most one class/struct/union/enum, and not one of them beside
+  free functions;
+- the class, struct or enum a `.hpp` defines gives the file its name;
+- a `.tpp` has its `.hpp` beside it, which includes it as its last include;
+- a `.cpp` outside the tests defines no class or struct of its own at namespace scope (a helper
+  type gets its own file; a member type defined out of line, `struct Foo::Impl {`, is fine);
+- a class or struct, in any file, reads from its interface down: `public:` first, then
+  `protected:`, then `private:` (a `class` that starts with members before any label starts
+  private, so its first label is `public:`).
+
+Comments and string literals are ignored.
+"""
+
+import re
+import sys
+from pathlib import Path
+from typing import Iterable, List
+
+ROOT = Path(__file__).resolve().parent.parent
+
+DEFAULT_DIRS = ("core", "service", "examples")
+SKIPPED_PARTS = {"generated", "build", "third_party", ".git", "node_modules", "db"}
+SUFFIXES = {".cpp", ".hpp", ".tpp", ".h"}
+
+# Files that may break a rule, each with the reason (reviewed like code).
+ALLOWED = {
+    "core/src/boxpp/types/detail/StrongNumberOperands.hpp":
+        "the operand rules of the strong-number operators, two traits: C++17 has no requires-clause",
+}
+
+TYPE_HEAD = re.compile(r"(?:^|[\s>;])(class|struct|union|enum(?:\s+class|\s+struct)?)\s+(?:alignas\([^)]*\)\s*)?([A-Za-z_]\w*(?:\s*::\s*[A-Za-z_]\w*)*)(\s*<[^{]*>)?\s*(?:final\s*)?(?::[^{]*)?$")
+NAMESPACE_HEAD = re.compile(r"\bnamespace\b[\w\s:]*$|\bextern\s*\"C\"\s*$|\bextern\s*$")
+FUNCTION_HEAD = re.compile(r"\)\s*(?:const\s*|noexcept\s*(?:\([^)]*\))?\s*|override\s*|final\s*|&&?\s*|->\s*[^{;=]+|mutable\s*)*$")
+CONSTRUCTOR_INIT = re.compile(r"\)\s*(?:noexcept\s*)?:\s*[\w:]+\s*[({].*$", re.S)
+DEFAULTED = re.compile(r"=\s*default\s*;")
+
+
+def blank_comments_and_strings(text: str) -> str:
+    """The text with comments and string/char literals replaced by spaces, newlines kept."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("".join(ch if ch == "\n" else " " for ch in text[i:j]))
+            i = j
+        elif c == 'R' and text.startswith('R"', i):
+            m = re.match(r'R"([^(]*)\(', text[i:])
+            if not m:
+                out.append(c)
+                i += 1
+                continue
+            end = text.find(")" + m.group(1) + '"', i)
+            j = n if end < 0 else end + len(m.group(1)) + 2
+            out.append("".join(ch if ch == "\n" else " " for ch in text[i:j]))
+            i = j
+        elif c in "\"'":
+            j = i + 1
+            while j < n and text[j] != c:
+                j += 2 if text[j] == "\\" else 1
+            j = min(j + 1, n)
+            out.append(c + " " * (j - i - 2) + c if j - i >= 2 else text[i:j])
+            i = j
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def blank_preprocessor(text: str) -> str:
+    """Preprocessor lines (and their continuations) blanked, newlines and offsets kept."""
+    lines = text.split("\n")
+    out, continued = [], False
+    for line in lines:
+        if continued or line.lstrip().startswith("#"):
+            continued = line.rstrip().endswith("\\")
+            out.append(" " * len(line))  # blank, the same length: offsets stay those of the text
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
+def line_of(text: str, index: int) -> int:
+    return text.count("\n", 0, index) + 1
+
+
+class Scan:
+    """Top-level definitions of a file: types, free functions, function bodies."""
+
+    def __init__(self, code: str):
+        self.types = []  # (kind, name, line) at namespace scope
+        self.bodies = []  # line of each function body at namespace or class scope
+        self.free_functions = []  # line of each free function declared or defined at namespace scope
+        stack = []  # "ns", "type", "body", "init"
+        start = 0
+        for m in re.finditer(r"[{};]", code):
+            head = code[start:m.start()]
+            token = m.group(0)
+            at_namespace = all(k == "ns" for k in stack)
+            at_declaration_scope = all(k in ("ns", "type") for k in stack)
+            if token == "{":
+                h = head.strip()
+                if NAMESPACE_HEAD.search(h):
+                    stack.append("ns")
+                elif not at_declaration_scope:
+                    stack.append("inner")
+                else:
+                    tm = TYPE_HEAD.search(h)
+                    if tm and "(" not in h.split(tm.group(1))[0][-1:] and not h.rstrip().endswith(")"):
+                        if at_namespace:
+                            self.types.append((tm.group(1).split()[0], tm.group(2).replace(" ", ""), line_of(code, m.start())))
+                        stack.append("type")
+                    elif FUNCTION_HEAD.search(h) or CONSTRUCTOR_INIT.search(h):
+                        self.bodies.append(line_of(code, m.start()))
+                        if at_namespace and "::" not in h.split("(")[0].split()[-1:][0] if h.split("(")[0].split() else False:
+                            self.free_functions.append(line_of(code, m.start()))
+                        stack.append("body")
+                    else:
+                        stack.append("init")  # a brace initialiser, an array, a lambda in a default member initialiser
+                start = m.end()
+            elif token == "}":
+                if stack:
+                    stack.pop()
+                start = m.end()
+            else:  # ';'
+                h = head.strip()
+                is_specialization = h.startswith("template<>") or h.startswith("template <>") or re.search(r">\s*::\s*\w+\s*\(", h)
+                if at_namespace and h and "(" in h and not is_specialization and not h.startswith(("using", "typedef", "static_assert", "friend", "return")) \
+                        and not re.search(r"\b(?:class|struct|enum|union)\b", h.split("(")[0]) and not re.search(r"=\s*[^=]*$", h.split("(")[0]):
+                    self.free_functions.append(line_of(code, m.start()))
+                start = m.end()
+
+
+CLASS_HEAD = re.compile(r"(?<![\w:])(?<!enum )(?<!enum  )(class|struct)\s+(?:alignas\([^)]*\)\s*)?([A-Za-z_][\w:]*)(?:\s*<[^;{()]*>)?\s*(?:final\s*)?(?::[^;{()]*)?\{")
+ACCESS_LABEL = re.compile(r"(?<![\w:])(public|protected|private)\s*:(?!:)")
+ACCESS_RANK = {"public": 0, "protected": 1, "private": 2}
+
+
+def access_order_problems(code: str) -> List[tuple]:
+    """(line, kind) of each class or struct whose access labels aren't public, protected, private."""
+    found = []
+    for head in CLASS_HEAD.finditer(code):
+        if re.search(r"\benum\s+$", code[max(0, head.start() - 10):head.start()]):
+            continue
+        open_brace = head.end() - 1
+        depth = 0
+        labels = []  # (offset in code, access) at the class's own level
+        for m in re.finditer(r"[{}]|(?<![\w:])(?:public|protected|private)\s*:(?!:)", code[open_brace:]):
+            token = m.group(0)
+            if token == "{":
+                depth += 1
+            elif token == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            elif depth == 1:
+                labels.append((open_brace + m.start(), token.split()[0].rstrip(":")))
+        before_first = code[open_brace + 1:labels[0][0]] if labels else ""
+        implicit = "private" if head.group(1) == "class" else "public"
+        order = ([implicit] if labels and before_first.strip() else []) + [a for _, a in labels]
+        ranks = [ACCESS_RANK[a] for a in order]
+        if ranks != sorted(ranks):
+            found.append((line_of(code, head.start()), head.group(1)))
+    return found
+
+
+MEMBER_KINDS = ("a type or alias", "a constructor, assignment or destructor", "a function", "a data member")
+
+
+def without_template_arguments(text: str) -> str:
+    previous = None
+    while previous != text:
+        previous = text
+        text = re.sub(r"<[^<>;{}]*>", "", text)
+    return text
+
+
+def member_kind(statement: str, class_name: str):
+    """0 a type, alias or friend; 1 a constructor, assignment or destructor; 2 a function; 3 data;
+    None for what has no place (static_assert, a stray semicolon)."""
+    text = " ".join(statement.split())
+    if not text or text.startswith("static_assert"):
+        return None
+    if re.match(r"(template\s*<.*?>\s*)?(using|typedef|friend)\b", text):
+        return 0
+    # A nested type, defined or declared (not a member whose type is spelled `struct event_base*`).
+    if re.match(r"(template\s*<.*?>\s*)?(class|struct|enum|union)(\s+class|\s+struct)?\s+[\w:]+\s*(final\s*)?(:[^{;]*)?(\{.*)?$", text):
+        return 0
+    plain = without_template_arguments(text)
+    if re.search(r"\boperator\s*=\s*\(", plain):
+        return 1
+    if "operator" in plain.split("(")[0]:
+        return 2
+    declarator = re.split(r"[={]", plain, maxsplit=1)[0]
+    called = re.search(r"(~?\s*[A-Za-z_]\w*)\s*\(", declarator)
+    if not called:
+        return 3
+    name = called.group(1).replace(" ", "")
+    return 1 if name in (class_name, "~" + class_name) else 2
+
+
+def class_sections(code: str, open_brace: int):
+    """The statements of the class body that opens at `open_brace`, by section: a list of
+    (offset, statement), a new list at each access label."""
+    sections = [[]]
+    depth = 0
+    start = open_brace + 1
+    index = open_brace
+    while index < len(code):
+        char = code[index]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                break
+            if depth == 1 and re.search(r"\)[^;{}]*$", code[start:code.find("{", start)] if "{" in code[start:index] else ""):
+                sections[-1].append((start, code[start:index + 1]))  # a function body (a test's local class)
+                start = index + 1
+        elif char == ";" and depth == 1:
+            sections[-1].append((start, code[start:index]))
+            start = index + 1
+        elif char == ":" and depth == 1:
+            label = re.search(r"(?<![\w:])(public|protected|private)\s*$", code[start:index])
+            if label and code[index + 1:index + 2] != ":":
+                sections.append([])
+                start = index + 1
+        index += 1
+    return sections
+
+
+def member_order_problems(code: str) -> List[tuple]:
+    """(line, class name, what came too late) where a section of a class or struct isn't in the
+    order types and aliases, constructors and destructor, functions, data members."""
+    found = []
+    for head in CLASS_HEAD.finditer(code):
+        if re.search(r"\benum\s+$", code[max(0, head.start() - 10):head.start()]):
+            continue
+        class_name = head.group(2).split("::")[-1]
+        for section in class_sections(code, head.end() - 1):
+            highest = -1
+            for offset, statement in section:
+                kind = member_kind(statement, class_name)
+                if kind is None:
+                    continue
+                if kind < highest:
+                    found.append((line_of(code, offset + len(statement) - len(statement.lstrip())), class_name, MEMBER_KINDS[kind]))
+                    break
+                highest = kind
+    return found
+
+
+def check_text(path: str, text: str, location: Path = None) -> List[str]:
+    """Every violation in `text`, the content of `path`, as `path:line: rule`. `location` is where
+    the file is (for the files beside it), when `path` is only how it is shown."""
+    p = Path(path)
+    problems: List[str] = []
+    name, suffix = p.stem, p.suffix
+    if suffix == ".h":
+        problems.append(f"{path}:1: .h file: a header is .hpp")
+    if name != "main" and not re.fullmatch(r"[A-Z][A-Za-z0-9]*", name):
+        problems.append(f"{path}:1: file name {name!r} is not PascalCase")
+    if re.fullmatch(r"I[A-Z][a-z]\w*", name):
+        problems.append(f"{path}:1: file name {name!r} has an I prefix: an interface is named like any class ({name[1:]})")
+    if suffix not in (".hpp", ".h", ".tpp", ".cpp"):
+        return problems
+    code = blank_preprocessor(blank_comments_and_strings(text))
+    scan = Scan(code)
+    if suffix in (".hpp", ".h"):
+        if not name.endswith("Macros"):
+            for line in scan.bodies:
+                problems.append(f"{path}:{line}: function body in a header: define it in the .cpp (or the .tpp for a template)")
+        defined = []  # a template and its specialisations are one thing
+        for t in scan.types:
+            if "::" not in t[1] and t[1] != "hash" and t[1] not in (d[1] for d in defined):
+                defined.append(t)
+        if len(defined) > 1:
+            names = ", ".join(t[1] for t in defined)
+            problems.append(f"{path}:{defined[1][2]}: more than one type in a file ({names}): one each")
+        if defined and scan.free_functions and not name.endswith("Macros"):
+            problems.append(f"{path}:{scan.free_functions[0]}: free functions beside {defined[0][1]}: one thing per file")
+        named_by_alias = re.search(r"\busing\s+" + re.escape(name) + r"\s*=", code)
+        if len(defined) == 1 and defined[0][1] != name and not named_by_alias:
+            problems.append(f"{path}:{defined[0][2]}: the file holds {defined[0][1]}: name it {defined[0][1]}{suffix}")
+    if suffix == ".tpp":
+        header = (location or p).with_suffix(".hpp")
+        if not header.exists():
+            problems.append(f"{path}:1: no {header.name} beside it")
+        else:
+            includes = re.findall(r'#include\s+[<"]([^>"]+)[>"]', header.read_text(encoding="utf-8"))
+            if not includes or Path(includes[-1]).name != p.name:
+                problems.append(f"{path}:1: {header.name} must include it as its last include")
+    for line, kind in access_order_problems(code):
+        problems.append(f"{path}:{line}: {kind} sections out of order: public first, then protected, then private")
+    for line, class_name, kind in member_order_problems(code):
+        problems.append(f"{path}:{line}: {class_name}: {kind} after what follows it: types, then constructors and destructor, then functions, then data")
+    if suffix == ".cpp" and DEFAULTED.search(code):
+        left = [line for line in DEFAULTED.sub(";", re.sub(r"^.*=\s*default\s*;", "", code, flags=re.M)).split("\n")
+                if line.strip() and not re.match(r"\s*(namespace\b|\}|\{|template\s*<)", line)]
+        if not left:
+            problems.append(f"{path}:1: only `= default` definitions: put them on the declarations in the .hpp and delete the file")
+    if suffix == ".cpp" and "tests" not in p.parts:
+        for kind, type_name, line in scan.types:
+            if "::" not in type_name:
+                problems.append(f"{path}:{line}: {kind} {type_name} defined in a .cpp: give it its own file")
+    return problems
+
+
+def files_under(paths: Iterable[Path], skip_generated: bool) -> Iterable[Path]:
+    for path in paths:
+        if path.is_file():
+            yield path
+            continue
+        for p in sorted(path.rglob("*")):
+            if not p.is_file() or p.suffix not in SUFFIXES or p.name.endswith((".pb.h", ".pb.cc")):
+                continue
+            if skip_generated and SKIPPED_PARTS.intersection(p.relative_to(path).parts):
+                continue
+            yield p
+
+
+def main(argv: List[str]) -> int:
+    explicit = [Path(a) for a in argv[1:]]
+    paths = explicit or [ROOT / d for d in DEFAULT_DIRS]
+    problems: List[str] = []
+    for f in files_under(paths, skip_generated=not explicit):
+        f = f.resolve()
+        shown = f.relative_to(ROOT) if ROOT in f.parents else f
+        if str(shown) in ALLOWED:
+            continue
+        problems.extend(check_text(str(shown), f.read_text(encoding="utf-8"), f))
+    for p in problems:
+        print(p)
+    if problems:
+        print(f"boxpp-layout: {len(problems)} violation(s) (.claude/rules/cpp-code.md, \"Files\")", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

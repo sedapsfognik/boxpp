@@ -2,7 +2,7 @@ name: AccountType
 type: integer_enum
 description: >
   The ledger's chart of accounts: what an account holds and who owns it. This file is the
-  definition: the chart (ledger/src/templates/chart.cpp) describes each value, the seed migration
+  definition: the chart (ledger/src/ledger/templates/chart/StandardCatalog.cpp) describes each value, the seed migration
   stores them, and a new account type starts here. A player's money account starts with Player and
   a house account with House. A retired number is never reused.
 values:

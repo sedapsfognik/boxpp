@@ -13,7 +13,8 @@ find_program(CLANG_FORMAT_EXE NAMES clang-format)
 if(CLANG_FORMAT_EXE)
     file(GLOB_RECURSE BOXPP_SERVICE_FORMAT_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/*.hpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/*.tpp
     )
 
     # Exclude generated files
@@ -59,13 +60,19 @@ set(BOXPP_SETTINGS_GENERATED_FILES "")
 set(BOXPP_SETTINGS_VALIDATOR_SOURCES "")
 foreach(SETTINGS_SPEC ${BOXPP_SETTINGS_SPECS})
     get_filename_component(SETTINGS_NAME "${SETTINGS_SPEC}" NAME_WE)
+    # A model's five files (tools/boxpp_codegen/emit/models.py): the model and its validator,
+    # each declared (.hpp) and defined (.cpp), and the validator's templates (.tpp).
     set(_outputs
-        ${BOXPP_SETTINGS_GENERATED_DIR}/${SETTINGS_NAME}Validator.hpp
-        ${BOXPP_SETTINGS_GENERATED_DIR}/${SETTINGS_NAME}Validator.cpp
         ${BOXPP_SETTINGS_GENERATED_DIR}/${SETTINGS_NAME}.hpp
+        ${BOXPP_SETTINGS_GENERATED_DIR}/${SETTINGS_NAME}.cpp
+        ${BOXPP_SETTINGS_GENERATED_DIR}/${SETTINGS_NAME}Validator.hpp
+        ${BOXPP_SETTINGS_GENERATED_DIR}/${SETTINGS_NAME}Validator.tpp
+        ${BOXPP_SETTINGS_GENERATED_DIR}/${SETTINGS_NAME}Validator.cpp
     )
     list(APPEND BOXPP_SETTINGS_GENERATED_FILES ${_outputs})
-    list(APPEND BOXPP_SETTINGS_VALIDATOR_SOURCES ${BOXPP_SETTINGS_GENERATED_DIR}/${SETTINGS_NAME}Validator.cpp)
+    list(APPEND BOXPP_SETTINGS_VALIDATOR_SOURCES
+        ${BOXPP_SETTINGS_GENERATED_DIR}/${SETTINGS_NAME}.cpp
+        ${BOXPP_SETTINGS_GENERATED_DIR}/${SETTINGS_NAME}Validator.cpp)
 
     add_custom_command(
         OUTPUT ${_outputs}
@@ -93,6 +100,9 @@ target_include_directories(boxpp_service_settings PUBLIC
 target_link_libraries(boxpp_service_settings PUBLIC boxpp::core)
 add_dependencies(boxpp_service_settings boxpp_service_settings_codegen)
 boxpp_precompile_headers(boxpp_service_settings ${BOXPP_PCH_MODELS})
+# Compiled 8 to a translation unit, like every library of generated models (see
+# service_protocol_validators in cmake/BoxppCodegen.cmake).
+set_target_properties(boxpp_service_settings PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
 
 # =============================================================================
 # Telegram Bot API models (telegram/*.yaml → generated/cpp/telegram/)
@@ -110,10 +120,14 @@ set(BOXPP_TELEGRAM_VALIDATOR_SOURCES "")
 foreach(TELEGRAM_SPEC ${BOXPP_TELEGRAM_SPECS})
     get_filename_component(TELEGRAM_NAME "${TELEGRAM_SPEC}" NAME_WE)
     list(APPEND BOXPP_TELEGRAM_GENERATED_FILES
+        ${BOXPP_TELEGRAM_GENERATED_DIR}/${TELEGRAM_NAME}.hpp
+        ${BOXPP_TELEGRAM_GENERATED_DIR}/${TELEGRAM_NAME}.cpp
         ${BOXPP_TELEGRAM_GENERATED_DIR}/${TELEGRAM_NAME}Validator.hpp
-        ${BOXPP_TELEGRAM_GENERATED_DIR}/${TELEGRAM_NAME}Validator.cpp
-        ${BOXPP_TELEGRAM_GENERATED_DIR}/${TELEGRAM_NAME}.hpp)
-    list(APPEND BOXPP_TELEGRAM_VALIDATOR_SOURCES ${BOXPP_TELEGRAM_GENERATED_DIR}/${TELEGRAM_NAME}Validator.cpp)
+        ${BOXPP_TELEGRAM_GENERATED_DIR}/${TELEGRAM_NAME}Validator.tpp
+        ${BOXPP_TELEGRAM_GENERATED_DIR}/${TELEGRAM_NAME}Validator.cpp)
+    list(APPEND BOXPP_TELEGRAM_VALIDATOR_SOURCES
+        ${BOXPP_TELEGRAM_GENERATED_DIR}/${TELEGRAM_NAME}.cpp
+        ${BOXPP_TELEGRAM_GENERATED_DIR}/${TELEGRAM_NAME}Validator.cpp)
 endforeach()
 add_custom_command(
     OUTPUT ${BOXPP_TELEGRAM_GENERATED_FILES}
@@ -129,13 +143,13 @@ add_library(boxpp_service_telegram STATIC ${BOXPP_TELEGRAM_VALIDATOR_SOURCES})
 target_include_directories(boxpp_service_telegram PUBLIC ${BOXPP_TELEGRAM_ROOT}/generated/cpp)
 target_link_libraries(boxpp_service_telegram PUBLIC boxpp::core)
 add_dependencies(boxpp_service_telegram boxpp_service_telegram_codegen)
-boxpp_precompile_headers(boxpp_service_telegram ${BOXPP_PCH_MODELS} <boxpp/model/nested_json.hpp>)
+boxpp_precompile_headers(boxpp_service_telegram ${BOXPP_PCH_MODELS} <boxpp/model/NestedJson.hpp>)
 set_target_properties(boxpp_service_telegram PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
 
 # =============================================================================
 # Library Target
 # =============================================================================
-file(GLOB BOXPP_SERVICE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+file(GLOB_RECURSE BOXPP_SERVICE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
 add_library(boxpp_service OBJECT
     ${BOXPP_SERVICE_SOURCES}
@@ -143,7 +157,7 @@ add_library(boxpp_service OBJECT
 add_library(boxpp::service ALIAS boxpp_service)
 
 target_include_directories(boxpp_service PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 boxpp_precompile_headers(boxpp_service
     ${BOXPP_PCH_STD}
