@@ -47,6 +47,9 @@ if(BOXPP_WARNINGS_AS_ERRORS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleCl
     endif()
 endif()
 option(BOXPP_BUILD_EXAMPLES "Build examples/demo_service" ${_boxpp_top_level})
+# clang-format rewrites boxpp's sources in place on every build: for boxpp's own build only, not
+# for a project that builds boxpp as a subdirectory (its clang-format may be another version).
+option(BOXPP_FORMAT "Run clang-format on boxpp's sources as part of the build" ${_boxpp_top_level})
 
 set(BOXPP_TOOLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools")
 set(BOXPP_CMAKE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake")

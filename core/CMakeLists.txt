@@ -467,7 +467,7 @@ endif()
 # Code Formatting
 # =============================================================================
 find_program(CLANG_FORMAT_EXE NAMES clang-format)
-if(CLANG_FORMAT_EXE)
+if(BOXPP_FORMAT AND CLANG_FORMAT_EXE)
     # Build the format list from the same source variables used for compilation —
     # no separate glob to maintain.  Relative paths resolve against WORKING_DIRECTORY.
     set(BOXPP_FORMAT_SOURCES ${BOXPP_SOURCES})
