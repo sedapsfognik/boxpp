@@ -7,6 +7,7 @@
 
 #include <boxpp/adapters/AdapterRegistry.hpp>
 #include <boxpp/adapters/json/NlohmannJsonWriter.hpp>
+#include <boxpp/adapters/json/NlohmannJsonWriterRegistration.hpp>
 #include <boxpp/service/detail/JsonWriting.hpp>
 #include <nlohmann/json.hpp>
 

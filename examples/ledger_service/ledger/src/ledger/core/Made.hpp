@@ -2,8 +2,8 @@
 
 #include "ledger/core/Result.hpp"
 
-#include <boxpp/model/IModelValidator.hpp>
-#include <boxpp/types/StrongType.hpp>
+#include <boxpp/model/CreateResult.hpp>
+#include <boxpp/types/ValueResult.hpp>
 
 namespace ledger
 {

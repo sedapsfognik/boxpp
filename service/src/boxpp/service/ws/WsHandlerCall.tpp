@@ -6,6 +6,7 @@
 #include <string>
 
 #include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/WriteResult.hpp>
 #include <boxpp/service/HandlerGuard.hpp>
 #include <boxpp/service/HandlerTiming.hpp>
 #include <boxpp/service/ModelFromJson.hpp>

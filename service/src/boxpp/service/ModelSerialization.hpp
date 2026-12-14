@@ -3,6 +3,7 @@
 #include <string>
 
 #include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/WriteResult.hpp>
 
 #include <string_view>
 

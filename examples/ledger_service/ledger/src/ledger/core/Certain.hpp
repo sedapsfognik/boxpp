@@ -1,7 +1,7 @@
 #pragma once
 
-#include <boxpp/model/IModelValidator.hpp>
-#include <boxpp/types/StrongType.hpp>
+#include <boxpp/model/CreateResult.hpp>
+#include <boxpp/types/ValueResult.hpp>
 
 #include <string_view>
 
