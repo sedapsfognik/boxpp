@@ -41,29 +41,9 @@ StorageResult<std::vector<JournalEntryId>> FaultyTx::journalEntriesWithLink(cons
   return failing() ? StorageResult<std::vector<JournalEntryId>>::fail(failure()) : inner_->journalEntriesWithLink(link);
 }
 
-StorageResult<JournalEntryId> FaultyTx::insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept
+StorageResult<WrittenJournalEntryData> FaultyTx::writeJournalEntry(const JournalEntryWriteData& write) noexcept
 {
-  return failing() ? StorageResult<JournalEntryId>::fail(failure()) : inner_->insertJournalEntry(journalEntry);
-}
-
-StorageStatus FaultyTx::insertLinks(const JournalEntryId& journalEntry, const std::vector<JournalEntryLink>& links) noexcept
-{
-  return failing() ? StorageStatus(failure()) : inner_->insertLinks(journalEntry, links);
-}
-
-StorageResult<TransferId> FaultyTx::insertTransfer(const NewTransferData& transfer) noexcept
-{
-  return failing() ? StorageResult<TransferId>::fail(failure()) : inner_->insertTransfer(transfer);
-}
-
-StorageStatus FaultyTx::insertPostings(const std::vector<PostingData>& postings) noexcept
-{
-  return failing() ? StorageStatus(failure()) : inner_->insertPostings(postings);
-}
-
-StorageResult<bool> FaultyTx::updateAccounts(const std::vector<AccountData>& updated, const std::vector<Seq>& expectedSeqs) noexcept
-{
-  return failing() ? StorageResult<bool>::fail(failure()) : inner_->updateAccounts(updated, expectedSeqs);
+  return failing() ? StorageResult<WrittenJournalEntryData>::fail(failure()) : inner_->writeJournalEntry(write);
 }
 
 StorageStatus FaultyTx::closeAccount(const AccountId& id) noexcept

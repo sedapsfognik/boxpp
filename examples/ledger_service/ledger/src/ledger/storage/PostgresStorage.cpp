@@ -221,7 +221,10 @@ StorageResult<std::unique_ptr<StorageTx>> PostgresStorage::begin() noexcept
   {
     return StorageResult<std::unique_ptr<StorageTx>>::fail(failureOf(lease));
   }
-  if (const StorageStatus failure = execute(*connection, "BEGIN"))
+  // A posting waits at most half a second for an account another posting holds: a request over a
+  // second is worse than an Unavailable the caller retries (a lock timeout isn't retried here).
+  // SET LOCAL lasts until the transaction ends, so PgBouncer's transaction mode keeps it to this one.
+  if (const StorageStatus failure = execute(*connection, "BEGIN; SET LOCAL lock_timeout = '500ms'"))
   {
     return StorageResult<std::unique_ptr<StorageTx>>::fail(*failure);
   }

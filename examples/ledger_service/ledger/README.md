@@ -105,8 +105,11 @@ The storage was first written for MySQL (the MySQL C API); this copy runs on Pos
   can be posted to.
 - Reconciliation reads and saves checkpoints a batch of accounts at a time and reads postings only
   for the accounts that moved since their checkpoint: a few round trips per batch.
-- Deadlocks (`40P01`), serialization failures (`40001`) and lock timeouts become a `Retryable`
-  failure, a unique violation a `Duplicate` one (`StorageFault`).
+- Deadlocks (`40P01`) and serialization failures (`40001`) become a `Retryable` failure, a unique
+  violation a `Duplicate` one (`StorageFault`).
+- A posting waits at most 500 ms for an account another posting holds (`SET LOCAL lock_timeout`
+  in the `BEGIN`, one round trip): a request over a second is critically bad, so a lock timeout
+  answers `Unavailable` for the item at once instead of retrying and queueing again.
 - Text compares byte-wise, so refs and idempotency keys that differ in case or trailing spaces are
   different (what `utf8mb4_0900_bin` did in MySQL).
 

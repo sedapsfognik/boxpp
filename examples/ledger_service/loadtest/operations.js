@@ -18,7 +18,8 @@ const PUBLIC_URL = __ENV.PUBLIC_URL || 'http://ledger-service.ledger.svc.cluster
 const RATE = Number(__ENV.RATE || 50);
 const DURATION = __ENV.DURATION || '3m';
 const RAMP = __ENV.RAMP || '30s';
-const P95_MS = Number(__ENV.P95_MS || 5000);
+// A request over a second is critically bad: a run passes only while every operation's p99 stays under it.
+const P99_MS = Number(__ENV.P99_MS || 1000);
 const LOG_FAILURES = Number(__ENV.LOG_FAILURES || 20); // per VU: request and answer of a failed check
 
 const adminHeaders = { 'Content-Type': 'application/json', 'X-API-Key': __ENV.ADMIN_KEY };
@@ -66,9 +67,9 @@ const POSTINGS = [
 // Reads are tagged without the path's parameters (a tag value with braces or colons breaks a threshold).
 const READS = ['/health', '/players/balances', '/players/withdrawal_revision', '/entries'];
 
-const thresholds = { checks: ['rate>0.99'] };
+const thresholds = { checks: ['rate>0.99'], http_req_duration: [`p(99)<${P99_MS}`] };
 for (const op of POSTINGS.concat(READS)) {
-  thresholds[`http_req_duration{op:${op}}`] = [`p(95)<${P95_MS}`];
+  thresholds[`http_req_duration{op:${op}}`] = [`p(99)<${P99_MS}`];
   thresholds[`http_reqs{op:${op}}`] = ['count>0'];
 }
 

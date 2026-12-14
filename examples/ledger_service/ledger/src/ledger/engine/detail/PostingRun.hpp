@@ -69,15 +69,17 @@ private:
   // 4b. No account ends below zero where its type forbids it, and every account to close ends at 0.
   std::optional<PostingOutcome> checkFinalBalances() const noexcept;
   // 5. Writes the journal entry, its links, transfers and postings, the account balances and the
-  // closes, and answers Posted.
+  // closes, in one storage call (one round trip on PostgreSQL), and answers Posted.
   PostingOutcome write() noexcept;
   Result<NewJournalEntryData> newJournalEntry() const noexcept;
-  // The answer when the journal entry couldn't be inserted: a concurrent twin's, or the failure's.
+  // The answer when the journal entry couldn't be written: a concurrent twin's, or the failure's.
   PostingOutcome answerToFailedInsert(const StorageFailure& failure) noexcept;
-  std::optional<PostingOutcome> insertLinks(const JournalEntryId& journalEntryId) noexcept;
-  std::optional<PostingOutcome> insertTransfersAndPostings(const JournalEntryId& journalEntryId) noexcept;
-  std::optional<PostingOutcome> updateBalances() noexcept;
-  std::optional<PostingOutcome> closeAccounts() noexcept;
+  // Everything the posting writes, for the storage's one call: the journal entry, its links (the
+  // spec's and one per journal entry it acts on), its transfers with their postings, the accounts.
+  Result<JournalEntryWriteData> journalEntryWrite() const noexcept;
+  Result<std::vector<AccountWriteData>> accountWrites() const noexcept;
+  // postedTransfers_ from the transfers and the ids the storage gave them, in order.
+  std::optional<PostingOutcome> recordPostedTransfers(const std::vector<TransferId>& transferIds) noexcept;
   PostingOutcome posted(const JournalEntryId& journalEntryId) const noexcept;
 
   // The answer to this request if it was posted before (by key, or as the reversal of reverses_),

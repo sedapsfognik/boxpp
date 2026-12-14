@@ -9,9 +9,11 @@
 #include "JournalEntryData.hpp"
 #include "JournalEntryHeaderData.hpp"
 #include "JournalEntryLink.hpp"
+#include "JournalEntryWriteData.hpp"
 #include "NewJournalEntryData.hpp"
 #include "NewTransferData.hpp"
 #include "PostingData.hpp"
+#include "WrittenJournalEntryData.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/StorageResult.hpp"
 #include "ledger/core/StorageStatus.hpp"
@@ -38,18 +40,14 @@ public:
   virtual StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept = 0;
   // Committed journal entries carrying this link (locking read).
   virtual StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept = 0;
-  // A Duplicate failure when the idempotency key or the reversed journal entry already exists; the
-  // transaction stays usable for reads after it (nothing failed: the insert did nothing).
-  virtual StorageResult<JournalEntryId> insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept                 = 0;
-  virtual StorageStatus insertLinks(const JournalEntryId& journalEntry, const std::vector<JournalEntryLink>& links) noexcept = 0;
-  virtual StorageResult<TransferId> insertTransfer(const NewTransferData& transfer) noexcept                                 = 0;
-  virtual StorageStatus insertPostings(const std::vector<PostingData>& postings) noexcept                                    = 0;
-  // Writes each account's balance and seq (`updated`) if its stored seq still equals the matching
-  // `expectedSeqs` (same order, same size), in one statement: a posting's accounts cost one round
-  // trip under the locks, not one each. False when any didn't match (something wrote around the
-  // engine); the transaction is then rolled back.
-  virtual StorageResult<bool> updateAccounts(const std::vector<AccountData>& updated, const std::vector<Seq>& expectedSeqs) noexcept = 0;
-  virtual StorageStatus closeAccount(const AccountId& id) noexcept                                                                   = 0;
+  // Everything one posting writes, in one call, so a storage can do it in one round trip while the
+  // accounts are locked: the journal entry, its links, its transfers and their postings, and each
+  // account's new balance and seq (written only if its stored seq is still the expected one) and close.
+  // A Duplicate failure when the idempotency key or the reversed journal entry already exists:
+  // nothing is written and the transaction stays usable for reads. A ConcurrencyViolation when a seq
+  // guard fails (something wrote around the engine): the caller rolls back.
+  virtual StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept = 0;
+  virtual StorageStatus closeAccount(const AccountId& id) noexcept                                              = 0;
   // The journal entry with its links, transfers and postings, read inside this transaction.
   virtual StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept = 0;
   virtual StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept                = 0;

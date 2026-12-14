@@ -1,0 +1,11 @@
+name: AccountWriteData
+type: object
+description: >
+  What a posting changes on one locked account: its new balance and seq, written only if the stored
+  seq is still the one the engine locked; and whether the posting closes it
+properties:
+  account_id: AccountId
+  balance: Cents
+  seq: Seq
+  expected_seq: Seq # the seq the engine read under the lock
+  close: bool

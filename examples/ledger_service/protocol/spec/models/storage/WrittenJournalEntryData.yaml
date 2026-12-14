@@ -1,0 +1,6 @@
+name: WrittenJournalEntryData
+type: object
+description: What the storage assigned when it wrote a posting - the journal entry's id and each transfer's, in order
+properties:
+  journal_entry_id: JournalEntryId
+  transfer_ids: array<TransferId>

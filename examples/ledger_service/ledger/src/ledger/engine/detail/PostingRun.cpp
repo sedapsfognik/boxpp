@@ -2,12 +2,13 @@
 
 #include "AccountBalanceValidator.hpp"
 #include "AccountDataValidator.hpp"
+#include "AccountWriteDataValidator.hpp"
 #include "JournalEntryLinkValidator.hpp"
+#include "JournalEntryWriteDataValidator.hpp"
 #include "NewJournalEntryDataValidator.hpp"
-#include "NewTransferDataValidator.hpp"
 #include "PostedTransferValidator.hpp"
-#include "PostingDataValidator.hpp"
 #include "PostingLegDataValidator.hpp"
+#include "TransferWriteDataValidator.hpp"
 #include "generated/cpp/types/LinkRef.hpp"
 #include "generated/cpp/types/RequestHash.hpp"
 #include "ledger/core/AsCents.hpp"
@@ -23,6 +24,7 @@
 #include "ledger/engine/detail/PostingOutcomes.hpp"
 
 #include <algorithm>
+#include <set>
 #include <utility>
 
 #include <boxpp/CheckedAccess.hpp>
@@ -110,19 +112,6 @@ Result<PostingLegData> legOf(const AccountData& after, const Cents& amount) noex
     .seq           = after.seq(),
     .amount        = *signedAmount.value,
     .balance_after = after.balance(),
-  }));
-}
-
-// A leg as the posting stored for the journal entry's transfer.
-Result<PostingData> postingOf(const PostingLegData& leg, const JournalEntryId& journalEntryId, const TransferId& transferId) noexcept
-{
-  return asResult(PostingDataValidator::create({
-    .account_id       = leg.account_id(),
-    .seq              = leg.seq(),
-    .amount           = leg.amount(),
-    .balance_after    = leg.balance_after(),
-    .journal_entry_id = journalEntryId,
-    .transfer_id      = transferId,
   }));
 }
 
@@ -517,34 +506,165 @@ std::optional<PostingOutcome> PostingRun::checkFinalBalances() const noexcept
 
 PostingOutcome PostingRun::write() noexcept
 {
+  const Result<JournalEntryWriteData> write = journalEntryWrite();
+  if (!write.value)
+  {
+    return outcome(PostingResult::Invalid, write.error);
+  }
+  const StorageResult<WrittenJournalEntryData> written = tx_.writeJournalEntry(*write.value);
+  const WrittenJournalEntryData* const ids             = valueOf(written);
+  if (!ids)
+  {
+    return answerToFailedInsert(failureOf(written));
+  }
+  if (const std::optional<PostingOutcome> answer = recordPostedTransfers(ids->transfer_ids()))
+  {
+    return *answer;
+  }
+  for (const Account& account : closeAfter_)
+  {
+    if (const AccountId* const id = boxpp::valueAt(ids_, account))
+    {
+      closed_.insert(*id);
+    }
+  }
+  return posted(ids->journal_entry_id());
+}
+
+Result<JournalEntryWriteData> PostingRun::journalEntryWrite() const noexcept
+{
   const Result<NewJournalEntryData> journalEntry = newJournalEntry();
   if (!journalEntry.value)
   {
-    return outcome(PostingResult::Invalid, "journal entry: " + journalEntry.error);
+    return Result<JournalEntryWriteData>::fail("journal entry: " + journalEntry.error);
   }
-  const StorageResult<JournalEntryId> inserted = tx_.insertJournalEntry(*journalEntry.value);
-  const JournalEntryId* const journalEntryId   = valueOf(inserted);
-  if (!journalEntryId)
+  std::vector<JournalEntryLink> links = spec_.links();
+  for (const JournalEntryId& target : spec_.acts_on())
   {
-    return answerToFailedInsert(failureOf(inserted));
+    const Result<JournalEntryLink> link = actedOnLink(target);
+    if (!link.value)
+    {
+      return Result<JournalEntryWriteData>::fail(link.error);
+    }
+    links.push_back(*link.value);
   }
-  if (const std::optional<PostingOutcome> answer = insertLinks(*journalEntryId))
+  std::vector<TransferWriteData> transfers;
+  std::uint64_t transferIndex = 0;
+  for (const TransferLine& transferLine : transfers_)
   {
-    return *answer;
+    const AccountId* const fromId      = boxpp::valueAt(ids_, transferLine.from());
+    const AccountId* const toId        = boxpp::valueAt(ids_, transferLine.to());
+    const PostingLegData* const debit  = boxpp::elementAt(legs_, 2 * transferIndex);
+    const PostingLegData* const credit = boxpp::elementAt(legs_, 2 * transferIndex + 1);
+    if (!fromId || !toId || !debit || !credit)
+    {
+      return Result<JournalEntryWriteData>::fail("a transfer on an undeclared account, or postings out of step with the transfers");
+    }
+    const Result<TransferWriteData> transfer = asResult(TransferWriteDataValidator::create({
+      .from_account_id = *fromId,
+      .to_account_id   = *toId,
+      .amount          = transferLine.amount(),
+      .group_ref       = transferLine.group_ref(),
+      .debit           = *debit,
+      .credit          = *credit,
+    }));
+    if (!transfer.value)
+    {
+      return Result<JournalEntryWriteData>::fail("transfer: " + transfer.error);
+    }
+    transfers.push_back(*transfer.value);
+    ++transferIndex;
   }
-  if (const std::optional<PostingOutcome> answer = insertTransfersAndPostings(*journalEntryId))
+  const Result<std::vector<AccountWriteData>> accounts = accountWrites();
+  if (!accounts.value)
   {
-    return *answer;
+    return Result<JournalEntryWriteData>::fail(accounts.error);
   }
-  if (const std::optional<PostingOutcome> answer = updateBalances())
+  return asResult(JournalEntryWriteDataValidator::create({
+    .journal_entry = *journalEntry.value,
+    .links         = std::move(links),
+    .transfers     = std::move(transfers),
+    .accounts      = *accounts.value,
+  }));
+}
+
+Result<std::vector<AccountWriteData>> PostingRun::accountWrites() const noexcept
+{
+  // Every account a transfer moves, at its state after the journal entry; then every account the
+  // journal entry closes that no transfer moved, as it was locked.
+  std::vector<AccountWriteData> accounts;
+  std::set<Account> written;
+  for (const auto& [account, after] : accountsAfter_)
   {
-    return *answer;
+    const AccountData* const locked = boxpp::valueAt(lockedStates_, account);
+    if (!locked)
+    {
+      return Result<std::vector<AccountWriteData>>::fail("a transfer on an undeclared account: " + jsonText(account));
+    }
+    accounts.push_back(expectValid(AccountWriteDataValidator::create({
+                                     .account_id   = after.id(),
+                                     .balance      = after.balance(),
+                                     .seq          = after.seq(),
+                                     .expected_seq = locked->seq(),
+                                     .close        = std::find(closeAfter_.begin(), closeAfter_.end(), account) != closeAfter_.end(),
+                                   }),
+                                   "an account's write"));
+    written.insert(account);
   }
-  if (const std::optional<PostingOutcome> answer = closeAccounts())
+  for (const Account& account : closeAfter_)
   {
-    return *answer;
+    const AccountData* const locked = boxpp::valueAt(lockedStates_, account);
+    if (!locked)
+    {
+      return Result<std::vector<AccountWriteData>>::fail("closes an undeclared account: " + jsonText(account));
+    }
+    if (written.insert(account).second)
+    {
+      accounts.push_back(expectValid(AccountWriteDataValidator::create({
+                                       .account_id   = locked->id(),
+                                       .balance      = locked->balance(),
+                                       .seq          = locked->seq(),
+                                       .expected_seq = locked->seq(),
+                                       .close        = true,
+                                     }),
+                                     "an account's close"));
+    }
   }
-  return posted(*journalEntryId);
+  return Result<std::vector<AccountWriteData>>::of(std::move(accounts));
+}
+
+std::optional<PostingOutcome> PostingRun::recordPostedTransfers(const std::vector<TransferId>& transferIds) noexcept
+{
+  if (transferIds.size() != transfers_.size())
+  {
+    return storageOutcome(storageFailure(StorageFault::Failed, "the storage answered a transfer id per transfer it wasn't given"));
+  }
+  postedTransfers_.reserve(transfers_.size());
+  for (std::uint64_t index = 0; index < transfers_.size(); ++index)
+  {
+    const TransferLine& transferLine = transfers_.at(index);
+    const AccountId* const fromId    = boxpp::valueAt(ids_, transferLine.from());
+    const AccountId* const toId      = boxpp::valueAt(ids_, transferLine.to());
+    if (!fromId || !toId)
+    {
+      return outcome(PostingResult::Invalid, "a transfer on an undeclared account");
+    }
+    const Result<PostedTransfer> postedTransfer = asResult(PostedTransferValidator::create({
+      .from            = transferLine.from(),
+      .to              = transferLine.to(),
+      .amount          = transferLine.amount(),
+      .group_ref       = transferLine.group_ref(),
+      .id              = transferIds.at(index),
+      .from_account_id = *fromId,
+      .to_account_id   = *toId,
+    }));
+    if (!postedTransfer.value)
+    {
+      return outcome(PostingResult::Invalid, "transfer: " + postedTransfer.error);
+    }
+    postedTransfers_.push_back(*postedTransfer.value);
+  }
+  return std::nullopt;
 }
 
 Result<NewJournalEntryData> PostingRun::newJournalEntry() const noexcept
@@ -585,148 +705,6 @@ PostingOutcome PostingRun::answerToFailedInsert(const StorageFailure& failure) n
     }
   }
   return storageOutcome(failure);
-}
-
-std::optional<PostingOutcome> PostingRun::insertLinks(const JournalEntryId& journalEntryId) noexcept
-{
-  std::vector<JournalEntryLink> links = spec_.links();
-  for (const JournalEntryId& target : spec_.acts_on())
-  {
-    const Result<JournalEntryLink> link = actedOnLink(target);
-    if (!link.value)
-    {
-      return outcome(PostingResult::Invalid, link.error);
-    }
-    links.push_back(*link.value);
-  }
-  if (links.empty())
-  {
-    return std::nullopt;
-  }
-  if (const StorageStatus failure = tx_.insertLinks(journalEntryId, links))
-  {
-    return storageOutcome(*failure);
-  }
-  return std::nullopt;
-}
-
-std::optional<PostingOutcome> PostingRun::insertTransfersAndPostings(const JournalEntryId& journalEntryId) noexcept
-{
-  std::vector<PostingData> postings;
-  postings.reserve(legs_.size());
-  postedTransfers_.reserve(transfers_.size());
-  std::uint64_t transferIndex = 0;
-  for (const TransferLine& transferLine : transfers_)
-  {
-    const AccountId* const fromId = boxpp::valueAt(ids_, transferLine.from());
-    const AccountId* const toId   = boxpp::valueAt(ids_, transferLine.to());
-    if (!fromId || !toId)
-    {
-      return outcome(PostingResult::Invalid, "a transfer on an undeclared account");
-    }
-    const Result<NewTransferData> transfer = asResult(NewTransferDataValidator::create({
-      .journal_entry_id = journalEntryId,
-      .from_account_id  = *fromId,
-      .to_account_id    = *toId,
-      .amount           = transferLine.amount(),
-      .group_ref        = transferLine.group_ref(),
-    }));
-    if (!transfer.value)
-    {
-      return outcome(PostingResult::Invalid, "transfer: " + transfer.error);
-    }
-    const StorageResult<TransferId> insertedTransfer = tx_.insertTransfer(*transfer.value);
-    const TransferId* const transferId               = valueOf(insertedTransfer);
-    if (!transferId)
-    {
-      return storageOutcome(failureOf(insertedTransfer));
-    }
-    const PostingLegData* const debit  = boxpp::elementAt(legs_, 2 * transferIndex);
-    const PostingLegData* const credit = boxpp::elementAt(legs_, 2 * transferIndex + 1);
-    if (!debit || !credit)
-    {
-      return outcome(PostingResult::Invalid, "the postings are out of step with the transfers");
-    }
-    for (const PostingLegData* const leg : {debit, credit})
-    {
-      const Result<PostingData> posting = postingOf(*leg, journalEntryId, *transferId);
-      if (!posting.value)
-      {
-        return outcome(PostingResult::Invalid, "posting: " + posting.error);
-      }
-      postings.push_back(*posting.value);
-    }
-    const Result<PostedTransfer> postedTransfer = asResult(PostedTransferValidator::create({
-      .from            = transferLine.from(),
-      .to              = transferLine.to(),
-      .amount          = transferLine.amount(),
-      .group_ref       = transferLine.group_ref(),
-      .id              = *transferId,
-      .from_account_id = *fromId,
-      .to_account_id   = *toId,
-    }));
-    if (!postedTransfer.value)
-    {
-      return outcome(PostingResult::Invalid, "transfer: " + postedTransfer.error);
-    }
-    postedTransfers_.push_back(*postedTransfer.value);
-    ++transferIndex;
-  }
-  if (const StorageStatus failure = tx_.insertPostings(postings))
-  {
-    return storageOutcome(*failure);
-  }
-  return std::nullopt;
-}
-
-std::optional<PostingOutcome> PostingRun::updateBalances() noexcept
-{
-  std::vector<AccountData> updated;
-  std::vector<Seq> expectedSeqs;
-  for (const auto& [account, after] : accountsAfter_)
-  {
-    const AccountData* const locked = boxpp::valueAt(lockedStates_, account);
-    if (!locked)
-    {
-      return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + jsonText(account));
-    }
-    updated.push_back(after);
-    expectedSeqs.push_back(locked->seq());
-  }
-  const StorageResult<bool> written = tx_.updateAccounts(updated, expectedSeqs);
-  const bool* const wrote           = valueOf(written);
-  if (!wrote)
-  {
-    return storageOutcome(failureOf(written));
-  }
-  // A seq guard failed although we held the locks: something wrote around the engine. Never
-  // retried silently.
-  if (!*wrote)
-  {
-    return storageOutcome(storageFailure(StorageFault::ConcurrencyViolation, "seq guard failed on one of the posting's ledger accounts"));
-  }
-  return std::nullopt;
-}
-
-std::optional<PostingOutcome> PostingRun::closeAccounts() noexcept
-{
-  for (const Account& account : closeAfter_)
-  {
-    const AccountId* const id = boxpp::valueAt(ids_, account);
-    if (!id)
-    {
-      return outcome(PostingResult::Invalid, "closes an undeclared account: " + jsonText(account));
-    }
-    if (!closed_.insert(*id).second)
-    {
-      continue;
-    }
-    if (const StorageStatus failure = tx_.closeAccount(*id))
-    {
-      return storageOutcome(*failure);
-    }
-  }
-  return std::nullopt;
 }
 
 PostingOutcome PostingRun::posted(const JournalEntryId& journalEntryId) const noexcept

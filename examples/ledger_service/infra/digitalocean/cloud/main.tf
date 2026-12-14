@@ -86,17 +86,19 @@ variable "database_nodes" {
 # A posting is a dozen statements in a row, each a network round trip to the managed
 # database (~17 ms per posting unloaded), so throughput is connections / latency, not
 # database CPU: with 8 connections staging posted 162 deposits/s at 10% database CPU
-# (2026-12-14). A 4 GiB plan allows ~97 connections.
+# (2026-12-14). With the hot rows sharded the database's sessions sat "idle in transaction" waiting
+# for the next round trip, so more postings in flight cost it little. A 4 GiB plan allows ~97
+# connections; 75 leaves room for the admin and migrations.
 variable "database_pool_size" {
   description = "PgBouncer's connections to PostgreSQL (the postings in flight at once)"
   type        = number
-  default     = 40
+  default     = 75
 }
 
 variable "instance_pool_size" {
   description = "Each ledger pod's connections to PgBouncer (match its admin HTTP threads)"
   type        = number
-  default     = 16
+  default     = 24
 }
 
 module "spec" {

@@ -55,8 +55,8 @@ the database's limit only add connections, so:
   CPUs): ~6k sharded casino bets/s at the limit, ~900/s for one unsharded clearing account. A
   2 vCPU managed database should take roughly a quarter of that; measure it (below) and raise
   `max_replicas` together with `database_size`.
-- PgBouncer sits in front: each pod keeps 16 connections to it (and has 16 HTTP threads per
-  server), and it keeps 40 to PostgreSQL. In the cloud a posting is a dozen round trips over the
+- PgBouncer sits in front: each pod keeps 24 connections to it (and has 24 HTTP threads per
+  server), and it keeps 75 to PostgreSQL. In the cloud a posting is a dozen round trips over the
   network, so the postings in flight, not the database's CPU, set the throughput: the first
   staging run, with 8 and 4 threads, posted 162 deposits/s at 10% database CPU and never woke the
   autoscaler (pods waiting use no CPU). Locally, with no network, more than ~32 connections on 8
