@@ -1402,21 +1402,21 @@ staff writes it off.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 73 | #45 house_bad_debt_expense | #42 player_debt · p107 | 3500 |
+| 73 | #48 house_bad_debt_expense | #44 player_debt · p107 | 3500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 145 | 73 | #45 house_bad_debt_expense | 1 | -3500 | -3500 |
-| 146 | 73 | #42 player_debt · p107 | 2 | +3500 | 0 |
+| 145 | 73 | #48 house_bad_debt_expense | 1 | -3500 | -3500 |
+| 146 | 73 | #44 player_debt · p107 | 2 | +3500 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #42 player_debt · p107 | EUR | -3500 → 0 | 1 → 2 | Open |
-| #45 house_bad_debt_expense | EUR | new → -3500 | 1 | Open |
+| #44 player_debt · p107 | EUR | -3500 → 0 | 1 → 2 | Open |
+| #48 house_bad_debt_expense | EUR | new → -3500 | 1 | Open |
 
 <details><summary>The full response</summary>
 

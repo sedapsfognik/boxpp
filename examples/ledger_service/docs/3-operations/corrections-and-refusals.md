@@ -60,21 +60,21 @@ operation. The original is never touched.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 112 | #1 player_available · p101 | #62 house_compensation_expense | 300 |
+| 112 | #1 player_available · p101 | #67 house_compensation_expense | 300 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 223 | 112 | #1 player_available · p101 | 20 | -300 | 2930 |
-| 224 | 112 | #62 house_compensation_expense | 2 | +300 | 0 |
+| 224 | 112 | #67 house_compensation_expense | 2 | +300 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 3230 → 2930 | 19 → 20 | Open |
-| #62 house_compensation_expense | EUR | -300 → 0 | 1 → 2 | Open |
+| #67 house_compensation_expense | EUR | -300 → 0 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
