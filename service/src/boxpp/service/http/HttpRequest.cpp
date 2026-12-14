@@ -1,10 +1,15 @@
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
+#include <map>
+#include <optional>
 #include <sstream>
+#include <string>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/service/RequestUuid.hpp>
+#include <boxpp/service/http/HttpLogging.hpp>
 #include <boxpp/service/http/HttpRequest.hpp>
-#include <boxpp/service/http/HttpRoutes.hpp>
 #include <pistache/router.h>
 
 namespace boxpp
@@ -21,7 +26,7 @@ Pistache::Http::Method HttpRequest::method() const noexcept
 
 const char* HttpRequest::methodName() const noexcept
 {
-  return boxpp::httpMethodName(request_.method());
+  return httpMethodName(request_.method());
 }
 
 const std::string& HttpRequest::path() const noexcept
@@ -54,9 +59,9 @@ const std::map<std::string, std::string>& HttpRequest::headers() const noexcept
       std::transform(lower.begin(),
                      lower.end(),
                      lower.begin(),
-                     [](const unsigned char c)
+                     [](const unsigned char character)
                      {
-                       return static_cast<char>(std::tolower(c));
+                       return static_cast<char>(std::tolower(character));
                      });
       byName.insert_or_assign(std::move(lower), header.value());
     }
@@ -67,17 +72,17 @@ const std::map<std::string, std::string>& HttpRequest::headers() const noexcept
 
 std::optional<std::string_view> HttpRequest::header(const std::string_view lowerCaseName) const noexcept
 {
-  const auto& all = headers();
-  const auto it   = all.find(std::string(lowerCaseName));
-  return it != all.end() ? std::optional<std::string_view>(it->second) : std::nullopt;
+  const std::map<std::string, std::string>& all = headers();
+  const auto value                              = all.find(std::string(lowerCaseName));
+  return value != all.end() ? std::optional<std::string_view>(value->second) : std::nullopt;
 }
 
 const std::string& HttpRequest::requestUuid() const noexcept
 {
   if (!requestUuid_)
   {
-    const auto given = header("x-request-id");
-    requestUuid_     = given && !given->empty() ? std::string(*given) : boxpp::generateRequestUuid();
+    const std::optional<std::string_view> given = header("x-request-id");
+    requestUuid_                                = given && !given->empty() ? std::string(*given) : generateRequestUuid();
   }
   return *requestUuid_;
 }
@@ -86,9 +91,9 @@ const std::string& HttpRequest::clientIp() const noexcept
 {
   if (!clientIp_)
   {
-    const auto forwarded = header("x-forwarded-for");
+    const std::optional<std::string_view> forwarded = header("x-forwarded-for");
     // X-Forwarded-For may be a comma-separated list; take the first entry
-    clientIp_ = forwarded && !forwarded->empty() ? std::string(forwarded->substr(0, forwarded->find(','))) : request_.address().host();
+    clientIp_ = forwarded && !forwarded->empty() ? std::string(slice(*forwarded, 0, forwarded->find(','))) : request_.address().host();
   }
   return *clientIp_;
 }
@@ -98,15 +103,15 @@ const std::map<std::string, std::string>& HttpRequest::formData() const noexcept
   if (!formData_)
   {
     std::map<std::string, std::string> fields;
-    // Simple form parsing - split by & and =
+    // `key=value` pairs separated by '&'; a pair without '=' is skipped.
     std::istringstream stream(request_.body());
     std::string pair;
     while (std::getline(stream, pair, '&'))
     {
-      const auto eqPos = pair.find('=');
-      if (eqPos != std::string::npos)
+      const std::uint64_t equals = pair.find('=');
+      if (equals != std::string::npos)
       {
-        fields.insert_or_assign(std::string(slice(pair, 0, eqPos)), std::string(slice(pair, eqPos + 1)));
+        fields.insert_or_assign(std::string(slice(pair, 0, equals)), std::string(slice(pair, equals + 1)));
       }
     }
     formData_ = std::move(fields);

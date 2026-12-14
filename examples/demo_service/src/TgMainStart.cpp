@@ -1,5 +1,7 @@
 #include "generated/cpp/service/DemoService/endpoints/TgMainStart.hpp"
 
+#include <boxpp/service/telegram/TgReplies.hpp>
+
 // Bot `main`, /start — the Start command (models/telegram/Start.yaml, a
 // MainCommand with `command: const start`). Inside the body `this` is
 // DemoService*, bot() is the bot that received the command, `msg` is the

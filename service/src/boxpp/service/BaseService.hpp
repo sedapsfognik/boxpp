@@ -4,8 +4,9 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/DeclaredResources.hpp>
 #include <boxpp/service/Logger.hpp>
-#include <boxpp/service/Resources.hpp>
+#include <boxpp/service/NamedResources.hpp>
 #include <boxpp/service/ServiceLifecycle.hpp>
 #include <boxpp/service/chron/ChronScheduler.hpp>
 #include <settings/BaseSettings.hpp>
@@ -20,9 +21,9 @@
 #include <string_view>
 
 // The resources are only named here: BaseService owns them through pointers
-// (Resources.hpp), so a file that includes this header does not compile Pistache,
+// (NamedResources.hpp), so a file that includes this header does not compile Pistache,
 // sqlpp11, redis++, AMQP-CPP or Beast. Code that uses a resource includes its
-// header: <boxpp/service/PostgresClient.hpp>, <boxpp/service/RmqClient.hpp>, …
+// header: <boxpp/service/databases/PostgresClient.hpp>, <boxpp/service/rmq/RmqClient.hpp>, …
 class HttpServiceBase;
 
 namespace boxpp
@@ -38,7 +39,7 @@ class TgBotClient;
  * @brief Abstract base class for all services
  *
  * Integrates ServiceLifecycle, Logger and the service's named resources (see
- * Resources.hpp): HTTP servers, MySQL and PostgreSQL databases, Redis
+ * DeclaredResources.hpp): HTTP servers, MySQL and PostgreSQL databases, Redis
  * instances, RabbitMQ connections, WebSocket servers and Telegram bots. The
  * generated service passes the names its spec declares; start() checks them
  * against the settings, creates every resource, registers the routes, calls
@@ -79,30 +80,15 @@ public:
 
   const std::string& getServiceName() const noexcept;
 
-  const Settings::CPtr& getSettings() const noexcept
-  {
-    return settings_;
-  }
+  const Settings::CPtr& getSettings() const noexcept;
 
-  const BaseSettings& getBaseSettings() const noexcept
-  {
-    return settings_->base();
-  }
+  const BaseSettings& getBaseSettings() const noexcept;
 
-  const DeclaredResources& getDeclaredResources() const noexcept
-  {
-    return declared_;
-  }
+  const DeclaredResources& getDeclaredResources() const noexcept;
 
-  Logger& getLogger() noexcept
-  {
-    return logger_;
-  }
+  Logger& getLogger() noexcept;
 
-  const Logger& getLogger() const noexcept
-  {
-    return logger_;
-  }
+  const Logger& getLogger() const noexcept;
 
   // -------------------------------------------------------------------------
   // Named resources. `name` is one the service spec declares in `resources:`;
@@ -111,85 +97,37 @@ public:
   // programming error: boxpp::fatal aborts.
   // -------------------------------------------------------------------------
 
-  HttpServiceBase& getHttpServer(std::string_view name) const noexcept
-  {
-    return http_.get(name, serviceName_);
-  }
+  HttpServiceBase& getHttpServer(std::string_view name) const noexcept;
 
-  HttpSettings::CPtr getHttpSettings(std::string_view name) const noexcept
-  {
-    return http_.settings(name, serviceName_);
-  }
+  HttpSettings::CPtr getHttpSettings(std::string_view name) const noexcept;
 
-  MysqlClient& getMysql(std::string_view name) const noexcept
-  {
-    return mysql_.get(name, serviceName_);
-  }
+  MysqlClient& getMysql(std::string_view name) const noexcept;
 
-  DbSettings::CPtr getMysqlSettings(std::string_view name) const noexcept
-  {
-    return mysql_.settings(name, serviceName_);
-  }
+  DbSettings::CPtr getMysqlSettings(std::string_view name) const noexcept;
 
-  PostgresClient& getPostgres(std::string_view name) const noexcept
-  {
-    return postgres_.get(name, serviceName_);
-  }
+  PostgresClient& getPostgres(std::string_view name) const noexcept;
 
-  DbSettings::CPtr getPostgresSettings(std::string_view name) const noexcept
-  {
-    return postgres_.settings(name, serviceName_);
-  }
+  DbSettings::CPtr getPostgresSettings(std::string_view name) const noexcept;
 
-  RedisClient& getRedis(std::string_view name) const noexcept
-  {
-    return redis_.get(name, serviceName_);
-  }
+  RedisClient& getRedis(std::string_view name) const noexcept;
 
-  RedisSettings::CPtr getRedisSettings(std::string_view name) const noexcept
-  {
-    return redis_.settings(name, serviceName_);
-  }
+  RedisSettings::CPtr getRedisSettings(std::string_view name) const noexcept;
 
-  RmqClient& getRmq(std::string_view name) const noexcept
-  {
-    return rabbitmq_.get(name, serviceName_);
-  }
+  RmqClient& getRmq(std::string_view name) const noexcept;
 
-  RmqSettings::CPtr getRmqSettings(std::string_view name) const noexcept
-  {
-    return rabbitmq_.settings(name, serviceName_);
-  }
+  RmqSettings::CPtr getRmqSettings(std::string_view name) const noexcept;
 
-  WsServer& getWsServer(std::string_view name) const noexcept
-  {
-    return websocket_.get(name, serviceName_);
-  }
+  WsServer& getWsServer(std::string_view name) const noexcept;
 
-  WsSettings::CPtr getWsSettings(std::string_view name) const noexcept
-  {
-    return websocket_.settings(name, serviceName_);
-  }
+  WsSettings::CPtr getWsSettings(std::string_view name) const noexcept;
 
-  TgBotClient& getTgBot(std::string_view name) const noexcept
-  {
-    return tgbot_.get(name, serviceName_);
-  }
+  TgBotClient& getTgBot(std::string_view name) const noexcept;
 
-  TgBotSettings::CPtr getTgBotSettings(std::string_view name) const noexcept
-  {
-    return tgbot_.settings(name, serviceName_);
-  }
+  TgBotSettings::CPtr getTgBotSettings(std::string_view name) const noexcept;
 
-  ChronScheduler& getChronScheduler() noexcept
-  {
-    return chronScheduler_;
-  }
+  ChronScheduler& getChronScheduler() noexcept;
 
-  const ChronScheduler& getChronScheduler() const noexcept
-  {
-    return chronScheduler_;
-  }
+  const ChronScheduler& getChronScheduler() const noexcept;
 
 protected:
   /**
@@ -212,25 +150,15 @@ protected:
   // every endpoint of its kind to the resource the endpoint names (`server:`,
   // `connection:`, `bot:` in the spec). start() calls each once, after the
   // kind's resources are created and before they start serving.
-  virtual void setupHttpRoutes() noexcept
-  {
-  }
+  virtual void setupHttpRoutes() noexcept;
 
-  virtual void setupRmqRoutes() noexcept
-  {
-  }
+  virtual void setupRmqRoutes() noexcept;
 
-  virtual void setupWsRoutes() noexcept
-  {
-  }
+  virtual void setupWsRoutes() noexcept;
 
-  virtual void setupTgBotRoutes() noexcept
-  {
-  }
+  virtual void setupTgBotRoutes() noexcept;
 
-  virtual void setupChronRoutes() noexcept
-  {
-  }
+  virtual void setupChronRoutes() noexcept;
 
   // Log every configured resource at startup (passwords and tokens left out).
   void logSettings() const noexcept;

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/service/databases/PostgresConnectionGuard.hpp>
 #include <settings/DbSettings.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
@@ -16,49 +17,6 @@
 
 namespace boxpp
 {
-
-/// A pooled PostgreSQL connection, returned to the pool when the guard is destroyed.
-class PostgresConnectionGuard
-{
-public:
-  PostgresConnectionGuard(std::shared_ptr<sqlpp::postgresql::connection> conn,
-                          std::function<void(std::shared_ptr<sqlpp::postgresql::connection>)> releaseFunc) noexcept
-    : connection_(std::move(conn))
-    , releaseFunc_(std::move(releaseFunc))
-  {
-  }
-
-  ~PostgresConnectionGuard() noexcept
-  {
-    if (connection_ && releaseFunc_)
-    {
-      releaseFunc_(connection_);
-    }
-  }
-
-  PostgresConnectionGuard(const PostgresConnectionGuard&)            = delete;
-  PostgresConnectionGuard& operator=(const PostgresConnectionGuard&) = delete;
-
-  PostgresConnectionGuard(PostgresConnectionGuard&& other) noexcept : connection_(std::move(other.connection_)), releaseFunc_(std::move(other.releaseFunc_))
-  {
-    other.connection_  = nullptr;
-    other.releaseFunc_ = nullptr;
-  }
-
-  sqlpp::postgresql::connection& operator*()
-  {
-    return *connection_;
-  }
-
-  sqlpp::postgresql::connection* operator->()
-  {
-    return connection_.get();
-  }
-
-private:
-  std::shared_ptr<sqlpp::postgresql::connection> connection_;
-  std::function<void(std::shared_ptr<sqlpp::postgresql::connection>)> releaseFunc_;
-};
 
 /**
  * @brief PostgreSQL client wrapper using sqlpp11
@@ -89,7 +47,7 @@ public:
   bool execute(const std::string& query) noexcept;
 
 private:
-  void releaseConnection(std::shared_ptr<sqlpp::postgresql::connection> conn) noexcept;
+  void releaseConnection(std::shared_ptr<sqlpp::postgresql::connection> connection) noexcept;
   // A new connection, or nullptr with `error` set (sqlpp11 throws when it can't connect).
   std::shared_ptr<sqlpp::postgresql::connection> createConnection(std::string& error) noexcept;
 
@@ -97,7 +55,7 @@ private:
   std::string user_;
   std::string password_;
   std::string database_;
-  uint16_t port_;
+  std::uint16_t port_;
   bool debugOn_;
   std::uint64_t poolSize_;
 

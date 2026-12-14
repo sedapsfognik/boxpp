@@ -57,8 +57,8 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   messages only when an HTTP endpoint of one of the services has a `protobuf::`
   body or response (`boxpp uses-protobuf`, `spec/service.py` `uses_protobuf`);
   `ON` always does, `OFF` never. The protobuf targets exist either way. An endpoint
-  header includes `ProtobufBindings.hpp` and the protobuf reader only when that
-  endpoint uses protobuf.
+  header includes `ProtobufBindings.hpp` and `HttpProtobufBody.hpp` (the protobuf reader) only
+  when that endpoint uses protobuf.
 - `service_protocol_validators` is a unity build (8 generated validators to a
   translation unit) with boxpp's precompiled model headers
   (`cmake/BoxppPrecompiledHeaders.cmake`). So a generated `.cpp` declares nothing

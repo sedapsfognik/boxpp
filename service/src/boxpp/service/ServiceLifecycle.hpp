@@ -7,14 +7,13 @@
 namespace boxpp
 {
 
-// Service lifecycle manager that handles signals and crash dumps
-// Usage:
-//   ServiceLifecycle lifecycle(settings.crash_dumps_folder());
-//   lifecycle.setShutdownCallback([&service]() { service.shutdown(); });
-//   lifecycle.initialize();
-//   // ... run service ...
-//   lifecycle.cleanup();
-
+/// The process's crash handler and shutdown signals (SIGTERM, SIGINT, SIGHUP, SIGQUIT). A process
+/// singleton for signal routing: BaseService owns the one instance; never construct a second.
+///
+///   ServiceLifecycle lifecycle(settings.crash_dumps_folder());
+///   lifecycle.initialize();          // crash handler and signal handlers
+///   … run until isShutdownRequested() …
+///   lifecycle.cleanup();
 class ServiceLifecycle
 {
 public:

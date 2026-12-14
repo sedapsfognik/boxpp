@@ -23,13 +23,13 @@ PostgresClient::~PostgresClient() noexcept
 
 std::shared_ptr<sqlpp::postgresql::connection> PostgresClient::createConnection(std::string& error) noexcept
 {
-  const auto config = std::make_shared<sqlpp::postgresql::connection_config>();
-  config->host      = host_;
-  config->user      = user_;
-  config->password  = password_;
-  config->dbname    = database_;
-  config->port      = port_;
-  config->debug     = debugOn_;
+  const std::shared_ptr<sqlpp::postgresql::connection_config> config = std::make_shared<sqlpp::postgresql::connection_config>();
+  config->host                                                       = host_;
+  config->user                                                       = user_;
+  config->password                                                   = password_;
+  config->dbname                                                     = database_;
+  config->port                                                       = port_;
+  config->debug                                                      = debugOn_;
 
   try // nothrow: sqlpp11
   {
@@ -56,16 +56,16 @@ bool PostgresClient::connect() noexcept
   for (std::uint64_t i = 0; i < poolSize_; ++i)
   {
     std::string error;
-    const auto conn = createConnection(error);
-    if (!conn)
+    const std::shared_ptr<sqlpp::postgresql::connection> connection = createConnection(error);
+    if (!connection)
     {
       spdlog::error("Failed to create PostgreSQL connection pool: {}", error);
       pool_.clear();
       availableConnections_.clear();
       return false;
     }
-    pool_.push_back(conn);
-    availableConnections_.push_back(conn);
+    pool_.push_back(connection);
+    availableConnections_.push_back(connection);
   }
 
   connected_ = true;
@@ -103,43 +103,43 @@ std::optional<PostgresConnectionGuard> PostgresClient::acquireConnection() noexc
                         return !availableConnections_.empty() || !connected_;
                       });
 
-  auto* const last = lastOf(availableConnections_);
+  std::shared_ptr<sqlpp::postgresql::connection>* const last = lastOf(availableConnections_);
   if (!connected_ || last == nullptr)
   {
     return std::nullopt;
   }
-  const auto conn = std::move(*last);
+  const std::shared_ptr<sqlpp::postgresql::connection> connection = std::move(*last);
   availableConnections_.pop_back();
 
-  return PostgresConnectionGuard(conn,
-                                 [this](auto c)
+  return PostgresConnectionGuard(connection,
+                                 [this](std::shared_ptr<sqlpp::postgresql::connection> released)
                                  {
-                                   releaseConnection(c);
+                                   releaseConnection(std::move(released));
                                  });
 }
 
-void PostgresClient::releaseConnection(std::shared_ptr<sqlpp::postgresql::connection> conn) noexcept
+void PostgresClient::releaseConnection(std::shared_ptr<sqlpp::postgresql::connection> connection) noexcept
 {
   const std::lock_guard<std::mutex> lock(poolMutex_);
   if (!connected_)
   {
     return; // pool was closed while the connection was lent out
   }
-  availableConnections_.push_back(std::move(conn));
+  availableConnections_.push_back(std::move(connection));
   poolCondition_.notify_one();
 }
 
 bool PostgresClient::execute(const std::string& query) noexcept
 {
-  auto conn = acquireConnection();
-  if (!conn)
+  std::optional<PostgresConnectionGuard> connection = acquireConnection();
+  if (!connection)
   {
     spdlog::error("Cannot execute query: not connected to PostgreSQL");
     return false;
   }
   try // nothrow: sqlpp11
   {
-    (*conn)->execute(query);
+    (*connection)->execute(query);
   }
   catch (const std::exception& e)
   {

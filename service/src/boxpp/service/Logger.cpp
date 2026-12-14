@@ -1,4 +1,5 @@
 #include <chrono>
+#include <ctime>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -16,15 +17,15 @@ Logger::Logger(const std::string& logDirectory, const std::string& logPrefix) no
   try // nothrow: spdlog (a log file it can't open throws spdlog_ex)
   {
     // Generate timestamp for log filename
-    const auto now  = std::chrono::system_clock::now();
-    const auto time = std::chrono::system_clock::to_time_t(now);
-    const auto ms   = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
+    const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
+    const std::time_t time                          = std::chrono::system_clock::to_time_t(now);
+    const std::chrono::milliseconds milliseconds    = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
 
     std::ostringstream timestamp;
     std::tm local{};
     localtime_r(&time, &local);
     timestamp << std::put_time(&local, "%Y%m%d_%H%M%S");
-    timestamp << "_" << std::setfill('0') << std::setw(3) << ms.count();
+    timestamp << "_" << std::setfill('0') << std::setw(3) << milliseconds.count();
 
     const std::string logPath = logDirectory + "/" + logPrefix + "_" + timestamp.str() + ".log";
 
@@ -55,6 +56,10 @@ Logger::Logger(const std::string& logDirectory, const std::string& logPrefix) no
     initialized_ = false;
   }
 }
+
+Logger::Logger(Logger&&) noexcept = default;
+
+Logger& Logger::operator=(Logger&&) noexcept = default;
 
 Logger::~Logger() noexcept
 {

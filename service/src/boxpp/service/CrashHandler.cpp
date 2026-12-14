@@ -20,7 +20,6 @@
 namespace boxpp
 {
 
-// Static member definitions
 std::string CrashHandler::dumpPath_;
 bool CrashHandler::initialized_ = false;
 
