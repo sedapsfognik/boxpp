@@ -104,7 +104,7 @@ TEST(DerivedTypesTest, ExceptRejectsItsValues)
 
 TEST(DerivedTypesTest, BoolType)
 {
-  const auto [on, err] = boxpp::Enabled::create(true);
+  const auto [on, error] = boxpp::Enabled::create(true);
   ASSERT_TRUE(on.has_value());
   EXPECT_TRUE(on->value());
 }
@@ -118,15 +118,15 @@ TEST(DerivedTypesTest, DerivedFromUuidKeepsItsPattern)
 TEST(DerivedTypesTest, DerivedFromMsChecksTheWireValue)
 {
   EXPECT_FALSE(boxpp::TurnTimeout::create(999ms).ok());
-  const auto [t, err] = boxpp::TurnTimeout::create(1500ms);
+  const auto [t, error] = boxpp::TurnTimeout::create(1500ms);
   ASSERT_TRUE(t.has_value());
   EXPECT_EQ(t->value(), 1500ms);
 }
 
 TEST(DerivedTypesTest, DerivedFromTimestampHoldsATimePoint)
 {
-  const auto now      = std::chrono::time_point_cast<std::chrono::milliseconds>(std::chrono::system_clock::now());
-  const auto [d, err] = boxpp::Deadline::create(now);
+  const auto now        = std::chrono::time_point_cast<std::chrono::milliseconds>(std::chrono::system_clock::now());
+  const auto [d, error] = boxpp::Deadline::create(now);
   ASSERT_TRUE(d.has_value());
   EXPECT_EQ(d->value(), now);
 }
@@ -350,8 +350,8 @@ boxpp::CreateResult<TypedRecord> fromJson(const nlohmann::json& j)
 
 TEST(TypedRecordTest, ReadsStrongTypesFromJson)
 {
-  const auto [rec, err] = fromJson(validRecordJson());
-  ASSERT_TRUE(rec) << err.value_or("");
+  const auto [rec, error] = fromJson(validRecordJson());
+  ASSERT_TRUE(rec) << error.value_or("");
 
   static_assert(std::is_same_v<std::decay_t<decltype(rec->user_id())>, boxpp::UserId>);
   static_assert(std::is_same_v<std::decay_t<decltype(rec->request_id())>, boxpp::Uuid>);
@@ -424,10 +424,10 @@ TEST(TypedRecordTest, RejectsValuesOutsideTheirTypes)
   {
     auto j = validRecordJson();
     boxpp::test::setMember(j, c.field, c.value);
-    const auto [rec, err] = fromJson(j);
+    const auto [rec, error] = fromJson(j);
     EXPECT_FALSE(rec) << c.field << " = " << c.value.dump() << " was accepted";
-    ASSERT_TRUE(err.has_value()) << c.field;
-    EXPECT_NE(err->find(c.field), std::string::npos) << *err;
+    ASSERT_TRUE(error.has_value()) << c.field;
+    EXPECT_NE(error->find(c.field), std::string::npos) << *error;
   }
 }
 

@@ -4,29 +4,19 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/adapters/CommitResult.hpp>
+
 #include <string_view>
 
 namespace boxpp
 {
 
-/// What IDataWriter::commit() did: the row id a database write stored (an INSERT's new id,
-/// an UPDATE's id), or the error that stopped it. A writer that only builds a document
-/// (JSON, protobuf) commits nothing and returns {}.
-struct CommitResult
-{
-  std::optional<int64_t> id        = std::nullopt;
-  std::optional<std::string> error = std::nullopt;
-
-  bool ok() const noexcept
-  {
-    return !error.has_value();
-  }
-};
-
+/// What a generated validator writes a model into: one implementation per target (JSON,
+/// protobuf, a database row…). commit() finishes the write.
 class IDataWriter
 {
 public:
-  virtual ~IDataWriter() noexcept = default;
+  virtual ~IDataWriter() noexcept;
 
   virtual std::string_view getMimeType() const noexcept = 0;
   virtual CommitResult commit() noexcept                = 0;
@@ -50,8 +40,5 @@ public:
 
   virtual std::optional<std::string> setRawJsonField(std::string_view fieldName, const std::string& jsonStr) noexcept = 0;
 };
-
-template<typename Model, typename Writer>
-struct ModelWriterBinding;
 
 } // namespace boxpp

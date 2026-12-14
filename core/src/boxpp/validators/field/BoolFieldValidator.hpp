@@ -16,10 +16,8 @@ public:
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
 
-  std::optional<std::string> validateValue([[maybe_unused]] bool value) const noexcept
-  {
-    return std::nullopt; // No constraints for bool values
-  }
+  /// Always valid: a bool has no constraints.
+  std::optional<std::string> validateValue(bool value) const noexcept;
 };
 
 } // namespace boxpp

@@ -306,9 +306,10 @@ if(BOXPP_BUILD_TESTS)
         # Tests still need nlohmann_json for test data setup
         find_package(nlohmann_json REQUIRED)
     else()
-        # Using nlohmann - exclude rapidjson adapter tests and rapidjson model tests
+        # Using nlohmann - exclude rapidjson adapter tests, rapidjson model tests and their support
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/json/rapidjson/.*")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/model/rapidjson/.*")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/support/rapidjson/.*")
     endif()
 
     # When building with RapidJSON, tests still need nlohmann adapter sources
@@ -317,6 +318,7 @@ if(BOXPP_BUILD_TESTS)
         set(BOXPP_TESTS_EXTRA_SOURCES
             ${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/adapters/json/NlohmannJsonReader.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/adapters/json/NlohmannJsonWriter.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/boxpp/adapters/json/NlohmannJsonWriterRegistration.cpp
         )
     else()
         set(BOXPP_TESTS_EXTRA_SOURCES "")

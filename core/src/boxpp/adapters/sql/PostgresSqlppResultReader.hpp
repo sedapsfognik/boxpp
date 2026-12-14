@@ -4,7 +4,6 @@
 #include <boxpp/adapters/sql/SqlppResultReaderBase.hpp>
 
 #include <string_view>
-#include <type_traits>
 
 namespace boxpp
 {
@@ -18,21 +17,15 @@ namespace boxpp
 class PostgresSqlppResultReader final : public detail::SqlppResultReaderBase<PostgresSqlppRowReader>
 {
 public:
-  template<typename ResultSet, typename = std::enable_if_t<!std::is_same_v<std::decay_t<ResultSet>, PostgresSqlppResultReader>>>
-  explicit PostgresSqlppResultReader(ResultSet&& resultSet) noexcept : SqlppResultReaderBase(resultSet)
-  {
-  }
+  /// Reads every row of `resultSet`: the result of running a SELECT, `(*conn)(select(…))`.
+  /// Taken by value: the temporary result goes straight in, and a template taking its argument
+  /// by value never stands in for the copy constructor.
+  template<typename ResultSet>
+  explicit PostgresSqlppResultReader(ResultSet resultSet) noexcept;
 
-  PostgresSqlppResultReader(const PostgresSqlppResultReader&)                = default;
-  PostgresSqlppResultReader& operator=(const PostgresSqlppResultReader&)     = default;
-  PostgresSqlppResultReader(PostgresSqlppResultReader&&) noexcept            = default;
-  PostgresSqlppResultReader& operator=(PostgresSqlppResultReader&&) noexcept = default;
-  ~PostgresSqlppResultReader() noexcept override                             = default;
-
-  std::string_view getMimeType() const noexcept override
-  {
-    return "application/x-postgres-result";
-  }
+  std::string_view getMimeType() const noexcept override;
 };
 
 } // namespace boxpp
+
+#include "PostgresSqlppResultReader.tpp"

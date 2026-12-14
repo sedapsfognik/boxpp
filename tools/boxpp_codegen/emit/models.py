@@ -958,7 +958,10 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     
     out = []
     out.append(f"{banner('models', _source)}\n#pragma once\n\n")
+    out.append("#include <boxpp/model/CreateResult.hpp>\n")
     out.append("#include <boxpp/model/IModelValidator.hpp>\n")
+    out.append("#include <boxpp/model/NoCodecRegistered.hpp>\n")
+    out.append("#include <boxpp/model/WriteResult.hpp>\n")
     out.append("#include <boxpp/validators/ObjectValidatorBase.hpp>\n")
     out.append("#include <boxpp/validators/field/IntegerFieldValidator.hpp>\n")
     out.append("#include <boxpp/validators/field/StringFieldValidator.hpp>\n")
@@ -967,6 +970,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     out.append("#include <boxpp/validators/field/IntegerEnumFieldValidator.hpp>\n")
     out.append("#include <boxpp/validators/field/DoubleFieldValidator.hpp>\n")
     out.append("#include <boxpp/validators/field/JsonFieldValidator.hpp>\n")
+    out.append("#include <boxpp/validators/field/AnyElementValidator.hpp>\n")
     out.append("#include <boxpp/validators/field/ArrayFieldValidator.hpp>\n")
     out.append("#include <boxpp/validators/field/NestedObjectFieldValidator.hpp>\n")  # Always include for friend declaration
     out.append("#include <boxpp/adapters/IDataReader.hpp>\n")
@@ -982,6 +986,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str]:
     if has_custom_array or has_prim_array or has_nested_obj:
         # Nested models and arrays are written as JSON text (boxpp::writeNestedJson,
         # boxpp::JsonArrayText): the JSON library stays in boxpp's core.
+        impl_includes.append("#include <boxpp/model/JsonArrayText.hpp>\n")
         impl_includes.append("#include <boxpp/model/NestedJson.hpp>\n")
     if any(_is_float_array(f) for f in defn.fields):
         impl_includes.append("#include <cmath>\n")

@@ -9,6 +9,7 @@
 #include <string>
 
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
+#include <boxpp/model/JsonArrayText.hpp>
 #include <boxpp/model/NestedJson.hpp>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>

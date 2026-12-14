@@ -26,9 +26,9 @@ CommitResult RedisHashWriter::commit() noexcept
   {
     redis_.hset(key_, fields_.begin(), fields_.end());
   }
-  catch (const std::exception& e)
+  catch (const std::exception& exception)
   {
-    return CommitResult{std::nullopt, "Redis HSET of '" + key_ + "' failed: " + e.what()};
+    return CommitResult{std::nullopt, "Redis HSET of '" + key_ + "' failed: " + exception.what()};
   }
   return {};
 }

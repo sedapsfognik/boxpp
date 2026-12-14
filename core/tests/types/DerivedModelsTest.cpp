@@ -58,8 +58,8 @@ auto fromJson(const nlohmann::json& j)
 
 TEST(DerivedModelsTest, DogHasInheritedAndOwnFields)
 {
-  const auto [dog, err] = fromJson<DogValidator>(dogJson());
-  ASSERT_TRUE(dog) << err.value_or("");
+  const auto [dog, error] = fromJson<DogValidator>(dogJson());
+  ASSERT_TRUE(dog) << error.value_or("");
   EXPECT_EQ(dog->id().value(), 7u);
   EXPECT_EQ(dog->name(), "Rex");
   EXPECT_EQ(dog->legs(), 4);
@@ -85,10 +85,10 @@ TEST(DerivedModelsTest, DogEnforcesWhatItNarrows)
   {
     auto j = dogJson();
     boxpp::test::setMember(j, c.field, c.value);
-    const auto [dog, err] = fromJson<DogValidator>(j);
+    const auto [dog, error] = fromJson<DogValidator>(j);
     EXPECT_FALSE(dog) << c.field << " = " << c.value.dump() << " was accepted by Dog";
-    ASSERT_TRUE(err.has_value());
-    EXPECT_NE(err->find(c.field), std::string::npos) << *err;
+    ASSERT_TRUE(error.has_value());
+    EXPECT_NE(error->find(c.field), std::string::npos) << *error;
 
     // …while the same value is fine for Animal (it only narrows in Dog)
     if (std::string(c.field) != "id")
@@ -107,8 +107,8 @@ TEST(DerivedModelsTest, DogEnforcesWhatItNarrows)
 
 TEST(DerivedModelsTest, ToAnimalIsTheExplicitUpcast)
 {
-  const auto [dog, err] = fromJson<DogValidator>(dogJson());
-  ASSERT_TRUE(dog) << err.value_or("");
+  const auto [dog, error] = fromJson<DogValidator>(dogJson());
+  ASSERT_TRUE(dog) << error.value_or("");
 
   const Animal animal = DogValidator::toAnimal(*dog);
   EXPECT_EQ(animal.id(), 7u); // UserId → u64
@@ -126,8 +126,8 @@ TEST(DerivedModelsTest, ToAnimalCarriesANestedModel)
                          nlohmann::json{
                            {"city", "Springfield"},
                          });
-  const auto [dog, err] = fromJson<DogValidator>(withHome);
-  ASSERT_TRUE(dog) << err.value_or("");
+  const auto [dog, error] = fromJson<DogValidator>(withHome);
+  ASSERT_TRUE(dog) << error.value_or("");
   const Animal animal = DogValidator::toAnimal(*dog);
   ASSERT_TRUE(animal.home().has_value());
   EXPECT_EQ(animal.home()->city(), "Springfield");
@@ -143,8 +143,8 @@ TEST(DerivedModelsTest, PuppyIsTwoLevelsDeep)
 {
   auto j = dogJson();
   boxpp::test::setMember(j, "age_weeks", 10);
-  const auto [puppy, err] = fromJson<PuppyValidator>(j);
-  ASSERT_TRUE(puppy) << err.value_or("");
+  const auto [puppy, error] = fromJson<PuppyValidator>(j);
+  ASSERT_TRUE(puppy) << error.value_or("");
   EXPECT_EQ(puppy->age_weeks(), 10);
 
   const Dog dog = PuppyValidator::toDog(*puppy);
@@ -174,8 +174,8 @@ TEST(DerivedModelsTest, ModelWithoutOwnFieldsIsStillItsOwnType)
   // Pet: type: Animal, no properties — the same fields, a different type
   auto j = dogJson();
   j.erase("legs");
-  const auto [pet, err] = fromJson<PetValidator>(j);
-  ASSERT_TRUE(pet) << err.value_or("");
+  const auto [pet, error] = fromJson<PetValidator>(j);
+  ASSERT_TRUE(pet) << error.value_or("");
   EXPECT_FALSE(pet->legs().has_value()); // optional, as in Animal
 
   const Animal animal = PetValidator::toAnimal(*pet);
@@ -195,8 +195,8 @@ TEST(DerivedModelsTest, PuppyConvertsToEveryAncestor)
                          nlohmann::json{
                            {"city", "Springfield"},
                          });
-  const auto [puppy, err] = fromJson<PuppyValidator>(j);
-  ASSERT_TRUE(puppy) << err.value_or("");
+  const auto [puppy, error] = fromJson<PuppyValidator>(j);
+  ASSERT_TRUE(puppy) << error.value_or("");
 
   const Animal animal = PuppyValidator::toAnimal(*puppy);
   EXPECT_EQ(animal.id(), 7u); // UserId → u64, two levels up

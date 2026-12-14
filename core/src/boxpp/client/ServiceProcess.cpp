@@ -12,6 +12,8 @@
 namespace boxpp
 {
 
+ServiceProcess::ServiceProcess() noexcept = default;
+
 ServiceProcess::~ServiceProcess() noexcept
 {
   stop();
@@ -59,7 +61,7 @@ bool ServiceProcess::waitForReady(const std::string& healthUrl, const std::int32
     });
   curl_easy_setopt(curl, CURLOPT_TIMEOUT, 1L);
 
-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeoutSec);
+  const std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeoutSec);
 
   while (std::chrono::steady_clock::now() < deadline)
   {

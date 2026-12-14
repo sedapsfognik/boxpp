@@ -4,7 +4,6 @@
 #include <boxpp/adapters/sql/SqlppResultReaderBase.hpp>
 
 #include <string_view>
-#include <type_traits>
 
 namespace boxpp
 {
@@ -18,21 +17,15 @@ namespace boxpp
 class MysqlSqlppResultReader final : public detail::SqlppResultReaderBase<MysqlSqlppRowReader>
 {
 public:
-  template<typename ResultSet, typename = std::enable_if_t<!std::is_same_v<std::decay_t<ResultSet>, MysqlSqlppResultReader>>>
-  explicit MysqlSqlppResultReader(ResultSet&& resultSet) noexcept : SqlppResultReaderBase(resultSet)
-  {
-  }
+  /// Reads every row of `resultSet`: the result of running a SELECT, `(*conn)(select(…))`.
+  /// Taken by value: the temporary result goes straight in, and a template taking its argument
+  /// by value never stands in for the copy constructor.
+  template<typename ResultSet>
+  explicit MysqlSqlppResultReader(ResultSet resultSet) noexcept;
 
-  MysqlSqlppResultReader(const MysqlSqlppResultReader&)                = default;
-  MysqlSqlppResultReader& operator=(const MysqlSqlppResultReader&)     = default;
-  MysqlSqlppResultReader(MysqlSqlppResultReader&&) noexcept            = default;
-  MysqlSqlppResultReader& operator=(MysqlSqlppResultReader&&) noexcept = default;
-  ~MysqlSqlppResultReader() noexcept override                          = default;
-
-  std::string_view getMimeType() const noexcept override
-  {
-    return "application/x-mysql-result";
-  }
+  std::string_view getMimeType() const noexcept override;
 };
 
 } // namespace boxpp
+
+#include "MysqlSqlppResultReader.tpp"

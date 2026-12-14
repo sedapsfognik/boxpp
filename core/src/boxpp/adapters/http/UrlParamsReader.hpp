@@ -25,7 +25,7 @@ private:
 
   void parseQueryString() const noexcept;
   void parsePathParams() const noexcept;
-  std::string urlDecode(std::string_view str) const noexcept;
+  std::string urlDecode(std::string_view text) const noexcept;
 
 public:
   explicit UrlParamsReader(const std::string& queryString) noexcept;

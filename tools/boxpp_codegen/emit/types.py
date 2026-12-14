@@ -27,7 +27,7 @@ NoteId and a TableId are different types even though both are u64.
 A *number* (its chain ends at an integer or floating-point primitive, with no
 representation on the way) also derives from boxpp::StrongNumber and lists its
 `lineage`, which gives it its root primitive's arithmetic and comparisons
-(<boxpp/types/StrongNumber.hpp>): every result is the root primitive, so it is
+(<boxpp/types/StrongNumberArithmetic.hpp>): every result is the root primitive, so it is
 typed again only through create(). The other operand is a primitive number or a
 strong type of its own line (an ancestor or a descendant, never a sibling).
 
@@ -142,12 +142,14 @@ def generate_header(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
     wire_expr = rep.rep_to.replace("{value}", "value") if rep else "value"
     validator_include, validator_decl = _validator(t)
 
-    includes = {"<boxpp/types/StrongType.hpp>", validator_include, "<cstddef>", "<cstdint>", "<functional>",
+    includes = {"<boxpp/types/StrongTypeAccess.hpp>", "<boxpp/types/ValueResult.hpp>", validator_include, "<cstddef>", "<cstdint>", "<functional>",
                 "<optional>", "<string>", "<utility>"}
     if rep and rep.include:
         includes.add(rep.include)
     if lineage:
         includes.add("<boxpp/types/StrongNumber.hpp>")
+        includes.add("<boxpp/types/StrongNumberArithmetic.hpp>")
+        includes.add("<boxpp/types/TypeList.hpp>")
 
     hash_expr = f"std::hash<{t.root_cpp}>{{}}(static_cast<{t.root_cpp}>({rep.rep_to.replace('{value}', 'v.value()')}))" \
         if rep else f"std::hash<{value_type}>{{}}(v.value())"
@@ -170,7 +172,7 @@ def generate_header(t: TypeInfo, registry: TypeRegistry, namespace: str) -> str:
     out.append("/// from another type (not even its parent).\n")
     if lineage:
         out.append(f"/// A number: it has {t.root_cpp}'s arithmetic and comparisons, and every result is a\n")
-        out.append(f"/// {t.root_cpp} (<boxpp/types/StrongNumber.hpp>); create() types it again.\n")
+        out.append(f"/// {t.root_cpp} (<boxpp/types/StrongNumberArithmetic.hpp>); create() types it again.\n")
         out.append(f"class {cls} final : public boxpp::StrongNumber\n{{\npublic:\n")
     else:
         out.append(f"class {cls} final\n{{\npublic:\n")

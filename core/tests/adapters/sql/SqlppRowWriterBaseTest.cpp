@@ -1,4 +1,4 @@
-#include "adapters/sql/SqlppTestSupport.hpp"
+#include "adapters/sql/SqlppAdapterTypes.hpp"
 
 #include <cstdint>
 #include <limits>
@@ -512,8 +512,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitWithExecutorCallsIt)
     });
   writer.setInt32Field("a", 1);
   writer.setStringField("b", "two");
-  IDataWriter& iWriter = writer;
-  const auto result    = iWriter.commit();
+  IDataWriter& iWriter             = writer;
+  const boxpp::CommitResult result = iWriter.commit();
   EXPECT_TRUE(called);
   ASSERT_TRUE(result.id.has_value());
   EXPECT_EQ(*result.id, 200); // 2 fields * 100
@@ -543,8 +543,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitInsertModePassesCorrectState)
     });
   writer.setInt32Field("x", 1);
   writer.setStringField("y", "hello");
-  IDataWriter& iWriter = writer;
-  const auto id        = iWriter.commit();
+  IDataWriter& iWriter         = writer;
+  const boxpp::CommitResult id = iWriter.commit();
   ASSERT_TRUE(id.id.has_value());
   EXPECT_EQ(*id.id, 42);
 }
@@ -560,8 +560,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitUpdateModePassesCorrectState)
       return CommitResult{static_cast<int64_t>(w.updateId().value_or(0)), std::nullopt};
     });
   writer.setInt32Field("buy_in", 2000);
-  IDataWriter& iWriter = writer;
-  const auto id        = iWriter.commit();
+  IDataWriter& iWriter         = writer;
+  const boxpp::CommitResult id = iWriter.commit();
   ASSERT_TRUE(id.id.has_value());
   EXPECT_EQ(*id.id, 77);
 }
@@ -582,8 +582,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitRespectsSkippedFields)
   writer.setUInt64Field("id", 1);
   writer.setStringField("name", "test");
   writer.setInt64Field("created_at", 12345);
-  IDataWriter& iWriter = writer;
-  const auto id        = iWriter.commit();
+  IDataWriter& iWriter         = writer;
+  const boxpp::CommitResult id = iWriter.commit();
   ASSERT_TRUE(id.id.has_value());
   EXPECT_EQ(*id.id, 1);
 }
@@ -599,8 +599,8 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitReturnsOptionalInt64)
     });
   writer.setStringField("x", "val");
 
-  IDataWriter& iWriter = writer;
-  const auto result    = iWriter.commit();
+  IDataWriter& iWriter             = writer;
+  const boxpp::CommitResult result = iWriter.commit();
   ASSERT_TRUE(result.id.has_value());
   EXPECT_EQ(*result.id, 55);
 }

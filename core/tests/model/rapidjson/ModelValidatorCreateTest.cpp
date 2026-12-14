@@ -4,7 +4,7 @@
 #include "models/AddressValidator.hpp"
 #include "models/UserProfile.hpp"
 #include "models/UserProfileValidator.hpp"
-#include "support/RapidJsonAccess.hpp"
+#include "support/rapidjson/RapidJsonAccess.hpp"
 
 #include <boxpp/adapters/http/UrlParamsReader.hpp>
 #include <boxpp/adapters/json/RapidJsonReader.hpp>

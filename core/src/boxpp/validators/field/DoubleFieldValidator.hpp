@@ -1,6 +1,5 @@
 #pragma once
 
-#include <limits>
 #include <optional>
 #include <string>
 
@@ -10,6 +9,8 @@
 namespace boxpp
 {
 
+/// A float or double field: present (unless optional), not null (unless nullable), not NaN,
+/// within [minValue, maxValue]. T is float or double (instantiated in DoubleFieldValidator.cpp).
 template<typename T>
 class DoubleFieldValidator : public FieldValidatorBase
 {
@@ -29,5 +30,3 @@ public:
 };
 
 } // namespace boxpp
-
-#include "DoubleFieldValidator.tpp"

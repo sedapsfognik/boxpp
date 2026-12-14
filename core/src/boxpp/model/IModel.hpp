@@ -18,18 +18,18 @@ namespace boxpp
 class IModel
 {
 public:
-  virtual ~IModel() = default;
+  virtual ~IModel() noexcept;
 
   using Ptr  = std::shared_ptr<IModel>;
   using CPtr = std::shared_ptr<const IModel>;
 
 protected:
   // Only derived classes can construct
-  IModel()                         = default;
-  IModel(const IModel&)            = default;
-  IModel(IModel&&)                 = default;
-  IModel& operator=(const IModel&) = default;
-  IModel& operator=(IModel&&)      = default;
+  IModel() noexcept;
+  IModel(const IModel& other) noexcept;
+  IModel(IModel&& other) noexcept;
+  IModel& operator=(const IModel& other) noexcept;
+  IModel& operator=(IModel&& other) noexcept;
 };
 
 } // namespace boxpp

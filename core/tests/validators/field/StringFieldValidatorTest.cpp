@@ -13,7 +13,7 @@ TEST(StringFieldValidatorTest, LengthWithinBoundsValidates)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::StringFieldValidator validator("username", std::nullopt, 3, 20);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -24,7 +24,7 @@ TEST(StringFieldValidatorTest, TooShortFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::StringFieldValidator validator("username", std::nullopt, 3, 20);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -35,7 +35,7 @@ TEST(StringFieldValidatorTest, NullAllowedWhenNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::StringFieldValidator validator("username", std::nullopt, 3, 20, std::nullopt, false, true);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -46,7 +46,7 @@ TEST(StringFieldValidatorTest, NullRejectedWhenNotNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::StringFieldValidator validator("username", std::nullopt, 3, 20);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -58,7 +58,7 @@ TEST(StringFieldValidatorTest, LongValuesAreMatchedWithoutCrashing)
   const std::string valid(4 * 1024 * 1024, 'A'); // 4 MB of base64 text
   EXPECT_FALSE(base64.validateValue(valid).has_value());
 
-  const auto err = base64.validateValue(valid + "!");
+  const std::optional<std::string> err = base64.validateValue(valid + "!");
   ASSERT_TRUE(err.has_value());
   EXPECT_NE(err->find("does not match pattern"), std::string::npos);
   EXPECT_LT(err->size(), 512u) << "the error quotes a preview of the value, not all of it";

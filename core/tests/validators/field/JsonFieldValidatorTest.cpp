@@ -13,7 +13,7 @@ TEST(JsonFieldValidatorTest, ValidJsonStringPasses)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::JsonFieldValidator validator("payload");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -24,7 +24,7 @@ TEST(JsonFieldValidatorTest, InvalidJsonStringFails)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::JsonFieldValidator validator("payload");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }
 
@@ -35,7 +35,7 @@ TEST(JsonFieldValidatorTest, NullAllowedWhenNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::JsonFieldValidator validator("payload", false, true);
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_FALSE(error.has_value());
 }
 
@@ -46,6 +46,6 @@ TEST(JsonFieldValidatorTest, NullRejectedWhenNotNullable)
   const boxpp::NlohmannJsonReader reader(data);
   const boxpp::JsonFieldValidator validator("payload");
 
-  const auto error = validator.validate(reader);
+  const std::optional<std::string> error = validator.validate(reader);
   EXPECT_TRUE(error.has_value());
 }

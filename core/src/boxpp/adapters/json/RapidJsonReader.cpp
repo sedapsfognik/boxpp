@@ -14,20 +14,18 @@ namespace
 {
 
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
-// Auto-register RapidJSON reader for application/json MIME type
-struct RapidJsonReaderRegistrar
+// Registers the RapidJSON reader for application/json MIME type during static initialisation.
+bool registerRapidJsonReader() noexcept
 {
-  RapidJsonReaderRegistrar() noexcept
-  {
-    AdapterRegistry::instance().registerStringReader("application/json",
-                                                     [](const std::string& data)
-                                                     {
-                                                       return std::make_unique<RapidJsonReader>(data);
-                                                     });
-  }
-};
+  AdapterRegistry::instance().registerStringReader("application/json",
+                                                   [](const std::string& data)
+                                                   {
+                                                     return std::make_unique<RapidJsonReader>(data);
+                                                   });
+  return true;
+}
 
-static RapidJsonReaderRegistrar rapidJsonReaderRegistrar;
+[[maybe_unused]] const bool rapidJsonReaderRegistered = registerRapidJsonReader();
 #endif
 
 template<typename T>
@@ -93,27 +91,27 @@ const rapidjson::Value& RapidJsonReader::getDoc() const noexcept
 
 const rapidjson::Value* RapidJsonReader::findField(const std::string_view fieldName) const noexcept
 {
-  const rapidjson::Value& d = getDoc();
-  if (!parseOk_ || !d.IsObject())
+  const rapidjson::Value& document = getDoc();
+  if (!parseOk_ || !document.IsObject())
   {
     return nullptr;
   }
   // The name by pointer and length: a std::string_view need not end with '\0'.
   const rapidjson::Value name(rapidjson::StringRef(fieldName.data(), static_cast<rapidjson::SizeType>(fieldName.size())));
-  const auto it = d.FindMember(name);
-  return it == d.MemberEnd() ? nullptr : &it->value;
+  const auto it = document.FindMember(name);
+  return it == document.MemberEnd() ? nullptr : &it->value;
 }
 
 std::optional<std::string> RapidJsonReader::hasField(const std::string_view fieldName) const noexcept
 {
-  const auto& d = getDoc();
+  const rapidjson::Value& document = getDoc();
 
   if (!parseOk_)
   {
     return parseError_;
   }
 
-  if (!d.IsObject())
+  if (!document.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -128,9 +126,9 @@ std::optional<std::string> RapidJsonReader::hasField(const std::string_view fiel
 
 std::optional<std::string> RapidJsonReader::isNullField(const std::string_view fieldName) const noexcept
 {
-  if (auto err = hasField(fieldName))
+  if (const std::optional<std::string> error = hasField(fieldName))
   {
-    return err;
+    return error;
   }
   const rapidjson::Value* const found = findField(fieldName);
   if (found == nullptr)
@@ -138,7 +136,7 @@ std::optional<std::string> RapidJsonReader::isNullField(const std::string_view f
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (!field.IsNull())
   {
     return "Field '" + std::string(fieldName) + "' is not null";
@@ -150,9 +148,9 @@ std::optional<std::string> RapidJsonReader::isNullField(const std::string_view f
 std::optional<std::string> RapidJsonReader::getInt8Field(const std::string_view fieldName, std::optional<int8_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
-  if (auto err = getInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -165,9 +163,9 @@ std::optional<std::string> RapidJsonReader::getInt8Field(const std::string_view 
 std::optional<std::string> RapidJsonReader::getInt16Field(const std::string_view fieldName, std::optional<int16_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
-  if (auto err = getInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -180,9 +178,9 @@ std::optional<std::string> RapidJsonReader::getInt16Field(const std::string_view
 std::optional<std::string> RapidJsonReader::getInt32Field(const std::string_view fieldName, std::optional<int32_t>& value) const noexcept
 {
   std::optional<int64_t> raw;
-  if (auto err = getInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -194,12 +192,12 @@ std::optional<std::string> RapidJsonReader::getInt32Field(const std::string_view
 
 std::optional<std::string> RapidJsonReader::getInt64Field(const std::string_view fieldName, std::optional<int64_t>& value) const noexcept
 {
-  const auto& d = getDoc();
+  const rapidjson::Value& document = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
-  if (!d.IsObject())
+  if (!document.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -215,7 +213,7 @@ std::optional<std::string> RapidJsonReader::getInt64Field(const std::string_view
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
 
   if (field.IsInt64())
   {
@@ -225,7 +223,7 @@ std::optional<std::string> RapidJsonReader::getInt64Field(const std::string_view
 
   if (field.IsUint64())
   {
-    const auto raw = field.GetUint64();
+    const uint64_t raw = field.GetUint64();
     if (raw > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
     {
       return "Field '" + std::string(fieldName) + "' value too large for int64";
@@ -252,9 +250,9 @@ std::optional<std::string> RapidJsonReader::getInt64Field(const std::string_view
 std::optional<std::string> RapidJsonReader::getUInt8Field(const std::string_view fieldName, std::optional<uint8_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
-  if (auto err = getUInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getUInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -267,9 +265,9 @@ std::optional<std::string> RapidJsonReader::getUInt8Field(const std::string_view
 std::optional<std::string> RapidJsonReader::getUInt16Field(const std::string_view fieldName, std::optional<uint16_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
-  if (auto err = getUInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getUInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -282,9 +280,9 @@ std::optional<std::string> RapidJsonReader::getUInt16Field(const std::string_vie
 std::optional<std::string> RapidJsonReader::getUInt32Field(const std::string_view fieldName, std::optional<uint32_t>& value) const noexcept
 {
   std::optional<uint64_t> raw;
-  if (auto err = getUInt64Field(fieldName, raw))
+  if (const std::optional<std::string> error = getUInt64Field(fieldName, raw))
   {
-    return err;
+    return error;
   }
   if (!raw.has_value())
   {
@@ -296,12 +294,12 @@ std::optional<std::string> RapidJsonReader::getUInt32Field(const std::string_vie
 
 std::optional<std::string> RapidJsonReader::getUInt64Field(const std::string_view fieldName, std::optional<uint64_t>& value) const noexcept
 {
-  const auto& d = getDoc();
+  const rapidjson::Value& document = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
-  if (!d.IsObject())
+  if (!document.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -317,7 +315,7 @@ std::optional<std::string> RapidJsonReader::getUInt64Field(const std::string_vie
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
 
   if (field.IsUint64())
   {
@@ -327,7 +325,7 @@ std::optional<std::string> RapidJsonReader::getUInt64Field(const std::string_vie
 
   if (field.IsInt64())
   {
-    const auto raw = field.GetInt64();
+    const int64_t raw = field.GetInt64();
     if (raw < 0)
     {
       return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
@@ -344,7 +342,7 @@ std::optional<std::string> RapidJsonReader::getUInt64Field(const std::string_vie
 
   if (field.IsInt())
   {
-    const auto raw = field.GetInt();
+    const std::int32_t raw = field.GetInt();
     if (raw < 0)
     {
       return "Field '" + std::string(fieldName) + "' has negative value, cannot convert to unsigned";
@@ -358,9 +356,9 @@ std::optional<std::string> RapidJsonReader::getUInt64Field(const std::string_vie
 
 std::optional<std::string> RapidJsonReader::isStringField(const std::string_view fieldName) const noexcept
 {
-  if (auto err = hasField(fieldName))
+  if (const std::optional<std::string> error = hasField(fieldName))
   {
-    return err;
+    return error;
   }
   const rapidjson::Value* const found = findField(fieldName);
   if (found == nullptr)
@@ -368,7 +366,7 @@ std::optional<std::string> RapidJsonReader::isStringField(const std::string_view
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (!field.IsString())
   {
     return "Field '" + std::string(fieldName) + "' is not a string";
@@ -379,12 +377,12 @@ std::optional<std::string> RapidJsonReader::isStringField(const std::string_view
 
 std::optional<std::string> RapidJsonReader::getStringField(const std::string_view fieldName, std::optional<std::string>& value) const noexcept
 {
-  const auto& d = getDoc();
+  const rapidjson::Value& document = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
-  if (!d.IsObject())
+  if (!document.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -400,7 +398,7 @@ std::optional<std::string> RapidJsonReader::getStringField(const std::string_vie
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (!field.IsString())
   {
     return "Field '" + std::string(fieldName) + "' is not a string";
@@ -412,9 +410,9 @@ std::optional<std::string> RapidJsonReader::getStringField(const std::string_vie
 
 std::optional<std::string> RapidJsonReader::isBoolField(const std::string_view fieldName) const noexcept
 {
-  if (auto err = hasField(fieldName))
+  if (const std::optional<std::string> error = hasField(fieldName))
   {
-    return err;
+    return error;
   }
   const rapidjson::Value* const found = findField(fieldName);
   if (found == nullptr)
@@ -422,7 +420,7 @@ std::optional<std::string> RapidJsonReader::isBoolField(const std::string_view f
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (!field.IsBool())
   {
     return "Field '" + std::string(fieldName) + "' is not a boolean";
@@ -433,12 +431,12 @@ std::optional<std::string> RapidJsonReader::isBoolField(const std::string_view f
 
 std::optional<std::string> RapidJsonReader::getBoolField(const std::string_view fieldName, std::optional<bool>& value) const noexcept
 {
-  const auto& d = getDoc();
+  const rapidjson::Value& document = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
-  if (!d.IsObject())
+  if (!document.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -454,7 +452,7 @@ std::optional<std::string> RapidJsonReader::getBoolField(const std::string_view 
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (!field.IsBool())
   {
     return "Field '" + std::string(fieldName) + "' is not a boolean";
@@ -466,12 +464,12 @@ std::optional<std::string> RapidJsonReader::getBoolField(const std::string_view 
 
 std::optional<std::string> RapidJsonReader::getF32Field(const std::string_view fieldName, std::optional<float>& value) const noexcept
 {
-  const auto& d = getDoc();
+  const rapidjson::Value& document = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
-  if (!d.IsObject())
+  if (!document.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -487,7 +485,7 @@ std::optional<std::string> RapidJsonReader::getF32Field(const std::string_view f
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (!field.IsNumber())
   {
     return "Field '" + std::string(fieldName) + "' is not a number";
@@ -499,12 +497,12 @@ std::optional<std::string> RapidJsonReader::getF32Field(const std::string_view f
 
 std::optional<std::string> RapidJsonReader::getF64Field(const std::string_view fieldName, std::optional<double>& value) const noexcept
 {
-  const auto& d = getDoc();
+  const rapidjson::Value& document = getDoc();
   if (!parseOk_)
   {
     return parseError_;
   }
-  if (!d.IsObject())
+  if (!document.IsObject())
   {
     return "JSON document is not an object";
   }
@@ -520,7 +518,7 @@ std::optional<std::string> RapidJsonReader::getF64Field(const std::string_view f
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (!field.IsNumber())
   {
     return "Field '" + std::string(fieldName) + "' is not a number";
@@ -532,9 +530,9 @@ std::optional<std::string> RapidJsonReader::getF64Field(const std::string_view f
 
 std::optional<std::string> RapidJsonReader::isArrayField(const std::string_view fieldName) const noexcept
 {
-  if (auto err = hasField(fieldName))
+  if (const std::optional<std::string> error = hasField(fieldName))
   {
-    return err;
+    return error;
   }
   const rapidjson::Value* const found = findField(fieldName);
   if (found == nullptr)
@@ -542,7 +540,7 @@ std::optional<std::string> RapidJsonReader::isArrayField(const std::string_view 
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (!field.IsArray())
   {
     return "Field '" + std::string(fieldName) + "' is not an array";
@@ -553,9 +551,9 @@ std::optional<std::string> RapidJsonReader::isArrayField(const std::string_view 
 
 std::optional<std::string> RapidJsonReader::getArrayFieldSize(const std::string_view fieldName, std::uint64_t& size) const noexcept
 {
-  if (auto err = isArrayField(fieldName))
+  if (const std::optional<std::string> error = isArrayField(fieldName))
   {
-    return err;
+    return error;
   }
   const rapidjson::Value* const found = findField(fieldName);
   if (found == nullptr)
@@ -563,14 +561,14 @@ std::optional<std::string> RapidJsonReader::getArrayFieldSize(const std::string_
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
-  size              = field.Size();
+  const rapidjson::Value& field = *found;
+  size                          = field.Size();
   return std::nullopt;
 }
 
 std::unique_ptr<IDataReader> RapidJsonReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
-  if (const auto err = isArrayField(fieldName))
+  if (const std::optional<std::string> error = isArrayField(fieldName))
   {
     return nullptr;
   }
@@ -580,7 +578,7 @@ std::unique_ptr<IDataReader> RapidJsonReader::getArrayFieldElement(const std::st
     return nullptr;
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (index >= field.Size())
   {
     return nullptr;
@@ -602,9 +600,9 @@ std::unique_ptr<IDataReader> RapidJsonReader::getArrayFieldElement(const std::st
 
 std::optional<std::string> RapidJsonReader::isNestedObjectField(const std::string_view fieldName) const noexcept
 {
-  if (auto err = hasField(fieldName))
+  if (const std::optional<std::string> error = hasField(fieldName))
   {
-    return err;
+    return error;
   }
   const rapidjson::Value* const found = findField(fieldName);
   if (found == nullptr)
@@ -612,7 +610,7 @@ std::optional<std::string> RapidJsonReader::isNestedObjectField(const std::strin
     return "Field '" + std::string(fieldName) + "' not found";
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (!field.IsObject())
   {
     return "Field '" + std::string(fieldName) + "' is not an object";
@@ -623,7 +621,7 @@ std::optional<std::string> RapidJsonReader::isNestedObjectField(const std::strin
 
 std::unique_ptr<IDataReader> RapidJsonReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
-  if (const auto err = isNestedObjectField(fieldName))
+  if (const std::optional<std::string> error = isNestedObjectField(fieldName))
   {
     return nullptr;
   }
@@ -633,7 +631,7 @@ std::unique_ptr<IDataReader> RapidJsonReader::getNestedObjectField(const std::st
     return nullptr;
   }
 
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   return std::make_unique<RapidJsonReader>(field);
 }
 
@@ -650,7 +648,7 @@ std::optional<std::string> RapidJsonReader::getRawJsonField(const std::string_vi
     value = std::nullopt;
     return std::nullopt;
   }
-  const auto& field = *found;
+  const rapidjson::Value& field = *found;
   if (field.IsString())
   {
     value = std::string(field.GetString(), field.GetStringLength());
