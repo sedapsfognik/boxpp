@@ -10,7 +10,7 @@ namespace ledger::operations::managed
 Result<JournalEntrySpec> flushed(const ManagedFlushed& request) noexcept
 {
   const Account availableAccount = playerAvailableAccount(request.player_id(), request.money_config());
-  const Account floatAccount     = houseManagedFloatAccount(request.money_config());
+  const Account floatAccount     = houseManagedFloatAccount(request.money_config(), request.player_id());
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::ManagedFlushed,

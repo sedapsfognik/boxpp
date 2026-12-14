@@ -30,9 +30,11 @@ Result<JournalEntrySpec> requested(const WithdrawalRequested& request) noexcept
     .reason_id         = UpdateBalanceReason::WithdrawalRequestByPlayer,
     .idempotency_key   = key,
     .links             = payments::links(request.transaction_id(), request.state_row_id(), request.provider_tx_id()),
-    .transfers         = bonusForfeiture
-                           ? std::vector<TransferLine>{withdrawn, transfer(availableAccount, houseBonusForfeitAccount(moneyConfig), bonusForfeiture->amount())}
-                           : std::vector<TransferLine>{withdrawn},
+    .transfers =
+      bonusForfeiture
+        ? std::vector<TransferLine>{withdrawn,
+                                    transfer(availableAccount, houseBonusForfeitAccount(moneyConfig, request.player_id()), bonusForfeiture->amount())}
+        : std::vector<TransferLine>{withdrawn},
   });
 }
 

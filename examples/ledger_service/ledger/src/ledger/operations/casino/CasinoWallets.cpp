@@ -14,10 +14,10 @@ CasinoWallet walletOf(const PlayerId& playerId, const MoneyConfig& moneyConfig, 
                        .restricted       = playerBonusDepositAccount(playerId, moneyConfig, bonusId),
                        .winnings         = playerBonusWinningsAccount(playerId, moneyConfig, bonusId),
                        .allowance        = bonusAllowanceAccount(playerId, allowanceMoneyConfig(moneyConfig.currency_id()), bonusId),
-                       .allowance_source = bonusControlSourceAccount(allowanceMoneyConfig(moneyConfig.currency_id())),
+                       .allowance_source = bonusControlSourceAccount(allowanceMoneyConfig(moneyConfig.currency_id()), playerId),
                        .live             = bonusLiveAccount(playerId, slotMoneyConfig(moneyConfig.currency_id()), bonusId),
                        .slot             = bonusLiveSlotAccount(playerId, slotMoneyConfig(moneyConfig.currency_id())),
-                       .slot_source      = bonusControlSourceAccount(slotMoneyConfig(moneyConfig.currency_id())),
+                       .slot_source      = bonusControlSourceAccount(slotMoneyConfig(moneyConfig.currency_id()), playerId),
                      }),
                      "a casino wallet");
 }

@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace ledger::test
@@ -37,6 +38,9 @@ struct MemoryLedger
   std::vector<JournalEntryData> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
   std::vector<AccountData> balancesOf(OwnerType ownerType, std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
   std::optional<JournalEntryId> latestJournalEntryOf(std::uint64_t owner, AccountType type, LedgerOperation ledgerOperation) const noexcept;
+  // A sharded type's balance: the sum of its shards, refs `refPrefix` + 0 … chart::shardCount - 1
+  // ("Skrill:", "BR:" or none), owned by no one.
+  std::int64_t shardsBalance(AccountType type, const MoneyConfig& moneyConfig = kEur, const std::string& refPrefix = {}) const noexcept;
 
   // Credits player `player`'s available money (any other account: test::fund).
   void fund(std::uint64_t player, std::int64_t amount, const MoneyConfig& moneyConfig = kEur) noexcept;

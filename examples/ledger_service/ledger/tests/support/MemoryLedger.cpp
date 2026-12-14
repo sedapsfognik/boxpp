@@ -1,5 +1,6 @@
 #include "support/MemoryLedger.hpp"
 
+#include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/reconcile/Reconciler.hpp"
 #include "support/Fund.hpp"
 #include "support/TestAccounts.hpp"
@@ -48,6 +49,16 @@ std::vector<AccountData>
 MemoryLedger::balancesOf(const OwnerType ownerType, const std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig) const noexcept
 {
   return reads().balancesOf(ownerType, owner, moneyConfig);
+}
+
+std::int64_t MemoryLedger::shardsBalance(const AccountType type, const MoneyConfig& moneyConfig, const std::string& refPrefix) const noexcept
+{
+  std::int64_t sum = 0;
+  for (std::uint32_t shard = 0; shard < chart::shardCount(type); ++shard)
+  {
+    sum += balance(anyAccount(type, 0, moneyConfig, refPrefix + std::to_string(shard))).value();
+  }
+  return sum;
 }
 
 std::optional<JournalEntryId>

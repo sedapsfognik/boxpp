@@ -194,7 +194,7 @@ rolledBack(const CasinoRolledBack& request, const std::vector<RolledBack>& legs,
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
   const Account debtAccount      = playerDebtAccount(round.player_id(), moneyConfig);
   const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
-  const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig);
+  const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig, round.player_id());
   // The wallet of the bonus the round names, if it names one.
   const std::optional<CasinoWallet> wallet =
     round.bonus_id() ? std::optional<CasinoWallet>(walletOf(round.player_id(), moneyConfig, *round.bonus_id())) : std::nullopt;

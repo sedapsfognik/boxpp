@@ -399,7 +399,7 @@ TEST(Tournament, PoolFeeAndChipsFromBuyInToClose)
   expectPosted(memoryLedger.ledger.post(tournament::boughtIn(registration(bob, "T1", "tt1", 100, 10, 1500))));
   const Account poolAccount = tournamentPoolAccount(strong<ExternalRefId>("T1"), kEur);
   EXPECT_EQ(memoryLedger.balance(poolAccount), 200);
-  EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur)), 20);
+  EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseFeeIncome), 20);
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice, "tt1", kChips)), 1500);
   EXPECT_FALSE(isOpen(memoryLedger, waitlistAccount(alice, "e1")));
 
@@ -418,7 +418,7 @@ TEST(Tournament, PoolFeeAndChipsFromBuyInToClose)
   expectPosted(memoryLedger.ledger.post(tournament::prizeAwarded(test::request<TournamentPrizeAwardedValidator>(
     R"({"player_id":)" + number(bob) + R"(,"tournament_id":"T1","prize_id":"1","funds":)" + fundsJson(kEur, 250) + "}"))));
   EXPECT_EQ(memoryLedger.available(bob), 250);
-  EXPECT_EQ(memoryLedger.balance(houseOverlayExpenseAccount(kEur)), -50);
+  EXPECT_EQ(memoryLedger.balance(houseOverlayExpenseAccount(kEur, strong<ExternalRefId>("T1"))), -50);
   // The prize emptied the pool: closing moves nothing, but closes the pool and the chip issuer.
   const PostingOutcome closed = memoryLedger.ledger.post(tournament::closed(closing("T1")));
   EXPECT_EQ(closed.result(), PostingResult::NothingToPost) << test::refusalWords(closed);
@@ -674,7 +674,7 @@ Account allowanceAccount() noexcept
 
 Account forfeitAccount() noexcept
 {
-  return houseBonusForfeitAccount(kEur);
+  return houseBonusForfeitAccount(kEur, strong<PlayerId>(alice));
 }
 
 // Activates `bonus` of alice in `moneyConfig`, with its cash-out cap and qualifying deposit when given.
@@ -838,7 +838,7 @@ TEST(PaymentsCompat, WithdrawalWithAConfirmedForfeiture)
   expectPosted(withdrawalRequest(memoryLedger, alice, 60, test::uuid(11), R"(,"bonus_forfeiture":)" + fundsJson(kEur, 10)));
   EXPECT_EQ(memoryLedger.available(alice), 30);
   EXPECT_EQ(memoryLedger.balance(playerPendingWithdrawalAccount(strong<PlayerId>(alice), kEur)), 60);
-  EXPECT_EQ(memoryLedger.balance(houseBonusForfeitAccount(kEur)), 10);
+  EXPECT_EQ(memoryLedger.balance(houseBonusForfeitAccount(kEur, strong<PlayerId>(alice))), 10);
 }
 
 TEST(ManagedCompat, FlushTakesEverythingUnderTheLock)

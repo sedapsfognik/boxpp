@@ -11,7 +11,7 @@ namespace ledger::operations::managed
 Result<JournalEntrySpec> toppedUp(const ManagedToppedUp& request) noexcept
 {
   const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
-  const Account floatAccount     = houseManagedFloatAccount(moneyConfig);
+  const Account floatAccount     = houseManagedFloatAccount(moneyConfig, request.player_id());
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   return journalEntrySpec({
     .operation_id      = LedgerOperation::ManagedToppedUp,

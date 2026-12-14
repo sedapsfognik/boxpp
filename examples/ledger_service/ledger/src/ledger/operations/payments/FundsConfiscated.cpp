@@ -51,7 +51,7 @@ Result<JournalEntrySpec> confiscated(const FundsConfiscated& request) noexcept
     .idempotency_key   = request.idempotency_key(),
     .actor             = request.actor(),
     .comment           = request.comment(),
-    .transfers         = {transfer(*fromAccount, houseConfiscationAccount(moneyConfig), request.funds().amount())},
+    .transfers         = {transfer(*fromAccount, houseConfiscationAccount(moneyConfig, request.player_id()), request.funds().amount())},
   });
 }
 

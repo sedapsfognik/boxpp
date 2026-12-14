@@ -65,7 +65,7 @@ Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& f
   const CasinoWallet wallet      = walletOf(round.player_id(), moneyConfig, bonusId);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
   const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig, round.round_id());
-  const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig);
+  const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig, round.player_id());
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::CasinoWinPaid,

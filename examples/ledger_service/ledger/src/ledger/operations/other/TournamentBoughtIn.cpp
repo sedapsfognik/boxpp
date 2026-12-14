@@ -63,7 +63,7 @@ Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept
   const MoneyConfig chipsMoneyConfig                  = moneyConfigOf(request.chips());
   const Account availableAccount                      = playerAvailableAccount(request.player_id(), moneyConfig);
   const Account poolAccount                           = tournamentPoolAccount(request.tournament_id(), moneyConfig);
-  const Account feeIncomeAccount                      = houseFeeIncomeAccount(moneyConfig);
+  const Account feeIncomeAccount                      = houseFeeIncomeAccount(moneyConfig, request.player_id());
   const std::optional<TransferLine> chips             = other::transferIfAny(tournamentChipIssuerAccount(request.tournament_id(), chipsMoneyConfig),
                                                                  playerInPlayAccount(request.player_id(), chipsMoneyConfig, request.session_id()),
                                                                  request.chips().amount());

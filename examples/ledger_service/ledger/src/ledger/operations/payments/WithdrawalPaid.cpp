@@ -49,11 +49,11 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request) noexcept
   std::vector<TransferLine> transfers{*paidOut.value};
   if (feeToHouse)
   {
-    transfers.push_back(transfer(pendingAccount, houseFeeIncomeAccount(moneyConfig), feeToHouse->amount()));
+    transfers.push_back(transfer(pendingAccount, houseFeeIncomeAccount(moneyConfig, request.player_id()), feeToHouse->amount()));
   }
   if (tax && taxCountry)
   {
-    transfers.push_back(transfer(pendingAccount, taxPayableAccount(*taxCountry, moneyConfig), tax->amount()));
+    transfers.push_back(transfer(pendingAccount, taxPayableAccount(*taxCountry, moneyConfig, request.player_id()), tax->amount()));
   }
   return journalEntrySpec({
     .operation_id      = LedgerOperation::WithdrawalPaid,

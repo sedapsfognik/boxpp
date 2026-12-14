@@ -11,7 +11,7 @@ namespace ledger::operations::compensation
 Result<JournalEntrySpec> paid(const CompensationPaid& request) noexcept
 {
   const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
-  const Account expenseAccount   = houseCompensationExpenseAccount(moneyConfig);
+  const Account expenseAccount   = houseCompensationExpenseAccount(moneyConfig, request.player_id());
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   return journalEntrySpec({
     .operation_id      = LedgerOperation::CompensationPaid,

@@ -27,7 +27,7 @@ Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noe
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
   const Cents amount            = asCents(request.funds().amount());
   const Account poolAccount     = tournamentPoolAccount(request.tournament_id(), moneyConfig);
-  const Account overlayAccount  = houseOverlayExpenseAccount(moneyConfig);
+  const Account overlayAccount  = houseOverlayExpenseAccount(moneyConfig, request.tournament_id());
   const Account winnerAccount   = playerAvailableAccount(request.player_id(), moneyConfig);
   return journalEntrySpec(
     {

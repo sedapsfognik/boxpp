@@ -127,7 +127,7 @@ Result<JournalEntrySpec> bonusSettled(const CasinoBonusSettled& request) noexcep
   const Cents bonusBalance       = asCents(request.bonus_balance().amount());
   const CasinoWallet wallet      = walletOf(request.player_id(), moneyConfig, request.bonus_id());
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
-  const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig);
+  const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig, request.player_id());
   // house_bonus_expense(campaign) pays the bonus money that becomes real.
   const Account expenseAccount = houseBonusExpenseAccount(moneyConfig, request.campaign_id());
   const Cents frozenCap        = cap ? asCents(cap->amount()) : asCents(0);

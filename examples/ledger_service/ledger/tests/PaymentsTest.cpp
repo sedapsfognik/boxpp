@@ -189,7 +189,7 @@ TEST(Payments, DepositAbsorbedFeeGoesToPspExpense)
   MemoryLedger memoryLedger;
   ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(100, kDeposit1, R"(,"house_absorbed_fee":)" + eurJson(3)))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(1), 100);
-  EXPECT_EQ(memoryLedger.balance(housePspFeeExpenseAccount(kEur, kProvider)), -3);
+  EXPECT_EQ(memoryLedger.balance(housePspFeeExpenseAccount(kEur, kProvider, transaction(kDeposit1))), -3);
   EXPECT_EQ(clearingBalance(memoryLedger), -97) << "the provider owes us 97";
 }
 
@@ -237,7 +237,7 @@ TEST(Payments, DebtWriteOff)
   EXPECT_TRUE(test::refused<DebtWrittenOffValidator>(writeOffJson("wo-1", R"(,"comment":"support ticket 42")"))) << "needs actor";
   ASSERT_EQ(memoryLedger.ledger.post(debt::writtenOff(writeOffOf("wo-1"))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(debtAccount()), 0);
-  EXPECT_EQ(memoryLedger.balance(houseBadDebtExpenseAccount(kEur)), -40);
+  EXPECT_EQ(memoryLedger.balance(houseBadDebtExpenseAccount(kEur, kPlayer)), -40);
   EXPECT_EQ(memoryLedger.ledger.post(debt::writtenOff(writeOffOf("wo-2"))).result(), PostingResult::PreconditionFailed);
 }
 
@@ -283,8 +283,8 @@ TEST(Payments, WithdrawalLifecycle)
   ASSERT_EQ(memoryLedger.ledger.post(withdrawal::paid(paidOf(200, kWithdrawal1, feeAndTax))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(pendingAccount()), 0);
   EXPECT_EQ(clearingBalance(memoryLedger), 180);
-  EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur)), 5);
-  EXPECT_EQ(memoryLedger.balance(taxPayableAccount(test::strong<ledger_api::CountryCode>("BR"), kEur)), 15);
+  EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur, kPlayer)), 5);
+  EXPECT_EQ(memoryLedger.balance(taxPayableAccount(test::strong<ledger_api::CountryCode>("BR"), kEur, kPlayer)), 15);
 
   // Can't pay out more than is pending.
   EXPECT_EQ(memoryLedger.ledger.post(withdrawal::paid(paidOf(10, kWithdrawal2))).result(), PostingResult::InsufficientFunds);
@@ -315,7 +315,7 @@ TEST(Payments, WithdrawalCancelAndPrmDecline)
   };
   EXPECT_TRUE(test::refused<FundsConfiscatedValidator>(confiscationJson(R"(,"comment":"support ticket 42")"))) << "needs actor";
   ASSERT_EQ(memoryLedger.ledger.post(funds::confiscated(test::request<FundsConfiscatedValidator>(confiscationJson(kStaff)))).result(), PostingResult::Posted);
-  EXPECT_EQ(memoryLedger.balance(houseConfiscationAccount(kEur)), 150);
+  EXPECT_EQ(memoryLedger.balance(houseConfiscationAccount(kEur, kPlayer)), 150);
   EXPECT_TRUE(ledger::isClean(memoryLedger.reconcile()));
 }
 

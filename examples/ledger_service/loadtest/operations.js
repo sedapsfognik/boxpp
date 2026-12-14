@@ -302,7 +302,7 @@ function pokerCashFlow() {
   post('/poker/waitlist/reserve', { player_id: p2, idempotency_key: ref(), waitlist_entry_id: seat, funds: funds(2500) });
   post('/poker/buy_in', { player_id: p2, idempotency_key: ref(), reason_id: R.BUY_IN, table_id: table, funds: funds(2000), waitlist_entry_id: seat });
   const hand = (id, players, reason) => post('/poker/hand_nets/settle',
-    { idempotency_key: `hand:${table}:${id}`, table_id: table, hand_id: id, rake: funds(50), reason_id: reason, players });
+    { idempotency_key: `hand:${table}:${id}`, table_id: table, hand_id: `${table}:${id}`, rake: funds(50), reason_id: reason, players });
   hand('1', [
     { player_id: p1, net: funds(-500), participation: 300000, left_table: false },
     { player_id: p2, net: funds(450), participation: 200000, left_table: false },
@@ -344,7 +344,7 @@ function tournamentFlow() {
   post('/tournament/refund', seat(c, { buy_in: funds(1000), fee: funds(100), reason_id: R.TOURNAMENT_LOGIC_ERROR_RESTORE, chip_config: CHIPS }));
   post('/tournament/buy_in', seat(a, { buy_in: funds(1000), fee: funds(100), chips: funds(5000, CHIPS), reason_id: R.REBUY }));
   post('/poker/hand_nets/settle', {
-    idempotency_key: `hand:${session}:1`, table_id: session, hand_id: '1', rake: funds(0, CHIPS), reason_id: R.WIN_LOSS,
+    idempotency_key: `hand:${session}:1`, table_id: session, hand_id: `${session}:1`, rake: funds(0, CHIPS), reason_id: R.WIN_LOSS,
     players: [
       { player_id: a, net: funds(10000, CHIPS), participation: 0, left_table: false },
       { player_id: b, net: funds(-10000, CHIPS), participation: 0, left_table: true },

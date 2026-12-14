@@ -60,21 +60,21 @@ operation. The original is never touched.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 112 | #1 player_available · p101 | #75 house_compensation_expense | 300 |
+| 112 | #1 player_available · p101 | #80 house_compensation_expense · shard 25 | 300 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 223 | 112 | #1 player_available · p101 | 20 | -300 | 2930 |
-| 224 | 112 | #75 house_compensation_expense | 2 | +300 | 0 |
+| 224 | 112 | #80 house_compensation_expense · shard 25 | 2 | +300 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 3230 → 2930 | 19 → 20 | Open |
-| #75 house_compensation_expense | EUR | -300 → 0 | 1 → 2 | Open |
+| #80 house_compensation_expense · shard 25 | EUR | -300 → 0 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -96,7 +96,7 @@ operation. The original is never touched.
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "",
+        "ref": "25",
         "status_id": 1,
         "type_id": 53
       }

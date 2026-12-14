@@ -32,7 +32,7 @@ Result<JournalEntrySpec> refunded(const TournamentRefunded& request) noexcept
       .links             = {competitionLink(request.tournament_id())},
       .transfers         = other::transfersThatMove({
         other::transferIfAny(tournamentPoolAccount(request.tournament_id(), moneyConfig), availableAccount, request.buy_in().amount()),
-        other::transferIfAny(houseFeeIncomeAccount(moneyConfig), availableAccount, request.fee().amount()),
+        other::transferIfAny(houseFeeIncomeAccount(moneyConfig, request.player_id()), availableAccount, request.fee().amount()),
       }),
       .reads             = {heldAccount, chipIssuerAccount},
       .planner_input     = "burn:" + jsonText(heldAccount),
