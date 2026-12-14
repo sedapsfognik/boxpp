@@ -14,13 +14,6 @@ namespace boxpp
 //   reader.getStringField("name", name);  // name == "John"
 class RapidJsonReader : public IDataReader
 {
-private:
-  mutable rapidjson::Document doc_;
-  mutable bool parsed_{false};
-  mutable bool parseOk_{true};
-  mutable std::string parseError_{};
-  std::string raw_;
-
 public:
   explicit RapidJsonReader(const rapidjson::Value& value) noexcept;
   explicit RapidJsonReader(const std::string& jsonText) noexcept;
@@ -51,6 +44,12 @@ public:
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 private:
+  mutable rapidjson::Document doc_;
+  mutable bool parsed_{false};
+  mutable bool parseOk_{true};
+  mutable std::string parseError_{};
+  std::string raw_;
+
   const rapidjson::Value& getDoc() const noexcept;
   // The field of the parsed object, or nullptr (not parsed, not an object, or no such field).
   const rapidjson::Value* findField(std::string_view fieldName) const noexcept;

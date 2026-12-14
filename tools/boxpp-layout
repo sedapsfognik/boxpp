@@ -16,7 +16,10 @@ Exit status 1 lists every violation as `file:line: rule`. The rules it can see:
 - the class, struct or enum a `.hpp` defines gives the file its name;
 - a `.tpp` has its `.hpp` beside it, which includes it as its last include;
 - a `.cpp` outside the tests defines no class or struct of its own at namespace scope (a helper
-  type gets its own file; a member type defined out of line, `struct Foo::Impl {`, is fine).
+  type gets its own file; a member type defined out of line, `struct Foo::Impl {`, is fine);
+- a class or struct, in any file, reads from its interface down: `public:` first, then
+  `protected:`, then `private:` (a `class` that starts with members before any label starts
+  private, so its first label is `public:`).
 
 Comments and string literals are ignored.
 """
@@ -148,6 +151,39 @@ class Scan:
                 start = m.end()
 
 
+CLASS_HEAD = re.compile(r"(?<![\w:])(?<!enum )(?<!enum  )(class|struct)\s+(?:alignas\([^)]*\)\s*)?[A-Za-z_][\w:]*(?:\s*<[^;{()]*>)?\s*(?:final\s*)?(?::[^;{()]*)?\{")
+ACCESS_LABEL = re.compile(r"(?<![\w:])(public|protected|private)\s*:(?!:)")
+ACCESS_RANK = {"public": 0, "protected": 1, "private": 2}
+
+
+def access_order_problems(code: str) -> List[tuple]:
+    """(line, kind) of each class or struct whose access labels aren't public, protected, private."""
+    found = []
+    for head in CLASS_HEAD.finditer(code):
+        if re.search(r"\benum\s+$", code[max(0, head.start() - 10):head.start()]):
+            continue
+        open_brace = head.end() - 1
+        depth = 0
+        labels = []  # (offset in code, access) at the class's own level
+        for m in re.finditer(r"[{}]|(?<![\w:])(?:public|protected|private)\s*:(?!:)", code[open_brace:]):
+            token = m.group(0)
+            if token == "{":
+                depth += 1
+            elif token == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            elif depth == 1:
+                labels.append((open_brace + m.start(), token.split()[0].rstrip(":")))
+        before_first = code[open_brace + 1:labels[0][0]] if labels else ""
+        implicit = "private" if head.group(1) == "class" else "public"
+        order = ([implicit] if labels and before_first.strip() else []) + [a for _, a in labels]
+        ranks = [ACCESS_RANK[a] for a in order]
+        if ranks != sorted(ranks):
+            found.append((line_of(code, head.start()), head.group(1)))
+    return found
+
+
 def check_text(path: str, text: str, location: Path = None) -> List[str]:
     """Every violation in `text`, the content of `path`, as `path:line: rule`. `location` is where
     the file is (for the files beside it), when `path` is only how it is shown."""
@@ -188,6 +224,8 @@ def check_text(path: str, text: str, location: Path = None) -> List[str]:
             includes = re.findall(r'#include\s+[<"]([^>"]+)[>"]', header.read_text(encoding="utf-8"))
             if not includes or Path(includes[-1]).name != p.name:
                 problems.append(f"{path}:1: {header.name} must include it as its last include")
+    for line, kind in access_order_problems(code):
+        problems.append(f"{path}:{line}: {kind} sections out of order: public first, then protected, then private")
     if suffix == ".cpp" and "tests" not in p.parts:
         for kind, type_name, line in scan.types:
             if "::" not in type_name:

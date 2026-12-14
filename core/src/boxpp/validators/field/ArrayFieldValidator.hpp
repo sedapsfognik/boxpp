@@ -16,10 +16,6 @@ namespace boxpp
 template<typename ElementValidator>
 class ArrayFieldValidator : public FieldValidatorBase
 {
-private:
-  std::optional<std::uint64_t> minLength_;
-  std::optional<std::uint64_t> maxLength_;
-
 public:
   explicit ArrayFieldValidator(const std::string& fieldName,
                                std::optional<std::uint64_t> minLength = std::nullopt,
@@ -28,6 +24,10 @@ public:
                                bool isNullable                        = false) noexcept;
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
+
+private:
+  std::optional<std::uint64_t> minLength_;
+  std::optional<std::uint64_t> maxLength_;
 };
 
 } // namespace boxpp

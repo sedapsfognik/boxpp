@@ -406,8 +406,9 @@ class TestGeneratedService(unittest.TestCase):
                      'return HttpMainGetNotesIdResult(500, boxpp::httpErrorJson("Internal server error"), '
                      '"application/json");'):
             self.assertIn(line, result)
-        # unsendable() is private: only the constructors use it.
-        self.assertLess(header.index("unsendable(const std::string& detail)"), header.index("public:"))
+        # unsendable() is private (below the public constructors): only the constructors use it.
+        self.assertLess(header.index("public:"), header.index("private:"))
+        self.assertLess(header.index("private:"), header.index("unsendable(const std::string& detail)"))
         header = gen.generate_endpoint_header(_spec(main), op)
         self.assertIn("#include <spdlog/spdlog.h>", header)
         self.assertNotIn("<stdexcept>", header)

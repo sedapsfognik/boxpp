@@ -609,17 +609,8 @@ def generate_result_header(spec: Dict, operation: Dict) -> str:
         f"// boxpp adds {derived} by itself (as a JSON Error).",
         f"class {cls} : public boxpp::HttpResponse",
         "{",
-        f"  {cls}(std::uint16_t status, std::string body, std::string mime) noexcept;",
-        "",
+        "public:",
     ]
-    if _sends_models(operation):
-        lines += [
-            "  // boxpp's 500 for a handler result it can't send. The client gets a generic Error: the detail",
-            "  // (a refusal may quote field values) is only logged.",
-            f"  static {cls} unsendable(const std::string& detail) noexcept;",
-            "",
-        ]
-    lines.append("public:")
     for r in operation.get("responses") or []:
         status, fn = r["code"], r["name"]
         if r["none"]:
@@ -640,6 +631,14 @@ def generate_result_header(spec: Dict, operation: Dict) -> str:
                       f"  static {cls} {fn}(const std::shared_ptr<{m}>& body) noexcept;",
                       f"  // A model made by {m}Validator::create: one it refused is a 500.",
                       f"  static {cls} {fn}(const {m}Validator::CreateResult& made) noexcept;"]
+    lines += ["", "private:", f"  {cls}(std::uint16_t status, std::string body, std::string mime) noexcept;"]
+    if _sends_models(operation):
+        lines += [
+            "",
+            "  // boxpp's 500 for a handler result it can't send. The client gets a generic Error: the detail",
+            "  // (a refusal may quote field values) is only logged.",
+            f"  static {cls} unsendable(const std::string& detail) noexcept;",
+        ]
     lines += ["};", ""]
     return "\n".join(lines)
 

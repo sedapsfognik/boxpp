@@ -98,7 +98,7 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   integers `except: [..]` (values the range allows but the field doesn't, e.g.
   `except: [0]`; each must lie in the range). Patterns use Boost.Regex.
 - Generated: `<Model>.hpp` / `.cpp`, an immutable class with const getters and a
-  constructor that takes a private key (`ConstructKey`) only its validator can name,
+  constructor that takes a key (`ConstructKey`) only its validator can make,
   plus `<Model>Validator.hpp` / `.tpp` / `.cpp`, the only way to build one
   (`create(...)` → `CreateResult`, `read(reader)` from an open reader, `write<T>()` →
   `WriteResult`). A model instance is valid by construction.

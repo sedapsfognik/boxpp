@@ -118,7 +118,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   no `throw`, no throwing library call (`*opt` after its check, never `.value()` on an
   optional; nlohmann `find()` / `is_…()` before `get<…>()`, `dump()` with
   `error_handler_t::replace`), no subscript (a range-for), no `new` (a model's constructor
-  takes its private `ConstructKey`, so only its validator builds one, with
+  takes its `ConstructKey`, which only its validator can make, so only it builds one, with
   `std::make_shared`), and `noexcept` on every emitted function except the raw Pistache
   handlers the service class declares: like every handler they run inside the handler guard
   and may throw (`onInit`/`onShutdown`, the `setup*Routes` overrides and the constructor are

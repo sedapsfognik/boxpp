@@ -15,19 +15,6 @@ namespace boxpp
 //   reader.getStringField("name", name);  // name == "John"
 class NlohmannJsonReader : public IDataReader
 {
-private:
-  // The field of the parsed object, or nullptr (not an object, or no such field).
-  const nlohmann::json* findField(std::string_view fieldName) const noexcept;
-
-  // The document lives on the heap so that this header only needs
-  // <nlohmann/json_fwd.hpp>; json_ refers to it (filled lazily from raw_).
-  std::unique_ptr<nlohmann::json> document_;
-  nlohmann::json& json_;
-  mutable bool parsed_{false};
-  mutable bool parseOk_{true};
-  mutable std::string parseError_{};
-  std::string raw_;
-
 public:
   explicit NlohmannJsonReader(const nlohmann::json& json) noexcept;
   explicit NlohmannJsonReader(const std::string& jsonText) noexcept;
@@ -57,6 +44,19 @@ public:
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
   std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
+
+private:
+  // The field of the parsed object, or nullptr (not an object, or no such field).
+  const nlohmann::json* findField(std::string_view fieldName) const noexcept;
+
+  // The document lives on the heap so that this header only needs
+  // <nlohmann/json_fwd.hpp>; json_ refers to it (filled lazily from raw_).
+  std::unique_ptr<nlohmann::json> document_;
+  nlohmann::json& json_;
+  mutable bool parsed_{false};
+  mutable bool parseOk_{true};
+  mutable std::string parseError_{};
+  std::string raw_;
 };
 
 } // namespace boxpp

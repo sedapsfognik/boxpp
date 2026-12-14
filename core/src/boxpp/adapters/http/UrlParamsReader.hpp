@@ -14,19 +14,6 @@ namespace boxpp
 //   reader.getInt64Field("playerId", playerId);  // playerId == 123
 class UrlParamsReader : public IDataReader
 {
-private:
-  mutable std::map<std::string, std::string> params_;
-  mutable bool parsed_{false};
-  mutable bool parseOk_{true};
-  mutable std::string parseError_{};
-  std::string raw_;
-  std::string pathPattern_;
-  std::string actualPath_;
-
-  void parseQueryString() const noexcept;
-  void parsePathParams() const noexcept;
-  std::string urlDecode(std::string_view text) const noexcept;
-
 public:
   explicit UrlParamsReader(const std::string& queryString) noexcept;
   explicit UrlParamsReader(const std::map<std::string, std::string>& params) noexcept;
@@ -56,6 +43,19 @@ public:
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
   std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
+
+private:
+  mutable std::map<std::string, std::string> params_;
+  mutable bool parsed_{false};
+  mutable bool parseOk_{true};
+  mutable std::string parseError_{};
+  std::string raw_;
+  std::string pathPattern_;
+  std::string actualPath_;
+
+  void parseQueryString() const noexcept;
+  void parsePathParams() const noexcept;
+  std::string urlDecode(std::string_view text) const noexcept;
 };
 
 } // namespace boxpp

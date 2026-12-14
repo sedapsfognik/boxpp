@@ -16,10 +16,6 @@ namespace boxpp
 //   reader.getInt32Field("x-player-id", id);  // id == 42
 class PistacheHeaderReader : public IDataReader
 {
-private:
-  std::map<std::string, std::string> headers_;
-  std::string normalizeHeaderName(std::string_view name) const noexcept;
-
 public:
   explicit PistacheHeaderReader(const std::map<std::string, std::string>& headers) noexcept;
 
@@ -47,6 +43,10 @@ public:
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
   std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
+
+private:
+  std::map<std::string, std::string> headers_;
+  std::string normalizeHeaderName(std::string_view name) const noexcept;
 };
 
 } // namespace boxpp

@@ -16,9 +16,6 @@ namespace boxpp
 //   reader.getStringField("name", name);  // name == "John"
 class PistacheFormDataReader : public IDataReader
 {
-private:
-  std::map<std::string, std::string> formData_;
-
 public:
   explicit PistacheFormDataReader(const std::map<std::string, std::string>& formData) noexcept;
 
@@ -46,6 +43,9 @@ public:
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
   std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
+
+private:
+  std::map<std::string, std::string> formData_;
 };
 
 } // namespace boxpp

@@ -1059,12 +1059,6 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     out.append(f"#include \"{model_name}.hpp\"\n\n")
     
     out.append(f"class {class_name} : public boxpp::ObjectValidatorBase, public boxpp::IModelValidator<{model_name}> {{\n")
-    
-    # Friend declarations for internal components that need to instantiate validators
-    out.append(f"    template <typename> friend class boxpp::NestedObjectFieldValidator;\n")
-    out.append(f"    template <typename> friend class boxpp::ArrayFieldValidator;\n")
-    out.append(f"    template <typename> friend struct boxpp::detail::ElementValidatorInvoker;\n\n")
-    
     out.append("public:\n")
 
     out.append(_generate_static_create_decls(defn))
@@ -1094,6 +1088,10 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     out.append(f"    {class_name}() noexcept;\n\n")
 
     out.append("private:\n")
+    # The field validators build a nested model's or an element's validator.
+    out.append(f"    template <typename> friend class boxpp::NestedObjectFieldValidator;\n")
+    out.append(f"    template <typename> friend class boxpp::ArrayFieldValidator;\n")
+    out.append(f"    template <typename> friend struct boxpp::detail::ElementValidatorInvoker;\n\n")
 
     if members:
         out.append(members + "\n\n")
@@ -1508,8 +1506,8 @@ def _generate_comparison_impls(defn: ModelDef) -> str:
 def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     """(<Model>.hpp, <Model>.cpp): the immutable model, declared, and its members, defined.
 
-    A model is built only through its validator's create() (the constructor takes a private
-    ConstructKey only the validator can name) and is read and written only by the validator.
+    A model is built only through its validator's create() (the constructor takes a ConstructKey
+    only the validator can make) and is read and written only by the validator.
     """
     class_name = defn.object_name
     validator_name = f"{class_name}Validator"
@@ -1545,10 +1543,6 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     out.append(f"class {validator_name};\n\n")
 
     out.append(f"class {class_name} : public boxpp::IModel {{\n")
-    out.append(f"    friend class {validator_name};\n")
-    out.append(f"    // Only {validator_name} can name the key, so only it builds a {class_name} (with std::make_shared).\n")
-    out.append("    struct ConstructKey {\n        explicit ConstructKey() noexcept;\n    };\n")
-    out.append("\n")
     out.append("public:\n")
     out.append(f"    using Ptr = std::shared_ptr<{class_name}>;\n")
     out.append(f"    using CPtr = std::shared_ptr<const {class_name}>;\n")
@@ -1565,6 +1559,8 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     out.append("\n")
     out.append(_generate_comparison_decls(defn))
     out.append("\n")
+    out.append(f"    // Only {validator_name} can make a key, so only it builds a {class_name} (with std::make_shared).\n")
+    out.append(f"    class ConstructKey {{\n        friend class {validator_name};\n        explicit ConstructKey() noexcept;\n    }};\n\n")
     out.append(_generate_private_ctor_decl(defn))
     out.append("\n")
     out.append("private:\n")
@@ -1594,11 +1590,11 @@ def _ctor_params(defn: ModelDef) -> str:
 
 
 def _generate_private_ctor_decl(defn: ModelDef) -> str:
-    """The constructor's declaration: public, but it takes the private ConstructKey, so only the
-    validator (a friend) can call it, through std::make_shared."""
+    """The constructor's declaration: public, but it takes a ConstructKey, which only the
+    validator (its friend) can make, so only it calls the constructor, through std::make_shared."""
     class_name = defn.object_name
     params = _ctor_params(defn)
-    comment = f"    // Public for std::make_shared; only {class_name}Validator can name a ConstructKey.\n"
+    comment = f"    // Public for std::make_shared; only {class_name}Validator can make a ConstructKey.\n"
     if not params:
         return comment + f"    explicit {class_name}(ConstructKey) noexcept;\n"
     return comment + f"    {class_name}(ConstructKey, {params}) noexcept;\n"

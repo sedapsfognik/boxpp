@@ -14,10 +14,6 @@ namespace boxpp
 template<typename T>
 class DoubleFieldValidator : public FieldValidatorBase
 {
-private:
-  std::optional<T> minValue_;
-  std::optional<T> maxValue_;
-
 public:
   explicit DoubleFieldValidator(const std::string& fieldName,
                                 std::optional<T> minValue = std::nullopt,
@@ -27,6 +23,10 @@ public:
 
   std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
   std::optional<std::string> validateValue(T value) const noexcept;
+
+private:
+  std::optional<T> minValue_;
+  std::optional<T> maxValue_;
 };
 
 } // namespace boxpp

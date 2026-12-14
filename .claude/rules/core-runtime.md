@@ -85,9 +85,8 @@ not public.
 
 ## Invariants
 
-- Models stay immutable, with a constructor that takes the model's private
-  `ConstructKey` (so only the friend validator can build one) and a friend validator. Never
-  add setters.
+- Models stay immutable, with a constructor that takes the model's `ConstructKey`, which only
+  its validator (the key's friend) can make, so only the validator builds one. Never add setters.
 - When a generator emits something new, the runtime support and a test land in
   the same change.
 - Dependencies are in `core/conanfile.txt` (core only) and the root

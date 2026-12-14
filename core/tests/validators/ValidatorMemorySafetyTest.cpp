@@ -14,10 +14,6 @@ using json = nlohmann::json;
 // Proof 1: Field validators are owned by derived class as member variables
 class SimpleValidator : public boxpp::ObjectValidatorBase
 {
-private:
-  boxpp::StringFieldValidator nameValidator_{"name", std::nullopt, 1, 50};
-  boxpp::IntegerFieldValidator<std::int32_t> ageValidator_{"age", 0, 120};
-
 public:
   SimpleValidator()
   {
@@ -28,6 +24,10 @@ public:
   // Destructor: validators destroyed AFTER base class destructor
   // Order: ~ObjectValidatorBase() runs, THEN ~ageValidator_, THEN
   // ~nameValidator_
+
+private:
+  boxpp::StringFieldValidator nameValidator_{"name", std::nullopt, 1, 50};
+  boxpp::IntegerFieldValidator<std::int32_t> ageValidator_{"age", 0, 120};
 };
 
 TEST(ValidatorMemorySafety, MemberValidatorsHaveCorrectLifetime)
@@ -76,9 +76,6 @@ TEST(ValidatorMemorySafety, BaseClassNeverDeletesValidators)
 
   class TestValidator : public boxpp::ObjectValidatorBase
   {
-  private:
-    boxpp::IntegerFieldValidator<std::int32_t> idValidator_{"id"};
-
   public:
     TestValidator()
     {
@@ -87,6 +84,9 @@ TEST(ValidatorMemorySafety, BaseClassNeverDeletesValidators)
 
     // ~TestValidator() -> ~ObjectValidatorBase() (clears validators_ vector)
     //                  -> ~idValidator_ (automatic cleanup)
+
+  private:
+    boxpp::IntegerFieldValidator<std::int32_t> idValidator_{"id"};
   };
 
   const TestValidator validator;
@@ -100,12 +100,6 @@ TEST(ValidatorMemorySafety, MultipleValidatorsShareBaseStorage)
   // Proof: Multiple validators, all owned by derived class
   class ComplexValidator : public boxpp::ObjectValidatorBase
   {
-  private:
-    boxpp::StringFieldValidator field1_{"field1", std::nullopt, 1, 10};
-    boxpp::StringFieldValidator field2_{"field2", std::nullopt, 1, 10};
-    boxpp::IntegerFieldValidator<std::int32_t> field3_{"field3"};
-    boxpp::IntegerFieldValidator<std::int64_t> field4_{"field4"};
-
   public:
     ComplexValidator()
     {
@@ -114,6 +108,12 @@ TEST(ValidatorMemorySafety, MultipleValidatorsShareBaseStorage)
       registerValidator(field3_); // validators_[2] = &field3_
       registerValidator(field4_); // validators_[3] = &field4_
     }
+
+  private:
+    boxpp::StringFieldValidator field1_{"field1", std::nullopt, 1, 10};
+    boxpp::StringFieldValidator field2_{"field2", std::nullopt, 1, 10};
+    boxpp::IntegerFieldValidator<std::int32_t> field3_{"field3"};
+    boxpp::IntegerFieldValidator<std::int64_t> field4_{"field4"};
   };
 
   const ComplexValidator validator;

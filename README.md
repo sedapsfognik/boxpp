@@ -285,14 +285,14 @@ public:
     bool operator!=(const UserProfile& other) const noexcept;
     bool operator<(const UserProfile& other) const noexcept;
 
-    // Public, but it takes a key only UserProfileValidator can name (a passkey):
-    // the validator is still the only way to build one, with std::make_shared.
+    // Only UserProfileValidator can make a key (a passkey), so the validator is still the
+    // only way to build one, with std::make_shared.
+    class ConstructKey { friend class UserProfileValidator; explicit ConstructKey() noexcept; };
+
+    // Public for std::make_shared, but it takes the key.
     UserProfile(ConstructKey, /* every field, in the spec's order */) noexcept;
 
 private:
-    friend class UserProfileValidator;
-    struct ConstructKey { explicit ConstructKey() = default; };
-
     // No setters: nothing changes a model after its validator built it
     int64_t userId_;
     std::optional<double> rating_;

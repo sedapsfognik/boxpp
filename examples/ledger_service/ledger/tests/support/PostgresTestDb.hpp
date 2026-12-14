@@ -19,13 +19,15 @@ namespace ledger::test
 // applies them; dropped in the destructor.
 class PostgresTestDb
 {
-  // Only create() builds one (through std::make_unique, which needs a public constructor).
-  struct ConstructKey
+public:
+  // Only PostgresTestDb can make a key, so only create() builds one (through std::make_unique,
+  // which needs a public constructor).
+  class ConstructKey
   {
+    friend class PostgresTestDb;
     explicit ConstructKey() noexcept;
   };
 
-public:
   PostgresTestDb(ConstructKey, std::unique_ptr<sqlpp::postgresql::connection> admin) noexcept;
   ~PostgresTestDb() noexcept;
 

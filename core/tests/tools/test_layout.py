@@ -71,6 +71,20 @@ class TestRules(unittest.TestCase):
         self.assertFlags("Foo.cpp", "namespace\n{\nstruct Helper\n{\n};\n}\n", "struct Helper defined in a .cpp")
         self.assertClean("Foo.cpp", "struct Foo::Impl\n{\n};\nint Foo::f() const noexcept\n{\n  return 1;\n}\n")
 
+    def test_public_comes_first(self):
+        self.assertFlags("Foo.hpp", "class Foo\n{\n  int a_;\n\npublic:\n  Foo() noexcept;\n};\n", "out of order")
+        self.assertFlags("Foo.hpp", "class Foo\n{\nprivate:\n  int a_;\npublic:\n  Foo() noexcept;\n};\n", "out of order")
+        self.assertFlags("Foo.hpp", "struct Foo\n{\nprotected:\n  int a_;\npublic:\n  int b_;\n};\n", "out of order")
+        self.assertFlags("Foo.hpp", "class Foo\n{\n  friend class Bar;\npublic:\n  Foo() noexcept;\n};\n", "out of order")
+        self.assertFlags("FooTest.cpp", "TEST(A, B)\n{\n  class Local\n  {\n    int a_;\n  public:\n    int f();\n  };\n}\n", "out of order")
+        self.assertClean(
+            "Foo.hpp",
+            "class Foo : public Base, private Other\n{\npublic:\n  Foo() noexcept;\n  class Key\n  {\n    friend class Bar;\n    Key() noexcept;\n  };\n"
+            "\nprotected:\n  int p_ = 0;\n\nprivate:\n  int a_ = 0;\n};\n",
+        )
+        self.assertClean("Foo.hpp", "enum class Foo : int\n{\n  A,\n};\n")
+        self.assertClean("Foo.hpp", "struct Foo\n{\n  int a = 0;\n\nprivate:\n  int b_ = 0;\n};\n")
+
     def test_macro_headers_may_hold_bodies(self):
         self.assertClean("HttpRouteMacros.hpp", "#define BOXPP_X(a) \\\n  void a()\n")
 
