@@ -37,9 +37,10 @@ std::optional<std::string> Catalog::addOwnerType(const OwnerTypeDef& definition)
   return ownerTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate owner type " + ledger_api::toStringStd(definition.id()));
 }
 
-std::optional<std::string> Catalog::addRefType(const RefTypeDef& definition) noexcept
+std::optional<std::string> Catalog::addAccountRefType(const AccountRefTypeDef& definition) noexcept
 {
-  return refTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate ref type " + ledger_api::toStringStd(definition.id()));
+  return accountRefTypes_.emplace(definition.id(), definition).second ? std::nullopt
+                                                                      : fail("duplicate account ref type " + ledger_api::toStringStd(definition.id()));
 }
 
 std::optional<std::string> Catalog::addLinkType(const LinkTypeDef& definition) noexcept
@@ -54,9 +55,9 @@ std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& definit
   {
     return fail("account type " + code + ": unknown owner type");
   }
-  if (definition.ref_type_id() && !refType(*definition.ref_type_id()))
+  if (definition.ref_type_id() && !accountRefType(*definition.ref_type_id()))
   {
-    return fail("account type " + code + ": unknown ref type");
+    return fail("account type " + code + ": unknown account ref type");
   }
   const bool codeTaken = std::any_of(accountTypes_.begin(),
                                      accountTypes_.end(),
@@ -104,9 +105,9 @@ std::optional<std::string> Catalog::addOwnerType(const Result<OwnerTypeDef>& def
   return definition.value ? addOwnerType(*definition.value) : fail("owner type: " + definition.error);
 }
 
-std::optional<std::string> Catalog::addRefType(const Result<RefTypeDef>& definition) noexcept
+std::optional<std::string> Catalog::addAccountRefType(const Result<AccountRefTypeDef>& definition) noexcept
 {
-  return definition.value ? addRefType(*definition.value) : fail("ref type: " + definition.error);
+  return definition.value ? addAccountRefType(*definition.value) : fail("account ref type: " + definition.error);
 }
 
 std::optional<std::string> Catalog::addLinkType(const Result<LinkTypeDef>& definition) noexcept
@@ -194,9 +195,9 @@ const OwnerTypeDef* Catalog::ownerType(const OwnerType id) const noexcept
   return boxpp::valueAt(ownerTypes_, id);
 }
 
-const RefTypeDef* Catalog::refType(const RefType id) const noexcept
+const AccountRefTypeDef* Catalog::accountRefType(const AccountRefType id) const noexcept
 {
-  return boxpp::valueAt(refTypes_, id);
+  return boxpp::valueAt(accountRefTypes_, id);
 }
 
 const LinkTypeDef* Catalog::linkType(const LinkType id) const noexcept
@@ -253,9 +254,9 @@ const std::map<OwnerType, OwnerTypeDef>& Catalog::ownerTypes() const noexcept
   return ownerTypes_;
 }
 
-const std::map<RefType, RefTypeDef>& Catalog::refTypes() const noexcept
+const std::map<AccountRefType, AccountRefTypeDef>& Catalog::accountRefTypes() const noexcept
 {
-  return refTypes_;
+  return accountRefTypes_;
 }
 
 const std::map<LinkType, LinkTypeDef>& Catalog::linkTypes() const noexcept

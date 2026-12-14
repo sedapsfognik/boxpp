@@ -41,7 +41,7 @@ An account is one pot of money, and five things name it:
 
 So Alice's spendable euros and her spendable dollars are two accounts; her chips on table 7 and on
 table 9 are two more. The type decides whether an owner and a ref are required
-([owner types](2-catalogue.md#owner-types), [ref types](2-catalogue.md#ref-types)); an account
+([owner types](2-catalogue.md#owner-types), [account ref types](2-catalogue.md#account-ref-types)); an account
 built any other way is refused.
 
 **Accounts are created on first use.** No one opens an account in advance: the first operation that
@@ -390,7 +390,7 @@ The database `ledger` (PostgreSQL), from `db/ledger/migrations`:
 | `ledger_transfer` | a transfer: `journal_entry_id`, `from_account_id`, `to_account_id`, `amount` (> 0), `group_ref`, `created_at` | every posting | never |
 | `ledger_posting` | a posting: `journal_entry_id`, `transfer_id`, `account_id`, `seq` (unique per account), `amount` (≠ 0), `balance_after`, `created_at` | every posting | never |
 | `ledger_reconciliation_checkpoint` | the last verified `seq` and balance of an account | the reconciliation job | yes |
-| `ledger_account_type`, `ledger_owner_type`, `ledger_ref_type`, `ledger_link_type`, `ledger_operation`, `ledger_reason`, `ledger_money_type`, `ledger_currency`, `ledger_account_status` | the catalogue: one row per value of its enum, with its code | the migrations only | only by a migration |
+| `ledger_account_type`, `ledger_owner_type`, `ledger_account_ref_type`, `ledger_link_type`, `ledger_operation`, `ledger_reason`, `ledger_money_type`, `ledger_currency`, `ledger_account_status` | the catalogue: one row per value of its enum, with its code | the migrations only | only by a migration |
 
 Every `…_id` column that names a catalogue value is a foreign key to its catalogue table, so the
 database refuses a value the catalogue doesn't have. The service refuses to start if the catalogue

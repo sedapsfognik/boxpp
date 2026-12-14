@@ -1,4 +1,5 @@
 #include "AccountFlowValidator.hpp"
+#include "AccountRefTypeDefValidator.hpp"
 #include "AccountTypeDefValidator.hpp"
 #include "JournalEntryDataValidator.hpp"
 #include "LedgerOperationDefValidator.hpp"
@@ -6,7 +7,6 @@
 #include "OwnerTypeDefValidator.hpp"
 #include "PokerBoughtInValidator.hpp"
 #include "PromoCreditedValidator.hpp"
-#include "RefTypeDefValidator.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
 #include "ledger/core/AsCents.hpp"
@@ -112,7 +112,7 @@ OwnerTypeDef ownerTypeDef(const OwnerType id, const std::string& code, const boo
 AccountTypeDef accountTypeDef(const AccountType id,
                               const std::string& code,
                               const OwnerType owner,
-                              const std::optional<RefType>& ref,
+                              const std::optional<AccountRefType>& ref,
                               const bool allowNegative,
                               const std::string& notes) noexcept
 {
@@ -426,8 +426,8 @@ TEST(Engine, WorksOnAnyCatalog)
   const std::shared_ptr<Catalog> catalog = std::make_shared<Catalog>();
   catalog->addOwnerType(ownerTypeDef(OwnerType::Player, "player", true));
   catalog->addOwnerType(ownerTypeDef(OwnerType::House, "house", false));
-  catalog->addRefType(test::make<RefTypeDefValidator>({
-    .id   = RefType::GameSession,
+  catalog->addAccountRefType(test::make<AccountRefTypeDefValidator>({
+    .id   = AccountRefType::GameSession,
     .code = strong<ledger_api::CatalogCode>("seat"),
   }));
   catalog->addLinkType(test::make<LinkTypeDefValidator>({
@@ -435,7 +435,7 @@ TEST(Engine, WorksOnAnyCatalog)
     .code = strong<ledger_api::CatalogCode>("game_round"),
   }));
   catalog->addAccountType(accountTypeDef(AccountType::PlayerAvailable, "cash", OwnerType::Player, std::nullopt, false, "Cash"));
-  catalog->addAccountType(accountTypeDef(AccountType::PlayerInPlay, "seat", OwnerType::Player, RefType::GameSession, false, "Chips at a seat"));
+  catalog->addAccountType(accountTypeDef(AccountType::PlayerInPlay, "seat", OwnerType::Player, AccountRefType::GameSession, false, "Chips at a seat"));
   catalog->addAccountType(accountTypeDef(AccountType::HouseRake, "dealer_bank", OwnerType::House, std::nullopt, true, "House bank"));
   catalog->addAccountType(accountTypeDef(AccountType::HouseOpeningBalance, "opening", OwnerType::House, std::nullopt, true, "Opening"));
   catalog->addOperation(operationDef(LedgerOperation::BalanceOpened, "fund", {{AccountType::HouseOpeningBalance, AccountType::PlayerAvailable}}));

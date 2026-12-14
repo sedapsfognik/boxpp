@@ -10,7 +10,7 @@ negative. The numbers are fixed forever: a retired number is never reused.
 - [Amounts](#amounts)
 - [Ids and text](#ids-and-text)
 - [Owner types](#owner-types)
-- [Ref types](#ref-types)
+- [Account ref types](#account-ref-types)
 - [Link types](#link-types)
 - [Account types](#account-types): [player money](#player-money) · [casino bonus counters](#casino-bonus-counters) · [rake points](#rake-points) · [tournaments](#tournaments) · [house income](#house-income) · [house expenses](#house-expenses) · [counterparties and operations](#counterparties-and-operations)
 - [Account status](#account-status)
@@ -112,12 +112,13 @@ everyone else; an account built otherwise is refused.
 | 3 | `External` | 0 | counterparties: payment providers, casino aggregators, tax authorities |
 | 4 | `Pool` | 0 | a tournament: its prize pool (the participants' money, not the house's) and its chip issuer |
 
-## Ref types
+## Account ref types
 
-What an account's ref names, for account types that keep one account per something (`RefType`). A
-type with a ref type requires a ref; a type without one takes none.
+What an account's ref names, for account types that keep one account per something
+(`AccountRefType`). An account type with an account ref type requires a ref; one without takes
+none. (A journal entry's links have refs too; what those name is their [link type](#link-types).)
 
-| # | Ref type | The ref is | Account types | In the story |
+| # | Account ref type | The ref is | Account types | In the story |
 | --- | --- | --- | --- | --- |
 | 1 | `GameSession` | a poker table or a tournament table (session) | `player_in_play` | `table-7`, `T-100-table-1` |
 | 2 | `QueueEntry` | a waitlist entry, for a cash table or a tournament | `player_in_waitlist` | `wl-1`, `wl-T-100-102` |

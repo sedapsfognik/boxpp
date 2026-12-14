@@ -1,12 +1,12 @@
 #include "ledger/operations/chart/StandardCatalog.hpp"
 
 #include "AccountFlowValidator.hpp"
+#include "AccountRefTypeDefValidator.hpp"
 #include "AccountTypeDefValidator.hpp"
 #include "BalanceLinkDefValidator.hpp"
 #include "LedgerOperationDefValidator.hpp"
 #include "LinkTypeDefValidator.hpp"
 #include "OwnerTypeDefValidator.hpp"
-#include "RefTypeDefValidator.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
 #include "ledger/core/AsResult.hpp"
@@ -48,14 +48,14 @@ Result<OwnerTypeDef> ownerType(const OwnerType id, const char* code, const bool 
   }));
 }
 
-Result<RefTypeDef> refType(const RefType id, const char* code) noexcept
+Result<AccountRefTypeDef> accountRefType(const AccountRefType id, const char* code) noexcept
 {
   const Result<ledger_api::CatalogCode> typeCode = codeOf(code);
   if (!typeCode.value)
   {
-    return Result<RefTypeDef>::fail(typeCode.error);
+    return Result<AccountRefTypeDef>::fail(typeCode.error);
   }
-  return asResult(RefTypeDefValidator::create({
+  return asResult(AccountRefTypeDefValidator::create({
     .id   = id,
     .code = *typeCode.value,
   }));
@@ -80,7 +80,7 @@ void describeAccountType(Catalog& catalog,
                          const AccountType id,
                          const char* code,
                          const OwnerType ownerTypeId,
-                         const std::optional<RefType> refTypeId,
+                         const std::optional<AccountRefType> accountRefTypeId,
                          const bool allowNegative,
                          const char* notes) noexcept
 {
@@ -95,7 +95,7 @@ void describeAccountType(Catalog& catalog,
     .id             = id,
     .code           = *typeCode.value,
     .owner_type_id  = ownerTypeId,
-    .ref_type_id    = refTypeId,
+    .ref_type_id    = accountRefTypeId,
     .allow_negative = allowNegative,
     .notes          = *words.value,
   })));
@@ -152,14 +152,14 @@ void addAccountTypes(Catalog& catalog) noexcept
                       PlayerInWaitlist,
                       "player_in_waitlist",
                       OwnerType::Player,
-                      RefType::QueueEntry,
+                      AccountRefType::QueueEntry,
                       false,
                       "Buy-in reserved while the player waits for a seat. Closed when the entry ends.");
   describeAccountType(catalog,
                       PlayerInPlay,
                       "player_in_play",
                       OwnerType::Player,
-                      RefType::GameSession,
+                      AccountRefType::GameSession,
                       false,
                       "Money brought into a game session and not yet taken out. Poker: chips on a table as of the last finished hand.");
   describeAccountType(catalog,
@@ -173,21 +173,21 @@ void addAccountTypes(Catalog& catalog) noexcept
                       PlayerWithheld,
                       "player_withheld",
                       OwnerType::Player,
-                      RefType::PaymentTransaction,
+                      AccountRefType::PaymentTransaction,
                       false,
                       "Withdrawal declined by PRM: still the player's money, not playable or withdrawable. Terminal.");
   describeAccountType(catalog,
                       PlayerDepositHold,
                       "player_deposit_hold",
                       OwnerType::Player,
-                      RefType::PaymentTransaction,
+                      AccountRefType::PaymentTransaction,
                       false,
                       "Deposit received from the provider but held for PRM review.");
   describeAccountType(catalog,
                       PlayerBonusDeposit,
                       "player_bonus_deposit",
                       OwnerType::Player,
-                      RefType::Bonus,
+                      AccountRefType::Bonus,
                       false,
                       "The qualifying deposit a casino bonus locks: keyed by the deposit's uuid until the bonus activates, then by the bonus. "
                       "Playable, not withdrawable.");
@@ -202,7 +202,7 @@ void addAccountTypes(Catalog& catalog) noexcept
                       PlayerBonusWinnings,
                       "player_bonus_winnings",
                       OwnerType::Player,
-                      RefType::Bonus,
+                      AccountRefType::Bonus,
                       false,
                       "Real winnings held by a live casino bonus: the player's money, playable, not withdrawable until the bonus settles.");
 
@@ -211,7 +211,7 @@ void addAccountTypes(Catalog& catalog) noexcept
                       BonusAllowance,
                       "bonus_allowance",
                       OwnerType::Player,
-                      RefType::Bonus,
+                      AccountRefType::Bonus,
                       false,
                       "What a casino bonus may still pay into real money: its cash-out cap minus what it delivered (money type Allowance). "
                       "Closed when the bonus is cancelled.");
@@ -233,7 +233,7 @@ void addAccountTypes(Catalog& catalog) noexcept
                       BonusLive,
                       "bonus_live",
                       OwnerType::Player,
-                      RefType::Bonus,
+                      AccountRefType::Bonus,
                       false,
                       "1 while this casino bonus is live (money type BonusSlot); closed when it settles.");
   describeAccountType(catalog,
@@ -248,7 +248,7 @@ void addAccountTypes(Catalog& catalog) noexcept
                       HouseRakePointsIssuer,
                       "house_rake_points_issuer",
                       OwnerType::House,
-                      RefType::Shard,
+                      AccountRefType::Shard,
                       true,
                       "Counterpart of rake attribution (a RakePoints money type): minus every point issued, i.e. minus house_rake x 1,000,000. Sharded.");
 
@@ -257,14 +257,14 @@ void addAccountTypes(Catalog& catalog) noexcept
                       TournamentPool,
                       "tournament_pool",
                       OwnerType::Pool,
-                      RefType::Competition,
+                      AccountRefType::Competition,
                       false,
                       "Prize pool held for the participants (a liability, not house income). Must be 0 when the tournament closes.");
   describeAccountType(catalog,
                       TournamentChipIssuer,
                       "tournament_chip_issuer",
                       OwnerType::Pool,
-                      RefType::Competition,
+                      AccountRefType::Competition,
                       true,
                       "Issues a tournament's chips (money type TournamentChips): minus the chips in play. Must be 0 when the tournament closes.");
 
@@ -273,14 +273,14 @@ void addAccountTypes(Catalog& catalog) noexcept
                       HouseRake,
                       "house_rake",
                       OwnerType::House,
-                      RefType::Shard,
+                      AccountRefType::Shard,
                       false,
                       "Commission from player-vs-player games (poker rake). Sharded; who paid is on each transfer.");
   describeAccountType(catalog,
                       HouseFeeIncome,
                       "house_fee_income",
                       OwnerType::House,
-                      RefType::Shard,
+                      AccountRefType::Shard,
                       true,
                       "Fees the house charges and keeps, other than rake (tournament fee, withdrawal fee, a closed pool's rest). Negative only after refunds.");
   describeAccountType(
@@ -294,7 +294,8 @@ void addAccountTypes(Catalog& catalog) noexcept
                       "Bonus money the player loses: cancel, expiry, above the max-cashout cap, wins on a dead bonus.");
 
   // House expenses
-  describeAccountType(catalog, HouseBonusExpense, "house_bonus_expense", OwnerType::House, RefType::Campaign, true, "Every promotional credit, per campaign.");
+  describeAccountType(
+    catalog, HouseBonusExpense, "house_bonus_expense", OwnerType::House, AccountRefType::Campaign, true, "Every promotional credit, per campaign.");
   describeAccountType(catalog, HouseRakebackExpense, "house_rakeback_expense", OwnerType::House, std::nullopt, true, "Rakeback returned to players.");
   describeAccountType(catalog,
                       HousePayrollExpense,
@@ -318,7 +319,7 @@ void addAccountTypes(Catalog& catalog) noexcept
                       true,
                       "Tournament overlay: the house tops up a guaranteed prize pool.");
   describeAccountType(
-    catalog, HousePspFeeExpense, "house_psp_fee_expense", OwnerType::House, RefType::Counterparty, true, "Payment-provider fees the house absorbs.");
+    catalog, HousePspFeeExpense, "house_psp_fee_expense", OwnerType::House, AccountRefType::Counterparty, true, "Payment-provider fees the house absorbs.");
   describeAccountType(catalog, HouseBadDebtExpense, "house_bad_debt_expense", OwnerType::House, std::nullopt, true, "Player debt the house writes off.");
   describeAccountType(
     catalog, HouseManagedFloat, "house_managed_float", OwnerType::House, std::nullopt, true, "Source and sink of money for house-managed players.");
@@ -328,18 +329,23 @@ void addAccountTypes(Catalog& catalog) noexcept
                       PspClearing,
                       "psp_clearing",
                       OwnerType::External,
-                      RefType::Counterparty,
+                      AccountRefType::Counterparty,
                       true,
                       "Money in transit with a payment provider; must match its settlement reports.");
   describeAccountType(catalog,
                       CasinoAggregatorClearing,
                       "casino_aggregator_clearing",
                       OwnerType::External,
-                      RefType::Counterparty,
+                      AccountRefType::Counterparty,
                       true,
                       "Money in transit with a casino aggregator (net casino result, GGR).");
-  describeAccountType(
-    catalog, TaxPayable, "tax_payable", OwnerType::External, RefType::Country, false, "Country tax we withhold from players and owe to a tax authority.");
+  describeAccountType(catalog,
+                      TaxPayable,
+                      "tax_payable",
+                      OwnerType::External,
+                      AccountRefType::Country,
+                      false,
+                      "Country tax we withhold from players and owe to a tax authority.");
   describeAccountType(catalog,
                       HouseFxPosition,
                       "house_fx_position",
@@ -525,15 +531,15 @@ std::shared_ptr<Catalog> standardCatalog() noexcept
   catalog->addOwnerType(ownerType(OwnerType::External, "external", false));
   catalog->addOwnerType(ownerType(OwnerType::Pool, "pool", false));
 
-  catalog->addRefType(refType(RefType::GameSession, "game_session"));
-  catalog->addRefType(refType(RefType::QueueEntry, "queue_entry"));
-  catalog->addRefType(refType(RefType::Competition, "competition"));
-  catalog->addRefType(refType(RefType::Counterparty, "counterparty"));
-  catalog->addRefType(refType(RefType::Campaign, "campaign"));
-  catalog->addRefType(refType(RefType::Bonus, "bonus"));
-  catalog->addRefType(refType(RefType::Shard, "shard"));
-  catalog->addRefType(refType(RefType::PaymentTransaction, "payment_transaction"));
-  catalog->addRefType(refType(RefType::Country, "country"));
+  catalog->addAccountRefType(accountRefType(AccountRefType::GameSession, "game_session"));
+  catalog->addAccountRefType(accountRefType(AccountRefType::QueueEntry, "queue_entry"));
+  catalog->addAccountRefType(accountRefType(AccountRefType::Competition, "competition"));
+  catalog->addAccountRefType(accountRefType(AccountRefType::Counterparty, "counterparty"));
+  catalog->addAccountRefType(accountRefType(AccountRefType::Campaign, "campaign"));
+  catalog->addAccountRefType(accountRefType(AccountRefType::Bonus, "bonus"));
+  catalog->addAccountRefType(accountRefType(AccountRefType::Shard, "shard"));
+  catalog->addAccountRefType(accountRefType(AccountRefType::PaymentTransaction, "payment_transaction"));
+  catalog->addAccountRefType(accountRefType(AccountRefType::Country, "country"));
 
   catalog->addLinkType(linkType(LinkType::PaymentTransaction, "payment_transaction"));
   catalog->addLinkType(linkType(LinkType::PaymentTransactionState, "payment_transaction_state"));

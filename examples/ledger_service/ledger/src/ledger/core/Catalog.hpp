@@ -1,6 +1,6 @@
 #pragma once
 
-// The catalog is the data that gives the generic engine its meaning: owner types, ref types,
+// The catalog is the data that gives the generic engine its meaning: owner types, account ref types,
 // link types, ledger account types (the chart of accounts) and operations, each a
 // generated chart model (protocol/spec/models/chart). Operation modules register what they need; the
 // engine only checks journal entries against it. The ids are the spec's enums; the catalog says what
@@ -9,13 +9,13 @@
 // refuses to start.
 
 #include "Account.hpp"
+#include "AccountRefTypeDef.hpp"
 #include "AccountTypeDef.hpp"
 #include "BalanceLinkDef.hpp"
 #include "LedgerOperationDef.hpp"
 #include "LedgerOperationRef.hpp"
 #include "LinkTypeDef.hpp"
 #include "OwnerTypeDef.hpp"
-#include "RefTypeDef.hpp"
 #include "ledger/core/BalanceLink.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/Result.hpp"
@@ -35,13 +35,13 @@ public:
   // Each returns the error it recorded, or nullopt. A definition its model refused (a Result
   // without a value) is recorded as an error too.
   std::optional<std::string> addOwnerType(const OwnerTypeDef& definition) noexcept;
-  std::optional<std::string> addRefType(const RefTypeDef& definition) noexcept;
+  std::optional<std::string> addAccountRefType(const AccountRefTypeDef& definition) noexcept;
   std::optional<std::string> addLinkType(const LinkTypeDef& definition) noexcept;
   std::optional<std::string> addAccountType(const AccountTypeDef& definition) noexcept;
   std::optional<std::string> addOperation(const LedgerOperationDef& definition) noexcept;
   std::optional<std::string> addBalanceLink(const BalanceLink& link) noexcept;
   std::optional<std::string> addOwnerType(const Result<OwnerTypeDef>& definition) noexcept;
-  std::optional<std::string> addRefType(const Result<RefTypeDef>& definition) noexcept;
+  std::optional<std::string> addAccountRefType(const Result<AccountRefTypeDef>& definition) noexcept;
   std::optional<std::string> addLinkType(const Result<LinkTypeDef>& definition) noexcept;
   std::optional<std::string> addAccountType(const Result<AccountTypeDef>& definition) noexcept;
   std::optional<std::string> addOperation(const Result<LedgerOperationDef>& definition) noexcept;
@@ -57,13 +57,13 @@ public:
   bool ok() const noexcept;
 
   const OwnerTypeDef* ownerType(OwnerType id) const noexcept;
-  const RefTypeDef* refType(RefType id) const noexcept;
+  const AccountRefTypeDef* accountRefType(AccountRefType id) const noexcept;
   const LinkTypeDef* linkType(LinkType id) const noexcept;
   const AccountTypeDef* accountType(AccountType id) const noexcept;
   const LedgerOperationDef* operationDef(const LedgerOperationRef& ref) const noexcept;
 
   const std::map<OwnerType, OwnerTypeDef>& ownerTypes() const noexcept;
-  const std::map<RefType, RefTypeDef>& refTypes() const noexcept;
+  const std::map<AccountRefType, AccountRefTypeDef>& accountRefTypes() const noexcept;
   const std::map<LinkType, LinkTypeDef>& linkTypes() const noexcept;
   const std::map<AccountType, AccountTypeDef>& accountTypes() const noexcept;
   const std::map<LedgerOperationRef, LedgerOperationDef>& operations() const noexcept;
@@ -80,7 +80,7 @@ private:
   std::optional<std::string> changeOperation(const LedgerOperationRef& ref, const std::function<void(LedgerOperationDef::Fields&)>& change) noexcept;
 
   std::map<OwnerType, OwnerTypeDef> ownerTypes_;
-  std::map<RefType, RefTypeDef> refTypes_;
+  std::map<AccountRefType, AccountRefTypeDef> accountRefTypes_;
   std::map<LinkType, LinkTypeDef> linkTypes_;
   std::map<AccountType, AccountTypeDef> accountTypes_;
   std::map<LedgerOperationRef, LedgerOperationDef> operations_;

@@ -1,5 +1,5 @@
 -- The ledger's core schema (PostgreSQL). Game-agnostic: everything domain-specific (account
--- types, ref types, link types) is seed data owned by the operation modules, see the next migration.
+-- types, account ref types, link types) is seed data owned by the operation modules, see the next migration.
 --
 -- Ids of the catalog tables are the C++ catalog's (ledger/src/operations/chart.cpp); row ids of
 -- accounts, entries, transfers and postings are the database's. Amounts are signed minor units
@@ -13,7 +13,7 @@ CREATE TABLE ledger_owner_type (
   has_owner_id  BOOLEAN     NOT NULL                -- player: yes (owner_id = player id); house: no (owner_id = 0)
 );
 
-CREATE TABLE ledger_ref_type (
+CREATE TABLE ledger_account_ref_type (
   id    INTEGER     PRIMARY KEY,
   code  VARCHAR(32) NOT NULL UNIQUE
 );
@@ -27,7 +27,7 @@ CREATE TABLE ledger_account_type (
   id             INTEGER       PRIMARY KEY,
   code           VARCHAR(64)   NOT NULL UNIQUE,
   owner_type_id  INTEGER       NOT NULL REFERENCES ledger_owner_type (id),
-  ref_type_id    INTEGER       NULL REFERENCES ledger_ref_type (id),   -- NULL: the type takes no ref
+  ref_type_id    INTEGER       NULL REFERENCES ledger_account_ref_type (id),   -- NULL: the type takes no ref
   allow_negative BOOLEAN       NOT NULL DEFAULT FALSE,
   notes          VARCHAR(1024) NOT NULL
 );
@@ -133,6 +133,6 @@ DROP TABLE ledger_journal_entry;
 DROP TABLE ledger_account;
 DROP TABLE ledger_account_type;
 DROP TABLE ledger_link_type;
-DROP TABLE ledger_ref_type;
+DROP TABLE ledger_account_ref_type;
 DROP TABLE ledger_owner_type;
 DROP FUNCTION ledger_append_only();

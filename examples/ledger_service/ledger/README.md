@@ -45,7 +45,7 @@ After changing the chart, regenerate the seed (a test fails until you do):
 ```
 
 The ids themselves are the service's spec enums (`../protocol/spec/enums`: `AccountType`,
-`LedgerOperation`, `OwnerType`, `RefType`, `LinkType`, `MoneyType`, …). The library includes the
+`LedgerOperation`, `OwnerType`, `AccountRefType`, `LinkType`, `MoneyType`, …). The library includes the
 generated headers (`generated/cpp/enums/*.hpp`, namespace `ledger_api`) and never defines its own: a
 new account type is a YAML value first, then its description in the chart.
 

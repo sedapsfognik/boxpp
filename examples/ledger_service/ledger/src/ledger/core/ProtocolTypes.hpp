@@ -5,6 +5,8 @@
 // service name them `ledger::AccountType`, `ledger::PositiveCents`, … The generated models are in the
 // global namespace already (Account, TransferLine, PostingOutcome, …) and need no name here.
 
+#include "generated/cpp/enums/AccountRefType.hpp"
+#include "generated/cpp/enums/AccountRefTypeConversions.hpp"
 #include "generated/cpp/enums/AccountStatus.hpp"
 #include "generated/cpp/enums/AccountStatusConversions.hpp"
 #include "generated/cpp/enums/AccountType.hpp"
@@ -25,8 +27,6 @@
 #include "generated/cpp/enums/PaymentProviderConversions.hpp"
 #include "generated/cpp/enums/PostingResult.hpp"
 #include "generated/cpp/enums/PostingResultConversions.hpp"
-#include "generated/cpp/enums/RefType.hpp"
-#include "generated/cpp/enums/RefTypeConversions.hpp"
 #include "generated/cpp/enums/StorageFault.hpp"
 #include "generated/cpp/enums/StorageFaultConversions.hpp"
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
@@ -58,6 +58,7 @@ namespace ledger
 {
 
 // Enums.
+using ledger_api::AccountRefType;      // what an account's ref names (game session, bonus, shard, ...)
 using ledger_api::AccountStatus;       // whether an account takes postings (open, closed)
 using ledger_api::AccountType;         // the chart of accounts (player_available, house_rake, ...)
 using ledger_api::CasinoBonusState;    // a casino bonus's state on the locked balances
@@ -68,7 +69,6 @@ using ledger_api::MoneyType;           // real, play, chips, and the ledger's no
 using ledger_api::OwnerType;           // player, house, external, pool
 using ledger_api::PaymentProvider;     // a payment provider, the counterparty of its clearing account
 using ledger_api::PostingResult;       // what a posting did
-using ledger_api::RefType;             // what an account's ref names (game session, bonus, shard, ...)
 using ledger_api::StorageFault;        // why a storage call failed
 using ledger_api::UpdateBalanceReason; // the platform's reason: stored, validated per operation
 

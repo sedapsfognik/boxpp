@@ -150,9 +150,9 @@ TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
   {
     changedChart.addOwnerType(definition);
   }
-  for (const auto& [id, definition] : catalog_->refTypes())
+  for (const auto& [id, definition] : catalog_->accountRefTypes())
   {
-    changedChart.addRefType(definition);
+    changedChart.addAccountRefType(definition);
   }
   for (const auto& [id, definition] : catalog_->linkTypes())
   {

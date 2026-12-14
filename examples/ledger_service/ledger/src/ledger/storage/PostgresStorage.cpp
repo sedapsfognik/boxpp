@@ -106,21 +106,21 @@ std::map<std::int64_t, std::string> storedOwnerTypeRows(sqlpp::postgresql::conne
   return rows;
 }
 
-std::map<std::int64_t, std::string> refTypeRows(const Catalog& catalog) noexcept
+std::map<std::int64_t, std::string> accountRefTypeRows(const Catalog& catalog) noexcept
 {
   std::map<std::int64_t, std::string> rows;
-  for (const auto& [id, definition] : catalog.refTypes())
+  for (const auto& [id, definition] : catalog.accountRefTypes())
   {
     rows.insert_or_assign(enumAsBigint(id), definition.code().value());
   }
   return rows;
 }
 
-std::map<std::int64_t, std::string> storedRefTypeRows(sqlpp::postgresql::connection& connection)
+std::map<std::int64_t, std::string> storedAccountRefTypeRows(sqlpp::postgresql::connection& connection)
 {
-  const db::ledger::LedgerRefType refTypes{};
+  const db::ledger::LedgerAccountRefType accountRefTypes{};
   std::map<std::int64_t, std::string> rows;
-  for (const auto& row : connection(sqlpp::select(refTypes.id, refTypes.code).from(refTypes).unconditionally()))
+  for (const auto& row : connection(sqlpp::select(accountRefTypes.id, accountRefTypes.code).from(accountRefTypes).unconditionally()))
   {
     rows.insert_or_assign(row.id.value(), row.code.value());
   }
@@ -153,10 +153,10 @@ std::map<std::int64_t, std::string> accountTypeRows(const Catalog& catalog) noex
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, definition] : catalog.accountTypes())
   {
-    const std::optional<RefType>& refType = definition.ref_type_id();
+    const std::optional<AccountRefType>& accountRefType = definition.ref_type_id();
     rows.insert_or_assign(enumAsBigint(id),
                           definition.code().value() + "|" + std::to_string(enumAsBigint(definition.owner_type_id())) + "|" +
-                            (refType ? std::to_string(enumAsBigint(*refType)) : "NULL") + "|" + (definition.allow_negative() ? "1" : "0") + "|" +
+                            (accountRefType ? std::to_string(enumAsBigint(*accountRefType)) : "NULL") + "|" + (definition.allow_negative() ? "1" : "0") + "|" +
                             definition.notes().value());
   }
   return rows;
@@ -458,7 +458,8 @@ StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Cat
                                                   {
                                                     std::vector<std::string> differences;
                                                     addDifferences(differences, "owner type", ownerTypeRows(catalog), storedOwnerTypeRows(connection));
-                                                    addDifferences(differences, "ref type", refTypeRows(catalog), storedRefTypeRows(connection));
+                                                    addDifferences(
+                                                      differences, "account ref type", accountRefTypeRows(catalog), storedAccountRefTypeRows(connection));
                                                     addDifferences(differences, "link type", linkTypeRows(catalog), storedLinkTypeRows(connection));
                                                     addDifferences(differences, "account type", accountTypeRows(catalog), storedAccountTypeRows(connection));
                                                     return StorageResult<std::vector<std::string>>::of(std::move(differences));

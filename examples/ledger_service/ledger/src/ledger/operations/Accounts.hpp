@@ -5,7 +5,7 @@
 // only through these. Each takes the parts that identify the account, already typed (a PlayerId, a
 // ExternalRefId, a PaymentProvider, a uuid), so the account is always valid and the builder returns it, never
 // a Result. The owner is the player for a player's account and 0 for the others (OwnerType.yaml);
-// the ref is what the type's RefType names, written by the builder (chart/StandardCatalog.cpp describes each type).
+// the ref is what the type's AccountRefType names, written by the builder (chart/StandardCatalog.cpp describes each type).
 //
 // Argument order: a player's account takes the player, the money config, then its ref; an external
 // or pool account takes the counterparty or tournament it belongs to, then the money config; a house

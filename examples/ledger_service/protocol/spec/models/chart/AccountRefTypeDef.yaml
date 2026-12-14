@@ -1,0 +1,6 @@
+name: AccountRefTypeDef
+type: object
+description: An account ref type of the chart - what an account's ref names
+properties:
+  id: AccountRefType
+  code: CatalogCode

@@ -75,7 +75,7 @@ SHARDED = set()  # account types whose ref is a shard
 def load_catalog():
     for table in ["account_type", "operation", "reason", "link_type", "money_type", "currency", "account_status"]:
         CATALOG[table] = {row["id"]: row["code"] for row in sql(f"SELECT id, code FROM ledger_{table}")}
-    shard = sql("SELECT id FROM ledger_ref_type WHERE code = 'shard'")[0]["id"]
+    shard = sql("SELECT id FROM ledger_account_ref_type WHERE code = 'shard'")[0]["id"]
     SHARDED.update(row["id"] for row in sql(f"SELECT id FROM ledger_account_type WHERE ref_type_id = {shard}"))
 
 

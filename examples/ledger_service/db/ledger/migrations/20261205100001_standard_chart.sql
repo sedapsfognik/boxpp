@@ -7,15 +7,15 @@ INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (2, 'house', FALSE
 INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (3, 'external', FALSE);
 INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (4, 'pool', FALSE);
 
-INSERT INTO ledger_ref_type (id, code) VALUES (1, 'game_session');
-INSERT INTO ledger_ref_type (id, code) VALUES (2, 'queue_entry');
-INSERT INTO ledger_ref_type (id, code) VALUES (3, 'competition');
-INSERT INTO ledger_ref_type (id, code) VALUES (4, 'counterparty');
-INSERT INTO ledger_ref_type (id, code) VALUES (5, 'campaign');
-INSERT INTO ledger_ref_type (id, code) VALUES (6, 'bonus');
-INSERT INTO ledger_ref_type (id, code) VALUES (7, 'shard');
-INSERT INTO ledger_ref_type (id, code) VALUES (8, 'payment_transaction');
-INSERT INTO ledger_ref_type (id, code) VALUES (9, 'country');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (1, 'game_session');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (2, 'queue_entry');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (3, 'competition');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (4, 'counterparty');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (5, 'campaign');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (6, 'bonus');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (7, 'shard');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (8, 'payment_transaction');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (9, 'country');
 
 INSERT INTO ledger_link_type (id, code) VALUES (1, 'payment_transaction');
 INSERT INTO ledger_link_type (id, code) VALUES (2, 'payment_transaction_state');
@@ -68,5 +68,5 @@ INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_neg
 -- migrate:down
 DELETE FROM ledger_account_type;
 DELETE FROM ledger_link_type;
-DELETE FROM ledger_ref_type;
+DELETE FROM ledger_account_ref_type;
 DELETE FROM ledger_owner_type;

@@ -95,9 +95,10 @@ std::string seedSql(const Catalog& catalog) noexcept
         << sqlString(definition.code().value()) << ", " << (definition.has_owner_id() ? "TRUE" : "FALSE") << ");\n";
   }
   sql << "\n";
-  for (const auto& [id, definition] : catalog.refTypes())
+  for (const auto& [id, definition] : catalog.accountRefTypes())
   {
-    sql << "INSERT INTO ledger_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(definition.code().value()) << ");\n";
+    sql << "INSERT INTO ledger_account_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(definition.code().value())
+        << ");\n";
   }
   sql << "\n";
   for (const auto& [id, definition] : catalog.linkTypes())
@@ -116,7 +117,7 @@ std::string seedSql(const Catalog& catalog) noexcept
   sql << "\n-- migrate:down\n"
          "DELETE FROM ledger_account_type;\n"
          "DELETE FROM ledger_link_type;\n"
-         "DELETE FROM ledger_ref_type;\n"
+         "DELETE FROM ledger_account_ref_type;\n"
          "DELETE FROM ledger_owner_type;\n";
   return sql.str();
 }
