@@ -30,13 +30,12 @@ def _load_model_fields(model_name: str, models_dir: Optional[Path]) -> List[Dict
     """Load properties from a model YAML file.  Returns [] if not found."""
     if not models_dir:
         return []
-    for subdir in [models_dir, models_dir / "requests"]:
-        yaml_file = subdir / f"{model_name}.yaml"
-        if yaml_file.exists():
-            spec = load_spec(yaml_file)
-            props = spec.get("properties", {}) or {}
-            return [{"name": name, "type": str(info.get("type", "string"))}
-                    for name, info in props.items()]
+    # Anywhere under models/ (requests/, core/, a service's own folders): a model's name is global.
+    for yaml_file in sorted(Path(models_dir).rglob(f"{model_name}.yaml")):
+        spec = load_spec(yaml_file)
+        props = spec.get("properties", {}) or {}
+        return [{"name": name, "type": str(info.get("type", "string"))}
+                for name, info in props.items()]
     return []
 
 
@@ -329,6 +328,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             # Multipart is complex; emit a placeholder that still compiles
             lines.append(f"    // NOTE: multipart/form-data serialisation is not auto-generated.")
             lines.append(f"    // Build the multipart body manually and call transport_->post() directly.")
+            lines.append(f"    static_cast<void>(multipartData);")
             lines.append(f"    const boxpp::HttpClientResponse response = transport_->{method}(url, \"\", \"multipart/form-data\", headers, timeoutMs_);")
         else:
             lines.append(f'    const boxpp::HttpClientResponse response = transport_->{method}(url, "", "application/json", headers, timeoutMs_);')
