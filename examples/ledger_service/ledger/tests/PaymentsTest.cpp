@@ -21,7 +21,6 @@
 #include "ledger/operations/Shards.hpp"
 #include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/operations/other/OtherOperations.hpp"
-#include "ledger/operations/payments/PaymentClearing.hpp"
 #include "ledger/operations/payments/PaymentsOperations.hpp"
 #include "ledger/reconcile/IsClean.hpp"
 #include "support/LedgerAnswers.hpp"
@@ -90,7 +89,7 @@ std::int64_t clearingBalance(const MemoryLedger& memoryLedger) noexcept
 // The clearing account payment `uuid` books to: its transaction's shard.
 Account clearingAccountOf(const std::string& uuid) noexcept
 {
-  return payments::transactionClearingAccount(kProvider, kEur, transaction(uuid));
+  return pspClearingAccount(kProvider, kEur, transaction(uuid));
 }
 
 Account debtAccount() noexcept

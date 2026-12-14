@@ -134,8 +134,10 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   `allowanceMoneyConfig`, `rakePointsMoneyConfig`), never "money" or "unit". A variable or parameter
   holding an `Account` ends in `Account` (`fromAccount`, `debtAccount`). Account builders are named
   after their `AccountType` plus `Account` (`playerAvailableAccount(playerId, moneyConfig)`,
-  `pspClearingAccount(provider, moneyConfig)`), one per type, all in
-  `ledger/operations/Accounts.hpp`, and operations name accounts only through them; links likewise
+  `pspClearingAccount(provider, moneyConfig, transactionId)`), one per type, all in
+  `ledger/operations/Accounts.hpp`, and operations name accounts only through them; a sharded
+  account's builder takes what its shard comes from (the transaction, the round, the hand) and
+  picks the shard itself: no caller computes or passes a shard, and no helper wraps a builder; links likewise
   (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `ledger/operations/Links.hpp`.
 - **The storage hands out validated models, never raw values.** `ledger/engine/Storage.hpp` returns
   the protocol's storage models (`protocol/spec/models/storage/`, every one named `…Data`:

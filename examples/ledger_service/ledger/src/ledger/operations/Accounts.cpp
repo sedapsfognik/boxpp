@@ -2,6 +2,8 @@
 
 #include "AccountValidator.hpp"
 #include "ledger/core/ExpectValid.hpp"
+#include "ledger/operations/Shards.hpp"
+#include "ledger/operations/chart/ShardCount.hpp"
 
 #include <string>
 
@@ -129,9 +131,10 @@ Account playerRakePointsAccount(const PlayerId& playerId, const MoneyConfig& mon
   return ownedByPlayer(AccountType::PlayerRakePoints, playerId, moneyConfig);
 }
 
-Account houseRakePointsIssuerAccount(const MoneyConfig& moneyConfig, const std::uint32_t shard) noexcept
+Account houseRakePointsIssuerAccount(const MoneyConfig& moneyConfig, const ExternalRefId& handId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseRakePointsIssuer, moneyConfig, std::to_string(shard));
+  // The rake's count, so a hand's rake and its points share a shard (chart::shardCount keeps the two equal).
+  return ownedByNoPlayer(AccountType::HouseRakePointsIssuer, moneyConfig, std::to_string(shardOf(handId, chart::shardCount(AccountType::HouseRake))));
 }
 
 Account tournamentPoolAccount(const ExternalRefId& tournamentId, const MoneyConfig& moneyConfig) noexcept
@@ -144,14 +147,14 @@ Account tournamentChipIssuerAccount(const ExternalRefId& tournamentId, const Mon
   return ownedByNoPlayer(AccountType::TournamentChipIssuer, moneyConfig, tournamentId.value());
 }
 
-Account houseRakeAccount(const MoneyConfig& moneyConfig, const std::uint32_t shard) noexcept
+Account houseRakeAccount(const MoneyConfig& moneyConfig, const ExternalRefId& handId) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseRake, moneyConfig, std::to_string(shard));
+  return ownedByNoPlayer(AccountType::HouseRake, moneyConfig, std::to_string(shardOf(handId, chart::shardCount(AccountType::HouseRake))));
 }
 
-Account houseFeeIncomeAccount(const MoneyConfig& moneyConfig, const std::uint32_t shard) noexcept
+Account houseFeeIncomeAccount(const MoneyConfig& moneyConfig) noexcept
 {
-  return ownedByNoPlayer(AccountType::HouseFeeIncome, moneyConfig, std::to_string(shard));
+  return ownedByNoPlayer(AccountType::HouseFeeIncome, moneyConfig, "0");
 }
 
 Account houseConfiscationAccount(const MoneyConfig& moneyConfig) noexcept
@@ -204,17 +207,19 @@ Account houseManagedFloatAccount(const MoneyConfig& moneyConfig) noexcept
   return ownedByNoPlayer(AccountType::HouseManagedFloat, moneyConfig);
 }
 
-Account pspClearingAccount(const PaymentProvider provider, const MoneyConfig& moneyConfig, const std::uint32_t shard) noexcept
+Account pspClearingAccount(const PaymentProvider provider, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept
 {
   // A provider's name is at most 22 characters and a shard below chart::shardCount (64): the ref
   // fits an AccountRef (CoreTest, Chart.ShardCountsFitTheirAccounts).
+  const std::uint32_t shard = shardOf(transactionId, chart::shardCount(AccountType::PspClearing));
   return ownedByNoPlayer(AccountType::PspClearing, moneyConfig, ledger_api::toStringStd(provider) + ":" + std::to_string(shard));
 }
 
-Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, const std::uint32_t shard) noexcept
+Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, const ExternalRefId& roundId) noexcept
 {
   // An AggregatorId is at most 61 characters and a shard below chart::shardCount (64): the ref fits an
   // AccountRef (CoreTest, Chart.ShardCountsFitTheirAccounts, checks the count leaves room).
+  const std::uint32_t shard = shardOf(roundId, chart::shardCount(AccountType::CasinoAggregatorClearing));
   return ownedByNoPlayer(AccountType::CasinoAggregatorClearing, moneyConfig, aggregatorId.value() + ":" + std::to_string(shard));
 }
 

@@ -1,8 +1,11 @@
 #include "support/TestAccounts.hpp"
 
+#include "generated/cpp/enums/PaymentProviderConversions.hpp"
 #include "ledger/operations/Accounts.hpp"
 #include "ledger/operations/chart/ShardCount.hpp"
 #include "support/TestValues.hpp"
+
+#include <string>
 
 namespace ledger::test
 {
@@ -22,7 +25,7 @@ std::vector<Account> aggregatorClearingAccounts(const std::string& aggregatorId,
   std::vector<Account> shards;
   for (std::uint32_t shard = 0; shard < chart::shardCount(AccountType::CasinoAggregatorClearing); ++shard)
   {
-    shards.push_back(operations::casinoAggregatorClearingAccount(strong<AggregatorId>(aggregatorId), moneyConfig, shard));
+    shards.push_back(anyAccount(AccountType::CasinoAggregatorClearing, 0, moneyConfig, aggregatorId + ":" + std::to_string(shard)));
   }
   return shards;
 }
@@ -32,7 +35,7 @@ std::vector<Account> pspClearingAccounts(const PaymentProvider provider, const M
   std::vector<Account> shards;
   for (std::uint32_t shard = 0; shard < chart::shardCount(AccountType::PspClearing); ++shard)
   {
-    shards.push_back(operations::pspClearingAccount(provider, moneyConfig, shard));
+    shards.push_back(anyAccount(AccountType::PspClearing, 0, moneyConfig, ledger_api::toStringStd(provider) + ":" + std::to_string(shard)));
   }
   return shards;
 }

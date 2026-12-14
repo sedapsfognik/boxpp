@@ -7,11 +7,9 @@
 #include "ledger/operations/JournalEntries.hpp"
 #include "ledger/operations/Links.hpp"
 #include "ledger/operations/MoneyConfigs.hpp"
-#include "ledger/operations/Shards.hpp"
 #include "ledger/operations/Transfers.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
 #include "ledger/operations/chart/RakePoints.hpp"
-#include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/operations/poker/PokerOperations.hpp"
 #include "ledger/operations/poker/SplitRakePoints.hpp"
 
@@ -132,13 +130,12 @@ Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& r
   return Result<std::vector<TransferLine>>::of(transfers);
 }
 
-// Participation rake, exact, in points: from house_rake_points_issuer on `shard` to each player with
-// a share of the rake.
-Result<std::vector<TransferLine>>
-rakePointsTransfers(const PokerHandNetsSettled& request, const MoneyConfig& rakePointsMoneyConfig, const std::uint32_t shard) noexcept
+// Participation rake, exact, in points: from the hand's house_rake_points_issuer to each player
+// with a share of the rake.
+Result<std::vector<TransferLine>> rakePointsTransfers(const PokerHandNetsSettled& request, const MoneyConfig& rakePointsMoneyConfig) noexcept
 {
   const std::vector<Cents> points       = splitRakePoints(asCents(request.rake().amount()), request.players());
-  const Account rakePointsIssuerAccount = houseRakePointsIssuerAccount(rakePointsMoneyConfig, shard);
+  const Account rakePointsIssuerAccount = houseRakePointsIssuerAccount(rakePointsMoneyConfig, request.hand_id());
   std::vector<TransferLine> transfers;
   std::uint64_t playerIndex = 0;
   for (const HandPlayer& handPlayer : request.players())
@@ -227,8 +224,7 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
     return Result<JournalEntrySpec>::fail("money type " + ledger_api::toStringStd(moneyConfig.money_type_id()) + " is never raked");
   }
 
-  const std::uint32_t shard                       = shardOf(request.hand_id(), chart::shardCount(AccountType::HouseRake));
-  const Result<std::vector<TransferLine>> payouts = losersPayWinners(request, moneyConfig, houseRakeAccount(moneyConfig, shard));
+  const Result<std::vector<TransferLine>> payouts = losersPayWinners(request, moneyConfig, houseRakeAccount(moneyConfig, request.hand_id()));
   if (!payouts.value)
   {
     return Result<JournalEntrySpec>::fail(payouts.error);
@@ -236,7 +232,7 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
   std::vector<TransferLine> transfers = *payouts.value;
   if (rakePointsMoneyConfig)
   {
-    const Result<std::vector<TransferLine>> points = rakePointsTransfers(request, *rakePointsMoneyConfig, shard);
+    const Result<std::vector<TransferLine>> points = rakePointsTransfers(request, *rakePointsMoneyConfig);
     if (!points.value)
     {
       return Result<JournalEntrySpec>::fail(points.error);

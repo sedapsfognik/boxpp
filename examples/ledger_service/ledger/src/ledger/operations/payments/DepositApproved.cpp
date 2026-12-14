@@ -4,7 +4,6 @@
 #include "ledger/operations/Transfers.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
 #include "ledger/operations/payments/DebtRepayment.hpp"
-#include "ledger/operations/payments/PaymentClearing.hpp"
 #include "ledger/operations/payments/PaymentKeys.hpp"
 #include "ledger/operations/payments/PaymentLinks.hpp"
 #include "ledger/operations/payments/PaymentsOperations.hpp"
@@ -27,7 +26,7 @@ Result<JournalEntrySpec> approved(const DepositApproved& request) noexcept
   }
   const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), "deposit_approved");
   const PositiveCents amount     = request.funds().amount();
-  const Account clearingAccount  = payments::transactionClearingAccount(request.provider(), moneyConfig, request.transaction_id());
+  const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig, request.transaction_id());
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   // The fee the house absorbs, when there is one: the house pays it to the provider.

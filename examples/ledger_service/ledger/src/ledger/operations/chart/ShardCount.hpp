@@ -8,7 +8,7 @@ namespace ledger::chart
 {
 
 // How many accounts of `type` share its load (per money config, and per aggregator or provider for
-// a clearing account): a posting picks one with shardOf (operations/Shards.hpp). house_rake and
+// a clearing account): the account builders pick one with shardOf (operations/Shards.hpp). house_rake and
 // house_rake_points_issuer 16 (always equal: a hand's rake and its points share a shard),
 // casino_aggregator_clearing and psp_clearing 64, every other type 1.
 //

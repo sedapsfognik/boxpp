@@ -193,7 +193,8 @@ TEST(Validation, RejectsBadTransfers)
     changed(p2pSpec(1, 2, 5),
             [](JournalEntryDraft::Fields& fields) noexcept
             {
-              fields.transfers = {operations::transfer(availableAccount(1), operations::houseRakeAccount(kEur, 0), strong<PositiveCents>(5))};
+              fields.transfers = {
+                operations::transfer(availableAccount(1), operations::houseRakeAccount(kEur, strong<ExternalRefId>("hand-1")), strong<PositiveCents>(5))};
             });
   const std::optional<std::string> error = validateSpec(*catalog, wrongFlow, service());
   ASSERT_TRUE(error);
