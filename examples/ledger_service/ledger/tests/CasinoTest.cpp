@@ -36,17 +36,17 @@ const std::string kBonus        = "b-uuid-1";
 
 Account bonusDepositAccount() noexcept
 {
-  return templates::playerBonusDepositAccount(test::strong<ledger_api::PlayerId>(kPlayer), kEur, test::strong<ledger_api::RefId>(kBonus));
+  return templates::playerBonusDepositAccount(test::strong<ledger_api::PlayerId>(kPlayer), kEur, test::strong<ledger_api::ExternalRefId>(kBonus));
 }
 
 Account winningsAccount() noexcept
 {
-  return templates::playerBonusWinningsAccount(test::strong<ledger_api::PlayerId>(kPlayer), kEur, test::strong<ledger_api::RefId>(kBonus));
+  return templates::playerBonusWinningsAccount(test::strong<ledger_api::PlayerId>(kPlayer), kEur, test::strong<ledger_api::ExternalRefId>(kBonus));
 }
 
 Account clearingAccount() noexcept
 {
-  return templates::casinoAggregatorClearingAccount(test::strong<ledger_api::RefId>("slotegrator"), kEur);
+  return templates::casinoAggregatorClearingAccount(test::strong<ledger_api::ExternalRefId>("slotegrator"), kEur);
 }
 
 // A deposit's transaction uuid.

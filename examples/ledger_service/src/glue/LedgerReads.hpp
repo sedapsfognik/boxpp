@@ -6,9 +6,9 @@
 #include "generated/cpp/models/JournalEntry.hpp"
 #include "generated/cpp/models/PlayerBalances.hpp"
 #include "generated/cpp/models/WithdrawalRevision.hpp"
+#include "generated/cpp/types/ExternalRefId.hpp"
 #include "generated/cpp/types/JournalEntryId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
-#include "generated/cpp/types/RefId.hpp"
 #include "src/glue/CasinoLegs.hpp"
 #include "src/glue/ReadAnswer.hpp"
 
@@ -24,6 +24,6 @@ ReadAnswer<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& pl
 ReadAnswer<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept;
 
 // The legs a rollback of these casino callbacks turns back, read before the rollback is posted.
-CasinoLegs casinoLegsOf(const std::vector<ledger_api::RefId>& callbackIds) noexcept;
+CasinoLegs casinoLegsOf(const std::vector<ledger_api::ExternalRefId>& callbackIds) noexcept;
 
 } // namespace ledger_service

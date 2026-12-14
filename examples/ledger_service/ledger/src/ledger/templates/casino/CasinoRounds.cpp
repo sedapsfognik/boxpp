@@ -15,7 +15,7 @@ Result<IdempotencyKey> roundKey(const CasinoRound& round) noexcept
 
 std::vector<JournalEntryLink> roundLinks(const CasinoRound& round) noexcept
 {
-  if (const std::optional<RefId>& bonusId = round.bonus_id())
+  if (const std::optional<ExternalRefId>& bonusId = round.bonus_id())
   {
     return {gameRoundLink(round.round_id()), aggregatorTxLink(round.aggregator_tx_id()), bonusLink(*bonusId)};
   }

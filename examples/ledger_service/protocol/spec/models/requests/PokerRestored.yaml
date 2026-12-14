@@ -6,5 +6,5 @@ properties:
   player_id: PlayerId
   money_config: MoneyConfig
   kind: HangingMoney
-  ref: RefId # The table or the waitlist entry
-  restore_run_id: RefId # The restore run (one entry per account per run)
+  ref: ExternalRefId # The table or the waitlist entry
+  restore_run_id: ExternalRefId # The restore run (one entry per account per run)

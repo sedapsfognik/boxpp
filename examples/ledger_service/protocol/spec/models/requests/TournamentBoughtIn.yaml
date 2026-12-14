@@ -5,7 +5,7 @@ description: >
   beyond goes back) or from available: the buy-in to the prize pool, the fee to the house, and the
   chips issued in their own Funds (TournamentChips).
 properties:
-  waitlist_entry_id: optional<RefId> # Pays from this waitlist entry
+  waitlist_entry_id: optional<ExternalRefId> # Pays from this waitlist entry
   buy_in: FundsOrZero # To the prize pool (0 for a freeroll)
   fee: FundsOrZero # To the house (the platform's tournament rake)
   chips: FundsOrZero # Starting chips (0 - issued later)

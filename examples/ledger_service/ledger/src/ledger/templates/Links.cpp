@@ -11,7 +11,7 @@ namespace ledger::templates
 namespace
 {
 
-// A link of `type` from the text of a typed id that fits a LinkRef (a RefId, a uuid, a journal
+// A link of `type` from the text of a typed id that fits a LinkRef (a ExternalRefId, a uuid, a journal
 // entry's id: never empty, never longer than 128).
 JournalEntryLink linkOf(const LinkType type, const std::string& text) noexcept
 {
@@ -34,47 +34,47 @@ JournalEntryLink paymentTransactionLink(const boxpp::Uuid& transactionId) noexce
   return linkOf(LinkType::PaymentTransaction, transactionId.value());
 }
 
-JournalEntryLink paymentTransactionStateLink(const RefId& stateRowId) noexcept
+JournalEntryLink paymentTransactionStateLink(const ExternalRefId& stateRowId) noexcept
 {
   return linkOf(LinkType::PaymentTransactionState, stateRowId.value());
 }
 
-JournalEntryLink gameSessionLink(const RefId& tableId) noexcept
+JournalEntryLink gameSessionLink(const ExternalRefId& tableId) noexcept
 {
   return linkOf(LinkType::GameSession, tableId.value());
 }
 
-JournalEntryLink gameRoundLink(const RefId& roundId) noexcept
+JournalEntryLink gameRoundLink(const ExternalRefId& roundId) noexcept
 {
   return linkOf(LinkType::GameRound, roundId.value());
 }
 
-JournalEntryLink competitionLink(const RefId& tournamentId) noexcept
+JournalEntryLink competitionLink(const ExternalRefId& tournamentId) noexcept
 {
   return linkOf(LinkType::Competition, tournamentId.value());
 }
 
-JournalEntryLink aggregatorTxLink(const RefId& aggregatorTxId) noexcept
+JournalEntryLink aggregatorTxLink(const ExternalRefId& aggregatorTxId) noexcept
 {
   return linkOf(LinkType::AggregatorTx, aggregatorTxId.value());
 }
 
-JournalEntryLink providerTxLink(const RefId& providerTxId) noexcept
+JournalEntryLink providerTxLink(const ExternalRefId& providerTxId) noexcept
 {
   return linkOf(LinkType::ProviderTx, providerTxId.value());
 }
 
-JournalEntryLink bonusLink(const RefId& bonusId) noexcept
+JournalEntryLink bonusLink(const ExternalRefId& bonusId) noexcept
 {
   return linkOf(LinkType::Bonus, bonusId.value());
 }
 
-JournalEntryLink restoreRunLink(const RefId& restoreRunId) noexcept
+JournalEntryLink restoreRunLink(const ExternalRefId& restoreRunId) noexcept
 {
   return linkOf(LinkType::RestoreRun, restoreRunId.value());
 }
 
-JournalEntryLink campaignLink(const RefId& campaignId) noexcept
+JournalEntryLink campaignLink(const ExternalRefId& campaignId) noexcept
 {
   return linkOf(LinkType::Campaign, campaignId.value());
 }

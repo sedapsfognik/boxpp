@@ -4,4 +4,4 @@ description: >
   The player left or declined the waitlist (or logged out, or maintenance started): the whole entry goes back and closes.
 properties:
   money_config: MoneyConfig
-  waitlist_entry_id: RefId # The waitlist entry
+  waitlist_entry_id: ExternalRefId # The waitlist entry

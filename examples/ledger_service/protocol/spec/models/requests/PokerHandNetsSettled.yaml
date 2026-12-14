@@ -3,8 +3,8 @@ type: Operation
 description: >
   One finished hand as the game server reports it: the hand's rake (whole minor units, as the pots were raked), every player's net (after rake) and participation rake. One journal entry; the nets sum to -rake. The game server keys each hand (hand:{table_id}:{hand_id}, as the ledger did before callers sent keys, so a repeat of an older hand stays one journal entry).
 properties:
-  table_id: RefId # The table (the game session the chips sit on)
-  hand_id: RefId
+  table_id: ExternalRefId # The table (the game session the chips sit on)
+  hand_id: ExternalRefId
   rake: FundsOrZero # The hand's rake, to the house
   players: array<HandPlayer> # Everyone with a result or a participation in the hand
   reason_id: UpdateBalanceReason # WinLoss or ShowdownWinLoss (the hand's; a finalization is a player's left_table)

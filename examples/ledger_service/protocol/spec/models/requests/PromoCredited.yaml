@@ -3,7 +3,7 @@ type: PlayerOperationWithReason
 description: >
   Every bonus and prize the house pays (referral, sign-up, daily, AdMob, prizes, deposit bonus, KickStarter, FireKeeper, promo codes, ...), to available or to the player's chips at a table.
 properties:
-  campaign_id: RefId # Whose budget pays it (house_bonus_expense per campaign)
+  campaign_id: ExternalRefId # Whose budget pays it (house_bonus_expense per campaign)
   funds: Funds
-  table_id: optional<RefId> # Paid to the player's chips at this table instead of available
+  table_id: optional<ExternalRefId> # Paid to the player's chips at this table instead of available
   # reason_id: Why - e.g. ReferralBonus, DailyBonus, DepositBonus, KickStarterBonus

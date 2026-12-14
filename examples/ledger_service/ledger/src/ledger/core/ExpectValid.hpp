@@ -14,7 +14,7 @@ namespace ledger
 template<class Model>
 Model expectValid(const boxpp::CreateResult<Model>& created, std::string_view what) noexcept;
 
-// The same for a strong type built from a value that fits it (a RefId as an AccountRef, a player's
+// The same for a strong type built from a value that fits it (a ExternalRefId as an AccountRef, a player's
 // id as an OwnerId): `expectValid(AccountRef::create(text), "an account ref")`.
 template<class T>
 T expectValid(const boxpp::ValueResult<T>& created, std::string_view what) noexcept;

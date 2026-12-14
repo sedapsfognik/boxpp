@@ -247,12 +247,12 @@ ReadAnswer<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noex
   return ReadAnswer<JournalEntry>{.model = journalEntryAnswer(stored, accounts, postings)};
 }
 
-CasinoLegs casinoLegsOf(const std::vector<ledger_api::RefId>& callbackIds) noexcept
+CasinoLegs casinoLegsOf(const std::vector<ledger_api::ExternalRefId>& callbackIds) noexcept
 {
   CasinoLegs targets;
   // The first account read that failed inside legsOf, which asks for the accounts it needs.
   std::optional<std::string> firstReadFailure;
-  for (const ledger_api::RefId& callbackId : callbackIds)
+  for (const ledger_api::ExternalRefId& callbackId : callbackIds)
   {
     const ledger::ReadResult<std::vector<JournalEntryData>> read = engine().journalEntriesByLink(ledger::templates::aggregatorTxLink(callbackId));
     const std::vector<JournalEntryData>* const linked            = ledger::valueOf(read);

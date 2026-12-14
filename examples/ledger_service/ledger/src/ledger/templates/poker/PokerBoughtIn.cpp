@@ -38,7 +38,7 @@ Result<JournalEntrySpec> boughtInFromAvailable(const PokerBoughtIn& request) noe
 // Seats a waitlisted player with `funds` chips (the table-rejoin rule may make it differ from what
 // the entry holds): the entry pays it, what the entry holds above it goes back to available, what it
 // lacks comes from available. Closes the entry.
-Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, const RefId& waitlistEntryId) noexcept
+Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, const ExternalRefId& waitlistEntryId) noexcept
 {
   const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
   const Account waitlistAccount  = playerInWaitlistAccount(request.player_id(), moneyConfig, waitlistEntryId);
@@ -74,12 +74,15 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
 
 Result<JournalEntrySpec> boughtIn(const PokerBoughtIn& request) noexcept
 {
-  const std::optional<RefId>& waitlistEntryId = request.waitlist_entry_id();
+  const std::optional<ExternalRefId>& waitlistEntryId = request.waitlist_entry_id();
   return waitlistEntryId ? boughtInFromWaitlist(request, *waitlistEntryId) : boughtInFromAvailable(request);
 }
 
-Result<JournalEntrySpec> boughtIn(
-  const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& waitlistEntryId, const RefId& tableId, const IdempotencyKey& idempotencyKey) noexcept
+Result<JournalEntrySpec> boughtIn(const PlayerId& playerId,
+                                  const MoneyConfig& moneyConfig,
+                                  const ExternalRefId& waitlistEntryId,
+                                  const ExternalRefId& tableId,
+                                  const IdempotencyKey& idempotencyKey) noexcept
 {
   const Account waitlistAccount = playerInWaitlistAccount(playerId, moneyConfig, waitlistEntryId);
   const Account inPlayAccount   = playerInPlayAccount(playerId, moneyConfig, tableId);

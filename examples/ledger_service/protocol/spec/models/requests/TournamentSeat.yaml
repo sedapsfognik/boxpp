@@ -2,5 +2,5 @@ name: TournamentSeat
 type: PlayerOperation
 description: A player's operation in a tournament, on the game session (table) that holds their chips
 properties:
-  tournament_id: RefId
-  session_id: RefId # The game session (table) the player's tournament chips sit on
+  tournament_id: ExternalRefId
+  session_id: ExternalRefId # The game session (table) the player's tournament chips sit on

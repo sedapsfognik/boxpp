@@ -55,7 +55,7 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
       R"("fee":{"money_type_id":1,"currency_id":978,"amount":1},"chips":{"money_type_id":4,"currency_id":2001,"amount":100}})");
     ASSERT_EQ(memoryLedger.ledger.post(tournament::boughtIn(buyIn)).result(), PostingResult::Posted);
   }
-  const Account poolAccount = tournamentPoolAccount(test::strong<RefId>("T1"), kEur);
+  const Account poolAccount = tournamentPoolAccount(test::strong<ExternalRefId>("T1"), kEur);
   EXPECT_EQ(memoryLedger.balance(poolAccount), 30);
   EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur)), 3);
 
@@ -126,7 +126,7 @@ TEST(Promo, CreditsCompensationPayrollP2PAndManagedFloat)
   ASSERT_EQ(transferred.result(), PostingResult::Posted);
   EXPECT_EQ(transferred.transfers().size(), 1u);
   EXPECT_EQ(memoryLedger.available(2), 15);
-  EXPECT_EQ(memoryLedger.balance(houseBonusExpenseAccount(kEur, test::strong<RefId>("daily"))), -10);
+  EXPECT_EQ(memoryLedger.balance(houseBonusExpenseAccount(kEur, test::strong<ExternalRefId>("daily"))), -10);
   EXPECT_EQ(memoryLedger.balance(housePayrollExpenseAccount(kEur)), -17);
 }
 
@@ -163,7 +163,7 @@ TEST(Ops, OpeningBalancesForEveryBucket)
     return memoryLedger.ledger.post(balance::opened(openedAccount, test::strong<PositiveCents>(amount), UpdateBalanceReason::Initial)).result();
   };
   ASSERT_EQ(open(test::availableAccount(1), 100), PostingResult::Posted);
-  ASSERT_EQ(open(playerInPlayAccount(test::strong<PlayerId>(1), kEur, test::strong<RefId>("t1")), 40), PostingResult::Posted);
+  ASSERT_EQ(open(playerInPlayAccount(test::strong<PlayerId>(1), kEur, test::strong<ExternalRefId>("t1")), 40), PostingResult::Posted);
   EXPECT_EQ(open(test::availableAccount(1), 100), PostingResult::AlreadyPosted) << "one opening balance per account";
   EXPECT_EQ(memoryLedger.balance(houseOpeningBalanceAccount(kEur)), -140);
 

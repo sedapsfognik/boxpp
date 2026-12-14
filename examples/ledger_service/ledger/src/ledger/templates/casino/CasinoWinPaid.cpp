@@ -54,7 +54,7 @@ Plan nothingToMove(const BalanceView&) noexcept
 }
 
 // A win on a bonus.
-Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& funds, const RefId& bonusId) noexcept
+Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& funds, const ExternalRefId& bonusId) noexcept
 {
   const Result<IdempotencyKey> key = roundKey(round);
   if (!key.value)
@@ -125,7 +125,7 @@ Result<JournalEntrySpec> plainWin(const CasinoRound& round, const FundsOrZero& f
 Result<JournalEntrySpec> winPaid(const CasinoWinPaid& request) noexcept
 {
   const CasinoRound round = CasinoWinPaidValidator::toCasinoRound(request);
-  if (const std::optional<RefId>& bonusId = round.bonus_id())
+  if (const std::optional<ExternalRefId>& bonusId = round.bonus_id())
   {
     return bonusWin(round, request.funds(), *bonusId);
   }

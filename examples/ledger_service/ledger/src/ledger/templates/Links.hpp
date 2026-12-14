@@ -17,23 +17,23 @@ JournalEntryLink link(LinkType type, const LinkRef& ref) noexcept;
 // PaymentTransaction: the payment transaction (a deposit, a withdrawal), by its uuid.
 JournalEntryLink paymentTransactionLink(const boxpp::Uuid& transactionId) noexcept;
 // PaymentTransactionState: the platform's state row of the payment.
-JournalEntryLink paymentTransactionStateLink(const RefId& stateRowId) noexcept;
+JournalEntryLink paymentTransactionStateLink(const ExternalRefId& stateRowId) noexcept;
 // GameSession: the table (or tournament session) the chips sit on.
-JournalEntryLink gameSessionLink(const RefId& tableId) noexcept;
+JournalEntryLink gameSessionLink(const ExternalRefId& tableId) noexcept;
 // GameRound: a poker hand or a casino round.
-JournalEntryLink gameRoundLink(const RefId& roundId) noexcept;
+JournalEntryLink gameRoundLink(const ExternalRefId& roundId) noexcept;
 // Competition: the tournament.
-JournalEntryLink competitionLink(const RefId& tournamentId) noexcept;
+JournalEntryLink competitionLink(const ExternalRefId& tournamentId) noexcept;
 // AggregatorTx: the casino aggregator's transaction (a callback).
-JournalEntryLink aggregatorTxLink(const RefId& aggregatorTxId) noexcept;
+JournalEntryLink aggregatorTxLink(const ExternalRefId& aggregatorTxId) noexcept;
 // ProviderTx: the payment provider's own transaction.
-JournalEntryLink providerTxLink(const RefId& providerTxId) noexcept;
+JournalEntryLink providerTxLink(const ExternalRefId& providerTxId) noexcept;
 // Bonus: the casino bonus.
-JournalEntryLink bonusLink(const RefId& bonusId) noexcept;
+JournalEntryLink bonusLink(const ExternalRefId& bonusId) noexcept;
 // RestoreRun: the maintenance run that restored the money.
-JournalEntryLink restoreRunLink(const RefId& restoreRunId) noexcept;
+JournalEntryLink restoreRunLink(const ExternalRefId& restoreRunId) noexcept;
 // Campaign: the promotional campaign.
-JournalEntryLink campaignLink(const RefId& campaignId) noexcept;
+JournalEntryLink campaignLink(const ExternalRefId& campaignId) noexcept;
 // JournalEntry: another journal entry this one acts on.
 JournalEntryLink journalEntryLink(const JournalEntryId& journalEntryId) noexcept;
 

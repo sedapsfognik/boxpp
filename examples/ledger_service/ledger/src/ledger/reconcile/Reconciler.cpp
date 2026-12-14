@@ -358,8 +358,8 @@ std::optional<std::string> Reconciler::checkBalanceSums(ReconcileReport::Fields&
 std::optional<std::string> Reconciler::checkBalanceLink(const BalanceLink& link, ReconcileReport::Fields& report) noexcept
 {
   const std::string linkName                                       = link.name().value();
-  const StorageResult<std::vector<MoneyConfigSumData>> readSources = storage_.balanceSumsOfType(link.source_type_id());
-  const StorageResult<std::vector<MoneyConfigSumData>> readTargets = storage_.balanceSumsOfType(link.target_type_id());
+  const StorageResult<std::vector<MoneyConfigSumData>> readSources = storage_.balanceSumsOfType(link.source_account_type_id());
+  const StorageResult<std::vector<MoneyConfigSumData>> readTargets = storage_.balanceSumsOfType(link.target_account_type_id());
   const std::vector<MoneyConfigSumData>* const sources             = valueOf(readSources);
   const std::vector<MoneyConfigSumData>* const targets             = valueOf(readTargets);
   if (!sources)

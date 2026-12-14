@@ -52,8 +52,8 @@ HandSettlement handSettlement(const std::string& table,
                               const std::vector<PlayerNet>& reported) noexcept
 {
   return make<HandSettlementValidator>({
-    .table_id      = strong<ledger_api::RefId>(table),
-    .hand_id       = strong<ledger_api::RefId>(handId),
+    .table_id      = strong<ledger_api::ExternalRefId>(table),
+    .hand_id       = strong<ledger_api::ExternalRefId>(handId),
     .money_config  = kEur,
     .pots          = {make<PotValidator>({
                .rake          = strong<ledger_api::CentsOrZero>(rake),

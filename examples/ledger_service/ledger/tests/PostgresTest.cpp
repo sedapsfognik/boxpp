@@ -173,12 +173,12 @@ TEST_F(PostgresLedgerTest, SeededCatalogMatchesTheCode)
 TEST_F(PostgresLedgerTest, PostsAndReadsBack)
 {
   fund(1, 100);
-  const JournalEntryLink round = templates::gameRoundLink(strong<ledger_api::RefId>("r-1"));
+  const JournalEntryLink round = templates::gameRoundLink(strong<ledger_api::ExternalRefId>("r-1"));
   const JournalEntrySpec spec =
     changed(p2pSpec(1, 2, 30, "k1"),
             [&round](JournalEntryDraft::Fields& fields) noexcept
             {
-              fields.links     = {round, templates::gameSessionLink(strong<ledger_api::RefId>("t-1"))};
+              fields.links     = {round, templates::gameSessionLink(strong<ledger_api::ExternalRefId>("t-1"))};
               fields.metadata  = R"({"fee": 3})";
               fields.transfers = {templates::transfer(availableAccount(1), availableAccount(2), strong<PositiveCents>(30), strong<ledger_api::GroupRef>("0"))};
             });
@@ -220,8 +220,8 @@ TEST_F(PostgresLedgerTest, RefsAndKeysCompareExactly)
 {
   // PostgreSQL compares text byte-wise: refs differing only by case or trailing space are different accounts.
   fund(1, 10);
-  const Account upperAccount = templates::playerInPlayAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::RefId>("Table"));
-  const Account lowerAccount = templates::playerInPlayAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::RefId>("table"));
+  const Account upperAccount = templates::playerInPlayAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("Table"));
+  const Account lowerAccount = templates::playerInPlayAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("table"));
   ASSERT_EQ(ledger_->post(templates::poker::boughtIn(buyIn(1, "Table", 4, "x"))).result(), PostingResult::Posted);
   ASSERT_EQ(ledger_->post(templates::poker::boughtIn(buyIn(1, "table", 5, "X"))).result(), PostingResult::Posted);
   EXPECT_EQ(reads().balance(upperAccount), 4);
@@ -493,7 +493,7 @@ TEST_F(PostgresLedgerTest, ConcurrentLazyAccountCreation)
     thread.join();
   }
   EXPECT_EQ(posted.load(), 80u);
-  EXPECT_EQ(reads().balance(templates::houseBonusExpenseAccount(kEur, strong<ledger_api::RefId>("same-new-campaign"))), -80);
+  EXPECT_EQ(reads().balance(templates::houseBonusExpenseAccount(kEur, strong<ledger_api::ExternalRefId>("same-new-campaign"))), -80);
 }
 
 TEST_F(PostgresLedgerTest, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
@@ -531,8 +531,8 @@ TEST_F(PostgresLedgerTest, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
     thread.join();
   }
   // 80 bets of 5 against 300 (200 of it the bonus's deposit): 60 post, the deposit first.
-  EXPECT_EQ(reads().balance(templates::casinoAggregatorClearingAccount(strong<ledger_api::RefId>("slotegrator"), kEur)), 300);
-  EXPECT_EQ(reads().balance(templates::playerBonusDepositAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::RefId>("bonus-x"))), 0);
+  EXPECT_EQ(reads().balance(templates::casinoAggregatorClearingAccount(strong<ledger_api::ExternalRefId>("slotegrator"), kEur)), 300);
+  EXPECT_EQ(reads().balance(templates::playerBonusDepositAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::ExternalRefId>("bonus-x"))), 0);
   EXPECT_EQ(reads().balance(availableAccount(1)), 0);
   const ReconcileReport report = reconcile();
   EXPECT_TRUE(isClean(report)) << test::findingsText(report);

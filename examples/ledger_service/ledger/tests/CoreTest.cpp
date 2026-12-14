@@ -327,7 +327,7 @@ TEST(Types, JsonTextNeverChanges)
 {
   EXPECT_EQ(jsonText(kEur), R"({"currency_id":978,"money_type_id":1})");
   EXPECT_EQ(jsonText(availableAccount(5)), R"({"currency_id":978,"money_type_id":1,"owner_id":5,"ref":"","type_id":1})");
-  EXPECT_EQ(jsonText(templates::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::RefId>("t1"))),
+  EXPECT_EQ(jsonText(templates::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::ExternalRefId>("t1"))),
             R"({"currency_id":978,"money_type_id":1,"owner_id":5,"ref":"t1","type_id":3})");
   EXPECT_EQ(availableAccount(5).digest(), availableAccount(5).digest());
   EXPECT_EQ(availableAccount(5).digest().size(), 16u);

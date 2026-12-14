@@ -152,7 +152,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 100);
-  const JournalEntryLink round = templates::gameRoundLink(strong<ledger_api::RefId>("r1"));
+  const JournalEntryLink round = templates::gameRoundLink(strong<ledger_api::ExternalRefId>("r1"));
   const JournalEntrySpec spec  = changed(p2pSpec(1, 2, 30, "t1"),
                                         [&round](JournalEntryDraft::Fields& fields) noexcept
                                         {
@@ -220,7 +220,7 @@ TEST(Engine, NegativeAllowedOnlyWhereTheTypeSaysSo)
   const PostingOutcome credited = memoryLedger.ledger.post(templates::promo::credited(test::request<PromoCreditedValidator>(
     R"({"player_id":1,"idempotency_key":"p1","reason_id":19,"campaign_id":"welcome","funds":)" + test::fundsJson(kEur, 50) + "}")));
   ASSERT_EQ(credited.result(), PostingResult::Posted) << test::refusalWords(credited);
-  EXPECT_EQ(memoryLedger.balance(templates::houseBonusExpenseAccount(kEur, strong<ledger_api::RefId>("welcome"))), -50);
+  EXPECT_EQ(memoryLedger.balance(templates::houseBonusExpenseAccount(kEur, strong<ledger_api::ExternalRefId>("welcome"))), -50);
 }
 
 TEST(Engine, ClosedAccountsRejectPostings)
@@ -466,7 +466,7 @@ TEST(Engine, WorksOnAnyCatalog)
                       UpdateBalanceReason::WinLoss,
                       {templates::transfer(seatAccount, bankAccount, strong<PositiveCents>(10), strong<ledger_api::GroupRef>("split-1")),
                        templates::transfer(bankAccount, seatAccount, strong<PositiveCents>(20), strong<ledger_api::GroupRef>("split-2"))},
-                      {templates::gameRoundLink(strong<ledger_api::RefId>("bj-round-1"))}));
+                      {templates::gameRoundLink(strong<ledger_api::ExternalRefId>("bj-round-1"))}));
   ASSERT_EQ(settled.result(), PostingResult::Posted) << test::refusalWords(settled);
   EXPECT_EQ(test::CheckedReads{ledger}.balance(seatAccount), 60);
   Reconciler reconciler(*catalog, *storage);

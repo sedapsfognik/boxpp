@@ -16,8 +16,8 @@
 #include "generated/cpp/enums/PaymentProviderConversions.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CountryCode.hpp"
+#include "generated/cpp/types/ExternalRefId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
-#include "generated/cpp/types/RefId.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Accounts.hpp"
@@ -113,7 +113,7 @@ std::string holdJson(const std::string& uuid, const std::string& more = {}) noex
 DepositExtras depositExtras(const std::string& state = {}, const std::optional<std::int64_t>& houseAbsorbedFee = std::nullopt) noexcept
 {
   return test::make<DepositExtrasValidator>({
-    .state_row_id       = test::strong<ledger_api::RefId>("777"),
+    .state_row_id       = test::strong<ledger_api::ExternalRefId>("777"),
     .state              = state.empty() ? std::nullopt : std::optional<ledger_api::CatalogCode>(test::strong<ledger_api::CatalogCode>(state)),
     .house_absorbed_fee = houseAbsorbedFee ? std::optional<Funds>(test::funds(kEur, *houseAbsorbedFee)) : std::nullopt,
   });
@@ -172,7 +172,7 @@ TEST(Payments, DepositCreditsAvailableAndLinksTheTransaction)
   const JournalEntryData* const first = test::modelAt(entries, 0);
   ASSERT_TRUE(first);
   EXPECT_EQ(test::plainValue(first->idempotency_key()), kDeposit1 + ":deposit_approved");
-  EXPECT_EQ(memoryLedger.journalEntriesByLink(paymentTransactionStateLink(test::strong<ledger_api::RefId>("777"))).size(), 1u);
+  EXPECT_EQ(memoryLedger.journalEntriesByLink(paymentTransactionStateLink(test::strong<ledger_api::ExternalRefId>("777"))).size(), 1u);
 
   // A repeated webhook can never post twice.
   EXPECT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(100), depositExtras())).result(), PostingResult::AlreadyPosted);

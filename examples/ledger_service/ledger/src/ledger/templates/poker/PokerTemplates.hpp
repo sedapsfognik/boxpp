@@ -34,8 +34,11 @@ Result<JournalEntrySpec> waitlistReturned(const PokerWaitlistReturned& request) 
 Result<JournalEntrySpec> boughtIn(const PokerBoughtIn& request) noexcept;
 // Seats a waitlisted player (reason BuyIn): the whole entry → player_in_play(table); closes the
 // entry. No endpoint posts it (the buy-in endpoint seats with `funds`): tests and scenarios do.
-Result<JournalEntrySpec> boughtIn(
-  const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& waitlistEntryId, const RefId& tableId, const IdempotencyKey& idempotencyKey) noexcept;
+Result<JournalEntrySpec> boughtIn(const PlayerId& playerId,
+                                  const MoneyConfig& moneyConfig,
+                                  const ExternalRefId& waitlistEntryId,
+                                  const ExternalRefId& tableId,
+                                  const IdempotencyKey& idempotencyKey) noexcept;
 // Leaves the table: all chips back to available; closes player_in_play(table). With `funds` it takes
 // that many chips off the table to available and closes player_in_play(table) when that empties it;
 // `funds` in another money config than `money_config` is refused.

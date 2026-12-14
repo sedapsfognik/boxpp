@@ -74,7 +74,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   its own fields: `PlayerOperation` (player_id + idempotency key), `PlayerOperationWithReason`,
   `TournamentSeat`, `CasinoRound`, `CasinoBonus`, `PaymentHold` (in `models/requests/`) and
   `Payment` (also the root of the RabbitMQ payment events, which are the HTTP requests too). A value used in several places is a type, never repeated
-  constraints: `RefId`, `IdempotencyKey`, `Actor`, `Comment`, `PlayerId`, `JournalEntryId`.
+  constraints: `ExternalRefId`, `IdempotencyKey`, `Actor`, `Comment`, `PlayerId`, `JournalEntryId`.
 - **Narrow everywhere, at the source.** Every model field has the strictest type that fits its
   meaning (a type from `spec/types`, an enum, a `const:`), never a bare `u64` or `string`: the
   stricter the types, the fewer the bugs and the shorter the code. A constraint goes on the model
@@ -107,8 +107,8 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   is `expectValid(...)` (its refusal is a bug, `boxpp::fatal`); one from input is `asResult(...)`, a
   `Result`.
 - **A builder of validated parts never returns a Result.** An account from a `PlayerId`, a
-  `MoneyConfig` and a `RefId`, a transfer of a `PositiveCents` between two accounts, a link from a
-  `RefId` or a uuid: their models can't refuse them, so the builder returns the model (`Account`,
+  `MoneyConfig` and a `ExternalRefId`, a transfer of a `PositiveCents` between two accounts, a link from a
+  `ExternalRefId` or a uuid: their models can't refuse them, so the builder returns the model (`Account`,
   `TransferLine`, `JournalEntryLink`) and uses `expectValid(...)` inside. Only what really can fail
   returns a `Result`: a transfer of a computed `Cents` (refused at 0 or less; `transferIfAny` in a
   planner, none for 0), a value composed from several parts that could exceed its type (type the
@@ -119,7 +119,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   it, return its error when it failed, then go on; never build several and collect them afterwards
   (no `firstError`, no `all(...)` over results, no `Result<Account>` passed on to the next builder).
 - **Never `.value()` a strong type to call our own code: our functions take strong types.** A
-  builder takes the `PositiveCents`, `RefId`, `PlayerId` or uuid itself (`transfer(fromAccount,
+  builder takes the `PositiveCents`, `ExternalRefId`, `PlayerId` or uuid itself (`transfer(fromAccount,
   toAccount, request.funds().amount())`); `.value()` is for text and arithmetic only (an
   idempotency key, a sum).
 - **Names say what a value is.** A `MoneyConfig` is `moneyConfig` (`moneyConfigOf(funds)`,

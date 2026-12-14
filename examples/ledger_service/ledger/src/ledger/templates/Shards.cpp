@@ -5,7 +5,7 @@
 namespace ledger::templates
 {
 
-std::uint32_t shardOf(const RefId& id, const std::uint32_t shards) noexcept
+std::uint32_t shardOf(const ExternalRefId& id, const std::uint32_t shards) noexcept
 {
   if (shards <= 1)
   {

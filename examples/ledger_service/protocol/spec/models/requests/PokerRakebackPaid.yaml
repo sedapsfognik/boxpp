@@ -4,4 +4,4 @@ description: >
   Rakeback paid to available (spin games) or to the player's chips at a table.
 properties:
   funds: Funds
-  table_id: optional<RefId> # Paid to the player's chips at this table instead of available
+  table_id: optional<ExternalRefId> # Paid to the player's chips at this table instead of available
