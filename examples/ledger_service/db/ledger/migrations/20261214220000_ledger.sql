@@ -88,12 +88,15 @@ CREATE TABLE ledger_journal_entry (
   idempotency_key           VARCHAR(128)   NULL UNIQUE,
   request_hash              VARCHAR(16)    NOT NULL,     -- same key + different request = IdempotencyConflict
   metadata                  JSONB          NULL,
-  reverses_journal_entry_id BIGINT         NULL UNIQUE REFERENCES ledger_journal_entry (id),
+  reverses_journal_entry_id BIGINT         NULL REFERENCES ledger_journal_entry (id),
   actor                     VARCHAR(64)    NULL,
   comment                   VARCHAR(1024)  NULL,
   created_at                TIMESTAMPTZ(6) NOT NULL DEFAULT now()
 );
-CREATE INDEX idx_ledger_journal_entry_created ON ledger_journal_entry (created_at);
+-- A journal entry reverses another at most once. Partial: nearly every entry reverses nothing, and a
+-- NULL would still be an index insert per posting.
+CREATE UNIQUE INDEX uq_ledger_journal_entry_reverses ON ledger_journal_entry (reverses_journal_entry_id)
+  WHERE reverses_journal_entry_id IS NOT NULL;
 
 CREATE TABLE ledger_journal_entry_link (
   journal_entry_id BIGINT       NOT NULL REFERENCES ledger_journal_entry (id),
@@ -116,8 +119,10 @@ CREATE TABLE ledger_transfer (
 CREATE INDEX idx_ledger_transfer_entry ON ledger_transfer (journal_entry_id);
 -- No index per side: an account's transfers are read through its postings (account_id, seq).
 
+-- Keyed by (account_id, seq), the order of an account's postings: nothing looks a posting up by id,
+-- and a second unique index would cost every posting an insert.
 CREATE TABLE ledger_posting (
-  id               BIGSERIAL      PRIMARY KEY,
+  id               BIGSERIAL      NOT NULL,
   journal_entry_id BIGINT         NOT NULL REFERENCES ledger_journal_entry (id),
   transfer_id      BIGINT         NOT NULL REFERENCES ledger_transfer (id),
   account_id       BIGINT         NOT NULL REFERENCES ledger_account (id),
@@ -125,7 +130,7 @@ CREATE TABLE ledger_posting (
   amount           BIGINT         NOT NULL CHECK (amount <> 0),
   balance_after    BIGINT         NOT NULL,
   created_at       TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
-  CONSTRAINT uq_ledger_posting_account_seq UNIQUE (account_id, seq)
+  CONSTRAINT ledger_posting_pkey PRIMARY KEY (account_id, seq)
 );
 CREATE INDEX idx_ledger_posting_journal ON ledger_posting (journal_entry_id);
 

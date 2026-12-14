@@ -429,14 +429,6 @@ ALTER TABLE ONLY public.ledger_journal_entry
 
 
 --
--- Name: ledger_journal_entry ledger_journal_entry_reverses_journal_entry_id_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.ledger_journal_entry
-    ADD CONSTRAINT ledger_journal_entry_reverses_journal_entry_id_key UNIQUE (reverses_journal_entry_id);
-
-
---
 -- Name: ledger_link_type ledger_link_type_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -505,7 +497,7 @@ ALTER TABLE ONLY public.ledger_owner_type
 --
 
 ALTER TABLE ONLY public.ledger_posting
-    ADD CONSTRAINT ledger_posting_pkey PRIMARY KEY (id);
+    ADD CONSTRAINT ledger_posting_pkey PRIMARY KEY (account_id, seq);
 
 
 --
@@ -549,21 +541,6 @@ ALTER TABLE ONLY public.ledger_account
 
 
 --
--- Name: ledger_posting uq_ledger_posting_account_seq; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.ledger_posting
-    ADD CONSTRAINT uq_ledger_posting_account_seq UNIQUE (account_id, seq);
-
-
---
--- Name: idx_ledger_journal_entry_created; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_ledger_journal_entry_created ON public.ledger_journal_entry USING btree (created_at);
-
-
---
 -- Name: idx_ledger_link_lookup; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -582,6 +559,13 @@ CREATE INDEX idx_ledger_posting_journal ON public.ledger_posting USING btree (jo
 --
 
 CREATE INDEX idx_ledger_transfer_entry ON public.ledger_transfer USING btree (journal_entry_id);
+
+
+--
+-- Name: uq_ledger_journal_entry_reverses; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_ledger_journal_entry_reverses ON public.ledger_journal_entry USING btree (reverses_journal_entry_id) WHERE (reverses_journal_entry_id IS NOT NULL);
 
 
 --
