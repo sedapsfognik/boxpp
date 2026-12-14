@@ -148,8 +148,9 @@ class Scan:
                 start = m.end()
 
 
-def check_text(path: str, text: str) -> List[str]:
-    """Every violation in `text`, the content of `path`, as `path:line: rule`."""
+def check_text(path: str, text: str, location: Path = None) -> List[str]:
+    """Every violation in `text`, the content of `path`, as `path:line: rule`. `location` is where
+    the file is (for the files beside it), when `path` is only how it is shown."""
     p = Path(path)
     problems: List[str] = []
     name, suffix = p.stem, p.suffix
@@ -180,7 +181,7 @@ def check_text(path: str, text: str) -> List[str]:
         if len(defined) == 1 and defined[0][1] != name and not named_by_alias:
             problems.append(f"{path}:{defined[0][2]}: the file holds {defined[0][1]}: name it {defined[0][1]}{suffix}")
     if suffix == ".tpp":
-        header = p.with_suffix(".hpp")
+        header = (location or p).with_suffix(".hpp")
         if not header.exists():
             problems.append(f"{path}:1: no {header.name} beside it")
         else:
@@ -216,7 +217,7 @@ def main(argv: List[str]) -> int:
         shown = f.relative_to(ROOT) if ROOT in f.parents else f
         if str(shown) in ALLOWED:
             continue
-        problems.extend(check_text(str(shown), f.read_text(encoding="utf-8")))
+        problems.extend(check_text(str(shown), f.read_text(encoding="utf-8"), f))
     for p in problems:
         print(p)
     if problems:
