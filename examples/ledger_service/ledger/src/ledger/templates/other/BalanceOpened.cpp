@@ -19,7 +19,8 @@ Result<JournalEntrySpec> opened(const BalanceOpened& request) noexcept
 Result<JournalEntrySpec>
 opened(const Account& openedAccount, const PositiveCents& amount, const UpdateBalanceReason reason, const std::optional<IdempotencyKey>& key) noexcept
 {
-  const auto idempotencyKey = key ? Result<IdempotencyKey>::of(*key) : asResult(IdempotencyKey::create("opening:" + stableText(openedAccount)));
+  const Result<IdempotencyKey> idempotencyKey =
+    key ? Result<IdempotencyKey>::of(*key) : asResult(IdempotencyKey::create("opening:" + stableText(openedAccount)));
   if (!idempotencyKey.value)
   {
     return Result<JournalEntrySpec>::fail(idempotencyKey.error);

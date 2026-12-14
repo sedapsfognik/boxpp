@@ -25,6 +25,9 @@
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
 
+// `auto` in this file names only a sqlpp11 type (a statement, a query's result, one of its rows), whose
+// name is the library's own template.
+
 namespace ledger::pg
 {
 
@@ -42,7 +45,7 @@ StorageResult<Lease> borrow(const PostgresStorage::ConnectionSource& source) noe
     [&]
     {
       Lease lease = source ? source() : Lease{};
-      return lease.conn ? StorageResult<Lease>::of(std::move(lease)) : StorageResult<Lease>::fail(StorageFault::Failed, "no postgres connection");
+      return lease.connection ? StorageResult<Lease>::of(std::move(lease)) : StorageResult<Lease>::fail(StorageFault::Failed, "no postgres connection");
     });
 }
 
@@ -51,8 +54,8 @@ template<class T>
 StorageResult<T> withConnection(const PostgresStorage::ConnectionSource& source,
                                 const std::function<StorageResult<T>(sqlpp::postgresql::connection&)>& query) noexcept
 {
-  const auto lease                                = borrow(source);
-  sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->conn : nullptr;
+  const StorageResult<Lease> lease                = borrow(source);
+  sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->connection : nullptr;
   if (!connection)
   {
     return StorageResult<T>::fail(failureOf(lease));
@@ -68,8 +71,8 @@ StorageResult<T> withConnection(const PostgresStorage::ConnectionSource& source,
 StorageStatus withConnectionStatus(const PostgresStorage::ConnectionSource& source,
                                    const std::function<StorageStatus(sqlpp::postgresql::connection&)>& query) noexcept
 {
-  const auto lease                                = borrow(source);
-  sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->conn : nullptr;
+  const StorageResult<Lease> lease                = borrow(source);
+  sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->connection : nullptr;
   if (!connection)
   {
     return failureOf(lease);
@@ -88,7 +91,7 @@ std::map<std::int64_t, std::string> ownerTypeRows(const Catalog& catalog) noexce
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, def] : catalog.ownerTypes())
   {
-    rows.insert_or_assign(col(id), def.code().value() + "|" + (def.has_owner_id() ? "1" : "0"));
+    rows.insert_or_assign(enumAsBigint(id), def.code().value() + "|" + (def.has_owner_id() ? "1" : "0"));
   }
   return rows;
 }
@@ -109,7 +112,7 @@ std::map<std::int64_t, std::string> refTypeRows(const Catalog& catalog) noexcept
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, def] : catalog.refTypes())
   {
-    rows.insert_or_assign(col(id), def.code().value());
+    rows.insert_or_assign(enumAsBigint(id), def.code().value());
   }
   return rows;
 }
@@ -130,7 +133,7 @@ std::map<std::int64_t, std::string> linkTypeRows(const Catalog& catalog) noexcep
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, def] : catalog.linkTypes())
   {
-    rows.insert_or_assign(col(id), def.code().value());
+    rows.insert_or_assign(enumAsBigint(id), def.code().value());
   }
   return rows;
 }
@@ -151,10 +154,10 @@ std::map<std::int64_t, std::string> accountTypeRows(const Catalog& catalog) noex
   std::map<std::int64_t, std::string> rows;
   for (const auto& [id, def] : catalog.accountTypes())
   {
-    const auto& refType = def.ref_type_id();
-    rows.insert_or_assign(col(id),
-                          def.code().value() + "|" + std::to_string(col(def.owner_type_id())) + "|" + (refType ? std::to_string(col(*refType)) : "NULL") + "|" +
-                            (def.allow_negative() ? "1" : "0") + "|" + def.notes().value());
+    const std::optional<RefType>& refType = def.ref_type_id();
+    rows.insert_or_assign(enumAsBigint(id),
+                          def.code().value() + "|" + std::to_string(enumAsBigint(def.owner_type_id())) + "|" +
+                            (refType ? std::to_string(enumAsBigint(*refType)) : "NULL") + "|" + (def.allow_negative() ? "1" : "0") + "|" + def.notes().value());
   }
   return rows;
 }
@@ -184,7 +187,7 @@ void addDifferences(std::vector<std::string>& differences,
 {
   for (const auto& [id, columns] : expected)
   {
-    const auto* const stored = boxpp::valueAt(actual, id);
+    const std::string* const stored = boxpp::valueAt(actual, id);
     if (!stored)
     {
       differences.push_back(what + " " + std::to_string(id) + " missing in DB");
@@ -211,13 +214,13 @@ PostgresStorage::PostgresStorage(ConnectionSource source) noexcept : source_(std
 
 StorageResult<std::unique_ptr<StorageTx>> PostgresStorage::begin() noexcept
 {
-  auto lease                                      = borrow(source_);
-  sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->conn : nullptr;
+  StorageResult<Lease> lease                      = borrow(source_);
+  sqlpp::postgresql::connection* const connection = lease.ok() ? lease.value->connection : nullptr;
   if (!connection)
   {
     return StorageResult<std::unique_ptr<StorageTx>>::fail(failureOf(lease));
   }
-  if (const auto failure = execute(*connection, "BEGIN"))
+  if (const StorageStatus failure = execute(*connection, "BEGIN"))
   {
     return StorageResult<std::unique_ptr<StorageTx>>::fail(*failure);
   }
@@ -258,14 +261,14 @@ StorageResult<std::vector<AccountData>> PostgresStorage::accountsOfOwner(const O
                                                   {
                                                     const db::ledger::LedgerAccount accounts{};
                                                     std::vector<std::int64_t> typeIds;
-                                                    for (const auto type : types)
+                                                    for (const AccountType type : types)
                                                     {
-                                                      typeIds.push_back(col(type));
+                                                      typeIds.push_back(enumAsBigint(type));
                                                     }
                                                     return modelsFrom<AccountDataValidator>(
                                                       connection(sqlpp::select(sqlpp::all_of(accounts))
                                                                    .from(accounts)
-                                                                   .where(accounts.ownerId == big(owner) && accounts.typeId.in(sqlpp::value_list(typeIds)))
+                                                                   .where(accounts.ownerId == asBigint(owner) && accounts.typeId.in(sqlpp::value_list(typeIds)))
                                                                    .order_by(accounts.id.asc())),
                                                       "ledger_account");
                                                   });
@@ -289,7 +292,7 @@ StorageResult<std::vector<JournalEntryId>> PostgresStorage::journalEntriesByLink
                                                        return journalEntryIdsFrom(
                                                          connection(sqlpp::select(links.journalEntryId)
                                                                       .from(links)
-                                                                      .where(links.typeId == col(link.type_id()) && links.ref == link.ref().value())
+                                                                      .where(links.typeId == enumAsBigint(link.type_id()) && links.ref == link.ref().value())
                                                                       .order_by(links.journalEntryId.asc())));
                                                      });
 }
@@ -307,33 +310,34 @@ StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntry
     {
       const db::ledger::LedgerPosting postings{};
       const db::ledger::LedgerJournalEntry journalEntries{};
-      auto found            = connection(sqlpp::select(sqlpp::max(postings.journalEntryId).as(latest))
-                                .from(postings.join(journalEntries).on(journalEntries.id == postings.journalEntryId))
-                                .where(postings.accountId.in(sqlpp::value_list(bigs(accounts))) && journalEntries.templateId == col(journalTemplate)));
+      auto found =
+        connection(sqlpp::select(sqlpp::max(postings.journalEntryId).as(latest))
+                     .from(postings.join(journalEntries).on(journalEntries.id == postings.journalEntryId))
+                     .where(postings.accountId.in(sqlpp::value_list(asBigints(accounts))) && journalEntries.templateId == enumAsBigint(journalTemplate)));
       const auto* const row = firstRow(found);
       if (!row || row->latest.is_null())
       {
         return StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
       }
-      const auto id = idFrom<JournalEntryId>(row->latest.value(), "ledger_posting");
+      const StorageResult<JournalEntryId> id = idFrom<JournalEntryId>(row->latest.value(), "ledger_posting");
       return id.ok() ? StorageResult<std::optional<JournalEntryId>>::of(*id.value) : StorageResult<std::optional<JournalEntryId>>::fail(failureOf(id));
     });
 }
 
 StorageResult<std::vector<TransferData>> PostgresStorage::transfersOf(const AccountId& account, const std::uint64_t limit) noexcept
 {
-  return withConnection<std::vector<TransferData>>(source_,
-                                                   [&](sqlpp::postgresql::connection& connection)
-                                                   {
-                                                     const db::ledger::LedgerTransfer transfers{};
-                                                     return modelsFrom<TransferDataValidator>(
-                                                       connection(sqlpp::select(sqlpp::all_of(transfers))
-                                                                    .from(transfers)
-                                                                    .where(transfers.fromAccountId == big(account) || transfers.toAccountId == big(account))
-                                                                    .order_by(transfers.id.asc())
-                                                                    .limit(limit)),
-                                                       "ledger_transfer");
-                                                   });
+  return withConnection<std::vector<TransferData>>(
+    source_,
+    [&](sqlpp::postgresql::connection& connection)
+    {
+      const db::ledger::LedgerTransfer transfers{};
+      return modelsFrom<TransferDataValidator>(connection(sqlpp::select(sqlpp::all_of(transfers))
+                                                            .from(transfers)
+                                                            .where(transfers.fromAccountId == asBigint(account) || transfers.toAccountId == asBigint(account))
+                                                            .order_by(transfers.id.asc())
+                                                            .limit(limit)),
+                                               "ledger_transfer");
+    });
 }
 
 StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(const std::optional<AccountId>& afterId, const std::uint64_t limit) noexcept
@@ -344,24 +348,25 @@ StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(const std
     {
       const db::ledger::LedgerAccount accounts{};
       return modelsFrom<AccountDataValidator>(
-        connection(sqlpp::select(sqlpp::all_of(accounts)).from(accounts).where(accounts.id > after(afterId)).order_by(accounts.id.asc()).limit(limit)),
+        connection(
+          sqlpp::select(sqlpp::all_of(accounts)).from(accounts).where(accounts.id > exclusiveLowerBound(afterId)).order_by(accounts.id.asc()).limit(limit)),
         "ledger_account");
     });
 }
 
 StorageResult<std::vector<PostingData>> PostgresStorage::postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept
 {
-  return withConnection<std::vector<PostingData>>(source_,
-                                                  [&](sqlpp::postgresql::connection& connection)
-                                                  {
-                                                    const db::ledger::LedgerPosting postings{};
-                                                    return modelsFrom<PostingDataValidator>(
-                                                      connection(sqlpp::select(sqlpp::all_of(postings))
-                                                                   .from(postings)
-                                                                   .where(postings.accountId == big(account) && postings.seq > after(afterSeq))
-                                                                   .order_by(postings.seq.asc())),
-                                                      "ledger_posting");
-                                                  });
+  return withConnection<std::vector<PostingData>>(
+    source_,
+    [&](sqlpp::postgresql::connection& connection)
+    {
+      const db::ledger::LedgerPosting postings{};
+      return modelsFrom<PostingDataValidator>(connection(sqlpp::select(sqlpp::all_of(postings))
+                                                           .from(postings)
+                                                           .where(postings.accountId == asBigint(account) && postings.seq > exclusiveLowerBound(afterSeq))
+                                                           .order_by(postings.seq.asc())),
+                                              "ledger_posting");
+    });
 }
 
 StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntriesAfter(const std::optional<JournalEntryId>& afterId,
@@ -372,12 +377,13 @@ StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntriesAfte
     [&](sqlpp::postgresql::connection& connection) -> StorageResult<std::vector<JournalEntryData>>
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
-      const auto headers = modelsFrom<JournalEntryHeaderDataValidator>(connection(sqlpp::select(sqlpp::all_of(journalEntries))
-                                                                                    .from(journalEntries)
-                                                                                    .where(journalEntries.id > after(afterId))
-                                                                                    .order_by(journalEntries.id.asc())
-                                                                                    .limit(limit)),
-                                                                       "ledger_journal_entry");
+      const StorageResult<std::vector<JournalEntryHeaderData>> headers =
+        modelsFrom<JournalEntryHeaderDataValidator>(connection(sqlpp::select(sqlpp::all_of(journalEntries))
+                                                                 .from(journalEntries)
+                                                                 .where(journalEntries.id > exclusiveLowerBound(afterId))
+                                                                 .order_by(journalEntries.id.asc())
+                                                                 .limit(limit)),
+                                                    "ledger_journal_entry");
       return headers.ok() ? withParts(connection, *headers.value) : StorageResult<std::vector<JournalEntryData>>::fail(failureOf(headers));
     });
 }
@@ -407,7 +413,7 @@ StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsOfTyp
       const db::ledger::LedgerAccount accounts{};
       return modelsFrom<MoneyConfigSumDataValidator>(connection(sqlpp::select(accounts.moneyTypeId, accounts.currencyId, sqlpp::sum(accounts.balance).as(sum))
                                                                   .from(accounts)
-                                                                  .where(accounts.typeId == col(type))
+                                                                  .where(accounts.typeId == enumAsBigint(type))
                                                                   .group_by(accounts.moneyTypeId, accounts.currencyId)
                                                                   .order_by(accounts.moneyTypeId.asc(), accounts.currencyId.asc())),
                                                      "ledger_account (sum by money config)");
@@ -422,15 +428,15 @@ StorageResult<std::optional<CheckpointData>> PostgresStorage::checkpoint(const A
     {
       const db::ledger::LedgerReconciliationCheckpoint checkpoints{};
       return firstModel<CheckpointDataValidator>(
-        connection(sqlpp::select(sqlpp::all_of(checkpoints)).from(checkpoints).where(checkpoints.accountId == big(account))),
+        connection(sqlpp::select(sqlpp::all_of(checkpoints)).from(checkpoints).where(checkpoints.accountId == asBigint(account))),
         "ledger_reconciliation_checkpoint");
     });
 }
 
 StorageStatus PostgresStorage::saveCheckpoint(const CheckpointData& checkpoint) noexcept
 {
-  const std::int64_t account = big(checkpoint.account_id());
-  const std::int64_t seq     = big(checkpoint.verified_seq());
+  const std::int64_t account = asBigint(checkpoint.account_id());
+  const std::int64_t seq     = asBigint(checkpoint.verified_seq());
   const Amount balance       = checkpoint.verified_balance().value();
   return withConnectionStatus(
     source_,

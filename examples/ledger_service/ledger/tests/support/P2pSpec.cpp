@@ -9,7 +9,7 @@
 namespace ledger::test
 {
 
-JournalEntrySpec p2p(const std::uint64_t from, const std::uint64_t to, const Amount amount, const std::optional<std::string>& key) noexcept
+JournalEntrySpec p2pSpec(const std::uint64_t from, const std::uint64_t to, const Amount amount, const std::optional<std::string>& key) noexcept
 {
   return must(templates::journalEntrySpec({
     .template_id      = JournalTemplate::P2pTransferred,

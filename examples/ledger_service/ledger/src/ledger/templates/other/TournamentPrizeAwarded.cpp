@@ -10,6 +10,7 @@
 #include "ledger/templates/other/OtherTemplates.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 
 namespace ledger::templates::tournament
@@ -17,7 +18,7 @@ namespace ledger::templates::tournament
 
 Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noexcept
 {
-  const auto key = asResult(IdempotencyKey::create("tournament:" + request.tournament_id().value() + ":prize:" + request.prize_id().value()));
+  const Result<IdempotencyKey> key = asResult(IdempotencyKey::create("tournament:" + request.tournament_id().value() + ":prize:" + request.prize_id().value()));
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);
@@ -38,9 +39,9 @@ Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noe
       .planner_input    = std::to_string(request.player_id().value()) + ";" + std::to_string(amount),
     },
     // The overlay first: the pool never goes below zero, not even inside the entry.
-    [amount, poolAccount, overlayAccount, winnerAccount](const BalanceView& view) noexcept
+    [amount, poolAccount, overlayAccount, winnerAccount](const BalanceView& balances) noexcept
     {
-      const auto lacking = checked::sub(amount, view.balance(poolAccount));
+      const std::optional<Amount> lacking = checked::sub(amount, balances.balance(poolAccount));
       if (!lacking)
       {
         return rejected("tournament pool: a balance out of range");

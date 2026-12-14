@@ -6,8 +6,9 @@
 namespace ledger::chart
 {
 
-// Version 1 of a template, the version every template of the chart has.
+// Version 1, the version every template of the chart has.
 TemplateVersion version1() noexcept;
-JournalTemplateRef v1(JournalTemplate id) noexcept;
+// Version 1 of the template `id`: the reference the catalog knows it by.
+JournalTemplateRef version1Of(JournalTemplate id) noexcept;
 
 } // namespace ledger::chart

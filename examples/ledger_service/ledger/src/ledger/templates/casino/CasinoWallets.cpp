@@ -30,7 +30,7 @@ std::vector<Account> walletReads(const CasinoWallet& wallet, std::initializer_li
   return reads;
 }
 
-CasinoBonusState stateOf(const BalanceView& balances, const CasinoWallet& wallet) noexcept
+CasinoBonusState bonusStateOf(const BalanceView& balances, const CasinoWallet& wallet) noexcept
 {
   if (balances.status(wallet.live()) != AccountStatus::Open)
   {

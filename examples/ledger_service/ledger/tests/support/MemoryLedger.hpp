@@ -13,7 +13,7 @@
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/storage/MemoryStorage.hpp"
 #include "ledger/templates/chart/StandardCatalog.hpp"
-#include "support/Reads.hpp"
+#include "support/CheckedReads.hpp"
 #include "support/TestMoney.hpp"
 #include "support/TestOptions.hpp"
 
@@ -30,9 +30,9 @@ struct MemoryLedger
 {
   std::shared_ptr<Catalog> catalog       = chart::standardCatalog();
   std::shared_ptr<MemoryStorage> storage = std::make_shared<MemoryStorage>();
-  Ledger ledger{catalog, storage, options()};
+  Ledger ledger{catalog, storage, testOptions()};
 
-  Reads reads() const noexcept;
+  CheckedReads reads() const noexcept;
   // Player `player`'s available money.
   Amount available(std::uint64_t player, const MoneyConfig& moneyConfig = kEur) const noexcept;
   Amount balance(const Account& account) const noexcept;

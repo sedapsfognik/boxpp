@@ -19,8 +19,8 @@ bool sameMoneyConfig(const Account& fromAccount, const Account& toAccount) noexc
 
 std::string typeCode(const Catalog& catalog, const AccountType type) noexcept
 {
-  const auto* const def = catalog.accountType(type);
-  return def ? def->code().value() : ledger_api::toStringStd(type);
+  const AccountTypeDef* const accountTypeDef = catalog.accountType(type);
+  return accountTypeDef ? accountTypeDef->code().value() : ledger_api::toStringStd(type);
 }
 
 } // namespace
@@ -35,11 +35,11 @@ std::optional<std::string> validateTransfer(const Catalog& catalog, const Templa
   {
     return "transfer crosses money configs (" + stableText(transfer.from()) + " -> " + stableText(transfer.to()) + ")";
   }
-  if (const auto error = catalog.checkAccountShape(transfer.from()))
+  if (const std::optional<std::string> error = catalog.checkAccountShape(transfer.from()))
   {
     return "from: " + *error;
   }
-  if (const auto error = catalog.checkAccountShape(transfer.to()))
+  if (const std::optional<std::string> error = catalog.checkAccountShape(transfer.to()))
   {
     return "to: " + *error;
   }
@@ -55,7 +55,7 @@ std::optional<std::string> validateTransfer(const Catalog& catalog, const Templa
 
 std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEntrySpec& spec, const ServiceName& service, const bool reversal) noexcept
 {
-  const auto* const templateDef = catalog.templateDef(JournalEntryDraftValidator::toJournalTemplateRef(spec));
+  const TemplateDef* const templateDef = catalog.templateDef(JournalEntryDraftValidator::toJournalTemplateRef(spec));
   if (!templateDef)
   {
     return "unknown template " + ledger_api::toStringStd(spec.template_id()) + " v" + std::to_string(spec.template_version().value());
@@ -78,7 +78,7 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
     return "template " + code + " requires an actor and a comment";
   }
   std::set<JournalEntryLink> seen;
-  for (const auto& link : spec.links())
+  for (const JournalEntryLink& link : spec.links())
   {
     if (!catalog.linkType(link.type_id()))
     {
@@ -93,23 +93,23 @@ std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEnt
   {
     return "journal entry has no transfers";
   }
-  for (const auto& transfer : spec.transfers())
+  for (const TransferLine& transfer : spec.transfers())
   {
-    if (const auto error = validateTransfer(catalog, *templateDef, transfer, reversal))
+    if (const std::optional<std::string> error = validateTransfer(catalog, *templateDef, transfer, reversal))
     {
       return error;
     }
   }
-  for (const auto& account : spec.reads())
+  for (const Account& account : spec.reads())
   {
-    if (const auto error = catalog.checkAccountShape(account))
+    if (const std::optional<std::string> error = catalog.checkAccountShape(account))
     {
       return "read: " + *error;
     }
   }
-  for (const auto& account : spec.close_after())
+  for (const Account& account : spec.close_after())
   {
-    if (const auto error = catalog.checkAccountShape(account))
+    if (const std::optional<std::string> error = catalog.checkAccountShape(account))
     {
       return "close_after: " + *error;
     }

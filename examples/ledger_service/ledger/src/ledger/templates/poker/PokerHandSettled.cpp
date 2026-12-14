@@ -17,41 +17,47 @@
 #include <algorithm>
 #include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
+#include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
 
 namespace ledger::templates::poker
 {
 
-Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept
+namespace
 {
-  const auto allocation = allocateHand(hand);
-  if (!allocation.value)
-  {
-    return Result<JournalEntrySpec>::fail(allocation.error);
-  }
-  const HandAllocation& allocated = *allocation.value;
 
+// What the allocation gives each player, by player id.
+std::map<PlayerId, Amount> netsByPlayer(const std::vector<PlayerNet>& nets) noexcept
+{
+  std::map<PlayerId, Amount> byPlayer;
+  for (const PlayerNet& playerNet : nets)
+  {
+    byPlayer.emplace(playerNet.player_id(), playerNet.net().value());
+  }
+  return byPlayer;
+}
+
+// Whether the allocation reproduces what the game server reported: the rake, and every player's net
+// (each player reported once). The error, or nullopt.
+std::optional<std::string> checkReported(const HandSettlement& hand, const HandAllocation& allocated) noexcept
+{
   if (allocated.rake() != hand.reported_rake())
   {
-    return Result<JournalEntrySpec>::fail("rake mismatch: allocated " + std::to_string(allocated.rake().value()) + ", reported " +
-                                          std::to_string(hand.reported_rake().value()));
+    return "rake mismatch: allocated " + std::to_string(allocated.rake().value()) + ", reported " + std::to_string(hand.reported_rake().value());
   }
   std::map<PlayerId, Amount> reportedNets;
-  for (const auto& playerNet : hand.reported_nets())
+  for (const PlayerNet& playerNet : hand.reported_nets())
   {
     if (!reportedNets.emplace(playerNet.player_id(), playerNet.net().value()).second)
     {
-      return Result<JournalEntrySpec>::fail("player " + std::to_string(playerNet.player_id().value()) + " reported twice");
+      return "player " + std::to_string(playerNet.player_id().value()) + " reported twice";
     }
   }
-  std::map<PlayerId, Amount> allocatedNets;
-  for (const auto& playerNet : allocated.nets())
-  {
-    allocatedNets.emplace(playerNet.player_id(), playerNet.net().value());
-  }
+  const std::map<PlayerId, Amount> allocatedNets = netsByPlayer(allocated.nets());
   std::set<PlayerId> players;
   for (const auto& [player, net] : allocatedNets)
   {
@@ -69,60 +75,88 @@ Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept
     const Amount theirs = sent != reportedNets.end() ? sent->second : 0;
     if (ours != theirs)
     {
-      return Result<JournalEntrySpec>::fail("net mismatch for player " + std::to_string(player.value()) + ": allocated " + std::to_string(ours) +
-                                            ", reported " + std::to_string(theirs));
+      return "net mismatch for player " + std::to_string(player.value()) + ": allocated " + std::to_string(ours) + ", reported " + std::to_string(theirs);
     }
   }
-  if (allocated.edges().empty())
-  {
-    return Result<JournalEntrySpec>::fail("hand moves no money");
-  }
-  const MoneyConfig& moneyConfig   = hand.money_config();
-  const auto rakePointsMoneyConfig = chart::rakePointsMoneyConfig(moneyConfig);
-  if (!rakePointsMoneyConfig)
-  {
-    return Result<JournalEntrySpec>::fail("money type " + ledger_api::toStringStd(moneyConfig.money_type_id()) + " is never raked");
-  }
+  return std::nullopt;
+}
 
-  const std::uint32_t shard             = shardOf(hand.hand_id(), hand.rake_shards());
+// The hand's transfers: every edge of the allocation on the table (the rake to house_rake on
+// `shard`), then the rake points from house_rake_points_issuer to each player who paid rake.
+Result<std::vector<TransferLine>>
+handTransfers(const HandSettlement& hand, const HandAllocation& allocated, const MoneyConfig& rakePointsMoneyConfig, const std::uint32_t shard) noexcept
+{
+  const MoneyConfig& moneyConfig        = hand.money_config();
   const Account rakeAccount             = houseRakeAccount(moneyConfig, shard);
-  const Account rakePointsIssuerAccount = houseRakePointsIssuerAccount(*rakePointsMoneyConfig, shard);
+  const Account rakePointsIssuerAccount = houseRakePointsIssuerAccount(rakePointsMoneyConfig, shard);
   std::vector<TransferLine> transfers;
   std::map<PlayerId, Amount> raked; // who paid how much rake: exact here, so points = rake x 10^6
-  for (const auto& edge : allocated.edges())
+  for (const HandEdge& edge : allocated.edges())
   {
-    // The pot's index is the transfer's group: allocated u32 is at most 10 digits, always allocated GroupRef.
-    const GroupRef pot        = expectValid(GroupRef::create(std::to_string(edge.pot())), "a pot's group");
-    const auto& winner        = edge.to_player_id();
-    const Account fromAccount = playerInPlayAccount(edge.from_player_id(), moneyConfig, hand.table_id());
-    const Account toAccount   = winner ? playerInPlayAccount(*winner, moneyConfig, hand.table_id()) : rakeAccount;
+    // The pot's index is the transfer's group: a u32 is at most 10 digits, always a GroupRef.
+    const GroupRef pot                    = expectValid(GroupRef::create(std::to_string(edge.pot())), "a pot's group");
+    const std::optional<PlayerId>& winner = edge.to_player_id();
+    const Account fromAccount             = playerInPlayAccount(edge.from_player_id(), moneyConfig, hand.table_id());
+    const Account toAccount               = winner ? playerInPlayAccount(*winner, moneyConfig, hand.table_id()) : rakeAccount;
     transfers.push_back(transfer(fromAccount, toAccount, edge.amount(), pot));
     if (!winner)
     {
-      Amount& sum     = raked.try_emplace(edge.from_player_id(), 0).first->second;
-      const auto paid = checked::add(sum, edge.amount().value());
+      Amount& sum                      = raked.try_emplace(edge.from_player_id(), 0).first->second;
+      const std::optional<Amount> paid = checked::add(sum, edge.amount().value());
       if (!paid)
       {
-        return Result<JournalEntrySpec>::fail("a player's rake overflows");
+        return Result<std::vector<TransferLine>>::fail("a player's rake overflows");
       }
       sum = *paid;
     }
   }
   for (const auto& [player, amount] : raked)
   {
-    const auto points = checked::mul(amount, chart::kRakePointsPerMinor);
+    const std::optional<Amount> points = checked::mul(amount, chart::kRakePointsPerMinor);
     if (!points)
     {
-      return Result<JournalEntrySpec>::fail("the rake of player " + std::to_string(player.value()) + " is too large to count in points");
+      return Result<std::vector<TransferLine>>::fail("the rake of player " + std::to_string(player.value()) + " is too large to count in points");
     }
-    const auto line = transfer(rakePointsIssuerAccount, playerRakePointsAccount(player, *rakePointsMoneyConfig), *points);
+    const Result<TransferLine> line = transfer(rakePointsIssuerAccount, playerRakePointsAccount(player, rakePointsMoneyConfig), *points);
     if (!line.value)
     {
-      return Result<JournalEntrySpec>::fail(line.error);
+      return Result<std::vector<TransferLine>>::fail(line.error);
     }
     transfers.push_back(*line.value);
   }
-  const auto idempotencyKey = asResult(IdempotencyKey::create("hand:" + hand.table_id().value() + ":" + hand.hand_id().value()));
+  return Result<std::vector<TransferLine>>::of(transfers);
+}
+
+} // namespace
+
+Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept
+{
+  const Result<HandAllocation> allocation = allocateHand(hand);
+  if (!allocation.value)
+  {
+    return Result<JournalEntrySpec>::fail(allocation.error);
+  }
+  const HandAllocation& allocated = *allocation.value;
+  if (const std::optional<std::string> mismatch = checkReported(hand, allocated))
+  {
+    return Result<JournalEntrySpec>::fail(*mismatch);
+  }
+  if (allocated.edges().empty())
+  {
+    return Result<JournalEntrySpec>::fail("hand moves no money");
+  }
+  const MoneyConfig& moneyConfig                         = hand.money_config();
+  const std::optional<MoneyConfig> rakePointsMoneyConfig = chart::rakePointsMoneyConfig(moneyConfig);
+  if (!rakePointsMoneyConfig)
+  {
+    return Result<JournalEntrySpec>::fail("money type " + ledger_api::toStringStd(moneyConfig.money_type_id()) + " is never raked");
+  }
+  const Result<std::vector<TransferLine>> transfers = handTransfers(hand, allocated, *rakePointsMoneyConfig, shardOf(hand.hand_id(), hand.rake_shards()));
+  if (!transfers.value)
+  {
+    return Result<JournalEntrySpec>::fail(transfers.error);
+  }
+  const Result<IdempotencyKey> idempotencyKey = asResult(IdempotencyKey::create("hand:" + hand.table_id().value() + ":" + hand.hand_id().value()));
   if (!idempotencyKey.value)
   {
     return Result<JournalEntrySpec>::fail(idempotencyKey.error);
@@ -133,7 +167,7 @@ Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept
     .reason_id        = hand.reason_id(),
     .idempotency_key  = *idempotencyKey.value,
     .links            = {gameSessionLink(hand.table_id()), gameRoundLink(hand.hand_id())},
-    .transfers        = std::move(transfers),
+    .transfers        = *transfers.value,
   });
 }
 

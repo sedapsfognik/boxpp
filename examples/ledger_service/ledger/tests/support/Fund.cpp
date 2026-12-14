@@ -11,8 +11,9 @@ namespace ledger::test
 
 void fund(Ledger& ledger, const Account& account, const Amount amount, const std::string& key) noexcept
 {
-  const auto out = ledger.post(templates::balance::opened(account, strong<PositiveCents>(amount), UpdateBalanceReason::Initial, strong<IdempotencyKey>(key)));
-  EXPECT_EQ(out.result(), PostingResult::Posted) << "fund failed: " << words(out);
+  const PostingOutcome outcome =
+    ledger.post(templates::balance::opened(account, strong<PositiveCents>(amount), UpdateBalanceReason::Initial, strong<IdempotencyKey>(key)));
+  EXPECT_EQ(outcome.result(), PostingResult::Posted) << "fund failed: " << refusalWords(outcome);
 }
 
 } // namespace ledger::test

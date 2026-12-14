@@ -25,7 +25,7 @@ TransferLine transfer(const Account& fromAccount, const Account& toAccount, cons
 
 Result<TransferLine> transfer(const Account& fromAccount, const Account& toAccount, const Amount amount, const std::optional<GroupRef>& group) noexcept
 {
-  const auto moved = asResult(PositiveCents::create(amount));
+  const Result<PositiveCents> moved = asResult(PositiveCents::create(amount));
   if (!moved.value)
   {
     return Result<TransferLine>::fail("transfer of " + std::to_string(amount) + " (" + stableText(fromAccount) + " -> " + stableText(toAccount) +
@@ -46,7 +46,7 @@ transferIfAny(const Account& fromAccount, const Account& toAccount, const Amount
   {
     return Result<std::optional<TransferLine>>::of(std::nullopt);
   }
-  const auto line = transfer(fromAccount, toAccount, amount, group);
+  const Result<TransferLine> line = transfer(fromAccount, toAccount, amount, group);
   return line.value ? Result<std::optional<TransferLine>>::of(*line.value) : Result<std::optional<TransferLine>>::fail(line.error);
 }
 
@@ -54,7 +54,7 @@ Plan moves(std::initializer_list<Result<std::optional<TransferLine>>> transfers,
 {
   std::vector<TransferLine> lines;
   lines.reserve(transfers.size());
-  for (const auto& transferResult : transfers)
+  for (const Result<std::optional<TransferLine>>& transferResult : transfers)
   {
     if (!transferResult.value)
     {

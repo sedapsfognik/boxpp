@@ -5,7 +5,7 @@
 namespace ledger
 {
 
-JournalEntrySpec::JournalEntrySpec(JournalEntryDraft draft, Planner plan) noexcept : JournalEntryDraft(std::move(draft)), planner(std::move(plan))
+JournalEntrySpec::JournalEntrySpec(JournalEntryDraft draft, Planner planner) noexcept : JournalEntryDraft(std::move(draft)), planner(std::move(planner))
 {
 }
 

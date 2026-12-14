@@ -22,7 +22,7 @@ Receipt postItem(const CasinoRolledBack& body) noexcept
   {
     return ledger_service::refusedReceipt(ledger::PostingResult::PreconditionFailed, "rollback target not posted: " + targets.missing);
   }
-  return ledger_service::receiptOfPosting(ledger::templates::casino::rolledBack(body, targets.legs, targets.entries));
+  return ledger_service::receiptOfPosting(ledger::templates::casino::rolledBack(body, targets.legs, targets.journalEntries));
 }
 } // namespace
 

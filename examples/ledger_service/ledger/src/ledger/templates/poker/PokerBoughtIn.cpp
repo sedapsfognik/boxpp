@@ -9,6 +9,7 @@
 #include "ledger/templates/poker/PokerTemplates.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 
 namespace ledger::templates::poker
@@ -61,7 +62,7 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
         return rejected("waitlist entry: already closed");
       }
       const Amount held = balances.balance(waitlistAccount);
-      const Amount used = std::min(held, +chips); // +chips: the chips as an Amount
+      const Amount used = std::min(held, chips.value());
       return moves({transferIfAny(waitlistAccount, inPlayAccount, used),
                     transferIfAny(waitlistAccount, availableAccount, held - used),
                     transferIfAny(availableAccount, inPlayAccount, chips - used)});
@@ -72,7 +73,7 @@ Result<JournalEntrySpec> boughtInFromWaitlist(const PokerBoughtIn& request, cons
 
 Result<JournalEntrySpec> boughtIn(const PokerBoughtIn& request) noexcept
 {
-  const auto& waitlistEntryId = request.waitlist_entry_id();
+  const std::optional<RefId>& waitlistEntryId = request.waitlist_entry_id();
   return waitlistEntryId ? boughtInFromWaitlist(request, *waitlistEntryId) : boughtInFromAvailable(request);
 }
 

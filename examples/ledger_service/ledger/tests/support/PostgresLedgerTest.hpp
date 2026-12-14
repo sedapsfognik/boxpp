@@ -5,8 +5,8 @@
 #include "ledger/core/Catalog.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
+#include "support/CheckedReads.hpp"
 #include "support/PostgresTestDb.hpp"
-#include "support/Reads.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -23,7 +23,7 @@ class PostgresLedgerTest : public ::testing::Test
 {
 protected:
   void SetUp() override;
-  Reads reads() const noexcept;
+  CheckedReads reads() const noexcept;
 
   // Credits player `player`'s available EUR.
   void fund(std::uint64_t player, Amount amount) noexcept;

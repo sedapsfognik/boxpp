@@ -14,21 +14,21 @@ StorageResult<T> guarded(const std::function<StorageResult<T>()>& work) noexcept
   {
     return work();
   }
-  catch (const sqlpp::postgresql::unique_violation& e)
+  catch (const sqlpp::postgresql::unique_violation& error)
   {
-    return StorageResult<T>::fail(StorageFault::Duplicate, e.what());
+    return StorageResult<T>::fail(StorageFault::Duplicate, error.what());
   }
-  catch (const sqlpp::postgresql::broken_connection& e)
+  catch (const sqlpp::postgresql::broken_connection& error)
   {
-    return StorageResult<T>::fail(StorageFault::Failed, std::string("postgres connection: ") + e.what());
+    return StorageResult<T>::fail(StorageFault::Failed, std::string("postgres connection: ") + error.what());
   }
-  catch (const sqlpp::postgresql::sql_error& e)
+  catch (const sqlpp::postgresql::sql_error& error)
   {
-    return StorageResult<T>::fail(retryable(e.what()) ? StorageFault::Retryable : StorageFault::Failed, e.what());
+    return StorageResult<T>::fail(retryable(error.what()) ? StorageFault::Retryable : StorageFault::Failed, error.what());
   }
-  catch (const std::exception& e)
+  catch (const std::exception& error)
   {
-    return StorageResult<T>::fail(StorageFault::Failed, e.what());
+    return StorageResult<T>::fail(StorageFault::Failed, error.what());
   }
 }
 

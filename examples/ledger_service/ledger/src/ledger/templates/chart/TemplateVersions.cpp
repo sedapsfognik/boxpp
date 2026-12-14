@@ -11,7 +11,7 @@ TemplateVersion version1() noexcept
   return expectValid(TemplateVersion::create(1), "template version 1");
 }
 
-JournalTemplateRef v1(const JournalTemplate id) noexcept
+JournalTemplateRef version1Of(const JournalTemplate id) noexcept
 {
   return expectValid(JournalTemplateRefValidator::create({
                        .template_id      = id,

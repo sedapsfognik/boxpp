@@ -19,7 +19,7 @@ void PostgresLedgerTest::SetUp()
   {
     GTEST_SKIP() << "LEDGER_TEST_POSTGRES=0";
   }
-  auto created = PostgresTestDb::create();
+  CreatedTestDb created = PostgresTestDb::create();
   if (!created.db)
   {
     // In the image's tester stage the database is required: a skip there would pass the build untested.
@@ -33,12 +33,12 @@ void PostgresLedgerTest::SetUp()
   ASSERT_FALSE(db_->failure()) << db_->failure()->message().value();
   catalog_ = chart::standardCatalog();
   storage_ = db_->storage();
-  ledger_  = std::make_unique<Ledger>(catalog_, storage_, options(20));
+  ledger_  = std::make_unique<Ledger>(catalog_, storage_, testOptions(20));
 }
 
-Reads PostgresLedgerTest::reads() const noexcept
+CheckedReads PostgresLedgerTest::reads() const noexcept
 {
-  return Reads{*ledger_};
+  return CheckedReads{*ledger_};
 }
 
 void PostgresLedgerTest::fund(const std::uint64_t player, const Amount amount) noexcept

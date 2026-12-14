@@ -60,7 +60,7 @@ std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& def) no
   }
   const bool codeTaken = std::any_of(accountTypes_.begin(),
                                      accountTypes_.end(),
-                                     [&def](const auto& entry) noexcept
+                                     [&def](const std::pair<const AccountType, AccountTypeDef>& entry) noexcept
                                      {
                                        return entry.second.code() == def.code();
                                      });
@@ -73,7 +73,7 @@ std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& def) no
 
 std::optional<std::string> Catalog::addTemplate(const TemplateDef& def) noexcept
 {
-  for (const auto& flow : def.flows())
+  for (const AccountFlow& flow : def.flows())
   {
     if (!accountType(flow.from_type_id()) || !accountType(flow.to_type_id()))
     {
@@ -131,19 +131,19 @@ std::optional<std::string> Catalog::addBalanceLink(const Result<BalanceLinkDef>&
 
 std::optional<std::string> Catalog::changeTemplate(const JournalTemplateRef& ref, const std::function<void(TemplateDef::Fields&)>& change) noexcept
 {
-  const auto it = templates_.find(ref);
-  if (it == templates_.end())
+  const auto found = templates_.find(ref);
+  if (found == templates_.end())
   {
     return fail("unknown template " + name(ref));
   }
-  auto fields = it->second.fields();
+  TemplateDef::Fields fields = found->second.fields();
   change(fields);
-  const auto changed = asResult(TemplateDefValidator::create(fields));
+  const Result<TemplateDef> changed = asResult(TemplateDefValidator::create(fields));
   if (!changed.value)
   {
     return fail("template " + name(ref) + ": " + changed.error);
   }
-  it->second = *changed.value;
+  found->second = *changed.value;
   return std::nullopt;
 }
 
@@ -216,13 +216,13 @@ const TemplateDef* Catalog::templateDef(const JournalTemplateRef& ref) const noe
 
 std::optional<std::string> Catalog::checkAccountShape(const Account& account) const noexcept
 {
-  const auto* const type = accountType(account.type_id());
+  const AccountTypeDef* const type = accountType(account.type_id());
   if (!type)
   {
     return "unknown account type " + name(account.type_id());
   }
-  const std::string code  = type->code().value();
-  const auto* const owner = ownerType(type->owner_type_id());
+  const std::string code          = type->code().value();
+  const OwnerTypeDef* const owner = ownerType(type->owner_type_id());
   if (!owner)
   {
     return code + ": unknown owner type";

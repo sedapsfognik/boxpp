@@ -16,7 +16,7 @@ pg::Lease TestPool::acquire()
   std::unique_ptr<sqlpp::postgresql::connection> connection;
   {
     std::lock_guard lock(mutex_);
-    if (auto* const last = boxpp::lastOf(idle_))
+    if (std::unique_ptr<sqlpp::postgresql::connection>* const last = boxpp::lastOf(idle_))
     {
       connection = std::move(*last);
       idle_.pop_back();
@@ -26,21 +26,21 @@ pg::Lease TestPool::acquire()
   {
     connection = std::make_unique<sqlpp::postgresql::connection>(config_);
   }
-  auto* const raw = connection.release();
-  const auto self = shared_from_this();
+  sqlpp::postgresql::connection* const raw = connection.release();
+  const std::shared_ptr<TestPool> self     = shared_from_this();
   return pg::Lease{
-    .conn = raw,
-    .hold = std::shared_ptr<void>(raw,
-                                  [self](void* held) noexcept
-                                  {
-                                    self->release(static_cast<sqlpp::postgresql::connection*>(held));
-                                  }),
+    .connection = raw,
+    .poolGuard  = std::shared_ptr<void>(raw,
+                                       [self](void* held) noexcept
+                                       {
+                                         self->release(static_cast<sqlpp::postgresql::connection*>(held));
+                                       }),
   };
 }
 
 pg::PostgresStorage::ConnectionSource TestPool::source() noexcept
 {
-  const auto self = shared_from_this();
+  const std::shared_ptr<TestPool> self = shared_from_this();
   return [self]()
   {
     return self->acquire(); // throws as acquire() does: see there

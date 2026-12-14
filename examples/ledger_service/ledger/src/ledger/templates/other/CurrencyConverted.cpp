@@ -18,19 +18,19 @@ namespace
 // backslashes escaped and control characters dropped (the form the journal has always kept).
 std::string rateMetadata(const std::string& rate) noexcept
 {
-  std::string out = "{\"rate\":\"";
-  for (const char ch : rate)
+  std::string metadata = "{\"rate\":\"";
+  for (const char character : rate)
   {
-    if (ch == '"' || ch == '\\')
+    if (character == '"' || character == '\\')
     {
-      out += '\\';
+      metadata += '\\';
     }
-    if (static_cast<std::uint8_t>(ch) >= 0x20)
+    if (static_cast<std::uint8_t>(character) >= 0x20)
     {
-      out += ch;
+      metadata += character;
     }
   }
-  return out + "\"}";
+  return metadata + "\"}";
 }
 
 } // namespace

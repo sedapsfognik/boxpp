@@ -5,37 +5,37 @@
 namespace ledger::pg
 {
 
-std::int64_t big(const std::uint64_t value) noexcept
+std::int64_t asBigint(const std::uint64_t value) noexcept
 {
   constexpr std::uint64_t max = std::numeric_limits<std::int64_t>::max();
   return value > max ? std::numeric_limits<std::int64_t>::max() : static_cast<std::int64_t>(value);
 }
 
 template<class StrongNumber>
-std::int64_t big(const StrongNumber& value) noexcept
+std::int64_t asBigint(const StrongNumber& value) noexcept
 {
-  return big(std::uint64_t{value.value()});
+  return asBigint(std::uint64_t{value.value()});
 }
 
-std::vector<std::int64_t> bigs(const std::vector<AccountId>& ids) noexcept
+std::vector<std::int64_t> asBigints(const std::vector<AccountId>& ids) noexcept
 {
   std::vector<std::int64_t> out;
   out.reserve(ids.size());
-  for (const auto& id : ids)
+  for (const AccountId& id : ids)
   {
-    out.push_back(big(id));
+    out.push_back(asBigint(id));
   }
   return out;
 }
 
 template<class StrongNumber>
-std::int64_t after(const std::optional<StrongNumber>& value) noexcept
+std::int64_t exclusiveLowerBound(const std::optional<StrongNumber>& value) noexcept
 {
-  return value ? big(*value) : std::int64_t{-1};
+  return value ? asBigint(*value) : std::int64_t{-1};
 }
 
 template<class Enum>
-std::int64_t col(const Enum value) noexcept
+std::int64_t enumAsBigint(const Enum value) noexcept
 {
   return static_cast<std::int64_t>(ledger_api::toInt(value));
 }
@@ -53,30 +53,30 @@ sqlpp::value_or_null_t<sqlpp::text> textOrNull(const std::optional<StrongText>& 
 
 sqlpp::value_or_null_t<sqlpp::integer> idOrNull(const std::optional<JournalEntryId>& id)
 {
-  return id ? sqlpp::value_or_null(big(*id)) : sqlpp::value_or_null<sqlpp::integer>(sqlpp::null);
+  return id ? sqlpp::value_or_null(asBigint(*id)) : sqlpp::value_or_null<sqlpp::integer>(sqlpp::null);
 }
 
 // The strong numbers the ledger's tables store.
-template std::int64_t big(const AccountId&) noexcept;
-template std::int64_t big(const JournalEntryId&) noexcept;
-template std::int64_t big(const TransferId&) noexcept;
-template std::int64_t big(const OwnerId&) noexcept;
-template std::int64_t big(const Seq&) noexcept;
+template std::int64_t asBigint(const AccountId&) noexcept;
+template std::int64_t asBigint(const JournalEntryId&) noexcept;
+template std::int64_t asBigint(const TransferId&) noexcept;
+template std::int64_t asBigint(const OwnerId&) noexcept;
+template std::int64_t asBigint(const Seq&) noexcept;
 
-template std::int64_t after(const std::optional<AccountId>&) noexcept;
-template std::int64_t after(const std::optional<JournalEntryId>&) noexcept;
-template std::int64_t after(const std::optional<Seq>&) noexcept;
+template std::int64_t exclusiveLowerBound(const std::optional<AccountId>&) noexcept;
+template std::int64_t exclusiveLowerBound(const std::optional<JournalEntryId>&) noexcept;
+template std::int64_t exclusiveLowerBound(const std::optional<Seq>&) noexcept;
 
 // The enums the ledger's tables store.
-template std::int64_t col(AccountStatus) noexcept;
-template std::int64_t col(AccountType) noexcept;
-template std::int64_t col(Currency) noexcept;
-template std::int64_t col(JournalTemplate) noexcept;
-template std::int64_t col(LinkType) noexcept;
-template std::int64_t col(MoneyType) noexcept;
-template std::int64_t col(OwnerType) noexcept;
-template std::int64_t col(RefType) noexcept;
-template std::int64_t col(UpdateBalanceReason) noexcept;
+template std::int64_t enumAsBigint(AccountStatus) noexcept;
+template std::int64_t enumAsBigint(AccountType) noexcept;
+template std::int64_t enumAsBigint(Currency) noexcept;
+template std::int64_t enumAsBigint(JournalTemplate) noexcept;
+template std::int64_t enumAsBigint(LinkType) noexcept;
+template std::int64_t enumAsBigint(MoneyType) noexcept;
+template std::int64_t enumAsBigint(OwnerType) noexcept;
+template std::int64_t enumAsBigint(RefType) noexcept;
+template std::int64_t enumAsBigint(UpdateBalanceReason) noexcept;
 
 // The strong texts the ledger's tables store.
 template sqlpp::value_or_null_t<sqlpp::text> textOrNull(const std::optional<Actor>&);

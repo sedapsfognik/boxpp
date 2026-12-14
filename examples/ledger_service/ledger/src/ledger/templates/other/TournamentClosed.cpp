@@ -12,7 +12,7 @@ namespace ledger::templates::tournament
 
 Result<JournalEntrySpec> closed(const TournamentClosed& request) noexcept
 {
-  const auto key = asResult(IdempotencyKey::create("tournament:" + request.tournament_id().value() + ":close"));
+  const Result<IdempotencyKey> key = asResult(IdempotencyKey::create("tournament:" + request.tournament_id().value() + ":close"));
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);
@@ -32,9 +32,10 @@ Result<JournalEntrySpec> closed(const TournamentClosed& request) noexcept
       .close_after      = {poolAccount, chipIssuerAccount},
     },
     // Already closed: nothing to do.
-    [poolAccount, feeIncomeAccount](const BalanceView& view) noexcept
+    [poolAccount, feeIncomeAccount](const BalanceView& balances) noexcept
     {
-      return view.status(poolAccount) == AccountStatus::Open ? moves({transferIfAny(poolAccount, feeIncomeAccount, view.balance(poolAccount))}) : planned({});
+      return balances.status(poolAccount) == AccountStatus::Open ? moves({transferIfAny(poolAccount, feeIncomeAccount, balances.balance(poolAccount))})
+                                                                 : planned({});
     });
 }
 

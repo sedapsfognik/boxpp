@@ -17,14 +17,14 @@ TEST(Property, InvariantsHoldForRandomOperationStreams)
 {
   for (std::uint32_t seed = 1; seed <= 20; ++seed)
   {
-    MemoryLedger m;
-    test::Scenario s(m.ledger, seed);
-    const auto stats  = s.run(600);
-    const auto report = m.reconcile();
-    ASSERT_TRUE(isClean(report)) << "seed " << seed << "\n" << test::describe(report);
+    MemoryLedger memoryLedger;
+    test::Scenario scenario(memoryLedger.ledger, seed);
+    const test::ScenarioStats stats = scenario.run(600);
+    const ReconcileReport report    = memoryLedger.reconcile();
+    ASSERT_TRUE(isClean(report)) << "seed " << seed << "\n" << test::findingsText(report);
     EXPECT_GT(test::countOf(stats.results, PostingResult::Posted), 150u) << "seed " << seed;
     // Reconciling again from the checkpoints finds nothing new and nothing wrong.
-    const auto again = m.reconcile();
+    const ReconcileReport again = memoryLedger.reconcile();
     EXPECT_TRUE(isClean(again));
     EXPECT_EQ(again.postings_checked(), 0u);
   }
@@ -32,11 +32,11 @@ TEST(Property, InvariantsHoldForRandomOperationStreams)
 
 TEST(Property, ScenarioExercisesEveryOutcome)
 {
-  MemoryLedger m;
-  test::Scenario s(m.ledger, 42);
-  const auto stats = s.run(3000);
+  MemoryLedger memoryLedger;
+  test::Scenario scenario(memoryLedger.ledger, 42);
+  const test::ScenarioStats stats = scenario.run(3000);
   EXPECT_GT(test::countOf(stats.results, PostingResult::Posted), 0u);
   EXPECT_GT(test::countOf(stats.results, PostingResult::AlreadyPosted), 0u);
   EXPECT_GT(test::countOf(stats.results, PostingResult::InsufficientFunds), 0u);
-  EXPECT_TRUE(isClean(m.reconcile()));
+  EXPECT_TRUE(isClean(memoryLedger.reconcile()));
 }

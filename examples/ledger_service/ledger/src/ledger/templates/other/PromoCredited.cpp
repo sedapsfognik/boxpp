@@ -6,6 +6,7 @@
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
 
+#include <optional>
 #include <vector>
 
 namespace ledger::templates::promo
@@ -13,8 +14,8 @@ namespace ledger::templates::promo
 
 Result<JournalEntrySpec> credited(const PromoCredited& request) noexcept
 {
-  const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
-  const auto& tableId           = request.table_id();
+  const MoneyConfig moneyConfig       = moneyConfigOf(request.funds());
+  const std::optional<RefId>& tableId = request.table_id();
   const Account toAccount =
     tableId ? playerInPlayAccount(request.player_id(), moneyConfig, *tableId) : playerAvailableAccount(request.player_id(), moneyConfig);
   return journalEntrySpec({

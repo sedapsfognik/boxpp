@@ -17,9 +17,9 @@ struct CasinoLegs
 {
   std::vector<RolledBack> legs = {};
   // The callbacks' journal entries: a rollback acts on each once.
-  std::vector<ledger_api::JournalEntryId> entries = {};
-  std::string missing                             = {};
-  std::optional<std::string> unavailable          = std::nullopt;
+  std::vector<ledger_api::JournalEntryId> journalEntries = {};
+  std::string missing                                    = {};
+  std::optional<std::string> unavailable                 = std::nullopt;
 };
 
 } // namespace ledger_service

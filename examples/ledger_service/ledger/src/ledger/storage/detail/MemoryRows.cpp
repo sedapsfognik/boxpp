@@ -27,7 +27,7 @@ Id nextIdOf(const std::map<Id, Row>& table) noexcept
 template<class Id, class Row>
 StorageResult<std::optional<Row>> copyOf(const std::map<Id, Row>& table, const Id& id) noexcept
 {
-  const auto* const row = boxpp::valueAt(table, id);
+  const Row* const row = boxpp::valueAt(table, id);
   return StorageResult<std::optional<Row>>::of(row ? std::optional<Row>(*row) : std::nullopt);
 }
 
@@ -44,7 +44,7 @@ std::vector<Row> rowsAfter(const std::map<Id, Row>& table, const std::optional<I
 
 std::vector<JournalEntryId> linkedTo(const std::map<JournalEntryLink, std::set<JournalEntryId>>& index, const JournalEntryLink& link) noexcept
 {
-  const auto* const ids = boxpp::valueAt(index, link);
+  const std::set<JournalEntryId>* const ids = boxpp::valueAt(index, link);
   return ids ? std::vector<JournalEntryId>(ids->begin(), ids->end()) : std::vector<JournalEntryId>{};
 }
 

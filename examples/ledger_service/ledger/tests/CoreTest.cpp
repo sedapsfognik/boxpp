@@ -47,27 +47,22 @@ using ledger::test::availableAccount;
 using ledger::test::kEur;
 using ledger::test::kUsd;
 using ledger::test::must;
+using ledger::test::p2pSpec;
 using ledger::test::strong;
 
 namespace
 {
 
-// The service the tests post as (test::options()).
+// The service the tests post as (test::testOptions()).
 ServiceName service() noexcept
 {
   return strong<ServiceName>("test");
 }
 
-// `amount` from player `from`'s available EUR to `to`'s.
-JournalEntrySpec p2p(const Amount amount, const std::uint64_t from = 1, const std::uint64_t to = 2) noexcept
-{
-  return test::p2p(from, to, amount);
-}
-
 // `spec` with its draft's fields changed by `change` (its planner kept).
 JournalEntrySpec changed(const JournalEntrySpec& spec, const std::function<void(JournalEntryDraft::Fields&)>& change) noexcept
 {
-  auto fields = spec.fields();
+  JournalEntryDraft::Fields fields = spec.fields();
   change(fields);
   return must(templates::journalEntrySpec(fields, spec.planner));
 }
@@ -76,9 +71,9 @@ JournalEntrySpec changed(const JournalEntrySpec& spec, const std::function<void(
 JournalEntrySpec linked(const JournalEntrySpec& spec, const std::vector<JournalEntryLink>& links) noexcept
 {
   return changed(spec,
-                 [&links](JournalEntryDraft::Fields& f) noexcept
+                 [&links](JournalEntryDraft::Fields& fields) noexcept
                  {
-                   f.links = links;
+                   fields.links = links;
                  });
 }
 
@@ -139,13 +134,13 @@ TemplateDef templateDef(const JournalTemplate id, const std::string& code, const
 
 TEST(Catalog, AccountShapeFollowsAccountType)
 {
-  const auto c = standardCatalog();
-  EXPECT_FALSE(c->checkAccountShape(accountOf(AccountType::PlayerAvailable, 5)));
-  EXPECT_TRUE(c->checkAccountShape(accountOf(AccountType::PlayerAvailable, 0))) << "player types need an owner";
-  EXPECT_TRUE(c->checkAccountShape(accountOf(AccountType::PlayerAvailable, 5, "x"))) << "available takes no ref";
-  EXPECT_TRUE(c->checkAccountShape(accountOf(AccountType::PlayerInPlay, 5))) << "in_play needs a game session";
-  EXPECT_FALSE(c->checkAccountShape(accountOf(AccountType::PlayerInPlay, 5, "table-1")));
-  EXPECT_TRUE(c->checkAccountShape(accountOf(AccountType::HouseRake, 9, "0"))) << "house types have no owner id";
+  const std::shared_ptr<Catalog> catalog = standardCatalog();
+  EXPECT_FALSE(catalog->checkAccountShape(accountOf(AccountType::PlayerAvailable, 5)));
+  EXPECT_TRUE(catalog->checkAccountShape(accountOf(AccountType::PlayerAvailable, 0))) << "player types need an owner";
+  EXPECT_TRUE(catalog->checkAccountShape(accountOf(AccountType::PlayerAvailable, 5, "x"))) << "available takes no ref";
+  EXPECT_TRUE(catalog->checkAccountShape(accountOf(AccountType::PlayerInPlay, 5))) << "in_play needs a game session";
+  EXPECT_FALSE(catalog->checkAccountShape(accountOf(AccountType::PlayerInPlay, 5, "table-1")));
+  EXPECT_TRUE(catalog->checkAccountShape(accountOf(AccountType::HouseRake, 9, "0"))) << "house types have no owner id";
   const Catalog empty;
   EXPECT_TRUE(empty.checkAccountShape(accountOf(AccountType::PlayerAvailable, 1))) << "a type the catalog doesn't describe";
 }
@@ -153,9 +148,9 @@ TEST(Catalog, AccountShapeFollowsAccountType)
 TEST(Catalog, RejectsDuplicatesAndDanglingReferences)
 {
   // Registering returns the error and the catalog keeps it: a ledger refuses to post on it.
-  const auto c = standardCatalog();
-  ASSERT_TRUE(c->ok()) << test::firstError(*c);
-  EXPECT_TRUE(c->addAccountType(accountTypeDef(AccountType::PlayerAvailable, "dup", OwnerType::Player))) << "duplicate id";
+  const std::shared_ptr<Catalog> catalog = standardCatalog();
+  ASSERT_TRUE(catalog->ok()) << test::firstError(*catalog);
+  EXPECT_TRUE(catalog->addAccountType(accountTypeDef(AccountType::PlayerAvailable, "dup", OwnerType::Player))) << "duplicate id";
   Catalog fresh;
   fresh.addOwnerType(ownerTypeDef(OwnerType::Player, "player", true));
   fresh.addAccountType(accountTypeDef(AccountType::PlayerAvailable, "player_available", OwnerType::Player));
@@ -165,126 +160,129 @@ TEST(Catalog, RejectsDuplicatesAndDanglingReferences)
     << "a flow to a type the catalog doesn't have";
   EXPECT_EQ(fresh.errors().size(), 3u);
   EXPECT_FALSE(fresh.ok());
-  EXPECT_EQ(Ledger(std::make_shared<Catalog>(fresh), std::make_shared<MemoryStorage>(), test::options()).post(p2p(10)).result(), PostingResult::Invalid)
+  EXPECT_EQ(Ledger(std::make_shared<Catalog>(fresh), std::make_shared<MemoryStorage>(), test::testOptions()).post(p2pSpec(1, 2, 10)).result(),
+            PostingResult::Invalid)
     << "a catalog with errors posts nothing";
 }
 
 TEST(Validation, AcceptsAWellFormedSpec)
 {
-  const auto c = standardCatalog();
-  EXPECT_EQ(validateSpec(*c, p2p(10), service()), std::nullopt);
+  const std::shared_ptr<Catalog> catalog = standardCatalog();
+  EXPECT_EQ(validateSpec(*catalog, p2pSpec(1, 2, 10), service()), std::nullopt);
 }
 
 TEST(Validation, RejectsBadTransfers)
 {
-  const auto c = standardCatalog();
+  const std::shared_ptr<Catalog> catalog = standardCatalog();
   // An amount of 0 or less isn't a transfer: TransferLine's PositiveCents refuses it before any check.
   EXPECT_FALSE(templates::transfer(availableAccount(1), availableAccount(2), 0).ok());
   EXPECT_FALSE(templates::transfer(availableAccount(1), availableAccount(2), -5).ok());
-  EXPECT_TRUE(validateSpec(*c, p2p(5, 1, 1), service())) << "same account";
+  EXPECT_TRUE(validateSpec(*catalog, p2pSpec(1, 1, 5), service())) << "same account";
 
-  const auto crossing = changed(p2p(5),
-                                [](JournalEntryDraft::Fields& f) noexcept
-                                {
-                                  f.transfers = {templates::transfer(availableAccount(1), availableAccount(2, kUsd), strong<PositiveCents>(5))};
-                                });
-  EXPECT_TRUE(validateSpec(*c, crossing, service())) << "transfer must stay in one money config";
+  const JournalEntrySpec crossing =
+    changed(p2pSpec(1, 2, 5),
+            [](JournalEntryDraft::Fields& fields) noexcept
+            {
+              fields.transfers = {templates::transfer(availableAccount(1), availableAccount(2, kUsd), strong<PositiveCents>(5))};
+            });
+  EXPECT_TRUE(validateSpec(*catalog, crossing, service())) << "transfer must stay in one money config";
 
-  const auto wrongFlow = changed(p2p(5),
-                                 [](JournalEntryDraft::Fields& f) noexcept
-                                 {
-                                   f.transfers = {templates::transfer(availableAccount(1), templates::houseRakeAccount(kEur, 0), strong<PositiveCents>(5))};
-                                 });
-  const auto err       = validateSpec(*c, wrongFlow, service());
-  ASSERT_TRUE(err);
-  EXPECT_NE(err->find("does not allow"), std::string::npos) << *err;
+  const JournalEntrySpec wrongFlow =
+    changed(p2pSpec(1, 2, 5),
+            [](JournalEntryDraft::Fields& fields) noexcept
+            {
+              fields.transfers = {templates::transfer(availableAccount(1), templates::houseRakeAccount(kEur, 0), strong<PositiveCents>(5))};
+            });
+  const std::optional<std::string> error = validateSpec(*catalog, wrongFlow, service());
+  ASSERT_TRUE(error);
+  EXPECT_NE(error->find("does not allow"), std::string::npos) << *error;
 
-  const auto empty = must(templates::journalEntrySpec({
+  const JournalEntrySpec empty = must(templates::journalEntrySpec({
     .template_id      = JournalTemplate::P2pTransferred,
     .template_version = version1(),
     .reason_id        = UpdateBalanceReason::TransferMoneyP2P,
   }));
-  EXPECT_TRUE(validateSpec(*c, empty, service()));
+  EXPECT_TRUE(validateSpec(*catalog, empty, service()));
 }
 
 TEST(Validation, ChecksTemplatePolicy)
 {
-  const auto c        = standardCatalog();
-  const auto version2 = changed(p2p(5),
-                                [](JournalEntryDraft::Fields& f) noexcept
-                                {
-                                  f.template_version = strong<TemplateVersion>(2);
-                                });
-  EXPECT_TRUE(validateSpec(*c, version2, service())) << "unknown template version";
+  const std::shared_ptr<Catalog> catalog = standardCatalog();
+  const JournalEntrySpec version2        = changed(p2pSpec(1, 2, 5),
+                                            [](JournalEntryDraft::Fields& fields) noexcept
+                                            {
+                                              fields.template_version = strong<TemplateVersion>(2);
+                                            });
+  EXPECT_TRUE(validateSpec(*catalog, version2, service())) << "unknown template version";
 
-  c->restrictReasons(v1(JournalTemplate::P2pTransferred), {UpdateBalanceReason::CasinoRollback});
-  EXPECT_TRUE(validateSpec(*c, p2p(5), service()));
-  const auto ok = changed(p2p(5),
-                          [](JournalEntryDraft::Fields& f) noexcept
-                          {
-                            f.reason_id = UpdateBalanceReason::CasinoRollback;
-                          });
-  EXPECT_FALSE(validateSpec(*c, ok, service()));
+  catalog->restrictReasons(version1Of(JournalTemplate::P2pTransferred), {UpdateBalanceReason::CasinoRollback});
+  EXPECT_TRUE(validateSpec(*catalog, p2pSpec(1, 2, 5), service()));
+  const JournalEntrySpec allowedReason = changed(p2pSpec(1, 2, 5),
+                                                 [](JournalEntryDraft::Fields& fields) noexcept
+                                                 {
+                                                   fields.reason_id = UpdateBalanceReason::CasinoRollback;
+                                                 });
+  EXPECT_FALSE(validateSpec(*catalog, allowedReason, service()));
 
   // The posting service is the engine's (LedgerOptions), not the journal entry's.
   const ServiceName account = strong<ServiceName>("account");
-  c->restrictServices(v1(JournalTemplate::P2pTransferred), {account});
-  EXPECT_TRUE(validateSpec(*c, ok, service())) << "service not allowed";
-  EXPECT_FALSE(validateSpec(*c, ok, account));
+  catalog->restrictServices(version1Of(JournalTemplate::P2pTransferred), {account});
+  EXPECT_TRUE(validateSpec(*catalog, allowedReason, service())) << "service not allowed";
+  EXPECT_FALSE(validateSpec(*catalog, allowedReason, account));
 
-  c->setTemplateEnabled(v1(JournalTemplate::P2pTransferred), false);
-  EXPECT_TRUE(validateSpec(*c, ok, account)) << "kill switch";
+  catalog->setTemplateEnabled(version1Of(JournalTemplate::P2pTransferred), false);
+  EXPECT_TRUE(validateSpec(*catalog, allowedReason, account)) << "kill switch";
 }
 
 TEST(Validation, ManualTemplatesNeedActorAndComment)
 {
-  const auto c = standardCatalog();
+  const std::shared_ptr<Catalog> catalog = standardCatalog();
   // The entry's actor and comment are the request's: the request refuses to go without them, and the
   // chart refuses a journal entry of the template that has none.
-  const std::string fields = R"({"player_id":1,"idempotency_key":"k","reason_id":2,"funds":)" + test::fundsJson(kEur, 10);
-  EXPECT_FALSE(BalanceAdjustedValidator::create<boxpp::NlohmannJsonReader>(fields + "}").model);
-  const auto request    = test::request<BalanceAdjustedValidator>(fields + R"(,"actor":"admin:7","comment":"support ticket 42"})");
-  const auto adjustment = templates::balance::adjusted(request);
+  const std::string withoutActor = R"({"player_id":1,"idempotency_key":"k","reason_id":2,"funds":)" + test::fundsJson(kEur, 10);
+  EXPECT_FALSE(BalanceAdjustedValidator::create<boxpp::NlohmannJsonReader>(withoutActor + "}").model);
+  const BalanceAdjusted request             = test::request<BalanceAdjustedValidator>(withoutActor + R"(,"actor":"admin:7","comment":"support ticket 42"})");
+  const Result<JournalEntrySpec> adjustment = templates::balance::adjusted(request);
   ASSERT_TRUE(adjustment.ok()) << adjustment.error;
-  EXPECT_FALSE(validateSpec(*c, *adjustment.value, service()));
-  const auto anonymous = changed(*adjustment.value,
-                                 [](JournalEntryDraft::Fields& f) noexcept
-                                 {
-                                   f.actor   = std::nullopt;
-                                   f.comment = std::nullopt;
-                                 });
-  EXPECT_TRUE(validateSpec(*c, anonymous, service()));
+  EXPECT_FALSE(validateSpec(*catalog, *adjustment.value, service()));
+  const JournalEntrySpec anonymous = changed(*adjustment.value,
+                                             [](JournalEntryDraft::Fields& fields) noexcept
+                                             {
+                                               fields.actor   = std::nullopt;
+                                               fields.comment = std::nullopt;
+                                             });
+  EXPECT_TRUE(validateSpec(*catalog, anonymous, service()));
 }
 
 TEST(Validation, ChecksLinks)
 {
-  const auto c = standardCatalog();
+  const std::shared_ptr<Catalog> catalog = standardCatalog();
   const Catalog noLinks;
-  EXPECT_TRUE(validateSpec(noLinks, linked(p2p(5), {link(LinkType::GameRound, "x")}), service())) << "a link type the catalog doesn't describe";
+  EXPECT_TRUE(validateSpec(noLinks, linked(p2pSpec(1, 2, 5), {link(LinkType::GameRound, "x")}), service())) << "a link type the catalog doesn't describe";
   EXPECT_FALSE(ledger_api::LinkRef::create("").value) << "a link without a ref";
-  EXPECT_TRUE(validateSpec(*c, linked(p2p(5), {link(LinkType::GameRound, "h1"), link(LinkType::GameRound, "h1")}), service()));
-  EXPECT_FALSE(validateSpec(*c, linked(p2p(5), {link(LinkType::GameRound, "h1"), link(LinkType::GameSession, "t1")}), service()));
+  EXPECT_TRUE(validateSpec(*catalog, linked(p2pSpec(1, 2, 5), {link(LinkType::GameRound, "h1"), link(LinkType::GameRound, "h1")}), service()));
+  EXPECT_FALSE(validateSpec(*catalog, linked(p2pSpec(1, 2, 5), {link(LinkType::GameRound, "h1"), link(LinkType::GameSession, "t1")}), service()));
 }
 
 TEST(RequestHash, StableAndSensitive)
 {
-  const auto a = p2p(5);
-  const auto b = p2p(5);
-  EXPECT_EQ(requestHash(a, service()), requestHash(b, service()));
-  EXPECT_EQ(requestHash(a, service()).size(), 16u);
-  EXPECT_NE(requestHash(a, service()), requestHash(linked(b, {link(LinkType::GameRound, "h")}), service()));
-  EXPECT_NE(requestHash(p2p(5), service()), requestHash(p2p(6), service()));
-  const auto withInput = changed(p2p(5),
-                                 [](JournalEntryDraft::Fields& f) noexcept
-                                 {
-                                   f.planner_input = "x";
-                                 });
-  EXPECT_NE(requestHash(a, service()), requestHash(withInput, service()));
-  EXPECT_NE(requestHash(a, service()), requestHash(a, strong<ServiceName>("account"))) << "the posting service is part of the request";
+  const JournalEntrySpec first = p2pSpec(1, 2, 5);
+  const JournalEntrySpec same  = p2pSpec(1, 2, 5);
+  EXPECT_EQ(requestHash(first, service()), requestHash(same, service()));
+  EXPECT_EQ(requestHash(first, service()).size(), 16u);
+  EXPECT_NE(requestHash(first, service()), requestHash(linked(same, {link(LinkType::GameRound, "h")}), service()));
+  EXPECT_NE(requestHash(p2pSpec(1, 2, 5), service()), requestHash(p2pSpec(1, 2, 6), service()));
+  const JournalEntrySpec withInput = changed(p2pSpec(1, 2, 5),
+                                             [](JournalEntryDraft::Fields& fields) noexcept
+                                             {
+                                               fields.planner_input = "x";
+                                             });
+  EXPECT_NE(requestHash(first, service()), requestHash(withInput, service()));
+  EXPECT_NE(requestHash(first, service()), requestHash(first, strong<ServiceName>("account"))) << "the posting service is part of the request";
   // Links are hashed as a set: order doesn't matter.
-  const auto d = linked(p2p(5), {link(LinkType::GameRound, "h"), link(LinkType::GameSession, "t")});
-  const auto e = linked(p2p(5), {link(LinkType::GameSession, "t"), link(LinkType::GameRound, "h")});
-  EXPECT_EQ(requestHash(d, service()), requestHash(e, service()));
+  const JournalEntrySpec linksInOneOrder   = linked(p2pSpec(1, 2, 5), {link(LinkType::GameRound, "h"), link(LinkType::GameSession, "t")});
+  const JournalEntrySpec linksInOtherOrder = linked(p2pSpec(1, 2, 5), {link(LinkType::GameSession, "t"), link(LinkType::GameRound, "h")});
+  EXPECT_EQ(requestHash(linksInOneOrder, service()), requestHash(linksInOtherOrder, service()));
 }
 
 TEST(Chart, SeedMigrationMatchesCatalog)
@@ -316,7 +314,7 @@ TEST(Chart, EnumCatalogMigrationMatchesTheEnums)
 
 TEST(Chart, EveryAccountTypeHasNotes)
 {
-  const auto catalog = standardCatalog();
+  const std::shared_ptr<Catalog> catalog = standardCatalog();
   for (const auto& [id, def] : catalog->accountTypes())
   {
     EXPECT_FALSE(def.notes().value().empty()) << def.code().value();
@@ -326,7 +324,7 @@ TEST(Chart, EveryAccountTypeHasNotes)
 // stableText(Account) is part of idempotency keys (opening balance, restore): its format must not change
 // once used in production. "unit=" stays, though the ledger calls it a money config now: changing it
 // would change stored keys.
-TEST(Types, ToTextFormatIsStable)
+TEST(Types, StableTextNeverChanges)
 {
   EXPECT_EQ(stableText(kEur), "1/978");
   EXPECT_EQ(stableText(availableAccount(5)), "type=1 owner=5 unit=1/978");

@@ -30,7 +30,7 @@ Result<JournalEntrySpec> bonusWinHeld(const CasinoBonusWinHeld& request) noexcep
     },
     [wallet](const BalanceView& balances) noexcept
     {
-      return stateOf(balances, wallet) == CasinoBonusState::Active ? planned({}) : rejected("the bonus is not active");
+      return bonusStateOf(balances, wallet) == CasinoBonusState::Active ? planned({}) : rejected("the bonus is not active");
     });
 }
 

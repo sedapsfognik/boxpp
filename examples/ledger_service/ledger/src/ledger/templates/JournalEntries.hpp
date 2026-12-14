@@ -12,7 +12,7 @@
 //   Result<JournalEntrySpec> held(const DepositHeld& request) noexcept
 //   {
 //     const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
-//     const auto key                = asResult(IdempotencyKey::create(request.transaction_id().value() + ":deposit_held"));
+//     const Result<IdempotencyKey> key = asResult(IdempotencyKey::create(request.transaction_id().value() + ":deposit_held"));
 //     if (!key.value)
 //     {
 //       return Result<JournalEntrySpec>::fail(key.error);

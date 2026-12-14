@@ -11,12 +11,12 @@ namespace ledger::test
 template<class Validator>
 ModelOf<Validator> request(const std::string& json) noexcept
 {
-  const auto made = Validator::template create<boxpp::NlohmannJsonReader>(json);
-  if (!made.model)
+  const typename Validator::CreateResult created = Validator::template create<boxpp::NlohmannJsonReader>(json);
+  if (!created.model)
   {
-    boxpp::fatal("test request refused: " + made.error.value_or("?") + " in " + json);
+    boxpp::fatal("test request refused: " + created.error.value_or("?") + " in " + json);
   }
-  return *made.model;
+  return *created.model;
 }
 
 template<class Validator>
@@ -34,12 +34,12 @@ ModelOf<Validator> make(const typename ModelOf<Validator>::Fields& fields) noexc
 template<class T>
 T strong(const typename T::value_type& raw) noexcept
 {
-  const auto made = T::create(raw);
-  if (!made.value)
+  const boxpp::ValueResult<T> created = T::create(raw);
+  if (!created.value)
   {
-    boxpp::fatal("test value refused: " + made.error.value_or("?"));
+    boxpp::fatal("test value refused: " + created.error.value_or("?"));
   }
-  return *made.value;
+  return *created.value;
 }
 
 template<class T>

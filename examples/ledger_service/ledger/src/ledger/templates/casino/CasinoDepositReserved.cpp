@@ -12,7 +12,7 @@ namespace ledger::templates::casino
 
 Result<JournalEntrySpec> depositReserved(const CasinoDepositReserved& request) noexcept
 {
-  const auto key = asResult(IdempotencyKey::create("casino-deposit:" + request.deposit_id().value() + ":reserve"));
+  const Result<IdempotencyKey> key = asResult(IdempotencyKey::create("casino-deposit:" + request.deposit_id().value() + ":reserve"));
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);

@@ -21,7 +21,7 @@ namespace ledger::test
 std::optional<Amount> balanceAfter(const PostingOutcome& outcome, const Account& account) noexcept;
 
 // A posting's refusal, for a failure message ("" when it went through).
-std::string words(const PostingOutcome& outcome) noexcept;
+std::string refusalWords(const PostingOutcome& outcome) noexcept;
 
 // An account's status, nullopt when there is no such account.
 std::optional<AccountStatus> statusOf(const std::optional<AccountData>& account) noexcept;
@@ -29,7 +29,7 @@ std::optional<AccountStatus> statusOf(const std::optional<AccountData>& account)
 // A catalog's first error, for a failure message.
 std::string firstError(const Catalog& catalog) noexcept;
 
-// A reconciliation's violations, one per line, for a failure message.
-std::string describe(const ReconcileReport& report) noexcept;
+// A reconciliation's violations, one per line, and why it stopped if it did: for a failure message.
+std::string findingsText(const ReconcileReport& report) noexcept;
 
 } // namespace ledger::test

@@ -7,7 +7,7 @@
 namespace ledger::test
 {
 
-LedgerOptions options(const std::uint32_t maxRetries) noexcept
+LedgerOptions testOptions(const std::uint32_t maxRetries) noexcept
 {
   return make<LedgerOptionsValidator>({
     .service     = strong<ServiceName>("test"),

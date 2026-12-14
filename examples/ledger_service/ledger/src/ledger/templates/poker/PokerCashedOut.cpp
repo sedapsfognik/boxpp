@@ -9,6 +9,8 @@
 #include "ledger/templates/poker/DrainAndClose.hpp"
 #include "ledger/templates/poker/PokerTemplates.hpp"
 
+#include <optional>
+
 namespace ledger::templates::poker
 {
 
@@ -58,7 +60,7 @@ Result<JournalEntrySpec> cashedOutPart(const PokerCashedOut& request, const Fund
 
 Result<JournalEntrySpec> cashedOut(const PokerCashedOut& request) noexcept
 {
-  const auto& funds = request.funds();
+  const std::optional<Funds>& funds = request.funds();
   if (!funds)
   {
     return cashedOutAll(request);

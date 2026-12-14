@@ -20,9 +20,9 @@ Result<JournalEntrySpec> flushed(const ManagedFlushed& request) noexcept
       .reads            = {availableAccount, floatAccount},
       .planner_input    = "flush",
     },
-    [availableAccount, floatAccount](const BalanceView& view) noexcept
+    [availableAccount, floatAccount](const BalanceView& balances) noexcept
     {
-      return moves({transferIfAny(availableAccount, floatAccount, view.balance(availableAccount))});
+      return moves({transferIfAny(availableAccount, floatAccount, balances.balance(availableAccount))});
     });
 }
 

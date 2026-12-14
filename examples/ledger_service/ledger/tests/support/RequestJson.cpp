@@ -18,9 +18,9 @@ std::string fundsJson(const MoneyConfig& moneyConfig, const Amount amount) noexc
          std::to_string(ledger_api::toInt(moneyConfig.currency_id())) + R"(,"amount":)" + std::to_string(amount) + "}";
 }
 
-std::string uuid(const std::uint64_t n) noexcept
+std::string uuid(const std::uint64_t number) noexcept
 {
-  const std::string digits = std::to_string(n);
+  const std::string digits = std::to_string(number);
   return "00000000-0000-4000-8000-" + std::string(digits.size() < 12 ? 12 - digits.size() : 0, '0') + digits;
 }
 

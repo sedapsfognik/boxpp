@@ -3,13 +3,15 @@
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/templates/Transfers.hpp"
 
+#include <optional>
+
 namespace ledger::templates::other
 {
 
 Result<TransferLine> signedTransfer(const Account& houseAccount, const Account& availableAccount, const FundsChange& funds) noexcept
 {
-  const Amount amount = funds.amount().value();
-  const auto taken    = checked::neg(amount);
+  const Amount amount               = funds.amount().value();
+  const std::optional<Amount> taken = checked::neg(amount);
   if (amount == 0 || !taken)
   {
     return Result<TransferLine>::fail("amount must not be 0 (nor the lowest int64, which has no positive counterpart)");

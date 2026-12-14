@@ -65,8 +65,8 @@ ledger::pg::Lease leaseConnection(LedgerService& service) noexcept
   const auto held                           = std::make_shared<boxpp::PostgresConnectionGuard>(std::move(*guard));
   sqlpp::postgresql::connection& connection = **held;
   return ledger::pg::Lease{
-    .conn = &connection,
-    .hold = held,
+    .connection = &connection,
+    .poolGuard  = held,
   };
 }
 
@@ -92,7 +92,7 @@ bool databaseMatchesChart(ledger::pg::PostgresStorage& storage, const ledger::Ca
   const std::vector<std::string>* const differences              = ledger::valueOf(verified);
   if (!differences)
   {
-    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", describe(ledger::failureOf(verified)));
+    spdlog::error("[ledger] can't read the catalog tables of postgres 'ledger': {}", storageFailureText(ledger::failureOf(verified)));
     return false;
   }
   if (differences->empty())

@@ -8,6 +8,6 @@ namespace ledger::test
 {
 
 // How the tests' engines run: posting as "test", `maxRetries` retries of a busy database.
-LedgerOptions options(std::uint32_t maxRetries = 5) noexcept;
+LedgerOptions testOptions(std::uint32_t maxRetries = 5) noexcept;
 
 } // namespace ledger::test

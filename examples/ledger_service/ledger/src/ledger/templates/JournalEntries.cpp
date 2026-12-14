@@ -10,7 +10,7 @@ namespace ledger::templates
 
 Result<JournalEntrySpec> journalEntrySpec(const JournalEntryDraft::Fields& fields, Planner planner) noexcept
 {
-  const auto draft = asResult(JournalEntryDraftValidator::create(fields));
+  const Result<JournalEntryDraft> draft = asResult(JournalEntryDraftValidator::create(fields));
   if (!draft.value)
   {
     return Result<JournalEntrySpec>::fail("journal entry: " + draft.error);

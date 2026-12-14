@@ -11,7 +11,7 @@ namespace ledger::templates::balance
 Result<JournalEntrySpec> adjusted(const BalanceAdjusted& request) noexcept
 {
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
-  const auto adjustment =
+  const Result<TransferLine> adjustment =
     other::signedTransfer(houseManualAdjustmentAccount(moneyConfig), playerAvailableAccount(request.player_id(), moneyConfig), request.funds());
   if (!adjustment.value)
   {

@@ -62,21 +62,22 @@ namespace
 // balance, seq and status, and the number of journal entries.
 using Snapshot = std::tuple<std::map<Account, std::tuple<Amount, std::uint64_t, AccountStatus>>, std::uint64_t>;
 
-Snapshot snapshot(StorageReader& s) noexcept
+Snapshot snapshot(StorageReader& storage) noexcept
 {
   std::map<Account, std::tuple<Amount, std::uint64_t, AccountStatus>> accounts;
-  const auto all = s.accountsAfter(std::nullopt, 100000);
-  EXPECT_TRUE(all.ok());
-  if (const auto* const rows = valueOf(all))
+  const StorageResult<std::vector<AccountData>> stored = storage.accountsAfter(std::nullopt, 100000);
+  EXPECT_TRUE(stored.ok());
+  if (const std::vector<AccountData>* const rows = valueOf(stored))
   {
-    for (const auto& a : *rows)
+    for (const AccountData& account : *rows)
     {
-      accounts.insert_or_assign(AccountDataValidator::toAccount(a), std::make_tuple(a.balance().value(), a.seq().value(), a.status_id()));
+      accounts.insert_or_assign(AccountDataValidator::toAccount(account),
+                                std::make_tuple(account.balance().value(), account.seq().value(), account.status_id()));
     }
   }
-  const auto entries = s.journalEntriesAfter(std::nullopt, 100000);
+  const StorageResult<std::vector<JournalEntryData>> entries = storage.journalEntriesAfter(std::nullopt, 100000);
   EXPECT_TRUE(entries.ok());
-  const auto* const journal = valueOf(entries);
+  const std::vector<JournalEntryData>* const journal = valueOf(entries);
   return {accounts, journal ? journal->size() : 0};
 }
 
@@ -85,9 +86,9 @@ const std::uint64_t kDave  = 8;
 
 // The payments' transaction uuids: Carol's and Dave's deposits (Dave's also qualifies for his
 // bonus), Carol's withdrawal.
-const std::string kDep1 = test::uuid(1);
-const std::string kDep2 = test::uuid(2);
-const std::string kWd1  = test::uuid(11);
+const std::string kCarolDeposit    = test::uuid(1);
+const std::string kDaveDeposit     = test::uuid(2);
+const std::string kCarolWithdrawal = test::uuid(11);
 
 // A story through every kind of posting, each step a spec built on the ledger as the steps before
 // left it. One step: a name and the spec (a template's result).
@@ -107,21 +108,22 @@ std::string playerJson(const std::uint64_t player) noexcept
   return R"({"player_id":)" + std::to_string(player);
 }
 
-// Dave's casino round: callback `tx` of round `roundId` at aggregator "agg".
-std::string daveRound(const std::string& roundId, const std::string& tx, const UpdateBalanceReason why) noexcept
+// Dave's casino round: callback `callbackId` of round `roundId` at aggregator "agg".
+std::string daveRound(const std::string& roundId, const std::string& callbackId, const UpdateBalanceReason why) noexcept
 {
-  return playerJson(kDave) + R"(,"aggregator_id":"agg","round_id":")" + roundId + R"(","aggregator_tx_id":")" + tx + R"(","reason_id":)" +
+  return playerJson(kDave) + R"(,"aggregator_id":"agg","round_id":")" + roundId + R"(","aggregator_tx_id":")" + callbackId + R"(","reason_id":)" +
          std::to_string(ledger_api::toInt(why));
 }
 
-// The rollback of Dave's 300 stake `target` by callback `tx` of round `roundId`: its leg and its
+// The rollback of Dave's 300 stake `target` by callback `callbackId` of round `roundId`: its leg and its
 // journal entry, as the handler looks them up.
-Result<JournalEntrySpec> rollbackOf(const MemoryLedger& m, const std::string& roundId, const std::string& tx, const std::string& target) noexcept
+Result<JournalEntrySpec>
+rollbackOf(const MemoryLedger& memoryLedger, const std::string& roundId, const std::string& callbackId, const std::string& target) noexcept
 {
-  const auto entries      = m.journalEntriesByLink(aggregatorTxLink(test::strong<RefId>(target)));
-  const auto* const entry = test::modelAt(entries, 0);
-  return casino::rolledBack(test::request<CasinoRolledBackValidator>(daveRound(roundId, tx, UpdateBalanceReason::CasinoRollback) + R"(,"money_config":)" +
-                                                                     kEurConfig + R"(,"target_tx_ids":[")" + target + R"("]})"),
+  const std::vector<JournalEntryData> entries = memoryLedger.journalEntriesByLink(aggregatorTxLink(test::strong<RefId>(target)));
+  const JournalEntryData* const entry         = test::modelAt(entries, 0);
+  return casino::rolledBack(test::request<CasinoRolledBackValidator>(daveRound(roundId, callbackId, UpdateBalanceReason::CasinoRollback) +
+                                                                     R"(,"money_config":)" + kEurConfig + R"(,"target_tx_ids":[")" + target + R"("]})"),
                             {test::make<RolledBackValidator>({
                               .type_id   = AccountType::PlayerAvailable,
                               .to_player = test::strong<NonZeroCents>(-300),
@@ -135,14 +137,14 @@ std::vector<Step> story() noexcept
     {"deposit",
      [](const MemoryLedger&) noexcept
      {
-       return deposit::approved(
-         test::request<DepositApprovedValidator>(playerJson(kCarol) + R"(,"funds":)" + eur(10000) + R"(,"provider":1,"transaction_id":")" + kDep1 + R"("})"));
+       return deposit::approved(test::request<DepositApprovedValidator>(playerJson(kCarol) + R"(,"funds":)" + eur(10000) +
+                                                                        R"(,"provider":1,"transaction_id":")" + kCarolDeposit + R"("})"));
      }},
     {"deposit Dave",
      [](const MemoryLedger&) noexcept
      {
-       return deposit::approved(
-         test::request<DepositApprovedValidator>(playerJson(kDave) + R"(,"funds":)" + eur(10000) + R"(,"provider":1,"transaction_id":")" + kDep2 + R"("})"));
+       return deposit::approved(test::request<DepositApprovedValidator>(playerJson(kDave) + R"(,"funds":)" + eur(10000) +
+                                                                        R"(,"provider":1,"transaction_id":")" + kDaveDeposit + R"("})"));
      }},
     {"waitlist",
      [](const MemoryLedger&) noexcept
@@ -183,20 +185,20 @@ std::vector<Step> story() noexcept
          test::request<CasinoBetPlacedValidator>(daveRound("r1", "b1", UpdateBalanceReason::CasinoBet) + R"(,"stake":)" + eur(300) + "}"));
      }},
     {"rollback",
-     [](const MemoryLedger& m) noexcept
+     [](const MemoryLedger& memoryLedger) noexcept
      {
-       return rollbackOf(m, "r1", "rb1", "b1");
+       return rollbackOf(memoryLedger, "r1", "rb1", "b1");
      }},
     {"reserve",
      [](const MemoryLedger&) noexcept
      {
        return casino::depositReserved(
-         test::request<CasinoDepositReservedValidator>(playerJson(kDave) + R"(,"deposit_id":")" + kDep2 + R"(","funds":)" + eur(2000) + "}"));
+         test::request<CasinoDepositReservedValidator>(playerJson(kDave) + R"(,"deposit_id":")" + kDaveDeposit + R"(","funds":)" + eur(2000) + "}"));
      }},
     {"activate",
      [](const MemoryLedger&) noexcept
      {
-       return casino::bonusActivated(test::request<CasinoBonusActivatedValidator>(playerJson(kDave) + R"(,"bonus_id":"bonus-1","deposit_id":")" + kDep2 +
+       return casino::bonusActivated(test::request<CasinoBonusActivatedValidator>(playerJson(kDave) + R"(,"bonus_id":"bonus-1","deposit_id":")" + kDaveDeposit +
                                                                                   R"(","money_config":)" + kEurConfig + R"(,"cashout_cap":)" + eur(10000) +
                                                                                   "}"));
      }},
@@ -210,8 +212,8 @@ std::vector<Step> story() noexcept
     {"withdraw",
      [](const MemoryLedger&) noexcept
      {
-       return withdrawal::requested(
-         test::request<WithdrawalRequestedValidator>(playerJson(kCarol) + R"(,"funds":)" + eur(1000) + R"(,"provider":1,"transaction_id":")" + kWd1 + R"("})"));
+       return withdrawal::requested(test::request<WithdrawalRequestedValidator>(playerJson(kCarol) + R"(,"funds":)" + eur(1000) +
+                                                                                R"(,"provider":1,"transaction_id":")" + kCarolWithdrawal + R"("})"));
      }},
   };
 }
@@ -225,52 +227,52 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
 {
   for (const StorageFault fault : {StorageFault::Failed, StorageFault::Retryable, StorageFault::Duplicate})
   {
-    const auto steps = story();
+    const std::vector<Step> steps = story();
     for (std::uint64_t step = 0; step < steps.size(); ++step)
     {
       for (std::uint32_t failAt = 1;; ++failAt)
       {
-        MemoryLedger m;
-        const auto faulty = std::make_shared<FaultyStorage>(m.storage);
-        Ledger ledger(m.catalog, faulty, test::options());
+        MemoryLedger memoryLedger;
+        const auto faulty = std::make_shared<FaultyStorage>(memoryLedger.storage);
+        Ledger ledger(memoryLedger.catalog, faulty, test::testOptions());
         for (std::uint64_t before = 0; before < step; ++before)
         {
-          const auto* const earlier = boxpp::elementAt(steps, before);
+          const Step* const earlier = boxpp::elementAt(steps, before);
           ASSERT_TRUE(earlier);
-          const auto out = ledger.post(earlier->second(m));
-          ASSERT_TRUE(postingWentThrough(out)) << earlier->first << ": " << test::words(out);
+          const PostingOutcome earlierOutcome = ledger.post(earlier->second(memoryLedger));
+          ASSERT_TRUE(postingWentThrough(earlierOutcome)) << earlier->first << ": " << test::refusalWords(earlierOutcome);
         }
-        const auto* const current = boxpp::elementAt(steps, step);
+        const Step* const current = boxpp::elementAt(steps, step);
         ASSERT_TRUE(current);
-        const Snapshot clean = snapshot(*m.storage);
+        const Snapshot clean = snapshot(*memoryLedger.storage);
         faulty->failNextAt(failAt, fault);
-        const auto out   = ledger.post(current->second(m));
-        const bool fired = failAt <= faulty->calls();
+        const PostingOutcome outcome = ledger.post(current->second(memoryLedger));
+        const bool fired             = failAt <= faulty->calls();
         SCOPED_TRACE(current->first + ", " + ledger_api::toStringStd(fault) + " at storage call " + std::to_string(failAt));
         if (!fired)
         {
           // The posting made fewer calls than failAt: it ran clean, and so did every failure before.
-          ASSERT_TRUE(postingWentThrough(out)) << test::words(out);
+          ASSERT_TRUE(postingWentThrough(outcome)) << test::refusalWords(outcome);
           break;
         }
         if (fault == StorageFault::Retryable)
         {
-          ASSERT_TRUE(postingWentThrough(out)) << "a dead transaction is retried: " << test::words(out);
+          ASSERT_TRUE(postingWentThrough(outcome)) << "a dead transaction is retried: " << test::refusalWords(outcome);
         }
         else
         {
-          EXPECT_FALSE(postingWentThrough(out)) << "the failure is the answer";
-          EXPECT_EQ(snapshot(*m.storage), clean) << "a failed posting left something behind";
-          const auto again = ledger.post(current->second(m));
-          ASSERT_TRUE(postingWentThrough(again)) << test::words(again);
+          EXPECT_FALSE(postingWentThrough(outcome)) << "the failure is the answer";
+          EXPECT_EQ(snapshot(*memoryLedger.storage), clean) << "a failed posting left something behind";
+          const PostingOutcome again = ledger.post(current->second(memoryLedger));
+          ASSERT_TRUE(postingWentThrough(again)) << test::refusalWords(again);
         }
         // Exactly once: the same request again is AlreadyPosted (or NothingToPost for a step
         // that moves nothing).
-        const auto repeat = ledger.post(current->second(m));
+        const PostingOutcome repeat = ledger.post(current->second(memoryLedger));
         EXPECT_TRUE(repeat.result() == PostingResult::AlreadyPosted || repeat.result() == PostingResult::NothingToPost)
           << ledger_api::toStringStd(repeat.result());
-        const auto report = m.reconcile();
-        EXPECT_TRUE(ledger::isClean(report)) << test::describe(report);
+        const ReconcileReport report = memoryLedger.reconcile();
+        EXPECT_TRUE(ledger::isClean(report)) << test::findingsText(report);
       }
     }
   }
@@ -278,53 +280,56 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
 
 namespace
 {
-PostingOutcome stake(MemoryLedger& m, const std::string& tx) noexcept
+// Dave's bet of 300 by callback `callbackId`, in round "r-<callbackId>".
+PostingOutcome stake(MemoryLedger& memoryLedger, const std::string& callbackId) noexcept
 {
-  return m.ledger.post(
-    casino::betPlaced(test::request<CasinoBetPlacedValidator>(daveRound("r-" + tx, tx, UpdateBalanceReason::CasinoBet) + R"(,"stake":)" + eur(300) + "}")));
+  return memoryLedger.ledger.post(casino::betPlaced(
+    test::request<CasinoBetPlacedValidator>(daveRound("r-" + callbackId, callbackId, UpdateBalanceReason::CasinoBet) + R"(,"stake":)" + eur(300) + "}")));
 }
 
-PostingOutcome rollBack(MemoryLedger& m, const std::string& tx, const std::string& target) noexcept
+// The rollback of Dave's bet `target` by callback `callbackId`.
+PostingOutcome rollBack(MemoryLedger& memoryLedger, const std::string& callbackId, const std::string& target) noexcept
 {
-  return m.ledger.post(rollbackOf(m, "r-" + target, tx, target));
+  return memoryLedger.ledger.post(rollbackOf(memoryLedger, "r-" + target, callbackId, target));
 }
 
 // Reverses the journal entry a posting wrote, as staff "test".
-PostingOutcome reverseEntry(MemoryLedger& m, const PostingOutcome& outcome) noexcept
+PostingOutcome reverseEntry(MemoryLedger& memoryLedger, const PostingOutcome& outcome) noexcept
 {
   EXPECT_TRUE(outcome.journal_entry_id().has_value()) << "nothing to reverse";
-  return outcome.journal_entry_id() ? m.ledger.reverse(*outcome.journal_entry_id(), UpdateBalanceReason::ManualBalanceEdit, test::strong<Actor>("test"))
-                                    : outcome;
+  return outcome.journal_entry_id()
+           ? memoryLedger.ledger.reverse(*outcome.journal_entry_id(), UpdateBalanceReason::ManualBalanceEdit, test::strong<Actor>("test"))
+           : outcome;
 }
 } // namespace
 
 // The aggregator rolls the same bet back twice (two rollback callbacks): the stake comes back once.
 TEST(Transactions, ABetIsRolledBackOnce)
 {
-  MemoryLedger m;
-  m.fund(kDave, 1000);
-  ASSERT_EQ(stake(m, "b1").result(), PostingResult::Posted);
-  ASSERT_EQ(rollBack(m, "rb1", "b1").result(), PostingResult::Posted);
-  EXPECT_EQ(rollBack(m, "rb2", "b1").result(), PostingResult::PreconditionFailed);
-  EXPECT_EQ(m.available(kDave), 1000);
-  EXPECT_TRUE(ledger::isClean(m.reconcile()));
+  MemoryLedger memoryLedger;
+  memoryLedger.fund(kDave, 1000);
+  ASSERT_EQ(stake(memoryLedger, "b1").result(), PostingResult::Posted);
+  ASSERT_EQ(rollBack(memoryLedger, "rb1", "b1").result(), PostingResult::Posted);
+  EXPECT_EQ(rollBack(memoryLedger, "rb2", "b1").result(), PostingResult::PreconditionFailed);
+  EXPECT_EQ(memoryLedger.available(kDave), 1000);
+  EXPECT_TRUE(ledger::isClean(memoryLedger.reconcile()));
 }
 
 // A reversed bet can't be rolled back, and a rolled-back bet can't be reversed: either way the
 // stake would come back twice.
 TEST(Transactions, RollbackAndReversalExcludeEachOther)
 {
-  MemoryLedger m;
-  m.fund(kDave, 1000);
-  const auto b1 = stake(m, "b1");
-  ASSERT_EQ(b1.result(), PostingResult::Posted);
-  ASSERT_EQ(reverseEntry(m, b1).result(), PostingResult::Posted);
-  EXPECT_EQ(rollBack(m, "rb1", "b1").result(), PostingResult::PreconditionFailed);
+  MemoryLedger memoryLedger;
+  memoryLedger.fund(kDave, 1000);
+  const PostingOutcome firstBet = stake(memoryLedger, "b1");
+  ASSERT_EQ(firstBet.result(), PostingResult::Posted);
+  ASSERT_EQ(reverseEntry(memoryLedger, firstBet).result(), PostingResult::Posted);
+  EXPECT_EQ(rollBack(memoryLedger, "rb1", "b1").result(), PostingResult::PreconditionFailed);
 
-  const auto b2 = stake(m, "b2");
-  ASSERT_EQ(b2.result(), PostingResult::Posted);
-  ASSERT_EQ(rollBack(m, "rb2", "b2").result(), PostingResult::Posted);
-  EXPECT_EQ(reverseEntry(m, b2).result(), PostingResult::PreconditionFailed);
-  EXPECT_EQ(m.available(kDave), 1000);
-  EXPECT_TRUE(ledger::isClean(m.reconcile()));
+  const PostingOutcome secondBet = stake(memoryLedger, "b2");
+  ASSERT_EQ(secondBet.result(), PostingResult::Posted);
+  ASSERT_EQ(rollBack(memoryLedger, "rb2", "b2").result(), PostingResult::Posted);
+  EXPECT_EQ(reverseEntry(memoryLedger, secondBet).result(), PostingResult::PreconditionFailed);
+  EXPECT_EQ(memoryLedger.available(kDave), 1000);
+  EXPECT_TRUE(ledger::isClean(memoryLedger.reconcile()));
 }

@@ -19,8 +19,37 @@
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
 
+// `auto` in this file names only a sqlpp11 type (a statement, a query's result, one of its rows), whose
+// name is the library's own template.
+
 namespace ledger::pg
 {
+
+namespace
+{
+
+// The journal entry's row, inserted; its id. Throws what sqlpp11 throws: call it inside guarded().
+StorageResult<JournalEntryId> insertJournalEntryRow(sqlpp::postgresql::connection& connection, const NewJournalEntryData& journalEntry)
+{
+  const db::ledger::LedgerJournalEntry journalEntries{};
+  auto created          = connection(sqlpp::postgresql::insert_into(journalEntries)
+                              .set(journalEntries.templateId             = enumAsBigint(journalEntry.template_id()),
+                                   journalEntries.templateVersion        = std::int64_t{journalEntry.template_version().value()},
+                                   journalEntries.reasonId               = enumAsBigint(journalEntry.reason_id()),
+                                   journalEntries.service                = journalEntry.service().value(),
+                                   journalEntries.idempotencyKey         = textOrNull(journalEntry.idempotency_key()),
+                                   journalEntries.requestHash            = journalEntry.request_hash().value(),
+                                   journalEntries.metadata               = textOrNull(journalEntry.metadata()),
+                                   journalEntries.reversesJournalEntryId = idOrNull(journalEntry.reverses_journal_entry_id()),
+                                   journalEntries.actor                  = textOrNull(journalEntry.actor()),
+                                   journalEntries.comment                = textOrNull(journalEntry.comment()))
+                              .returning(journalEntries.id));
+  const auto* const row = firstRow(created);
+  return row ? idFrom<JournalEntryId>(row->id.value(), "ledger_journal_entry")
+             : StorageResult<JournalEntryId>::fail(StorageFault::Failed, "the journal entry's INSERT returned no id");
+}
+
+} // namespace
 
 PostgresTx::PostgresTx(Lease lease, sqlpp::postgresql::connection& connection) noexcept : lease_(std::move(lease)), connection_(connection), owned_(true)
 {
@@ -59,7 +88,7 @@ StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const std::vect
       const db::ledger::LedgerAccount accounts{};
       return modelsFrom<AccountDataValidator>(connection_(sqlpp::select(sqlpp::all_of(accounts))
                                                             .from(accounts)
-                                                            .where(accounts.id.in(sqlpp::value_list(bigs(sortedIds))))
+                                                            .where(accounts.id.in(sqlpp::value_list(asBigints(sortedIds))))
                                                             .order_by(accounts.id.asc())
                                                             .for_update()),
                                               "ledger_account");
@@ -84,13 +113,13 @@ StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(const Jo
     [&]() -> StorageResult<std::optional<JournalEntryId>>
     {
       const db::ledger::LedgerJournalEntry journalEntries{};
-      auto found = connection_(sqlpp::select(journalEntries.id).from(journalEntries).where(journalEntries.reversesJournalEntryId == big(id)).for_update());
+      auto found = connection_(sqlpp::select(journalEntries.id).from(journalEntries).where(journalEntries.reversesJournalEntryId == asBigint(id)).for_update());
       const auto* const row = firstRow(found);
       if (!row)
       {
         return StorageResult<std::optional<JournalEntryId>>::of(std::nullopt);
       }
-      const auto reversal = idFrom<JournalEntryId>(row->id.value(), "ledger_journal_entry");
+      const StorageResult<JournalEntryId> reversal = idFrom<JournalEntryId>(row->id.value(), "ledger_journal_entry");
       return reversal.ok() ? StorageResult<std::optional<JournalEntryId>>::of(*reversal.value)
                            : StorageResult<std::optional<JournalEntryId>>::fail(failureOf(reversal));
     });
@@ -104,7 +133,7 @@ StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWithLink(co
       const db::ledger::LedgerJournalEntryLink links{};
       return journalEntryIdsFrom(connection_(sqlpp::select(links.journalEntryId)
                                                .from(links)
-                                               .where(links.typeId == col(link.type_id()) && links.ref == link.ref().value())
+                                               .where(links.typeId == enumAsBigint(link.type_id()) && links.ref == link.ref().value())
                                                .order_by(links.journalEntryId.asc())
                                                .for_update()));
     });
@@ -115,38 +144,23 @@ StorageResult<JournalEntryId> PostgresTx::insertJournalEntry(const NewJournalEnt
   // In PostgreSQL a failed statement aborts the whole transaction, but the engine still reads
   // after a duplicate key (to answer AlreadyPosted / IdempotencyConflict): the insert runs in a
   // savepoint, so only the insert is undone.
-  if (const auto failure = execute(connection_, "SAVEPOINT ledger_entry"))
+  if (const StorageStatus failure = execute(connection_, "SAVEPOINT ledger_entry"))
   {
     return StorageResult<JournalEntryId>::fail(*failure);
   }
-  const auto inserted = guarded<JournalEntryId>(
-    [&]() -> StorageResult<JournalEntryId>
+  const StorageResult<JournalEntryId> inserted = guarded<JournalEntryId>(
+    [&]
     {
-      const db::ledger::LedgerJournalEntry journalEntries{};
-      auto created          = connection_(sqlpp::postgresql::insert_into(journalEntries)
-                                   .set(journalEntries.templateId             = col(journalEntry.template_id()),
-                                        journalEntries.templateVersion        = std::int64_t{journalEntry.template_version().value()},
-                                        journalEntries.reasonId               = col(journalEntry.reason_id()),
-                                        journalEntries.service                = journalEntry.service().value(),
-                                        journalEntries.idempotencyKey         = textOrNull(journalEntry.idempotency_key()),
-                                        journalEntries.requestHash            = journalEntry.request_hash().value(),
-                                        journalEntries.metadata               = textOrNull(journalEntry.metadata()),
-                                        journalEntries.reversesJournalEntryId = idOrNull(journalEntry.reverses_journal_entry_id()),
-                                        journalEntries.actor                  = textOrNull(journalEntry.actor()),
-                                        journalEntries.comment                = textOrNull(journalEntry.comment()))
-                                   .returning(journalEntries.id));
-      const auto* const row = firstRow(created);
-      return row ? idFrom<JournalEntryId>(row->id.value(), "ledger_journal_entry")
-                 : StorageResult<JournalEntryId>::fail(StorageFault::Failed, "the journal entry's INSERT returned no id");
+      return insertJournalEntryRow(connection_, journalEntry);
     });
   if (inserted.ok())
   {
-    const auto released = execute(connection_, "RELEASE SAVEPOINT ledger_entry");
+    const StorageStatus released = execute(connection_, "RELEASE SAVEPOINT ledger_entry");
     return released ? StorageResult<JournalEntryId>::fail(*released) : inserted;
   }
   if (inserted.failure && inserted.failure->fault() == StorageFault::Duplicate)
   {
-    if (const auto failure = execute(connection_, "ROLLBACK TO SAVEPOINT ledger_entry"))
+    if (const StorageStatus failure = execute(connection_, "ROLLBACK TO SAVEPOINT ledger_entry"))
     {
       return StorageResult<JournalEntryId>::fail(*failure);
     }
@@ -165,9 +179,10 @@ StorageStatus PostgresTx::insertLinks(const JournalEntryId& journalEntry, const 
     {
       const db::ledger::LedgerJournalEntryLink linkTable{};
       auto insert = sqlpp::insert_into(linkTable).columns(linkTable.journalEntryId, linkTable.typeId, linkTable.ref);
-      for (const auto& link : links)
+      for (const JournalEntryLink& link : links)
       {
-        insert.values.add(linkTable.journalEntryId = big(journalEntry), linkTable.typeId = col(link.type_id()), linkTable.ref = link.ref().value());
+        insert.values.add(
+          linkTable.journalEntryId = asBigint(journalEntry), linkTable.typeId = enumAsBigint(link.type_id()), linkTable.ref = link.ref().value());
       }
       connection_(insert);
       return std::nullopt;
@@ -181,9 +196,9 @@ StorageResult<TransferId> PostgresTx::insertTransfer(const NewTransferData& tran
     {
       const db::ledger::LedgerTransfer transfers{};
       auto created          = connection_(sqlpp::postgresql::insert_into(transfers)
-                                   .set(transfers.journalEntryId = big(transfer.journal_entry_id()),
-                                        transfers.fromAccountId  = big(transfer.from_account_id()),
-                                        transfers.toAccountId    = big(transfer.to_account_id()),
+                                   .set(transfers.journalEntryId = asBigint(transfer.journal_entry_id()),
+                                        transfers.fromAccountId  = asBigint(transfer.from_account_id()),
+                                        transfers.toAccountId    = asBigint(transfer.to_account_id()),
                                         transfers.amount         = transfer.amount().value(),
                                         transfers.groupRef       = textOrNull(transfer.group_ref()))
                                    .returning(transfers.id));
@@ -207,12 +222,12 @@ StorageStatus PostgresTx::insertPostings(const std::vector<PostingData>& posting
         sqlpp::insert_into(postingTable)
           .columns(
             postingTable.journalEntryId, postingTable.transferId, postingTable.accountId, postingTable.seq, postingTable.amount, postingTable.balanceAfter);
-      for (const auto& posting : postings)
+      for (const PostingData& posting : postings)
       {
-        insert.values.add(postingTable.journalEntryId = big(posting.journal_entry_id()),
-                          postingTable.transferId     = big(posting.transfer_id()),
-                          postingTable.accountId      = big(posting.account_id()),
-                          postingTable.seq            = big(posting.seq()),
+        insert.values.add(postingTable.journalEntryId = asBigint(posting.journal_entry_id()),
+                          postingTable.transferId     = asBigint(posting.transfer_id()),
+                          postingTable.accountId      = asBigint(posting.account_id()),
+                          postingTable.seq            = asBigint(posting.seq()),
                           postingTable.amount         = posting.amount().value(),
                           postingTable.balanceAfter   = posting.balance_after().value());
       }
@@ -228,8 +243,8 @@ StorageResult<bool> PostgresTx::updateAccount(const AccountData& updated, const 
     {
       const db::ledger::LedgerAccount accounts{};
       return StorageResult<bool>::of(connection_(sqlpp::update(accounts)
-                                                   .set(accounts.balance = updated.balance().value(), accounts.seq = big(updated.seq()))
-                                                   .where(accounts.id == big(updated.id()) && accounts.seq == big(expectedSeq))) == 1);
+                                                   .set(accounts.balance = updated.balance().value(), accounts.seq = asBigint(updated.seq()))
+                                                   .where(accounts.id == asBigint(updated.id()) && accounts.seq == asBigint(expectedSeq))) == 1);
     });
 }
 
@@ -240,8 +255,8 @@ StorageStatus PostgresTx::closeAccount(const AccountId& id) noexcept
     {
       const db::ledger::LedgerAccount accounts{};
       connection_(sqlpp::update(accounts)
-                    .set(accounts.statusId = col(AccountStatus::Closed), accounts.closedAt = std::chrono::system_clock::now())
-                    .where(accounts.id == big(id) && accounts.statusId == col(AccountStatus::Open)));
+                    .set(accounts.statusId = enumAsBigint(AccountStatus::Closed), accounts.closedAt = std::chrono::system_clock::now())
+                    .where(accounts.id == asBigint(id) && accounts.statusId == enumAsBigint(AccountStatus::Open)));
       return std::nullopt;
     });
 }

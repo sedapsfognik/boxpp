@@ -1,4 +1,5 @@
 #include "CasinoWinPaidValidator.hpp"
+#include "ledger/core/Planner.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/JournalEntries.hpp"
@@ -10,6 +11,7 @@
 #include "ledger/templates/chart/TemplateVersions.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 
 namespace ledger::templates::casino
@@ -18,24 +20,14 @@ namespace ledger::templates::casino
 namespace
 {
 
-// A win on a bonus: held while it is live, paid within the allowance after a completion (the rest
-// forfeited), forfeited after a cancel.
-Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& funds, const RefId& bonusId) noexcept
+// The planner of a win on a bonus: held while it is live, paid within the allowance after a
+// completion (the rest forfeited), forfeited after a cancel.
+Planner winIntoBonusWallet(
+  const Amount amount, const CasinoWallet& wallet, const Account& availableAccount, const Account& clearingAccount, const Account& forfeitAccount) noexcept
 {
-  const auto key = roundKey(round);
-  if (!key.value)
+  return [amount, wallet, availableAccount, clearingAccount, forfeitAccount](const BalanceView& balances) noexcept
   {
-    return Result<JournalEntrySpec>::fail(key.error);
-  }
-  const MoneyConfig moneyConfig  = moneyConfigOf(funds);
-  const CasinoWallet wallet      = walletOf(round.player_id(), moneyConfig, bonusId);
-  const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
-  const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig);
-  const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig);
-  const Amount amount            = +funds.amount();
-  const auto planner             = [amount, wallet, availableAccount, clearingAccount, forfeitAccount](const BalanceView& balances) noexcept
-  {
-    switch (stateOf(balances, wallet))
+    switch (bonusStateOf(balances, wallet))
     {
       case CasinoBonusState::Active:
         return moves({transferIfAny(clearingAccount, wallet.winnings(), amount)});
@@ -52,6 +44,27 @@ Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& f
         return rejected("the bonus is not active");
     }
   };
+}
+
+// The planner of a lost round: nothing moves.
+Plan nothingToMove(const BalanceView&) noexcept
+{
+  return planned({});
+}
+
+// A win on a bonus.
+Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& funds, const RefId& bonusId) noexcept
+{
+  const Result<IdempotencyKey> key = roundKey(round);
+  if (!key.value)
+  {
+    return Result<JournalEntrySpec>::fail(key.error);
+  }
+  const MoneyConfig moneyConfig  = moneyConfigOf(funds);
+  const CasinoWallet wallet      = walletOf(round.player_id(), moneyConfig, bonusId);
+  const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
+  const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig);
+  const Account forfeitAccount   = houseBonusForfeitAccount(moneyConfig);
   return journalEntrySpec(
     {
       .template_id      = JournalTemplate::CasinoWinPaid,
@@ -62,29 +75,23 @@ Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& f
       .reads            = walletReads(wallet, {availableAccount, clearingAccount, forfeitAccount}),
       .planner_input    = std::to_string(funds.amount().value()),
     },
-    planner);
+    winIntoBonusWallet(funds.amount().value(), wallet, availableAccount, clearingAccount, forfeitAccount));
 }
 
-} // namespace
-
-Result<JournalEntrySpec> winPaid(const CasinoWinPaid& request) noexcept
+// A win without a bonus: the aggregator → available; a win of 0 posts nothing (NothingToPost).
+Result<JournalEntrySpec> plainWin(const CasinoRound& round, const FundsOrZero& funds) noexcept
 {
-  const CasinoRound round = CasinoWinPaidValidator::toCasinoRound(request);
-  if (const auto& bonusId = round.bonus_id())
-  {
-    return bonusWin(round, request.funds(), *bonusId);
-  }
-  const auto key = roundKey(round);
+  const Result<IdempotencyKey> key = roundKey(round);
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);
   }
-  const MoneyConfig moneyConfig  = moneyConfigOf(request.funds());
+  const MoneyConfig moneyConfig  = moneyConfigOf(funds);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
   const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig);
-  if (request.funds().amount() == 0)
+  if (funds.amount() == 0)
   {
-    // A lost round: accepted, nothing moves (NothingToPost).
+    // A lost round: accepted, nothing moves.
     return journalEntrySpec(
       {
         .template_id      = JournalTemplate::CasinoWinPaid,
@@ -95,12 +102,9 @@ Result<JournalEntrySpec> winPaid(const CasinoWinPaid& request) noexcept
         .reads            = {availableAccount},
         .planner_input    = "zero",
       },
-      [](const BalanceView&) noexcept
-      {
-        return planned({});
-      });
+      nothingToMove);
   }
-  const auto win = transfer(clearingAccount, availableAccount, +request.funds().amount());
+  const Result<TransferLine> win = transfer(clearingAccount, availableAccount, funds.amount().value());
   if (!win.value)
   {
     return Result<JournalEntrySpec>::fail(win.error);
@@ -113,6 +117,18 @@ Result<JournalEntrySpec> winPaid(const CasinoWinPaid& request) noexcept
     .links            = roundLinks(round),
     .transfers        = {*win.value},
   });
+}
+
+} // namespace
+
+Result<JournalEntrySpec> winPaid(const CasinoWinPaid& request) noexcept
+{
+  const CasinoRound round = CasinoWinPaidValidator::toCasinoRound(request);
+  if (const std::optional<RefId>& bonusId = round.bonus_id())
+  {
+    return bonusWin(round, request.funds(), *bonusId);
+  }
+  return plainWin(round, request.funds());
 }
 
 } // namespace ledger::templates::casino

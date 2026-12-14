@@ -15,26 +15,26 @@ namespace
 // `text` as an SQL string literal.
 std::string sqlString(const std::string& text) noexcept
 {
-  std::string out = "'";
+  std::string literal = "'";
   for (const char character : text)
   {
     if (character == '\'')
     {
-      out += "''"; // standard SQL: only the quote is doubled
+      literal += "''"; // standard SQL: only the quote is doubled
     }
     else
     {
-      out += character;
+      literal += character;
     }
   }
-  return out + "'";
+  return literal + "'";
 }
 
 // One catalog table's rows: every value of the enum, in the spec's order.
 template<class Enum>
 void enumRows(std::ostringstream& sql, const char* table) noexcept
 {
-  for (const auto value : ledger_api::allValues<Enum>())
+  for (const Enum value : ledger_api::allValues<Enum>())
   {
     sql << "INSERT INTO " << table << " (id, code) VALUES (" << std::to_string(ledger_api::toInt(value)) << ", " << sqlString(ledger_api::toStringStd(value))
         << ");\n";

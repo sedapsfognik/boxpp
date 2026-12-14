@@ -7,11 +7,11 @@
 namespace ledger::pg
 {
 
-// A borrowed connection: `conn` stays valid while `hold` (the pool's guard) lives.
+// A borrowed connection: `connection` stays valid while `poolGuard` (the pool's guard) lives.
 struct Lease
 {
-  sqlpp::postgresql::connection* conn = nullptr;
-  std::shared_ptr<void> hold;
+  sqlpp::postgresql::connection* connection = nullptr;
+  std::shared_ptr<void> poolGuard;
 };
 
 } // namespace ledger::pg

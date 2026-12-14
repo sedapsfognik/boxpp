@@ -36,9 +36,9 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request, const std::optional
   {
     return Result<JournalEntrySpec>::fail("tax needs a country");
   }
-  const IdempotencyKey key     = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_paid");
-  const Account pendingAccount = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
-  const auto paidOut           = transfer(pendingAccount, providerClearingAccount(request.provider(), moneyConfig), amount - fee - taxed);
+  const IdempotencyKey key           = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_paid");
+  const Account pendingAccount       = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
+  const Result<TransferLine> paidOut = transfer(pendingAccount, providerClearingAccount(request.provider(), moneyConfig), amount - fee - taxed);
   if (!paidOut.value)
   {
     return Result<JournalEntrySpec>::fail(paidOut.error);

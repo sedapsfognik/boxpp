@@ -30,7 +30,7 @@ Result<JournalEntrySpec> refunded(const TournamentRefunded& request) noexcept
       .reason_id        = request.reason_id(),
       .idempotency_key  = request.idempotency_key(),
       .links            = {competitionLink(request.tournament_id())},
-      .transfers        = other::moving({
+      .transfers        = other::transfersThatMove({
         other::transferIfAny(tournamentPoolAccount(request.tournament_id(), moneyConfig), availableAccount, request.buy_in().amount()),
         other::transferIfAny(houseFeeIncomeAccount(moneyConfig), availableAccount, request.fee().amount()),
       }),

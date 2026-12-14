@@ -33,9 +33,9 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
     {
       continue;
     }
-    const MoneyConfig moneyConfig = AccountDataValidator::toMoneyConfig(account);
-    Amount& sum                   = sums.try_emplace(moneyConfig, Amount{0}).first->second;
-    const auto next               = checked::add(sum, account.balance().value());
+    const MoneyConfig moneyConfig    = AccountDataValidator::toMoneyConfig(account);
+    Amount& sum                      = sums.try_emplace(moneyConfig, Amount{0}).first->second;
+    const std::optional<Amount> next = checked::add(sum, account.balance().value());
     if (!next)
     {
       return StorageResult<std::vector<MoneyConfigSumData>>::fail(StorageFault::Failed,
@@ -72,7 +72,7 @@ StorageResult<std::unique_ptr<StorageTx>> MemoryStorage::begin() noexcept
 StorageResult<std::optional<AccountData>> MemoryStorage::findAccount(const Account& account) noexcept
 {
   const std::lock_guard lock(mutex_);
-  const auto* const id = boxpp::valueAt(tables_->accountIds, account);
+  const AccountId* const id = boxpp::valueAt(tables_->accountIds, account);
   return id ? copyOf(tables_->accounts, *id) : StorageResult<std::optional<AccountData>>::of(std::nullopt);
 }
 
@@ -114,17 +114,17 @@ StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf
 {
   const std::lock_guard lock(mutex_);
   std::optional<JournalEntryId> latest;
-  for (const auto& account : accounts)
+  for (const AccountId& account : accounts)
   {
-    const auto* const postings = boxpp::valueAt(tables_->postingsByAccount, account);
+    const std::vector<PostingData>* const postings = boxpp::valueAt(tables_->postingsByAccount, account);
     if (!postings)
     {
       continue;
     }
-    for (const auto& posting : *postings)
+    for (const PostingData& posting : *postings)
     {
-      const JournalEntryId& id       = posting.journal_entry_id();
-      const auto* const journalEntry = boxpp::valueAt(tables_->journalEntries, id);
+      const JournalEntryId& id                   = posting.journal_entry_id();
+      const JournalEntryData* const journalEntry = boxpp::valueAt(tables_->journalEntries, id);
       if (journalEntry && journalEntry->template_id() == journalTemplate && (!latest || *latest < id))
       {
         latest = id;
@@ -162,9 +162,9 @@ StorageResult<std::vector<PostingData>> MemoryStorage::postingsOf(const AccountI
 {
   const std::lock_guard lock(mutex_);
   std::vector<PostingData> out;
-  if (const auto* const postings = boxpp::valueAt(tables_->postingsByAccount, account))
+  if (const std::vector<PostingData>* const postings = boxpp::valueAt(tables_->postingsByAccount, account))
   {
-    for (const auto& posting : *postings)
+    for (const PostingData& posting : *postings)
     {
       if (!afterSeq || afterSeq->value() < posting.seq().value())
       {
@@ -209,14 +209,14 @@ StorageStatus MemoryStorage::saveCheckpoint(const CheckpointData& checkpoint) no
 void MemoryStorage::tamperBalance(const AccountId& id, Amount balance) noexcept
 {
   const std::lock_guard lock(mutex_);
-  const auto* const stored = boxpp::valueAt(tables_->accounts, id);
+  const AccountData* const stored = boxpp::valueAt(tables_->accounts, id);
   if (!stored)
   {
     return;
   }
   // Any i64 is a valid balance (Cents), so the account always builds.
-  auto fields    = stored->fields();
-  fields.balance = expectValid(Cents::create(balance), "a tampered balance");
+  AccountData::Fields fields = stored->fields();
+  fields.balance             = expectValid(Cents::create(balance), "a tampered balance");
   tables_->accounts.insert_or_assign(id, expectValid(AccountDataValidator::create(fields), "a tampered account"));
 }
 
