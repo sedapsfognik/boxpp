@@ -29,6 +29,15 @@ properties:
   api_key:
     type: string
     description: API key for X-API-Key authorization
+  keep_alive_requests:
+    type: optional<u32>
+    minimum: 1
+    description: >
+      About how many requests a kept-alive connection serves before its answer
+      says `Connection: close`, so the client reconnects and the load balancer
+      in front of several instances spreads it again (a connection otherwise
+      stays on the instance it first reached, and instances added later get
+      none of it). Absent: connections stay open.
   log_request:
     type: optional<bool>
     description: >

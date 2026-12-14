@@ -80,7 +80,7 @@ void bindHttpRoutes(BaseService& service, const std::vector<HttpRoute>& routes, 
                     [&service, route, settings](const Pistache::Rest::Request& pistacheRequest, Pistache::Http::ResponseWriter res)
                     {
                       const HttpRequest req(pistacheRequest); // read once, reused by the whole request
-                      keepConnectionAlive(req, res);
+                      keepConnectionAlive(req, res, settings->keep_alive_requests());
                       serveRoute(service, route, settings, req, std::move(res));
                       return Pistache::Rest::Route::Result::Ok;
                     });
@@ -89,7 +89,7 @@ void bindHttpRoutes(BaseService& service, const std::vector<HttpRoute>& routes, 
     [settings](const Pistache::Rest::Request& pistacheRequest, Pistache::Http::ResponseWriter res)
     {
       const HttpRequest req(pistacheRequest);
-      keepConnectionAlive(req, res);
+      keepConnectionAlive(req, res, settings->keep_alive_requests());
       serveNotFound(settings, req, std::move(res));
       return Pistache::Rest::Route::Result::Ok;
     });

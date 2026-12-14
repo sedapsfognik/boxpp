@@ -545,7 +545,7 @@ ALTER TABLE ONLY public.ledger_transfer
 --
 
 ALTER TABLE ONLY public.ledger_account
-    ADD CONSTRAINT uq_ledger_account UNIQUE (type_id, owner_id, money_type_id, currency_id, ref);
+    ADD CONSTRAINT uq_ledger_account UNIQUE (owner_id, type_id, money_type_id, currency_id, ref);
 
 
 --
@@ -554,13 +554,6 @@ ALTER TABLE ONLY public.ledger_account
 
 ALTER TABLE ONLY public.ledger_posting
     ADD CONSTRAINT uq_ledger_posting_account_seq UNIQUE (account_id, seq);
-
-
---
--- Name: idx_ledger_account_owner; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_ledger_account_owner ON public.ledger_account USING btree (owner_id, type_id);
 
 
 --
@@ -585,31 +578,10 @@ CREATE INDEX idx_ledger_posting_journal ON public.ledger_posting USING btree (jo
 
 
 --
--- Name: idx_ledger_posting_transfer; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_ledger_posting_transfer ON public.ledger_posting USING btree (transfer_id);
-
-
---
 -- Name: idx_ledger_transfer_entry; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX idx_ledger_transfer_entry ON public.ledger_transfer USING btree (journal_entry_id);
-
-
---
--- Name: idx_ledger_transfer_from; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_ledger_transfer_from ON public.ledger_transfer USING btree (from_account_id, created_at);
-
-
---
--- Name: idx_ledger_transfer_to; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX idx_ledger_transfer_to ON public.ledger_transfer USING btree (to_account_id, created_at);
 
 
 --

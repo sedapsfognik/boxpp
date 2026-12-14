@@ -125,9 +125,9 @@ variable "database_replica_size" {
 }
 
 variable "instance_pool_size" {
-  description = "Each ledger pod's database connections (match its admin HTTP threads)"
+  description = "Each ledger pod's database connections. Few: on the 2-vCPU database 4 per pod served the most with the least latency (rate 100: 8 per pod 590 req/s, p99 2.3 s; 14 per pod 485, p99 3.1 s): past ~2 per database core more connections only add contention. A pod's HTTP threads wait for one"
   type        = number
-  default     = 14
+  default     = 4
 }
 
 module "spec" {

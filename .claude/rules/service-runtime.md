@@ -138,6 +138,10 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   binding before anything else): Pistache 0.4.25 answers `Connection: Close` to every request that
   sends no Connection header, which made every HTTP/1.1 client open a TCP connection per call. An
   HTTP/1.1 request without the header gets `Connection: keep-alive`; one that asks keeps its answer.
+  With the server's optional `keep_alive_requests`, every that-many-th answer of a worker thread is
+  `Connection: close`, so a connection lasts about that many requests and its client reconnects
+  through the load balancer: otherwise a kept-alive client stays on the instance it first reached,
+  and instances an autoscaler adds get none of its load.
 - Requests are capped at 1 MiB (`maxRequestSize`). Changing that is a runtime
   decision, not a per-service tweak.
 - JWT (`JwtAuthorization.hpp`) checks only the HMAC-SHA512 signature and `exp`.

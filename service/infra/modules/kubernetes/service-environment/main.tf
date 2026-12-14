@@ -79,6 +79,12 @@ variable "http_threads" {
   default     = 4
 }
 
+variable "http_keep_alive_requests" {
+  description = "About how many requests a kept-alive HTTP connection serves before the pod closes it (keep_alive_requests), so clients reconnect and the Service spreads them over every pod, the ones the HPA adds included; null keeps connections open"
+  type        = number
+  default     = 1000
+}
+
 variable "chron_pool_size" {
   description = "Each database's pool_size on the chron pod: it runs the jobs, not the traffic, so its connections are better spent on the API pods"
   type        = number
@@ -211,7 +217,9 @@ locals {
       logs_folder        = "/app/logs"
       chron_enabled      = false
     }
-    http = [for n in local.resources.http : {
+    # keep_alive_requests is left out when null (the settings refuse a null), merged in as a list so
+    # its number stays a number.
+    http = [for n in local.resources.http : merge({
       name          = n
       service_port  = local.http_ports[n]
       threads_count = var.http_threads
@@ -224,7 +232,7 @@ locals {
       log_401       = true
       log_404       = true
       log_500       = true
-    }]
+    }, [for requests in [var.http_keep_alive_requests] : { keep_alive_requests = requests } if requests != null]...)]
     postgres = [for n in local.resources.postgres : var.postgres[n].settings]
     rabbitmq = [for n in local.resources.rabbitmq : module.rabbitmq[n].settings]
   }

@@ -324,18 +324,21 @@ StorageResult<std::optional<JournalEntryId>> PostgresStorage::latestJournalEntry
 
 StorageResult<std::vector<TransferData>> PostgresStorage::transfersOf(const AccountId& account, const std::uint64_t limit) noexcept
 {
-  return withConnection<std::vector<TransferData>>(
-    source_,
-    [&](sqlpp::postgresql::connection& connection)
-    {
-      const db::ledger::LedgerTransfer transfers{};
-      return modelsFrom<TransferDataValidator>(connection(sqlpp::select(sqlpp::all_of(transfers))
-                                                            .from(transfers)
-                                                            .where(transfers.fromAccountId == asBigint(account) || transfers.toAccountId == asBigint(account))
-                                                            .order_by(transfers.id.asc())
-                                                            .limit(limit)),
-                                               "ledger_transfer");
-    });
+  return withConnection<std::vector<TransferData>>(source_,
+                                                   [&](sqlpp::postgresql::connection& connection)
+                                                   {
+                                                     // Through the account's postings (one per transfer it is in, indexed by account and seq), so
+                                                     // ledger_transfer needs no index per side, which every transfer would pay for.
+                                                     const db::ledger::LedgerTransfer transfers{};
+                                                     const db::ledger::LedgerPosting postings{};
+                                                     return modelsFrom<TransferDataValidator>(
+                                                       connection(sqlpp::select(sqlpp::all_of(transfers))
+                                                                    .from(postings.join(transfers).on(transfers.id == postings.transferId))
+                                                                    .where(postings.accountId == asBigint(account))
+                                                                    .order_by(postings.seq.asc())
+                                                                    .limit(limit)),
+                                                       "ledger_transfer");
+                                                   });
 }
 
 StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(const std::optional<AccountId>& afterId, const std::uint64_t limit) noexcept

@@ -71,9 +71,12 @@ CREATE TABLE ledger_account (
   status_id      INTEGER        NOT NULL DEFAULT 1 REFERENCES ledger_account_status (id),   -- 1: AccountStatus Open
   created_at     TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
   closed_at      TIMESTAMPTZ(6) NULL,
-  CONSTRAINT uq_ledger_account UNIQUE (type_id, owner_id, money_type_id, currency_id, ref)
+  -- The identity, owner first: it also serves an owner's accounts (owner_id, type_id), so there is no
+  -- second index. With type first, the planner matched a posting's accounts on an (owner_id,
+  -- type_id) index and filtered thousands of the house's owner-0 rows (24 ms for two accounts; 0.5 ms
+  -- through this key).
+  CONSTRAINT uq_ledger_account UNIQUE (owner_id, type_id, money_type_id, currency_id, ref)
 );
-CREATE INDEX idx_ledger_account_owner ON ledger_account (owner_id, type_id);
 
 -- The journal: append-only (invariant I6).
 CREATE TABLE ledger_journal_entry (
@@ -111,8 +114,7 @@ CREATE TABLE ledger_transfer (
   CONSTRAINT ck_ledger_transfer_distinct CHECK (from_account_id <> to_account_id)
 );
 CREATE INDEX idx_ledger_transfer_entry ON ledger_transfer (journal_entry_id);
-CREATE INDEX idx_ledger_transfer_from ON ledger_transfer (from_account_id, created_at);
-CREATE INDEX idx_ledger_transfer_to ON ledger_transfer (to_account_id, created_at);
+-- No index per side: an account's transfers are read through its postings (account_id, seq).
 
 CREATE TABLE ledger_posting (
   id               BIGSERIAL      PRIMARY KEY,
@@ -126,7 +128,6 @@ CREATE TABLE ledger_posting (
   CONSTRAINT uq_ledger_posting_account_seq UNIQUE (account_id, seq)
 );
 CREATE INDEX idx_ledger_posting_journal ON ledger_posting (journal_entry_id);
-CREATE INDEX idx_ledger_posting_transfer ON ledger_posting (transfer_id);
 
 CREATE TABLE ledger_reconciliation_checkpoint (
   account_id       BIGINT         PRIMARY KEY REFERENCES ledger_account (id),
