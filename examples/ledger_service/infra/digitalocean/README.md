@@ -114,7 +114,8 @@ You need: Docker (`tools/boxpp-terraform` runs Terraform from its image), `kubec
 
 1. **Token.** `export DIGITALOCEAN_TOKEN=<token>` and `doctl auth init` (it asks for the same token).
 2. **Cloud stack.** Copy `cloud/terraform.tfvars.example` to `cloud/terraform.tfvars` and give the
-   registry a unique name, then:
+   registry a unique name. Nodes count against the account's Droplet limit (`doctl account get`;
+   a new account has 3): keep `max_nodes` within it. Then:
 
    ```sh
    tools/boxpp-terraform -chdir=examples/ledger_service/infra/digitalocean/cloud init
@@ -127,8 +128,10 @@ You need: Docker (`tools/boxpp-terraform` runs Terraform from its image), `kubec
    building amd64 there under emulation takes hours. The GitHub workflow `ledger image`
    (`.github/workflows/ledger-image.yml`) builds it on an amd64 runner, runs every test (the
    Dockerfile's tester stage) and pushes `ledger-service:<commit sha>`. Once: add the repository
-   secret `DIGITALOCEAN_ACCESS_TOKEN` and the variable `DIGITALOCEAN_REGISTRY`. Then Actions →
-   ledger image → Run workflow.
+   secret `DIGITALOCEAN_ACCESS_TOKEN` and the variable `DIGITALOCEAN_REGISTRY`. It runs by itself
+   on a pull request and a push to `develop` that change the service, and by hand (Actions →
+   ledger image → Run workflow) once it is on `develop`: GitHub offers the button only for a
+   workflow on the default branch. A pull request's image is tagged with its head commit.
 4. **Kubernetes stack**, with the commit the workflow built:
 
    ```sh

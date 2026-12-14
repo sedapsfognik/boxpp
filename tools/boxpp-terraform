@@ -6,7 +6,8 @@
 #
 # The repository is mounted at its own path, so paths Terraform hands to Docker
 # (the migrations folders) are valid on the host, and Terraform drives the
-# host's Docker through its socket. TF_VAR_* variables are passed through.
+# host's Docker through its socket. TF_VAR_* variables and DIGITALOCEAN_TOKEN
+# (the DigitalOcean provider's token) are passed through by name, never on the command line.
 # Set BOXPP_TERRAFORM=native to use a terraform installed on this machine.
 set -euo pipefail
 
@@ -28,6 +29,6 @@ if [ -t 0 ] && [ -t 1 ]; then
 fi
 while IFS='=' read -r name _; do
   args+=(-e "$name")
-done < <(env | grep -E '^TF_(VAR_[A-Za-z0-9_]+|LOG|IN_AUTOMATION|CLI_ARGS[A-Za-z_]*)=' || true)
+done < <(env | grep -E '^(TF_(VAR_[A-Za-z0-9_]+|LOG|IN_AUTOMATION|CLI_ARGS[A-Za-z_]*)|DIGITALOCEAN_(TOKEN|ACCESS_TOKEN))=' || true)
 
 exec docker run "${args[@]}" "$IMAGE" "$@"

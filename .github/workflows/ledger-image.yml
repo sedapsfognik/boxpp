@@ -3,7 +3,10 @@
 # ledger-service:<commit sha>, the tag examples/ledger_service/infra/digitalocean/k8s
 # deploys. The Dockerfile's tester stage runs every test, so a pushed image passed them.
 #
-# Run it by hand (Actions → ledger image → Run workflow). It needs:
+# It runs on a pull request and a push to develop that touch what the image is built
+# from, and by hand (Actions → ledger image → Run workflow; GitHub offers that only for a
+# workflow on the default branch). A pull request's image is tagged with its head
+# commit, not GitHub's merge commit, so the tag names a commit you can check out. It needs:
 #   secret   DIGITALOCEAN_ACCESS_TOKEN  a DigitalOcean API token with registry write access
 #   variable DIGITALOCEAN_REGISTRY      the registry's name (the cloud stack's registry_name)
 
@@ -11,6 +14,38 @@ name: ledger image
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/ledger-image.yml
+      - CMakeLists.txt
+      - cmake/**
+      - core/**
+      - service/**
+      - spec/**
+      - tools/**
+      - examples/ledger_service/**
+      - '!examples/ledger_service/infra/**'
+      - '!examples/ledger_service/docs/**'
+      - '!**/*.md'
+  push:
+    branches: [develop]
+    paths:
+      - .github/workflows/ledger-image.yml
+      - CMakeLists.txt
+      - cmake/**
+      - core/**
+      - service/**
+      - spec/**
+      - tools/**
+      - examples/ledger_service/**
+      - '!examples/ledger_service/infra/**'
+      - '!examples/ledger_service/docs/**'
+      - '!**/*.md'
+
+# One build per branch at a time; a newer commit cancels the older build.
+concurrency:
+  group: ledger-image-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -27,6 +62,8 @@ jobs:
           df -h /
 
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: digitalocean/action-doctl@v2
         with:
@@ -44,6 +81,6 @@ jobs:
           target: runtime
           platforms: linux/amd64
           push: true
-          tags: registry.digitalocean.com/${{ vars.DIGITALOCEAN_REGISTRY }}/ledger-service:${{ github.sha }}
+          tags: registry.digitalocean.com/${{ vars.DIGITALOCEAN_REGISTRY }}/ledger-service:${{ github.event.pull_request.head.sha || github.sha }}
           cache-from: type=gha,scope=ledger-image
           cache-to: type=gha,scope=ledger-image,mode=max
