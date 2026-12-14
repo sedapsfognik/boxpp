@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <utility>
 
 #include <boxpp/client/CurlTransport.hpp>
 
@@ -57,7 +58,8 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
                                           const std::map<std::string, std::string>& headers,
                                           const std::chrono::milliseconds timeoutMs) noexcept
 {
-  CURL* curl = curl_easy_init();
+  CurlHandle handle = takeHandle();
+  CURL* const curl  = handle.get();
   if (!curl)
   {
     return {0, {}, "curl_easy_init() failed"};
@@ -99,13 +101,40 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
 
   curl_easy_perform(curl);
   curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &statusCode);
+  // The handle goes back with its connection; its options (which point at this call's headers,
+  // body and response) are cleared first.
+  giveBack(std::move(handle));
   if (slist)
   {
     curl_slist_free_all(slist);
   }
-  curl_easy_cleanup(curl);
 
   return {static_cast<std::int32_t>(statusCode), "application/json", respBody};
+}
+
+CurlTransport::CurlHandle CurlTransport::takeHandle() noexcept
+{
+  {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (!idle_.empty())
+    {
+      CurlHandle handle = std::move(idle_.at(idle_.size() - 1)); // not empty: the index is there
+      idle_.pop_back();
+      return handle;
+    }
+  }
+  return CurlHandle(curl_easy_init(), &curl_easy_cleanup);
+}
+
+void CurlTransport::giveBack(CurlHandle handle) noexcept
+{
+  if (!handle)
+  {
+    return;
+  }
+  curl_easy_reset(handle.get()); // keeps live connections and the DNS cache
+  const std::lock_guard<std::mutex> lock(mutex_);
+  idle_.push_back(std::move(handle));
 }
 
 } // namespace boxpp

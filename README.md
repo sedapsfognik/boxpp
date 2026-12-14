@@ -1475,7 +1475,8 @@ if (res.ok()) {
 }
 ```
 
-- `HttpTransport` — inject `CurlTransport` in production or a mock in tests
+- `HttpTransport` — inject `CurlTransport` in production (one instance for the process: it keeps
+  connections alive and is safe to share across threads) or a mock in tests
 - `ClientResult<T>` / `ClientVoidResult` — result + error + status, `.ok()` helper
 - Request models are serialized and responses deserialized with boxpp validators
 
