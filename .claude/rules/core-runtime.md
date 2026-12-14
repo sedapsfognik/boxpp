@@ -95,3 +95,4 @@ not public.
 - Dependencies are in `core/conanfile.txt` (core only) and the root
   `conanfile.txt` (everything). Bumping one means rebuilding with both JSON
   adapters.
+- `HttpClientResponse.headers`: the response's headers by lower-cased name, filled by `CurlTransport` (it doesn't follow redirects, so a 302's `location` is there). Added for billing_service (UnityFinance's redirect), 2026-12-14.

@@ -4,7 +4,10 @@
 //
 // The server, method and path come from the included endpoint header; the macro lists only the
 // validated parameters, each a model and its kind (body | items | headers | query | multipart |
-// pathParams); `items` is a list body (`json::array<Model>`), passed as a vector of models:
+// pathParams | request); `items` is a list body (`json::array<Model>`), passed as a vector of models;
+// `request` is the request as received (boxpp::HttpRequest: the raw body, every header, the form
+// fields), for what a model can't carry, such as a webhook signed over its exact bytes. Its model is
+// written boxpp::HttpRequest and is not validated: BOXPP_HTTP(MyService, Hook, body, boxpp::HttpRequest, request).
 //
 //   #include "generated/cpp/service/MyService/endpoints/HttpAdminGetNotesPublicId.hpp"
 //   BOXPP_HTTP(MyService, NoteHeaders, headers, NoteRef, query)
@@ -53,6 +56,7 @@
 #define BOXPP_HTTP_PARAM_TYPE_multipart(Model) std::shared_ptr<Model>
 #define BOXPP_HTTP_PARAM_TYPE_query(Model) std::shared_ptr<Model>
 #define BOXPP_HTTP_PARAM_TYPE_pathParams(Model) std::shared_ptr<Model>
+#define BOXPP_HTTP_PARAM_TYPE_request(Model) const Model&
 
 // A handler's parameter: its type and its name, the kind. [[maybe_unused]]: a handler may validate
 // a parameter it doesn't read (headers that only must be there).
@@ -105,6 +109,9 @@
   {                                                                                                                                                            \
     return;                                                                                                                                                    \
   }
+
+// The request as received: nothing to validate; Model is boxpp::HttpRequest.
+#define BOXPP_HTTP_VALIDATE_request(Model) const Model& request = req;
 
 // The route helper of the handler on the current line (RouteHelper.hpp).
 #define BOXPP_HTTP_HELPER_ BOXPP_CONCAT(HttpRouteHelper_, __LINE__)

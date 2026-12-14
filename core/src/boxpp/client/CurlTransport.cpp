@@ -1,7 +1,12 @@
+#include <cctype>
 #include <cstdint>
+#include <map>
 #include <utility>
 
+#include <boxpp/CheckedAccess.hpp>
 #include <boxpp/client/CurlTransport.hpp>
+
+#include <string_view>
 
 namespace boxpp
 {
@@ -66,11 +71,14 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
   }
 
   std::string respBody;
+  std::map<std::string, std::string> respHeaders;
   long statusCode = 0; // curl_easy_getinfo(CURLINFO_RESPONSE_CODE) writes a long
 
   curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
   curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &CurlTransport::writeCallback);
   curl_easy_setopt(curl, CURLOPT_WRITEDATA, &respBody);
+  curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, &CurlTransport::headerCallback);
+  curl_easy_setopt(curl, CURLOPT_HEADERDATA, &respHeaders);
   curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, static_cast<long>(timeoutMs.count()));
 
   curl_slist* slist = nullptr;
@@ -109,7 +117,33 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
     curl_slist_free_all(slist);
   }
 
-  return {static_cast<std::int32_t>(statusCode), "application/json", respBody};
+  return {static_cast<std::int32_t>(statusCode), "application/json", respBody, respHeaders};
+}
+
+std::size_t CurlTransport::headerCallback(char* ptr, std::size_t size, std::size_t nmemb, std::map<std::string, std::string>* headers) noexcept
+{
+  const std::size_t length = size * nmemb;
+  if (!headers || !ptr)
+  {
+    return length;
+  }
+  const std::string line(ptr, length); // safe: curl hands `length` bytes
+  const std::size_t colon = line.find(':');
+  if (colon == std::string::npos)
+  {
+    return length; // the status line, or the blank line that ends the headers
+  }
+  std::string name(boxpp::slice(line, 0, colon));
+  for (char& character : name)
+  {
+    character = static_cast<char>(std::tolower(static_cast<std::uint8_t>(character)));
+  }
+  const std::string_view rest = boxpp::slice(line, colon + 1);
+  const std::size_t first     = rest.find_first_not_of(" \t");
+  const std::size_t last      = rest.find_last_not_of(" \t\r\n");
+  const std::string value     = first == std::string_view::npos ? std::string() : std::string(boxpp::slice(rest, first, last - first + 1));
+  headers->insert_or_assign(std::move(name), value);
+  return length;
 }
 
 CurlTransport::CurlHandle CurlTransport::takeHandle() noexcept

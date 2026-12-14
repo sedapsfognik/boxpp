@@ -20,3 +20,4 @@
 #define BOXPP_PASS_multipart multipart
 #define BOXPP_PASS_query query
 #define BOXPP_PASS_pathParams pathParams
+#define BOXPP_PASS_request request

@@ -123,6 +123,11 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   the request UUID, the client address, the query string, the form fields, the body.
   Each is read or parsed once per request, on first use. Never read Pistache's request
   again in a route macro, an auth check or a helper.
+- A handler that needs the request as received (a webhook signed over its raw bytes or over form
+  fields a model can't keep) takes it as the parameter kind `request`
+  (`BOXPP_HTTP(Service, Hook, body, boxpp::HttpRequest, request)`): that same `HttpRequest`, not
+  validated, beside the validated models. Everything a model can carry still comes as a model.
+  (Added for examples/billing_service, 2026-12-14; awaiting the owner's review.)
 - Each request runs **auth → validate → time → handle → send**. Keep that order:
   reordering it can bypass auth or drop the timing.
 - Validation failures answer 400, auth failures 401, a handler that throws or a result boxpp can't send 500 and no route 404:

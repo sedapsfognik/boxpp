@@ -64,6 +64,8 @@ private:
   using CurlHandle = std::unique_ptr<CURL, void (*)(CURL*)>;
 
   static std::size_t writeCallback(char* ptr, std::size_t size, std::size_t nmemb, std::string* buf) noexcept;
+  /// One header line of the response into `headers` (name lower-cased, value trimmed).
+  static std::size_t headerCallback(char* ptr, std::size_t size, std::size_t nmemb, std::map<std::string, std::string>* headers) noexcept;
 
   HttpClientResponse perform(const std::string& url,
                              const std::string& method,
