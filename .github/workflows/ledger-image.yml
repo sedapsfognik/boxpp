@@ -1,0 +1,49 @@
+# Builds the ledger_service image for linux/amd64 (DigitalOcean's nodes; a Mac
+# builds arm64) and pushes it to the DigitalOcean registry as
+# ledger-service:<commit sha>, the tag examples/ledger_service/infra/digitalocean/k8s
+# deploys. The Dockerfile's tester stage runs every test, so a pushed image passed them.
+#
+# Run it by hand (Actions → ledger image → Run workflow). It needs:
+#   secret   DIGITALOCEAN_ACCESS_TOKEN  a DigitalOcean API token with registry write access
+#   variable DIGITALOCEAN_REGISTRY      the registry's name (the cloud stack's registry_name)
+
+name: ledger image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      # The build needs more disk than a runner has free: the toolchains it doesn't use go.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+
+      - name: Log in to the registry
+        run: doctl registry login --expiry-seconds 14400
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: examples/ledger_service/docker/Dockerfile.builder
+          target: runtime
+          platforms: linux/amd64
+          push: true
+          tags: registry.digitalocean.com/${{ vars.DIGITALOCEAN_REGISTRY }}/ledger-service:${{ github.sha }}
+          cache-from: type=gha,scope=ledger-image
+          cache-to: type=gha,scope=ledger-image,mode=max

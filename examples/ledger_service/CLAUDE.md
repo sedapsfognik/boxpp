@@ -35,6 +35,9 @@ examples/ledger_service/scripts/story.sh                                    # th
 | 9180 | HTTP `public`: `/health`, `/players/{player_id}/balances`, `/entries/{journal_entry_id}` (`X-API-Key`) |
 | 9181 | HTTP `admin`: every posting, one endpoint per operation (`X-API-Key`) |
 
+In the cloud: `infra/digitalocean/` (DigitalOcean Kubernetes; its README is the design and the
+steps).
+
 Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 `ledger-service-rabbitmq-payments` (publish with `rabbitmqadmin` inside it, as `story.sh` does).
 
@@ -156,7 +159,9 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 - **Every posting has an idempotency key**, from the caller or the operation (payments: transaction
   + state).
 - **A schema change is a new migration**, then `tools/boxpp db snapshot examples/ledger_service`;
-  commit `schema.sql` with it. The storage's table classes come from that snapshot.
+  commit `schema.sql` with it. The storage's table classes come from that snapshot. In the cluster
+  the previous release runs on the new schema during a rollout, so a migration expands first and
+  contracts a release later (`infra/digitalocean/README.md`).
 - **The seed migration is generated** from the chart (`ledger_seed_sql`); `ledger_tests` fails when
   they differ (`CoreTest.cpp`, `Chart.*`).
 - Every posting endpoint takes a list (`array<Model>`) and answers 207 Multi-Status with a list of

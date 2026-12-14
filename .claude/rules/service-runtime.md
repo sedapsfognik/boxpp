@@ -58,7 +58,8 @@ Trust `service/src/boxpp/service/BaseService.cpp` over any prose.
    (`serveThreaded`, non-blocking).
 10. **`onInit()` last**, when every resource is up.
 11. The chron scheduler starts, so a job (`runOnStart` included) sees what
-    `onInit()` prepared.
+    `onInit()` prepared, unless `base.chron_enabled` is false: with several
+    replicas, exactly one instance runs the jobs.
 12. Waits for a signal, then calls `stop()`.
 
 Any failure returns `false`. Never add a path that logs an error and carries on.

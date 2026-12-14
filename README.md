@@ -1989,6 +1989,17 @@ my_service/
   get a second Redis locally. `tools/boxpp-terraform` runs Terraform from its
   pinned image, so Docker is the only prerequisite.
 
+For a cluster, `service/infra/modules/kubernetes/service-environment` is the same
+idea on Kubernetes: it reads the spec, runs a RabbitMQ in the cluster per
+`rabbitmq:` resource, applies each database's migrations in a Job, renders the
+settings into a Secret and runs the service as a Deployment scaled by a
+HorizontalPodAutoscaler, with one extra pod for the chron jobs
+(`base.chron_enabled` is false on the scaled pods, so a job runs once). The
+databases come from outside (`service/infra/modules/digitalocean/postgres`: a
+managed PostgreSQL behind PgBouncer, a migrations user that owns the tables and
+a service user limited to rows). `examples/ledger_service/infra/digitalocean`
+uses them on DigitalOcean.
+
 In production the same split holds: shared platform infrastructure (network,
 clusters, database servers) belongs to a platform repo, the service's own
 databases, users and queues to the service's `infra/`, and the migrations run
