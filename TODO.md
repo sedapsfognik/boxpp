@@ -16,6 +16,7 @@ only after its design is agreed (see "Design first" in `CLAUDE.md`).
 - Alert system
 - Rethink performance
 - Extract common utility functions to utils
+- Implement RBAC (role-based access control)
 
 ## From dlval (still open)
 
