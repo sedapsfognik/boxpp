@@ -1,6 +1,6 @@
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/payments/PaymentKeys.hpp"
@@ -53,7 +53,7 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request, const std::optional
   {
     transfers.push_back(transfer(pendingAccount, taxPayableAccount(*taxCountry, moneyConfig), tax->amount()));
   }
-  return spec({
+  return journalEntrySpec({
     .template_id      = JournalTemplate::WithdrawalPaid,
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::WithdrawalApproveByPp,

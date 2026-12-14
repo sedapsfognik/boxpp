@@ -1,6 +1,6 @@
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
@@ -43,7 +43,7 @@ Result<JournalEntrySpec> converted(const CurrencyConverted& request) noexcept
   {
     return Result<JournalEntrySpec>::fail("a conversion needs two different money configs");
   }
-  return spec({
+  return journalEntrySpec({
     .template_id      = JournalTemplate::CurrencyConverted,
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::CurrencyConverted,

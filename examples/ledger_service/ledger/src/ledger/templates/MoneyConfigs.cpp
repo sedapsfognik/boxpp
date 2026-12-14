@@ -1,18 +1,18 @@
 #include "ledger/templates/MoneyConfigs.hpp"
 
 #include "MoneyConfigValidator.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 
 namespace ledger::templates
 {
 
 MoneyConfig moneyConfigOf(const MoneyType moneyType, const Currency currency) noexcept
 {
-  return certain(MoneyConfigValidator::create({
-                   .money_type_id = moneyType,
-                   .currency_id   = currency,
-                 }),
-                 "a money config");
+  return expectValid(MoneyConfigValidator::create({
+                       .money_type_id = moneyType,
+                       .currency_id   = currency,
+                     }),
+                     "a money config");
 }
 
 MoneyConfig moneyConfigOf(const Funds& funds) noexcept

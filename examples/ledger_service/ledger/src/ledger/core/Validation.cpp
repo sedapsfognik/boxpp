@@ -1,8 +1,8 @@
 #include "ledger/core/Validation.hpp"
 
 #include "JournalEntryDraftValidator.hpp"
-#include "ledger/core/Allows.hpp"
-#include "ledger/core/ToText.hpp"
+#include "ledger/core/StableText.hpp"
+#include "ledger/core/TemplatePermissions.hpp"
 
 #include <set>
 
@@ -33,7 +33,7 @@ std::optional<std::string> validateTransfer(const Catalog& catalog, const Templa
   }
   if (!sameMoneyConfig(transfer.from(), transfer.to()))
   {
-    return "transfer crosses money configs (" + toText(transfer.from()) + " -> " + toText(transfer.to()) + ")";
+    return "transfer crosses money configs (" + stableText(transfer.from()) + " -> " + stableText(transfer.to()) + ")";
   }
   if (const auto error = catalog.checkAccountShape(transfer.from()))
   {

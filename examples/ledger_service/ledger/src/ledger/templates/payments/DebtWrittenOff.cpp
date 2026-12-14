@@ -1,6 +1,6 @@
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
-#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/payments/DebtRepayment.hpp"
@@ -16,7 +16,7 @@ Result<JournalEntrySpec> writtenOff(const DebtWrittenOff& request) noexcept
   const MoneyConfig& moneyConfig = request.money_config();
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
   const Account badDebtAccount   = houseBadDebtExpenseAccount(moneyConfig);
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::DebtWrittenOff,
       .template_version = chart::version1(),

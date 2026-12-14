@@ -1,10 +1,10 @@
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
 #include "ledger/templates/RefusalWords.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "ledger/templates/casino/CasinoWallets.hpp"
@@ -24,7 +24,7 @@ Result<JournalEntrySpec> bonusSettled(const CasinoBonusSettled& request) noexcep
   {
     return Result<JournalEntrySpec>::fail(notInBonusMoneyConfig());
   }
-  const auto key = made(IdempotencyKey::create("wallet:" + request.bonus_id().value() + ":settle:" + request.settlement_id().value()));
+  const auto key = asResult(IdempotencyKey::create("wallet:" + request.bonus_id().value() + ":settle:" + request.settlement_id().value()));
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);
@@ -86,7 +86,7 @@ Result<JournalEntrySpec> bonusSettled(const CasinoBonusSettled& request) noexcep
       },
       {wallet.winnings(), wallet.restricted(), wallet.live()});
   };
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::CasinoBonusSettled,
       .template_version = chart::version1(),

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 
 #include <utility>
@@ -21,7 +21,7 @@ template<class Validator, class Row>
 StorageResult<ModelOf<Validator>> modelFrom(const Row& row, const std::string_view table) noexcept
 {
   boxpp::PostgresSqlppRowReader reader(row); // not const: a validator reads through a mutable reader
-  const auto model = made(Validator::read(reader));
+  const auto model = asResult(Validator::read(reader));
   return model.value ? StorageResult<ModelOf<Validator>>::of(*model.value) : StorageResult<ModelOf<Validator>>::fail(corrupt(table, model.error));
 }
 

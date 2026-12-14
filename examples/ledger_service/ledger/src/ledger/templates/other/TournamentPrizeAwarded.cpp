@@ -1,10 +1,10 @@
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
-#include "ledger/core/Made.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
@@ -17,7 +17,7 @@ namespace ledger::templates::tournament
 
 Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noexcept
 {
-  const auto key = made(IdempotencyKey::create("tournament:" + request.tournament_id().value() + ":prize:" + request.prize_id().value()));
+  const auto key = asResult(IdempotencyKey::create("tournament:" + request.tournament_id().value() + ":prize:" + request.prize_id().value()));
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);
@@ -27,7 +27,7 @@ Result<JournalEntrySpec> prizeAwarded(const TournamentPrizeAwarded& request) noe
   const Account poolAccount     = tournamentPoolAccount(request.tournament_id(), moneyConfig);
   const Account overlayAccount  = houseOverlayExpenseAccount(moneyConfig);
   const Account winnerAccount   = playerAvailableAccount(request.player_id(), moneyConfig);
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::TournamentPrizeAwarded,
       .template_version = chart::version1(),

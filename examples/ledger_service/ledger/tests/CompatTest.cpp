@@ -36,11 +36,11 @@
 #include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
-#include "ledger/core/Words.hpp"
+#include "ledger/core/TextForPeople.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/casino/BonusMoneyConfigs.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
@@ -50,7 +50,7 @@
 #include "ledger/templates/other/OtherTemplates.hpp"
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
 #include "ledger/templates/poker/PokerTemplates.hpp"
-#include "ledger/templates/poker/RakePointsShares.hpp"
+#include "ledger/templates/poker/SplitRakePoints.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/RequestJson.hpp"
@@ -282,8 +282,8 @@ TEST(HandFromNets, ParticipationRakeIsBookedExactlyAsPoints)
   {
     return test::request<HandPlayerValidator>(handPlayer(p, kEur, 0, participation));
   };
-  EXPECT_EQ(poker::rakePoints(7, {weight(alice, 1), weight(bob, 1), weight(carol, 1)}), (std::vector<Amount>{2'333'334, 2'333'333, 2'333'333}));
-  EXPECT_EQ(poker::rakePoints(0, {weight(alice, 5)}), (std::vector<Amount>{0}));
+  EXPECT_EQ(poker::splitRakePoints(7, {weight(alice, 1), weight(bob, 1), weight(carol, 1)}), (std::vector<Amount>{2'333'334, 2'333'333, 2'333'333}));
+  EXPECT_EQ(poker::splitRakePoints(0, {weight(alice, 5)}), (std::vector<Amount>{0}));
 }
 
 TEST(HandFromNets, ReconciliationCatchesRakeWithoutPoints)
@@ -292,7 +292,7 @@ TEST(HandFromNets, ReconciliationCatchesRakeWithoutPoints)
   // (here built by hand: the templates never do) is reported.
   MemoryLedger m;
   seat(m, alice, 100);
-  const auto raw = test::must(templates::spec({
+  const auto raw = test::must(templates::journalEntrySpec({
     .template_id      = JournalTemplate::PokerHandNetsSettled,
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::ShowdownWinLoss,

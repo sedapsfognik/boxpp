@@ -2,7 +2,7 @@
 
 #include "JournalTemplateRefValidator.hpp"
 #include "TemplateDefValidator.hpp"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
 
 #include <algorithm>
 #include <string>
@@ -138,7 +138,7 @@ std::optional<std::string> Catalog::changeTemplate(const JournalTemplateRef& ref
   }
   auto fields = it->second.fields();
   change(fields);
-  const auto changed = made(TemplateDefValidator::create(fields));
+  const auto changed = asResult(TemplateDefValidator::create(fields));
   if (!changed.value)
   {
     return fail("template " + name(ref) + ": " + changed.error);

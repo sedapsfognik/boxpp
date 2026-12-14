@@ -4,9 +4,9 @@
 #include "HandEdgeValidator.hpp"
 #include "PlayerNetValidator.hpp"
 #include "ledger/core/Amount.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 
 #include <algorithm>
@@ -80,12 +80,12 @@ std::vector<Amount> split(Amount total, const std::vector<Amount>& weights) noex
 // One movement of a hand: `amount` (more than 0) from a player to a winner, or to the rake.
 Result<HandEdge> edge(const PlayerId& from, const std::optional<PlayerId>& to, const Amount amount, const std::uint32_t pot) noexcept
 {
-  const auto moved = made(PositiveCents::create(amount));
+  const auto moved = asResult(PositiveCents::create(amount));
   if (!moved.value)
   {
     return Result<HandEdge>::fail(moved.error);
   }
-  return made(HandEdgeValidator::create({
+  return asResult(HandEdgeValidator::create({
     .from_player_id = from,
     .to_player_id   = to,
     .amount         = *moved.value,
@@ -219,23 +219,23 @@ Result<HandAllocation> allocateHand(const HandSettlement& hand) noexcept
   nets.reserve(net.size());
   for (const auto& [player, amount] : net)
   {
-    const auto cents = made(Cents::create(amount));
+    const auto cents = asResult(Cents::create(amount));
     if (!cents.value)
     {
       return Result<HandAllocation>::fail(cents.error);
     }
-    nets.push_back(certain(PlayerNetValidator::create({
-                             .player_id = player,
-                             .net       = *cents.value,
-                           }),
-                           "a player's net"));
+    nets.push_back(expectValid(PlayerNetValidator::create({
+                                 .player_id = player,
+                                 .net       = *cents.value,
+                               }),
+                               "a player's net"));
   }
-  const auto total = made(ledger_api::CentsOrZero::create(rake));
+  const auto total = asResult(ledger_api::CentsOrZero::create(rake));
   if (!total.value)
   {
     return Result<HandAllocation>::fail("the hand's rake: " + total.error);
   }
-  return made(HandAllocationValidator::create({
+  return asResult(HandAllocationValidator::create({
     .edges = std::move(edges),
     .nets  = std::move(nets),
     .rake  = *total.value,

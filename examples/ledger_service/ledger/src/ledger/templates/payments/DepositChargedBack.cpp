@@ -1,7 +1,7 @@
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/payments/PaymentLinks.hpp"
@@ -20,12 +20,12 @@ Result<JournalEntrySpec> chargedBack(const DepositChargedBack& request) noexcept
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
   // A uuid (36), ":chargeback:" (12) and a RefId (at most 64) always fit an IdempotencyKey (128).
   const IdempotencyKey key =
-    certain(IdempotencyKey::create(request.transaction_id().value() + ":chargeback:" + request.provider_status().value()), "chargeback idempotency key");
+    expectValid(IdempotencyKey::create(request.transaction_id().value() + ":chargeback:" + request.provider_status().value()), "chargeback idempotency key");
   const PositiveCents amount     = request.funds().amount();
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
   const Account clearingAccount  = providerClearingAccount(request.provider(), moneyConfig);
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::DepositChargedBack,
       .template_version = chart::version1(),

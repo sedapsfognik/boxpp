@@ -1,10 +1,10 @@
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
 #include "ledger/templates/RefusalWords.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "ledger/templates/casino/CasinoWallets.hpp"
@@ -24,7 +24,7 @@ Result<JournalEntrySpec> bonusActivated(const CasinoBonusActivated& request) noe
   {
     return Result<JournalEntrySpec>::fail(notInBonusMoneyConfig());
   }
-  const auto key = made(IdempotencyKey::create("wallet:" + request.bonus_id().value() + ":activate"));
+  const auto key = asResult(IdempotencyKey::create("wallet:" + request.bonus_id().value() + ":activate"));
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);
@@ -57,7 +57,7 @@ Result<JournalEntrySpec> bonusActivated(const CasinoBonusActivated& request) noe
              ? moves({transferIfAny(*depositAccount, wallet.restricted(), balances.balance(*depositAccount))})
              : rejected("the deposit's reservation was released or used by another bonus");
   };
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::CasinoBonusActivated,
       .template_version = chart::version1(),

@@ -18,12 +18,12 @@
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/engine/Ledger.hpp"
-#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "ledger/reconcile/Reconciler.hpp"
 #include "ledger/storage/MemoryStorage.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
@@ -69,7 +69,7 @@ JournalEntrySpec changed(const JournalEntrySpec& spec, const std::function<void(
 {
   auto fields = spec.fields();
   change(fields);
-  return must(templates::spec(fields, spec.planner));
+  return must(templates::journalEntrySpec(fields, spec.planner));
 }
 
 // A journal entry of `templ` (version 1) for `reason`: these transfers and links, or none and the
@@ -81,7 +81,7 @@ JournalEntrySpec draft(const JournalTemplate templ,
                        std::vector<Account> reads          = {},
                        Planner planner                     = nullptr) noexcept
 {
-  return must(templates::spec(
+  return must(templates::journalEntrySpec(
     {
       .template_id      = templ,
       .template_version = version1(),
@@ -181,7 +181,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   EXPECT_EQ(credit->amount().value(), 30);
   EXPECT_EQ(credit->seq().value(), 1u);
   EXPECT_EQ(m.journalEntriesByLink(round).size(), 1u);
-  EXPECT_TRUE(clean(m.reconcile()));
+  EXPECT_TRUE(isClean(m.reconcile()));
 }
 
 TEST(Engine, InsufficientFundsWritesNothing)
@@ -335,7 +335,7 @@ TEST(Engine, ReversalMirrorsOnceAndOnlyOnce)
   EXPECT_EQ(m.ledger.reverse(reversal, UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test")).result(), PostingResult::Invalid)
     << "no reversal of a reversal";
   EXPECT_EQ(m.ledger.reverse(strong<JournalEntryId>(12345), UpdateBalanceReason::ManualBalanceEdit, strong<Actor>("test")).result(), PostingResult::Invalid);
-  EXPECT_TRUE(clean(m.reconcile()));
+  EXPECT_TRUE(isClean(m.reconcile()));
 }
 
 TEST(Engine, ReversalFailsWhenTheMoneyIsGone)
@@ -360,7 +360,7 @@ TEST(Engine, MultiMoneyConfigEntryBalancesPerMoneyConfig)
                         templates::transfer(availableAccount(1, kUsd), availableAccount(2, kUsd), strong<PositiveCents>(20))});
   ASSERT_EQ(m.ledger.post(s).result(), PostingResult::Posted);
   EXPECT_EQ(m.available(2, kUsd), 20);
-  EXPECT_TRUE(clean(m.reconcile()));
+  EXPECT_TRUE(isClean(m.reconcile()));
 }
 
 TEST(Engine, RetriesDeadlocksThenGivesUp)
@@ -471,7 +471,7 @@ TEST(Engine, WorksOnAnyCatalog)
   EXPECT_EQ(test::Reads{ledger}.balance(seatAccount), 60);
 
   Reconciler r(*catalog, *storage);
-  EXPECT_TRUE(clean(r.run()));
+  EXPECT_TRUE(isClean(r.run()));
 }
 
 TEST(Engine, ConcurrentTransfersConserveMoney)
@@ -517,5 +517,5 @@ TEST(Engine, ConcurrentTransfersConserveMoney)
   EXPECT_EQ(total, static_cast<Amount>(kPlayers) * 1000);
   EXPECT_GT(posted.load(), 1000u);
   const auto report = m.reconcile();
-  EXPECT_TRUE(clean(report)) << test::describe(report);
+  EXPECT_TRUE(isClean(report)) << test::describe(report);
 }

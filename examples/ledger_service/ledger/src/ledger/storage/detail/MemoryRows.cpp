@@ -4,7 +4,7 @@
 #include "CheckpointData.hpp"
 #include "JournalEntryData.hpp"
 #include "TransferData.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageFailures.hpp"
 
 #include <boxpp/CheckedAccess.hpp>
@@ -21,7 +21,7 @@ template<class Id, class Row>
 Id nextIdOf(const std::map<Id, Row>& table) noexcept
 {
   const std::uint64_t count = table.size();
-  return certain(Id::create(count + 1), "a memory storage id");
+  return expectValid(Id::create(count + 1), "a memory storage id");
 }
 
 template<class Id, class Row>

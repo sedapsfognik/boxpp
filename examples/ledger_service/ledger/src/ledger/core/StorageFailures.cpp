@@ -1,19 +1,19 @@
 #include "ledger/core/StorageFailures.hpp"
 
 #include "StorageFailureValidator.hpp"
-#include "ledger/core/Certain.hpp"
-#include "ledger/core/Words.hpp"
+#include "ledger/core/ExpectValid.hpp"
+#include "ledger/core/TextForPeople.hpp"
 
 namespace ledger
 {
 
 StorageFailure storageFailure(const StorageFault fault, const std::string& words) noexcept
 {
-  return certain(StorageFailureValidator::create({
-                   .fault   = fault,
-                   .message = message(words.empty() ? std::string("storage failure") : words),
-                 }),
-                 "storage failure");
+  return expectValid(StorageFailureValidator::create({
+                       .fault   = fault,
+                       .message = asMessage(words.empty() ? std::string("storage failure") : words),
+                     }),
+                     "storage failure");
 }
 
 } // namespace ledger

@@ -10,13 +10,13 @@
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/RequestHash.hpp"
-#include "ledger/core/ToText.hpp"
+#include "ledger/core/StableText.hpp"
 #include "ledger/core/Validation.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/storage/MemoryStorage.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/ChartSql.hpp"
 #include "ledger/templates/chart/StandardCatalog.hpp"
@@ -69,7 +69,7 @@ JournalEntrySpec changed(const JournalEntrySpec& spec, const std::function<void(
 {
   auto fields = spec.fields();
   change(fields);
-  return must(templates::spec(fields, spec.planner));
+  return must(templates::journalEntrySpec(fields, spec.planner));
 }
 
 // `spec` with these links.
@@ -199,7 +199,7 @@ TEST(Validation, RejectsBadTransfers)
   ASSERT_TRUE(err);
   EXPECT_NE(err->find("does not allow"), std::string::npos) << *err;
 
-  const auto empty = must(templates::spec({
+  const auto empty = must(templates::journalEntrySpec({
     .template_id      = JournalTemplate::P2pTransferred,
     .template_version = version1(),
     .reason_id        = UpdateBalanceReason::TransferMoneyP2P,
@@ -323,13 +323,14 @@ TEST(Chart, EveryAccountTypeHasNotes)
   }
 }
 
-// toText(Account) is part of idempotency keys (opening balance, restore): its format must not change
+// stableText(Account) is part of idempotency keys (opening balance, restore): its format must not change
 // once used in production. "unit=" stays, though the ledger calls it a money config now: changing it
 // would change stored keys.
 TEST(Types, ToTextFormatIsStable)
 {
-  EXPECT_EQ(toText(kEur), "1/978");
-  EXPECT_EQ(toText(availableAccount(5)), "type=1 owner=5 unit=1/978");
-  EXPECT_EQ(toText(templates::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::RefId>("t1"))), "type=3 owner=5 unit=1/978 ref=t1");
+  EXPECT_EQ(stableText(kEur), "1/978");
+  EXPECT_EQ(stableText(availableAccount(5)), "type=1 owner=5 unit=1/978");
+  EXPECT_EQ(stableText(templates::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::RefId>("t1"))),
+            "type=3 owner=5 unit=1/978 ref=t1");
   EXPECT_EQ(ledger_api::toStringStd(PostingResult::IdempotencyConflict), "IdempotencyConflict");
 }

@@ -7,7 +7,7 @@
 #include "generated/cpp/models/WithdrawalRevisionValidator.hpp"
 #include "generated/cpp/models/storage/AccountDataValidator.hpp"
 #include "generated/cpp/types/OwnerId.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/ReadResult.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/templates/Links.hpp"
@@ -67,13 +67,13 @@ std::vector<TransferLine> transferLines(const JournalEntryData& journalEntry, co
   std::vector<TransferLine> lines;
   for (const TransferData& transfer : journalEntry.transfers())
   {
-    lines.push_back(ledger::certain(TransferLineValidator::create({
-                                      .from      = accounts.at(transfer.from_account_id()),
-                                      .to        = accounts.at(transfer.to_account_id()),
-                                      .amount    = transfer.amount(),
-                                      .group_ref = transfer.group_ref(),
-                                    }),
-                                    "a stored transfer's line"));
+    lines.push_back(ledger::expectValid(TransferLineValidator::create({
+                                          .from      = accounts.at(transfer.from_account_id()),
+                                          .to        = accounts.at(transfer.to_account_id()),
+                                          .amount    = transfer.amount(),
+                                          .group_ref = transfer.group_ref(),
+                                        }),
+                                        "a stored transfer's line"));
   }
   return lines;
 }
@@ -99,11 +99,11 @@ ReadAnswer<PlayerBalances> playerBalances(const ledger_api::PlayerId& player) no
   {
     balances.push_back(AccountDataValidator::toAccountBalance(account));
   }
-  return ReadAnswer<PlayerBalances>{.model = ledger::certain(PlayerBalancesValidator::create({
-                                                               .player_id = player,
-                                                               .accounts  = balances,
-                                                             }),
-                                                             "a player's balances")};
+  return ReadAnswer<PlayerBalances>{.model = ledger::expectValid(PlayerBalancesValidator::create({
+                                                                   .player_id = player,
+                                                                   .accounts  = balances,
+                                                                 }),
+                                                                 "a player's balances")};
 }
 
 ReadAnswer<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& player) noexcept
@@ -120,11 +120,11 @@ ReadAnswer<WithdrawalRevision> withdrawalRevision(const ledger_api::PlayerId& pl
   {
     return ReadAnswer<WithdrawalRevision>{.unavailable = describe(ledger::failureOf(read))};
   }
-  return ReadAnswer<WithdrawalRevision>{.model = ledger::certain(WithdrawalRevisionValidator::create({
-                                                                   .player_id = player,
-                                                                   .revision  = *revision,
-                                                                 }),
-                                                                 "a withdrawal revision")};
+  return ReadAnswer<WithdrawalRevision>{.model = ledger::expectValid(WithdrawalRevisionValidator::create({
+                                                                       .player_id = player,
+                                                                       .revision  = *revision,
+                                                                     }),
+                                                                     "a withdrawal revision")};
 }
 
 ReadAnswer<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noexcept
@@ -175,29 +175,29 @@ ReadAnswer<JournalEntry> journalEntry(const ledger_api::JournalEntryId& id) noex
         .unavailable = logCorrupt(named + " posts to account " + std::to_string(posting.account_id().value()) + " outside its transfers"),
       };
     }
-    postings.push_back(ledger::certain(PostingLineValidator::create({
-                                         .account       = account->second,
-                                         .seq           = posting.seq(),
-                                         .amount        = posting.amount(),
-                                         .balance_after = posting.balance_after(),
-                                       }),
-                                       "a stored posting's line"));
+    postings.push_back(ledger::expectValid(PostingLineValidator::create({
+                                             .account       = account->second,
+                                             .seq           = posting.seq(),
+                                             .amount        = posting.amount(),
+                                             .balance_after = posting.balance_after(),
+                                           }),
+                                           "a stored posting's line"));
   }
   // The stored journal entry is a valid model, so its fields already have the API's types.
-  return ReadAnswer<JournalEntry>{.model = ledger::certain(JournalEntryValidator::create({
-                                                             .template_id               = stored.template_id(),
-                                                             .template_version          = stored.template_version(),
-                                                             .reason_id                 = stored.reason_id(),
-                                                             .service                   = stored.service(),
-                                                             .idempotency_key           = stored.idempotency_key(),
-                                                             .reverses_journal_entry_id = stored.reverses_journal_entry_id(),
-                                                             .actor                     = stored.actor(),
-                                                             .comment                   = stored.comment(),
-                                                             .id                        = stored.id(),
-                                                             .transfers                 = transferLines(stored, accounts),
-                                                             .postings                  = postings,
-                                                           }),
-                                                           "a stored journal entry")};
+  return ReadAnswer<JournalEntry>{.model = ledger::expectValid(JournalEntryValidator::create({
+                                                                 .template_id               = stored.template_id(),
+                                                                 .template_version          = stored.template_version(),
+                                                                 .reason_id                 = stored.reason_id(),
+                                                                 .service                   = stored.service(),
+                                                                 .idempotency_key           = stored.idempotency_key(),
+                                                                 .reverses_journal_entry_id = stored.reverses_journal_entry_id(),
+                                                                 .actor                     = stored.actor(),
+                                                                 .comment                   = stored.comment(),
+                                                                 .id                        = stored.id(),
+                                                                 .transfers                 = transferLines(stored, accounts),
+                                                                 .postings                  = postings,
+                                                               }),
+                                                               "a stored journal entry")};
 }
 
 CasinoLegs casinoLegsOf(const std::vector<ledger_api::RefId>& callbackIds) noexcept

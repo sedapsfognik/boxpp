@@ -14,7 +14,7 @@
 #include "TournamentRefundedValidator.hpp"
 #include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/poker/PokerTemplates.hpp"
 #include "support/LedgerAnswers.hpp"
@@ -88,7 +88,7 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
   EXPECT_EQ(test::statusOf(m.account(poolAccount)), AccountStatus::Closed);
   EXPECT_EQ(m.balance(houseFeeIncomeAccount(kEur)), 2 + 5);
   EXPECT_EQ(m.available(1), 15); // paid 11 to register, won 15
-  EXPECT_TRUE(ledger::clean(m.reconcile()));
+  EXPECT_TRUE(ledger::isClean(m.reconcile()));
 }
 
 TEST(Promo, CreditsCompensationPayrollP2PAndManagedFloat)

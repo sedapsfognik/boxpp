@@ -1,13 +1,13 @@
 #include "HandAllocationValidator.hpp"
 #include "HandEdgeValidator.hpp"
 #include "PlayerNetValidator.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/Shards.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/RakePoints.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
@@ -92,7 +92,7 @@ Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept
   for (const auto& edge : allocated.edges())
   {
     // The pot's index is the transfer's group: allocated u32 is at most 10 digits, always allocated GroupRef.
-    const GroupRef pot        = certain(GroupRef::create(std::to_string(edge.pot())), "a pot's group");
+    const GroupRef pot        = expectValid(GroupRef::create(std::to_string(edge.pot())), "a pot's group");
     const auto& winner        = edge.to_player_id();
     const Account fromAccount = playerInPlayAccount(edge.from_player_id(), moneyConfig, hand.table_id());
     const Account toAccount   = winner ? playerInPlayAccount(*winner, moneyConfig, hand.table_id()) : rakeAccount;
@@ -122,12 +122,12 @@ Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept
     }
     transfers.push_back(*line.value);
   }
-  const auto idempotencyKey = made(IdempotencyKey::create("hand:" + hand.table_id().value() + ":" + hand.hand_id().value()));
+  const auto idempotencyKey = asResult(IdempotencyKey::create("hand:" + hand.table_id().value() + ":" + hand.hand_id().value()));
   if (!idempotencyKey.value)
   {
     return Result<JournalEntrySpec>::fail(idempotencyKey.error);
   }
-  return spec({
+  return journalEntrySpec({
     .template_id      = JournalTemplate::PokerHandSettled,
     .template_version = chart::version1(),
     .reason_id        = hand.reason_id(),

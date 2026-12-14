@@ -1,9 +1,9 @@
 #include "ledger/core/Plans.hpp"
-#include "ledger/core/ToText.hpp"
+#include "ledger/core/StableText.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/poker/DrainAndClose.hpp"
@@ -36,7 +36,7 @@ Result<JournalEntrySpec> cashedOutPart(const PokerCashedOut& request, const Fund
   const PositiveCents chips      = funds.amount();
   const Account inPlayAccount    = playerInPlayAccount(request.player_id(), moneyConfig, request.table_id());
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::PokerCashedOut,
       .template_version = chart::version1(),
@@ -65,7 +65,8 @@ Result<JournalEntrySpec> cashedOut(const PokerCashedOut& request) noexcept
   }
   if (moneyConfigOf(*funds) != request.money_config())
   {
-    return Result<JournalEntrySpec>::fail("every amount of the request must be in the same money type and currency (" + toText(request.money_config()) + ")");
+    return Result<JournalEntrySpec>::fail("every amount of the request must be in the same money type and currency (" + stableText(request.money_config()) +
+                                          ")");
   }
   return cashedOutPart(request, *funds);
 }

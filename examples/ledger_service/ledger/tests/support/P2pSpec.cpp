@@ -1,6 +1,6 @@
 #include "support/P2pSpec.hpp"
 
-#include "ledger/templates/Spec.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "support/TestAccounts.hpp"
@@ -11,7 +11,7 @@ namespace ledger::test
 
 JournalEntrySpec p2p(const std::uint64_t from, const std::uint64_t to, const Amount amount, const std::optional<std::string>& key) noexcept
 {
-  return must(templates::spec({
+  return must(templates::journalEntrySpec({
     .template_id      = JournalTemplate::P2pTransferred,
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::TransferMoneyP2P,

@@ -8,9 +8,9 @@
 #include "PostingDataValidator.hpp"
 #include "TransferDataValidator.hpp"
 #include "db/ledger.h"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
+#include "ledger/core/StableText.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
-#include "ledger/core/ToText.hpp"
 #include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
 
@@ -96,7 +96,7 @@ StorageResult<AccountId> accountIdCreatingIt(sqlpp::postgresql::connection& conn
   const auto* const row = firstRow(again);
   if (!row)
   {
-    return StorageResult<AccountId>::fail(StorageFault::Failed, "ledger account " + toText(account) + " neither created nor found");
+    return StorageResult<AccountId>::fail(StorageFault::Failed, "ledger account " + stableText(account) + " neither created nor found");
   }
   return idFrom<AccountId>(row->id.value(), "ledger_account");
 }
@@ -180,7 +180,7 @@ StorageResult<std::vector<JournalEntryData>> withParts(sqlpp::postgresql::connec
   std::vector<JournalEntryData> out;
   for (const auto& [id, fields] : byId)
   {
-    const auto journalEntry = made(JournalEntryDataValidator::create(fields));
+    const auto journalEntry = asResult(JournalEntryDataValidator::create(fields));
     if (!journalEntry.value)
     {
       return StorageResult<std::vector<JournalEntryData>>::fail(corrupt("ledger_journal_entry", journalEntry.error));

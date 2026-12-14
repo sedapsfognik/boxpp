@@ -1,8 +1,8 @@
 #include "CasinoWinPaidValidator.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/casino/CasinoRounds.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
@@ -52,7 +52,7 @@ Result<JournalEntrySpec> bonusWin(const CasinoRound& round, const FundsOrZero& f
         return rejected("the bonus is not active");
     }
   };
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::CasinoWinPaid,
       .template_version = chart::version1(),
@@ -85,7 +85,7 @@ Result<JournalEntrySpec> winPaid(const CasinoWinPaid& request) noexcept
   if (request.funds().amount() == 0)
   {
     // A lost round: accepted, nothing moves (NothingToPost).
-    return spec(
+    return journalEntrySpec(
       {
         .template_id      = JournalTemplate::CasinoWinPaid,
         .template_version = chart::version1(),
@@ -105,7 +105,7 @@ Result<JournalEntrySpec> winPaid(const CasinoWinPaid& request) noexcept
   {
     return Result<JournalEntrySpec>::fail(win.error);
   }
-  return spec({
+  return journalEntrySpec({
     .template_id      = JournalTemplate::CasinoWinPaid,
     .template_version = chart::version1(),
     .reason_id        = round.reason_id(),

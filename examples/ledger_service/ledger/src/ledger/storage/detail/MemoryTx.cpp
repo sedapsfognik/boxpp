@@ -4,7 +4,7 @@
 #include "JournalEntryDataValidator.hpp"
 #include "TransferDataValidator.hpp"
 #include "ledger/core/Amount.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/storage/detail/MemoryRows.hpp"
 
@@ -63,18 +63,18 @@ StorageResult<AccountId> MemoryTx::resolveAccount(const Account& account) noexce
   }
   const AccountId id = nextIdOf(tables_.accounts);
   tables_.accounts.insert_or_assign(id,
-                                    certain(AccountDataValidator::create({
-                                              .money_type_id = account.money_type_id(),
-                                              .currency_id   = account.currency_id(),
-                                              .type_id       = account.type_id(),
-                                              .owner_id      = account.owner_id(),
-                                              .ref           = account.ref(),
-                                              .balance       = certain(Cents::create(Amount{0}), "a new account's balance"),
-                                              .status_id     = AccountStatus::Open,
-                                              .id            = id,
-                                              .seq           = certain(Seq::create(std::uint64_t{0}), "a new account's seq"),
-                                            }),
-                                            "a new account"));
+                                    expectValid(AccountDataValidator::create({
+                                                  .money_type_id = account.money_type_id(),
+                                                  .currency_id   = account.currency_id(),
+                                                  .type_id       = account.type_id(),
+                                                  .owner_id      = account.owner_id(),
+                                                  .ref           = account.ref(),
+                                                  .balance       = expectValid(Cents::create(Amount{0}), "a new account's balance"),
+                                                  .status_id     = AccountStatus::Open,
+                                                  .id            = id,
+                                                  .seq           = expectValid(Seq::create(std::uint64_t{0}), "a new account's seq"),
+                                                }),
+                                                "a new account"));
   tables_.accountIds.insert_or_assign(account, id);
   undo_.push_back(
     [this, account, id]() noexcept
@@ -143,7 +143,7 @@ StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJournalEntry
     return StorageResult<JournalEntryId>::fail(StorageFault::Duplicate, "duplicate reversal");
   }
   const JournalEntryId id = nextIdOf(tables_.journalEntries);
-  tables_.journalEntries.insert_or_assign(id, certain(JournalEntryDataValidator::create(journalEntryFields(journalEntry, id)), "a new journal entry"));
+  tables_.journalEntries.insert_or_assign(id, expectValid(JournalEntryDataValidator::create(journalEntryFields(journalEntry, id)), "a new journal entry"));
   if (key)
   {
     tables_.journalEntryByIdempotencyKey.insert_or_assign(*key, id);
@@ -187,7 +187,7 @@ StorageStatus MemoryTx::insertLinks(const JournalEntryId& journalEntry, const st
   // In the order PostgreSQL reads them back: type, then ref.
   auto fields = stored->fields();
   fields.links.assign(carried.begin(), carried.end());
-  replace(tables_.journalEntries, journalEntry, certain(JournalEntryDataValidator::create(fields), "a journal entry with its links"));
+  replace(tables_.journalEntries, journalEntry, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its links"));
   for (const auto& link : links)
   {
     tables_.journalEntriesByLink.try_emplace(link).first->second.insert(journalEntry);
@@ -216,18 +216,18 @@ StorageResult<TransferId> MemoryTx::insertTransfer(const NewTransferData& transf
     return StorageResult<TransferId>::fail(missingRow("journal entry", journalEntry.value()));
   }
   const TransferId id    = nextIdOf(tables_.transfers);
-  const TransferData row = certain(TransferDataValidator::create({
-                                     .journal_entry_id = transfer.journal_entry_id(),
-                                     .from_account_id  = transfer.from_account_id(),
-                                     .to_account_id    = transfer.to_account_id(),
-                                     .amount           = transfer.amount(),
-                                     .group_ref        = transfer.group_ref(),
-                                     .id               = id,
-                                   }),
-                                   "a new transfer");
+  const TransferData row = expectValid(TransferDataValidator::create({
+                                         .journal_entry_id = transfer.journal_entry_id(),
+                                         .from_account_id  = transfer.from_account_id(),
+                                         .to_account_id    = transfer.to_account_id(),
+                                         .amount           = transfer.amount(),
+                                         .group_ref        = transfer.group_ref(),
+                                         .id               = id,
+                                       }),
+                                       "a new transfer");
   auto fields            = stored->fields();
   fields.transfers.push_back(row);
-  replace(tables_.journalEntries, journalEntry, certain(JournalEntryDataValidator::create(fields), "a journal entry with its transfers"));
+  replace(tables_.journalEntries, journalEntry, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its transfers"));
   tables_.transfers.insert_or_assign(id, row);
   undo_.push_back(
     [this, id]() noexcept
@@ -258,7 +258,7 @@ StorageStatus MemoryTx::insertPostings(const std::vector<PostingData>& postings)
     }
     auto fields = stored->fields();
     fields.postings.push_back(posting);
-    replace(tables_.journalEntries, journalEntry, certain(JournalEntryDataValidator::create(fields), "a journal entry with its postings"));
+    replace(tables_.journalEntries, journalEntry, expectValid(JournalEntryDataValidator::create(fields), "a journal entry with its postings"));
     tables_.postingsByAccount.try_emplace(account).first->second.push_back(posting);
     undo_.push_back(
       [this, account]() noexcept
@@ -295,7 +295,7 @@ StorageResult<bool> MemoryTx::updateAccount(const AccountData& updated, const Se
   auto fields    = stored->fields();
   fields.balance = updated.balance();
   fields.seq     = updated.seq();
-  replace(tables_.accounts, id, certain(AccountDataValidator::create(fields), "an updated account"));
+  replace(tables_.accounts, id, expectValid(AccountDataValidator::create(fields), "an updated account"));
   return StorageResult<bool>::of(true);
 }
 
@@ -312,7 +312,7 @@ StorageStatus MemoryTx::closeAccount(const AccountId& id) noexcept
   }
   auto fields      = stored->fields();
   fields.status_id = AccountStatus::Closed;
-  replace(tables_.accounts, id, certain(AccountDataValidator::create(fields), "a closed account"));
+  replace(tables_.accounts, id, expectValid(AccountDataValidator::create(fields), "a closed account"));
   return std::nullopt;
 }
 

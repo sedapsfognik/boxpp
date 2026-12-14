@@ -16,16 +16,16 @@
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
-#include "ledger/core/Words.hpp"
+#include "ledger/core/TextForPeople.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/engine/StorageReader.hpp"
-#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "ledger/reconcile/Reconciler.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
 #include "ledger/storage/RawSql.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
@@ -95,7 +95,7 @@ JournalEntrySpec changed(const JournalEntrySpec& spec, const std::function<void(
 {
   auto fields = spec.fields();
   change(fields);
-  return must(templates::spec(fields, spec.planner));
+  return must(templates::journalEntrySpec(fields, spec.planner));
 }
 
 // Every account a storage holds: its balance and status.
@@ -196,7 +196,7 @@ TEST_F(PostgresLedgerTest, PostsAndReadsBack)
   EXPECT_EQ(ledger_->reverse(*out.journal_entry_id(), UpdateBalanceReason::WithdrawalCancelByPlayer, strong<Actor>("test")).result(),
             PostingResult::AlreadyPosted);
   const auto report = reconcile();
-  EXPECT_TRUE(clean(report)) << test::describe(report);
+  EXPECT_TRUE(isClean(report)) << test::describe(report);
 }
 
 TEST_F(PostgresLedgerTest, RefsAndKeysCompareExactly)
@@ -230,7 +230,7 @@ TEST_F(PostgresLedgerTest, ReconcileDetectsADirectBalanceUpdate)
   ASSERT_TRUE(c.conn) << c.error;
   EXPECT_FALSE(pg::execute(*c.conn, "UPDATE ledger_account SET balance = balance + 1000 WHERE type_id = 1"));
   const auto r = reconcile();
-  EXPECT_FALSE(clean(r));
+  EXPECT_FALSE(isClean(r));
   const bool i2 = std::any_of(r.violations().begin(),
                               r.violations().end(),
                               [](const Violation& v) noexcept
@@ -306,7 +306,7 @@ TEST_F(PostgresLedgerTest, SameOperationsSameBalancesAsInMemoryOracle)
     EXPECT_EQ(snapshot(*storage), snapshot(*oracle.storage)) << "seed " << seed;
     Reconciler rec(*catalog_, *storage);
     const auto report = rec.run();
-    EXPECT_TRUE(clean(report)) << test::describe(report);
+    EXPECT_TRUE(isClean(report)) << test::describe(report);
   }
 }
 
@@ -344,7 +344,7 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
             continue;
           }
           const auto result = ledger_
-                                ->post(must(templates::spec({
+                                ->post(must(templates::journalEntrySpec({
                                   .template_id      = JournalTemplate::P2pTransferred,
                                   .template_version = version1(),
                                   .reason_id        = UpdateBalanceReason::TransferMoneyP2P,
@@ -375,7 +375,7 @@ TEST_F(PostgresLedgerTest, ConcurrentTransfersConserveMoneyUnderDeadlocks)
   EXPECT_GT(posted.load(), 2000u);
   EXPECT_EQ(gaveUp.load(), 0u);
   const auto report = reconcile();
-  EXPECT_TRUE(clean(report)) << test::describe(report);
+  EXPECT_TRUE(isClean(report)) << test::describe(report);
 }
 
 TEST_F(PostgresLedgerTest, IdempotencyKeyRaceYieldsExactlyOnePosting)
@@ -452,7 +452,7 @@ TEST_F(PostgresLedgerTest, ConcurrentRollbacksOfOneBetReturnTheStakeOnce)
   EXPECT_EQ(refused.load(), 11u);
   EXPECT_EQ(reads().balance(availableAccount(1)), 1000);
   const auto r = reconcile();
-  EXPECT_TRUE(clean(r)) << test::describe(r);
+  EXPECT_TRUE(isClean(r)) << test::describe(r);
 }
 
 TEST_F(PostgresLedgerTest, ConcurrentLazyAccountCreation)
@@ -528,5 +528,5 @@ TEST_F(PostgresLedgerTest, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
   EXPECT_EQ(reads().balance(templates::playerBonusDepositAccount(strong<ledger_api::PlayerId>(1), kEur, strong<ledger_api::RefId>("bonus-x"))), 0);
   EXPECT_EQ(reads().balance(availableAccount(1)), 0);
   const auto report = reconcile();
-  EXPECT_TRUE(clean(report)) << test::describe(report);
+  EXPECT_TRUE(isClean(report)) << test::describe(report);
 }

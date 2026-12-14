@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 
 #include <boxpp/Fatal.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
@@ -28,7 +28,7 @@ bool refused(const std::string& json) noexcept
 template<class Validator>
 ModelOf<Validator> make(const typename ModelOf<Validator>::Fields& fields) noexcept
 {
-  return certain(Validator::create(fields), "test model");
+  return expectValid(Validator::create(fields), "test model");
 }
 
 template<class T>

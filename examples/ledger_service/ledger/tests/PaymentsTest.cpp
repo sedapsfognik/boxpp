@@ -20,7 +20,7 @@
 #include "generated/cpp/types/RefId.hpp"
 #include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
@@ -222,7 +222,7 @@ TEST(Payments, ChargebackTurnsIntoDebtAndDepositsRepayItFirst)
   EXPECT_EQ(repaid->to(), debtAccount()) << "repayment comes straight from the provider";
   EXPECT_EQ(repaid->from(), clearingAccount());
   const auto report = m.reconcile();
-  EXPECT_TRUE(ledger::clean(report)) << test::describe(report);
+  EXPECT_TRUE(ledger::isClean(report)) << test::describe(report);
 }
 
 TEST(Payments, DebtWriteOff)
@@ -309,7 +309,7 @@ TEST(Payments, WithdrawalCancelAndPrmDecline)
   EXPECT_TRUE(test::refused<FundsConfiscatedValidator>(confiscationJson(R"(,"comment":"support ticket 42")"))) << "needs actor";
   ASSERT_EQ(m.ledger.post(funds::confiscated(test::request<FundsConfiscatedValidator>(confiscationJson(kStaff)))).result(), PostingResult::Posted);
   EXPECT_EQ(m.balance(houseConfiscationAccount(kEur)), 150);
-  EXPECT_TRUE(ledger::clean(m.reconcile()));
+  EXPECT_TRUE(ledger::isClean(m.reconcile()));
 }
 
 TEST(Payments, NetDepositIsDepositsMinusWithdrawals)

@@ -9,7 +9,7 @@
 #include "PotWinnerValidator.hpp"
 #include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/Shards.hpp"
@@ -341,7 +341,7 @@ TEST(Poker, CashGameRoundTrip)
   EXPECT_EQ(m.available(carol), 177);
   EXPECT_EQ(test::statusOf(m.account(inPlayAccount(carol))), AccountStatus::Closed);
   const auto report = m.reconcile();
-  EXPECT_TRUE(ledger::clean(report)) << test::describe(report);
+  EXPECT_TRUE(ledger::isClean(report)) << test::describe(report);
 }
 
 TEST(Poker, SettlementRejectedWhenGameServerDisagrees)

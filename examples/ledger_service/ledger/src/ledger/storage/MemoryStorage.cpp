@@ -2,9 +2,9 @@
 
 #include "AccountDataValidator.hpp"
 #include "MoneyConfigSumDataValidator.hpp"
-#include "ledger/core/Certain.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
-#include "ledger/core/ToText.hpp"
+#include "ledger/core/ExpectValid.hpp"
+#include "ledger/core/StableText.hpp"
 #include "ledger/storage/detail/MemoryRows.hpp"
 #include "ledger/storage/detail/MemoryTables.hpp"
 #include "ledger/storage/detail/MemoryTx.hpp"
@@ -38,19 +38,20 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
     const auto next               = checked::add(sum, account.balance().value());
     if (!next)
     {
-      return StorageResult<std::vector<MoneyConfigSumData>>::fail(StorageFault::Failed, "the balances of money config " + toText(moneyConfig) + " overflow");
+      return StorageResult<std::vector<MoneyConfigSumData>>::fail(StorageFault::Failed,
+                                                                  "the balances of money config " + stableText(moneyConfig) + " overflow");
     }
     sum = *next;
   }
   std::vector<MoneyConfigSumData> out;
   for (const auto& [moneyConfig, total] : sums)
   {
-    out.push_back(certain(MoneyConfigSumDataValidator::create({
-                            .money_type_id = moneyConfig.money_type_id(),
-                            .currency_id   = moneyConfig.currency_id(),
-                            .sum           = certain(Cents::create(total), "a sum of balances"),
-                          }),
-                          "a sum of balances"));
+    out.push_back(expectValid(MoneyConfigSumDataValidator::create({
+                                .money_type_id = moneyConfig.money_type_id(),
+                                .currency_id   = moneyConfig.currency_id(),
+                                .sum           = expectValid(Cents::create(total), "a sum of balances"),
+                              }),
+                              "a sum of balances"));
   }
   return StorageResult<std::vector<MoneyConfigSumData>>::of(std::move(out));
 }
@@ -215,8 +216,8 @@ void MemoryStorage::tamperBalance(const AccountId& id, Amount balance) noexcept
   }
   // Any i64 is a valid balance (Cents), so the account always builds.
   auto fields    = stored->fields();
-  fields.balance = certain(Cents::create(balance), "a tampered balance");
-  tables_->accounts.insert_or_assign(id, certain(AccountDataValidator::create(fields), "a tampered account"));
+  fields.balance = expectValid(Cents::create(balance), "a tampered balance");
+  tables_->accounts.insert_or_assign(id, expectValid(AccountDataValidator::create(fields), "a tampered account"));
 }
 
 void MemoryStorage::injectRetryableFailures(std::uint32_t count) noexcept

@@ -4,7 +4,7 @@
 #include "CasinoWinPaidValidator.hpp"
 #include "ledger/core/Amount.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "support/LedgerAnswers.hpp"
@@ -127,7 +127,7 @@ TEST(Casino, WinWithoutBonusCreditsAvailableAndALostRoundPostsNothing)
   EXPECT_EQ(m.balance(clearingAccount()), -15);
   EXPECT_EQ(payWin(m, 0, "w2").result(), PostingResult::NothingToPost);
   const auto report = m.reconcile();
-  EXPECT_TRUE(ledger::clean(report)) << test::describe(report);
+  EXPECT_TRUE(ledger::isClean(report)) << test::describe(report);
 }
 
 TEST(Casino, BonusBetSpendsTheDepositThenAvailableThenHeldWinnings)
@@ -187,5 +187,5 @@ TEST(Casino, ConcurrentBonusBetsNeverSpendMoreThanThePlayerHas)
   EXPECT_EQ(m.balance(bonusDepositAccount()), 0);
   EXPECT_EQ(m.available(player), 0);
   const auto report = m.reconcile();
-  EXPECT_TRUE(ledger::clean(report)) << test::describe(report);
+  EXPECT_TRUE(ledger::isClean(report)) << test::describe(report);
 }

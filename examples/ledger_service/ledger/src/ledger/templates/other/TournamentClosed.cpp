@@ -1,8 +1,8 @@
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
@@ -12,7 +12,7 @@ namespace ledger::templates::tournament
 
 Result<JournalEntrySpec> closed(const TournamentClosed& request) noexcept
 {
-  const auto key = made(IdempotencyKey::create("tournament:" + request.tournament_id().value() + ":close"));
+  const auto key = asResult(IdempotencyKey::create("tournament:" + request.tournament_id().value() + ":close"));
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);
@@ -20,7 +20,7 @@ Result<JournalEntrySpec> closed(const TournamentClosed& request) noexcept
   const Account poolAccount       = tournamentPoolAccount(request.tournament_id(), request.money_config());
   const Account feeIncomeAccount  = houseFeeIncomeAccount(request.money_config());
   const Account chipIssuerAccount = tournamentChipIssuerAccount(request.tournament_id(), request.chip_config());
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::TournamentClosed,
       .template_version = chart::version1(),

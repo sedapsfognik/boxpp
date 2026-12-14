@@ -7,13 +7,13 @@
 #include "ViolationValidator.hpp"
 #include "generated/cpp/types/InvariantCode.hpp"
 #include "ledger/core/Amount.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/ExpectValid.hpp"
+#include "ledger/core/StableText.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
-#include "ledger/core/ToText.hpp"
-#include "ledger/core/Words.hpp"
+#include "ledger/core/TextForPeople.hpp"
 #include "ledger/reconcile/DefaultReconcileOptions.hpp"
 
 #include <map>
@@ -59,12 +59,12 @@ std::string toDecimal(const __int128 number) noexcept
 // A finding: the invariant (one of the README's codes, written here), what it is about and why.
 Violation violation(const char* invariant, const std::uint64_t subject, const std::string& words) noexcept
 {
-  return certain(ViolationValidator::create({
-                   .invariant = certain(ledger_api::InvariantCode::create(invariant), std::string("invariant code ") + invariant),
-                   .subject   = subject,
-                   .message   = message(words),
-                 }),
-                 "a violation");
+  return expectValid(ViolationValidator::create({
+                       .invariant = expectValid(ledger_api::InvariantCode::create(invariant), std::string("invariant code ") + invariant),
+                       .subject   = subject,
+                       .message   = asMessage(words),
+                     }),
+                     "a violation");
 }
 
 // Whether a transfer's two postings are the ones it made: one taking `amount` from its from
@@ -96,12 +96,12 @@ ReconcileReport Reconciler::run(const Reconciliation& reconciliation) noexcept
   };
   const auto finish = [&report]() noexcept
   {
-    return certain(ReconcileReportValidator::create(report), "a reconciliation report");
+    return expectValid(ReconcileReportValidator::create(report), "a reconciliation report");
   };
   // A storage failure ends the run: the report says where.
   const auto stop = [&report, &finish](const StorageFailure& failure, const std::string& where) noexcept
   {
-    report.error = message("storage failed while " + where + ": " + failure.message().value());
+    report.error = asMessage("storage failed while " + where + ": " + failure.message().value());
     return finish();
   };
   const std::uint64_t batch = reconciliation.batch().value();
@@ -201,7 +201,7 @@ ReconcileReport Reconciler::run(const Reconciliation& reconciliation) noexcept
 
       if (reconciliation.save_checkpoints() && report.violations.size() == before && seqNow > verifiedSeq)
       {
-        const auto saved = made(CheckpointDataValidator::create({
+        const auto saved = asResult(CheckpointDataValidator::create({
           .account_id       = row.id(),
           .verified_seq     = row.seq(),
           .verified_balance = row.balance(),
@@ -295,7 +295,8 @@ ReconcileReport Reconciler::run(const Reconciliation& reconciliation) noexcept
     {
       add("I9",
           0,
-          "money config " + toText(MoneyConfigSumDataValidator::toMoneyConfig(moneyConfigSum)) + " sums to " + std::to_string(moneyConfigSum.sum().value()));
+          "money config " + stableText(MoneyConfigSumDataValidator::toMoneyConfig(moneyConfigSum)) + " sums to " +
+            std::to_string(moneyConfigSum.sum().value()));
     }
   }
 
@@ -326,7 +327,7 @@ ReconcileReport Reconciler::run(const Reconciliation& reconciliation) noexcept
       }
       else if (sum != 0)
       {
-        add("I11", 0, linkName + ": money config " + toText(moneyConfig) + " has no linked money config");
+        add("I11", 0, linkName + ": money config " + stableText(moneyConfig) + " has no linked money config");
       }
     }
     std::map<MoneyConfig, Amount> actual;
@@ -351,7 +352,7 @@ ReconcileReport Reconciler::run(const Reconciliation& reconciliation) noexcept
       const __int128 targets           = actualSum ? *actualSum : 0;
       if (sourcesTimesRatio + targets != 0)
       {
-        add("I11", 0, linkName + ": money config " + toText(moneyConfig) + " holds " + toDecimal(targets) + ", expected " + toDecimal(-sourcesTimesRatio));
+        add("I11", 0, linkName + ": money config " + stableText(moneyConfig) + " holds " + toDecimal(targets) + ", expected " + toDecimal(-sourcesTimesRatio));
       }
     }
   }

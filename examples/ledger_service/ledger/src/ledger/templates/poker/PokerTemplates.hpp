@@ -60,7 +60,7 @@ Result<JournalEntrySpec> handSettled(const HandSettlement& hand) noexcept;
 // each player's share of that rake, fractional, and the base of rakeback, deposit and referral
 // bonuses. It is booked exactly in the rake points money config (kRakePointsPerMinor points per
 // minor unit): the hand issues rake x kRakePointsPerMinor points, split by the players' weights with
-// largest remainder, so no fraction is lost or invented (rakePoints(), poker/RakePointsShares.hpp).
+// largest remainder, so no fraction is lost or invented (splitRakePoints(), poker/RakePointsShares.hpp).
 // Bonuses round once, when they pay.
 
 // One journal entry per hand (idempotency key "hand:{table}:{hand}", like handSettled): the losers'

@@ -2,8 +2,8 @@
 
 #include "generated/cpp/models/ReceiptValidator.hpp"
 #include "generated/cpp/models/core/PostingOutcomeValidator.hpp"
-#include "ledger/core/Certain.hpp"
-#include "ledger/core/Words.hpp"
+#include "ledger/core/ExpectValid.hpp"
+#include "ledger/core/TextForPeople.hpp"
 #include "src/glue/LedgerLifetime.hpp"
 #include "src/glue/RefusalText.hpp"
 
@@ -23,11 +23,11 @@ Receipt receiptOfPosting(const ledger::Result<ledger::JournalEntrySpec>& spec) n
 
 Receipt refusedReceipt(const ledger::PostingResult result, const std::string& why) noexcept
 {
-  return ledger::certain(ReceiptValidator::create({
-                           .result = result,
-                           .error  = ledger::refusal(why.empty() ? ledger_api::toStringStd(result) : why),
-                         }),
-                         "a refused item's Receipt");
+  return ledger::expectValid(ReceiptValidator::create({
+                               .result = result,
+                               .error  = ledger::asRefusal(why.empty() ? ledger_api::toStringStd(result) : why),
+                             }),
+                             "a refused item's Receipt");
 }
 
 } // namespace ledger_service

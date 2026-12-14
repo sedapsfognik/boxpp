@@ -1,4 +1,4 @@
-#include "ledger/templates/poker/RakePointsShares.hpp"
+#include "ledger/templates/poker/SplitRakePoints.hpp"
 
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/templates/chart/RakePoints.hpp"
@@ -12,7 +12,7 @@
 namespace ledger::templates::poker
 {
 
-std::vector<Amount> rakePoints(Amount rake, const std::vector<HandPlayer>& players) noexcept
+std::vector<Amount> splitRakePoints(Amount rake, const std::vector<HandPlayer>& players) noexcept
 {
   std::vector<Amount> points;
   points.reserve(players.size());

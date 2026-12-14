@@ -1,5 +1,5 @@
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/Scenario.hpp"
@@ -21,11 +21,11 @@ TEST(Property, InvariantsHoldForRandomOperationStreams)
     test::Scenario s(m.ledger, seed);
     const auto stats  = s.run(600);
     const auto report = m.reconcile();
-    ASSERT_TRUE(clean(report)) << "seed " << seed << "\n" << test::describe(report);
+    ASSERT_TRUE(isClean(report)) << "seed " << seed << "\n" << test::describe(report);
     EXPECT_GT(test::countOf(stats.results, PostingResult::Posted), 150u) << "seed " << seed;
     // Reconciling again from the checkpoints finds nothing new and nothing wrong.
     const auto again = m.reconcile();
-    EXPECT_TRUE(clean(again));
+    EXPECT_TRUE(isClean(again));
     EXPECT_EQ(again.postings_checked(), 0u);
   }
 }
@@ -38,5 +38,5 @@ TEST(Property, ScenarioExercisesEveryOutcome)
   EXPECT_GT(test::countOf(stats.results, PostingResult::Posted), 0u);
   EXPECT_GT(test::countOf(stats.results, PostingResult::AlreadyPosted), 0u);
   EXPECT_GT(test::countOf(stats.results, PostingResult::InsufficientFunds), 0u);
-  EXPECT_TRUE(clean(m.reconcile()));
+  EXPECT_TRUE(isClean(m.reconcile()));
 }

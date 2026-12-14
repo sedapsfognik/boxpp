@@ -1,6 +1,6 @@
 #include "ledger/templates/payments/PaymentKeys.hpp"
 
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 
 namespace ledger::templates::payments
 {
@@ -10,7 +10,7 @@ namespace
 
 IdempotencyKey keyOf(const boxpp::Uuid& transactionId, const std::string& state) noexcept
 {
-  return certain(IdempotencyKey::create(transactionId.value() + ":" + state), "payment idempotency key");
+  return expectValid(IdempotencyKey::create(transactionId.value() + ":" + state), "payment idempotency key");
 }
 
 } // namespace

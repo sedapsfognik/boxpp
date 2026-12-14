@@ -3,8 +3,8 @@
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/casino/CasinoRounds.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
@@ -147,7 +147,7 @@ rolledBack(const CasinoRolledBack& request, const std::vector<RolledBack>& legs,
       transferIfAny(debtAccount, clearingAccount, owed - taken),
     });
   };
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::CasinoRolledBack,
       .template_version = chart::version1(),

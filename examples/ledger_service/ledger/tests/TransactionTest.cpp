@@ -17,13 +17,13 @@
 #include "WithdrawalRequestedValidator.hpp"
 #include "ledger/core/Amount.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
-#include "ledger/core/Posted.hpp"
+#include "ledger/core/PostingWentThrough.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/Result.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/engine/StorageReader.hpp"
-#include "ledger/reconcile/Clean.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "ledger/templates/payments/PaymentsTemplates.hpp"
@@ -238,7 +238,7 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
           const auto* const earlier = boxpp::elementAt(steps, before);
           ASSERT_TRUE(earlier);
           const auto out = ledger.post(earlier->second(m));
-          ASSERT_TRUE(posted(out)) << earlier->first << ": " << test::words(out);
+          ASSERT_TRUE(postingWentThrough(out)) << earlier->first << ": " << test::words(out);
         }
         const auto* const current = boxpp::elementAt(steps, step);
         ASSERT_TRUE(current);
@@ -250,19 +250,19 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
         if (!fired)
         {
           // The posting made fewer calls than failAt: it ran clean, and so did every failure before.
-          ASSERT_TRUE(posted(out)) << test::words(out);
+          ASSERT_TRUE(postingWentThrough(out)) << test::words(out);
           break;
         }
         if (fault == StorageFault::Retryable)
         {
-          ASSERT_TRUE(posted(out)) << "a dead transaction is retried: " << test::words(out);
+          ASSERT_TRUE(postingWentThrough(out)) << "a dead transaction is retried: " << test::words(out);
         }
         else
         {
-          EXPECT_FALSE(posted(out)) << "the failure is the answer";
+          EXPECT_FALSE(postingWentThrough(out)) << "the failure is the answer";
           EXPECT_EQ(snapshot(*m.storage), clean) << "a failed posting left something behind";
           const auto again = ledger.post(current->second(m));
-          ASSERT_TRUE(posted(again)) << test::words(again);
+          ASSERT_TRUE(postingWentThrough(again)) << test::words(again);
         }
         // Exactly once: the same request again is AlreadyPosted (or NothingToPost for a step
         // that moves nothing).
@@ -270,7 +270,7 @@ TEST(Transactions, AFailureAnywhereInAPostingLeavesNothingBehind)
         EXPECT_TRUE(repeat.result() == PostingResult::AlreadyPosted || repeat.result() == PostingResult::NothingToPost)
           << ledger_api::toStringStd(repeat.result());
         const auto report = m.reconcile();
-        EXPECT_TRUE(ledger::clean(report)) << test::describe(report);
+        EXPECT_TRUE(ledger::isClean(report)) << test::describe(report);
       }
     }
   }
@@ -307,7 +307,7 @@ TEST(Transactions, ABetIsRolledBackOnce)
   ASSERT_EQ(rollBack(m, "rb1", "b1").result(), PostingResult::Posted);
   EXPECT_EQ(rollBack(m, "rb2", "b1").result(), PostingResult::PreconditionFailed);
   EXPECT_EQ(m.available(kDave), 1000);
-  EXPECT_TRUE(ledger::clean(m.reconcile()));
+  EXPECT_TRUE(ledger::isClean(m.reconcile()));
 }
 
 // A reversed bet can't be rolled back, and a rolled-back bet can't be reversed: either way the
@@ -326,5 +326,5 @@ TEST(Transactions, RollbackAndReversalExcludeEachOther)
   ASSERT_EQ(rollBack(m, "rb2", "b2").result(), PostingResult::Posted);
   EXPECT_EQ(reverseEntry(m, b2).result(), PostingResult::PreconditionFailed);
   EXPECT_EQ(m.available(kDave), 1000);
-  EXPECT_TRUE(ledger::clean(m.reconcile()));
+  EXPECT_TRUE(ledger::isClean(m.reconcile()));
 }

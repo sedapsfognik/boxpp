@@ -1,7 +1,7 @@
 #include "ledger/templates/casino/RollbackLegs.hpp"
 
 #include "RolledBackValidator.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 
 namespace ledger::templates::casino
 {
@@ -34,11 +34,11 @@ std::vector<RolledBack> legsOf(const JournalEntryData& entry, const std::functio
     {
       continue;
     }
-    legs.push_back(certain(RolledBackValidator::create({
-                             .type_id   = fromAggregator ? toAccount->type_id() : fromAccount->type_id(),
-                             .to_player = *toPlayer.value,
-                           }),
-                           "a casino rollback leg"));
+    legs.push_back(expectValid(RolledBackValidator::create({
+                                 .type_id   = fromAggregator ? toAccount->type_id() : fromAccount->type_id(),
+                                 .to_player = *toPlayer.value,
+                               }),
+                               "a casino rollback leg"));
   }
   return legs;
 }

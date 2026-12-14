@@ -1,6 +1,6 @@
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/payments/PaymentKeys.hpp"
@@ -24,7 +24,7 @@ Result<JournalEntrySpec> requested(const WithdrawalRequested& request, const std
   const IdempotencyKey key       = payments::idempotencyKey(request.transaction_id(), extras, "withdrawal_requested");
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const TransferLine withdrawn   = transfer(availableAccount, playerPendingWithdrawalAccount(request.player_id(), moneyConfig), request.funds().amount());
-  return spec({
+  return journalEntrySpec({
     .template_id      = JournalTemplate::WithdrawalRequested,
     .template_version = chart::version1(),
     .reason_id        = UpdateBalanceReason::WithdrawalRequestByPlayer,

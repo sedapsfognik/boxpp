@@ -9,8 +9,8 @@
 #include "TemplateDefValidator.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
-#include "ledger/core/Certain.hpp"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/templates/chart/RakePoints.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 
@@ -33,7 +33,7 @@ using ledger_api::CatalogNotes;
 // A chart code ("player_available") as its type; the error names the code.
 Result<CatalogCode> codeOf(const char* code) noexcept
 {
-  const auto typed = made(CatalogCode::create(code));
+  const auto typed = asResult(CatalogCode::create(code));
   return typed.value ? typed : Result<CatalogCode>::fail(std::string(code) + ": " + typed.error);
 }
 
@@ -44,7 +44,7 @@ Result<OwnerTypeDef> ownerType(const OwnerType id, const char* code, const bool 
   {
     return Result<OwnerTypeDef>::fail(typeCode.error);
   }
-  return made(OwnerTypeDefValidator::create({
+  return asResult(OwnerTypeDefValidator::create({
     .id           = id,
     .code         = *typeCode.value,
     .has_owner_id = hasOwnerId,
@@ -58,7 +58,7 @@ Result<RefTypeDef> refType(const RefType id, const char* code) noexcept
   {
     return Result<RefTypeDef>::fail(typeCode.error);
   }
-  return made(RefTypeDefValidator::create({
+  return asResult(RefTypeDefValidator::create({
     .id   = id,
     .code = *typeCode.value,
   }));
@@ -71,7 +71,7 @@ Result<LinkTypeDef> linkType(const LinkType id, const char* code) noexcept
   {
     return Result<LinkTypeDef>::fail(typeCode.error);
   }
-  return made(LinkTypeDefValidator::create({
+  return asResult(LinkTypeDefValidator::create({
     .id   = id,
     .code = *typeCode.value,
   }));
@@ -84,13 +84,13 @@ void accountTypes(Catalog& catalog) noexcept
     [&catalog](AccountType id, const char* code, OwnerType ownerType, std::optional<RefType> refType, bool allowNegative, const char* notes) noexcept
   {
     const auto typeCode = codeOf(code);
-    const auto words    = made(CatalogNotes::create(notes));
+    const auto words    = asResult(CatalogNotes::create(notes));
     if (!typeCode.value || !words.value)
     {
       catalog.addAccountType(Result<AccountTypeDef>::fail(typeCode.value ? std::string(code) + ": " + words.error : typeCode.error));
       return;
     }
-    catalog.addAccountType(made(AccountTypeDefValidator::create({
+    catalog.addAccountType(asResult(AccountTypeDefValidator::create({
       .id             = id,
       .code           = *typeCode.value,
       .owner_type_id  = ownerType,
@@ -282,13 +282,13 @@ void templates(Catalog& catalog) noexcept
     allowed.reserve(flows.size());
     for (const auto& [from, to] : flows)
     {
-      allowed.push_back(certain(AccountFlowValidator::create({
-                                  .from_type_id = from,
-                                  .to_type_id   = to,
-                                }),
-                                "a flow"));
+      allowed.push_back(expectValid(AccountFlowValidator::create({
+                                      .from_type_id = from,
+                                      .to_type_id   = to,
+                                    }),
+                                    "a flow"));
     }
-    catalog.addTemplate(made(TemplateDefValidator::create({
+    catalog.addTemplate(asResult(TemplateDefValidator::create({
       .template_id      = id,
       .template_version = version1(),
       .code             = *templateCode.value,
@@ -411,12 +411,12 @@ void templates(Catalog& catalog) noexcept
 Result<BalanceLinkDef> rakePointsLink() noexcept
 {
   const auto name  = codeOf("rake_points");
-  const auto ratio = made(PositiveCents::create(kRakePointsPerMinor));
+  const auto ratio = asResult(PositiveCents::create(kRakePointsPerMinor));
   if (!name.value || !ratio.value)
   {
     return Result<BalanceLinkDef>::fail(name.value ? ratio.error : name.error);
   }
-  return made(BalanceLinkDefValidator::create({
+  return asResult(BalanceLinkDefValidator::create({
     .name           = *name.value,
     .source_type_id = AccountType::HouseRake,
     .target_type_id = AccountType::HouseRakePointsIssuer,

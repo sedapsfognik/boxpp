@@ -1,8 +1,8 @@
 #include "CasinoBetPlacedValidator.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/casino/CasinoRounds.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
@@ -55,7 +55,7 @@ Result<JournalEntrySpec> bonusBet(const CasinoRound& round, const Funds& stake, 
                   transferIfAny(availableAccount, clearingAccount, fromFree + rest), // short: the engine refuses
                   transferIfAny(wallet.winnings(), clearingAccount, fromHeld)});
   };
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::CasinoBetPlaced,
       .template_version = chart::version1(),
@@ -90,7 +90,7 @@ Result<JournalEntrySpec> betPlaced(const CasinoBetPlaced& request) noexcept
     std::to_string(round.player_id().value()) + ";" + round.aggregator_id().value() + ";" + std::to_string(request.stake().amount().value());
   if (!partial)
   {
-    return spec({
+    return journalEntrySpec({
       .template_id      = JournalTemplate::CasinoBetPlaced,
       .template_version = chart::version1(),
       .reason_id        = round.reason_id(),
@@ -101,7 +101,7 @@ Result<JournalEntrySpec> betPlaced(const CasinoBetPlaced& request) noexcept
     });
   }
   const Amount stake = +request.stake().amount();
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::CasinoBetPlaced,
       .template_version = chart::version1(),

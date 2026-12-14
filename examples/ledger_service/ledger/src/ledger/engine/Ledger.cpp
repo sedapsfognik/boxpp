@@ -13,15 +13,15 @@
 #include "TransferLineValidator.hpp"
 #include "generated/cpp/types/LinkRef.hpp"
 #include "generated/cpp/types/RequestHash.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/CheckedArithmetic.hpp"
-#include "ledger/core/Made.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/RequestHash.hpp"
+#include "ledger/core/StableText.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
-#include "ledger/core/ToText.hpp"
+#include "ledger/core/TextForPeople.hpp"
 #include "ledger/core/Validation.hpp"
-#include "ledger/core/Words.hpp"
 #include "ledger/engine/detail/LockedView.hpp"
 
 #include <algorithm>
@@ -45,11 +45,11 @@ PostingOutcome outcomeOf(const PostingOutcome::Fields& fields) noexcept
   {
     return *built.model;
   }
-  return certain(PostingOutcomeValidator::create({
-                   .result = PostingResult::Invalid,
-                   .error  = refusal("the posting's outcome breaks its model: " + built.error.value_or("invalid")),
-                 }),
-                 "a refused posting");
+  return expectValid(PostingOutcomeValidator::create({
+                       .result = PostingResult::Invalid,
+                       .error  = asRefusal("the posting's outcome breaks its model: " + built.error.value_or("invalid")),
+                     }),
+                     "a refused posting");
 }
 
 // An answer without transfers or balances: a refusal with its words, or AlreadyPosted with the
@@ -59,7 +59,7 @@ PostingOutcome outcome(const PostingResult result, const std::string& why = {}, 
   return outcomeOf({
     .result           = result,
     .journal_entry_id = journalEntryId,
-    .error            = why.empty() ? std::nullopt : std::optional<Refusal>(refusal(why)),
+    .error            = why.empty() ? std::nullopt : std::optional<Refusal>(asRefusal(why)),
   });
 }
 
@@ -158,12 +158,12 @@ PostingOutcome exhausted(const std::uint32_t maxRetries, const std::string& why)
 // The link from a journal entry to one it acts on (a rollback's target).
 Result<JournalEntryLink> actedOnLink(const JournalEntryId& id) noexcept
 {
-  const auto ref = made(ledger_api::LinkRef::create(idText(id)));
+  const auto ref = asResult(ledger_api::LinkRef::create(idText(id)));
   if (!ref.value)
   {
     return Result<JournalEntryLink>::fail("journal entry link: " + ref.error);
   }
-  return made(JournalEntryLinkValidator::create({
+  return asResult(JournalEntryLinkValidator::create({
     .type_id = LinkType::JournalEntry,
     .ref     = *ref.value,
   }));
@@ -241,8 +241,8 @@ Result<AccountData> moved(const AccountData& account, const Amount delta) noexce
   {
     return Result<AccountData>::fail("balance overflow");
   }
-  const auto held    = made(Cents::create(*balance));
-  const auto version = made(Seq::create(account.seq().value() + 1));
+  const auto held    = asResult(Cents::create(*balance));
+  const auto version = asResult(Seq::create(account.seq().value() + 1));
   if (!held.value || !version.value)
   {
     return Result<AccountData>::fail("ledger account " + idText(account.id()) + ": " + (held.value ? version.error : held.error));
@@ -250,18 +250,18 @@ Result<AccountData> moved(const AccountData& account, const Amount delta) noexce
   auto changed    = account.fields();
   changed.balance = *held.value;
   changed.seq     = *version.value;
-  return made(AccountDataValidator::create(changed));
+  return asResult(AccountDataValidator::create(changed));
 }
 
 // One side of a transfer, on the account as it is after it.
 Result<PostingLegData> legOf(const AccountData& after, const Amount amount) noexcept
 {
-  const auto signedAmount = made(NonZeroCents::create(amount));
+  const auto signedAmount = asResult(NonZeroCents::create(amount));
   if (!signedAmount.value)
   {
     return Result<PostingLegData>::fail("posting on ledger account " + idText(after.id()) + ": " + signedAmount.error);
   }
-  return made(PostingLegDataValidator::create({
+  return asResult(PostingLegDataValidator::create({
     .account_id    = after.id(),
     .seq           = after.seq(),
     .amount        = *signedAmount.value,
@@ -279,7 +279,7 @@ AccountBalance balanceOfAccount(const AccountData& account, const bool closed) n
   }
   auto changed      = balance.fields();
   changed.status_id = AccountStatus::Closed;
-  return certain(AccountBalanceValidator::create(changed), "a closed account's balance");
+  return expectValid(AccountBalanceValidator::create(changed), "a closed account's balance");
 }
 
 // Whether an account is measured in `moneyConfig` (its money type and currency).
@@ -463,7 +463,7 @@ PostingOutcome Ledger::postReversal(
     {
       return outcome(PostingResult::Unavailable, "journal entry " + idText(id) + ": an account of its transfers wasn't loaded");
     }
-    const auto mirrored = made(TransferLineValidator::create({
+    const auto mirrored = asResult(TransferLineValidator::create({
       .from      = *from,
       .to        = *to,
       .amount    = storedTransfer.amount(),
@@ -475,12 +475,12 @@ PostingOutcome Ledger::postReversal(
     }
     transfers.push_back(*mirrored.value);
   }
-  const auto key = made(IdempotencyKey::create("reverse:" + idText(id)));
+  const auto key = asResult(IdempotencyKey::create("reverse:" + idText(id)));
   if (!key.value)
   {
     return outcome(PostingResult::Invalid, "reversal: " + key.error);
   }
-  const auto draft = made(JournalEntryDraftValidator::create({
+  const auto draft = asResult(JournalEntryDraftValidator::create({
     .template_id      = original.template_id(),
     .template_version = original.template_version(),
     .reason_id        = reason,
@@ -642,11 +642,11 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
       const auto* const id    = boxpp::valueAt(ids, account);
       if (!state || !id)
       {
-        return outcome(PostingResult::Invalid, "closes an undeclared account: " + toText(account));
+        return outcome(PostingResult::Invalid, "closes an undeclared account: " + stableText(account));
       }
       if (state->balance().value() != 0)
       {
-        return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + toText(account));
+        return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + stableText(account));
       }
       if (state->status_id() == AccountStatus::Open && std::find(closed.begin(), closed.end(), account) == closed.end())
       {
@@ -673,11 +673,11 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
       const auto* const state = boxpp::valueAt(states, *account);
       if (!state)
       {
-        return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + toText(*account));
+        return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + stableText(*account));
       }
       if (state->status_id() != AccountStatus::Open)
       {
-        return outcome(PostingResult::AccountClosed, "ledger account closed: " + toText(*account));
+        return outcome(PostingResult::AccountClosed, "ledger account closed: " + stableText(*account));
       }
       work.emplace(*account, *state);
     }
@@ -707,11 +707,11 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
     const auto* const fromType = catalog->accountType(transferLine.from().type_id());
     if (!fromType)
     {
-      return outcome(PostingResult::Invalid, "unknown account type: " + toText(transferLine.from()));
+      return outcome(PostingResult::Invalid, "unknown account type: " + stableText(transferLine.from()));
     }
     if (debited.value->balance().value() < 0 && !fromType->allow_negative())
     {
-      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + fromType->code().value() + " (" + toText(transferLine.from()) + ")");
+      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + fromType->code().value() + " (" + stableText(transferLine.from()) + ")");
     }
     fromIt->second    = *debited.value;
     toIt->second      = *credited.value;
@@ -730,11 +730,11 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
     const auto* const type = catalog->accountType(account.type_id());
     if (!type)
     {
-      return outcome(PostingResult::Invalid, "unknown account type: " + toText(account));
+      return outcome(PostingResult::Invalid, "unknown account type: " + stableText(account));
     }
     if (after.balance().value() < 0 && !type->allow_negative())
     {
-      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + type->code().value() + " (" + toText(account) + ")");
+      return outcome(PostingResult::InsufficientFunds, "insufficient funds on " + type->code().value() + " (" + stableText(account) + ")");
     }
   }
   for (const auto& account : closeAfter)
@@ -744,21 +744,21 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
     const auto* const last  = after ? after : state;
     if (!last)
     {
-      return outcome(PostingResult::Invalid, "closes an undeclared account: " + toText(account));
+      return outcome(PostingResult::Invalid, "closes an undeclared account: " + stableText(account));
     }
     if (last->balance().value() != 0)
     {
-      return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + toText(account));
+      return outcome(PostingResult::PreconditionFailed, "account to close would keep a balance: " + stableText(account));
     }
   }
 
   // 5. Write: the journal entry, its links, transfers and postings, the account balances.
-  const auto storedHash = made(ledger_api::RequestHash::create(hash));
+  const auto storedHash = asResult(ledger_api::RequestHash::create(hash));
   if (!storedHash.value)
   {
     return outcome(PostingResult::Invalid, "journal entry: " + storedHash.error);
   }
-  const auto journalEntry = made(NewJournalEntryDataValidator::create({
+  const auto journalEntry = asResult(NewJournalEntryDataValidator::create({
     .template_id               = spec.template_id(),
     .template_version          = spec.template_version(),
     .reason_id                 = spec.reason_id(),
@@ -828,7 +828,7 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
     {
       return outcome(PostingResult::Invalid, "a transfer on an undeclared account");
     }
-    const auto transfer = made(NewTransferDataValidator::create({
+    const auto transfer = asResult(NewTransferDataValidator::create({
       .journal_entry_id = entryId,
       .from_account_id  = *fromId,
       .to_account_id    = *toId,
@@ -853,7 +853,7 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
     }
     for (const PostingLegData* const leg : {debit, credit})
     {
-      const auto posting = made(PostingDataValidator::create({
+      const auto posting = asResult(PostingDataValidator::create({
         .account_id       = leg->account_id(),
         .seq              = leg->seq(),
         .amount           = leg->amount(),
@@ -867,7 +867,7 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
       }
       postings.push_back(*posting.value);
     }
-    const auto posted = made(PostedTransferValidator::create({
+    const auto posted = asResult(PostedTransferValidator::create({
       .from            = transferLine.from(),
       .to              = transferLine.to(),
       .amount          = transferLine.amount(),
@@ -893,7 +893,7 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
     const auto* const original = boxpp::valueAt(states, account);
     if (!original)
     {
-      return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + toText(account));
+      return outcome(PostingResult::Invalid, "a transfer on an undeclared account: " + stableText(account));
     }
     const auto updated      = tx.updateAccount(after, original->seq());
     const auto* const wrote = valueOf(updated);
@@ -914,7 +914,7 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
     const auto* const id = boxpp::valueAt(ids, account);
     if (!id)
     {
-      return outcome(PostingResult::Invalid, "closes an undeclared account: " + toText(account));
+      return outcome(PostingResult::Invalid, "closes an undeclared account: " + stableText(account));
     }
     if (!closed.insert(*id).second)
     {

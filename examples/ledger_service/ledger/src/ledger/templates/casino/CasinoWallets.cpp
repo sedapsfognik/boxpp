@@ -1,7 +1,7 @@
 #include "ledger/templates/casino/CasinoWallets.hpp"
 
 #include "CasinoWalletValidator.hpp"
-#include "ledger/core/Certain.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/templates/Accounts.hpp"
 #include "ledger/templates/casino/BonusMoneyConfigs.hpp"
 
@@ -10,16 +10,16 @@ namespace ledger::templates::casino
 
 CasinoWallet walletOf(const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& bonusId) noexcept
 {
-  return certain(CasinoWalletValidator::create({
-                   .restricted       = playerBonusDepositAccount(playerId, moneyConfig, bonusId),
-                   .winnings         = playerBonusWinningsAccount(playerId, moneyConfig, bonusId),
-                   .allowance        = bonusAllowanceAccount(playerId, allowanceMoneyConfig(moneyConfig), bonusId),
-                   .allowance_source = bonusControlSourceAccount(allowanceMoneyConfig(moneyConfig)),
-                   .live             = bonusLiveAccount(playerId, slotMoneyConfig(moneyConfig.currency_id()), bonusId),
-                   .slot             = bonusLiveSlotAccount(playerId, slotMoneyConfig(moneyConfig.currency_id())),
-                   .slot_source      = bonusControlSourceAccount(slotMoneyConfig(moneyConfig.currency_id())),
-                 }),
-                 "a casino wallet");
+  return expectValid(CasinoWalletValidator::create({
+                       .restricted       = playerBonusDepositAccount(playerId, moneyConfig, bonusId),
+                       .winnings         = playerBonusWinningsAccount(playerId, moneyConfig, bonusId),
+                       .allowance        = bonusAllowanceAccount(playerId, allowanceMoneyConfig(moneyConfig), bonusId),
+                       .allowance_source = bonusControlSourceAccount(allowanceMoneyConfig(moneyConfig)),
+                       .live             = bonusLiveAccount(playerId, slotMoneyConfig(moneyConfig.currency_id()), bonusId),
+                       .slot             = bonusLiveSlotAccount(playerId, slotMoneyConfig(moneyConfig.currency_id())),
+                       .slot_source      = bonusControlSourceAccount(slotMoneyConfig(moneyConfig.currency_id())),
+                     }),
+                     "a casino wallet");
 }
 
 std::vector<Account> walletReads(const CasinoWallet& wallet, std::initializer_list<Account> more) noexcept

@@ -1,6 +1,6 @@
 #include "ledger/templates/casino/CasinoRounds.hpp"
 
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/templates/Links.hpp"
 
 namespace ledger::templates::casino
@@ -8,7 +8,7 @@ namespace ledger::templates::casino
 
 Result<IdempotencyKey> roundKey(const CasinoRound& round) noexcept
 {
-  return made(IdempotencyKey::create("casino:" + round.aggregator_tx_id().value()));
+  return asResult(IdempotencyKey::create("casino:" + round.aggregator_tx_id().value()));
 }
 
 std::vector<JournalEntryLink> roundLinks(const CasinoRound& round) noexcept

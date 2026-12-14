@@ -17,7 +17,7 @@ StorageResult<Id> idFrom(const std::int64_t raw, const std::string_view table) n
   {
     return StorageResult<Id>::fail(corrupt(table, "a negative id"));
   }
-  const auto id = made(Id::create(static_cast<std::uint64_t>(raw)));
+  const auto id = asResult(Id::create(static_cast<std::uint64_t>(raw)));
   return id.value ? StorageResult<Id>::of(*id.value) : StorageResult<Id>::fail(corrupt(table, id.error));
 }
 

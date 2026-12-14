@@ -1,9 +1,9 @@
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
 #include "ledger/templates/RefusalWords.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OptionalTransfers.hpp"
@@ -33,7 +33,7 @@ Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept
   if (!waitlistEntryId)
   {
     // Moving nothing at all is Invalid (the engine says so).
-    return spec({
+    return journalEntrySpec({
       .template_id      = JournalTemplate::TournamentBoughtIn,
       .template_version = chart::version1(),
       .reason_id        = request.reason_id(),
@@ -49,7 +49,7 @@ Result<JournalEntrySpec> boughtIn(const TournamentBoughtIn& request) noexcept
   const Amount buyIn            = request.buy_in().amount().value();
   const Amount fee              = request.fee().amount().value();
   const Account waitlistAccount = playerInWaitlistAccount(request.player_id(), moneyConfig, *waitlistEntryId);
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::TournamentBoughtIn,
       .template_version = chart::version1(),

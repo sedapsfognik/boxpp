@@ -97,15 +97,15 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   a balance `AccountDataValidator::toAccountBalance`, never field-by-field copies. No hand-written
   data struct a model could be; what a model can't hold (a planner, a callback) rides in a thin
   class deriving from it (`JournalEntrySpec`, `Reconciliation`). A model built only from valid parts
-  is `certain(...)` (its refusal is a bug, `boxpp::fatal`); one from input is `made(...)`, a
+  is `expectValid(...)` (its refusal is a bug, `boxpp::fatal`); one from input is `asResult(...)`, a
   `Result`.
 - **A builder of validated parts never returns a Result.** An account from a `PlayerId`, a
   `MoneyConfig` and a `RefId`, a transfer of a `PositiveCents` between two accounts, a link from a
   `RefId` or a uuid: their models can't refuse them, so the builder returns the model (`Account`,
-  `TransferLine`, `JournalEntryLink`) and uses `certain(...)` inside. Only what really can fail
+  `TransferLine`, `JournalEntryLink`) and uses `expectValid(...)` inside. Only what really can fail
   returns a `Result`: a transfer of a computed `Amount` (refused at 0 or less; `transferIfAny` in a
   planner, none for 0), a value composed from several parts that could exceed its type (type the
-  parts so it can't, where possible), and the journal entry (`spec(...)`). The builders are
+  parts so it can't, where possible), and the journal entry (`journalEntrySpec(...)`). The builders are
   `ledger/templates/Accounts.hpp` and `ledger/templates/Common.hpp`.
 - **Check what can fail step by step, returning the first failure at once.** Build a `Result`, check
   it, return its error when it failed, then go on; never build several and collect them afterwards

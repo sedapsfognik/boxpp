@@ -1,6 +1,6 @@
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/other/OtherTemplates.hpp"
 #include "ledger/templates/other/SignedTransfer.hpp"
@@ -17,7 +17,7 @@ Result<JournalEntrySpec> adjusted(const BalanceAdjusted& request) noexcept
   {
     return Result<JournalEntrySpec>::fail(adjustment.error);
   }
-  return spec({
+  return journalEntrySpec({
     .template_id      = JournalTemplate::BalanceAdjusted,
     .template_version = chart::version1(),
     .reason_id        = request.reason_id(),

@@ -1,8 +1,8 @@
-#include "ledger/core/Made.hpp"
+#include "ledger/core/AsResult.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/casino/CasinoTemplates.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
@@ -12,7 +12,7 @@ namespace ledger::templates::casino
 
 Result<JournalEntrySpec> depositReleased(const CasinoDepositReleased& request) noexcept
 {
-  const auto key = made(IdempotencyKey::create("casino-deposit:" + request.deposit_id().value() + ":release"));
+  const auto key = asResult(IdempotencyKey::create("casino-deposit:" + request.deposit_id().value() + ":release"));
   if (!key.value)
   {
     return Result<JournalEntrySpec>::fail(key.error);
@@ -20,7 +20,7 @@ Result<JournalEntrySpec> depositReleased(const CasinoDepositReleased& request) n
   const MoneyConfig& moneyConfig   = request.money_config();
   const Account reservationAccount = playerBonusDepositAccount(request.player_id(), moneyConfig, request.deposit_id());
   const Account availableAccount   = playerAvailableAccount(request.player_id(), moneyConfig);
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::CasinoDepositReleased,
       .template_version = chart::version1(),

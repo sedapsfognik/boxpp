@@ -1,15 +1,15 @@
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/Plans.hpp"
 #include "ledger/templates/Accounts.hpp"
+#include "ledger/templates/JournalEntries.hpp"
 #include "ledger/templates/Links.hpp"
 #include "ledger/templates/MoneyConfigs.hpp"
 #include "ledger/templates/Shards.hpp"
-#include "ledger/templates/Spec.hpp"
 #include "ledger/templates/Transfers.hpp"
 #include "ledger/templates/chart/RakePoints.hpp"
 #include "ledger/templates/chart/TemplateVersions.hpp"
 #include "ledger/templates/poker/PokerTemplates.hpp"
-#include "ledger/templates/poker/RakePointsShares.hpp"
+#include "ledger/templates/poker/SplitRakePoints.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -137,7 +137,7 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
   // Participation rake, exact, in points.
   if (rakePointsMoneyConfig)
   {
-    const auto points                     = rakePoints(rakeAmount, request.players());
+    const auto points                     = splitRakePoints(rakeAmount, request.players());
     const Account rakePointsIssuerAccount = houseRakePointsIssuerAccount(*rakePointsMoneyConfig, shard);
     std::uint64_t playerIndex             = 0;
     for (const auto& handPlayer : request.players())
@@ -187,7 +187,7 @@ Result<JournalEntrySpec> handNetsSettled(const PokerHandNetsSettled& request) no
     }
     return planned({}, std::move(close));
   };
-  return spec(
+  return journalEntrySpec(
     {
       .template_id      = JournalTemplate::PokerHandNetsSettled,
       .template_version = chart::version1(),

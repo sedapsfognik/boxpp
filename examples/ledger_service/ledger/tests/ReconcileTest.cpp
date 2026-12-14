@@ -1,6 +1,6 @@
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/reconcile/Clean.hpp"
 #include "ledger/reconcile/DefaultReconcileOptions.hpp"
+#include "ledger/reconcile/IsClean.hpp"
 #include "ledger/reconcile/Reconciler.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
@@ -36,12 +36,12 @@ TEST(Reconcile, CleanLedgerAndIncrementalCheckpoints)
   m.fund(1, 100);
   m.fund(2, 50);
   const auto first = m.reconcile();
-  EXPECT_TRUE(clean(first)) << test::describe(first);
+  EXPECT_TRUE(isClean(first)) << test::describe(first);
   EXPECT_EQ(first.postings_checked(), 4u);
 
   m.fund(1, 1);
   const auto second = m.reconcile();
-  EXPECT_TRUE(clean(second));
+  EXPECT_TRUE(isClean(second));
   EXPECT_EQ(second.postings_checked(), 2u) << "only postings after the checkpoint";
 }
 

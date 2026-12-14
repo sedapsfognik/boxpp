@@ -102,7 +102,7 @@ Result<JournalEntrySpec> adjusted(const BalanceAdjusted& request) noexcept;
 Result<JournalEntrySpec> opened(const BalanceOpened& request) noexcept;
 // Opening balance of any account, in its own money (the tests' and the cut-over's own funding; no
 // endpoint opens a bucket other than available): `amount` from house_opening_balance, keyed
-// "opening:" + toText(openedAccount) unless the caller gives a key.
+// "opening:" + stableText(openedAccount) unless the caller gives a key.
 Result<JournalEntrySpec>
 opened(const Account& openedAccount, const PositiveCents& amount, UpdateBalanceReason reason, const std::optional<IdempotencyKey>& key = std::nullopt) noexcept;
 } // namespace balance
