@@ -85,3 +85,14 @@ support/RapidJsonAccess.hpp -> support/rapidjson/RapidJsonAccess.hpp
 support/JsonTestDocument.hpp -> (removed: no test included it)
 adapters/sql/SqlppTestSupport.hpp -> adapters/sql/mock/MockColumn.hpp, adapters/sql/mock/ResultField.hpp, adapters/sql/mock/ResultRow.hpp, adapters/sql/mock/ResultSet.hpp, adapters/sql/SqlppAdapterTypes.hpp (mock_sqlpp::makeRow -> mock_sqlpp::ResultRow(...); sqlpp_test::RowReaderOf removed)
 adapters/sql/SqlppIntegrationCases.hpp -> adapters/sql/SqlppIntegrationTest.hpp, adapters/sql/SqlppTestTable.hpp, adapters/sql/SqlppTestEnvironment.hpp
+generated/cpp/client/<Service>Client.hpp -> generated/cpp/client/<Service><Server>Client.hpp (one per HTTP server: DemoServiceAdminClient.hpp, DemoServicePublicClient.hpp, LedgerServiceAdminClient.hpp, LedgerServicePublicClient.hpp)
+generated/cpp/service/ProtobufBindings.hpp -> (removed: an endpoint header includes the generated/cpp/models/<Model>.pb.h it reads or writes)
+generated/cpp/service/<Service>/ProtobufBindings.hpp -> (removed, as above)
+generated/cpp/enums/<Enum>.hpp (toString, toStringStd, toInt, fromString, fromInt, allValues) -> generated/cpp/enums/<Enum>.hpp, generated/cpp/enums/<Enum>Conversions.hpp
+generated/cpp/enums/<Enum>.hpp (groups: is<Group>, get<Group>, set_groups, getPotTypeStr) -> generated/cpp/enums/<Enum>Groups.hpp
+generated/cpp/types/<Type>.hpp (std::hash<Type>) -> generated/cpp/types/<Type>.hpp, generated/cpp/types/<Type>Hash.hpp
+<boxpp/types/Uuid.hpp> (std::hash<boxpp::Uuid>) -> <boxpp/types/Uuid.hpp>, <boxpp/types/UuidHash.hpp>
+<boxpp/types/Base64.hpp> (std::hash<boxpp::Base64>) -> <boxpp/types/Base64.hpp>, <boxpp/types/Base64Hash.hpp>
+(new, hand-written) -> <boxpp/EnumConversions.hpp> (the fromString/fromInt/allValues templates every enum specializes)
+(new) -> generated/cpp/service/<Service>/results/<Name>Result.hpp (the endpoint's Result; endpoints/<Endpoint>.hpp includes it, handlers need no change)
+(new) -> <Model>.cpp, <Model>Validator.tpp, <Type>.cpp, <Type>Hash.cpp, <Enum>Conversions.cpp, <Enum>Groups.cpp, results/<Name>Result.cpp, <Service><Server>Client.cpp (compiled by the CMake that generates them; nothing includes them but their own .hpp)

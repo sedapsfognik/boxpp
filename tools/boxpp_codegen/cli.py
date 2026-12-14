@@ -23,7 +23,7 @@ def _models(a):
 def _enums(a):
     from boxpp_codegen.emit import enums
     for spec in a.specs:
-        enums.run(spec, a.out, a.namespace)
+        enums.run(spec, a.out, a.namespace, a.list)
 
 
 def _proto(a):
@@ -41,7 +41,7 @@ def _types(a):
     elif not a.types_dir:
         raise SpecError("give the project's spec/types folder, or --boxpp")
     else:
-        types.run(a.types_dir, a.out, a.namespace or "boxpp", a.stamp)
+        types.run(a.types_dir, a.out, a.namespace or "boxpp", a.stamp, a.list)
 
 
 def _js_enums(a):
@@ -56,7 +56,7 @@ def _qml_models(a):
 
 def _service(a):
     from boxpp_codegen.emit import service
-    service.run(a.spec, a.out, a.namespace)
+    service.run(a.spec, a.out, a.namespace, a.list)
 
 
 def _service_headers(a):
@@ -71,7 +71,7 @@ def _service_headers(a):
 
 def _cpp_client(a):
     from boxpp_codegen.emit import cpp_client
-    cpp_client.run(a.spec, a.out, a.models, a.namespace)
+    cpp_client.run(a.spec, a.out, a.models, a.namespace, a.list)
 
 
 def _js_client(a):
@@ -126,9 +126,10 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("specs", nargs="+", type=Path, metavar="spec")
     namespace(c)
 
-    c = command("enums", _enums, "C++ enum headers from enum specs", out="output folder")
+    c = command("enums", _enums, "C++ enums and their conversions from enum specs", out="output folder")
     c.add_argument("specs", nargs="+", type=Path, metavar="spec")
     namespace(c)
+    c.add_argument("--list", action="store_true", help="print the files, write nothing")
 
     c = command("proto", _proto, ".proto files from model specs", out="output folder")
     c.add_argument("specs", nargs="+", type=Path, metavar="spec")
@@ -142,7 +143,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--namespace", help="the project's C++ namespace (default: boxpp)")
     c.add_argument("--stamp", type=Path, help="a file to write once done (CMake's output)")
     c.add_argument("--boxpp", action="store_true", help="boxpp's own types (uuid, base64) instead")
-    c.add_argument("--list", action="store_true", help="with --boxpp: print the files, write nothing")
+    c.add_argument("--list", action="store_true", help="print the files, write nothing")
 
     c = command("js-enums", _js_enums, "BoxppEnums.js from a spec/enums folder", out="the .js file")
     c.add_argument("enums_dir", type=Path)
@@ -152,10 +153,11 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--enums", type=Path, help="the spec/enums folder")
     c.add_argument("--js", type=Path, help="also write BoxppModels.js here")
 
-    c = command("service", _service, "the service class, endpoint headers and route tables",
-                out="output folder (<Spec>.hpp, <Spec>.cpp, ProtobufBindings.hpp, endpoints/)")
+    c = command("service", _service, "the service class, endpoint headers and their results",
+                out="output folder (<Spec>.hpp, <Spec>.cpp, endpoints/, results/)")
     c.add_argument("spec", type=Path)
     namespace(c)
+    c.add_argument("--list", action="store_true", help="print the files, write nothing")
 
     c = command("service-headers", _service_headers, "HTTP header validators of a service")
     c.add_argument("spec", type=Path)
@@ -166,6 +168,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("spec", type=Path)
     c.add_argument("--models", type=Path, help="the spec/models folder")
     namespace(c)
+    c.add_argument("--list", action="store_true", help="print the files, write nothing")
 
     c = command("js-client", _js_client, "the TypeScript HTTP client of a service", out="output folder")
     c.add_argument("spec", type=Path)

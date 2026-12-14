@@ -670,7 +670,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelFromReader)
   const auto row = mock_sqlpp::ResultRow(IdField{42, false}, TitleField{"Hello World", false}, NotesField{"Some notes", false});
   TypeParam reader(row);
 
-  const auto [model, err] = TestModelValidator::create(reader);
+  const auto [model, err] = TestModelValidator::read(reader);
 
   ASSERT_FALSE(err.has_value()) << "Unexpected error: " << err.value_or("");
   ASSERT_NE(model, nullptr);
@@ -685,7 +685,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelWithNullNotes)
   const auto row = mock_sqlpp::ResultRow(IdField{7, false}, TitleField{"Test", false}, NotesField{"", true});
   TypeParam reader(row);
 
-  const auto [model, err] = TestModelValidator::create(reader);
+  const auto [model, err] = TestModelValidator::read(reader);
 
   ASSERT_FALSE(err.has_value()) << "Unexpected error: " << err.value_or("");
   ASSERT_NE(model, nullptr);
@@ -700,7 +700,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelWithMissingNotes)
   const auto row = mock_sqlpp::ResultRow(IdField{7, false}, TitleField{"Test", false});
   TypeParam reader(row);
 
-  const auto [model, err] = TestModelValidator::create(reader);
+  const auto [model, err] = TestModelValidator::read(reader);
 
   ASSERT_FALSE(err.has_value()) << "Unexpected error: " << err.value_or("");
   ASSERT_NE(model, nullptr);
@@ -715,7 +715,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateTestModelValidationFailure)
   const auto row = mock_sqlpp::ResultRow(NotesField{"just notes", false});
   TypeParam reader(row);
 
-  const auto [model, error] = TestModelValidator::create(reader);
+  const auto [model, error] = TestModelValidator::read(reader);
 
   EXPECT_TRUE(error.has_value());
   EXPECT_EQ(model, nullptr);
@@ -730,7 +730,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateAddressFromReader)
   const auto row = mock_sqlpp::ResultRow(StreetField{"123 Main St", false}, CityField{"Springfield", false}, ZipcodeField{"12345", false});
   TypeParam reader(row);
 
-  const auto [model, err] = AddressValidator::create(reader);
+  const auto [model, err] = AddressValidator::read(reader);
 
   ASSERT_FALSE(err.has_value()) << "Unexpected error: " << err.value_or("");
   ASSERT_NE(model, nullptr);
@@ -746,7 +746,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, CreateAddressWithNullOptionals)
   const auto row = mock_sqlpp::ResultRow(StreetField{"", true}, CityField{"NYC", false}, ZipcodeField{"", true});
   TypeParam reader(row);
 
-  const auto [model, err] = AddressValidator::create(reader);
+  const auto [model, err] = AddressValidator::read(reader);
 
   ASSERT_FALSE(err.has_value()) << "Unexpected error: " << err.value_or("");
   ASSERT_NE(model, nullptr);

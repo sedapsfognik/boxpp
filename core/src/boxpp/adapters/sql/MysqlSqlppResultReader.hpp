@@ -13,7 +13,7 @@ namespace boxpp
 //
 // Usage:
 //   boxpp::MysqlSqlppResultReader reader((*conn)(sqlpp::select(sqlpp::all_of(t)).from(t).unconditionally()));
-//   auto [list, err] = MyModelListValidator::create(reader);   // MyModelList { items: array<MyModel> }
+//   auto [list, err] = MyModelListValidator::read(reader);   // MyModelList { items: array<MyModel> }
 class MysqlSqlppResultReader final : public detail::SqlppResultReaderBase<MysqlSqlppRowReader>
 {
 public:

@@ -1,6 +1,7 @@
-"""The C++ HTTP client of a service: `<Service>Client.hpp`, one class per HTTP server.
+"""The C++ HTTP client of a service: one class per HTTP server, `<Service><Server>Client.hpp`
+(declared) and `.cpp` (defined).
 
-    boxpp cpp-client <spec.yaml> -o <dir> [--models <models dir>] [--namespace <ns>]
+    boxpp cpp-client <spec.yaml> -o <dir> [--models <models dir>] [--namespace <ns>] [--list]
 
 Each endpoint is a typed method: it takes the request models, writes them with the
 same validators the server uses, reads the response the same way, and returns
@@ -16,7 +17,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.common.naming import pascal
-from boxpp_codegen.spec.service import SPEC_PATH_KEY, http_operations, load_service_spec
+from boxpp_codegen.spec.service import SPEC_PATH_KEY, http_operations, load_service_spec, model_info
 from boxpp_codegen.spec.models import load_spec
 from boxpp_codegen.spec.types import TypeRegistry, load_registry_or_exit
 
@@ -62,30 +63,19 @@ def _extract_path_vars(path: str) -> List[str]:
     return re.findall(r'\{(\w+)\}', path)
 
 
-def _is_request_model(name: str, models_dir: Optional[Path] = None) -> bool:
-    """Return True when the model file lives in the requests/ sub-directory.
-
-    When *models_dir* is provided we verify on disk (most accurate).
-    Otherwise we fall back to a naming heuristic:
-      • name contains "Request"  → request body / param model
-      • name ends   with "Path"  → URL path-parameter model
-      • name ends   with "Group" → composite input model (e.g. PoolGroup)
-    """
-    if models_dir is not None:
-        return (models_dir / "requests" / f"{name}.yaml").exists()
-    return "Request" in name or name.endswith("Path") or name.endswith("Group")
+def _model_path(spec: Dict, name: str) -> str:
+    """generated/cpp/models/<…>: where the model's spec is under models/ (spec/service.py
+    model_info), so a model in any subfolder (requests/, rmq/, core/…) is found."""
+    info = model_info(spec, name)
+    return info.include if info is not None else name
 
 
-def _model_include(name: str, models_dir: Optional[Path] = None) -> str:
-    if _is_request_model(name, models_dir):
-        return f'#include "generated/cpp/models/requests/{name}.hpp"'
-    return f'#include "generated/cpp/models/{name}.hpp"'
+def _model_include(spec: Dict, name: str) -> str:
+    return f'#include "generated/cpp/models/{_model_path(spec, name)}.hpp"'
 
 
-def _validator_include(name: str, models_dir: Optional[Path] = None) -> str:
-    if _is_request_model(name, models_dir):
-        return f'#include "generated/cpp/models/requests/{name}Validator.hpp"'
-    return f'#include "generated/cpp/models/{name}Validator.hpp"'
+def _validator_include(spec: Dict, name: str) -> str:
+    return f'#include "generated/cpp/models/{_model_path(spec, name)}Validator.hpp"'
 
 
 # ---------------------------------------------------------------------------
@@ -192,7 +182,7 @@ def _make_params(op: Dict, with_defaults: bool = True) -> List[str]:
         with_defaults: if True (declaration), include ``= std::nullopt`` defaults
                        for optional HTTP header arguments.  If False (definition),
                        omit defaults — C++ forbids repeating them in out-of-class
-                       inline definitions.
+                       definitions.
     """
     params: List[str] = []
     body_model = op.get("bodyModel")
@@ -202,7 +192,7 @@ def _make_params(op: Dict, with_defaults: bool = True) -> List[str]:
     header_names: List[str] = op.get("headerNames", [])
 
     if body_model:
-        params.append(f"const std::vector<{body_model}>& req" if op.get("bodyArray") else f"const {body_model}& req")
+        params.append(f"const std::vector<{body_model}>& request" if op.get("bodyArray") else f"const {body_model}& request")
     if query_model:
         params.append(f"const {query_model}& queryParams")
     if path_model:
@@ -228,7 +218,7 @@ def _make_return_type(op: Dict) -> str:
     return f"boxpp::ClientResult<{rt}>" if rt else "boxpp::ClientVoidResult"
 
 
-def _make_error_return(op: Dict, message: str, status: str = "resp.statusCode") -> str:
+def _make_error_return(op: Dict, message: str, status: str = "response.statusCode") -> str:
     if op.get("responseModel"):
         return f"{{ nullptr, {message}, {status} }}"
     return f"{{ {message}, {status} }}"
@@ -249,7 +239,7 @@ def _gen_declaration(op: Dict) -> str:
 
 
 def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path]) -> str:
-    """Generate the inline method implementation."""
+    """The method, defined in the .cpp."""
     method_name = _op_to_client_method(op["name"])
     # Definitions must NOT repeat default argument values (C++ rule)
     params = _make_params(op, with_defaults=False)
@@ -269,7 +259,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     path = op["path"]
 
     lines: List[str] = []
-    lines.append(f"inline {return_type} {service_name}Client::{method_name}({params_str}) noexcept {{")
+    lines.append(f"{return_type} {service_name}Client::{method_name}({params_str}) noexcept\n{{")
 
     # ── URL ──────────────────────────────────────────────────────────────────
     url = _url_expr(path, query_model, path_model, models_dir)
@@ -277,7 +267,8 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
 
     # ── Auth headers ──────────────────────────────────────────────────────────
     # Optional HTTP headers are added below; without them the map is never changed.
-    headers_decl = "auto headers" if header_names else "const auto headers"
+    headers_decl = ("std::map<std::string, std::string> headers" if header_names
+                    else "const std::map<std::string, std::string> headers")
     if auth_type == "jwt":
         lines.append(f"    {headers_decl} = jwtHeaders();")
     elif auth_type == "api_key":
@@ -288,7 +279,9 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     # ── Optional HTTP headers ─────────────────────────────────────────────────
     for h in header_names:
         cpp_name = _header_to_cpp_param(h)
-        lines.append(f'    if ({cpp_name}.has_value()) headers.insert_or_assign("{h}", *{cpp_name});')
+        lines.append(f'    if ({cpp_name}.has_value()) {{')
+        lines.append(f'        headers.insert_or_assign("{h}", *{cpp_name});')
+        lines.append('    }')
 
     # ── Serialise request body ────────────────────────────────────────────────
     if body_model:
@@ -298,9 +291,9 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             mime = "application/json"
         if mime == "application/json" and op.get("bodyArray"):
             lines.append("    boxpp::ensureNlohmannJsonWriterRegistered();")
-            lines.append("    auto list = nlohmann::json::array();")
-            lines.append("    for (const auto& item : req) {")
-            lines.append(f'        const auto writeResult = {body_model}Validator::write<nlohmann::json>(item, "{mime}");')
+            lines.append("    nlohmann::json list = nlohmann::json::array();")
+            lines.append("    for (const auto& item : request) {")
+            lines.append(f'        const boxpp::WriteResult<nlohmann::json> writeResult = {body_model}Validator::write<nlohmann::json>(item, "{mime}");')
             lines.append("        if (!writeResult.ok() || !writeResult.data.has_value()) {")
             error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
             lines.append(f"            return {error_ret};")
@@ -310,14 +303,14 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             lines.append("    const std::string serializedBody = list.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);")
         elif mime == "application/json":
             lines.append("    boxpp::ensureNlohmannJsonWriterRegistered();")
-            lines.append(f'    const auto writeResult = {body_model}Validator::write<nlohmann::json>(req, "{mime}");')
+            lines.append(f'    const boxpp::WriteResult<nlohmann::json> writeResult = {body_model}Validator::write<nlohmann::json>(request, "{mime}");')
             lines.append("    if (!writeResult.ok() || !writeResult.data.has_value()) {")
             error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
             lines.append(f"        return {error_ret};")
             lines.append("    }")
             lines.append("    const std::string serializedBody = writeResult.data->dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);")
         else:
-            lines.append(f'    const auto writeResult = {body_model}Validator::write<std::string>(req, "{mime}");')
+            lines.append(f'    const boxpp::WriteResult<std::string> writeResult = {body_model}Validator::write<std::string>(request, "{mime}");')
             lines.append("    if (!writeResult.ok() || !writeResult.data.has_value()) {")
             error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
             lines.append(f"        return {error_ret};")
@@ -325,125 +318,118 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
 
     # ── HTTP call ─────────────────────────────────────────────────────────────
     if method == "get":
-        lines.append("    const auto resp = transport_->get(url, headers, timeoutMs_);")
+        lines.append("    const boxpp::HttpClientResponse response = transport_->get(url, headers, timeoutMs_);")
     elif method in ("post", "put", "patch"):
         if body_model:
             if consumes == "application/json":
-                lines.append(f'    const auto resp = transport_->{method}(url, serializedBody, "{consumes}", headers, timeoutMs_);')
+                lines.append(f'    const boxpp::HttpClientResponse response = transport_->{method}(url, serializedBody, "{consumes}", headers, timeoutMs_);')
             else:
-                lines.append(f'    const auto resp = transport_->{method}(url, *writeResult.data, "{consumes}", headers, timeoutMs_);')
+                lines.append(f'    const boxpp::HttpClientResponse response = transport_->{method}(url, *writeResult.data, "{consumes}", headers, timeoutMs_);')
         elif multipart_model:
             # Multipart is complex; emit a placeholder that still compiles
             lines.append(f"    // NOTE: multipart/form-data serialisation is not auto-generated.")
             lines.append(f"    // Build the multipart body manually and call transport_->post() directly.")
-            lines.append(f"    const auto resp = transport_->{method}(url, \"\", \"multipart/form-data\", headers, timeoutMs_);")
+            lines.append(f"    const boxpp::HttpClientResponse response = transport_->{method}(url, \"\", \"multipart/form-data\", headers, timeoutMs_);")
         else:
-            lines.append(f'    const auto resp = transport_->{method}(url, "", "application/json", headers, timeoutMs_);')
+            lines.append(f'    const boxpp::HttpClientResponse response = transport_->{method}(url, "", "application/json", headers, timeoutMs_);')
     else:
         call = "remove" if method == "delete" else method  # `delete` is a C++ keyword
-        lines.append(f"    const auto resp = transport_->{call}(url, headers, timeoutMs_);")
+        lines.append(f"    const boxpp::HttpClientResponse response = transport_->{call}(url, headers, timeoutMs_);")
 
     # ── Check HTTP status ─────────────────────────────────────────────────────
     # Any other status the spec knows (declared, or boxpp's own 400/401/500) is an error with its
     # Error message; one the spec doesn't know is reported as such: the server broke its contract.
     success = op.get("successStatus", 200)
     known = sorted({r["code"] for r in op.get("responses") or []} | set(op.get("derivedStatuses") or []))
-    lines.append(f"    if (resp.statusCode != {success}) {{")
-    error_ret = _make_error_return(op, "errorOf(resp, {" + ", ".join(str(c) for c in known if c != success) + "})")
+    lines.append(f"    if (response.statusCode != {success}) {{")
+    error_ret = _make_error_return(op, "errorOf(response, {" + ", ".join(str(c) for c in known if c != success) + "})")
     lines.append(f"        return {error_ret};")
     lines.append("    }")
 
     # ── Deserialise response ─────────────────────────────────────────────────
     if response_model and op.get("responseArray"):
-        lines.append(f"    return parseJsonListResponse<{response_model}, {response_model}Validator>(resp);")
+        lines.append(f"    return parseJsonListResponse<{response_model}, {response_model}Validator>(response);")
     elif response_model:
         if produces == "application/x-protobuf":
             lines.append(f"    // NOTE: protobuf response — deserialise via ProtobufReader when available.")
             lines.append(f"    // For now falling back to JSON (works if server also speaks JSON).")
-            lines.append(f"    return parseJsonResponse<{response_model}, {response_model}Validator>(resp);")
+            lines.append(f"    return parseJsonResponse<{response_model}, {response_model}Validator>(response);")
         else:
-            lines.append(f"    return parseJsonResponse<{response_model}, {response_model}Validator>(resp);")
+            lines.append(f"    return parseJsonResponse<{response_model}, {response_model}Validator>(response);")
     else:
-        lines.append("    return { std::nullopt, resp.statusCode };")
+        lines.append("    return { std::nullopt, response.statusCode };")
 
     lines.append("}")
     return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
-# Collect all model includes
-# ---------------------------------------------------------------------------
-
-def _collect_includes(operations: List[Dict], models_dir: Optional[Path] = None) -> List[str]:
-    """Return deduplicated #include lines for all referenced models."""
-    seen: Set[str] = set()
-    includes: List[str] = []
-
-    def _add(line: str) -> None:
-        if line not in seen:
-            seen.add(line)
-            includes.append(line)
-
-    for op in operations:
-        for key in ("responseModel", "bodyModel", "queryModel", "pathModel", "multipartModel"):
-            model = op.get(key)
-            if model:
-                _add(_model_include(model, models_dir))
-                _add(_validator_include(model, models_dir))
-
-    return includes
-
-
-# ---------------------------------------------------------------------------
 # Main generator
 # ---------------------------------------------------------------------------
 
-def generate(spec: Dict, service_name: str, models_dir: Optional[Path],
-             namespace: str = "boxpp") -> str:
-    """Return the full content of {ServiceName}Client.hpp: one client class per HTTP server."""
-    operations = http_operations(spec)
-    if not operations:
-        raise ValueError(f"No HTTP operations found in service spec '{service_name}'")
-
-    model_includes = "\n".join(_collect_includes(operations, models_dir))
-    out = [_prelude(spec, service_name, model_includes, namespace)]
+def _servers(operations: List[Dict]) -> List[str]:
     servers: List[str] = []
     for op in operations:
         if op["server"] not in servers:
             servers.append(op["server"])
-    for server in servers:
+    return servers
+
+
+def generate(spec: Dict, service_name: str, models_dir: Optional[Path],
+             namespace: str = "boxpp") -> Dict[str, str]:
+    """Every file of the client, by file name: <Service><Server>Client.hpp and .cpp, one class per
+    HTTP server."""
+    operations = http_operations(spec)
+    if not operations:
+        raise ValueError(f"No HTTP operations found in service spec '{service_name}'")
+    files: Dict[str, str] = {}
+    for server in _servers(operations):
         ops = [op for op in operations if op["server"] == server]
-        out.append(_client_class(service_name + pascal(server), server, ops, models_dir))
-    out.append(f"}}  // namespace {namespace}\n")
-    return "".join(out)
+        class_name = f"{service_name}{pascal(server)}Client"
+        files[f"{class_name}.hpp"] = _client_header(spec, class_name, server, ops, models_dir, namespace)
+        files[f"{class_name}.cpp"] = _client_impl(spec, class_name, ops, models_dir, namespace)
+    return files
 
 
-def _prelude(spec: Dict, service_name: str, model_includes: str, namespace: str) -> str:
+def file_names(spec: Dict) -> List[str]:
+    """The files generate() writes (for CMake)."""
+    names: List[str] = []
+    for server in _servers(http_operations(spec)):
+        class_name = f"{spec['name']}{pascal(server)}Client"
+        names += [f"{class_name}.hpp", f"{class_name}.cpp"]
+    return names
+
+
+def _models_of(operations: List[Dict]) -> List[str]:
+    models: List[str] = []
+    for op in operations:
+        for key in ("responseModel", "bodyModel", "queryModel", "pathModel", "multipartModel"):
+            model = op.get(key)
+            if model and model not in models:
+                models.append(model)
+    return models
+
+
+def _client_header(spec: Dict, class_name: str, server: str, operations: List[Dict],
+                   models_dir: Optional[Path], namespace: str) -> str:
+    """<Service><Server>Client.hpp: the client of one HTTP server, declared."""
+    model_includes = "\n".join(_model_include(spec, m) for m in _models_of(operations))
+    declarations = "\n\n".join(_gen_declaration(op) for op in operations)
     return f"""\
 {banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
-// =============================================================================
-// This header provides a type-safe C++ client for each HTTP server of
-// {service_name}: {service_name}<Server>Client, one per resources.http name.
-// Callers inject an IHttpTransport implementation (libcurl, mock, etc.) and
-// call the typed methods instead of building raw HTTP requests.
-// =============================================================================
 #pragma once
 
-#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
-#include <iomanip>
 #include <optional>
 #include <set>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
-#include <algorithm>
-#include <initializer_list>
 
 // HTTP transport interface and client result types
 #include <boxpp/client/ClientResult.hpp>
@@ -451,40 +437,23 @@ def _prelude(spec: Dict, service_name: str, model_includes: str, namespace: str)
 #include <boxpp/client/HttpClientResponse.hpp>
 #include <boxpp/client/IHttpTransport.hpp>
 
-#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
-#include <boxpp/adapters/json/NlohmannJsonWriter.hpp>
-#include <boxpp/adapters/json/NlohmannJsonWriterRegistration.hpp>
-#include <nlohmann/json.hpp>
-#include <boxpp/model/IModelValidator.hpp>
-
-// ── Model headers ─────────────────────────────────────────────────────────────
 {model_includes}
 
 namespace {namespace} {{
 
-"""
-
-
-def _client_class(service_name: str, server: str, operations: List[Dict], models_dir: Optional[Path]) -> str:
-    """The client of one HTTP server; service_name is the class's base name (DemoServiceAdmin)."""
-    declarations = "\n\n".join(_gen_declaration(op) for op in operations)
-    implementations = "\n\n".join(_gen_implementation(op, service_name, models_dir) for op in operations)
-    return f"""\
-// =============================================================================
-// {service_name} Client
-// =============================================================================
-
-/// Auto-generated type-safe client for the '{server}' HTTP server (resources.http).
+/// A type-safe client of the '{server}' HTTP server (resources.http) of {spec['name']}: one method per
+/// endpoint, which writes the request models with the validators the server uses and reads the
+/// response the same way. The caller injects an IHttpTransport (CurlTransport, a mock).
 ///
 /// Usage:
 ///   auto transport = std::make_shared<MyCurlTransport>("https://host:port");
-///   {service_name}Client client(transport,
+///   {class_name} client(transport,
 ///       /*jwtProvider=*/[] {{ return myAuthService.getToken(); }},
 ///       /*apiKey=*/"my-private-key");
 ///
 ///   auto result = client.getBuyInConfig();
 ///   if (result.ok()) {{ /* use *result.data */ }}
-class {service_name}Client {{
+class {class_name} {{
 public:
     /// Returns a fresh JWT bearer token string on each call. It must not throw: the client's
     /// methods are noexcept.
@@ -495,7 +464,7 @@ public:
     /// @param apiKey       Static key for api_key-authenticated requests.
     /// @param baseUrl      Optional base URL prefix (e.g. "https://host:8080").
     /// @param timeoutMs    Default request timeout (0 = no timeout).
-    explicit {service_name}Client(
+    explicit {class_name}(
         std::shared_ptr<boxpp::IHttpTransport> transport,
         JwtProvider jwtProvider = {{}},
         std::string apiKey      = {{}},
@@ -523,11 +492,11 @@ private:
 
     // ── Response parser ───────────────────────────────────────────────────────
     template<typename Model, typename Validator>
-    static boxpp::ClientResult<Model> parseJsonResponse(const boxpp::HttpClientResponse& resp) noexcept;
+    static boxpp::ClientResult<Model> parseJsonResponse(const boxpp::HttpClientResponse& response) noexcept;
     template<typename Model, typename Validator>
-    static boxpp::ClientResult<std::vector<Model>> parseJsonListResponse(const boxpp::HttpClientResponse& resp) noexcept;
+    static boxpp::ClientResult<std::vector<Model>> parseJsonListResponse(const boxpp::HttpClientResponse& response) noexcept;
     // "HTTP <status>: <the Error body's message>"; a status the spec doesn't declare says so.
-    static std::string errorOf(const boxpp::HttpClientResponse& resp, std::initializer_list<int> declared) noexcept;
+    static std::string errorOf(const boxpp::HttpClientResponse& response, std::initializer_list<std::int32_t> declared) noexcept;
 
     std::shared_ptr<boxpp::IHttpTransport> transport_;
     JwtProvider                     jwtProvider_;
@@ -536,11 +505,38 @@ private:
     std::chrono::milliseconds       timeoutMs_;
 }};
 
-// =============================================================================
-// Constructor
-// =============================================================================
+}}  // namespace {namespace}
+"""
 
-inline {service_name}Client::{service_name}Client(
+
+def _client_impl(spec: Dict, class_name: str, operations: List[Dict], models_dir: Optional[Path],
+                 namespace: str) -> str:
+    """<Service><Server>Client.cpp: its members. The private templates (the query string, the
+    response parsers) are defined first: only this file uses them."""
+    validator_includes = "\n".join(_validator_include(spec, m) for m in _models_of(operations))
+    implementations = "\n\n".join(_gen_implementation(op, class_name[:-len("Client")], models_dir)
+                                  for op in operations)
+    return f"""\
+{banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
+#include "{class_name}.hpp"
+
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
+#include <boxpp/adapters/json/NlohmannJsonWriter.hpp>
+#include <boxpp/adapters/json/NlohmannJsonWriterRegistration.hpp>
+#include <nlohmann/json.hpp>
+#include <boxpp/model/IModelValidator.hpp>
+
+{validator_includes}
+
+#include <algorithm>
+#include <cctype>
+#include <iomanip>
+#include <sstream>
+#include <utility>
+
+namespace {namespace} {{
+
+{class_name}::{class_name}(
     std::shared_ptr<boxpp::IHttpTransport> transport,
     JwtProvider jwtProvider,
     std::string apiKey,
@@ -551,123 +547,134 @@ inline {service_name}Client::{service_name}Client(
     , apiKey_(std::move(apiKey))
     , baseUrl_(std::move(baseUrl))
     , timeoutMs_(timeoutMs)
-{{}}
+{{
+}}
 
-// =============================================================================
-// Auth header helpers
-// =============================================================================
+// ── Auth header builders ──────────────────────────────────────────────────────
 
-inline std::map<std::string, std::string> {service_name}Client::noAuthHeaders() const noexcept {{
+std::map<std::string, std::string> {class_name}::noAuthHeaders() const noexcept
+{{
     return {{}};
 }}
 
-inline std::map<std::string, std::string> {service_name}Client::jwtHeaders() const noexcept {{
-    if (!jwtProvider_) return {{}};
+std::map<std::string, std::string> {class_name}::jwtHeaders() const noexcept
+{{
+    if (!jwtProvider_) {{
+        return {{}};
+    }}
     return {{ {{ "Authorization", "Bearer " + jwtProvider_() }} }};
 }}
 
-inline std::map<std::string, std::string> {service_name}Client::apiKeyHeaders() const noexcept {{
-    if (apiKey_.empty()) return {{}};
+std::map<std::string, std::string> {class_name}::apiKeyHeaders() const noexcept
+{{
+    if (apiKey_.empty()) {{
+        return {{}};
+    }}
     return {{ {{ "X-Api-Key", apiKey_ }} }};
 }}
 
-// =============================================================================
-// Query string builder
-// =============================================================================
+// ── URL builders ──────────────────────────────────────────────────────────────
 
-inline std::string {service_name}Client::urlEncode(std::string_view text) noexcept {{
+std::string {class_name}::urlEncode(std::string_view text) noexcept
+{{
     std::ostringstream out;
     out << std::hex << std::uppercase << std::setfill('0');
-    for (unsigned char c : text) {{
-        if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {{
-            out << c;
+    for (const char character : text) {{
+        const std::uint8_t byte = static_cast<std::uint8_t>(character);
+        if (std::isalnum(byte) || character == '-' || character == '_' || character == '.' || character == '~') {{
+            out << character;
         }} else {{
-            out << '%' << std::setw(2) << static_cast<std::uint32_t>(c);
+            out << '%' << std::setw(2) << static_cast<std::uint32_t>(byte);
         }}
     }}
     return out.str();
 }}
 
 template<typename QueryModel, typename QueryValidator>
-inline std::string {service_name}Client::buildQueryString(const QueryModel& params,
-                                                        const std::set<std::string>& inPath) noexcept {{
+std::string {class_name}::buildQueryString(const QueryModel& params, const std::set<std::string>& inPath) noexcept
+{{
     // Serialise to JSON via the same validator used on the server side, then
     // convert the JSON object to a URL query string.
-    const auto writeResult = QueryValidator::template write<nlohmann::json>(params, "application/json");
-    if (!writeResult.ok() || !writeResult.data.has_value()) return "";
-    const auto& j = *writeResult.data;
-    if (j.empty() || !j.is_object()) return "";
+    const boxpp::WriteResult<nlohmann::json> written = QueryValidator::template write<nlohmann::json>(params, "application/json");
+    if (!written.ok() || !written.data.has_value()) {{
+        return "";
+    }}
+    const nlohmann::json& fields = *written.data;
+    if (fields.empty() || !fields.is_object()) {{
+        return "";
+    }}
 
-    std::ostringstream qs;
+    std::ostringstream query;
     bool first = true;
-    for (auto& [key, val] : j.items()) {{
-        if (val.is_null() || inPath.count(key) != 0) continue;
-        qs << (first ? "?" : "&") << urlEncode(key) << "=";
-        first = false;
-        qs << urlEncode(val.is_string() ? val.template get<std::string>() : val.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
-    }}
-    return qs.str();
-}}
-
-// =============================================================================
-// JSON response parser
-// =============================================================================
-
-template<typename Model, typename Validator>
-inline boxpp::ClientResult<Model> {service_name}Client::parseJsonResponse(
-    const boxpp::HttpClientResponse& resp) noexcept {{
-    const auto result = Validator::template create<boxpp::NlohmannJsonReader>(resp.body);
-    if (!result.ok()) {{
-        return {{ nullptr, result.error.value_or("response parse error"), resp.statusCode }};
-    }}
-    return {{ result.model, std::nullopt, resp.statusCode }};
-}}
-
-inline std::string {service_name}Client::errorOf(const boxpp::HttpClientResponse& resp, std::initializer_list<int> declared) noexcept {{
-    std::string message = "HTTP " + std::to_string(resp.statusCode);
-    if (std::find(declared.begin(), declared.end(), resp.statusCode) == declared.end()) {{
-        return message + ", which the spec doesn't declare";
-    }}
-    const auto body = nlohmann::json::parse(resp.body, nullptr, /*allow_exceptions=*/false);
-    if (body.is_object()) {{
-        const auto error = body.find("error");
-        if (error != body.end() && error->is_string()) {{
-            message += ": " + error->get<std::string>();
+    for (const auto& [key, value] : fields.items()) {{
+        if (value.is_null() || inPath.count(key) != 0) {{
+            continue;
         }}
+        query << (first ? "?" : "&") << urlEncode(key) << "=";
+        first = false;
+        query << urlEncode(value.is_string() ? value.template get<std::string>() : value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
     }}
-    return message;
+    return query.str();
+}}
+
+// ── Response parsers ──────────────────────────────────────────────────────────
+
+template<typename Model, typename Validator>
+boxpp::ClientResult<Model> {class_name}::parseJsonResponse(const boxpp::HttpClientResponse& response) noexcept
+{{
+    const typename Validator::CreateResult result = Validator::template create<boxpp::NlohmannJsonReader>(response.body);
+    if (!result.ok()) {{
+        return {{ nullptr, result.error.value_or("response parse error"), response.statusCode }};
+    }}
+    return {{ result.model, std::nullopt, response.statusCode }};
 }}
 
 template<typename Model, typename Validator>
-inline boxpp::ClientResult<std::vector<Model>> {service_name}Client::parseJsonListResponse(
-    const boxpp::HttpClientResponse& resp) noexcept {{
-    const auto list = nlohmann::json::parse(resp.body, nullptr, /*allow_exceptions=*/false);
+boxpp::ClientResult<std::vector<Model>> {class_name}::parseJsonListResponse(const boxpp::HttpClientResponse& response) noexcept
+{{
+    const nlohmann::json list = nlohmann::json::parse(response.body, nullptr, /*allow_exceptions=*/false);
     if (list.is_discarded()) {{
-        return {{ nullptr, "response parse error: not JSON", resp.statusCode }};
+        return {{ nullptr, "response parse error: not JSON", response.statusCode }};
     }}
     if (!list.is_array()) {{
-        return {{ nullptr, "response parse error: not a JSON list", resp.statusCode }};
+        return {{ nullptr, "response parse error: not a JSON list", response.statusCode }};
     }}
-    auto models = std::make_shared<std::vector<Model>>();
+    const std::shared_ptr<std::vector<Model>> models = std::make_shared<std::vector<Model>>();
     models->reserve(list.size());
-    std::uint64_t i = 0;
-    for (const auto& element : list) {{
-        const auto result = Validator::template create<boxpp::NlohmannJsonReader>(element.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+    std::uint64_t index = 0;
+    for (const nlohmann::json& element : list) {{
+        const typename Validator::CreateResult result = Validator::template create<boxpp::NlohmannJsonReader>(element.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
         if (!result.ok() || !result.model) {{
-            return {{ nullptr, "[" + std::to_string(i) + "] " + result.error.value_or("response parse error"), resp.statusCode }};
+            return {{ nullptr, "[" + std::to_string(index) + "] " + result.error.value_or("response parse error"), response.statusCode }};
         }}
         models->push_back(*result.model);
-        ++i;
+        ++index;
     }}
-    return {{ models, std::nullopt, resp.statusCode }};
+    return {{ models, std::nullopt, response.statusCode }};
 }}
 
-// =============================================================================
-// Endpoint implementations
-// =============================================================================
+std::string {class_name}::errorOf(const boxpp::HttpClientResponse& response, std::initializer_list<std::int32_t> declared) noexcept
+{{
+    const std::string status = "HTTP " + std::to_string(response.statusCode);
+    if (std::find(declared.begin(), declared.end(), response.statusCode) == declared.end()) {{
+        return status + ", which the spec doesn't declare";
+    }}
+    const nlohmann::json body = nlohmann::json::parse(response.body, nullptr, /*allow_exceptions=*/false);
+    if (!body.is_object()) {{
+        return status;
+    }}
+    const auto error = body.find("error");
+    if (error == body.end() || !error->is_string()) {{
+        return status;
+    }}
+    return status + ": " + error->get<std::string>();
+}}
+
+// ── Endpoints ─────────────────────────────────────────────────────────────────
 
 {implementations}
 
+}}  // namespace {namespace}
 """
 
 
@@ -676,12 +683,18 @@ inline boxpp::ClientResult<std::vector<Model>> {service_name}Client::parseJsonLi
 # ---------------------------------------------------------------------------
 
 
-def run(spec_path: Path, out_dir: Path, models_dir: Optional[Path] = None, namespace: str = "boxpp") -> None:
+def run(spec_path: Path, out_dir: Path, models_dir: Optional[Path] = None, namespace: str = "boxpp",
+        list_only: bool = False) -> None:
+    """The service's C++ client into out_dir; list_only prints the files instead of writing them."""
     global _type_registry, _namespace
     spec_path = Path(spec_path)
     spec = load_service_spec(spec_path)
+    if list_only:
+        for name in file_names(spec):
+            print(Path(out_dir) / name)
+        return
     _type_registry = load_registry_or_exit(str(spec_path))
     _namespace = namespace
-    out_file = Path(out_dir) / f"{spec['name']}Client.hpp"
-    write_file(out_file, generate(spec, spec["name"], Path(models_dir) if models_dir else None, namespace))
-    print(f"Generated: {out_file}")
+    for name, content in generate(spec, spec["name"], Path(models_dir) if models_dir else None, namespace).items():
+        write_file(Path(out_dir) / name, content)
+        print(f"Generated: {Path(out_dir) / name}")

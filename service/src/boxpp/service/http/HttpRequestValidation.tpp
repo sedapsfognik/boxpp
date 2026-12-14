@@ -54,8 +54,7 @@ std::optional<std::vector<std::shared_ptr<Model>>> parseJsonListBody(const HttpR
   std::uint64_t index = 0; // the element's index, for the error
   for (const std::unique_ptr<IDataReader>& reader : *readers)
   {
-    const CreateResult<Model> item =
-      reader ? Validator::template create<IDataReader>(*reader) : CreateResult<Model>{nullptr, std::string("the element could not be read")};
+    const CreateResult<Model> item = reader ? Validator::read(*reader) : CreateResult<Model>{nullptr, std::string("the element could not be read")};
     if (item.error)
     {
       detail::rejectHttpBody(res, "[" + std::to_string(index) + "] " + *item.error);
@@ -71,7 +70,7 @@ template<typename Model, typename Validator>
 std::shared_ptr<Model> validateHttpQuery(const HttpRequest& req, Pistache::Http::ResponseWriter& res, const std::string& pathPattern) noexcept
 {
   UrlParamsReader reader(pathPattern, req.path(), req.queryString());
-  const CreateResult<Model> query = Validator::create(reader);
+  const CreateResult<Model> query = Validator::read(reader);
   if (query.error)
   {
     detail::rejectHttpInput(res, "Query", "query", *query.error);
@@ -84,7 +83,7 @@ template<typename Model, typename Validator>
 std::shared_ptr<Model> validateHttpPathParams(const HttpRequest& req, Pistache::Http::ResponseWriter& res, const std::string& pathPattern) noexcept
 {
   UrlParamsReader reader(pathPattern, req.path(), req.queryString());
-  const CreateResult<Model> pathParams = Validator::create(reader);
+  const CreateResult<Model> pathParams = Validator::read(reader);
   if (pathParams.error)
   {
     detail::rejectHttpInput(res, "Path parameter", "path param", *pathParams.error);
@@ -97,7 +96,7 @@ template<typename Model, typename Validator>
 std::shared_ptr<Model> validateHttpMultipart(const HttpRequest& req, Pistache::Http::ResponseWriter& res) noexcept
 {
   PistacheFormDataReader reader(req.formData());
-  const CreateResult<Model> multipart = Validator::create(reader);
+  const CreateResult<Model> multipart = Validator::read(reader);
   if (multipart.error)
   {
     detail::rejectHttpInput(res, "Multipart", "multipart", *multipart.error);

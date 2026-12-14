@@ -1,8 +1,11 @@
-// The generated C++ client (generated/cpp/client/DemoServiceClient.hpp) against a
+// The generated C++ clients (generated/cpp/client/DemoService<Server>Client.hpp) against a
 // recording transport (tests/RecordingTransport.hpp): it must compile, and each method must send
 // the request the service's spec describes. Run by the Docker build's tester stage.
 
-#include "generated/cpp/client/DemoServiceClient.hpp"
+#include "generated/cpp/client/DemoServiceAdminClient.hpp"
+#include "generated/cpp/client/DemoServicePublicClient.hpp"
+#include "generated/cpp/models/requests/CreateNoteRequestValidator.hpp"
+#include "generated/cpp/models/requests/NoteRefValidator.hpp"
 #include "tests/RecordedRequest.hpp"
 #include "tests/RecordingTransport.hpp"
 

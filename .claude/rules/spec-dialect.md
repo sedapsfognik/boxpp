@@ -97,11 +97,11 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 - Constraints: `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, and for
   integers `except: [..]` (values the range allows but the field doesn't, e.g.
   `except: [0]`; each must lie in the range). Patterns use Boost.Regex.
-- Generated: `<Model>.hpp`, an immutable class with const getters and a
+- Generated: `<Model>.hpp` / `.cpp`, an immutable class with const getters and a
   constructor that takes a private key (`ConstructKey`) only its validator can name,
-  plus `<Model>Validator.hpp`, the only way to build one
-  (`create(...)` → `CreateResult`, `write<T>()` → `WriteResult`). A model instance
-  is valid by construction.
+  plus `<Model>Validator.hpp` / `.tpp` / `.cpp`, the only way to build one
+  (`create(...)` → `CreateResult`, `read(reader)` from an open reader, `write<T>()` →
+  `WriteResult`). A model instance is valid by construction.
 - A model holds the models it nests **by value**: a required one is a plain member
   (`const Address& home()`, never null, so reading fails when it is missing), an optional or
   nullable one a `std::optional` (`const std::optional<Address>&`), an array a `std::vector`.
@@ -112,7 +112,7 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   model: its parents' fields first, then its own).
 - Every model has `struct M::Fields`: its fields in the same order, named as in the spec, with the
   model's member types. A required field has no default (a required strong type or model left out
-  doesn't compile); an optional one is `std::nullopt`, an array empty. `create(const M::Fields&)`
+  doesn't compile); an optional one is `std::nullopt`, an array empty. `create(M::Fields)`
   validates like `create(...)`, so business code names what it means
   (`create({.reason_id = …, .close_after = {hold}})`, C++20; member order in C++17), and
   `fields()` returns a copy of a model's values, to derive a changed one. A braced list always
@@ -133,7 +133,7 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   duplicate, a primitive's name or a cycle fails generation.
 - Each type is one of two kinds:
   - **strong** (the default): a generated class with `create()` → `ValueResult`,
-    `value()`, comparisons and `std::hash`, and no conversions. A number also
+    `value()`, comparisons and `std::hash` (`<Type>Hash.hpp`), and no conversions. A number also
     derives from `boxpp::StrongNumber` and lists its `lineage` (itself and its
     strong ancestors), which gives it its root's arithmetic.
   - **representation**: `cpp.type`, `cpp.from`, `cpp.to`, `cpp.include` map it

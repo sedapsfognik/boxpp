@@ -24,7 +24,7 @@ namespace boxpp
 /// Usage:
 ///   sw::redis::Redis& redis = cacheRedis().getClient();   // or any sw::redis::Redis
 ///   boxpp::RedisHashReader reader(redis, "player:123");
-///   auto [model, err] = SomeValidator::create(reader);
+///   auto [model, err] = SomeValidator::read(reader);
 class RedisHashReader : public IDataReader
 {
 public:

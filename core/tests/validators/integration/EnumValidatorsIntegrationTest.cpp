@@ -1,5 +1,7 @@
 #include "generated/enums/UserRole.hpp"
+#include "generated/enums/UserRoleConversions.hpp"
 #include "generated/enums/UserStatus.hpp"
+#include "generated/enums/UserStatusConversions.hpp"
 #include "nlohmann/json.hpp"
 
 #include <cstdint>

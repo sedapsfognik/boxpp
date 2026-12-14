@@ -1,5 +1,9 @@
 #include "ledger/core/ToText.hpp"
 
+#include "generated/cpp/enums/AccountTypeConversions.hpp"
+#include "generated/cpp/enums/CurrencyConversions.hpp"
+#include "generated/cpp/enums/MoneyTypeConversions.hpp"
+
 namespace ledger
 {
 

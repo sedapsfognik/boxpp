@@ -1,5 +1,8 @@
 #include "generated/enums/GameType.hpp"
 
+#include "generated/enums/GameTypeConversions.hpp"
+#include "generated/enums/GameTypeGroups.hpp"
+
 #include <array>
 
 #include <gtest/gtest.h>

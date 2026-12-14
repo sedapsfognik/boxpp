@@ -21,7 +21,7 @@ std::shared_ptr<Model> parseProtobufBody(const HttpRequest& req, Pistache::Http:
     return nullptr;
   }
   ProtobufMessageReader reader(message);
-  const CreateResult<Model> body = Validator::create(reader);
+  const CreateResult<Model> body = Validator::read(reader);
   if (body.error)
   {
     detail::rejectHttpBody(res, *body.error);

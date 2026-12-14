@@ -15,6 +15,7 @@
 #include "types/ShortSlug.hpp"
 #include "types/TurnTimeout.hpp"
 #include "types/UserId.hpp"
+#include "types/UserIdHash.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -25,6 +26,7 @@
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <boxpp/types/Base64Encoding.hpp>
 #include <boxpp/types/UuidGeneration.hpp>
+#include <boxpp/types/UuidHash.hpp>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
