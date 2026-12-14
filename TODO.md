@@ -41,4 +41,3 @@ only after its design is agreed (see "Design first" in `CLAUDE.md`).
 - Run `boxpp-tidy` in CI
 - A unit test for `debug_data` (its key was renamed silently once)
 - Split the heavy sqlpp11 test files (8–17 s each)
-- `RmqRoutes.hpp` brings AMQP-CPP and libevent into every RabbitMQ endpoint
