@@ -507,10 +507,10 @@ Result<BalanceLinkDef> rakePointsLink() noexcept
     return Result<BalanceLinkDef>::fail(name.value ? ratio.error : name.error);
   }
   return asResult(BalanceLinkDefValidator::create({
-    .name           = *name.value,
-    .source_type_id = AccountType::HouseRake,
-    .target_type_id = AccountType::HouseRakePointsIssuer,
-    .ratio          = *ratio.value,
+    .name                   = *name.value,
+    .source_account_type_id = AccountType::HouseRake,
+    .target_account_type_id = AccountType::HouseRakePointsIssuer,
+    .ratio                  = *ratio.value,
   }));
 }
 

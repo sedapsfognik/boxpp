@@ -87,7 +87,7 @@ std::optional<std::string> Catalog::addTemplate(const TemplateDef& definition) n
 std::optional<std::string> Catalog::addBalanceLink(const BalanceLink& link) noexcept
 {
   const std::string linkName = link.name().value();
-  if (!accountType(link.source_type_id()) || !accountType(link.target_type_id()))
+  if (!accountType(link.source_account_type_id()) || !accountType(link.target_account_type_id()))
   {
     return fail("balance link " + linkName + ": unknown account type");
   }
