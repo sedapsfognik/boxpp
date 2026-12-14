@@ -7,7 +7,7 @@
 // (BOXPP_PRECOMPILE_HEADERS=OFF) changes nothing but the build time. The resource clients
 // (sqlpp11, redis++) are not here: few endpoint files use them, and each includes its own.
 
-#include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/ModelValidator.hpp>
 #include <boxpp/service/BaseService.hpp>
 #include <boxpp/service/chron/ChronRouteMacros.hpp>
 #include <boxpp/service/http/HttpRouteMacros.hpp>

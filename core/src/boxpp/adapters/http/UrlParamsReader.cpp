@@ -525,8 +525,8 @@ std::optional<std::string> UrlParamsReader::getArrayFieldSize(const std::string_
   return "Field '" + std::string(fieldName) + "' - URL params don't support arrays";
 }
 
-std::unique_ptr<IDataReader> UrlParamsReader::getArrayFieldElement([[maybe_unused]] const std::string_view fieldName,
-                                                                   [[maybe_unused]] const std::uint64_t index) const noexcept
+std::unique_ptr<DataReader> UrlParamsReader::getArrayFieldElement([[maybe_unused]] const std::string_view fieldName,
+                                                                  [[maybe_unused]] const std::uint64_t index) const noexcept
 {
   return nullptr;
 }
@@ -537,7 +537,7 @@ std::optional<std::string> UrlParamsReader::isNestedObjectField(const std::strin
   return "Field '" + std::string(fieldName) + "' - URL params don't support nested objects";
 }
 
-std::unique_ptr<IDataReader> UrlParamsReader::getNestedObjectField([[maybe_unused]] const std::string_view fieldName) const noexcept
+std::unique_ptr<DataReader> UrlParamsReader::getNestedObjectField([[maybe_unused]] const std::string_view fieldName) const noexcept
 {
   return nullptr;
 }

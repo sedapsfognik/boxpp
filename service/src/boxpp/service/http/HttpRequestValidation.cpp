@@ -30,7 +30,7 @@ void rejectHttpBody(Pistache::Http::ResponseWriter& res, const std::string& erro
   sendHttpError(res, Pistache::Http::Code::Bad_Request, "Body validation error: " + error);
 }
 
-std::optional<std::vector<std::unique_ptr<IDataReader>>> readJsonListBody(const HttpRequest& req, Pistache::Http::ResponseWriter& res) noexcept
+std::optional<std::vector<std::unique_ptr<DataReader>>> readJsonListBody(const HttpRequest& req, Pistache::Http::ResponseWriter& res) noexcept
 {
   const nlohmann::json list = nlohmann::json::parse(req.body(), nullptr, /*allow_exceptions=*/false);
   if (list.is_discarded())
@@ -45,7 +45,7 @@ std::optional<std::vector<std::unique_ptr<IDataReader>>> readJsonListBody(const 
     sendHttpError(res, Pistache::Http::Code::Bad_Request, "Body validation error: the body is a JSON list");
     return std::nullopt;
   }
-  std::vector<std::unique_ptr<IDataReader>> readers;
+  std::vector<std::unique_ptr<DataReader>> readers;
   readers.reserve(list.size());
   for (const nlohmann::json& element : list)
   {

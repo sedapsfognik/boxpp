@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <boxpp/validators/field/FieldValidatorBase.hpp>
 
 namespace boxpp
@@ -21,7 +21,7 @@ public:
                            bool isOptional            = false,
                            bool isNullable            = false);
 
-  std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
+  std::optional<std::string> validate(const DataReader& adapter) const noexcept;
   std::optional<std::string> validateValue(const std::string& value) const noexcept;
 
 private:

@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include <boxpp/adapters/IDataWriter.hpp>
+#include <boxpp/adapters/DataWriter.hpp>
 #include <google/protobuf/message.h>
 
 namespace boxpp
@@ -13,7 +13,7 @@ namespace boxpp
 //   ProtobufMessageWriter writer(msg);
 //   writer.setStringField("name", "John");
 //   writer.setInt32Field("age", 30);
-class ProtobufMessageWriter : public IDataWriter
+class ProtobufMessageWriter : public DataWriter
 {
 public:
   explicit ProtobufMessageWriter(google::protobuf::Message& message) noexcept;

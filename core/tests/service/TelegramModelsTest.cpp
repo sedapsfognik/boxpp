@@ -93,7 +93,7 @@ TEST(TelegramModelsTest, RequestsAreWrittenAsTheBotApiTakesThem)
   const auto [send, sendError] = TelegramSendMessageValidator::create(-1001234567890, "hi \"there\"");
   ASSERT_TRUE(send) << sendError.value_or("");
   const auto sendJson = boxpp::writeNestedJson(
-    [&send](boxpp::IDataWriter& writer)
+    [&send](boxpp::DataWriter& writer)
     {
       return TelegramSendMessageValidator::write(*send, writer);
     });
@@ -105,7 +105,7 @@ TEST(TelegramModelsTest, RequestsAreWrittenAsTheBotApiTakesThem)
   const auto [menu, menuError] = TelegramSetMyCommandsValidator::create(std::vector<TelegramBotCommand>{*start});
   ASSERT_TRUE(menu) << menuError.value_or("");
   const auto menuJson = boxpp::writeNestedJson(
-    [&menu](boxpp::IDataWriter& writer)
+    [&menu](boxpp::DataWriter& writer)
     {
       return TelegramSetMyCommandsValidator::write(*menu, writer);
     });

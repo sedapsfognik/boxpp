@@ -3,8 +3,6 @@
 namespace boxpp
 {
 
-MysqlSqlppRowWriter::MysqlSqlppRowWriter() noexcept = default;
-
 MysqlSqlppRowWriter::MysqlSqlppRowWriter(const uint64_t id) noexcept : SqlppRowWriterBase(id)
 {
 }

@@ -15,21 +15,21 @@ namespace boxpp
  * @note Models have no read/write methods. Serialization is handled
  *       by the validator's create() and write() methods.
  */
-class IModel
+class Model
 {
 public:
-  virtual ~IModel() noexcept;
+  virtual ~Model() noexcept = default;
 
-  using Ptr  = std::shared_ptr<IModel>;
-  using CPtr = std::shared_ptr<const IModel>;
+  using Ptr  = std::shared_ptr<Model>;
+  using CPtr = std::shared_ptr<const Model>;
 
 protected:
   // Only derived classes can construct
-  IModel() noexcept;
-  IModel(const IModel& other) noexcept;
-  IModel(IModel&& other) noexcept;
-  IModel& operator=(const IModel& other) noexcept;
-  IModel& operator=(IModel&& other) noexcept;
+  Model() noexcept                              = default;
+  Model(const Model& other) noexcept            = default;
+  Model(Model&& other) noexcept                 = default;
+  Model& operator=(const Model& other) noexcept = default;
+  Model& operator=(Model&& other) noexcept      = default;
 };
 
 } // namespace boxpp

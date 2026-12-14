@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IDataReader.hpp"
+#include "DataReader.hpp"
 
 #include <memory>
 #include <string>
@@ -24,10 +24,10 @@ class DataReaderFactory
 public:
   /// Text: "application/json", "application/x-www-form-urlencoded", "text/plain",
   /// "multipart/form-data".
-  static std::unique_ptr<IDataReader> createReader(std::string_view mimeType, const std::string& data) noexcept;
+  static std::unique_ptr<DataReader> createReader(std::string_view mimeType, const std::string& data) noexcept;
 
   /// A protobuf message: "application/x-protobuf".
-  static std::unique_ptr<IDataReader> createReader(std::string_view mimeType, const google::protobuf::Message& data) noexcept;
+  static std::unique_ptr<DataReader> createReader(std::string_view mimeType, const google::protobuf::Message& data) noexcept;
 };
 
 } // namespace boxpp

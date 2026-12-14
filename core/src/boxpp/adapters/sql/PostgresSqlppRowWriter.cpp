@@ -3,8 +3,6 @@
 namespace boxpp
 {
 
-PostgresSqlppRowWriter::PostgresSqlppRowWriter() noexcept = default;
-
 PostgresSqlppRowWriter::PostgresSqlppRowWriter(const uint64_t id) noexcept : SqlppRowWriterBase(id)
 {
 }

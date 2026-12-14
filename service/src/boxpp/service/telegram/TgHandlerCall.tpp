@@ -3,7 +3,7 @@
 #include <string>
 
 #include <boxpp/adapters/text/SpaceSeparatedStringReader.hpp>
-#include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/ModelValidator.hpp>
 #include <boxpp/service/telegram/TgHandlerCall.hpp>
 
 namespace boxpp

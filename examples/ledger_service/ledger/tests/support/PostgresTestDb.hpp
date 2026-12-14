@@ -25,7 +25,7 @@ public:
   class ConstructKey
   {
     friend class PostgresTestDb;
-    explicit ConstructKey() noexcept;
+    explicit ConstructKey() noexcept = default;
   };
 
   PostgresTestDb(ConstructKey, std::unique_ptr<sqlpp::postgresql::connection> admin) noexcept;

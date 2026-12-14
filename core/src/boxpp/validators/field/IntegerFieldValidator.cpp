@@ -14,42 +14,42 @@ namespace
 {
 
 // The field as the validator's integer type: one reader call per width.
-std::optional<std::string> readInteger(const IDataReader& reader, const std::string& fieldName, std::optional<int8_t>& value) noexcept
+std::optional<std::string> readInteger(const DataReader& reader, const std::string& fieldName, std::optional<int8_t>& value) noexcept
 {
   return reader.getInt8Field(fieldName, value);
 }
 
-std::optional<std::string> readInteger(const IDataReader& reader, const std::string& fieldName, std::optional<int16_t>& value) noexcept
+std::optional<std::string> readInteger(const DataReader& reader, const std::string& fieldName, std::optional<int16_t>& value) noexcept
 {
   return reader.getInt16Field(fieldName, value);
 }
 
-std::optional<std::string> readInteger(const IDataReader& reader, const std::string& fieldName, std::optional<int32_t>& value) noexcept
+std::optional<std::string> readInteger(const DataReader& reader, const std::string& fieldName, std::optional<int32_t>& value) noexcept
 {
   return reader.getInt32Field(fieldName, value);
 }
 
-std::optional<std::string> readInteger(const IDataReader& reader, const std::string& fieldName, std::optional<int64_t>& value) noexcept
+std::optional<std::string> readInteger(const DataReader& reader, const std::string& fieldName, std::optional<int64_t>& value) noexcept
 {
   return reader.getInt64Field(fieldName, value);
 }
 
-std::optional<std::string> readInteger(const IDataReader& reader, const std::string& fieldName, std::optional<uint8_t>& value) noexcept
+std::optional<std::string> readInteger(const DataReader& reader, const std::string& fieldName, std::optional<uint8_t>& value) noexcept
 {
   return reader.getUInt8Field(fieldName, value);
 }
 
-std::optional<std::string> readInteger(const IDataReader& reader, const std::string& fieldName, std::optional<uint16_t>& value) noexcept
+std::optional<std::string> readInteger(const DataReader& reader, const std::string& fieldName, std::optional<uint16_t>& value) noexcept
 {
   return reader.getUInt16Field(fieldName, value);
 }
 
-std::optional<std::string> readInteger(const IDataReader& reader, const std::string& fieldName, std::optional<uint32_t>& value) noexcept
+std::optional<std::string> readInteger(const DataReader& reader, const std::string& fieldName, std::optional<uint32_t>& value) noexcept
 {
   return reader.getUInt32Field(fieldName, value);
 }
 
-std::optional<std::string> readInteger(const IDataReader& reader, const std::string& fieldName, std::optional<uint64_t>& value) noexcept
+std::optional<std::string> readInteger(const DataReader& reader, const std::string& fieldName, std::optional<uint64_t>& value) noexcept
 {
   return reader.getUInt64Field(fieldName, value);
 }
@@ -67,7 +67,7 @@ IntegerFieldValidator<T>::IntegerFieldValidator(
 }
 
 template<typename T>
-std::optional<std::string> IntegerFieldValidator<T>::validate(const IDataReader& adapter) const noexcept
+std::optional<std::string> IntegerFieldValidator<T>::validate(const DataReader& adapter) const noexcept
 {
   const std::string& fieldName = getFieldName();
 

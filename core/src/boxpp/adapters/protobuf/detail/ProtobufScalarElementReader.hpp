@@ -6,7 +6,7 @@
 #include <string>
 #include <variant>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 
 #include <string_view>
 
@@ -15,7 +15,7 @@ namespace boxpp::detail
 
 /// One scalar element of a repeated protobuf field, read as a model with one field, "value":
 /// how ArrayFieldValidator checks each element of an array of scalars.
-class ProtobufScalarElementReader : public IDataReader
+class ProtobufScalarElementReader : public DataReader
 {
 public:
   using ScalarValue = std::variant<std::monostate, bool, int32_t, int64_t, uint32_t, uint64_t, float, double, std::string>;
@@ -60,11 +60,11 @@ public:
 
   std::optional<std::string> getArrayFieldSize(std::string_view, std::uint64_t&) const noexcept override;
 
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view, std::uint64_t) const noexcept override;
+  std::unique_ptr<DataReader> getArrayFieldElement(std::string_view, std::uint64_t) const noexcept override;
 
   std::optional<std::string> isNestedObjectField(std::string_view) const noexcept override;
 
-  std::unique_ptr<IDataReader> getNestedObjectField(std::string_view) const noexcept override;
+  std::unique_ptr<DataReader> getNestedObjectField(std::string_view) const noexcept override;
 
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 

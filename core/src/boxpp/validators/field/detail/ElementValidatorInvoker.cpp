@@ -11,9 +11,9 @@ namespace
 {
 
 // Element `index` of the array `fieldName`, checked by `validator` as the element's one field.
-bool validateScalarElement(const IFieldValidator& validator, const IDataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
+bool validateScalarElement(const FieldValidator& validator, const DataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
 {
-  const std::unique_ptr<IDataReader> elementReader = reader.getArrayFieldElement(fieldName, index);
+  const std::unique_ptr<DataReader> elementReader = reader.getArrayFieldElement(fieldName, index);
   if (!elementReader)
   {
     return false;
@@ -25,19 +25,19 @@ bool validateScalarElement(const IFieldValidator& validator, const IDataReader& 
 } // namespace
 
 template<>
-bool ElementValidatorInvoker<AnyElementValidator>::validate(const IDataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
+bool ElementValidatorInvoker<AnyElementValidator>::validate(const DataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
 {
   return AnyElementValidator::validate(reader, fieldName, index);
 }
 
 template<>
-bool ElementValidatorInvoker<StringFieldValidator>::validate(const IDataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
+bool ElementValidatorInvoker<StringFieldValidator>::validate(const DataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
 {
   return validateScalarElement(StringFieldValidator(arrayElementFieldName()), reader, fieldName, index);
 }
 
 template<>
-bool ElementValidatorInvoker<IntegerFieldValidator<std::int64_t>>::validate(const IDataReader& reader,
+bool ElementValidatorInvoker<IntegerFieldValidator<std::int64_t>>::validate(const DataReader& reader,
                                                                             const std::string& fieldName,
                                                                             const std::uint64_t index) noexcept
 {
@@ -45,15 +45,13 @@ bool ElementValidatorInvoker<IntegerFieldValidator<std::int64_t>>::validate(cons
 }
 
 template<>
-bool ElementValidatorInvoker<BoolFieldValidator>::validate(const IDataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
+bool ElementValidatorInvoker<BoolFieldValidator>::validate(const DataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
 {
   return validateScalarElement(BoolFieldValidator(arrayElementFieldName()), reader, fieldName, index);
 }
 
 template<>
-bool ElementValidatorInvoker<DoubleFieldValidator<double>>::validate(const IDataReader& reader,
-                                                                     const std::string& fieldName,
-                                                                     const std::uint64_t index) noexcept
+bool ElementValidatorInvoker<DoubleFieldValidator<double>>::validate(const DataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
 {
   return validateScalarElement(DoubleFieldValidator<double>(arrayElementFieldName()), reader, fieldName, index);
 }

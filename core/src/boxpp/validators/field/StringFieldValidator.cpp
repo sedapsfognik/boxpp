@@ -47,6 +47,7 @@ struct StringFieldValidator::CompiledPattern
   boost::regex regex;
 };
 
+// Defined here, where CompiledPattern is complete.
 StringFieldValidator::~StringFieldValidator() noexcept                                 = default;
 StringFieldValidator::StringFieldValidator(StringFieldValidator&&) noexcept            = default;
 StringFieldValidator& StringFieldValidator::operator=(StringFieldValidator&&) noexcept = default;
@@ -97,7 +98,7 @@ StringFieldValidator& StringFieldValidator::setMaxLength(const std::uint64_t max
   return *this;
 }
 
-std::optional<std::string> StringFieldValidator::validate(const IDataReader& adapter) const noexcept
+std::optional<std::string> StringFieldValidator::validate(const DataReader& adapter) const noexcept
 {
   const std::string& fieldName = getFieldName();
 

@@ -24,8 +24,6 @@ void registerOnce(Map& map, std::string_view kind, std::string_view mimeType, Fa
 }
 } // namespace
 
-AdapterRegistry::AdapterRegistry() noexcept = default;
-
 AdapterRegistry& AdapterRegistry::instance() noexcept
 {
   static AdapterRegistry registry;
@@ -57,25 +55,25 @@ void AdapterRegistry::registerProtobufWriter(std::string_view mimeType, WriterFa
   registerOnce(protobufWriters_, "protobuf writer", mimeType, std::move(factory));
 }
 
-std::unique_ptr<IDataReader> AdapterRegistry::createReader(std::string_view mimeType, const std::string& data) const noexcept
+std::unique_ptr<DataReader> AdapterRegistry::createReader(std::string_view mimeType, const std::string& data) const noexcept
 {
   const auto it = stringReaders_.find(std::string(mimeType));
   return it != stringReaders_.end() ? it->second(data) : nullptr;
 }
 
-std::unique_ptr<IDataReader> AdapterRegistry::createReader(std::string_view mimeType, const google::protobuf::Message& data) const noexcept
+std::unique_ptr<DataReader> AdapterRegistry::createReader(std::string_view mimeType, const google::protobuf::Message& data) const noexcept
 {
   const auto it = protobufReaders_.find(std::string(mimeType));
   return it != protobufReaders_.end() ? it->second(data) : nullptr;
 }
 
-std::unique_ptr<IDataWriter> AdapterRegistry::createErasedJsonWriter(std::string_view mimeType, void* output, const void* type) const noexcept
+std::unique_ptr<DataWriter> AdapterRegistry::createErasedJsonWriter(std::string_view mimeType, void* output, const void* type) const noexcept
 {
   const auto it = jsonWriters_.find(std::string(mimeType));
   return it != jsonWriters_.end() ? it->second(output, type) : nullptr;
 }
 
-std::unique_ptr<IDataWriter> AdapterRegistry::createProtobufWriter(std::string_view mimeType, google::protobuf::Message& output) const noexcept
+std::unique_ptr<DataWriter> AdapterRegistry::createProtobufWriter(std::string_view mimeType, google::protobuf::Message& output) const noexcept
 {
   const auto it = protobufWriters_.find(std::string(mimeType));
   return it != protobufWriters_.end() ? it->second(output) : nullptr;

@@ -18,8 +18,6 @@
 namespace ledger::test
 {
 
-PostgresTestDb::ConstructKey::ConstructKey() noexcept = default;
-
 PostgresTestDb::PostgresTestDb(ConstructKey, std::unique_ptr<sqlpp::postgresql::connection> admin) noexcept
   : name_("ledger_test_" + std::to_string(::getpid()) + "_" + std::to_string(counter_++))
   , admin_(std::move(admin))

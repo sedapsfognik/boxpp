@@ -3,18 +3,18 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 
 namespace boxpp
 {
 
 /// Core interface for all field-level validators.
-class IFieldValidator
+class FieldValidator
 {
 public:
-  virtual ~IFieldValidator() noexcept;
+  virtual ~FieldValidator() noexcept = default;
 
-  virtual std::optional<std::string> validate(const IDataReader& adapter) const noexcept = 0;
+  virtual std::optional<std::string> validate(const DataReader& adapter) const noexcept = 0;
 
   virtual const std::string& getFieldName() const noexcept = 0;
   virtual bool isOptional() const noexcept                 = 0;

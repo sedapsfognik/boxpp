@@ -64,7 +64,7 @@ template<typename Validator, typename Model>
 WriteResult<std::string> requestJson(const Model& model) noexcept
 {
   return writeNestedJson(
-    [&model](IDataWriter& writer)
+    [&model](DataWriter& writer)
     {
       return Validator::write(model, writer);
     });

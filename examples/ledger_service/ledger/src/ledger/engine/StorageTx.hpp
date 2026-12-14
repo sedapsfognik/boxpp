@@ -26,7 +26,7 @@ namespace ledger
 class StorageTx
 {
 public:
-  virtual ~StorageTx() noexcept;
+  virtual ~StorageTx() noexcept = default;
 
   // The id of this account, creating it (balance 0, seq 0, open) if needed.
   virtual StorageResult<AccountId> resolveAccount(const Account& account) noexcept = 0;

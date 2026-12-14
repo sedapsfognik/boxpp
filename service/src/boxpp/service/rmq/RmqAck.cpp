@@ -37,8 +37,6 @@ const std::optional<std::string>& RmqResult<void>::getError() const noexcept
   return error_;
 }
 
-RmqResult<void>::RmqResult() noexcept = default;
-
 RmqResult<void>::RmqResult(std::string error, const bool requeue) noexcept : error_(std::move(error)), requeue_(requeue)
 {
 }

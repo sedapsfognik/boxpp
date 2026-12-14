@@ -519,7 +519,7 @@ def _param_names(defn: "ModelDef") -> List[str]:
 
 
 def _get_reader_method_for_cpp_type(cpp_type: str) -> str:
-    """Map a C++ primitive type name to its IDataReader getter method."""
+    """Map a C++ primitive type name to its DataReader getter method."""
     methods = {
         "std::string": "getStringField",
         "bool": "getBoolField",
@@ -538,7 +538,7 @@ def _get_reader_method_for_cpp_type(cpp_type: str) -> str:
 
 
 def _get_writer_method_for_cpp_type(cpp_type: str) -> str:
-    """Map a C++ primitive type name to its IDataWriter setter method (on 'writer')."""
+    """Map a C++ primitive type name to its DataWriter setter method (on 'writer')."""
     methods = {
         "std::string": "writer.setStringField",
         "bool": "writer.setBoolField",
@@ -964,7 +964,7 @@ def _generate_upcasts(defn: ModelDef) -> Tuple[str, str]:
 
 
 def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
-    """Generate validator header that implements IModelValidator<Model>.
+    """Generate validator header that implements ModelValidator<Model>.
     
     The validator serves as factory (create methods) and serializer (write method).
     """
@@ -985,7 +985,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     out = []
     out.append(f"{banner('models', _source)}\n#pragma once\n\n")
     out.append("#include <boxpp/model/CreateResult.hpp>\n")
-    out.append("#include <boxpp/model/IModelValidator.hpp>\n")
+    out.append("#include <boxpp/model/ModelValidator.hpp>\n")
     out.append("#include <boxpp/model/NoCodecRegistered.hpp>\n")
     out.append("#include <boxpp/model/WriteResult.hpp>\n")
     out.append("#include <boxpp/validators/ObjectValidatorBase.hpp>\n")
@@ -999,8 +999,8 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     out.append("#include <boxpp/validators/field/AnyElementValidator.hpp>\n")
     out.append("#include <boxpp/validators/field/ArrayFieldValidator.hpp>\n")
     out.append("#include <boxpp/validators/field/NestedObjectFieldValidator.hpp>\n")  # Always include for friend declaration
-    out.append("#include <boxpp/adapters/IDataReader.hpp>\n")
-    out.append("#include <boxpp/adapters/IDataWriter.hpp>\n")
+    out.append("#include <boxpp/adapters/DataReader.hpp>\n")
+    out.append("#include <boxpp/adapters/DataWriter.hpp>\n")
     out.append("#include <boxpp/adapters/DataReaderFactory.hpp>\n")
     out.append("#include <boxpp/adapters/AdapterRegistry.hpp>\n")
 
@@ -1058,7 +1058,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     # The model, complete: create(const {model_name}::Fields&) names its Fields
     out.append(f"#include \"{model_name}.hpp\"\n\n")
     
-    out.append(f"class {class_name} : public boxpp::ObjectValidatorBase, public boxpp::IModelValidator<{model_name}> {{\n")
+    out.append(f"class {class_name} : public boxpp::ObjectValidatorBase, public boxpp::ModelValidator<{model_name}> {{\n")
     out.append("public:\n")
 
     out.append(_generate_static_create_decls(defn))
@@ -1069,13 +1069,13 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     out.append(f"    static CreateResult create(const Source& source) noexcept;\n\n")
 
     out.append(f"    /// Reads a {model_name} from a reader that is already open (a SQL row, a nested object).\n")
-    out.append(f"    static CreateResult read(boxpp::IDataReader& reader) noexcept;\n\n")
+    out.append(f"    static CreateResult read(boxpp::DataReader& reader) noexcept;\n\n")
 
     out.append(f"    /// Writes `model` as `mimeType` into a new `Output` (e.g. `write<nlohmann::json>(model, \"application/json\")`).\n")
     out.append(f"    template <typename Output>\n")
     out.append(f"    static boxpp::WriteResult<Output> write(const {model_name}& model, std::string_view mimeType) noexcept;\n\n")
 
-    out.append(f"    static boxpp::WriteResult<> write(const {model_name}& model, boxpp::IDataWriter& writer) noexcept;\n\n")
+    out.append(f"    static boxpp::WriteResult<> write(const {model_name}& model, boxpp::DataWriter& writer) noexcept;\n\n")
 
     upcast_decl, upcast_def = _generate_upcasts(defn)
     if upcast_decl:
@@ -1083,8 +1083,8 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
 
     # Public: the interface's create(reader), createFromReader, and the constructor (the
     # field validators NestedObjectFieldValidator and ArrayFieldValidator build one).
-    out.append(f"    CreateResult create(boxpp::IDataReader& reader) noexcept override;\n\n")
-    out.append(f"    CreateResult createFromReader(boxpp::IDataReader& reader) noexcept;\n\n")
+    out.append(f"    CreateResult create(boxpp::DataReader& reader) noexcept override;\n\n")
+    out.append(f"    CreateResult createFromReader(boxpp::DataReader& reader) noexcept;\n\n")
     out.append(f"    {class_name}() noexcept;\n\n")
 
     out.append("private:\n")
@@ -1098,7 +1098,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
 
     out.append(_generate_create_from_params_decl(defn))
     out.append("\n")
-    out.append(f"    boxpp::WriteResult<> writeImpl(const {model_name}& model, boxpp::IDataWriter& writer) const noexcept;\n")
+    out.append(f"    boxpp::WriteResult<> writeImpl(const {model_name}& model, boxpp::DataWriter& writer) const noexcept;\n")
 
     out.append("};\n\n")
     out.append(f"#include \"{class_name}.tpp\"\n")
@@ -1118,7 +1118,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     templates.append(f"boxpp::WriteResult<Output> {class_name}::write(const {model_name}& model, std::string_view mimeType) noexcept\n")
     templates.append(f"{{\n")
     templates.append(f"    Output output{{}};\n")
-    templates.append(f"    const std::unique_ptr<boxpp::IDataWriter> writer = boxpp::AdapterRegistry::instance().createWriter(mimeType, output);\n")
+    templates.append(f"    const std::unique_ptr<boxpp::DataWriter> writer = boxpp::AdapterRegistry::instance().createWriter(mimeType, output);\n")
     templates.append(f"    if (!writer) {{\n")
     templates.append(f"        return {{boxpp::noCodecRegistered(\"writer\", mimeType)}};\n")
     templates.append(f"    }}\n")
@@ -1142,13 +1142,13 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
     impl.append(_generate_fields_create_def(defn))
     impl.append("\n")
 
-    impl.append(f"{class_name}::CreateResult {class_name}::read(boxpp::IDataReader& reader) noexcept\n")
+    impl.append(f"{class_name}::CreateResult {class_name}::read(boxpp::DataReader& reader) noexcept\n")
     impl.append(f"{{\n")
     impl.append(f"    {class_name} validator;\n")
     impl.append(f"    return validator.createFromReader(reader);\n")
     impl.append(f"}}\n\n")
 
-    impl.append(f"boxpp::WriteResult<> {class_name}::write(const {model_name}& model, boxpp::IDataWriter& writer) noexcept\n")
+    impl.append(f"boxpp::WriteResult<> {class_name}::write(const {model_name}& model, boxpp::DataWriter& writer) noexcept\n")
     impl.append(f"{{\n")
     impl.append(f"    const {class_name} validator;\n")
     impl.append(f"    const boxpp::WriteResult<> written = validator.writeImpl(model, writer);\n")
@@ -1165,7 +1165,7 @@ def _generate_header(defn: ModelDef) -> Tuple[str, str, str]:
         impl.append(ctor_body)
     impl.append(f"}}\n\n")
 
-    impl.append(f"{class_name}::CreateResult {class_name}::create(boxpp::IDataReader& reader) noexcept\n")
+    impl.append(f"{class_name}::CreateResult {class_name}::create(boxpp::DataReader& reader) noexcept\n")
     impl.append(f"{{\n")
     impl.append(f"    return createFromReader(reader);\n")
     impl.append(f"}}\n\n")
@@ -1329,7 +1329,7 @@ def _enum_array_from_reader(f: FieldConstraint, var: str) -> List[str]:
 
     def loop(target: str, indent: str) -> List[str]:
         body = [f"for (std::uint64_t i = 0; i < arraySize; ++i) {{",
-                f"    const std::unique_ptr<boxpp::IDataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);",
+                f"    const std::unique_ptr<boxpp::DataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);",
                 "    if (!elementReader) {",
                 f"        errors.add({at} could not be read\");",
                 "        continue;",
@@ -1516,7 +1516,7 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
 
     out: List[str] = []
     out.append(f"{banner('models', _source)}\n#pragma once\n\n")
-    out.append("#include <boxpp/model/IModel.hpp>\n")
+    out.append("#include <boxpp/model/Model.hpp>\n")
     out.append("#include <memory>\n")
     out.append("#include <optional>\n")
     out.append("#include <string>\n")
@@ -1542,7 +1542,7 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     out.append("\n")
     out.append(f"class {validator_name};\n\n")
 
-    out.append(f"class {class_name} : public boxpp::IModel {{\n")
+    out.append(f"class {class_name} : public boxpp::Model {{\n")
     out.append("public:\n")
     out.append(f"    using Ptr = std::shared_ptr<{class_name}>;\n")
     out.append(f"    using CPtr = std::shared_ptr<const {class_name}>;\n")
@@ -1560,7 +1560,7 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     out.append(_generate_comparison_decls(defn))
     out.append("\n")
     out.append(f"    // Only {validator_name} can make a key, so only it builds a {class_name} (with std::make_shared).\n")
-    out.append(f"    class ConstructKey {{\n        friend class {validator_name};\n        explicit ConstructKey() noexcept;\n    }};\n\n")
+    out.append(f"    class ConstructKey {{\n        friend class {validator_name};\n        explicit ConstructKey() noexcept = default;\n    }};\n\n")
     out.append(_generate_private_ctor_decl(defn))
     out.append("\n")
     out.append("private:\n")
@@ -1572,7 +1572,6 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     impl.append(f"#include \"{class_name}.hpp\"\n\n")
     if _unique_fields(defn):
         impl.append("#include <tuple>\n#include <utility>\n\n")
-    impl.append(f"{class_name}::ConstructKey::ConstructKey() noexcept = default;\n\n")
     impl.append(_generate_private_ctor(defn))
     impl.append("\n")
     for c in defn.consts:
@@ -1761,7 +1760,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
     validator_name = f"{model_name}Validator"
 
     lines = []
-    reader_param = "boxpp::IDataReader& reader" if (defn.fields or defn.consts) else "boxpp::IDataReader& /*reader*/"
+    reader_param = "boxpp::DataReader& reader" if (defn.fields or defn.consts) else "boxpp::DataReader& /*reader*/"
     lines.append(f"{validator_name}::CreateResult {validator_name}::createFromReader({reader_param}) noexcept\n{{\n")
     lines.append("    boxpp::ErrorList errors;\n\n")
     for c in defn.consts:
@@ -1802,7 +1801,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                     lines.append(f"            errors.add(*sizeError);\n")
                     lines.append(f"        }} else {{\n")
                     lines.append(f"            for (std::uint64_t i = 0; i < arraySize; ++i) {{\n")
-                    lines.append(f"                const std::unique_ptr<boxpp::IDataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                    lines.append(f"                const std::unique_ptr<boxpp::DataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                     lines.append(f"                if (!elementReader) {{\n")
                     lines.append(f"                    continue;\n")
                     lines.append(f"                }}\n")
@@ -1824,7 +1823,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                     lines.append(f"        if (arraySize > 0) {{\n")
                     lines.append(f"            {camel}.emplace();\n")
                     lines.append(f"            for (std::uint64_t i = 0; i < arraySize; ++i) {{\n")
-                    lines.append(f"                const std::unique_ptr<boxpp::IDataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                    lines.append(f"                const std::unique_ptr<boxpp::DataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                     lines.append(f"                if (!elementReader) {{\n")
                     lines.append(f"                    continue;\n")
                     lines.append(f"                }}\n")
@@ -1852,7 +1851,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                         lines.append(f"        std::uint64_t arraySize = 0;\n")
                         lines.append(f"        reader.getArrayFieldSize(\"{f.field_name}\", arraySize);\n")
                         lines.append(f"        for (std::uint64_t i = 0; i < arraySize; ++i) {{\n")
-                        lines.append(f"            const std::unique_ptr<boxpp::IDataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                        lines.append(f"            const std::unique_ptr<boxpp::DataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                         lines.append(f"            if (!elementReader) {{\n")
                         lines.append(f"                continue;\n")
                         lines.append(f"            }}\n")
@@ -1872,7 +1871,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                         lines.append(f"        if (arraySize > 0) {{\n")
                         lines.append(f"            {camel}.emplace();\n")
                         lines.append(f"            for (std::uint64_t i = 0; i < arraySize; ++i) {{\n")
-                        lines.append(f"                const std::unique_ptr<boxpp::IDataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                        lines.append(f"                const std::unique_ptr<boxpp::DataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                         lines.append(f"                if (!elementReader) {{\n")
                         lines.append(f"                    continue;\n")
                         lines.append(f"                }}\n")
@@ -1893,7 +1892,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                         lines.append(f"        std::uint64_t arraySize = 0;\n")
                         lines.append(f"        reader.getArrayFieldSize(\"{f.field_name}\", arraySize);\n")
                         lines.append(f"        for (std::uint64_t i = 0; i < arraySize; ++i) {{\n")
-                        lines.append(f"            const std::unique_ptr<boxpp::IDataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                        lines.append(f"            const std::unique_ptr<boxpp::DataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                         lines.append(f"            if (!elementReader) {{\n")
                         lines.append(f"                continue;\n")
                         lines.append(f"            }}\n")
@@ -1912,7 +1911,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
                         lines.append(f"        if (arraySize > 0) {{\n")
                         lines.append(f"            {camel}.emplace();\n")
                         lines.append(f"            for (std::uint64_t i = 0; i < arraySize; ++i) {{\n")
-                        lines.append(f"                const std::unique_ptr<boxpp::IDataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
+                        lines.append(f"                const std::unique_ptr<boxpp::DataReader> elementReader = reader.getArrayFieldElement(\"{f.field_name}\", i);\n")
                         lines.append(f"                if (!elementReader) {{\n")
                         lines.append(f"                    continue;\n")
                         lines.append(f"                }}\n")
@@ -1934,7 +1933,7 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
             if not _holds_optional(f):
                 required_nested.append(camel)
             lines.append(f"    std::optional<{nested_type}> {camel};\n")
-            lines.append(f"    if (const std::unique_ptr<boxpp::IDataReader> nestedReader = reader.getNestedObjectField(\"{f.field_name}\")) {{\n")
+            lines.append(f"    if (const std::unique_ptr<boxpp::DataReader> nestedReader = reader.getNestedObjectField(\"{f.field_name}\")) {{\n")
             lines.append(f"        const auto [nestedModel, nestedError] = {nested_validator}::read(*nestedReader);\n")
             lines.append(f"        if (nestedError.has_value()) {{\n")
             lines.append(f"            errors.add(*nestedError);\n")
@@ -2082,11 +2081,11 @@ def _generate_write_impl(defn: ModelDef) -> str:
 
     lines = []
     if defn.fields:
-        lines.append(f"boxpp::WriteResult<> {validator_name}::writeImpl(const {model_name}& model, boxpp::IDataWriter& writer) const noexcept\n{{\n")
+        lines.append(f"boxpp::WriteResult<> {validator_name}::writeImpl(const {model_name}& model, boxpp::DataWriter& writer) const noexcept\n{{\n")
     elif defn.consts:
-        lines.append(f"boxpp::WriteResult<> {validator_name}::writeImpl([[maybe_unused]] const {model_name}& model, boxpp::IDataWriter& writer) const noexcept\n{{\n")
+        lines.append(f"boxpp::WriteResult<> {validator_name}::writeImpl([[maybe_unused]] const {model_name}& model, boxpp::DataWriter& writer) const noexcept\n{{\n")
     else:
-        lines.append(f"boxpp::WriteResult<> {validator_name}::writeImpl([[maybe_unused]] const {model_name}& model, [[maybe_unused]] boxpp::IDataWriter& writer) const noexcept\n{{\n")
+        lines.append(f"boxpp::WriteResult<> {validator_name}::writeImpl([[maybe_unused]] const {model_name}& model, [[maybe_unused]] boxpp::DataWriter& writer) const noexcept\n{{\n")
 
     if has_writable_fields:
         lines.append("    boxpp::ErrorList errors;\n\n")
@@ -2130,7 +2129,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
             lines.append(f"    {{\n")
             lines.append(f"        boxpp::JsonArrayText items;\n")
             lines.append(f"        for (const auto& element : model.{fld}()) {{\n")
-            lines.append(f"            const std::optional<std::string> elementError = items.addModel([&element](boxpp::IDataWriter& elementWriter) {{ return {elem_validator}::write(element, elementWriter); }});\n")
+            lines.append(f"            const std::optional<std::string> elementError = items.addModel([&element](boxpp::DataWriter& elementWriter) {{ return {elem_validator}::write(element, elementWriter); }});\n")
             lines.append(f"            if (elementError.has_value()) {{\n")
             lines.append(f"                return {{ *elementError }};\n")
             lines.append(f"            }}\n")
@@ -2143,7 +2142,7 @@ def _generate_write_impl(defn: ModelDef) -> str:
             lines.append(f"    if (model.{fld}().has_value()) {{\n")
             lines.append(f"        boxpp::JsonArrayText items;\n")
             lines.append(f"        for (const auto& element : *model.{fld}()) {{\n")
-            lines.append(f"            const std::optional<std::string> elementError = items.addModel([&element](boxpp::IDataWriter& elementWriter) {{ return {elem_validator}::write(element, elementWriter); }});\n")
+            lines.append(f"            const std::optional<std::string> elementError = items.addModel([&element](boxpp::DataWriter& elementWriter) {{ return {elem_validator}::write(element, elementWriter); }});\n")
             lines.append(f"            if (elementError.has_value()) {{\n")
             lines.append(f"                return {{ *elementError }};\n")
             lines.append(f"            }}\n")
@@ -2201,10 +2200,10 @@ def _generate_write_impl(defn: ModelDef) -> str:
         fld = f.field_name
         if not _holds_optional(f):
             lines.append(f"    {{\n")
-            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeNestedJson([&model](boxpp::IDataWriter& nestedWriter) {{ return {obj_validator}::write(model.{fld}(), nestedWriter); }});\n")
+            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeNestedJson([&model](boxpp::DataWriter& nestedWriter) {{ return {obj_validator}::write(model.{fld}(), nestedWriter); }});\n")
         else:
             lines.append(f"    if (model.{fld}().has_value()) {{\n")
-            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeNestedJson([&model](boxpp::IDataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{fld}(), nestedWriter); }});\n")
+            lines.append(f"        const boxpp::WriteResult<std::string> nestedResult = boxpp::writeNestedJson([&model](boxpp::DataWriter& nestedWriter) {{ return {obj_validator}::write(*model.{fld}(), nestedWriter); }});\n")
         lines.append(f"        if (nestedResult.error.has_value()) {{\n")
         lines.append(f"            return {{ *nestedResult.error }};\n")
         lines.append(f"        }}\n")

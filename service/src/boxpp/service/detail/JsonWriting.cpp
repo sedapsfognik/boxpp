@@ -20,10 +20,10 @@ namespace
 {
 
 /// Writes into `json` what `write` writes through the JSON writer for mimeType; the error, if any.
-std::optional<std::string> writeJsonValue(std::string_view mimeType, const std::function<WriteResult<>(IDataWriter&)>& write, nlohmann::json& json) noexcept
+std::optional<std::string> writeJsonValue(std::string_view mimeType, const std::function<WriteResult<>(DataWriter&)>& write, nlohmann::json& json) noexcept
 {
   ensureNlohmannJsonWriterRegistered();
-  const std::unique_ptr<IDataWriter> writer = AdapterRegistry::instance().createWriter(mimeType, json);
+  const std::unique_ptr<DataWriter> writer = AdapterRegistry::instance().createWriter(mimeType, json);
   if (!writer)
   {
     return "No writer registered for MIME type: " + std::string(mimeType);
@@ -38,7 +38,7 @@ WriteResult<std::string> failed(const std::string& error) noexcept
 
 } // namespace
 
-WriteResult<std::string> writeJson(std::string_view mimeType, const std::function<WriteResult<>(IDataWriter&)>& write) noexcept
+WriteResult<std::string> writeJson(std::string_view mimeType, const std::function<WriteResult<>(DataWriter&)>& write) noexcept
 {
   nlohmann::json json;
   const std::optional<std::string> error = writeJsonValue(mimeType, write, json);
@@ -50,7 +50,7 @@ WriteResult<std::string> writeJson(std::string_view mimeType, const std::functio
 }
 
 WriteResult<std::string>
-writeJsonList(std::string_view mimeType, const std::uint64_t count, const std::function<WriteResult<>(std::uint64_t, IDataWriter&)>& write) noexcept
+writeJsonList(std::string_view mimeType, const std::uint64_t count, const std::function<WriteResult<>(std::uint64_t, DataWriter&)>& write) noexcept
 {
   nlohmann::json list = nlohmann::json::array();
   for (std::uint64_t i = 0; i < count; ++i)
@@ -58,7 +58,7 @@ writeJsonList(std::string_view mimeType, const std::uint64_t count, const std::f
     nlohmann::json element;
     const std::optional<std::string> error = writeJsonValue(
       mimeType,
-      [&write, i](IDataWriter& writer)
+      [&write, i](DataWriter& writer)
       {
         return write(i, writer);
       },

@@ -17,7 +17,7 @@ ArrayFieldValidator<ElementValidator>::ArrayFieldValidator(
 }
 
 template<typename ElementValidator>
-std::optional<std::string> ArrayFieldValidator<ElementValidator>::validate(const IDataReader& adapter) const noexcept
+std::optional<std::string> ArrayFieldValidator<ElementValidator>::validate(const DataReader& adapter) const noexcept
 {
   const std::string& fieldName = getFieldName();
 

@@ -312,9 +312,9 @@ class TestNestedModels(unittest.TestCase):
         impl = self.model_impl
         self.assertNotIn("inline", model)
         self.assertNotIn("return ", model)         # no function body in the header
-        self.assertIn("        explicit ConstructKey() noexcept;\n", model)
+        self.assertIn("        explicit ConstructKey() noexcept = default;\n", model)
         self.assertIn('#include "Order.hpp"\n', impl)
-        self.assertIn("Order::ConstructKey::ConstructKey() noexcept = default;\n", impl)
+        self.assertNotIn("ConstructKey::ConstructKey", impl)
         self.assertIn("Order::Order(ConstructKey /*key*/, uint64_t id, Place to,", impl)
         self.assertIn("    : id_(std::move(id))\n    , to_(std::move(to))\n", impl)
         self.assertIn("const Place& Order::to() const noexcept\n{\n    return to_;\n}\n", impl)
@@ -427,7 +427,7 @@ class TestFields(unittest.TestCase):
         self.assertIn("Ping::Fields Ping::fields() const noexcept\n{\n    return Fields{};\n}\n", self.model_impl)
         self.assertIn("    static CreateResult create() noexcept;\n", validator)
         self.assertIn("PingValidator::create(const Ping::Fields& /*fields*/) noexcept", impl)
-        self.assertIn("PingValidator::createFromReader(boxpp::IDataReader& /*reader*/) noexcept", impl)
+        self.assertIn("PingValidator::createFromReader(boxpp::DataReader& /*reader*/) noexcept", impl)
 
     def test_a_field_named_fields_is_an_error(self):
         p = _Protocol()

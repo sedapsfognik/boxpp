@@ -19,7 +19,7 @@ IntegerEnumFieldValidator<EnumType>::IntegerEnumFieldValidator(const std::string
 }
 
 template<typename EnumType>
-std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validate(const IDataReader& adapter) const noexcept
+std::optional<std::string> IntegerEnumFieldValidator<EnumType>::validate(const DataReader& adapter) const noexcept
 {
   const std::string& fieldName = getFieldName();
 

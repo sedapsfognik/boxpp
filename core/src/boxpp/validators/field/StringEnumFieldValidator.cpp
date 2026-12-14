@@ -21,7 +21,7 @@ StringEnumFieldValidator::StringEnumFieldValidator(const std::string& fieldName,
 {
 }
 
-std::optional<std::string> StringEnumFieldValidator::validate(const IDataReader& adapter) const noexcept
+std::optional<std::string> StringEnumFieldValidator::validate(const DataReader& adapter) const noexcept
 {
   const std::string& fieldName = getFieldName();
 

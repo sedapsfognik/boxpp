@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IDataWriter.hpp"
+#include "DataWriter.hpp"
 
 #include <memory>
 
@@ -17,7 +17,7 @@ public:
   /// A writer into `output`: "application/json" (a JSON document), "application/x-protobuf"
   /// (a protobuf message). The writer writes into `output` directly.
   template<typename Output>
-  static std::unique_ptr<IDataWriter> createWriter(std::string_view mimeType, Output& output) noexcept;
+  static std::unique_ptr<DataWriter> createWriter(std::string_view mimeType, Output& output) noexcept;
 };
 
 } // namespace boxpp

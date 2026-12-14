@@ -5,7 +5,7 @@
 
 Each endpoint is a typed method: it takes the request models, writes them with the
 same validators the server uses, reads the response the same way, and returns
-ClientResult<Response> (or ClientVoidResult). Callers inject an IHttpTransport
+ClientResult<Response> (or ClientVoidResult). Callers inject an HttpTransport
 (CurlTransport, or a mock).
 """
 
@@ -435,7 +435,7 @@ def _client_header(spec: Dict, class_name: str, server: str, operations: List[Di
 #include <boxpp/client/ClientResult.hpp>
 #include <boxpp/client/ClientVoidResult.hpp>
 #include <boxpp/client/HttpClientResponse.hpp>
-#include <boxpp/client/IHttpTransport.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 
 {model_includes}
 
@@ -443,7 +443,7 @@ namespace {namespace} {{
 
 /// A type-safe client of the '{server}' HTTP server (resources.http) of {spec['name']}: one method per
 /// endpoint, which writes the request models with the validators the server uses and reads the
-/// response the same way. The caller injects an IHttpTransport (CurlTransport, a mock).
+/// response the same way. The caller injects an HttpTransport (CurlTransport, a mock).
 ///
 /// Usage:
 ///   auto transport = std::make_shared<MyCurlTransport>("https://host:port");
@@ -465,7 +465,7 @@ public:
     /// @param baseUrl      Optional base URL prefix (e.g. "https://host:8080").
     /// @param timeoutMs    Default request timeout (0 = no timeout).
     explicit {class_name}(
-        std::shared_ptr<boxpp::IHttpTransport> transport,
+        std::shared_ptr<boxpp::HttpTransport> transport,
         JwtProvider jwtProvider = {{}},
         std::string apiKey      = {{}},
         std::string baseUrl     = {{}},
@@ -498,7 +498,7 @@ private:
     // "HTTP <status>: <the Error body's message>"; a status the spec doesn't declare says so.
     static std::string errorOf(const boxpp::HttpClientResponse& response, std::initializer_list<std::int32_t> declared) noexcept;
 
-    std::shared_ptr<boxpp::IHttpTransport> transport_;
+    std::shared_ptr<boxpp::HttpTransport> transport_;
     JwtProvider                     jwtProvider_;
     std::string                     apiKey_;
     std::string                     baseUrl_;
@@ -524,7 +524,7 @@ def _client_impl(spec: Dict, class_name: str, operations: List[Dict], models_dir
 #include <boxpp/adapters/json/NlohmannJsonWriter.hpp>
 #include <boxpp/adapters/json/NlohmannJsonWriterRegistration.hpp>
 #include <nlohmann/json.hpp>
-#include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/ModelValidator.hpp>
 
 {validator_includes}
 
@@ -537,7 +537,7 @@ def _client_impl(spec: Dict, class_name: str, operations: List[Dict], models_dir
 namespace {namespace} {{
 
 {class_name}::{class_name}(
-    std::shared_ptr<boxpp::IHttpTransport> transport,
+    std::shared_ptr<boxpp::HttpTransport> transport,
     JwtProvider jwtProvider,
     std::string apiKey,
     std::string baseUrl,

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 
 namespace boxpp
 {
@@ -13,7 +13,7 @@ namespace boxpp
 struct AnyElementValidator
 {
   /// Always true: any element is accepted.
-  static bool validate(const IDataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
+  static bool validate(const DataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
 };
 
 } // namespace boxpp

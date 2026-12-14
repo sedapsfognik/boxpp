@@ -1,6 +1,6 @@
 #pragma once
 
-#include <boxpp/adapters/IDataWriter.hpp>
+#include <boxpp/adapters/DataWriter.hpp>
 #include <nlohmann/json_fwd.hpp>
 
 namespace boxpp
@@ -11,7 +11,7 @@ namespace boxpp
 //   NlohmannJsonWriter writer(j);
 //   writer.setStringField("name", "John");
 //   std::string result = j.dump();  // {"name":"John"}
-class NlohmannJsonWriter : public IDataWriter
+class NlohmannJsonWriter : public DataWriter
 {
 public:
   explicit NlohmannJsonWriter(nlohmann::json& json) noexcept;

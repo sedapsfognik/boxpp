@@ -39,7 +39,7 @@ public:
   /// A job: what runs on each tick.
   using JobFunction = std::function<ChronResult()>;
 
-  ChronScheduler() noexcept;
+  ChronScheduler() noexcept = default;
   ~ChronScheduler() noexcept;
 
   ChronScheduler(const ChronScheduler&)            = delete;

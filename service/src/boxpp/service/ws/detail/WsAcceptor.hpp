@@ -21,8 +21,8 @@ namespace boxpp::detail
 class WsAcceptor
 {
 public:
-  WsAcceptor() noexcept;
-  ~WsAcceptor() noexcept;
+  WsAcceptor() noexcept  = default;
+  ~WsAcceptor() noexcept = default;
 
   WsAcceptor(const WsAcceptor&)            = delete;
   WsAcceptor& operator=(const WsAcceptor&) = delete;

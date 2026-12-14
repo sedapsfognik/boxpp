@@ -80,7 +80,7 @@ TEST(NestedJsonTest, NestedModelIsWhatTheJsonWriterWrites)
   ASSERT_TRUE(expected.ok());
 
   const auto nested = boxpp::writeNestedJson(
-    [&model](boxpp::IDataWriter& writer)
+    [&model](boxpp::DataWriter& writer)
     {
       return AddressValidator::write(*model, writer);
     });
@@ -92,7 +92,7 @@ TEST(NestedJsonTest, NestedModelIsWhatTheJsonWriterWrites)
   for (std::uint64_t i = 0; i < 2; ++i)
   {
     const auto error = arr.addModel(
-      [&model](boxpp::IDataWriter& writer)
+      [&model](boxpp::DataWriter& writer)
       {
         return AddressValidator::write(*model, writer);
       });
@@ -103,7 +103,7 @@ TEST(NestedJsonTest, NestedModelIsWhatTheJsonWriterWrites)
 
 TEST(NestedJsonTest, AWriteErrorIsReturned)
 {
-  const auto failing = [](boxpp::IDataWriter&)
+  const auto failing = [](boxpp::DataWriter&)
   {
     return boxpp::WriteResult<>{std::string("[city] broken"), std::nullopt};
   };

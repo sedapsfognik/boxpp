@@ -27,8 +27,6 @@ const std::optional<std::string>& ChronResult::getError() const noexcept
   return error_;
 }
 
-ChronResult::ChronResult() noexcept = default;
-
 ChronResult::ChronResult(std::string reason) noexcept : error_(std::move(reason))
 {
 }

@@ -57,10 +57,6 @@ Logger::Logger(const std::string& logDirectory, const std::string& logPrefix) no
   }
 }
 
-Logger::Logger(Logger&&) noexcept = default;
-
-Logger& Logger::operator=(Logger&&) noexcept = default;
-
 Logger::~Logger() noexcept
 {
   if (logger_ && initialized_)

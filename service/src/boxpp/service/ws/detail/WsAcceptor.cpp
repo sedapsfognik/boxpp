@@ -13,10 +13,6 @@
 namespace boxpp::detail
 {
 
-WsAcceptor::WsAcceptor() noexcept = default;
-
-WsAcceptor::~WsAcceptor() noexcept = default;
-
 std::optional<std::string> WsAcceptor::listen(const std::uint16_t port) noexcept
 {
   // Asio's error_code overloads: a port in use is an error, never an exception.

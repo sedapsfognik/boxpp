@@ -71,8 +71,6 @@ BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared) no
 {
 }
 
-BaseService::~BaseService() noexcept = default;
-
 bool BaseService::collectResources() noexcept
 {
   std::vector<std::string> errors;
@@ -540,5 +538,8 @@ void BaseService::setupTgBotRoutes() noexcept
 void BaseService::setupChronRoutes() noexcept
 {
 }
+
+// Defined here, where the resource clients the header only declares are complete.
+BaseService::~BaseService() noexcept = default;
 
 } // namespace boxpp

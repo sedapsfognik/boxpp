@@ -13,7 +13,7 @@ namespace ledger
 class BalanceView
 {
 public:
-  virtual ~BalanceView() noexcept;
+  virtual ~BalanceView() noexcept                                     = default;
   virtual Amount balance(const Account& account) const noexcept       = 0;
   virtual AccountStatus status(const Account& account) const noexcept = 0;
 };

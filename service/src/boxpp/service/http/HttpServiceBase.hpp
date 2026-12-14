@@ -13,8 +13,8 @@
 class HttpServiceBase
 {
 public:
-  HttpServiceBase() noexcept;
-  virtual ~HttpServiceBase() noexcept;
+  HttpServiceBase() noexcept          = default;
+  virtual ~HttpServiceBase() noexcept = default;
 
   /// Creates the Pistache endpoint bound to `address`, with `threads` worker threads. Must be
   /// called before start(). False (logged) when Pistache refuses.

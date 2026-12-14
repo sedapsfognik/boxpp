@@ -33,7 +33,7 @@ class PostgresSqlppRowWriter final : public detail::SqlppRowWriterBase
 {
 public:
   /// Collects fields only; commit() does nothing until an executor is set.
-  PostgresSqlppRowWriter() noexcept;
+  PostgresSqlppRowWriter() noexcept = default;
 
   /// Update mode without a connection (see setExecutor()).
   explicit PostgresSqlppRowWriter(uint64_t id) noexcept;

@@ -3,7 +3,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <boxpp/validators/field/FieldValidatorBase.hpp>
 
 namespace boxpp
@@ -16,7 +16,7 @@ class UuidFieldValidator : public FieldValidatorBase
 public:
   explicit UuidFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false) noexcept;
 
-  std::optional<std::string> validate(const IDataReader& adapter) const noexcept override;
+  std::optional<std::string> validate(const DataReader& adapter) const noexcept override;
 };
 
 } // namespace boxpp

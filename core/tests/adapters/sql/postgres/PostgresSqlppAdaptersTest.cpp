@@ -106,7 +106,7 @@ TEST(PostgresSqlppResultReaderTest, RowsUsePostgresBooleanRules)
   rs.rows.push_back(mock_sqlpp::ResultRow(ActiveIntField{1, false}));
 
   const PostgresSqlppResultReader reader(rs);
-  const std::unique_ptr<boxpp::IDataReader> elem = reader.getArrayFieldElement("items", 0);
+  const std::unique_ptr<boxpp::DataReader> elem = reader.getArrayFieldElement("items", 0);
   ASSERT_NE(elem, nullptr);
 
   std::optional<bool> val;

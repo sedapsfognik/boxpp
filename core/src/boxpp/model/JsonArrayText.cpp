@@ -47,7 +47,7 @@ JsonArrayText::JsonArrayText() noexcept : elements_(std::make_unique<Elements>()
 
 JsonArrayText::~JsonArrayText() noexcept = default;
 
-std::optional<std::string> JsonArrayText::addModel(const std::function<WriteResult<>(IDataWriter&)>& write) noexcept
+std::optional<std::string> JsonArrayText::addModel(const std::function<WriteResult<>(DataWriter&)>& write) noexcept
 {
   rapidjson::Document document;
   RapidJsonWriter writer(document);
@@ -105,7 +105,7 @@ JsonArrayText::JsonArrayText() noexcept : elements_(std::make_unique<Elements>()
 
 JsonArrayText::~JsonArrayText() noexcept = default;
 
-std::optional<std::string> JsonArrayText::addModel(const std::function<WriteResult<>(IDataWriter&)>& write) noexcept
+std::optional<std::string> JsonArrayText::addModel(const std::function<WriteResult<>(DataWriter&)>& write) noexcept
 {
   nlohmann::json element;
   NlohmannJsonWriter writer(element);

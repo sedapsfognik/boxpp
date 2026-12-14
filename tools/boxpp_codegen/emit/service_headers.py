@@ -190,7 +190,7 @@ public:
     {model_name}() noexcept;
 
     /// Checks every header, then keeps their values.
-    std::optional<std::string> validate(const boxpp::IDataReader& adapter) const noexcept override;
+    std::optional<std::string> validate(const boxpp::DataReader& adapter) const noexcept override;
 
 """]
     for h in headers:
@@ -214,7 +214,7 @@ public:
         cpp.append(f"    registerValidator({_cpp_field_name(h['name'])}Validator_);\n")
     cpp.append(f"""}}
 
-std::optional<std::string> {model_name}::validate(const boxpp::IDataReader& adapter) const noexcept
+std::optional<std::string> {model_name}::validate(const boxpp::DataReader& adapter) const noexcept
 {{
     const std::optional<std::string> error = ObjectValidatorBase::validate(adapter);
     if (error) {{

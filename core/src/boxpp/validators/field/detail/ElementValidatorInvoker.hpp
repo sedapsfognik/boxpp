@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <boxpp/validators/field/AnyElementValidator.hpp>
 #include <boxpp/validators/field/BoolFieldValidator.hpp>
 #include <boxpp/validators/field/DoubleFieldValidator.hpp>
@@ -28,21 +28,21 @@ template<typename ElementValidator>
 struct ElementValidatorInvoker
 {
   /// Whether element `index` of the array `fieldName` of `reader` passes.
-  static bool validate(const IDataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
+  static bool validate(const DataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
 };
 
 template<>
-bool ElementValidatorInvoker<AnyElementValidator>::validate(const IDataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
+bool ElementValidatorInvoker<AnyElementValidator>::validate(const DataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
 template<>
-bool ElementValidatorInvoker<StringFieldValidator>::validate(const IDataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
+bool ElementValidatorInvoker<StringFieldValidator>::validate(const DataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
 template<>
-bool ElementValidatorInvoker<IntegerFieldValidator<std::int64_t>>::validate(const IDataReader& reader,
+bool ElementValidatorInvoker<IntegerFieldValidator<std::int64_t>>::validate(const DataReader& reader,
                                                                             const std::string& fieldName,
                                                                             std::uint64_t index) noexcept;
 template<>
-bool ElementValidatorInvoker<BoolFieldValidator>::validate(const IDataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
+bool ElementValidatorInvoker<BoolFieldValidator>::validate(const DataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
 template<>
-bool ElementValidatorInvoker<DoubleFieldValidator<double>>::validate(const IDataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
+bool ElementValidatorInvoker<DoubleFieldValidator<double>>::validate(const DataReader& reader, const std::string& fieldName, std::uint64_t index) noexcept;
 
 } // namespace boxpp::detail
 

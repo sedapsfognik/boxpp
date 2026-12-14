@@ -6,7 +6,7 @@ namespace boxpp
 {
 
 template<typename Output>
-std::unique_ptr<IDataWriter> DataWriterFactory::createWriter(const std::string_view mimeType, Output& output) noexcept
+std::unique_ptr<DataWriter> DataWriterFactory::createWriter(const std::string_view mimeType, Output& output) noexcept
 {
   return AdapterRegistry::instance().createWriter(mimeType, output);
 }

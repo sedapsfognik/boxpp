@@ -121,7 +121,7 @@ TEST(JsonAdapterLegacyTest, HandlesArrays)
   EXPECT_FALSE(reader.getArrayFieldSize("items", size).has_value());
   EXPECT_EQ(size, 3);
 
-  const std::unique_ptr<boxpp::IDataReader> elem = reader.getArrayFieldElement("items", 1);
+  const std::unique_ptr<boxpp::DataReader> elem = reader.getArrayFieldElement("items", 1);
   ASSERT_NE(elem, nullptr);
 
   std::optional<std::string> name;
@@ -137,7 +137,7 @@ TEST(JsonAdapterLegacyTest, HandlesNestedObjects)
 
   EXPECT_FALSE(reader.isNestedObjectField("person").has_value());
 
-  const std::unique_ptr<boxpp::IDataReader> nested = reader.getNestedObjectField("person");
+  const std::unique_ptr<boxpp::DataReader> nested = reader.getNestedObjectField("person");
   ASSERT_NE(nested, nullptr);
 
   std::optional<std::string> name;

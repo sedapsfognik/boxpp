@@ -22,7 +22,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/ModelValidator.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 namespace demo::storage

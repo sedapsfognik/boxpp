@@ -213,7 +213,7 @@ std::optional<std::string> ProtobufScalarElementReader::getArrayFieldSize(std::s
   return "Scalar element has no array fields";
 }
 
-std::unique_ptr<IDataReader> ProtobufScalarElementReader::getArrayFieldElement(std::string_view, std::uint64_t) const noexcept
+std::unique_ptr<DataReader> ProtobufScalarElementReader::getArrayFieldElement(std::string_view, std::uint64_t) const noexcept
 {
   return nullptr;
 }
@@ -223,7 +223,7 @@ std::optional<std::string> ProtobufScalarElementReader::isNestedObjectField(std:
   return "Scalar element has no nested object fields";
 }
 
-std::unique_ptr<IDataReader> ProtobufScalarElementReader::getNestedObjectField(std::string_view) const noexcept
+std::unique_ptr<DataReader> ProtobufScalarElementReader::getNestedObjectField(std::string_view) const noexcept
 {
   return nullptr;
 }

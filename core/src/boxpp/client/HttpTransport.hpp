@@ -14,10 +14,10 @@ namespace boxpp
 /// Implement this once per HTTP library and inject the concrete instance into
 /// the generated client constructor.  A mock implementation is trivial to
 /// write for unit tests.
-class IHttpTransport
+class HttpTransport
 {
 public:
-  virtual ~IHttpTransport() noexcept;
+  virtual ~HttpTransport() noexcept = default;
 
   /// Perform a synchronous HTTP GET.
   /// @param timeoutMs  Request timeout (0 = no timeout).

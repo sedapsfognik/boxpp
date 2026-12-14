@@ -40,7 +40,7 @@ bool isUuidText(const std::string& s) noexcept
 
 } // namespace
 
-std::optional<std::string> UuidFieldValidator::validate(const IDataReader& adapter) const noexcept
+std::optional<std::string> UuidFieldValidator::validate(const DataReader& adapter) const noexcept
 {
   // First check if field is present
   if (const std::optional<std::string> error = adapter.hasField(fieldName_))

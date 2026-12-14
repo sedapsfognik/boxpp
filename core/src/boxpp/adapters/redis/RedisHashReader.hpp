@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <sw/redis++/redis++.h>
 
 #include <unordered_map>
@@ -10,7 +10,7 @@
 namespace boxpp
 {
 
-/// IDataReader over a Redis hash (HGETALL) identified by a key.
+/// DataReader over a Redis hash (HGETALL) identified by a key.
 ///
 /// The constructor performs a synchronous HGETALL and stores the resulting
 /// key→value map.  All values are strings; numeric and boolean types are
@@ -25,7 +25,7 @@ namespace boxpp
 ///   sw::redis::Redis& redis = cacheRedis().getClient();   // or any sw::redis::Redis
 ///   boxpp::RedisHashReader reader(redis, "player:123");
 ///   auto [model, err] = SomeValidator::read(reader);
-class RedisHashReader : public IDataReader
+class RedisHashReader : public DataReader
 {
 public:
   /// Performs HGETALL synchronously on @p key using @p redis.
@@ -59,11 +59,11 @@ public:
   /// Redis hashes are flat — arrays are not supported.
   std::optional<std::string> isArrayField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getArrayFieldSize(std::string_view fieldName, std::uint64_t& size) const noexcept override;
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
+  std::unique_ptr<DataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
 
   /// Redis hashes are flat — nested objects are not supported.
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
-  std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
+  std::unique_ptr<DataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
 
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 

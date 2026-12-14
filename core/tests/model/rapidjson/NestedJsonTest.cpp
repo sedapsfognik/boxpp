@@ -80,7 +80,7 @@ TEST(RapidJsonNestedTest, ArrayValues)
 
 TEST(RapidJsonNestedTest, AWriteErrorIsReturned)
 {
-  const auto failing = [](boxpp::IDataWriter&)
+  const auto failing = [](boxpp::DataWriter&)
   {
     return boxpp::WriteResult<>{std::string("[city] broken"), std::nullopt};
   };

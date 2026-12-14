@@ -2,12 +2,12 @@
 
 #include <string>
 
-#include <boxpp/validators/IFieldValidator.hpp>
+#include <boxpp/validators/FieldValidator.hpp>
 
 namespace boxpp
 {
 
-class FieldValidatorBase : public IFieldValidator
+class FieldValidatorBase : public FieldValidator
 {
 public:
   FieldValidatorBase(const std::string& fieldName, bool isOptional = false, bool isNullable = false) noexcept;

@@ -54,7 +54,7 @@ TestRow makeTestRow(const uint64_t id, const std::string& name, const double sco
 // `element` as the row reader `resultReader` hands out (RowReader, deduced from the result
 // reader's base), or nullptr when it is another reader.
 template<typename RowReader>
-const RowReader* asRowReaderOf(const boxpp::detail::SqlppResultReaderBase<RowReader>& /*resultReader*/, const boxpp::IDataReader* element)
+const RowReader* asRowReaderOf(const boxpp::detail::SqlppResultReaderBase<RowReader>& /*resultReader*/, const boxpp::DataReader* element)
 {
   return dynamic_cast<const RowReader*>(element);
 }
@@ -171,7 +171,7 @@ TYPED_TEST(SqlppResultReaderBaseTest, GetArrayFieldElement)
   const TypeParam reader(rs);
 
   // Element 0
-  const std::unique_ptr<boxpp::IDataReader> elem0 = reader.getArrayFieldElement("items", 0);
+  const std::unique_ptr<boxpp::DataReader> elem0 = reader.getArrayFieldElement("items", 0);
   ASSERT_NE(elem0, nullptr);
   // Each row is handed out as this database's row reader.
   EXPECT_NE(asRowReaderOf(reader, elem0.get()), nullptr);
@@ -189,7 +189,7 @@ TYPED_TEST(SqlppResultReaderBaseTest, GetArrayFieldElement)
   EXPECT_DOUBLE_EQ(*score, 95.5);
 
   // Element 1
-  const std::unique_ptr<boxpp::IDataReader> elem1 = reader.getArrayFieldElement("items", 1);
+  const std::unique_ptr<boxpp::DataReader> elem1 = reader.getArrayFieldElement("items", 1);
   ASSERT_NE(elem1, nullptr);
 
   EXPECT_FALSE(elem1->getUInt64Field("id", id).has_value());
@@ -206,7 +206,7 @@ TYPED_TEST(SqlppResultReaderBaseTest, GetArrayFieldElementOutOfBounds)
 
   const TypeParam reader(rs);
 
-  const std::unique_ptr<boxpp::IDataReader> elem = reader.getArrayFieldElement("items", 1);
+  const std::unique_ptr<boxpp::DataReader> elem = reader.getArrayFieldElement("items", 1);
   EXPECT_EQ(elem, nullptr);
 }
 
@@ -217,7 +217,7 @@ TYPED_TEST(SqlppResultReaderBaseTest, GetArrayFieldElementAnyName)
 
   const TypeParam reader(rs);
 
-  const std::unique_ptr<boxpp::IDataReader> elem = reader.getArrayFieldElement("configs", 0);
+  const std::unique_ptr<boxpp::DataReader> elem = reader.getArrayFieldElement("configs", 0);
   ASSERT_NE(elem, nullptr);
 
   std::optional<uint64_t> id;
@@ -267,7 +267,7 @@ TYPED_TEST(SqlppResultReaderBaseTest, ConstructFromRvalue)
   const TypeParam reader(makeResultSet());
   EXPECT_EQ(reader.size(), 1u);
 
-  const std::unique_ptr<boxpp::IDataReader> elem = reader.getArrayFieldElement("items", 0);
+  const std::unique_ptr<boxpp::DataReader> elem = reader.getArrayFieldElement("items", 0);
   ASSERT_NE(elem, nullptr);
 
   std::optional<uint64_t> id;
@@ -301,7 +301,7 @@ TYPED_TEST(SqlppResultReaderBaseTest, MoveSemantics)
 
   EXPECT_EQ(moved.size(), 1u);
 
-  const std::unique_ptr<boxpp::IDataReader> elem = moved.getArrayFieldElement("items", 0);
+  const std::unique_ptr<boxpp::DataReader> elem = moved.getArrayFieldElement("items", 0);
   ASSERT_NE(elem, nullptr);
 
   std::optional<std::string> name;
@@ -321,7 +321,7 @@ TYPED_TEST(SqlppResultReaderBaseTest, NullFieldsInRows)
 
   const TypeParam reader(rs);
 
-  const std::unique_ptr<boxpp::IDataReader> elem = reader.getArrayFieldElement("items", 0);
+  const std::unique_ptr<boxpp::DataReader> elem = reader.getArrayFieldElement("items", 0);
   ASSERT_NE(elem, nullptr);
 
   std::optional<uint64_t> id;

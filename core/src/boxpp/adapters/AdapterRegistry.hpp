@@ -1,7 +1,7 @@
 #pragma once
 
-#include "IDataReader.hpp"
-#include "IDataWriter.hpp"
+#include "DataReader.hpp"
+#include "DataWriter.hpp"
 
 #include <functional>
 #include <map>
@@ -27,12 +27,12 @@ class AdapterRegistry
 {
 public:
   /// A reader over text (JSON, a query string, form data…).
-  using StringReaderFactory = std::function<std::unique_ptr<IDataReader>(const std::string&)>;
+  using StringReaderFactory = std::function<std::unique_ptr<DataReader>(const std::string&)>;
   /// A reader over a protobuf message.
-  using ProtobufReaderFactory = std::function<std::unique_ptr<IDataReader>(const google::protobuf::Message&)>;
+  using ProtobufReaderFactory = std::function<std::unique_ptr<DataReader>(const google::protobuf::Message&)>;
   /// A writer into an output object of type Output (a JSON document, a protobuf message).
   template<typename Output>
-  using WriterFactory = std::function<std::unique_ptr<IDataWriter>(Output&)>;
+  using WriterFactory = std::function<std::unique_ptr<DataWriter>(Output&)>;
 
   static AdapterRegistry& instance() noexcept;
 
@@ -51,20 +51,20 @@ public:
   void registerProtobufWriter(std::string_view mimeType, WriterFactory<google::protobuf::Message> factory) noexcept;
 
   /// A reader over `data`, or nullptr when nothing is registered for the MIME type.
-  std::unique_ptr<IDataReader> createReader(std::string_view mimeType, const std::string& data) const noexcept;
-  std::unique_ptr<IDataReader> createReader(std::string_view mimeType, const google::protobuf::Message& data) const noexcept;
+  std::unique_ptr<DataReader> createReader(std::string_view mimeType, const std::string& data) const noexcept;
+  std::unique_ptr<DataReader> createReader(std::string_view mimeType, const google::protobuf::Message& data) const noexcept;
 
   /// A writer into `output` (a JSON document or a protobuf message), or nullptr when nothing
   /// is registered for the MIME type and the output's type.
   template<typename Output>
-  std::unique_ptr<IDataWriter> createWriter(std::string_view mimeType, Output& output) const noexcept;
+  std::unique_ptr<DataWriter> createWriter(std::string_view mimeType, Output& output) const noexcept;
 
 private:
   /// A JSON writer over a type-erased output: the output and its type's kJsonTypeTag
   /// address; nullptr when the output isn't the type it writes.
-  using ErasedWriterFactory = std::function<std::unique_ptr<IDataWriter>(void*, const void*)>;
+  using ErasedWriterFactory = std::function<std::unique_ptr<DataWriter>(void*, const void*)>;
 
-  AdapterRegistry() noexcept;
+  AdapterRegistry() noexcept                         = default;
   AdapterRegistry(const AdapterRegistry&)            = delete;
   AdapterRegistry& operator=(const AdapterRegistry&) = delete;
 
@@ -75,8 +75,8 @@ private:
   bool registerErasedJsonWriterIfAbsent(std::string_view mimeType, ErasedWriterFactory factory) noexcept;
 
   // nullptr when nothing is registered for the MIME type
-  std::unique_ptr<IDataWriter> createErasedJsonWriter(std::string_view mimeType, void* output, const void* type) const noexcept;
-  std::unique_ptr<IDataWriter> createProtobufWriter(std::string_view mimeType, google::protobuf::Message& output) const noexcept;
+  std::unique_ptr<DataWriter> createErasedJsonWriter(std::string_view mimeType, void* output, const void* type) const noexcept;
+  std::unique_ptr<DataWriter> createProtobufWriter(std::string_view mimeType, google::protobuf::Message& output) const noexcept;
 
   std::map<std::string, StringReaderFactory> stringReaders_;
   std::map<std::string, ProtobufReaderFactory> protobufReaders_;

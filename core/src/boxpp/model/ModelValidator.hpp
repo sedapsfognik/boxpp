@@ -1,6 +1,6 @@
 #pragma once
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <boxpp/model/CreateResult.hpp>
 
 #include <string_view>
@@ -23,10 +23,10 @@ namespace boxpp
  * @tparam ModelT The model type this validator creates and serializes
  */
 template<typename ModelT>
-class IModelValidator
+class ModelValidator
 {
 public:
-  virtual ~IModelValidator() noexcept;
+  virtual ~ModelValidator() noexcept = default;
 
   /// Result type for creation operations
   using CreateResult = boxpp::CreateResult<ModelT>;
@@ -40,13 +40,13 @@ public:
    * @param reader The data source to read and validate from
    * @return The valid model, or the error
    */
-  virtual CreateResult create(IDataReader& reader) noexcept = 0;
+  virtual CreateResult create(DataReader& reader) noexcept = 0;
 
   /**
    * @brief Create a model instance from raw data using a MIME type.
    *
    * Convenience method that creates the appropriate reader via DataReaderFactory
-   * and delegates to create(IDataReader&).
+   * and delegates to create(DataReader&).
    *
    * @tparam T The data type (std::string or google::protobuf::Message)
    * @param mimeType The MIME type to select the reader (e.g.,
@@ -60,4 +60,4 @@ public:
 
 } // namespace boxpp
 
-#include "IModelValidator.tpp"
+#include "ModelValidator.tpp"

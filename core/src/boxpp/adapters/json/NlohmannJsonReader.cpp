@@ -56,6 +56,9 @@ std::string_view NlohmannJsonReader::getMimeType() const noexcept
   return "application/json";
 }
 
+// Defined here, where nlohmann::json is complete.
+NlohmannJsonReader::~NlohmannJsonReader() noexcept = default;
+
 NlohmannJsonReader::NlohmannJsonReader(const nlohmann::json& json) noexcept
   : document_(std::make_unique<nlohmann::json>(json))
   , json_(*document_)
@@ -75,8 +78,6 @@ NlohmannJsonReader::NlohmannJsonReader(const std::string& jsonText) noexcept
   , raw_(jsonText)
 {
 }
-
-NlohmannJsonReader::~NlohmannJsonReader() = default;
 
 std::optional<std::string> NlohmannJsonReader::hasField(const std::string_view fieldName) const noexcept
 {
@@ -698,7 +699,7 @@ std::optional<std::string> NlohmannJsonReader::getArrayFieldSize(const std::stri
   return std::nullopt;
 }
 
-std::unique_ptr<IDataReader> NlohmannJsonReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
+std::unique_ptr<DataReader> NlohmannJsonReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
   if (!parsed_)
   {
@@ -751,7 +752,7 @@ std::unique_ptr<IDataReader> NlohmannJsonReader::getArrayFieldElement(const std:
   return std::make_unique<NlohmannJsonReader>(wrapper);
 }
 
-std::unique_ptr<IDataReader> NlohmannJsonReader::getNestedObjectField(const std::string_view fieldName) const noexcept
+std::unique_ptr<DataReader> NlohmannJsonReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
   if (!parsed_)
   {

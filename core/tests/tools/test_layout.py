@@ -35,8 +35,10 @@ class TestRules(unittest.TestCase):
         self.assertFlags("Foo.hpp", "class Foo\n{\n  Foo(int a) : a_(a)\n  {\n  }\n  int a_;\n};\n", "function body")
         self.assertFlags("Sum.hpp", "inline int sum(int a, int b) noexcept\n{\n  return a + b;\n}\n", "function body")
 
-    def test_default_is_a_definition(self):
-        self.assertFlags("Foo.hpp", "class Foo\n{\n  virtual ~Foo() = default;\n};\n", "= default")
+    def test_default_stays_on_the_declaration(self):
+        self.assertClean("Foo.hpp", "class Foo\n{\npublic:\n  virtual ~Foo() noexcept = default;\n};\n")
+        self.assertFlags("Foo.cpp", "#include \"Foo.hpp\"\n\nnamespace a\n{\n\nFoo::~Foo() noexcept = default;\n\n} // namespace a\n", "only `= default`")
+        self.assertClean("Foo.cpp", "struct Foo::Impl\n{\n};\nFoo::~Foo() noexcept = default;\nint Foo::f() const noexcept\n{\n  return 1;\n}\n")
 
     def test_declarations_and_data_are_fine(self):
         self.assertClean(
@@ -66,6 +68,9 @@ class TestRules(unittest.TestCase):
         self.assertFlags("errors.h", "int f();\n", ".h file")
         self.assertFlags("model_validator.hpp", "int f();\n", "not PascalCase")
         self.assertClean("main.cpp", "int main()\n{\n  return 0;\n}\n")
+        self.assertFlags("IDataReader.hpp", "class IDataReader\n{\n};\n", "I prefix")
+        self.assertClean("Id.hpp", "class Id\n{\n};\n")
+        self.assertClean("IntegerFieldValidator.hpp", "class IntegerFieldValidator\n{\n};\n")
 
     def test_a_source_defines_no_type_of_its_own(self):
         self.assertFlags("Foo.cpp", "namespace\n{\nstruct Helper\n{\n};\n}\n", "struct Helper defined in a .cpp")

@@ -660,7 +660,7 @@ std::optional<std::string> ProtobufMessageReader::isNestedObjectField(const std:
   return std::nullopt;
 }
 
-std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
+std::unique_ptr<DataReader> ProtobufMessageReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
   const ResolvedField resolved                   = resolveField(fieldName);
   const google::protobuf::FieldDescriptor* field = resolved.field;
@@ -734,7 +734,7 @@ std::unique_ptr<IDataReader> ProtobufMessageReader::getArrayFieldElement(const s
   }
 }
 
-std::unique_ptr<IDataReader> ProtobufMessageReader::getNestedObjectField(const std::string_view fieldName) const noexcept
+std::unique_ptr<DataReader> ProtobufMessageReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
   const ResolvedField resolved                   = resolveField(fieldName);
   const google::protobuf::FieldDescriptor* field = resolved.field;

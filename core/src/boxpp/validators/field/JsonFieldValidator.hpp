@@ -3,7 +3,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <boxpp/validators/field/FieldValidatorBase.hpp>
 
 namespace boxpp
@@ -18,7 +18,7 @@ public:
   explicit JsonFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false) noexcept;
 
   // Validate from a reader (used during createFromReader path)
-  std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
+  std::optional<std::string> validate(const DataReader& adapter) const noexcept;
 
   // Validate from a raw string value (used during createImpl path)
   std::optional<std::string> validateValue(const std::string& value) const noexcept;

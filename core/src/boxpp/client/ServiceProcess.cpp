@@ -12,8 +12,6 @@
 namespace boxpp
 {
 
-ServiceProcess::ServiceProcess() noexcept = default;
-
 ServiceProcess::~ServiceProcess() noexcept
 {
   stop();

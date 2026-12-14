@@ -482,7 +482,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, JsonNestedObjectField)
 
   EXPECT_FALSE(reader.isNestedObjectField("meta"));
 
-  const std::unique_ptr<boxpp::IDataReader> nested = reader.getNestedObjectField("meta");
+  const std::unique_ptr<boxpp::DataReader> nested = reader.getNestedObjectField("meta");
   ASSERT_NE(nested, nullptr);
 
   std::optional<std::string> foo;
@@ -507,7 +507,7 @@ TYPED_TEST(SqlppRowReaderBaseTest, JsonArrayField)
   EXPECT_FALSE(reader.getArrayFieldSize("tags", size));
   EXPECT_EQ(size, 3);
 
-  const std::unique_ptr<boxpp::IDataReader> elem = reader.getArrayFieldElement("tags", 0);
+  const std::unique_ptr<boxpp::DataReader> elem = reader.getArrayFieldElement("tags", 0);
   ASSERT_NE(elem, nullptr);
 }
 

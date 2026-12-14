@@ -17,7 +17,7 @@ namespace boxpp
 
 #ifdef BOXPP_USE_RAPIDJSON_ADAPTER
 
-WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(IDataWriter&)>& write) noexcept
+WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(DataWriter&)>& write) noexcept
 {
   rapidjson::Document document;
   RapidJsonWriter writer(document);
@@ -34,7 +34,7 @@ WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(IData
 
 #else
 
-WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(IDataWriter&)>& write) noexcept
+WriteResult<std::string> writeNestedJson(const std::function<WriteResult<>(DataWriter&)>& write) noexcept
 {
   nlohmann::json json;
   NlohmannJsonWriter writer(json);

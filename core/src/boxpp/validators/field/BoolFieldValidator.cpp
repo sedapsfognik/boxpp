@@ -10,7 +10,7 @@ BoolFieldValidator::BoolFieldValidator(const std::string& fieldName, const bool 
 {
 }
 
-std::optional<std::string> BoolFieldValidator::validate(const IDataReader& adapter) const noexcept
+std::optional<std::string> BoolFieldValidator::validate(const DataReader& adapter) const noexcept
 {
   const std::string& fieldName = getFieldName();
 

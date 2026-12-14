@@ -4,7 +4,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <boxpp/validators/field/FieldValidatorBase.hpp>
 
 namespace boxpp
@@ -23,7 +23,7 @@ public:
                                bool isOptional                        = false,
                                bool isNullable                        = false) noexcept;
 
-  std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
+  std::optional<std::string> validate(const DataReader& adapter) const noexcept;
 
 private:
   std::optional<std::uint64_t> minLength_;

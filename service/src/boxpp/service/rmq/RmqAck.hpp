@@ -32,7 +32,7 @@ public:
   const std::optional<std::string>& getError() const noexcept;
 
 private:
-  RmqResult() noexcept;
+  RmqResult() noexcept = default;
 
   RmqResult(std::string error, bool requeue) noexcept;
 

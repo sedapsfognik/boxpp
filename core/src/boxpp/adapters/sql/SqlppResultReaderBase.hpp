@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 
 #include <string_view>
 
@@ -25,10 +25,10 @@ namespace detail
 // to the rows (e.g. `items` of a `XxxList { items: array<Xxx> }` spec), and no
 // scalar field exists at the top level.
 template<typename RowReader>
-class SqlppResultReaderBase : public IDataReader
+class SqlppResultReaderBase : public DataReader
 {
 public:
-  ~SqlppResultReaderBase() noexcept override;
+  ~SqlppResultReaderBase() noexcept override = default;
 
   std::optional<std::string> hasField(std::string_view /*fieldName*/) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;
@@ -48,9 +48,9 @@ public:
   std::optional<std::string> getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept override;
   std::optional<std::string> isArrayField(std::string_view /*fieldName*/) const noexcept override;
   std::optional<std::string> getArrayFieldSize(std::string_view /*fieldName*/, std::uint64_t& size) const noexcept override;
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t index) const noexcept override;
+  std::unique_ptr<DataReader> getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t index) const noexcept override;
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
-  std::unique_ptr<IDataReader> getNestedObjectField(std::string_view /*fieldName*/) const noexcept override;
+  std::unique_ptr<DataReader> getNestedObjectField(std::string_view /*fieldName*/) const noexcept override;
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
   std::uint64_t size() const noexcept;
@@ -60,10 +60,10 @@ protected:
   template<typename ResultSet>
   explicit SqlppResultReaderBase(ResultSet& resultSet) noexcept;
 
-  SqlppResultReaderBase(const SqlppResultReaderBase& other);
-  SqlppResultReaderBase& operator=(const SqlppResultReaderBase& other);
-  SqlppResultReaderBase(SqlppResultReaderBase&& other) noexcept;
-  SqlppResultReaderBase& operator=(SqlppResultReaderBase&& other) noexcept;
+  SqlppResultReaderBase(const SqlppResultReaderBase& other)                = default;
+  SqlppResultReaderBase& operator=(const SqlppResultReaderBase& other)     = default;
+  SqlppResultReaderBase(SqlppResultReaderBase&& other) noexcept            = default;
+  SqlppResultReaderBase& operator=(SqlppResultReaderBase&& other) noexcept = default;
 
 private:
   static std::optional<std::string> notFound(std::string_view fieldName) noexcept;

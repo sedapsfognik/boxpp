@@ -7,9 +7,9 @@ namespace boxpp::detail
 {
 
 template<typename ElementValidator>
-bool ElementValidatorInvoker<ElementValidator>::validate(const IDataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
+bool ElementValidatorInvoker<ElementValidator>::validate(const DataReader& reader, const std::string& fieldName, const std::uint64_t index) noexcept
 {
-  const std::unique_ptr<IDataReader> elementReader = reader.getArrayFieldElement(fieldName, index);
+  const std::unique_ptr<DataReader> elementReader = reader.getArrayFieldElement(fieldName, index);
   if (!elementReader)
   {
     return false;

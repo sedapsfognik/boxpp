@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/ModelValidator.hpp>
 
 namespace boxpp
 {

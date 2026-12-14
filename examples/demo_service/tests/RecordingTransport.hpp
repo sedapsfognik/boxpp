@@ -6,11 +6,11 @@
 #include <map>
 #include <string>
 
-#include <boxpp/client/IHttpTransport.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 
 /// A transport that sends nothing: it remembers the last request and answers every request with
 /// `reply`.
-class RecordingTransport : public boxpp::IHttpTransport
+class RecordingTransport : public boxpp::HttpTransport
 {
 public:
   RecordedRequest last            = {};

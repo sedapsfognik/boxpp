@@ -21,21 +21,6 @@ std::optional<std::string> SqlppResultReaderBase<RowReader>::noScalar(std::strin
 }
 
 template<typename RowReader>
-SqlppResultReaderBase<RowReader>::~SqlppResultReaderBase() noexcept = default;
-
-template<typename RowReader>
-SqlppResultReaderBase<RowReader>::SqlppResultReaderBase(const SqlppResultReaderBase& other) = default;
-
-template<typename RowReader>
-SqlppResultReaderBase<RowReader>& SqlppResultReaderBase<RowReader>::operator=(const SqlppResultReaderBase& other) = default;
-
-template<typename RowReader>
-SqlppResultReaderBase<RowReader>::SqlppResultReaderBase(SqlppResultReaderBase&& other) noexcept = default;
-
-template<typename RowReader>
-SqlppResultReaderBase<RowReader>& SqlppResultReaderBase<RowReader>::operator=(SqlppResultReaderBase&& other) noexcept = default;
-
-template<typename RowReader>
 std::optional<std::string> SqlppResultReaderBase<RowReader>::hasField(std::string_view /*fieldName*/) const noexcept
 {
   return std::nullopt;
@@ -145,7 +130,7 @@ std::optional<std::string> SqlppResultReaderBase<RowReader>::getArrayFieldSize(s
 }
 
 template<typename RowReader>
-std::unique_ptr<IDataReader> SqlppResultReaderBase<RowReader>::getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t index) const noexcept
+std::unique_ptr<DataReader> SqlppResultReaderBase<RowReader>::getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t index) const noexcept
 {
   const RowReader* const row = elementAt(rows_, index);
   return row == nullptr ? nullptr : std::make_unique<RowReader>(*row);
@@ -158,7 +143,7 @@ std::optional<std::string> SqlppResultReaderBase<RowReader>::isNestedObjectField
 }
 
 template<typename RowReader>
-std::unique_ptr<IDataReader> SqlppResultReaderBase<RowReader>::getNestedObjectField(std::string_view /*fieldName*/) const noexcept
+std::unique_ptr<DataReader> SqlppResultReaderBase<RowReader>::getNestedObjectField(std::string_view /*fieldName*/) const noexcept
 {
   return nullptr;
 }

@@ -3,7 +3,7 @@
 #include <map>
 #include <string>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 
 namespace boxpp
 {
@@ -12,7 +12,7 @@ namespace boxpp
 //   UrlParamsReader reader("/balance/{playerId}", "/balance/123", "currency=USD");
 //   std::optional<int64_t> playerId;
 //   reader.getInt64Field("playerId", playerId);  // playerId == 123
-class UrlParamsReader : public IDataReader
+class UrlParamsReader : public DataReader
 {
 public:
   explicit UrlParamsReader(const std::string& queryString) noexcept;
@@ -39,9 +39,9 @@ public:
   std::optional<std::string> getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept override;
   std::optional<std::string> isArrayField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getArrayFieldSize(std::string_view fieldName, std::uint64_t& size) const noexcept override;
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
+  std::unique_ptr<DataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
-  std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
+  std::unique_ptr<DataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 private:

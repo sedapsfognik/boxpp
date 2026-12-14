@@ -8,9 +8,11 @@ apart from the code").
 Exit status 1 lists every violation as `file:line: rule`. The rules it can see:
 
 - no `.h` file (a third-party tool's output aside, which lives in `generated/` or `db/`);
-- a file name is PascalCase (`main.cpp` aside);
-- a `.hpp` has no function body and no `= default` (a `*Macros.hpp` header holds macros, whose
-  bodies expand in the handler's `.cpp`, so it is exempt from this rule only);
+- a file name is PascalCase (`main.cpp` aside) and has no `I` prefix (`DataReader.hpp`, never
+  `IDataReader.hpp`);
+- a `.hpp` has no function body (a `*Macros.hpp` header holds macros, whose bodies expand in the
+  handler's `.cpp`, so it is exempt from this rule only); `= default` is a declaration and stays
+  there, so a `.cpp` holding nothing but `= default` definitions is flagged;
 - a `.hpp` defines one thing: at most one class/struct/union/enum, and not one of them beside
   free functions;
 - the class, struct or enum a `.hpp` defines gives the file its name;
@@ -194,6 +196,8 @@ def check_text(path: str, text: str, location: Path = None) -> List[str]:
         problems.append(f"{path}:1: .h file: a header is .hpp")
     if name != "main" and not re.fullmatch(r"[A-Z][A-Za-z0-9]*", name):
         problems.append(f"{path}:1: file name {name!r} is not PascalCase")
+    if re.fullmatch(r"I[A-Z][a-z]\w*", name):
+        problems.append(f"{path}:1: file name {name!r} has an I prefix: an interface is named like any class ({name[1:]})")
     if suffix not in (".hpp", ".h", ".tpp", ".cpp"):
         return problems
     code = blank_preprocessor(blank_comments_and_strings(text))
@@ -202,8 +206,6 @@ def check_text(path: str, text: str, location: Path = None) -> List[str]:
         if not name.endswith("Macros"):
             for line in scan.bodies:
                 problems.append(f"{path}:{line}: function body in a header: define it in the .cpp (or the .tpp for a template)")
-            for m in DEFAULTED.finditer(code):
-                problems.append(f"{path}:{line_of(code, m.start())}: `= default` in a header: define it in the .cpp")
         defined = []  # a template and its specialisations are one thing
         for t in scan.types:
             if "::" not in t[1] and t[1] != "hash" and t[1] not in (d[1] for d in defined):
@@ -226,6 +228,11 @@ def check_text(path: str, text: str, location: Path = None) -> List[str]:
                 problems.append(f"{path}:1: {header.name} must include it as its last include")
     for line, kind in access_order_problems(code):
         problems.append(f"{path}:{line}: {kind} sections out of order: public first, then protected, then private")
+    if suffix == ".cpp" and DEFAULTED.search(code):
+        left = [line for line in DEFAULTED.sub(";", re.sub(r"^.*=\s*default\s*;", "", code, flags=re.M)).split("\n")
+                if line.strip() and not re.match(r"\s*(namespace\b|\}|\{|template\s*<)", line)]
+        if not left:
+            problems.append(f"{path}:1: only `= default` definitions: put them on the declarations in the .hpp and delete the file")
     if suffix == ".cpp" and "tests" not in p.parts:
         for kind, type_name, line in scan.types:
             if "::" not in type_name:

@@ -8,7 +8,7 @@
 #include <string>
 #include <variant>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 
 #include <string_view>
 
@@ -24,10 +24,10 @@ namespace detail
 // or PostgresSqlppRowReader (<boxpp/adapters/sql/PostgresSqlppRowReader.hpp>).
 // Copies every non-NULL field of a sqlpp11 result row (anything with _apply())
 // into a name → scalar map; SQL NULL is treated as "field absent".
-class SqlppRowReaderBase : public IDataReader
+class SqlppRowReaderBase : public DataReader
 {
 public:
-  ~SqlppRowReaderBase() noexcept override;
+  ~SqlppRowReaderBase() noexcept override = default;
 
   std::optional<std::string> hasField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> isNullField(std::string_view fieldName) const noexcept override;
@@ -53,10 +53,10 @@ public:
 
   std::optional<std::string> isArrayField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getArrayFieldSize(std::string_view fieldName, std::uint64_t& size) const noexcept override;
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
+  std::unique_ptr<DataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
 
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
-  std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
+  std::unique_ptr<DataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 protected:
@@ -65,10 +65,10 @@ protected:
   template<typename Row>
   explicit SqlppRowReaderBase(const Row& row) noexcept;
 
-  SqlppRowReaderBase(const SqlppRowReaderBase& other);
-  SqlppRowReaderBase& operator=(const SqlppRowReaderBase& other);
-  SqlppRowReaderBase(SqlppRowReaderBase&& other) noexcept;
-  SqlppRowReaderBase& operator=(SqlppRowReaderBase&& other) noexcept;
+  SqlppRowReaderBase(const SqlppRowReaderBase& other)                = default;
+  SqlppRowReaderBase& operator=(const SqlppRowReaderBase& other)     = default;
+  SqlppRowReaderBase(SqlppRowReaderBase&& other) noexcept            = default;
+  SqlppRowReaderBase& operator=(SqlppRowReaderBase&& other) noexcept = default;
 
   /// The stored value of a non-NULL field, or nullptr when the field is absent/NULL.
   const ScalarValue* findScalar(std::string_view fieldName) const noexcept;
@@ -79,7 +79,7 @@ private:
   bool fieldExists(std::string_view name) const noexcept;
 
   /// A JSON reader for a JSON text column, keyed by the field's own name.
-  std::optional<std::string> jsonFieldReader(std::string_view fieldName, std::unique_ptr<IDataReader>& reader) const noexcept;
+  std::optional<std::string> jsonFieldReader(std::string_view fieldName, std::unique_ptr<DataReader>& reader) const noexcept;
 
   /// The stored field as a Target number (one of the eight integers, float or double).
   template<typename Target>

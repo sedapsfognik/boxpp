@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-#include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/ModelValidator.hpp>
 #include <boxpp/model/WriteResult.hpp>
 #include <boxpp/service/rmq/RmqAck.hpp>
 #include <boxpp/service/rmq/RmqResult.hpp>

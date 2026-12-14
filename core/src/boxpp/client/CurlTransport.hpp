@@ -3,13 +3,13 @@
 #include <map>
 #include <string>
 
-#include <boxpp/client/IHttpTransport.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 #include <curl/curl.h>
 
 namespace boxpp
 {
 
-/// libcurl-based implementation of IHttpTransport.
+/// libcurl-based implementation of HttpTransport.
 ///
 /// Create a single instance and share it across all clients.
 /// Thread-safety: each call creates its own CURL handle — safe to call
@@ -17,7 +17,7 @@ namespace boxpp
 ///
 /// Remember to call curl_global_init(CURL_GLOBAL_ALL) once at program start
 /// (before the first request) and curl_global_cleanup() at exit.
-class CurlTransport : public IHttpTransport
+class CurlTransport : public HttpTransport
 {
 public:
   HttpClientResponse get(const std::string& url,

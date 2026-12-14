@@ -1,6 +1,6 @@
 #pragma once
 
-#include <boxpp/adapters/IDataWriter.hpp>
+#include <boxpp/adapters/DataWriter.hpp>
 #include <rapidjson/document.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
@@ -12,7 +12,7 @@ namespace boxpp
 //   rapidjson::Document doc;
 //   RapidJsonWriter writer(doc);
 //   writer.setStringField("name", "John");
-class RapidJsonWriter : public IDataWriter
+class RapidJsonWriter : public DataWriter
 {
 public:
   explicit RapidJsonWriter(rapidjson::Document& doc) noexcept;

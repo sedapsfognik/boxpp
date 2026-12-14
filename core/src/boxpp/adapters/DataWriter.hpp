@@ -13,10 +13,10 @@ namespace boxpp
 
 /// What a generated validator writes a model into: one implementation per target (JSON,
 /// protobuf, a database row…). commit() finishes the write.
-class IDataWriter
+class DataWriter
 {
 public:
-  virtual ~IDataWriter() noexcept;
+  virtual ~DataWriter() noexcept = default;
 
   virtual std::string_view getMimeType() const noexcept = 0;
   virtual CommitResult commit() noexcept                = 0;

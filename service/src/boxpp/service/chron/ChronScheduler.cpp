@@ -11,8 +11,6 @@
 namespace boxpp
 {
 
-ChronScheduler::ChronScheduler() noexcept = default;
-
 ChronScheduler::~ChronScheduler() noexcept
 {
   stop();

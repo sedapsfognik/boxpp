@@ -19,7 +19,7 @@ namespace boxpp
 class ServiceProcess
 {
 public:
-  ServiceProcess() noexcept;
+  ServiceProcess() noexcept = default;
   ~ServiceProcess() noexcept;
 
   ServiceProcess(const ServiceProcess&)            = delete;

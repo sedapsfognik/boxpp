@@ -6,7 +6,7 @@
 namespace boxpp
 {
 
-/// Raw HTTP response returned by IHttpTransport.
+/// Raw HTTP response returned by HttpTransport.
 struct HttpClientResponse
 {
   std::int32_t statusCode = 0;

@@ -68,9 +68,9 @@ TEST(ValidatorMemorySafety, HeapAllocatedValidatorCorrectLifetime)
 
 TEST(ValidatorMemorySafety, BaseClassNeverDeletesValidators)
 {
-  // Proof: ObjectValidatorBase stores const IFieldValidator*
+  // Proof: ObjectValidatorBase stores const FieldValidator*
   // It CANNOT delete because:
-  // 1. Pointers are const IFieldValidator* (interface), not concrete types
+  // 1. Pointers are const FieldValidator* (interface), not concrete types
   // 2. No ownership semantics (not std::unique_ptr)
   // 3. Derived class owns the actual objects
 

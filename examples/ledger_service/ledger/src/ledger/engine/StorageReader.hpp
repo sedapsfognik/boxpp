@@ -27,7 +27,7 @@ namespace ledger
 class StorageReader
 {
 public:
-  virtual ~StorageReader() noexcept;
+  virtual ~StorageReader() noexcept = default;
 
   virtual StorageResult<std::optional<AccountData>> findAccount(const Account& account) noexcept                                        = 0;
   virtual StorageResult<std::optional<AccountData>> account(const AccountId& id) noexcept                                               = 0;

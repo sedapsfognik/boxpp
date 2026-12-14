@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <rapidjson/document.h>
 
 namespace boxpp
@@ -12,7 +12,7 @@ namespace boxpp
 //   RapidJsonReader reader("{\"name\":\"John\",\"age\":30}");
 //   std::optional<std::string> name;
 //   reader.getStringField("name", name);  // name == "John"
-class RapidJsonReader : public IDataReader
+class RapidJsonReader : public DataReader
 {
 public:
   explicit RapidJsonReader(const rapidjson::Value& value) noexcept;
@@ -38,9 +38,9 @@ public:
   std::optional<std::string> getF64Field(std::string_view fieldName, std::optional<double>& value) const noexcept override;
   std::optional<std::string> isArrayField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getArrayFieldSize(std::string_view fieldName, std::uint64_t& size) const noexcept override;
-  std::unique_ptr<IDataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
+  std::unique_ptr<DataReader> getArrayFieldElement(std::string_view fieldName, std::uint64_t index) const noexcept override;
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
-  std::unique_ptr<IDataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
+  std::unique_ptr<DataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
 
 private:

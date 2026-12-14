@@ -404,7 +404,7 @@ std::optional<std::string> SpaceSeparatedStringReader::getArrayFieldSize(const s
   return "Field '" + std::string(fieldName) + "': arrays are not supported by SpaceSeparatedStringReader";
 }
 
-std::unique_ptr<IDataReader> SpaceSeparatedStringReader::getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t /*index*/) const noexcept
+std::unique_ptr<DataReader> SpaceSeparatedStringReader::getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t /*index*/) const noexcept
 {
   return nullptr;
 }
@@ -418,7 +418,7 @@ std::optional<std::string> SpaceSeparatedStringReader::isNestedObjectField(const
   return "Field '" + std::string(fieldName) + "': nested objects are not supported by SpaceSeparatedStringReader";
 }
 
-std::unique_ptr<IDataReader> SpaceSeparatedStringReader::getNestedObjectField(std::string_view /*fieldName*/) const noexcept
+std::unique_ptr<DataReader> SpaceSeparatedStringReader::getNestedObjectField(std::string_view /*fieldName*/) const noexcept
 {
   return nullptr;
 }

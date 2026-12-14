@@ -9,7 +9,7 @@
 #include <string>
 #include <variant>
 
-#include <boxpp/adapters/IDataWriter.hpp>
+#include <boxpp/adapters/DataWriter.hpp>
 
 #include <initializer_list>
 #include <string_view>
@@ -26,7 +26,7 @@ namespace detail
 // the setXxxField() methods, which only collect the values; commit() then runs
 // one INSERT (no row id given) or UPDATE ... WHERE id = <row id> through the
 // executor the database-specific writer installs.
-class SqlppRowWriterBase : public IDataWriter
+class SqlppRowWriterBase : public DataWriter
 {
 public:
   /// A written field's value: every integer widened to 64 bits, both floats to double.
@@ -34,7 +34,7 @@ public:
   /// What commit() runs: the database-specific INSERT or UPDATE of the collected fields.
   using Executor = std::function<CommitResult(const SqlppRowWriterBase&)>;
 
-  ~SqlppRowWriterBase() noexcept override;
+  ~SqlppRowWriterBase() noexcept override = default;
 
   SqlppRowWriterBase(const SqlppRowWriterBase&)            = delete;
   SqlppRowWriterBase& operator=(const SqlppRowWriterBase&) = delete;
@@ -81,12 +81,12 @@ public:
 
 protected:
   /// Insert mode.
-  SqlppRowWriterBase() noexcept;
+  SqlppRowWriterBase() noexcept = default;
   /// Update mode: UPDATE ... WHERE id = `id`.
   explicit SqlppRowWriterBase(uint64_t id) noexcept;
 
-  SqlppRowWriterBase(SqlppRowWriterBase&& other) noexcept;
-  SqlppRowWriterBase& operator=(SqlppRowWriterBase&& other) noexcept;
+  SqlppRowWriterBase(SqlppRowWriterBase&& other) noexcept            = default;
+  SqlppRowWriterBase& operator=(SqlppRowWriterBase&& other) noexcept = default;
 
 private:
   bool isSkipped(std::string_view fieldName) const noexcept;

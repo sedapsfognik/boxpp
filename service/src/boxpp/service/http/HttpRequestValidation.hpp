@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <boxpp/service/http/HttpRequest.hpp>
 #include <pistache/http.h>
 
@@ -60,7 +60,7 @@ void rejectHttpBody(Pistache::Http::ResponseWriter& res, const std::string& erro
 
 /// One reader per element of a JSON list body; std::nullopt (the 400 sent) when the body is not a
 /// JSON list.
-std::optional<std::vector<std::unique_ptr<IDataReader>>> readJsonListBody(const HttpRequest& req, Pistache::Http::ResponseWriter& res) noexcept;
+std::optional<std::vector<std::unique_ptr<DataReader>>> readJsonListBody(const HttpRequest& req, Pistache::Http::ResponseWriter& res) noexcept;
 
 } // namespace detail
 

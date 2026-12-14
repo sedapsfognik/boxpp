@@ -54,7 +54,7 @@ Procedures are skills:
 - **Style:** `boxpp::` namespace, trailing-underscore members, 2-space Allman braces.
 - **One thing per file, headers are pure interfaces** (`.claude/rules/cpp-code.md`, "Files";
   `tools/boxpp-layout` checks it): one class, enum or function set per file, named after it in
-  PascalCase; `.hpp` declares, `.cpp` defines (even `= default`), `.tpp` holds template bodies;
+  PascalCase; `.hpp` declares (`= default` included), `.cpp` defines, `.tpp` holds template bodies;
   never `.h`; `.hpp`/`.cpp` side by side under `src/`. No construct a reader must decode
   ("Readable at first sight": no metaprogramming, no immediately-invoked lambdas, no abbreviations).
 - **C++ code** (`.claude/rules/cpp-code.md`): only fixed-width integers (`std::int32_t`, never

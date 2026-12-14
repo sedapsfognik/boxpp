@@ -287,7 +287,7 @@ public:
 
     // Only UserProfileValidator can make a key (a passkey), so the validator is still the
     // only way to build one, with std::make_shared.
-    class ConstructKey { friend class UserProfileValidator; explicit ConstructKey() noexcept; };
+    class ConstructKey { friend class UserProfileValidator; explicit ConstructKey() noexcept = default; };
 
     // Public for std::make_shared, but it takes the key.
     UserProfile(ConstructKey, /* every field, in the spec's order */) noexcept;
@@ -435,7 +435,7 @@ auto [user, error] = UserProfileValidator::create<boxpp::UrlParamsReader>(queryS
 - `boxpp::MysqlSqlppResultReader` / `boxpp::PostgresSqlppResultReader` — a full SQL result set → list model (sqlpp11)
 - `boxpp::SpaceSeparatedStringReader` — whitespace-separated text (bot/CLI input)
 
-> Adding a new input source is as simple as implementing the `IDataReader`
+> Adding a new input source is as simple as implementing the `DataReader`
 > interface once — every existing model and validator then works with it for free.
 
 #### Writing to Any Output Format
@@ -482,12 +482,12 @@ Once you have a model object, it is:
 An abstraction for reading fields from any input format. Implementations exist for JSON, Protobuf, URL parameters, form data, and HTTP headers. The reader doesn't validate—it just extracts field values for the validator to check.
 
 <details>
-<summary>IDataReader interface</summary>
+<summary>DataReader interface</summary>
 
 ```cpp
-class IDataReader {
+class DataReader {
 public:
-  virtual ~IDataReader() noexcept = default;
+  virtual ~DataReader() noexcept = default;
 
   virtual std::string_view getMimeType() const = 0;
 
@@ -547,13 +547,13 @@ public:
   virtual std::optional<std::string>
   getArrayFieldSize(std::string_view fieldName,
                     size_t &size) const noexcept = 0;
-  virtual std::unique_ptr<IDataReader>
+  virtual std::unique_ptr<DataReader>
   getArrayFieldElement(std::string_view fieldName,
                        size_t index) const noexcept = 0;
 
   virtual std::optional<std::string>
   isNestedObjectField(std::string_view fieldName) const noexcept = 0;
-  virtual std::unique_ptr<IDataReader>
+  virtual std::unique_ptr<DataReader>
   getNestedObjectField(std::string_view fieldName) const noexcept = 0;
 };
 ```
@@ -564,12 +564,12 @@ public:
 An abstraction for writing fields to any output format. Implementations exist for JSON and Protobuf. Since model objects are guaranteed valid, serialization never fails.
 
 <details>
-<summary>IDataWriter interface</summary>
+<summary>DataWriter interface</summary>
 
 ```cpp
-class IDataWriter {
+class DataWriter {
 public:
-  virtual ~IDataWriter() noexcept = default;
+  virtual ~DataWriter() noexcept = default;
 
   virtual std::string_view getMimeType() const = 0;
 
@@ -1174,7 +1174,7 @@ adding a field to a parent never renumbers its children. Pin a number with
 ## Readers & Writers
 
 Every model is serialized and deserialized through a pair of thin adapter
-interfaces: **`IDataReader`** (input → model) and **`IDataWriter`** (model →
+interfaces: **`DataReader`** (input → model) and **`DataWriter`** (model →
 output). A validator's `create(reader)` pulls typed fields out of any reader, and
 `write(model, writer)` pushes them into any writer — so the *same* model contract
 is enforced no matter where the bytes come from or go to (JSON, Protobuf, HTTP
@@ -1445,7 +1445,7 @@ statement's row, so they are safe with many threads and services inserting at
 once.
 
 A database error is `result.error`: the writer catches the sqlpp11 connector's
-exception at the one call that runs the statement (`IDataWriter::commit()` returns a
+exception at the one call that runs the statement (`DataWriter::commit()` returns a
 `boxpp::CommitResult`).
 
 ---
@@ -1475,7 +1475,7 @@ if (res.ok()) {
 }
 ```
 
-- `IHttpTransport` — inject `CurlTransport` in production or a mock in tests
+- `HttpTransport` — inject `CurlTransport` in production or a mock in tests
 - `ClientResult<T>` / `ClientVoidResult` — result + error + status, `.ok()` helper
 - Request models are serialized and responses deserialized with boxpp validators
 
@@ -1485,7 +1485,7 @@ Generated `<ServiceName>Client.ts` ships with:
 - TypeScript interfaces for every referenced model (including transitive deps)
 - String/numeric enums for every referenced enum
 - A built-in `FetchTransport` (native `fetch`, no extra dependencies)
-- An `IHttpTransport` interface for injecting mocks or custom adapters
+- An `HttpTransport` interface for injecting mocks or custom adapters
 
 ### QML models
 
@@ -1539,7 +1539,7 @@ writer->setStringField("name", "John");
 ### No Runtime Overhead
 
 - No runtime adapter selection overhead
-- No extra vtable indirection beyond normal IDataReader/IDataWriter
+- No extra vtable indirection beyond normal DataReader/DataWriter
 - Smaller binary (only one JSON implementation linked)
 
 ### When to Use Each

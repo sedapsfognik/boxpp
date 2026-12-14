@@ -6,7 +6,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
-#include <boxpp/adapters/IDataWriter.hpp>
+#include <boxpp/adapters/DataWriter.hpp>
 #include <boxpp/service/ModelSerialization.hpp>
 #include <boxpp/service/detail/JsonWriting.hpp>
 
@@ -27,7 +27,7 @@ WriteResult<std::string> serializeOneOrList(const Model& model, const std::strin
   if (mimeType == "application/json")
   {
     return writeJson(mimeType,
-                     [&model](IDataWriter& writer)
+                     [&model](DataWriter& writer)
                      {
                        return Validator::write(model, writer);
                      });
@@ -50,7 +50,7 @@ WriteResult<std::string> serializeOneOrList(const std::vector<Element>& list, co
 {
   return writeJsonList(mimeType,
                        list.size(),
-                       [&list](const std::uint64_t i, IDataWriter& writer)
+                       [&list](const std::uint64_t i, DataWriter& writer)
                        {
                          const Element* const element = elementAt(list, i);
                          return element == nullptr ? WriteResult<>{"no element " + std::to_string(i), std::nullopt} : Validator::write(*element, writer);

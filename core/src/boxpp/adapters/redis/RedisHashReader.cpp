@@ -354,7 +354,7 @@ std::optional<std::string> RedisHashReader::getArrayFieldSize(const std::string_
   return "Field '" + std::string(fieldName) + "': arrays are not supported by RedisHashReader";
 }
 
-std::unique_ptr<IDataReader> RedisHashReader::getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t /*index*/) const noexcept
+std::unique_ptr<DataReader> RedisHashReader::getArrayFieldElement(std::string_view /*fieldName*/, std::uint64_t /*index*/) const noexcept
 {
   return nullptr;
 }
@@ -368,7 +368,7 @@ std::optional<std::string> RedisHashReader::isNestedObjectField(const std::strin
   return "Field '" + std::string(fieldName) + "': nested objects are not supported by RedisHashReader";
 }
 
-std::unique_ptr<IDataReader> RedisHashReader::getNestedObjectField(std::string_view /*fieldName*/) const noexcept
+std::unique_ptr<DataReader> RedisHashReader::getNestedObjectField(std::string_view /*fieldName*/) const noexcept
 {
   return nullptr;
 }

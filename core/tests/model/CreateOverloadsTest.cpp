@@ -1,6 +1,6 @@
 // A validator's create(fields…) and its create<Reader>(Reader&) don't compete: a
 // model whose one field is an array takes its vector through create(fields…), a
-// non-const one included (the template only takes an IDataReader).
+// non-const one included (the template only takes an DataReader).
 
 #include "models/SqlItemList.hpp"
 #include "models/SqlItemListValidator.hpp"

@@ -496,7 +496,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitWithoutExecutorReturnsNullopt)
 {
   TypeParam writer;
   writer.setInt32Field("x", 1);
-  IDataWriter& iWriter = writer;
+  DataWriter& iWriter = writer;
   EXPECT_EQ(iWriter.commit().id, std::nullopt);
 }
 
@@ -512,7 +512,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitWithExecutorCallsIt)
     });
   writer.setInt32Field("a", 1);
   writer.setStringField("b", "two");
-  IDataWriter& iWriter             = writer;
+  DataWriter& iWriter              = writer;
   const boxpp::CommitResult result = iWriter.commit();
   EXPECT_TRUE(called);
   ASSERT_TRUE(result.id.has_value());
@@ -527,7 +527,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitWithExecutorNoFieldsReturnsNullopt)
     {
       return CommitResult{1, std::nullopt};
     });
-  IDataWriter& iWriter = writer;
+  DataWriter& iWriter = writer;
   EXPECT_EQ(iWriter.commit().id, std::nullopt);
 }
 
@@ -543,7 +543,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitInsertModePassesCorrectState)
     });
   writer.setInt32Field("x", 1);
   writer.setStringField("y", "hello");
-  IDataWriter& iWriter         = writer;
+  DataWriter& iWriter          = writer;
   const boxpp::CommitResult id = iWriter.commit();
   ASSERT_TRUE(id.id.has_value());
   EXPECT_EQ(*id.id, 42);
@@ -560,7 +560,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitUpdateModePassesCorrectState)
       return CommitResult{static_cast<int64_t>(w.updateId().value_or(0)), std::nullopt};
     });
   writer.setInt32Field("buy_in", 2000);
-  IDataWriter& iWriter         = writer;
+  DataWriter& iWriter          = writer;
   const boxpp::CommitResult id = iWriter.commit();
   ASSERT_TRUE(id.id.has_value());
   EXPECT_EQ(*id.id, 77);
@@ -582,7 +582,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitRespectsSkippedFields)
   writer.setUInt64Field("id", 1);
   writer.setStringField("name", "test");
   writer.setInt64Field("created_at", 12345);
-  IDataWriter& iWriter         = writer;
+  DataWriter& iWriter          = writer;
   const boxpp::CommitResult id = iWriter.commit();
   ASSERT_TRUE(id.id.has_value());
   EXPECT_EQ(*id.id, 1);
@@ -590,7 +590,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitRespectsSkippedFields)
 
 TYPED_TEST(SqlppRowWriterBaseTest, CommitReturnsOptionalInt64)
 {
-  // Verify commit() is accessible via IDataWriter&
+  // Verify commit() is accessible via DataWriter&
   TypeParam writer;
   writer.setExecutor(
     [](const detail::SqlppRowWriterBase&) -> CommitResult
@@ -599,7 +599,7 @@ TYPED_TEST(SqlppRowWriterBaseTest, CommitReturnsOptionalInt64)
     });
   writer.setStringField("x", "val");
 
-  IDataWriter& iWriter             = writer;
+  DataWriter& iWriter              = writer;
   const boxpp::CommitResult result = iWriter.commit();
   ASSERT_TRUE(result.id.has_value());
   EXPECT_EQ(*result.id, 55);

@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include <boxpp/adapters/IDataWriter.hpp>
+#include <boxpp/adapters/DataWriter.hpp>
 #include <sw/redis++/redis++.h>
 
 #include <unordered_map>
@@ -10,7 +10,7 @@
 namespace boxpp
 {
 
-/// IDataWriter that accumulates field-value pairs and writes them to a Redis
+/// DataWriter that accumulates field-value pairs and writes them to a Redis
 /// hash via HSET on commit().
 ///
 /// All scalar types are serialised to their string representation:
@@ -31,7 +31,7 @@ namespace boxpp
 ///   writer.setInt64Field("player_id", 42);
 ///   writer.setF64Field("percent", 0.75);
 ///   writer.commit(); // HSET player:123 player_id 42 percent 0.75
-class RedisHashWriter : public IDataWriter
+class RedisHashWriter : public DataWriter
 {
 public:
   /// @p redis is the connection pool; @p key is the Redis hash key.

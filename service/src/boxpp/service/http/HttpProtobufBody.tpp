@@ -3,7 +3,7 @@
 #include <memory>
 
 #include <boxpp/adapters/protobuf/ProtobufMessageReader.hpp>
-#include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/ModelValidator.hpp>
 #include <boxpp/service/http/HttpProtobufBody.hpp>
 #include <boxpp/service/http/HttpRequestValidation.hpp>
 #include <boxpp/service/http/HttpSending.hpp>

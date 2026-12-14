@@ -30,7 +30,7 @@ public:
   const std::optional<std::string>& getError() const noexcept;
 
 private:
-  ChronResult() noexcept;
+  ChronResult() noexcept = default;
 
   explicit ChronResult(std::string reason) noexcept;
 

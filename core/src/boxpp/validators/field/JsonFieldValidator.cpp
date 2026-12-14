@@ -16,7 +16,7 @@ JsonFieldValidator::JsonFieldValidator(const std::string& fieldName, const bool 
 {
 }
 
-std::optional<std::string> JsonFieldValidator::validate(const IDataReader& adapter) const noexcept
+std::optional<std::string> JsonFieldValidator::validate(const DataReader& adapter) const noexcept
 {
   const std::string& fieldName = getFieldName();
 

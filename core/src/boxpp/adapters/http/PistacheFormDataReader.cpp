@@ -291,7 +291,7 @@ std::optional<std::string> PistacheFormDataReader::getArrayFieldSize(const std::
   return "Form data does not support arrays";
 }
 
-std::unique_ptr<IDataReader> PistacheFormDataReader::getArrayFieldElement(const std::string_view /*fieldName*/, const std::uint64_t /*index*/) const noexcept
+std::unique_ptr<DataReader> PistacheFormDataReader::getArrayFieldElement(const std::string_view /*fieldName*/, const std::uint64_t /*index*/) const noexcept
 {
   return nullptr;
 }
@@ -301,7 +301,7 @@ std::optional<std::string> PistacheFormDataReader::isNestedObjectField(const std
   return "Form data does not support nested objects";
 }
 
-std::unique_ptr<IDataReader> PistacheFormDataReader::getNestedObjectField(const std::string_view /*fieldName*/) const noexcept
+std::unique_ptr<DataReader> PistacheFormDataReader::getNestedObjectField(const std::string_view /*fieldName*/) const noexcept
 {
   return nullptr;
 }

@@ -6,11 +6,11 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <boxpp/adapters/http/PistacheFormDataReader.hpp>
 #include <boxpp/adapters/http/PistacheHeaderReader.hpp>
 #include <boxpp/adapters/http/UrlParamsReader.hpp>
-#include <boxpp/model/IModelValidator.hpp>
+#include <boxpp/model/ModelValidator.hpp>
 #include <boxpp/service/ModelFromJson.hpp>
 #include <boxpp/service/http/HttpRequestValidation.hpp>
 
@@ -44,7 +44,7 @@ std::shared_ptr<Model> parseJsonBody(const HttpRequest& req, Pistache::Http::Res
 template<typename Model, typename Validator>
 std::optional<std::vector<std::shared_ptr<Model>>> parseJsonListBody(const HttpRequest& req, Pistache::Http::ResponseWriter& res) noexcept
 {
-  const std::optional<std::vector<std::unique_ptr<IDataReader>>> readers = detail::readJsonListBody(req, res);
+  const std::optional<std::vector<std::unique_ptr<DataReader>>> readers = detail::readJsonListBody(req, res);
   if (!readers)
   {
     return std::nullopt;
@@ -52,7 +52,7 @@ std::optional<std::vector<std::shared_ptr<Model>>> parseJsonListBody(const HttpR
   std::vector<std::shared_ptr<Model>> items;
   items.reserve(readers->size());
   std::uint64_t index = 0; // the element's index, for the error
-  for (const std::unique_ptr<IDataReader>& reader : *readers)
+  for (const std::unique_ptr<DataReader>& reader : *readers)
   {
     const CreateResult<Model> item = reader ? Validator::read(*reader) : CreateResult<Model>{nullptr, std::string("the element could not be read")};
     if (item.error)

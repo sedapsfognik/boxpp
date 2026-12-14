@@ -16,7 +16,7 @@ DoubleFieldValidator<T>::DoubleFieldValidator(
 }
 
 template<typename T>
-std::optional<std::string> DoubleFieldValidator<T>::validate(const IDataReader& adapter) const noexcept
+std::optional<std::string> DoubleFieldValidator<T>::validate(const DataReader& adapter) const noexcept
 {
   const std::string& fieldName = getFieldName();
 

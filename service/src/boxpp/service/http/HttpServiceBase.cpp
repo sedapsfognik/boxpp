@@ -6,10 +6,6 @@
 #include <boxpp/service/http/HttpServiceBase.hpp>
 #include <spdlog/spdlog.h>
 
-HttpServiceBase::HttpServiceBase() noexcept = default;
-
-HttpServiceBase::~HttpServiceBase() noexcept = default;
-
 bool HttpServiceBase::init(const Pistache::Address& address, const std::uint64_t threads) noexcept
 {
   try // nothrow: Pistache

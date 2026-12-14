@@ -3,7 +3,7 @@
     boxpp js-client <spec.yaml> -o <dir> [--models <models dir>] [--enums <enums dir>]
 
 It has an interface for every model the endpoints use (and the models those use),
-the enums they name, a FetchTransport (native fetch) and an IHttpTransport to inject
+the enums they name, a FetchTransport (native fetch) and an HttpTransport to inject
 another. Methods return ClientResult<T> / ClientVoidResult, add JWT or API-key auth,
 build the query string, fill path parameters and write JSON bodies.
 """
@@ -451,7 +451,7 @@ def generate(spec: Dict,
 // TypeScript clients for {service_name}: {service_name}<Server>Client, one per
 // HTTP server (resources.http).
 // No runtime dependencies beyond native fetch (Node 18+ / browsers).
-// For older Node, polyfill fetch or implement IHttpTransport with node-fetch.
+// For older Node, polyfill fetch or implement HttpTransport with node-fetch.
 // =============================================================================
 
 {enum_section}// =============================================================================
@@ -464,7 +464,7 @@ def generate(spec: Dict,
 // Transport Abstraction
 // =============================================================================
 
-/** Raw HTTP response returned by IHttpTransport. */
+/** Raw HTTP response returned by HttpTransport. */
 export interface HttpClientResponse {{
   statusCode: number;
   contentType: string;
@@ -476,7 +476,7 @@ export interface HttpClientResponse {{
  * Implement once per HTTP library; reuse across all generated clients.
  * Swap for a mock in unit tests.
  */
-export interface IHttpTransport {{
+export interface HttpTransport {{
   get(url: string, headers: Record<string, string>): Promise<HttpClientResponse>;
   delete(url: string, headers: Record<string, string>): Promise<HttpClientResponse>;
   post(url: string, body: string, contentType: string, headers: Record<string, string>): Promise<HttpClientResponse>;
@@ -488,7 +488,7 @@ export interface IHttpTransport {{
  * Built-in transport implementation using the native fetch API.
  * Works in browsers, Deno, and Node.js 18+.
  */
-export class FetchTransport implements IHttpTransport {{
+export class FetchTransport implements HttpTransport {{
   constructor(private readonly baseUrl: string = "") {{}}
 
   get(url: string, headers: Record<string, string>): Promise<HttpClientResponse> {{
@@ -571,12 +571,12 @@ def _client_class(service_name: str, server: str, method_bodies: str) -> str:
  * ```
  */
 export class {service_name}Client {{
-  private readonly transport: IHttpTransport;
+  private readonly transport: HttpTransport;
   private readonly jwtProvider?: () => string | Promise<string>;
   private readonly apiKey?: string;
 
   constructor(options: {{
-    transport: IHttpTransport;
+    transport: HttpTransport;
     /** Called before each JWT-authenticated request to obtain a fresh token. */
     jwtProvider?: () => string | Promise<string>;
     /** Static key sent as X-Api-Key for api_key-authenticated endpoints. */

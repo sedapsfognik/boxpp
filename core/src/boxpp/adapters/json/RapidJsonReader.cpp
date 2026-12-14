@@ -567,7 +567,7 @@ std::optional<std::string> RapidJsonReader::getArrayFieldSize(const std::string_
   return std::nullopt;
 }
 
-std::unique_ptr<IDataReader> RapidJsonReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
+std::unique_ptr<DataReader> RapidJsonReader::getArrayFieldElement(const std::string_view fieldName, const std::uint64_t index) const noexcept
 {
   if (const std::optional<std::string> error = isArrayField(fieldName))
   {
@@ -620,7 +620,7 @@ std::optional<std::string> RapidJsonReader::isNestedObjectField(const std::strin
   return std::nullopt;
 }
 
-std::unique_ptr<IDataReader> RapidJsonReader::getNestedObjectField(const std::string_view fieldName) const noexcept
+std::unique_ptr<DataReader> RapidJsonReader::getNestedObjectField(const std::string_view fieldName) const noexcept
 {
   if (const std::optional<std::string> error = isNestedObjectField(fieldName))
   {

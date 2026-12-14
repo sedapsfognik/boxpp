@@ -37,9 +37,9 @@ set(BOXPP_PCH_STD
 set(BOXPP_PCH_MODELS
     ${BOXPP_PCH_STD}
     <boxpp/adapters/AdapterRegistry.hpp>
-    <boxpp/adapters/IDataReader.hpp>
-    <boxpp/adapters/IDataWriter.hpp>
-    <boxpp/model/IModelValidator.hpp>
+    <boxpp/adapters/DataReader.hpp>
+    <boxpp/adapters/DataWriter.hpp>
+    <boxpp/model/ModelValidator.hpp>
     <boxpp/validators/ErrorList.hpp>
     <boxpp/validators/field/ArrayFieldValidator.hpp>
     <boxpp/validators/field/BoolFieldValidator.hpp>

@@ -3,7 +3,7 @@
 #include <optional>
 #include <string>
 
-#include <boxpp/adapters/IDataReader.hpp>
+#include <boxpp/adapters/DataReader.hpp>
 #include <boxpp/validators/field/FieldValidatorBase.hpp>
 
 namespace boxpp
@@ -17,7 +17,7 @@ class IntegerEnumFieldValidator : public FieldValidatorBase
 public:
   IntegerEnumFieldValidator(const std::string& fieldName, bool isOptional = false, bool isNullable = false) noexcept;
 
-  std::optional<std::string> validate(const IDataReader& adapter) const noexcept;
+  std::optional<std::string> validate(const DataReader& adapter) const noexcept;
 
   std::optional<std::string> validateValue(EnumType value) const noexcept;
 };

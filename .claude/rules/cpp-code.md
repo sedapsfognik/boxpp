@@ -18,22 +18,26 @@ code the generators emit. They are decided; don't propose the alternatives again
   beside a class, no helper class beside functions. What is part of a class's own interface stays
   inside the class (a nested `Fields` struct, a `Ptr` alias).
 - **The file is named after what it holds**, exactly, in PascalCase: `Catalog.hpp` / `Catalog.cpp`
-  for `class Catalog`, `IDataReader.hpp` for `class IDataReader`. A set of functions is named after
+  for `class Catalog`, `DataReader.hpp` for `class DataReader`. A set of functions is named after
   its subject: `CheckedArithmetic.hpp`, `CheckedAccess.hpp`. Folders are lower-case words
   (`adapters/json`, `templates/casino`). A test file is `<Subject>Test.cpp`.
+- **An interface has no `I` prefix**, in its name or its file's: `DataReader`, `Model`,
+  `HttpTransport`. That it is abstract is what its pure virtual functions say.
 - **Three extensions**: `.hpp` declares, `.cpp` defines, `.tpp` defines a template's members.
   Never `.h` (a third-party tool's output aside, such as sqlpp11's tables or protobuf's `.pb.h`).
 - **A header is a pure interface: no function body in a `.hpp`.** Not an inline member, not a
-  constructor, not an empty one: `= default` is a definition too, so even a virtual destructor is
-  defined in the `.cpp` (`IDataReader::~IDataReader() noexcept = default;`). `= delete` and `= 0`
-  declare, so they stay. Default member initialisers are data, so they stay.
+  constructor, not an empty one. `= default`, `= delete` and `= 0` stay on the declaration
+  (`virtual ~DataReader() noexcept = default;`): no `.cpp` exists only to default a member. A
+  default goes in the `.cpp` only when it needs a type the header leaves incomplete (the
+  destructor of a class holding a `std::unique_ptr` to its `Impl`). Default member initialisers
+  are data, so they stay.
 - **Templates**: when the template is used with a known, closed set of arguments (the eight
   integer widths, the two JSON documents), its members are defined in the `.cpp` and every
   argument is instantiated explicitly at its end. Otherwise its member bodies go in `Name.tpp`
   beside `Name.hpp`, which includes it as its last line, so a reader of the `.hpp` still sees only
   declarations. Prefer a plain function or class to a template.
-- **Header and source sit side by side** under `src/`: `src/boxpp/model/IModelValidator.hpp` next
-  to `IModelValidator.cpp`. `src/` is the include root (`<boxpp/model/IModelValidator.hpp>`,
+- **Header and source sit side by side** under `src/`: `src/boxpp/model/ModelValidator.hpp` next
+  to `ModelValidator.cpp`. `src/` is the include root (`<boxpp/model/ModelValidator.hpp>`,
   `"ledger/core/Catalog.hpp"`); there is no separate `include/` tree.
 - A `.cpp` may keep the helper functions only it uses in an unnamed namespace at its top. A helper
   type gets its own file like any other (under `detail/` when it isn't public).
@@ -43,7 +47,7 @@ code the generators emit. They are decided; don't propose the alternatives again
   nested type the public interface names is public (a constructor's key is a public class whose
   constructor only its friend can call).
 - `tools/boxpp-layout` checks what it can see of these rules (run by the Python suite, so the
-  Docker build fails on a violation): no `.h`, PascalCase names, no body or `= default` in a
+  Docker build fails on a violation): no `.h`, PascalCase names without an `I` prefix, no body in a
   `.hpp` (a `*Macros.hpp` holds macros and is exempt), one type or one function set per header,
   named after it, a `.tpp` included last by its `.hpp`, no type of its own in a `.cpp`, and
   public, protected, private in that order in every class. Its

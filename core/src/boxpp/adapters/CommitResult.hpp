@@ -7,7 +7,7 @@
 namespace boxpp
 {
 
-/// What IDataWriter::commit() did: the row id a database write stored (an INSERT's new id,
+/// What DataWriter::commit() did: the row id a database write stored (an INSERT's new id,
 /// an UPDATE's id), or the error that stopped it. A writer that only builds a document
 /// (JSON, protobuf) commits nothing and returns {}.
 struct CommitResult

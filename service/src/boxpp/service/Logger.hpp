@@ -25,8 +25,8 @@ public:
   Logger(const Logger&)            = delete;
   Logger& operator=(const Logger&) = delete;
 
-  Logger(Logger&&) noexcept;
-  Logger& operator=(Logger&&) noexcept;
+  Logger(Logger&&) noexcept            = default;
+  Logger& operator=(Logger&&) noexcept = default;
 
   bool isInitialized() const noexcept;
 
