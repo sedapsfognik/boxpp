@@ -6,4 +6,5 @@ properties:
   accounts_checked: u64
   postings_checked: u64
   journal_entries_checked: u64
+  last_journal_entry_id: u64 # the highest journal entry id the run checked (0 - none): where the next run can start
   error: optional<Message> # the storage failed - the run stopped there

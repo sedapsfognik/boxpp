@@ -12,6 +12,8 @@
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/storage/detail/MemoryRows.hpp"
 
+#include <algorithm>
+#include <map>
 #include <set>
 #include <string>
 
@@ -101,6 +103,46 @@ StorageResult<AccountId> MemoryTx::resolveAccount(const Account& account) noexce
       tables_.accounts.erase(id);
     });
   return StorageResult<AccountId>::of(id);
+}
+
+StorageResult<std::vector<AccountData>> MemoryTx::resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept
+{
+  std::vector<AccountId> ids;
+  for (const Account& account : accounts)
+  {
+    const StorageResult<AccountId> resolved = resolveAccount(account);
+    const AccountId* const id               = valueOf(resolved);
+    if (!id)
+    {
+      return StorageResult<std::vector<AccountData>>::fail(failureOf(resolved));
+    }
+    ids.push_back(*id);
+  }
+  // Locked like any posting's accounts (lockAccounts, ascending ids), so injected failures apply.
+  std::vector<AccountId> sortedIds = ids;
+  std::sort(sortedIds.begin(), sortedIds.end());
+  const StorageResult<std::vector<AccountData>> locked = lockAccounts(sortedIds);
+  const std::vector<AccountData>* const lockedRows     = valueOf(locked);
+  if (!lockedRows)
+  {
+    return StorageResult<std::vector<AccountData>>::fail(failureOf(locked));
+  }
+  std::map<AccountId, AccountData> byId;
+  for (const AccountData& row : *lockedRows)
+  {
+    byId.insert_or_assign(row.id(), row);
+  }
+  std::vector<AccountData> rows;
+  for (const AccountId& id : ids)
+  {
+    const AccountData* const row = boxpp::valueAt(byId, id);
+    if (!row)
+    {
+      return StorageResult<std::vector<AccountData>>::fail(missingRow("account", id.value()));
+    }
+    rows.push_back(*row);
+  }
+  return StorageResult<std::vector<AccountData>>::of(std::move(rows));
 }
 
 StorageResult<std::vector<AccountData>> MemoryTx::lockAccounts(const std::vector<AccountId>& sortedIds) noexcept

@@ -21,6 +21,11 @@ StorageResult<AccountId> FaultyTx::resolveAccount(const Account& account) noexce
   return failing() ? StorageResult<AccountId>::fail(failure()) : inner_->resolveAccount(account);
 }
 
+StorageResult<std::vector<AccountData>> FaultyTx::resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept
+{
+  return failing() ? StorageResult<std::vector<AccountData>>::fail(failure()) : inner_->resolveAndLockAccounts(accounts);
+}
+
 StorageResult<std::vector<AccountData>> FaultyTx::lockAccounts(const std::vector<AccountId>& sortedIds) noexcept
 {
   return failing() ? StorageResult<std::vector<AccountData>>::fail(failure()) : inner_->lockAccounts(sortedIds);

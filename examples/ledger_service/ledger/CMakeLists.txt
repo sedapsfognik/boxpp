@@ -20,8 +20,6 @@ set(LEDGER_POSTGRES_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/PostgresQueries.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/PostgresRows.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/PostgresTx.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/PostgresWrite.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/SqlParameters.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/ledger/storage/detail/SqlppBoundary.cpp)
 
 # --- ledger_core: generic engine, in-memory storage, operations, reconciliation (no I/O deps) ----

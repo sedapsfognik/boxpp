@@ -32,6 +32,10 @@ public:
 
   // The id of this account, creating it (balance 0, seq 0, open) if needed.
   virtual StorageResult<AccountId> resolveAccount(const Account& account) noexcept = 0;
+  // Every account of a posting, created (balance 0, seq 0, open) where it doesn't exist yet, and all
+  // locked in ascending id order, in one call (one round trip on PostgreSQL); the rows in the order of
+  // `accounts`, which hold no account twice.
+  virtual StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept = 0;
   // Locks the accounts (ids in ascending order) and returns them, same order.
   virtual StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept = 0;
   // The committed journal entry with this idempotency key (locking read), if any.

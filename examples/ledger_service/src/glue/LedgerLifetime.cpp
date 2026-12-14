@@ -6,6 +6,7 @@
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/operations/chart/StandardCatalog.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
+#include "ledger/storage/ReadReplicaReader.hpp"
 #include "src/glue/RunningLedger.hpp"
 #include "src/glue/StorageFailureText.hpp"
 
@@ -58,6 +59,22 @@ ledger::Ledger& inertLedger() noexcept
 ledger::pg::Lease leaseConnection(LedgerService& service) noexcept
 {
   std::optional<boxpp::PostgresConnectionGuard> guard = service.ledgerPostgres().acquireConnection();
+  if (!guard)
+  {
+    return ledger::pg::Lease{};
+  }
+  const auto held                           = std::make_shared<boxpp::PostgresConnectionGuard>(std::move(*guard));
+  sqlpp::postgresql::connection& connection = **held;
+  return ledger::pg::Lease{
+    .connection = &connection,
+    .poolGuard  = held,
+  };
+}
+
+// The same from the read replica's pool (the database's own when the settings name no replica).
+ledger::pg::Lease leaseReplicaConnection(LedgerService& service) noexcept
+{
+  std::optional<boxpp::PostgresConnectionGuard> guard = service.ledgerPostgres().acquireReadReplicaConnection();
   if (!guard)
   {
     return ledger::pg::Lease{};
@@ -125,10 +142,16 @@ bool startLedger(LedgerService& service) noexcept
   {
     return false;
   }
+  const auto replica = std::make_shared<ledger::pg::PostgresStorage>(
+    [&service]() noexcept
+    {
+      return leaseReplicaConnection(service);
+    });
   running = std::make_unique<RunningLedger>(RunningLedger{
-    .catalog = catalog,
-    .storage = storage,
-    .ledger  = std::make_unique<ledger::Ledger>(catalog, storage, ledgerOptions()),
+    .catalog         = catalog,
+    .storage         = storage,
+    .reconcileReader = std::make_shared<ledger::ReadReplicaReader>(replica, storage),
+    .ledger          = std::make_unique<ledger::Ledger>(catalog, storage, ledgerOptions()),
   });
   spdlog::info("[ledger] chart in sync with postgres 'ledger': {} account types, {} operations", catalog->accountTypes().size(), catalog->operations().size());
   return true;

@@ -3,29 +3,364 @@
 // Generated at build time from db/ledger/schema.sql: db::ledger::LedgerAccount, …
 #include "AccountDataValidator.hpp"
 #include "JournalEntryHeaderDataValidator.hpp"
+#include "WrittenJournalEntryDataValidator.hpp"
 #include "db/ledger.h"
+#include "generated/cpp/enums/AccountStatusConversions.hpp"
+#include "ledger/core/AsResult.hpp"
+#include "ledger/core/JsonText.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/storage/RawSql.hpp"
 #include "ledger/storage/detail/PostgresColumns.hpp"
 #include "ledger/storage/detail/PostgresQueries.hpp"
 #include "ledger/storage/detail/PostgresRows.hpp"
-#include "ledger/storage/detail/PostgresWrite.hpp"
 #include "ledger/storage/detail/SqlppBoundary.hpp"
 
+#include <charconv>
 #include <chrono>
 #include <cstdint>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include <boxpp/CheckedAccess.hpp>
+#include <boxpp/Fnv1a.hpp>
 #include <sqlpp11/postgresql/postgresql.h>
 #include <sqlpp11/sqlpp11.h>
+
+#include <libpq-fe.h>
+#include <string_view>
 
 // `auto` in this file names only a sqlpp11 type (a statement, a query's result, one of its rows), whose
 // name is the library's own operation.
 
 namespace ledger::pg
 {
+
+namespace
+{
+
+// A statement's parameters for libpq's PQexecParams, as text ($1, $2, …); NULL where a value is absent.
+using Parameters = std::vector<std::optional<std::string>>;
+
+// A new parameter holding `value`: its placeholder in the statement, cast to `type`.
+std::string parameter(Parameters& parameters, const std::optional<std::string>& value, const std::string& type) noexcept
+{
+  parameters.push_back(value);
+  return "$" + std::to_string(parameters.size()) + "::" + type;
+}
+
+std::string number(Parameters& parameters, const std::int64_t value) noexcept
+{
+  return parameter(parameters, std::to_string(value), "bigint");
+}
+
+std::string text(Parameters& parameters, const std::string& value) noexcept
+{
+  return parameter(parameters, value, "text");
+}
+
+std::string flag(Parameters& parameters, const bool value) noexcept
+{
+  return parameter(parameters, std::string(value ? "true" : "false"), "boolean");
+}
+
+// A libpq result, cleared when it goes.
+using PgResult = std::unique_ptr<PGresult, void (*)(PGresult*)>;
+
+// A prepared statement's name: its text's FNV-1a, so one text is one statement on a connection.
+std::string preparedName(const std::string& sql) noexcept
+{
+  boxpp::Fnv1a hash;
+  for (const std::uint8_t byte : sql)
+  {
+    hash.addByte(byte);
+  }
+  return "ledger_" + std::to_string(hash.value());
+}
+
+// Runs `sql` with `parameters` as a prepared statement: prepared once per connection (the first
+// time the connection sees its text; a posting's statements take a few shapes), so PostgreSQL plans
+// it once, not on every posting. The connections it prepared on are remembered by server process and
+// socket, so a new connection prepares again.
+PgResult executePrepared(PGconn* const handle, const std::string& sql, const Parameters& parameters) noexcept
+{
+  static std::mutex mutex;
+  static std::set<std::string> prepared;
+  const std::string name = preparedName(sql);
+  const std::string key  = std::to_string(PQbackendPID(handle)) + ":" + std::to_string(PQsocket(handle)) + ":" + name;
+  // libpq counts parameters in an int: a posting has a few dozen values, far below its limit.
+  const std::uint64_t count = parameters.size();
+  if (count > 65535)
+  {
+    return PgResult(nullptr, PQclear);
+  }
+  std::vector<const char*> values;
+  values.reserve(parameters.size());
+  for (const std::optional<std::string>& value : parameters)
+  {
+    values.push_back(value ? value->c_str() : nullptr);
+  }
+  bool known = false;
+  {
+    const std::lock_guard<std::mutex> lock(mutex);
+    known = prepared.contains(key);
+  }
+  if (!known)
+  {
+    const PgResult preparation(PQprepare(handle, name.c_str(), sql.c_str(), static_cast<int>(count), nullptr), PQclear);
+    const char* const state    = preparation ? PQresultErrorField(preparation.get(), PG_DIAG_SQLSTATE) : nullptr;
+    const bool alreadyPrepared = state && std::string_view(state) == "42P05";
+    if (!preparation || (PQresultStatus(preparation.get()) != PGRES_COMMAND_OK && !alreadyPrepared))
+    {
+      return PgResult(nullptr, PQclear);
+    }
+    const std::lock_guard<std::mutex> lock(mutex);
+    prepared.insert(key);
+  }
+  return PgResult(PQexecPrepared(handle, name.c_str(), static_cast<int>(count), values.data(), nullptr, nullptr, 0), PQclear);
+}
+
+template<typename Text>
+std::optional<std::string> textOf(const std::optional<Text>& value) noexcept
+{
+  return value ? std::optional<std::string>(value->value()) : std::nullopt;
+}
+
+std::optional<std::string> numberOf(const std::optional<JournalEntryId>& value) noexcept
+{
+  return value ? std::optional<std::string>(std::to_string(asBigint(*value))) : std::nullopt;
+}
+
+// The journal entry's INSERT, inserting nothing on a duplicate key or reversal.
+std::string journalEntryPart(const NewJournalEntryData& entry, Parameters& parameters) noexcept
+{
+  return "je AS (INSERT INTO ledger_journal_entry (operation_id, operation_version, reason_id, service, idempotency_key, request_hash, metadata, "
+         "reverses_journal_entry_id, actor, comment) VALUES (" +
+         number(parameters, enumAsBigint(entry.operation_id())) + ", " + number(parameters, std::int64_t{entry.operation_version().value()}) + ", " +
+         number(parameters, enumAsBigint(entry.reason_id())) + ", " + text(parameters, entry.service().value()) + ", " +
+         parameter(parameters, textOf(entry.idempotency_key()), "text") + ", " + text(parameters, entry.request_hash().value()) + ", " +
+         parameter(parameters, entry.metadata(), "jsonb") + ", " + parameter(parameters, numberOf(entry.reverses_journal_entry_id()), "bigint") + ", " +
+         parameter(parameters, textOf(entry.actor()), "text") + ", " + parameter(parameters, textOf(entry.comment()), "text") +
+         ") ON CONFLICT DO NOTHING RETURNING id)";
+}
+
+std::string linksPart(const std::vector<JournalEntryLink>& links, Parameters& parameters) noexcept
+{
+  std::string rows;
+  for (const JournalEntryLink& link : links)
+  {
+    rows += (rows.empty() ? "(" : ", (") + number(parameters, enumAsBigint(link.type_id())) + ", " + text(parameters, link.ref().value()) + ")";
+  }
+  return "lk AS (INSERT INTO ledger_journal_entry_link (journal_entry_id, type_id, ref) SELECT je.id, v.type_id, v.ref FROM je, (VALUES " + rows +
+         ") AS v (type_id, ref))";
+}
+
+// The transfers' ids from their sequence, numbered in order, then the transfers and their postings.
+std::string transfersPart(const std::vector<TransferWriteData>& transfers, Parameters& parameters) noexcept
+{
+  std::string transferRows;
+  std::string postingRows;
+  std::int64_t order = 0;
+  for (const TransferWriteData& transfer : transfers)
+  {
+    ++order;
+    transferRows += (transferRows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, asBigint(transfer.from_account_id())) + ", " +
+                    number(parameters, asBigint(transfer.to_account_id())) + ", " + number(parameters, transfer.amount().value()) + ", " +
+                    parameter(parameters, textOf(transfer.group_ref()), "text") + ")";
+    for (const PostingLegData* const leg : {&transfer.debit(), &transfer.credit()})
+    {
+      postingRows += (postingRows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, asBigint(leg->account_id())) + ", " +
+                     number(parameters, asBigint(leg->seq())) + ", " + number(parameters, leg->amount().value()) + ", " +
+                     number(parameters, leg->balance_after().value()) + ")";
+    }
+  }
+  return "tid AS (SELECT nextval('ledger_transfer_id_seq') AS id, ord FROM je, generate_series(1, " + std::to_string(order) +
+         ") AS ord), "
+         "tr AS (INSERT INTO ledger_transfer (id, journal_entry_id, from_account_id, to_account_id, amount, group_ref) "
+         "SELECT tid.id, je.id, v.from_id, v.to_id, v.amount, v.group_ref FROM je, tid JOIN (VALUES " +
+         transferRows +
+         ") AS v (ord, from_id, to_id, amount, group_ref) USING (ord)), "
+         "po AS (INSERT INTO ledger_posting (journal_entry_id, transfer_id, account_id, seq, amount, balance_after) "
+         "SELECT je.id, tid.id, v.account_id, v.seq, v.amount, v.balance_after FROM je, tid JOIN (VALUES " +
+         postingRows + ") AS v (ord, account_id, seq, amount, balance_after) USING (ord))";
+}
+
+// Every account's balance, seq and close in one UPDATE, each row guarded by the seq the engine locked.
+std::string accountsPart(const std::vector<AccountWriteData>& accounts, Parameters& parameters) noexcept
+{
+  std::string rows;
+  for (const AccountWriteData& account : accounts)
+  {
+    rows += (rows.empty() ? "(" : ", (") + number(parameters, asBigint(account.account_id())) + ", " + number(parameters, account.balance().value()) + ", " +
+            number(parameters, asBigint(account.seq())) + ", " + number(parameters, asBigint(account.expected_seq())) + ", " +
+            flag(parameters, account.close()) + ")";
+  }
+  const std::string open   = std::to_string(enumAsBigint(AccountStatus::Open));
+  const std::string closed = std::to_string(enumAsBigint(AccountStatus::Closed));
+  return "up AS (UPDATE ledger_account AS account SET balance = v.balance, seq = v.seq, "
+         "status_id = CASE WHEN v.close AND account.status_id = " +
+         open + " THEN " + closed +
+         " ELSE account.status_id END, "
+         "closed_at = CASE WHEN v.close AND account.status_id = " +
+         open + " THEN now() ELSE account.closed_at END FROM je, (VALUES " + rows +
+         ") AS v (id, balance, seq, expected_seq, close) WHERE account.id = v.id AND account.seq = v.expected_seq RETURNING account.id)";
+}
+
+std::optional<std::uint64_t> numberIn(const std::string_view text) noexcept
+{
+  std::uint64_t number    = 0;
+  const char* const last  = text.data() + text.size(); // safe: from_chars reads [data, data + size)
+  const auto [end, error] = std::from_chars(text.data(), last, number);
+  return error == std::errc{} && end == last ? std::optional<std::uint64_t>(number) : std::nullopt;
+}
+
+StorageFailure failureOfResult(const PGresult* const result, const PGconn* const connection) noexcept
+{
+  const char* const state   = result ? PQresultErrorField(result, PG_DIAG_SQLSTATE) : nullptr;
+  const std::string code    = state ? state : "";
+  const std::string message = result ? PQresultErrorMessage(result) : PQerrorMessage(connection);
+  if (code == "40P01" || code == "40001")
+  {
+    return storageFailure(StorageFault::Retryable, message);
+  }
+  if (code == "23505")
+  {
+    return storageFailure(StorageFault::Duplicate, message);
+  }
+  return storageFailure(StorageFault::Failed, message.empty() ? "the posting's write failed" : message);
+}
+
+// Reads the statement's one row: the journal entry's id (NULL on a duplicate), how many accounts the
+// seq guards let through, and the transfers' ids in order.
+StorageResult<WrittenJournalEntryData> writtenFrom(const PGresult* const result, const std::uint64_t accounts) noexcept
+{
+  if (PQntuples(result) != 1 || PQnfields(result) != 3)
+  {
+    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Failed, "the posting's write answered no row");
+  }
+  if (PQgetisnull(result, 0, 0) == 1)
+  {
+    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Duplicate, "the idempotency key or the reversed journal entry is already recorded");
+  }
+  const std::optional<std::uint64_t> journalEntry = numberIn(PQgetvalue(result, 0, 0));
+  const std::optional<std::uint64_t> updated      = numberIn(PQgetvalue(result, 0, 1));
+  if (!journalEntry || !updated)
+  {
+    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, "the posting's write answered an id that isn't a number");
+  }
+  if (*updated != accounts)
+  {
+    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::ConcurrencyViolation, "seq guard failed on one of the posting's ledger accounts");
+  }
+  std::vector<TransferId> transferIds;
+  const std::string ids = PQgetisnull(result, 0, 2) == 1 ? std::string() : std::string(PQgetvalue(result, 0, 2));
+  for (std::uint64_t start = 0; start < ids.size();)
+  {
+    const std::uint64_t comma                  = ids.find(',', start) == std::string::npos ? ids.size() : ids.find(',', start);
+    const std::optional<std::uint64_t> id      = numberIn(boxpp::slice(ids, start, comma - start));
+    const std::optional<TransferId> transferId = id ? TransferId::create(*id).value : std::nullopt;
+    if (!transferId)
+    {
+      return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, "the posting's write answered a transfer id that isn't one");
+    }
+    transferIds.push_back(*transferId);
+    start = comma + 1;
+  }
+  const std::optional<JournalEntryId> journalEntryId = JournalEntryId::create(*journalEntry).value;
+  if (!journalEntryId)
+  {
+    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, "the posting's write answered a journal entry id that isn't one");
+  }
+  const Result<WrittenJournalEntryData> written = asResult(WrittenJournalEntryDataValidator::create({
+    .journal_entry_id = *journalEntryId,
+    .transfer_ids     = std::move(transferIds),
+  }));
+  return written.value ? StorageResult<WrittenJournalEntryData>::of(*written.value)
+                       : StorageResult<WrittenJournalEntryData>::fail(StorageFault::Corrupt, written.error);
+}
+
+// The statement that finds a posting's accounts and locks them in ascending id order, creates the
+// ones that don't exist yet (locked by their insert), and answers each one's id, balance, seq and
+// status in the order asked.
+std::string resolveAndLockStatement(const std::vector<Account>& accounts, Parameters& parameters) noexcept
+{
+  std::string rows;
+  std::int64_t order = 0;
+  for (const Account& account : accounts)
+  {
+    ++order;
+    rows += (rows.empty() ? "(" : ", (") + number(parameters, order) + ", " + number(parameters, enumAsBigint(account.type_id())) + ", " +
+            number(parameters, asBigint(account.owner_id())) + ", " + number(parameters, enumAsBigint(account.money_type_id())) + ", " +
+            number(parameters, enumAsBigint(account.currency_id())) + ", " + text(parameters, account.ref().value()) + ")";
+  }
+  const std::string sameAccount =
+    "a.type_id = w.type_id AND a.owner_id = w.owner_id AND a.money_type_id = w.money_type_id AND "
+    "a.currency_id = w.currency_id AND a.ref = w.ref";
+  return "WITH wanted (ord, type_id, owner_id, money_type_id, currency_id, ref) AS (VALUES " + rows +
+         "), "
+         "found AS (SELECT w.ord, a.id, a.balance, a.seq, a.status_id FROM wanted w JOIN ledger_account a ON " +
+         sameAccount +
+         " ORDER BY a.id FOR UPDATE OF a), "
+         "created AS (INSERT INTO ledger_account (type_id, owner_id, money_type_id, currency_id, ref, status_id) "
+         "SELECT w.type_id, w.owner_id, w.money_type_id, w.currency_id, w.ref, " +
+         std::to_string(enumAsBigint(AccountStatus::Open)) +
+         " FROM wanted w WHERE NOT EXISTS (SELECT 1 FROM found f WHERE f.ord = w.ord) "
+         "ON CONFLICT DO NOTHING RETURNING id, type_id, owner_id, money_type_id, currency_id, ref, balance, seq, status_id) "
+         "SELECT w.ord, coalesce(f.id, a.id), coalesce(f.balance, a.balance), coalesce(f.seq, a.seq), coalesce(f.status_id, a.status_id) "
+         "FROM wanted w LEFT JOIN found f ON f.ord = w.ord LEFT JOIN created a ON " +
+         sameAccount + " ORDER BY w.ord";
+}
+
+std::optional<std::int64_t> signedIn(const std::string_view text) noexcept
+{
+  std::int64_t number     = 0;
+  const char* const last  = text.data() + text.size(); // safe: from_chars reads [data, data + size)
+  const auto [end, error] = std::from_chars(text.data(), last, number);
+  return error == std::errc{} && end == last ? std::optional<std::int64_t>(number) : std::nullopt;
+}
+
+// Row `row` of the statement above, for `account`: nullopt when the account was created by another
+// posting after this statement's snapshot (its id is NULL here; the caller runs the statement again).
+StorageResult<std::optional<AccountData>> accountRow(const PGresult* const result, const std::int32_t row, const Account& account) noexcept
+{
+  if (PQgetisnull(result, row, 1) == 1)
+  {
+    return StorageResult<std::optional<AccountData>>::of(std::nullopt);
+  }
+  const std::optional<std::int64_t> id      = signedIn(PQgetvalue(result, row, 1));
+  const std::optional<std::int64_t> balance = signedIn(PQgetvalue(result, row, 2));
+  const std::optional<std::int64_t> seq     = signedIn(PQgetvalue(result, row, 3));
+  const std::optional<std::int64_t> status  = signedIn(PQgetvalue(result, row, 4));
+  const std::optional<AccountStatus> statusId =
+    status && *status >= 0 && *status <= 255 ? ledger_api::fromInt<AccountStatus>(static_cast<std::uint8_t>(*status)) : std::nullopt;
+  const std::optional<AccountId> accountId = id && *id > 0 ? AccountId::create(static_cast<std::uint64_t>(*id)).value : std::nullopt;
+  const std::optional<Cents> cents         = balance ? Cents::create(*balance).value : std::nullopt;
+  const std::optional<Seq> version         = seq && *seq >= 0 ? Seq::create(static_cast<std::uint64_t>(*seq)).value : std::nullopt;
+  if (!accountId || !cents || !version || !statusId)
+  {
+    return StorageResult<std::optional<AccountData>>::fail(StorageFault::Corrupt, "ledger_account row of " + jsonText(account) + " breaks its model");
+  }
+  const Result<AccountData> data = asResult(AccountDataValidator::create({
+    .money_type_id = account.money_type_id(),
+    .currency_id   = account.currency_id(),
+    .type_id       = account.type_id(),
+    .owner_id      = account.owner_id(),
+    .ref           = account.ref(),
+    .balance       = *cents,
+    .status_id     = *statusId,
+    .id            = *accountId,
+    .seq           = *version,
+  }));
+  return data.value ? StorageResult<std::optional<AccountData>>::of(*data.value)
+                    : StorageResult<std::optional<AccountData>>::fail(StorageFault::Corrupt, data.error);
+}
+
+} // namespace
 
 PostgresTx::PostgresTx(Lease lease, sqlpp::postgresql::connection& connection) noexcept : lease_(std::move(lease)), connection_(connection), owned_(true)
 {
@@ -50,6 +385,53 @@ StorageResult<AccountId> PostgresTx::resolveAccount(const Account& account) noex
     {
       return accountIdCreatingIt(connection_, account);
     });
+}
+
+StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept
+{
+  if (accounts.empty())
+  {
+    return StorageResult<std::vector<AccountData>>::of({});
+  }
+  PGconn* const handle = connection_.native_handle();
+  // A second run sees an account another posting created after the first run's snapshot (its insert
+  // waited for that posting and inserted nothing); a third would mean the database is misbehaving.
+  for (std::uint32_t attempt = 0; attempt < 3; ++attempt)
+  {
+    Parameters parameters;
+    const std::string sql = resolveAndLockStatement(accounts, parameters);
+    const PgResult result = executePrepared(handle, sql, parameters);
+    if (!result || PQresultStatus(result.get()) != PGRES_TUPLES_OK)
+    {
+      return StorageResult<std::vector<AccountData>>::fail(failureOfResult(result.get(), handle));
+    }
+    if (static_cast<std::uint64_t>(PQntuples(result.get())) != accounts.size())
+    {
+      return StorageResult<std::vector<AccountData>>::fail(StorageFault::Failed, "resolving the posting's accounts answered the wrong number of rows");
+    }
+    std::vector<AccountData> rows;
+    bool complete = true;
+    for (std::uint64_t index = 0; index < accounts.size(); ++index)
+    {
+      const StorageResult<std::optional<AccountData>> row = accountRow(result.get(), static_cast<std::int32_t>(index), accounts.at(index));
+      const std::optional<AccountData>* const read        = valueOf(row);
+      if (!read)
+      {
+        return StorageResult<std::vector<AccountData>>::fail(failureOf(row));
+      }
+      if (!*read)
+      {
+        complete = false;
+        break;
+      }
+      rows.push_back(**read);
+    }
+    if (complete)
+    {
+      return StorageResult<std::vector<AccountData>>::of(std::move(rows));
+    }
+  }
+  return StorageResult<std::vector<AccountData>>::fail(StorageFault::Retryable, "a posting's new account was neither created nor found");
 }
 
 StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const std::vector<AccountId>& sortedIds) noexcept
@@ -115,9 +497,37 @@ StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWithLink(co
     });
 }
 
+// One posting in one statement, one round trip while its accounts are locked: the journal entry
+// (ON CONFLICT DO NOTHING, so a duplicate inserts nothing and leaves the transaction usable), its
+// links, its transfers (ids from their sequence, in order) and their postings, and every account's
+// balance, seq and close, each guarded by the seq the engine locked. Values travel as parameters.
 StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const JournalEntryWriteData& write) noexcept
 {
-  return pg::writeJournalEntry(connection_, write);
+  Parameters parameters;
+  std::string parts = journalEntryPart(write.journal_entry(), parameters);
+  if (!write.links().empty())
+  {
+    parts += ", " + linksPart(write.links(), parameters);
+  }
+  if (!write.transfers().empty())
+  {
+    parts += ", " + transfersPart(write.transfers(), parameters);
+  }
+  if (!write.accounts().empty())
+  {
+    parts += ", " + accountsPart(write.accounts(), parameters);
+  }
+  const std::string updated     = write.accounts().empty() ? "0" : "(SELECT count(*) FROM up)";
+  const std::string transferIds = write.transfers().empty() ? "NULL::text" : "(SELECT string_agg(id::text, ',' ORDER BY ord) FROM tid)";
+  const std::string sql         = "WITH " + parts + " SELECT (SELECT id FROM je), " + updated + ", " + transferIds;
+
+  PGconn* const handle  = connection_.native_handle();
+  const PgResult result = executePrepared(handle, sql, parameters);
+  if (!result || PQresultStatus(result.get()) != PGRES_TUPLES_OK)
+  {
+    return StorageResult<WrittenJournalEntryData>::fail(failureOfResult(result.get(), handle));
+  }
+  return writtenFrom(result.get(), write.accounts().size());
 }
 
 StorageStatus PostgresTx::closeAccount(const AccountId& id) noexcept

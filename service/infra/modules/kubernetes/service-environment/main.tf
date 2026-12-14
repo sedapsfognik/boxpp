@@ -79,6 +79,12 @@ variable "http_threads" {
   default     = 4
 }
 
+variable "chron_pool_size" {
+  description = "Each database's pool_size on the chron pod: it runs the jobs, not the traffic, so its connections are better spent on the API pods"
+  type        = number
+  default     = 4
+}
+
 variable "log_successful_requests" {
   description = "Log every request and 2xx answer (log_request, log_200): costs CPU and log volume at load"
   type        = bool
@@ -221,7 +227,10 @@ locals {
     rabbitmq = [for n in local.resources.rabbitmq : module.rabbitmq[n].settings]
   }
 
-  chron_settings = merge(local.settings, { base = merge(local.settings.base, { chron_enabled = true }) })
+  chron_settings = merge(local.settings, {
+    base     = merge(local.settings.base, { chron_enabled = true })
+    postgres = [for n in local.resources.postgres : merge(var.postgres[n].settings, { pool_size = var.chron_pool_size })]
+  })
 
   # Role → Deployment name. The settings are looked up apart: they hold the
   # database password, and a sensitive value can't drive for_each.

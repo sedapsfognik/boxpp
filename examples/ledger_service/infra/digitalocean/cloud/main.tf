@@ -95,10 +95,25 @@ variable "database_pool_size" {
   default     = 75
 }
 
+# DigitalOcean's PgBouncer runs on the database's own node: through it, staging's postings took
+# four times as long (median 1.2 s against 308 ms at the same load, 2026-12-14). Direct, every pod's
+# connections count against the plan's ~97: 6 API pods x 14 + the chron pod's 4 + the migrations.
+variable "connect_through_pool" {
+  description = "Pods reach PostgreSQL through PgBouncer (true) or directly (false: pods x instance_pool_size must stay under the plan's ~97 connections)"
+  type        = bool
+  default     = false
+}
+
+variable "database_replica_size" {
+  description = "A read-only replica reconciliation reads from (null for none: it reads the primary)"
+  type        = string
+  default     = "db-s-1vcpu-2gb"
+}
+
 variable "instance_pool_size" {
-  description = "Each ledger pod's connections to PgBouncer (match its admin HTTP threads)"
+  description = "Each ledger pod's database connections (match its admin HTTP threads)"
   type        = number
-  default     = 24
+  default     = 14
 }
 
 module "spec" {
@@ -130,6 +145,8 @@ module "postgres" {
   node_count            = var.database_nodes
   pool_size             = var.database_pool_size
   client_pool_size      = var.instance_pool_size
+  replica_size          = var.database_replica_size
+  connect_through_pool  = var.connect_through_pool
 }
 
 output "cluster_name" {

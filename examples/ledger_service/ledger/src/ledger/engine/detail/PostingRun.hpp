@@ -46,8 +46,8 @@ private:
   // Each step returns the posting's answer when the posting ends there (a refusal, a storage
   // failure, the answer given to the same request before), or nullopt to go on.
 
-  // 1. Resolves (or lazily creates) every declared account, then locks them in ascending id order:
-  // fills ids_ and lockedStates_.
+  // 1. Resolves (or lazily creates) every declared account and locks them in ascending id order, in
+  // one storage call: fills ids_ and lockedStates_.
   std::optional<PostingOutcome> lockDeclaredAccounts() noexcept;
   // 2. Idempotency, checked under the locks with a locking read so a concurrent twin is seen.
   std::optional<PostingOutcome> answerIfPostedBefore() noexcept;

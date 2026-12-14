@@ -78,6 +78,18 @@ variable "pool_mode" {
   default     = "transaction"
 }
 
+variable "connect_through_pool" {
+  description = "The service connects through PgBouncer (true) or straight to PostgreSQL (false: every instance's pool_size connections count against the plan's limit)"
+  type        = bool
+  default     = true
+}
+
+variable "replica_size" {
+  description = "A read-only replica for long read-only scans (a ledger's reconciliation), this size; null for none"
+  type        = string
+  default     = null
+}
+
 variable "client_pool_size" {
   description = "The settings' pool_size: connections each service instance keeps to PgBouncer"
   type        = number
@@ -126,6 +138,7 @@ resource "digitalocean_database_user" "owner" {
 }
 
 resource "digitalocean_database_connection_pool" "this" {
+  count      = var.connect_through_pool ? 1 : 0
   cluster_id = digitalocean_database_cluster.this.id
   name       = var.name
   mode       = var.pool_mode
@@ -143,6 +156,17 @@ resource "digitalocean_database_firewall" "this" {
   }
 }
 
+# A read-only copy, kept up to date by PostgreSQL's replication (asynchronous: it lags the primary by
+# milliseconds to seconds). The service reaches it directly, not through PgBouncer, with the same user.
+resource "digitalocean_database_replica" "this" {
+  count                = var.replica_size == null ? 0 : 1
+  cluster_id           = digitalocean_database_cluster.this.id
+  name                 = "${var.cluster_name}-replica"
+  size                 = var.replica_size
+  region               = var.region
+  private_network_uuid = var.vpc_id
+}
+
 locals {
   user     = digitalocean_database_user.this.name
   password = digitalocean_database_user.this.password
@@ -153,16 +177,20 @@ locals {
 output "settings" {
   description = "The service's settings entry for this database (DbSettings), through the pool, on the VPC's private network"
   sensitive   = true
-  value = {
+  value = merge({
     name      = var.name
-    host      = digitalocean_database_connection_pool.this.private_host
-    port      = digitalocean_database_connection_pool.this.port
+    host      = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].private_host) : local.host
+    port      = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].port) : local.port
     user      = local.user
     password  = local.password
-    database  = digitalocean_database_connection_pool.this.name # through PgBouncer, the database is the pool
+    database  = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].name) : digitalocean_database_db.this.name # through PgBouncer, the database is the pool
     debug_on  = false
     pool_size = var.client_pool_size
-  }
+    }, var.replica_size == null ? {} : {
+    read_replica_host     = one(digitalocean_database_replica.this[*].private_host)
+    read_replica_port     = one(digitalocean_database_replica.this[*].port)
+    read_replica_database = digitalocean_database_db.this.name
+  })
 }
 
 output "migrations_url" {

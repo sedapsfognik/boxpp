@@ -16,6 +16,7 @@
 #include "ledger/core/TextForPeople.hpp"
 #include "ledger/reconcile/DefaultReconcileOptions.hpp"
 
+#include <algorithm>
 #include <set>
 #include <vector>
 
@@ -376,6 +377,7 @@ std::optional<std::string> Reconciler::checkJournalEntries(const Reconciliation&
     {
       after = journalEntry.id();
       ++report.journal_entries_checked;
+      report.last_journal_entry_id = std::max(report.last_journal_entry_id, journalEntry.id().value());
       checkJournalEntry(journalEntry, moneyConfigs, report);
     }
   }

@@ -195,47 +195,23 @@ std::optional<PostingOutcome> PostingRun::lockDeclaredAccounts() noexcept
   }
   declared.insert(spec_.close_after().begin(), spec_.close_after().end());
 
-  for (const Account& account : declared)
-  {
-    const StorageResult<AccountId> resolved = tx_.resolveAccount(account);
-    const AccountId* const id               = valueOf(resolved);
-    if (!id)
-    {
-      return storageOutcome(failureOf(resolved));
-    }
-    ids_.emplace(account, *id);
-  }
-  std::vector<AccountId> sortedIds;
-  sortedIds.reserve(ids_.size());
-  for (const auto& [account, id] : ids_)
-  {
-    sortedIds.push_back(id);
-  }
-  std::sort(sortedIds.begin(), sortedIds.end());
-  sortedIds.erase(std::unique(sortedIds.begin(), sortedIds.end()), sortedIds.end());
-  const StorageResult<std::vector<AccountData>> locked = tx_.lockAccounts(sortedIds);
+  // One call: every account resolved (created where new) and locked in ascending id order.
+  const std::vector<Account> accounts(declared.begin(), declared.end());
+  const StorageResult<std::vector<AccountData>> locked = tx_.resolveAndLockAccounts(accounts);
   const std::vector<AccountData>* const lockedRows     = valueOf(locked);
   if (!lockedRows)
   {
     return storageOutcome(failureOf(locked));
   }
-  if (lockedRows->size() != sortedIds.size())
+  if (lockedRows->size() != accounts.size())
   {
-    return outcome(PostingResult::Unavailable, "lockAccounts returned the wrong number of rows");
+    return outcome(PostingResult::Unavailable, "resolveAndLockAccounts returned the wrong number of rows");
   }
-  std::map<AccountId, AccountData> lockedById;
-  for (const AccountData& row : *lockedRows)
+  for (std::uint64_t index = 0; index < accounts.size(); ++index)
   {
-    lockedById.emplace(row.id(), row);
-  }
-  for (const auto& [account, id] : ids_)
-  {
-    const AccountData* const state = boxpp::valueAt(lockedById, id);
-    if (!state)
-    {
-      return outcome(PostingResult::Unavailable, "lockAccounts didn't return ledger account " + id.toString());
-    }
-    lockedStates_.emplace(account, *state);
+    const AccountData& state = lockedRows->at(index);
+    ids_.emplace(accounts.at(index), state.id());
+    lockedStates_.emplace(accounts.at(index), state);
   }
   return std::nullopt;
 }
