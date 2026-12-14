@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ledger::test
 {
@@ -21,5 +22,8 @@ Account availableAccount(std::uint64_t playerId, const MoneyConfig& moneyConfig 
 // counterparty), with ref `ref`. For what no account builder makes: another catalog's account, or a
 // shape the catalog refuses.
 Account anyAccount(AccountType type, std::uint64_t ownerId, const MoneyConfig& moneyConfig = kEur, const std::string& ref = {}) noexcept;
+
+// Every clearing account of aggregator `aggregatorId`, one per shard (0-63): its balance is their sum.
+std::vector<Account> aggregatorClearingAccounts(const std::string& aggregatorId, const MoneyConfig& moneyConfig = kEur) noexcept;
 
 } // namespace ledger::test

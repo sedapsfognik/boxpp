@@ -209,9 +209,10 @@ Account pspClearingAccount(const PaymentProvider provider, const MoneyConfig& mo
   return ownedByNoPlayer(AccountType::PspClearing, moneyConfig, ledger_api::toStringStd(provider));
 }
 
-Account casinoAggregatorClearingAccount(const ExternalRefId& aggregatorId, const MoneyConfig& moneyConfig) noexcept
+Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, const std::uint32_t shard) noexcept
 {
-  return ownedByNoPlayer(AccountType::CasinoAggregatorClearing, moneyConfig, aggregatorId.value());
+  // An AggregatorId is at most 61 characters and a shard below 64: the ref fits an AccountRef.
+  return ownedByNoPlayer(AccountType::CasinoAggregatorClearing, moneyConfig, aggregatorId.value() + ":" + std::to_string(shard));
 }
 
 Account taxPayableAccount(const CountryCode& country, const MoneyConfig& moneyConfig) noexcept

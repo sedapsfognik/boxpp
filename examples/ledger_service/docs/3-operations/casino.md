@@ -3,8 +3,11 @@
 [← Operations](README.md) · [Casino bonus →](casino-bonus.md)
 
 Casino games run at an **aggregator** (a game provider); the ledger books its callbacks. Stakes go
-to the aggregator's clearing account (`casino_aggregator_clearing · <aggregator_id>`), wins come
-from it. Its balance is the players' net result there: positive, the players lost more than they won.
+to the aggregator's clearing account, wins come from it. The aggregator has 64 of them, one per
+shard: a round uses `casino_aggregator_clearing · <aggregator_id>:<shard>`, the shard chosen from its
+`round_id`, so a round's bet, win and rollback meet on one account and a busy aggregator's
+callbacks don't queue on one row ([shards](../2-catalogue.md#account-ref-types)). The sum of the 64 is
+the players' net result there: positive, the players lost more than they won.
 
 Every callback is identified by the aggregator's transaction id: the idempotency key is
 `casino:<aggregator_tx_id>`, so a callback delivered twice is one entry. Every casino entry links its
@@ -15,7 +18,8 @@ page is the round without one.
 - [CasinoBetPlaced](#casinobetplaced--post-casinobetplace) · [CasinoWinPaid](#casinowinpaid--post-casinowinpay) · [CasinoRolledBack](#casinorolledback--post-casinoroll_back)
 
 All three take a `CasinoRound` ([request shapes](README.md#request-shapes)): `player_id`,
-`aggregator_id`, `round_id`, `aggregator_tx_id`, `bonus_id` (optional), `reason_id`.
+`aggregator_id`, `round_id`, `aggregator_tx_id`, `bonus_id` (optional), `reason_id`. An
+`aggregator_id` is at most 61 characters: its clearing account's ref adds `:` and the shard.
 
 ---
 
@@ -34,7 +38,7 @@ A stake: the player pays the aggregator.
 
 **Rules:**
 
-- `stake`: `player_available → casino_aggregator_clearing(aggregator)`.
+- `stake`: `player_available → casino_aggregator_clearing(aggregator, the round's shard)`.
 - **Partial** (`partial: true`, the casino's wagering bets): on the locked balances, take what
   available holds, up to the stake; the receipt shows what was taken.
 - With a `bonus_id`: [a bet on a bonus](casino-bonus.md#bets-and-wins-on-a-bonus).
@@ -227,7 +231,7 @@ round**: accepted, nothing moves.
 
 **Request:** `CasinoRound` + `funds` (`FundsOrZero`).
 
-**Rules:** `amount`: `casino_aggregator_clearing → player_available`; 0 → `NothingToPost`, no entry.
+**Rules:** `amount`: `casino_aggregator_clearing(aggregator, the round's shard) → player_available`; 0 → `NothingToPost`, no entry.
 With a `bonus_id`: [a win on a bonus](casino-bonus.md#bets-and-wins-on-a-bonus).
 
 **Example.** Alice wins €12 on round 1.
@@ -373,7 +377,8 @@ negative. A refund of one bet (`CasinoRefund` naming its bet) is the same operat
 2. The entry **acts on** the targets' entries: checked under the locks, a target that was reversed
    or already rolled back refuses the rollback, and a rolled-back entry can never be reversed. The
    money can't come back twice.
-3. From the targets' transfers with the aggregator, on the locked balances:
+3. From the targets' transfers with the aggregator, on the locked balances, booked on the clearing
+   account of the rollback's round (its shard, whichever account the targets used):
    `net = stakes back − wins back` for the player's available.
    - `net > 0`: `casino_aggregator_clearing → player_available`.
    - `net < 0`: what available holds of it `player_available → casino_aggregator_clearing`; the rest

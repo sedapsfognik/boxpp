@@ -16,4 +16,14 @@ Account anyAccount(const AccountType type, const std::uint64_t ownerId, const Mo
   return operations::account(type, strong<OwnerId>(ownerId), moneyConfig, strong<AccountRef>(ref));
 }
 
+std::vector<Account> aggregatorClearingAccounts(const std::string& aggregatorId, const MoneyConfig& moneyConfig) noexcept
+{
+  std::vector<Account> shards;
+  for (std::uint32_t shard = 0; shard < 64; ++shard)
+  {
+    shards.push_back(operations::casinoAggregatorClearingAccount(strong<AggregatorId>(aggregatorId), moneyConfig, shard));
+  }
+  return shards;
+}
+
 } // namespace ledger::test

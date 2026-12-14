@@ -13,6 +13,7 @@
 #include "CasinoDepositReleasedValidator.hpp"
 #include "CasinoDepositReservedValidator.hpp"
 #include "CasinoRolledBackValidator.hpp"
+#include "CasinoRoundValidator.hpp"
 #include "CasinoWinPaidValidator.hpp"
 #include "CurrencyConvertedValidator.hpp"
 #include "HandPlayerValidator.hpp"
@@ -40,9 +41,11 @@
 #include "ledger/operations/JournalEntries.hpp"
 #include "ledger/operations/Links.hpp"
 #include "ledger/operations/MoneyConfigs.hpp"
+#include "ledger/operations/Shards.hpp"
 #include "ledger/operations/Transfers.hpp"
 #include "ledger/operations/casino/BonusMoneyConfigs.hpp"
 #include "ledger/operations/casino/CasinoOperations.hpp"
+#include "ledger/operations/casino/CasinoRounds.hpp"
 #include "ledger/operations/casino/RollbackLegs.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
 #include "ledger/operations/chart/RakePoints.hpp"
@@ -55,6 +58,7 @@
 #include "support/RequestJson.hpp"
 #include "support/RollbackTargets.hpp"
 #include "support/TestAccess.hpp"
+#include "support/TestAccounts.hpp"
 #include "support/TestMoney.hpp"
 #include "support/TestValues.hpp"
 
@@ -454,9 +458,15 @@ namespace
 {
 const std::string kAggregator = "slotegrator";
 
-Account clearingAccount() noexcept
+// The aggregator's clearing balance: the sum of its shards.
+std::int64_t clearingBalance(const MemoryLedger& memoryLedger) noexcept
 {
-  return casinoAggregatorClearingAccount(strong<ExternalRefId>(kAggregator), kEur);
+  std::int64_t sum = 0;
+  for (const Account& shardAccount : test::aggregatorClearingAccounts(kAggregator))
+  {
+    sum += memoryLedger.balance(shardAccount).value();
+  }
+  return sum;
 }
 
 // A casino round's fields (CasinoRound) for callback `callbackId` of round `roundId`, with the bonus
@@ -558,7 +568,7 @@ TEST(CasinoCompat, WageringBetTakesWhatTheRealWalletHolds)
   memoryLedger.fund(alice, 30);
   expectPosted(realBet(memoryLedger, alice, "tx1", 100, true));
   EXPECT_EQ(memoryLedger.available(alice), 0);
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), 30);
+  EXPECT_EQ(clearingBalance(memoryLedger), 30);
   EXPECT_EQ(realBet(memoryLedger, alice, "tx2", 100, true).result(), PostingResult::PreconditionFailed) << "nothing left";
   EXPECT_EQ(realBet(memoryLedger, alice, "tx3", 100).result(), PostingResult::InsufficientFunds) << "a plain bet is all or nothing";
 }
@@ -583,8 +593,60 @@ TEST(CasinoCompat, RollbackOfSpentWinningsLeavesADebt)
   // The win (500) goes back, the stake (100) comes back: -400 for a player holding 50.
   EXPECT_EQ(memoryLedger.available(alice), 0);
   EXPECT_EQ(memoryLedger.balance(playerDebtAccount(strong<PlayerId>(alice), kEur)), -350);
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), 0);
+  EXPECT_EQ(clearingBalance(memoryLedger), 0);
   expectClean(memoryLedger);
+}
+
+// A round's bet, win and rollback book to one clearing account: the aggregator's shard of the round id.
+TEST(CasinoCompat, ARoundBooksToItsOwnClearingShard)
+{
+  MemoryLedger memoryLedger;
+  memoryLedger.fund(alice, 100);
+  expectPosted(bet(memoryLedger, alice, "round-a", "b1", 40, false, std::nullopt));
+  expectPosted(win(memoryLedger, alice, "round-a", "w1", 10, std::nullopt));
+  expectPosted(rollBack(memoryLedger, UpdateBalanceReason::CasinoRollback, "round-a", "rb1", {"b1"}));
+  const CasinoRound round    = test::request<CasinoRoundValidator>(roundJson(alice, "round-a", "b1", UpdateBalanceReason::CasinoBet) + "}");
+  const Account roundAccount = casino::roundClearingAccount(round, kEur);
+  EXPECT_EQ(roundAccount.ref().value(), kAggregator + ":" + std::to_string(shardOf(strong<ExternalRefId>("round-a"), 64)));
+  // The stake (40) came in and went back, the win (10) went out: all of it on the round's shard.
+  EXPECT_EQ(memoryLedger.balance(roundAccount), -10);
+  EXPECT_EQ(clearingBalance(memoryLedger), -10);
+  EXPECT_EQ(memoryLedger.available(alice), 110); // 100 - 40 + 10, and the stake back
+  expectClean(memoryLedger);
+}
+
+TEST(CasinoCompat, AnAggregatorsRoundsSpreadOverItsShards)
+{
+  MemoryLedger memoryLedger;
+  memoryLedger.fund(alice, 1000);
+  for (std::uint32_t round = 0; round < 200; ++round)
+  {
+    expectPosted(bet(memoryLedger, alice, "round-" + number(round), "b" + number(round), 1, false, std::nullopt));
+  }
+  std::uint32_t shardsUsed = 0;
+  for (const Account& shardAccount : test::aggregatorClearingAccounts(kAggregator))
+  {
+    shardsUsed += memoryLedger.balance(shardAccount) != 0 ? 1 : 0;
+  }
+  EXPECT_GT(shardsUsed, 48u) << "200 rounds over 64 shards";
+  EXPECT_EQ(clearingBalance(memoryLedger), 200);
+  expectClean(memoryLedger);
+}
+
+// An aggregator id is at most 61 characters: its clearing account's ref adds ':' and the shard (0-63).
+TEST(CasinoCompat, AnAggregatorIdLeavesRoomForTheShard)
+{
+  const auto betAt = [](const std::string& aggregatorId) noexcept
+  {
+    return R"({"player_id":)" + number(alice) + R"(,"aggregator_id":)" + quoted(aggregatorId) +
+           R"(,"round_id":"round-long","aggregator_tx_id":"long-1","reason_id":)" + reasonNumber(UpdateBalanceReason::CasinoBet) + R"(,"stake":)" +
+           fundsJson(kEur, 1) + "}";
+  };
+  EXPECT_TRUE(test::refused<CasinoBetPlacedValidator>(betAt(std::string(62, 'a'))));
+  ASSERT_FALSE(test::refused<CasinoBetPlacedValidator>(betAt(std::string(61, 'a'))));
+  MemoryLedger memoryLedger;
+  memoryLedger.fund(alice, 1);
+  expectPosted(memoryLedger.ledger.post(casino::betPlaced(test::request<CasinoBetPlacedValidator>(betAt(std::string(61, 'a'))))));
 }
 
 // --- Casino bonus wallet v2 ----------------------------------------------------------------------

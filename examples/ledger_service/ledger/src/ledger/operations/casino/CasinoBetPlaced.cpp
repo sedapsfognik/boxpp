@@ -73,7 +73,7 @@ Result<JournalEntrySpec> bonusBet(const CasinoRound& round, const Funds& stake, 
   const MoneyConfig moneyConfig  = moneyConfigOf(stake);
   const CasinoWallet wallet      = walletOf(round.player_id(), moneyConfig, bonusId);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
-  const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig);
+  const Account clearingAccount  = roundClearingAccount(round, moneyConfig);
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::CasinoBetPlaced,
@@ -97,7 +97,7 @@ Result<JournalEntrySpec> plainBet(const CasinoRound& round, const Funds& stake, 
   }
   const MoneyConfig moneyConfig  = moneyConfigOf(stake);
   const Account availableAccount = playerAvailableAccount(round.player_id(), moneyConfig);
-  const Account clearingAccount  = casinoAggregatorClearingAccount(round.aggregator_id(), moneyConfig);
+  const Account clearingAccount  = roundClearingAccount(round, moneyConfig);
   const std::string plannerInput = round.player_id().toString() + ";" + round.aggregator_id().value() + ";" + stake.amount().toString();
   if (!partial)
   {

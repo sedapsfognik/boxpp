@@ -34,6 +34,7 @@
 #include "generated/cpp/types/AccountId.hpp"
 #include "generated/cpp/types/AccountRef.hpp"
 #include "generated/cpp/types/Actor.hpp"
+#include "generated/cpp/types/AggregatorId.hpp"
 #include "generated/cpp/types/Cents.hpp"
 #include "generated/cpp/types/CentsOrZero.hpp"
 #include "generated/cpp/types/Comment.hpp"
@@ -76,6 +77,7 @@ using ledger_api::UpdateBalanceReason; // the platform's reason: stored, validat
 using ledger_api::AccountId;
 using ledger_api::AccountRef;
 using ledger_api::Actor;
+using ledger_api::AggregatorId;
 using ledger_api::Cents;
 using ledger_api::CentsOrZero;
 using ledger_api::Comment;

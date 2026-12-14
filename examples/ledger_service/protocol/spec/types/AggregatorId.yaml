@@ -1,0 +1,6 @@
+name: AggregatorId
+type: ExternalRefId
+description: >
+  A casino aggregator's id. At most 61 characters: its clearing accounts' refs are
+  <aggregator_id>:<shard>, the shard 0-63, and an account ref is at most 64.
+maxLength: 61
