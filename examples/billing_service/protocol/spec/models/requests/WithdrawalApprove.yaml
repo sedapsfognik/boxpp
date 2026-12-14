@@ -1,0 +1,10 @@
+name: WithdrawalApprove
+type: object
+description: >
+  PRM, FinDir or Admin approve a withdrawal (today's POST /private/v2/withdrawal_approve and the legacy V1).
+properties:
+  withdrawal_request_uuid: uuid
+  comment: optional<ManagerComment>
+  customer_ip: optional<IpAddress> # the approver's X-Real-Ip
+  fail_funds_conversion: optional<bool>
+  fail_withdrawal_preparation: optional<bool>

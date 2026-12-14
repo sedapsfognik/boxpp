@@ -1,0 +1,6 @@
+name: ProvidersInfo
+type: object
+description: >
+  Every provider the exposure rule applies to.
+properties:
+  payment_providers_info: array<ProviderInfo>

@@ -1,0 +1,8 @@
+name: P2PayDepositWebhookData
+type: object
+description: >
+  The signed part of a P2Pay webhook (only these fields are read today, P2PayPp.cpp:294-295). A missing field
+  reads as empty text, as today.
+properties:
+  searchRequestId: optional<string> # the id P2Pay answered the search request with
+  status: optional<string> # P2PayStatus; any other value declines

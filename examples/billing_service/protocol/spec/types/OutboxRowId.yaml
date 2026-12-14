@@ -1,0 +1,4 @@
+name: OutboxRowId
+type: i64
+description: 'An outbox row (`ledger_posting.id`, `event_outbox.id`).'
+minimum: 1

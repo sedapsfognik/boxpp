@@ -1,0 +1,7 @@
+name: FourBillDepositResult
+type: object
+description: >
+  `response.result` of a created deposit: 4bill's id and the page to send the player to.
+properties:
+  id: optional<u64> # TODO(billing): read with a default of 0 today (Pix.cpp:189-191); kept
+  pay_url: optional<string> # required today: a 200 without it fails the deposit after 4bill created it (bug 14)

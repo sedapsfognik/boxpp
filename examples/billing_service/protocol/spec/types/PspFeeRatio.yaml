@@ -1,0 +1,5 @@
+name: PspFeeRatio
+type: f64
+description: "A provider's fee as a fraction of the amount (0.07 is 7%), from `payment_provider.*_fee_ratio`."
+minimum: 0
+maximum: 0.99

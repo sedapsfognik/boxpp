@@ -1,0 +1,9 @@
+name: P2PayDepositWebhook
+type: object
+description: >
+  P2Pay's deposit webhook body: `data` is the JSON text of a P2PayDepositWebhookData, signed as received
+  (ECDSA over SHA-256 of these exact bytes, DER, base64 in `signature`). A missing field reads as empty text,
+  as today, and fails the signature check.
+properties:
+  data: optional<string>
+  signature: optional<string>

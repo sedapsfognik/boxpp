@@ -1,0 +1,7 @@
+name: FourBillFindRequest
+type: object
+description: >
+  POST /transaction/find (FourBillPp.cpp:231-271): the transaction by our uuid.
+properties:
+  auth: FourBillAuth
+  external_transaction_id: uuid

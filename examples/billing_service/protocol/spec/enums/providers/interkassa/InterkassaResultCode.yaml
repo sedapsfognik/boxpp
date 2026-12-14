@@ -1,0 +1,7 @@
+name: InterkassaResultCode
+type: integer_enum
+description: >
+  The `resultCode` of Interkassa's SCI answer to a payment form request: today's code requires 0
+  (InterkassaP2PPp.cpp:652-659).
+values:
+  - Success: 0

@@ -1,0 +1,4 @@
+name: TelegramUserId
+type: u64
+description: 'A Telegram user (the manager who approved or reviewed through a bot).'
+minimum: 1

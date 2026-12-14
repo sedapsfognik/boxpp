@@ -1,0 +1,7 @@
+name: PayplaceMetadata
+type: object
+description: >
+  An invoice's or a payout's metadata: the legal payment purpose, and "0" tax on an IBAN payout.
+properties:
+  purpose: string
+  tax: optional<string>

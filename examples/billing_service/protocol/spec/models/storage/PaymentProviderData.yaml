@@ -1,0 +1,19 @@
+name: PaymentProviderData
+type: object
+description: >
+  A payment provider's row (`payment_provider`): its fees, its settlement currency and whether players see it.
+  The id is the PspId enum value.
+properties:
+  id: PspId
+  name: PspName
+  currency_id: Currency # its settlement currency: what billing converts to, and the fixed fees' currency
+  deposit_fee_ratio: optional<PspFeeRatio>
+  deposit_fee_cents: CentsOrZero # fixed deposit fee, in the provider's currency
+  withdrawal_fee_ratio: optional<PspFeeRatio>
+  withdrawal_fee_cents: CentsOrZero # fixed withdrawal fee, in the provider's currency
+  logo_url: optional<Url>
+  exposure_rule_applies: bool
+  active: bool
+  created_at: timestamp
+  updated_at: timestamp
+  archived_at: optional<timestamp>

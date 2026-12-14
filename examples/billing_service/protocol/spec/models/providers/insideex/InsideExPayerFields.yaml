@@ -1,0 +1,8 @@
+name: InsideExPayerFields
+type: object
+description: >
+  A pay link's `data.fields`: the payer's names from the player's deposit request and the payment's notation.
+properties:
+  first_name: string
+  last_name: string
+  notation: string # payments.insideex.deposit_description

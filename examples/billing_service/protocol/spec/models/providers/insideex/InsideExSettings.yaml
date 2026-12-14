@@ -1,0 +1,13 @@
+name: InsideExSettings
+type: object
+description: >
+  InsideEx (provider 15, ARS pay links and payouts; archived since V1.304, superseded by FourBillARS): today's
+  payments.insideex.* (Settings.cpp:562-570). TODO(billing): today's deposit_url and withdrawal_url settings are
+  the paths of clients/InsideExApi.yaml now (their template values); the API's origin stays a setting.
+properties:
+  api_key: string # secret: the x-api-key header, and the secret the callbacks are signed with
+  base_url: Url # the API's origin (env POKERCASTA_INSIDEEX_API_BASE_URL)
+  deposit_description: string # a pay link's data.fields.notation ("Deposit to PokerCasta")
+  deposit_webhook_url: Url # a pay link's data.callback_url (…/insideex/deposit_webhook)
+  withdrawal_webhook_url: Url # a payout's callback_url (…/insideex/withdrawal_webhook)
+  result_url: Url # the player's return page, the transaction uuid appended (…/depositresult?order_id=)

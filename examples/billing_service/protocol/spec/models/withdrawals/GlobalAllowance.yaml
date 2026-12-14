@@ -1,0 +1,9 @@
+name: GlobalAllowance
+type: object
+description: >
+  How much the global withdrawal limits still allow and which window is the tightest (today's
+  getAllowedWithdrawalAmountByGlobalLimits: Invalid and the largest i64 when no limit is configured;
+  negative when a window is already over its limit).
+properties:
+  window: GlobalLimitWindow
+  allowed: Cents

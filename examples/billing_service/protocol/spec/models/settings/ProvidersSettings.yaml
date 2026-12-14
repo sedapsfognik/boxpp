@@ -1,0 +1,16 @@
+name: ProvidersSettings
+type: object
+description: >
+  Each provider's settings; a provider without its block refuses every payment (DepositPreparationFailed).
+  The blocks are the providers' own models (models/providers/<provider>/).
+properties:
+  interkassa: optional<InterkassaSettings>
+  gumballpay: optional<GumBallPaySettings>
+  p2pay: optional<P2PaySettings>
+  kvitum: optional<KvitumSettings>
+  mono_fop: optional<MonoFopSettings>
+  fourbill: optional<FourBillSettings>
+  unity_finance: optional<UnityFinanceSettings>
+  insideex: optional<InsideExSettings>
+  payplay: optional<PayplaySettings>
+  payplace: optional<PayplaceSettings>

@@ -1,0 +1,6 @@
+name: CardValidated
+type: object
+description: >
+  When the card's whitelisting was asked (microseconds since the epoch, as today).
+properties:
+  requested_at: i64

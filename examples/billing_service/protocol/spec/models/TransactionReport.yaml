@@ -1,0 +1,6 @@
+name: TransactionReport
+type: object
+description: >
+  The formatted report: CSV text (UUID,TYPE,PAYMENT PROVIDER,CURRENCY,AMOUNT,TIMESTAMP(UTC)).
+properties:
+  report: string

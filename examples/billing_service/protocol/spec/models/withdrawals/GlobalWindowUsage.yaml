@@ -1,0 +1,9 @@
+name: GlobalWindowUsage
+type: object
+description: >
+  One configured global withdrawal limit and what the player was paid out in its rolling window
+  (WithdrawalWebhookApprovedByPaymentProvider rows of the money config).
+properties:
+  window: GlobalLimitWindow
+  limit: CentsOrZero
+  total: Cents

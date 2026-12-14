@@ -1,0 +1,11 @@
+name: UnityFinancePaymentMethod
+type: string_enum
+description: >
+  How the player pays at UnityFinance (`ik_payment_method`): Apple Pay or Google Pay (today's UfPaymentMethod,
+  UnityFinancePaymentMethod.cpp:24-28). The aliases are UnityFinance's spellings.
+values:
+  - ApplePay
+  - GooglePay
+string_aliases:
+  ApplePay: [apay]
+  GooglePay: [gpay]

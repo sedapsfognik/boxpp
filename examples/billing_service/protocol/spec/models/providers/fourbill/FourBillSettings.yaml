@@ -1,0 +1,17 @@
+name: FourBillSettings
+type: object
+description: >
+  4bill's settings (today's payments.fourbill.*, Settings.cpp:527-549): what both methods share, and one block
+  per method (Pix for Brazil, Mercado Pago for Argentina). TODO(billing): today three full URLs
+  (deposit_api_address, withdrawal_api_address, find_transaction_api_address, all {base}/transaction/…);
+  the generated client takes the base and adds the paths (protocol/spec/clients/FourBillApi.yaml).
+properties:
+  base_url: Url # POKERCASTA_FOURBILL_BASE_URL, https://api.betterbro.com by default
+  timeout_ms: u32 # TODO(billing): today no timeout is set (cpprest's 30 s default); 30000 keeps it
+  deposit_webhook_url: Url # sent as point.callback_url of a deposit, %1% replaced by our uuid: <callbacks server>/fourbill/deposit_webhook/%1%
+  withdrawal_webhook_url: Url # the same for a payout: <callbacks server>/fourbill/withdrawal_webhook/%1%
+  result_url: Url # point.return_url, the uuid appended: <website>/depositresult?order_id=
+  account_id: u64 # the merchant account, shared by both methods
+  available_languages: array<LanguageCode> # the deposit page's languages (today ["en","pt"]); any other is "en"
+  pix: FourBillMethodSettings
+  mercado_pago: FourBillMethodSettings

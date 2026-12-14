@@ -1,0 +1,9 @@
+name: NetDeposit
+type: object
+description: >
+  The player's approved deposits and paid withdrawals summed (today's GET /public/deposit/net).
+  TODO(billing): today it adds withdrawals instead of subtracting them (bug B24); kept.
+properties:
+  value: Cents
+  from: optional<timestamp>
+  to: optional<timestamp>

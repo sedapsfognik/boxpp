@@ -1,0 +1,8 @@
+name: PayplayMerchantPath
+type: object
+description: >
+  The merchant slug both Payplay paths carry (payments.payplay.slug).
+properties:
+  slug:
+    type: string
+    minLength: 1

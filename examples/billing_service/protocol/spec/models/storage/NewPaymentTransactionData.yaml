@@ -1,0 +1,21 @@
+name: NewPaymentTransactionData
+type: object
+description: >
+  One status of a payment transaction, to append: a deposit or a withdrawal is a uuid with an append-only
+  list of these rows, its status the latest one's type (account_service's `transaction` row, payments only).
+properties:
+  uuid: uuid # the payment transaction: every row of one deposit or withdrawal has it
+  player_id: PlayerId
+  type_id: TransactionType # the status this row records
+  money_type_id: MoneyType
+  currency_id: Currency
+  amount: Cents # in the player's money config: the requested, credited or withdrawn amount
+  fee: CentsOrZero # the provider's fee, in the player's money config
+  country_tax: CentsOrZero # tax withheld from a withdrawal, in the player's money config
+  resolution_id: optional<PaymentResolution> # why the provider declined (Payplace)
+  psp_id: PspId
+  player_payment_method_id: optional<PlayerPaymentMethodId>
+  payment_provider_transaction_id: optional<PspTxId>
+  request_to_payment_provider: optional<ProviderPayload> # what billing sent (the player's request for the first row)
+  payment_provider_response: optional<ProviderPayload> # what the provider answered, an error text, or a manager's review
+  commentary: optional<ManagerComment>

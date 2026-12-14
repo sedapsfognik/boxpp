@@ -1,0 +1,13 @@
+name: MonoFopCastaPayDeposit
+type: object
+description: >
+  A deposit link asked of CastaPay (MonoFopPp.cpp:519-537): sent as application/x-www-form-urlencoded, keys in
+  alphabetical order, each value percent-encoded (TODO(boxpp): form:: encoding).
+properties:
+  amount:
+    type: string
+    pattern: '^[0-9]+\.[0-9]{2}$' # the amount plus the fee, major units of the base currency ("%.2f")
+  email: string # the player's e-mail. TODO(billing): PII sent to a third party without authentication (bug #12); kept
+  order_id: uuid # our payment transaction
+  redirect_url: string # result_url + our uuid
+  webhook_url: string

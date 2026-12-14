@@ -1,0 +1,17 @@
+name: FourBillCreateDepositRequest
+type: object
+description: >
+  POST /transaction/create (FourBillPp.cpp:33-122). Amounts are integer minor units of amount_currency.
+properties:
+  auth: FourBillAuth
+  payer: FourBillDepositFields # `fields` on the wire: TODO(boxpp): wire names (a field can't be named fields); FourBillTransport renames it
+  account_id: u64
+  wallet_id: u64
+  service_id: u64 # the method's payin_service_id
+  amount: i64 # the converted amount plus the fee, in minor units
+  amount_currency: string # the provider's currency (BRL, ARS), as payment_provider.currency names it
+  locale: string # the player's language when 4bill's page has it, else en
+  external_customer_id: u64 # our player id
+  customer_ip_address: string # the player's X-Real-Ip (empty where require_real_ip is off)
+  external_transaction_id: uuid # our transaction uuid
+  point: FourBillPoint

@@ -1,0 +1,9 @@
+name: ExchangeRatesAnswer
+type: object
+description: >
+  A latest-rates answer: `rates` maps a currency code to how many of it one `base` buys. A map keyed by
+  currency can't be a model's fields, so it stays JSON and is read by the one function that needs it
+  (billing/money/Exchange).
+properties:
+  success: bool
+  rates: optional<json>

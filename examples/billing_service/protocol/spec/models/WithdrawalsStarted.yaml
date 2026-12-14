@@ -1,0 +1,6 @@
+name: WithdrawalsStarted
+type: object
+description: >
+  The withdrawals a legacy request made, one per method.
+properties:
+  withdrawals_info: array<WithdrawalStarted>

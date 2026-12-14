@@ -1,0 +1,10 @@
+name: PayplaceInvoice
+type: object
+description: >
+  An invoice as Payplace sends it: the answer to a create (201) or a GET (200), and the deposit and payout
+  callbacks. JSON:API: data and the included customer. TODO(boxpp): wire names: data.relationships'
+  keys (payment-service, payout-service) and a payout's attributes.fields are read by hand from the raw
+  body (PayplaceCallbackFields).
+properties:
+  data: PayplaceInvoiceData
+  included: optional<array<PayplaceIncluded>>

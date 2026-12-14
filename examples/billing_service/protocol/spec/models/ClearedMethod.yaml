@@ -1,0 +1,7 @@
+name: ClearedMethod
+type: object
+description: >
+  A method a withdrawal may go to.
+properties:
+  id: PlayerPaymentMethodId
+  account: string

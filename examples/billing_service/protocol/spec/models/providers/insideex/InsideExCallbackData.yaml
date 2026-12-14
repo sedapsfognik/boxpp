@@ -1,0 +1,13 @@
+name: InsideExCallbackData
+type: object
+description: >
+  The `data` of an InsideEx callback (deposit or payout), the fields today's code reads. Each is optional, as
+  today's `value(key, "")` reads it (a missing one is empty); one that isn't a string fails to validate, where
+  today's read throws (a 500). The whole `data`, unknown fields too, is what the signature covers.
+properties:
+  order_id: optional<string> # our transaction uuid
+  transaction_id: optional<string> # a deposit's id at InsideEx
+  payout_id: optional<string> # a payout's id at InsideEx
+  status: optional<string> # an InsideExStatus
+  amount: optional<string> # decimal text, e.g. "321.0000000000"; ARS for a payout (no currency is sent)
+  currency: optional<string> # a deposit's currency code

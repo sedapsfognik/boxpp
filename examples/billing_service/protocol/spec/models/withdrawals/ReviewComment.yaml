@@ -1,0 +1,9 @@
+name: ReviewComment
+type: object
+description: >
+  A Risk Manager's comment as today's parseManagerCommentObject reads it (WithdrawalAPI.cpp:143-212): the
+  latest entry's text and manager, and the canonical {"entries": [...]} the review envelope is built from.
+properties:
+  tg_manager_id: optional<u64> # the latest entry's Telegram manager, when it parses as one
+  text: string # the latest entry's text; empty when there is none
+  canonical: json # {"entries": [...]}

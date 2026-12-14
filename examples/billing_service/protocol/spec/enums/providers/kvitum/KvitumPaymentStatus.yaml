@@ -1,0 +1,8 @@
+name: KvitumPaymentStatus
+type: string_enum
+description: >
+  A Kvitum callback's `status`, as far as billing tells them apart: `success` approves the deposit; any
+  other value, or none, declines it (KvitumPp.cpp:128-130). TODO(billing): the full list of Kvitum's
+  statuses is not in today's code (bug 15: an intermediate status would decline).
+values:
+  - success

@@ -1,0 +1,19 @@
+name: PayplaceSettings
+type: object
+description: >
+  Payplace (MTB Bank), today's payments.payplace.* (Settings.cpp:585-616): the API, our callback URLs, the
+  legal payment purposes and the four commerce accounts (IBAN and card, each payin and payout). Apple Pay and
+  Google Pay use the card payin account. TODO(billing): check_deposit_frequency_ms is the spec's chron
+  period now (chron/payplace_preauth, 15 s); deposit_description and the public_api_keys were unused (bug B33)
+  and are not ported.
+properties:
+  base_url: Url # payments.payplace.base_url: the paths /payment-invoices and /payout-invoices follow it
+  deposit_webhook_url: Url # an invoice's callback_url (billing's POST /payplace/deposit_webhook)
+  withdrawal_webhook_url: Url # a payout's callback_url (billing's POST /payplace/withdrawal_webhook)
+  result_url: Url # an invoice's return_url, the deposit's uuid appended (…/depositresult?order_id=)
+  payin_purpose: string # an invoice's metadata.purpose (legal text)
+  payout_purpose: string # a payout's metadata.purpose, and an IBAN payout's description
+  test_mode: bool # today's payments.api_env != "PROD": card and wallet invoices and every payout are test_mode
+  skip_cardholder_check: bool # TODO(billing): does nothing today (bug B5); kept
+  iban: PayplaceAccounts # payments.payplace.iban.*
+  card: PayplaceAccounts # payments.payplace.card.*: card, Apple Pay and Google Pay

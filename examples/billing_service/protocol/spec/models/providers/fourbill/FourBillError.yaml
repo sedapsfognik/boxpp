@@ -1,0 +1,7 @@
+name: FourBillError
+type: object
+description: >
+  The `error` object 4bill may answer with: a code other than 0 (or none) is a refusal (FourBillPp.cpp:98-99).
+  Its other fields are not read.
+properties:
+  code: optional<i64>

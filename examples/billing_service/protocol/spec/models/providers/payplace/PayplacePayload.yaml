@@ -1,0 +1,20 @@
+name: PayplacePayload
+type: object
+description: >
+  What the payment method reported: the card (card, Apple/Google Pay), or the bank transfer (IBAN).
+properties:
+  payment_card:
+    type: optional<PayplacePaymentCard>
+    nullable: true
+  sender_iban:
+    type: optional<string>
+    nullable: true
+  sender_identifycode:
+    type: optional<string> # the payer's tax id
+    nullable: true
+  sender_name:
+    type: optional<string>
+    nullable: true
+  platpurpose:
+    type: optional<string> # the transfer's purpose text
+    nullable: true

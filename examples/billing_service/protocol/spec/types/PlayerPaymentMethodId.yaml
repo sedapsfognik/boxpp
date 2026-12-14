@@ -1,0 +1,4 @@
+name: PlayerPaymentMethodId
+type: i64
+description: "A player's saved payment method (`player_payment_method.id`)."
+minimum: 1

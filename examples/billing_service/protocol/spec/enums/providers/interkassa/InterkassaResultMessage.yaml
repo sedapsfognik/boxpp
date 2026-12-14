@@ -1,0 +1,7 @@
+name: InterkassaResultMessage
+type: string_enum
+description: >
+  The `resultMsg` of Interkassa's SCI answer to a payment form request: today's code requires `Success`
+  (InterkassaP2PPp.cpp:652-659).
+values:
+  - Success

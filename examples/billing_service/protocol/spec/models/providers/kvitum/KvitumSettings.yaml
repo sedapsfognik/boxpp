@@ -1,0 +1,13 @@
+name: KvitumSettings
+type: object
+description: >
+  Kvitum's settings (today's payments.kvitum.*). Kvitum is a hosted payment page: billing builds the signed
+  page URL the player's browser opens, and Kvitum posts a form callback to deposit_webhook_url.
+properties:
+  deposit_base_url: Url # the page's base (POKERCASTA_KVITUM_BASE_URL, https://pay.kvitum.net in production)
+  deposit_page_languages: array<LanguageCode> # the languages the page is shown in (today ["uk","en","pl"]); any other is "uk"
+  deposit_webhook_url: Url # sent as callback_url and callback_rejected_url: <callbacks server>/kvitum/deposit_webhook
+  secret_key: string # secret: signs the page URL and the callbacks (POKERCASTA_KVITUM_SECRET_KEY)
+  success_url: Url # where the page sends the player after a payment (<website>/depositsuccess)
+  fail_url: Url # where the page sends the player after a failure (<website>/depositfail)
+  merchant_id: u16 # the page's shop_id (POKERCASTA_KVITUM_MERCHANT_ID)

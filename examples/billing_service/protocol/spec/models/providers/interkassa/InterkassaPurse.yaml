@@ -1,0 +1,9 @@
+name: InterkassaPurse
+type: object
+description: >
+  One of a checkout's purses: the purse Interkassa pays withdrawals in `currency` from (today's purse_ids[]).
+properties:
+  currency: string # the currency's ISO letters (USD), as today's config; read through billing_api::Currency
+  id:
+    type: string
+    minLength: 1

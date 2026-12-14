@@ -1,0 +1,6 @@
+name: ExchangeRateAnswer
+type: object
+description: >
+  to_amount = from_amount x rate.
+properties:
+  rate: ExchangeRate

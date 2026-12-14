@@ -1,0 +1,7 @@
+name: PayplaceAccounts
+type: object
+description: >
+  One kind of Payplace commerce account (IBAN or card), as its payin and its payout account.
+properties:
+  payin: PayplaceCredentials # invoices, GET, capture, void; deposit callbacks' key
+  payout: PayplaceCredentials # payouts; payout callbacks' key

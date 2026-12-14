@@ -1,0 +1,8 @@
+name: RiskManagerReviewAction
+type: string_enum
+description: >
+  The Risk Manager's terminal decision on a withdrawal (support bot), case-sensitive on the wire.
+values:
+  - APPROVED
+  - REJECTED
+  - CANCELLED

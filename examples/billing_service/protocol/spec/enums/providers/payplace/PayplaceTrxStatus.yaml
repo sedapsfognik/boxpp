@@ -1,0 +1,51 @@
+name: PayplaceTrxStatus
+type: string_enum
+description: >
+  A Payplace invoice's status (`data.attributes.status` of an invoice, a callback or a GET), today's
+  PayplaceTrxStatus (TrxStatus.cpp:9-57). Read leniently (payplace::statusOf): an unknown string is Invalid.
+  TODO(billing): partially_processed and terminated are missing from today's string maps (bug B3), so
+  statusOf still reads them as Invalid; kept. Today: PayplaceTrxStatus.cpp:9-57.
+values:
+  - Invalid
+  - Created # invoice created, processing not started
+  - Expired # the invoice's lifetime passed
+  - ProcessPending # result unknown for now
+  - Processed # paid; a refund or chargeback is still possible
+  - ProcessFailed
+  - RefundPending
+  - PartiallyRefunded
+  - Refunded
+  - RefundFailed
+  - ChargedBack
+  - PartiallyChargedBack
+  - Verified
+  - VerifyFailed
+  - AuthorizePending
+  - Authorized # funds held
+  - AuthorizeFailed
+  - VoidPending
+  - Voided # hold released
+  - PartiallyProcessed # a payout paid for less than asked
+  - Terminated # a payout cancelled before processing
+string_aliases: # the wire strings (toStringStd gives the first)
+  Invalid: ["invalid"]
+  Created: ["created"]
+  Expired: ["expired"]
+  ProcessPending: ["process_pending"]
+  Processed: ["processed"]
+  ProcessFailed: ["process_failed"]
+  RefundPending: ["refund_pending"]
+  PartiallyRefunded: ["partially_refunded"]
+  Refunded: ["refunded"]
+  RefundFailed: ["refund_failed"]
+  ChargedBack: ["charged_back"]
+  PartiallyChargedBack: ["partially_charged_back"]
+  Verified: ["verified"]
+  VerifyFailed: ["verify_failed"]
+  AuthorizePending: ["authorize_pending"]
+  Authorized: ["authorized"]
+  AuthorizeFailed: ["authorize_failed"]
+  VoidPending: ["void_pending"]
+  Voided: ["voided"]
+  PartiallyProcessed: ["partially_processed"]
+  Terminated: ["terminated"]

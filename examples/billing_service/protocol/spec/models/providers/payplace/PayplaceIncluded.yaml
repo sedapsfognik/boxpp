@@ -1,0 +1,14 @@
+name: PayplaceIncluded
+type: object
+description: >
+  An included resource of a callback: the customer billing created the invoice for.
+properties:
+  type:
+    type: optional<string> # customers
+    nullable: true
+  id:
+    type: optional<string>
+    nullable: true
+  attributes:
+    type: optional<PayplaceIncludedCustomer>
+    nullable: true

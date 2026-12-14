@@ -1,0 +1,13 @@
+name: InsideExDepositData
+type: object
+description: >
+  A pay link's `data` (InsideExPp.cpp:859-875), without its `fields` object: a field can't be named `fields`
+  in the dialect, so billing/providers/insideex/InsideExIntegration adds it to this model's JSON. Fields in
+  alphabetical order, the order today's std::map-backed JSON writes them in.
+properties:
+  amount: string # "%.2f" of the ARS cents to pay (converted amount + fee) / 100
+  callback_url: string # payments.insideex.deposit_webhook_url
+  currency: string # "ARS"
+  customer_id: string # the player's id, as text (a payout sends a number)
+  order_id: string # our transaction uuid
+  redirect_url: string # result_url + the transaction uuid

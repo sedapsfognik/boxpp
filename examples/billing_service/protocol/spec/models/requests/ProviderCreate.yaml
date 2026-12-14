@@ -1,0 +1,18 @@
+name: ProviderCreate
+type: object
+description: >
+  Add a payment provider (today's POST /private/payment_provider).
+properties:
+  id: PspId # TODO(billing): today the id is AUTO_INCREMENT and must happen to equal the enum; here it is given
+  name: PspName
+  currency_id: Currency
+  logo_url: optional<Url>
+  exposure_rule_applies: bool
+  min_deposit: CentsOrZero
+  max_deposit: CentsOrZero
+  default_deposit: CentsOrZero
+  deposit_hints: array<CentsOrZero>
+  withdrawal_steps: array<CentsOrZero>
+  max_withdrawal: CentsOrZero
+  default_withdrawal: CentsOrZero
+  withdrawal_hints: array<CentsOrZero>

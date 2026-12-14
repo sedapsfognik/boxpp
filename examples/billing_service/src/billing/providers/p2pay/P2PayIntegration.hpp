@@ -1,0 +1,49 @@
+#pragma once
+
+#include "billing/core/Outcome.hpp"
+#include "billing/providers/ProviderIntegration.hpp"
+#include "generated/cpp/enums/PspId.hpp"
+#include "generated/cpp/models/DepositStarted.hpp"
+#include "generated/cpp/models/core/DepositContext.hpp"
+
+#include <memory>
+
+namespace billing
+{
+class Billing;
+} // namespace billing
+
+namespace billing_api
+{
+class P2PayApiApiClient; // NOLINT(readability-identifier-naming): generated client
+} // namespace billing_api
+
+namespace billing::providers::p2pay
+{
+
+/// P2Pay (provider 9, today's P2PayPp): a P2P exchange widget in UAH. A deposit creates a search request
+/// (protocol/spec/clients/P2PayApi.yaml) and sends the player to its widget; P2Pay answers with signed JSON
+/// webhooks (P2PayWebhooks). Deposits only: withdrawals and PRM approvals are the base class's refusals
+/// (today's stubs answer an empty object, P2PayPp.cpp:36-44, 447-457).
+class P2PayIntegration : public ProviderIntegration
+{
+public:
+  explicit P2PayIntegration(Billing& billing) noexcept;
+
+  billing_api::PspId provider() const noexcept override;
+
+  /// Today's P2PayPp::requestDeposit (P2PayPp.cpp:46-199): converts the request to UAH, adds the fee,
+  /// creates the search request and records DepositLinkGeneratedByPaymentProvider with P2Pay's id, the
+  /// request and the answer, the amount converted back to the base currency and the fee in it. A failed
+  /// conversion records DepositCurrencyConversionFailed and answers Internal DepositCurrencyConversionFailed;
+  /// whatever today's code throws (a failed call included) is Internal DepositPreparationFailed with no row
+  /// (the core records it).
+  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+
+private:
+  Billing& billing_;
+  /// Null when P2Pay has no settings (every deposit is refused).
+  std::shared_ptr<billing_api::P2PayApiApiClient> client_;
+};
+
+} // namespace billing::providers::p2pay

@@ -1,0 +1,8 @@
+name: FixedRates
+type: object
+description: >
+  Fixed exchange rates x100 (today's payments.general.fixed_rates): UAH per USD; USD per EUR; USD per ARS.
+properties:
+  uah_to_usd_rate: optional<u32>
+  eur_to_usd_rate: optional<u32>
+  ars_to_usd_rate: optional<u32>

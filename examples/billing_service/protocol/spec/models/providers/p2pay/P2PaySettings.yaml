@@ -1,0 +1,13 @@
+name: P2PaySettings
+type: object
+description: >
+  P2Pay's settings (today's payments.p2_pay.*). P2Pay is a P2P exchange widget: billing creates a search
+  request, sends the player to its paymentUrl, and receives JSON webhooks signed with ECDSA.
+properties:
+  deposit_api_address: Url # the API's base (POKERCASTA_P2PAY_URL, https://p2pay.io in production)
+  deposit_webhook_url: Url # sent as webhookUrl: <callbacks server>/p2pay/deposit_webhook
+  buy_currency_id: string # the P2Pay currency id the merchant buys (a P2Pay UUID)
+  country_id: string # the P2Pay country id (a P2Pay UUID)
+  merchant_id: string # secret: our merchant id, the only credential of the create call
+  public_key: string # P2Pay's webhook key, PEM (-----BEGIN PUBLIC KEY-----, EC; P-192 in today's default)
+  available_languages: array<LanguageCode> # the widget's languages (today ["ru","uk","kk","uz","ky"]); any other is "en"

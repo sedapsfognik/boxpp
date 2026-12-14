@@ -1,0 +1,4 @@
+name: ManagerComment
+type: string
+description: 'What a manager (PRM, Risk Manager, Admin) wrote about a payment.'
+maxLength: 4096

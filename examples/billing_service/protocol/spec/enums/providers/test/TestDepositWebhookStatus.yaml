@@ -1,0 +1,9 @@
+name: TestDepositWebhookStatus
+type: integer_enum
+description: >
+  What the Test provider's deposit callback reports (account_service's engine::api::DepositWebhookStatuses,
+  same names and numbers): its `status`.
+values:
+  - DepositWebhookApprove: 1
+  - DepositWebhookDecline: 2
+  - DepositWebhookQueue: 3

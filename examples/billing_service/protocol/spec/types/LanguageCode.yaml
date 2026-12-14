@@ -1,0 +1,4 @@
+name: LanguageCode
+type: string
+description: 'An ISO 639-1 language code, lower case.'
+pattern: '^[a-z]{2}$'

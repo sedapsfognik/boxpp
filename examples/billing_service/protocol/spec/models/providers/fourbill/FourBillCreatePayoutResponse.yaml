@@ -1,0 +1,7 @@
+name: FourBillCreatePayoutResponse
+type: object
+description: >
+  4bill's answer to /transaction/pay.
+properties:
+  response: optional<FourBillPayoutAnswer>
+  error: optional<FourBillError>

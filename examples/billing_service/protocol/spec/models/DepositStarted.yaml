@@ -1,0 +1,9 @@
+name: DepositStarted
+type: object
+description: >
+  A deposit was started: where to send the player and the payment transaction's uuid (today's
+  {"url", "transaction_uuid"}; the Test and Internal providers also return the row id).
+properties:
+  transaction_uuid: uuid
+  url: optional<Url>
+  transaction_id: optional<PaymentTransactionRowId>

@@ -1,0 +1,16 @@
+name: UnityFinanceApplePlatform
+type: string_enum
+description: >
+  The deposit request's `platform` spellings that make UnityFinance's payment method Apple Pay: today's
+  OsTypeTools::fromString names of IOS and MacOS (engine/src/OsType.cpp:36-39), case-sensitive. Any other
+  platform, or none, is Google Pay (UnityFinancePp.cpp:124-134).
+values:
+  - Ios
+  - MacOs
+  - Osx
+  - AppleComputer
+string_aliases:
+  Ios: [ios]
+  MacOs: [macos]
+  Osx: [osx]
+  AppleComputer: ["apple computer, inc."]

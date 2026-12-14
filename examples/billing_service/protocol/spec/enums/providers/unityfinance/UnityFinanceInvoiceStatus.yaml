@@ -1,0 +1,37 @@
+name: UnityFinanceInvoiceStatus
+type: string_enum
+description: >
+  An invoice's status in a UnityFinance webhook (`ik_inv_st`), spelled as UnityFinance sends it (the aliases;
+  case-sensitive, read only through billing::providers::unityfinance::invoiceStatusOf, which takes exactly these
+  spellings). Today's UfPpDepositStatus (UnityFinancePpDepositStatus.cpp:9-39); its numeric codes were ours and
+  unused, and are not kept.
+values:
+  - New
+  - WaitAccept
+  - Process
+  - Chargeback
+  - Expired
+  - Refunded
+  - Success
+  - Canceled
+  - Chargebacked
+  - Refund
+  - PartialRefunded
+  - Blocked
+  - OnReview
+  - Corrected
+string_aliases:
+  New: [new]
+  WaitAccept: [wait_accept]
+  Process: [process]
+  Chargeback: [chargeback]
+  Expired: [expired]
+  Refunded: [refunded]
+  Success: [success]
+  Canceled: [canceled]
+  Chargebacked: [chargebacked]
+  Refund: [refund]
+  PartialRefunded: [partial_refunded]
+  Blocked: [blocked]
+  OnReview: [on_review]
+  Corrected: [corrected]

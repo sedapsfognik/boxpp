@@ -1,0 +1,69 @@
+#include "billing/providers/payplace/PayplaceRows.hpp"
+
+#include "billing/core/Failures.hpp"
+#include "billing/events/Events.hpp"
+#include "billing/payments/Rows.hpp"
+#include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
+
+#include <boxpp/CheckedAccess.hpp>
+#include <boxpp/Fatal.hpp>
+
+namespace billing::providers::payplace
+{
+
+billing_api::Cents centsOf(std::int64_t cents) noexcept
+{
+  const std::optional<billing_api::Cents> made = payments::cents(cents);
+  if (!made)
+  {
+    boxpp::fatal("every int64 is Cents");
+  }
+  return *made;
+}
+
+billing_api::CentsOrZero zeroOrMore(std::int64_t cents) noexcept
+{
+  const std::optional<billing_api::CentsOrZero> made = payments::centsOrZero(cents < 0 ? 0 : cents);
+  if (!made)
+  {
+    boxpp::fatal("0 or more is CentsOrZero");
+  }
+  return *made;
+}
+
+std::optional<billing_api::PspTxId> invoiceIdOf(const std::optional<std::string>& id) noexcept
+{
+  return id ? payments::pspTxId(*id) : std::nullopt;
+}
+
+std::optional<billing_api::ManagerComment> commentOf(const std::optional<std::string>& text) noexcept
+{
+  if (!text)
+  {
+    return std::nullopt;
+  }
+  return billing_api::ManagerComment::create(std::string(boxpp::slice(*text, 0, 4096))).value;
+}
+
+Outcome<PaymentTransactionData>
+appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData::Fields& fields, const payments::LedgerEffect& effect) noexcept
+{
+  const Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+  if (!row.ok())
+  {
+    return Outcome<PaymentTransactionData>::fail(*row.failure);
+  }
+  return payments::record(tx, settings, *row.value, effect);
+}
+
+std::optional<Failure> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept
+{
+  const boxpp::CreateResult<BalanceUpdated> made = BalanceUpdatedValidator::create(event);
+  if (!made.model)
+  {
+    return internal("a balance notification breaks its model: " + made.error.value_or(""));
+  }
+  return events::balanceUpdated(tx, settings, *made.model);
+}
+
+} // namespace billing::providers::payplace

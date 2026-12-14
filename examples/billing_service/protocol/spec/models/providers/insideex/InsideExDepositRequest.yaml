@@ -1,0 +1,8 @@
+name: InsideExDepositRequest
+type: object
+description: >
+  POST {base_url}/api/transaction/merchant/createTransaction: the pay link request, wrapped in `data`.
+  TODO(boxpp): `data` is an InsideExDepositData plus its `fields` (an InsideExPayerFields), joined by hand
+  because the dialect reserves the field name `fields`; the wire bytes are today's.
+properties:
+  data: json

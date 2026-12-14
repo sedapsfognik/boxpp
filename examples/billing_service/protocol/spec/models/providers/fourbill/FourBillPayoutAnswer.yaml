@@ -1,0 +1,6 @@
+name: FourBillPayoutAnswer
+type: object
+description: >
+  `response` of a created payout: 4bill's id, directly under `response` (not under `result` as for deposits).
+properties:
+  id: optional<u64> # read with a default of 0 today (Pix.cpp:343)

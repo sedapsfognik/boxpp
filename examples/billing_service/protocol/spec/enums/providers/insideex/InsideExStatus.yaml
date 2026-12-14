@@ -1,0 +1,14 @@
+name: InsideExStatus
+type: string_enum
+description: >
+  An InsideEx payment's status as its callbacks send it (case-sensitive, today's InsideExTrxStatus). PAID is a
+  deposit's success, CONFIRMED a payout's; note the American CANCELED. Today's "Invalid" (an empty or unknown
+  status) is the absence of a value: boxpp::fromString answers std::nullopt.
+values:
+  - PENDING
+  - PROCESSING
+  - PAID
+  - EXPIRED
+  - CANCELED
+  - DISPUTE
+  - CONFIRMED

@@ -1,0 +1,35 @@
+name: InterkassaWithdrawRequest
+type: object
+description: >
+  A card payout, POST <withdrawal_api_address>/v1/withdraw, form-urlencoded (InterkassaP2PPp.cpp:511-527, the
+  generated client's 15 fields). The `details_*` fields go on the wire as `details[card]`, `details[phone]`, …:
+  such names aren't fields of the dialect (TODO(boxpp): wire names), so the one function that sends the form
+  names them (billing::providers::interkassa::InterkassaIntegration).
+properties:
+  amount: # whole units of `currency`, cents dropped (TODO(billing): bug B7)
+    type: string
+    pattern: '^-?[0-9]+$'
+  currency: string # the base currency's ISO letters
+  action:
+    type: string
+    const: process
+  paymentNo: uuid # the withdrawal's uuid
+  purseId:
+    type: string
+    minLength: 1
+  details_card: string # the card number, spaces removed
+  details_phone: string # without the country code and '+'
+  details_first_name: string
+  details_last_name: string
+  details_document_id: optional<string> # PIX (unused): sent empty, as today
+  details_pix_key: optional<string>
+  details_email: optional<string>
+  method:
+    type: string
+    const: card
+  useShortAlias:
+    type: string
+    const: "true"
+  calcKey:
+    type: string
+    const: psPayeeAmount

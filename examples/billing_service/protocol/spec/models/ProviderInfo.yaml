@@ -1,0 +1,17 @@
+name: ProviderInfo
+type: object
+description: >
+  One provider with one of its hint currencies (today's /private/payment_providers_info item).
+properties:
+  id: PspId
+  name: PspName
+  currency_id: Currency
+  min_deposit: CentsOrZero
+  max_deposit: CentsOrZero
+  default_deposit: CentsOrZero
+  withdrawal_steps: array<CentsOrZero>
+  max_withdrawal: CentsOrZero
+  default_withdrawal: CentsOrZero
+  logo_url: optional<Url>
+  exposure_rule_applies: bool
+  active: bool

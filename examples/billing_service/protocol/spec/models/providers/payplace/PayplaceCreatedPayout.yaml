@@ -1,0 +1,7 @@
+name: PayplaceCreatedPayout
+type: object
+description: >
+  The answer to POST /payout-invoices (201): only its id is read, and its attributes must be there
+  (PayplacePp.cpp:1398-1401). Read as loosely as that: a payout Payplace made must never fail to parse.
+properties:
+  data: PayplaceCreatedPayoutData

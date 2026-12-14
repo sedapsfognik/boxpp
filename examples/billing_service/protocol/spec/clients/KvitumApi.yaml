@@ -1,0 +1,22 @@
+boxpp: "1.0"
+name: KvitumApi
+type: service
+info:
+  version: 0.1.0
+  title: Kvitum's hosted payment page, as billing builds it
+  description: >
+    Kvitum has no server-to-server API in today's integration: billing never calls it. The one operation is
+    the page the player's browser opens, written here so its query is a model (KvitumPaymentPageQuery);
+    billing builds the URL from that model by hand (billing/providers/kvitum/KvitumPaymentPage), in today's
+    parameter order and without percent-encoding, and never calls this client. Kvitum's answer to us is a
+    form callback on billing's own `callbacks` server (KvitumDepositCallback).
+    Reference: https://apikvitumen.docs.apiary.io/#introduction/getting-started-with-api/signature-formation-rules
+
+resources:
+  http: [api]
+
+http/api/get/{lang}/pay:
+  operationId: paymentPage
+  query: KvitumPaymentPageQuery
+  responses:
+    200: none # an HTML page, for the player's browser

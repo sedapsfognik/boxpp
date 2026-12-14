@@ -1,0 +1,21 @@
+name: PayplaceService
+type: string_enum
+description: >
+  A Payplace service (today's PayplaceService, Service.cpp:9-33): which commerce account and method an
+  invoice uses; a callback names it in data.relationships.payment-service / payout-service.
+values:
+  - Invalid
+  - MtbUahInvoice # payin, IBAN (PayplaceIban)
+  - PaymentCardUah # payout, card (PayplaceCard)
+  - ApplePayUahHpp # payin, Apple Pay (PayplaceAppleGooglePay)
+  - GooglePayUahHpp # payin, Google Pay (PayplaceAppleGooglePay)
+  - PaymentCardUahHpp # payin, card (PayplaceCard)
+  - MtbUahPayout # payout, IBAN (PayplaceIban)
+string_aliases: # the wire strings (toStringStd gives the first)
+  Invalid: ["invalid"]
+  MtbUahInvoice: ["mtb_uah_invoice"]
+  PaymentCardUah: ["payment_card_uah"]
+  ApplePayUahHpp: ["applepay_uah_hpp"]
+  GooglePayUahHpp: ["googlepay_uah_hpp"]
+  PaymentCardUahHpp: ["payment_card_uah_hpp"]
+  MtbUahPayout: ["mtb_uah"]

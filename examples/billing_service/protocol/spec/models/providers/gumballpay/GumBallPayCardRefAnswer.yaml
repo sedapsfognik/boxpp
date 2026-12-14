@@ -1,0 +1,9 @@
+name: GumBallPayCardRefAnswer
+type: object
+description: >
+  A create-card-ref answer (GumBallPayPp.cpp:462-475), `key=value&…` with hyphenated keys read with '-' as '_'.
+properties:
+  type: optional<string> # create-card-ref-response
+  status: optional<string> # approved
+  card_ref_id: optional<string>
+  error_code: optional<string>

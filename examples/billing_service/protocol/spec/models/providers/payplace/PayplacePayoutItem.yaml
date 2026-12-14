@@ -1,0 +1,18 @@
+name: PayplacePayoutItem
+type: object
+description: >
+  One part of a processed payout (attributes.payouts[]): today every one must have string rrn,
+  approval_code and amount, checked in code (PayplacePp.cpp:1038-1066).
+properties:
+  rrn:
+    type: optional<string>
+    nullable: true
+  approval_code:
+    type: optional<string>
+    nullable: true
+  amount:
+    type: optional<string> # decimal, 2 places
+    nullable: true
+  currency:
+    type: optional<string>
+    nullable: true

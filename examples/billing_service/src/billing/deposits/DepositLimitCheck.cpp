@@ -1,0 +1,53 @@
+#include "billing/deposits/DepositLimitCheck.hpp"
+
+#include "billing/core/ExpectValid.hpp"
+#include "billing/deposits/DepositLimits.hpp"
+#include "billing/deposits/GlobalLimitUsage.hpp"
+#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/ProviderCatalog.hpp"
+#include "billing/transactions/TransactionTypeSets.hpp"
+#include "generated/cpp/models/MoneyConfigValidator.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace billing::deposits
+{
+
+Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
+                                                const BillingSettings& settings,
+                                                const DepositRequest& request,
+                                                const BillingPlayerProfile& profile,
+                                                const LimitCheckAnswer& account,
+                                                std::chrono::system_clock::time_point now) noexcept
+{
+  const Funds& requested                                = request.funds();
+  const Outcome<std::optional<ProviderHintsData>> hints = storage::hints(tx, request.psp_id(), requested.currency_id());
+  if (!hints.ok())
+  {
+    return Outcome<DepositLimitVerdict>::fail(*hints.failure);
+  }
+  // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
+  const Outcome<std::vector<PaymentTransactionData>> rows = storage::playerRows(tx, request.player_id(), transactions::depositTypes(), std::nullopt);
+  if (!rows.ok())
+  {
+    return Outcome<DepositLimitVerdict>::fail(*rows.failure);
+  }
+  const MoneyConfig moneyConfig      = expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
+                                                     .money_type_id = requested.money_type_id(),
+                                                     .currency_id   = requested.currency_id(),
+                                              }),
+                                              "MoneyConfig");
+  const GlobalLimitUsageData daily   = globalLimitUsage(*rows.value, moneyConfig, now - windowLength(billing_api::GlobalLimitWindow::Daily));
+  const GlobalLimitUsageData weekly  = globalLimitUsage(*rows.value, moneyConfig, now - windowLength(billing_api::GlobalLimitWindow::Weekly));
+  const GlobalLimitUsageData monthly = globalLimitUsage(*rows.value, moneyConfig, now - windowLength(billing_api::GlobalLimitWindow::Monthly));
+  const std::int64_t amount          = requested.amount().value();
+  return Outcome<DepositLimitVerdict>::of(decideDepositLimits(amount,
+                                                              accountLimit(account),
+                                                              trafficMinimumLimit(profile.min_deposit(), requested),
+                                                              providerLimit(*hints.value, amount),
+                                                              globalDepositLimit(settings.global_deposit_limits(), daily, weekly, monthly, amount)));
+}
+
+} // namespace billing::deposits

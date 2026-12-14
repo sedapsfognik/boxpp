@@ -1,0 +1,9 @@
+name: FourBillFoundFields
+type: object
+description: >
+  `response.fields` of a found transaction: what billing reads of the payer (others may be there).
+properties:
+  tax_id: optional<string>
+  pix_key: optional<string>
+  first_name: optional<string>
+  last_name: optional<string>

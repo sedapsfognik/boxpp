@@ -1,0 +1,8 @@
+name: InsideExDepositCreated
+type: object
+description: >
+  InsideEx's 201 to a pay link request: the fields today's code reads (InsideExPp.cpp:909-913, 253, 267).
+  TODO(boxpp): today the whole answer is stored on the row; a ClientResult keeps only these fields.
+properties:
+  pay_url: optional<string> # where to send the player; required by our code (else the deposit fails)
+  transaction_id: optional<string> # InsideEx's id of the payment

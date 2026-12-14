@@ -1,0 +1,8 @@
+name: InterkassaRedirect
+type: object
+description: >
+  What SCI answered a payment form request (InterkassaP2PPp.cpp:661-663): the form's action, where to send the
+  player, and SCI's whole answer as JSON text, kept on the link row.
+properties:
+  action: string
+  answer: string # JSON text

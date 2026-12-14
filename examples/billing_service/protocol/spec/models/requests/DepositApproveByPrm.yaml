@@ -1,0 +1,8 @@
+name: DepositApproveByPrm
+type: object
+description: >
+  PRM approves a held deposit (Payplace card or IBAN), today's POST /private/deposit_approve.
+properties:
+  transaction_uuid: uuid
+  telegram_user_id: optional<TelegramUserId>
+  comment: optional<ManagerComment>

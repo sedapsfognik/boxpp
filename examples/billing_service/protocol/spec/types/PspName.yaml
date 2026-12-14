@@ -1,0 +1,5 @@
+name: PspName
+type: string
+description: "A payment provider's display name (`payment_provider.name`), not its enum name."
+minLength: 1
+maxLength: 36

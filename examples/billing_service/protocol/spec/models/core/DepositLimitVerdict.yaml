@@ -1,0 +1,10 @@
+name: DepositLimitVerdict
+type: object
+description: >
+  What one deposit limit check concluded (today's BalanceController::LimitsCheckResult for a deposit request): its
+  result, the limit it crossed (absent where today's was an empty Funds, which its text can't name) and how much of
+  the requested amount it allows. A deposit is refused when the deciding verdict allows less than was requested.
+properties:
+  result: LimitCheckResult
+  crossed_limit: optional<CentsOrZero> # in the requested money config
+  allowed: CentsOrZero

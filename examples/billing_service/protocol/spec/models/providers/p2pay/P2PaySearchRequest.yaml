@@ -1,0 +1,15 @@
+name: P2PaySearchRequest
+type: object
+description: >
+  POST /api/search-requests: the player sells `amount` of the fiat currency (always UAH) and the merchant
+  buys buyCurrencyId (today's GeneratedPpTransactionParams, our swagger.yaml:12938-12971; P2PayPp.cpp:126-134).
+  No authentication: merchantId is the only credential.
+properties:
+  merchantId: string
+  internalClientId: string # our player id, as decimal text
+  countryId: string
+  buyCurrencyId: string
+  sellCurrencyId: string # P2Pay's id of UAH (P2PayCurrencies)
+  amount: i64 # whole hryvnias, rounded up: ceil(converted / 100 + fee / 100). Today a double set from this integer
+  allowAmountChange: bool # always false
+  webhookUrl: string

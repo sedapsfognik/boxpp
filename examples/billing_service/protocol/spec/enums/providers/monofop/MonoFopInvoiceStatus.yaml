@@ -1,0 +1,21 @@
+name: MonoFopInvoiceStatus
+type: string_enum
+description: >
+  The status of a Monobank invoice, as Monobank's webhook sends it (`status`, lower case on the wire).
+  Any other value is read as unknown by the webhook (today's TransactionType::Invalid, MonoFopPp.cpp:721-725).
+values:
+  - Created
+  - Processing
+  - Hold
+  - Success
+  - Failure
+  - Reversed
+  - Expired
+string_aliases:
+  Created: ["created"]
+  Processing: ["processing"]
+  Hold: ["hold"]
+  Success: ["success"]
+  Failure: ["failure"]
+  Reversed: ["reversed"]
+  Expired: ["expired"]

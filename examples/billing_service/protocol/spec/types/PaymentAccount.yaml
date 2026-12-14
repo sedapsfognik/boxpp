@@ -1,0 +1,5 @@
+name: PaymentAccount
+type: string
+description: "A player's payment account as a provider names it: a card mask (`123456+1234`), an IBAN, a wallet."
+minLength: 1
+maxLength: 255

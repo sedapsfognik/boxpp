@@ -1,0 +1,14 @@
+name: PayplaySettings
+type: object
+description: >
+  Payplay (provider 16, crypto top-ups priced in USD, USDT payouts on TRC20): today's payments.payplay.*
+  (Settings.cpp:572-583). TODO(billing): today's deposit_url and withdrawal_url path templates are the paths of
+  clients/PayplayApi.yaml now; deposit_description, deposit_webhook_url and withdrawal_webhook_url were required
+  but never read (bug 17) and are left out.
+properties:
+  api_key: string # secret: Authorization: Bearer
+  base_url: Url # the API's origin (https://api.payplay.io)
+  slug: string # the merchant's id, in both paths
+  result_url: string # the player's return page prefix; the transaction uuid is appended
+  deposit_webhook_api_key: string # secret: the HMAC key of deposit callbacks
+  withdrawal_webhook_api_key: string # secret: the HMAC key of payout callbacks

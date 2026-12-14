@@ -1,0 +1,22 @@
+name: InterkassaDepositNotification
+type: object
+description: >
+  Interkassa's deposit webhook (POST /interkassa/deposit_webhook, a form): the fields billing reads, from the form
+  decoded the way today's code decodes it (billing::providers::interkassa::decodedBodyForm). The signature is
+  checked first, over every received field but ik_sign and is_test (InterkassaSignature). All strings, as
+  received: billing parses each where today's code does.
+properties:
+  ik_sign: string
+  ik_pm_no: string # billing's transaction uuid
+  ik_co_id: string # must be the `ua` checkout's id
+  ik_inv_st: string # an InterkassaInvoiceState; only success approves
+  ik_am: string # the paid amount, decimal major units
+  ik_cur: string # the paid currency's ISO letters
+  ik_trn_id: optional<string> # Interkassa's transaction id
+  # Signed, never read by billing (today's swagger lists them):
+  ik_co_prs_id: optional<string>
+  ik_desc: optional<string>
+  ik_inv_id: optional<string>
+  ik_inv_crt: optional<string>
+  ik_inv_prc: optional<string>
+  ik_co_rfn: optional<string>

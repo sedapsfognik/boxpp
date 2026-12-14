@@ -1,0 +1,12 @@
+name: TestWithdrawalWebhook
+type: object
+description: >
+  The Test provider's withdrawal callback (today's POST /public/testpp/withdrawal_webhook); moved behind the
+  admin API key like the deposit one.
+properties:
+  player_id: PlayerId
+  internal_transaction_id: PaymentTransactionRowId
+  withdrawal_request_uuid: uuid
+  external_transaction_id: PspTxId
+  status: u8 # 0 approve, 1 decline, 2 queue
+  funds: Funds

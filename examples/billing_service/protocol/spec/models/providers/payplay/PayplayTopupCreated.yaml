@@ -1,0 +1,7 @@
+name: PayplayTopupCreated
+type: object
+description: >
+  Payplay's 200 to a top-up. TODO(boxpp): today the whole answer is stored on the row; a ClientResult keeps only
+  these fields.
+properties:
+  order: optional<PayplayTopupOrder> # required by our code (else the deposit fails)

@@ -1,0 +1,196 @@
+#include "billing/withdrawals/WithdrawalHintsFlow.hpp"
+
+#include "billing/core/ExpectValid.hpp"
+#include "billing/core/Failures.hpp"
+#include "billing/withdrawals/LimitRules.hpp"
+#include "billing/withdrawals/MandatoryMethods.hpp"
+#include "billing/withdrawals/PlayerWithdrawalMethods.hpp"
+#include "billing/withdrawals/WithdrawalLimits.hpp"
+#include "generated/cpp/models/ClearedMethodValidator.hpp"
+#include "generated/cpp/models/InadmissibleMethodValidator.hpp"
+#include "generated/cpp/models/MoneyConfigValidator.hpp"
+#include "generated/cpp/models/WithdrawalHintsValidator.hpp"
+
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <boxpp/CheckedAccess.hpp>
+
+namespace billing::withdrawals
+{
+
+namespace
+{
+
+InadmissibleMethod inadmissibleOf(const WithdrawalMethod& method, const WithdrawalLimitVerdict& verdict) noexcept
+{
+  return expectValid(InadmissibleMethodValidator::create(InadmissibleMethod::Fields{
+                       .id      = method.player_payment_method_id(),
+                       .account = method.account(),
+                       .limit   = verdict.crossed_limit(),
+                       .psp_id  = method.psp_id(),
+                     }),
+                     "InadmissibleMethod");
+}
+
+// Splits `methods` into those the limits allow (returned) and those they refuse (appended to
+// `inadmissible`); a method with the method id `kept` is always allowed.
+Outcome<std::vector<WithdrawalMethod>> admissible(const Billing& billing,
+                                                  BillingTx& tx,
+                                                  const BillingPlayerProfile& profile,
+                                                  std::int64_t available,
+                                                  const MoneyConfig& moneyConfig,
+                                                  const std::vector<WithdrawalMethod>& methods,
+                                                  const std::optional<billing_api::PlayerPaymentMethodId>& kept,
+                                                  std::vector<InadmissibleMethod>& inadmissible) noexcept
+{
+  std::vector<WithdrawalMethod> allowed;
+  for (const WithdrawalMethod& method : methods)
+  {
+    if (kept && *kept == method.player_payment_method_id())
+    {
+      allowed.push_back(method);
+      continue;
+    }
+    const std::int64_t amount                     = method.funds().amount().value();
+    const Outcome<WithdrawalLimitVerdict> verdict = checkWithdrawalLimits(billing, tx, profile, available, moneyConfig, amount, method.psp_id(), std::string());
+    if (!verdict.ok())
+    {
+      return Outcome<std::vector<WithdrawalMethod>>::fail(*verdict.failure);
+    }
+    if (verdict.value->corrected().value() < amount)
+    {
+      inadmissible.push_back(inadmissibleOf(method, *verdict.value));
+      continue;
+    }
+    allowed.push_back(method);
+  }
+  return Outcome<std::vector<WithdrawalMethod>>::of(std::move(allowed));
+}
+
+Outcome<WithdrawalHints> hintsOf(const Billing& billing,
+                                 BillingTx& tx,
+                                 const BillingPlayerProfile& profile,
+                                 std::int64_t available,
+                                 const MoneyConfig& moneyConfig,
+                                 std::int64_t amount) noexcept
+{
+  const billing_api::PlayerId& player                  = profile.player_id();
+  const Outcome<std::vector<GlobalWindowUsage>> usages = globalWithdrawalUsage(billing.settings(), tx, player, moneyConfig);
+  if (!usages.ok())
+  {
+    return Outcome<WithdrawalHints>::fail(*usages.failure);
+  }
+  const GlobalAllowance allowance = allowedByGlobalLimits(*usages.value);
+  if (amount > allowance.allowed().value())
+  {
+    return Outcome<WithdrawalHints>::fail(
+      badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "failed due to global withdrawal limit exceeded"));
+  }
+  const Outcome<std::vector<WithdrawalMethod>> loaded = loadMandatoryMethods(tx, player, moneyConfig);
+  if (!loaded.ok())
+  {
+    return Outcome<WithdrawalHints>::fail(*loaded.failure);
+  }
+  const Outcome<std::vector<WithdrawalMethod>> mandatory = withParsedAccounts(*loaded.value);
+  if (!mandatory.ok())
+  {
+    return Outcome<WithdrawalHints>::fail(*mandatory.failure);
+  }
+
+  std::vector<InadmissibleMethod> inadmissibleMandatory;
+  std::vector<InadmissibleMethod> inadmissibleOptional;
+  std::vector<ClearedMethod> cleared;
+  std::vector<WithdrawalMethod> offered = *mandatory.value;
+  const std::int64_t remaining          = remainingAmount(*mandatory.value, amount);
+  const WithdrawalMethod* lastMandatory = boxpp::lastOf(*mandatory.value);
+  if (lastMandatory && remaining > 0)
+  {
+    // The rest may go to any method the player deposited with; the last mandatory one always takes it.
+    const Outcome<std::vector<WithdrawalMethod>> deposits = loadDepositMethods(tx, player, moneyConfig, remaining);
+    if (!deposits.ok())
+    {
+      return Outcome<WithdrawalHints>::fail(*deposits.failure);
+    }
+    const Outcome<std::vector<WithdrawalMethod>> optional = withParsedAccounts(*deposits.value);
+    if (!optional.ok())
+    {
+      return Outcome<WithdrawalHints>::fail(*optional.failure);
+    }
+    const Outcome<std::vector<WithdrawalMethod>> allowed =
+      admissible(billing, tx, profile, available, moneyConfig, *optional.value, lastMandatory->player_payment_method_id(), inadmissibleOptional);
+    if (!allowed.ok())
+    {
+      return Outcome<WithdrawalHints>::fail(*allowed.failure);
+    }
+    for (const WithdrawalMethod& method : *allowed.value)
+    {
+      cleared.push_back(expectValid(ClearedMethodValidator::create(ClearedMethod::Fields{
+                                      .id      = method.player_payment_method_id(),
+                                      .account = method.account(),
+                                    }),
+                                    "ClearedMethod"));
+    }
+  }
+  else
+  {
+    // Amount 0 asks for the most the global limits allow.
+    const std::int64_t wanted = amount == 0 ? allowance.allowed().value() : amount;
+    const Outcome<std::vector<WithdrawalMethod>> allowed =
+      admissible(billing, tx, profile, available, moneyConfig, coverAmount(*mandatory.value, wanted), std::nullopt, inadmissibleMandatory);
+    if (!allowed.ok())
+    {
+      return Outcome<WithdrawalHints>::fail(*allowed.failure);
+    }
+    offered = *allowed.value;
+  }
+  // TODO(billing): today `cleared_withdrawal_methods` is in the answer only when optional methods were
+  // looked for; here it is always there (empty otherwise). Swagger describes it as an object keyed by
+  // provider; the code returns a list (bug B18). Today: WithdrawalAPI.cpp:2775-2777.
+  return Outcome<WithdrawalHints>::of(expectValid(WithdrawalHintsValidator::create(WithdrawalHints::Fields{
+                                                    .mandatory_withdrawal_methods   = offered,
+                                                    .allowed_withdrawal_amount      = allowance.allowed(),
+                                                    .inadmissible_mandatory_methods = inadmissibleMandatory,
+                                                    .inadmissible_optional_methods  = inadmissibleOptional,
+                                                    .limit_name                     = allowance.window(),
+                                                    .cleared_withdrawal_methods     = cleared,
+                                                  }),
+                                                  "WithdrawalHints"));
+}
+
+} // namespace
+
+Outcome<WithdrawalHints> withdrawalHints(const Billing& billing, const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept
+{
+  // TODO(billing): review — changed from today: the player comes from the path (today the JWT); the
+  // body's player_id must agree.
+  if (request.player_id() != player)
+  {
+    return Outcome<WithdrawalHints>::fail(badRequest("player_id differs from the path's player"));
+  }
+  const MoneyConfig moneyConfig               = expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
+                                                              .money_type_id = request.money_type_id(),
+                                                              .currency_id   = request.currency_id(),
+                                              }),
+                                              "MoneyConfig");
+  const Outcome<billing_api::Cents> available = billing.ledger().availableBalance(player, moneyConfig);
+  if (!available.ok())
+  {
+    return Outcome<WithdrawalHints>::fail(*available.failure);
+  }
+  const Outcome<BillingPlayerProfile> profile = billing.players().profile(player);
+  if (!profile.ok())
+  {
+    return Outcome<WithdrawalHints>::fail(*profile.failure);
+  }
+  const std::int64_t availableCents = available.value->value();
+  const std::int64_t amount         = request.amount().value();
+  return billing.storage().read<WithdrawalHints>(
+    [&billing, &profile, availableCents, &moneyConfig, amount](BillingTx& tx)
+    {
+      return hintsOf(billing, tx, *profile.value, availableCents, moneyConfig, amount);
+    });
+}
+
+} // namespace billing::withdrawals

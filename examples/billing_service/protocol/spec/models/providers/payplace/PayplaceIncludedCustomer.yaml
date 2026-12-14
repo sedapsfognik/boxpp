@@ -1,0 +1,14 @@
+name: PayplaceIncludedCustomer
+type: object
+description: >
+  The customer's attributes as Payplace echoes them.
+properties:
+  reference_id:
+    type: optional<string>
+    nullable: true
+  name:
+    type: optional<string>
+    nullable: true
+  individual_tax_id:
+    type: optional<string>
+    nullable: true

@@ -1,0 +1,7 @@
+name: WithdrawalStarted
+type: object
+description: >
+  The withdrawal's first row and its uuid.
+properties:
+  id: PaymentTransactionRowId
+  uuid: uuid

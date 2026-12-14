@@ -1,0 +1,26 @@
+name: UnityFinanceDepositNotification
+type: object
+description: >
+  UnityFinance's deposit webhook (POST /unityfinance/deposit_webhook, a form): the fields billing reads, from the
+  form decoded the way today's code decodes it (billing::providers::interkassa::decodedBodyForm). The signature
+  is checked first, over every received `ik_` field, known here or not (UnityFinanceSignature). All strings, as
+  received: billing parses each where today's code does, so a bad value answers what it answers today.
+properties:
+  ik_sign: string
+  ik_pm_no: string # billing's transaction uuid
+  ik_co_id: string # must be the configured checkout id
+  ik_inv_st: string # a UnityFinanceInvoiceStatus, by its UnityFinance spelling
+  ik_am: string # the paid amount, decimal major units
+  ik_cur: string # the paid currency's ISO letters
+  ik_trn_id: optional<string> # UnityFinance's transaction id
+  # Signed, never read by billing (today's swagger lists them):
+  ik_act: optional<string>
+  ik_co_prs_id: optional<string>
+  ik_desc: optional<string>
+  ik_inv_id: optional<string>
+  ik_inv_crt: optional<string>
+  ik_inv_prc: optional<string>
+  ik_co_rfn: optional<string>
+  ik_customer_email: optional<string>
+  ik_payment_currency: optional<string>
+  ik_payment_method: optional<string>

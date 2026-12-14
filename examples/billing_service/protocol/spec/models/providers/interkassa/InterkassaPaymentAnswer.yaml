@@ -1,0 +1,10 @@
+name: InterkassaPaymentAnswer
+type: object
+description: >
+  SCI's answer to a payment form request (InterkassaP2PPp.cpp:640-661). Success is `resultMsg` Success and
+  `resultCode` 0 (InterkassaResultMessage, InterkassaResultCode); every field is optional, as today's reader
+  defaulted a missing one ("" and -1).
+properties:
+  resultCode: optional<i64>
+  resultMsg: optional<string>
+  resultData: optional<InterkassaPaymentResult>

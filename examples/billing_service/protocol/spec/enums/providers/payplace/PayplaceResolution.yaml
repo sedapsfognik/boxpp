@@ -1,0 +1,127 @@
+name: PayplaceResolution
+type: integer_enum
+description: >
+  How Payplace resolved a payment (`resolution`, today's PayplaceResolutionStatus, Resolution.cpp:9-141, same
+  numbers): 58 codes, five of them upper-case on the wire. Read leniently (payplace::resolutionOf): an unknown
+  string is Invalid, which stores no resolution. payplace::paymentResolutionOf maps it to billing's
+  PaymentResolution as today (Resolution.cpp:158-225).
+values:
+  - Invalid: 0
+  - Ok: 1
+  - AntifraudError: 2
+  - CardStatusIsRestrictedForProvider: 3
+  - ClientAuthFailed: 4
+  - CustomerIsBlocked: 5
+  - CardExpired: 6
+  - DeclinedError: 7
+  - DuplicatedTransaction: 8
+  - Expired: 9
+  - FunctionalityIsNotPermitted: 10
+  - GatewayInternalError: 11
+  - GeneralFatalError: 12
+  - InsufficientFunds: 13
+  - InvalidAmount: 14
+  - InvalidCard: 15
+  - InvalidCardStatus: 16
+  - InvalidDetails: 17
+  - IssuerUnavailable: 18
+  - LimitViolation: 19
+  - LostOrStolenCard: 20
+  - ProcessingError: 21
+  - ProviderFatalError: 22
+  - RoutingError: 23
+  - Timeout: 24
+  - BlockedByFirewall: 25
+  - Auth3dsRequired: 26
+  - AuthOtpRequired: 27
+  - AuthFatalError: 28
+  - Card3dsEnrolled: 29
+  - CardBlockedByInvalidPin: 30
+  - CardLost: 31
+  - CardNot3dsEnrolled: 32
+  - CardRestricted: 33
+  - CardRestrictedByAcquirer: 34
+  - InvalidCardType: 35
+  - CardVerificationFailed: 36
+  - GeneralDecline: 37
+  - Invalid3dsCode: 38
+  - InvalidCvv: 39
+  - AccessDenied: 40
+  - InvalidCredentials: 41
+  - InvalidPan: 42
+  - InvalidRequest: 43
+  - TransactionNotFound: 44
+  - CardIsLost: 45
+  - CardIsStolen: 46
+  - CardStatusIsRestricted: 47
+  - CardUsageFrequencyLimitViolation: 48
+  - FatalCardExpired: 49
+  - FatalTimeout: 50
+  - IssuerDecline: 51
+  - PinTriesLimitWasReached: 52
+  - ProviderError: 53
+  - FatalIssuerUnavailable: 54
+  - InvalidAccount: 55
+  - InvalidToken: 56
+  - Error: 57
+  - InvalidExpireDate: 58
+string_aliases: # the wire strings (toStringStd gives the first)
+  Invalid: ["invalid"]
+  Ok: ["ok"]
+  AntifraudError: ["antifraud_error"]
+  CardStatusIsRestrictedForProvider: ["card_status_is_restricted_for_provider"]
+  ClientAuthFailed: ["client_auth_failed"]
+  CustomerIsBlocked: ["customer_is_blocked"]
+  CardExpired: ["card_expired"]
+  DeclinedError: ["declined_error"]
+  DuplicatedTransaction: ["duplicated_transaction"]
+  Expired: ["expired"]
+  FunctionalityIsNotPermitted: ["functionality_is_not_permitted"]
+  GatewayInternalError: ["gateway_internal_error"]
+  GeneralFatalError: ["general_fatal_error"]
+  InsufficientFunds: ["insufficient_funds"]
+  InvalidAmount: ["invalid_amount"]
+  InvalidCard: ["invalid_card"]
+  InvalidCardStatus: ["invalid_card_status"]
+  InvalidDetails: ["invalid_details"]
+  IssuerUnavailable: ["issuer_unavailable"]
+  LimitViolation: ["limit_violation"]
+  LostOrStolenCard: ["lost_or_stolen_card"]
+  ProcessingError: ["processing_error"]
+  ProviderFatalError: ["provider_fatal_error"]
+  RoutingError: ["routing_error"]
+  Timeout: ["timeout"]
+  BlockedByFirewall: ["blocked_by_firewall"]
+  Auth3dsRequired: ["auth_3ds_required"]
+  AuthOtpRequired: ["auth_otp_required"]
+  AuthFatalError: ["auth_fatal_error"]
+  Card3dsEnrolled: ["card_3ds_enrolled"]
+  CardBlockedByInvalidPin: ["card_blocked_by_invalid_pin"]
+  CardLost: ["card_lost"]
+  CardNot3dsEnrolled: ["card_not_3ds_enrolled"]
+  CardRestricted: ["card_restricted"]
+  CardRestrictedByAcquirer: ["card_restricted_by_acquirer"]
+  InvalidCardType: ["invalid_card_type"]
+  CardVerificationFailed: ["card_verification_failed"]
+  GeneralDecline: ["general_decline"]
+  Invalid3dsCode: ["invalid_3ds_code"]
+  InvalidCvv: ["invalid_cvv"]
+  AccessDenied: ["ACCESS_DENIED"]
+  InvalidCredentials: ["INVALID_CREDENTIALS"]
+  InvalidPan: ["INVALID_PAN"]
+  InvalidRequest: ["INVALID_REQUEST"]
+  TransactionNotFound: ["TRANSACTION_NOT_FOUND"]
+  CardIsLost: ["card_is_lost"]
+  CardIsStolen: ["card_is_stolen"]
+  CardStatusIsRestricted: ["card_status_is_restricted"]
+  CardUsageFrequencyLimitViolation: ["card_usage_frequency_limit_violation"]
+  FatalCardExpired: ["fatal_card_expired"]
+  FatalTimeout: ["fatal_timeout"]
+  IssuerDecline: ["issuer_decline"]
+  PinTriesLimitWasReached: ["pin_tries_limit_was_reached"]
+  ProviderError: ["provider_error"]
+  FatalIssuerUnavailable: ["fatal_issuer_unavailable"]
+  InvalidAccount: ["invalid_account"]
+  InvalidToken: ["INVALID_TOKEN"]
+  Error: ["error"]
+  InvalidExpireDate: ["invalid_expire_date"]

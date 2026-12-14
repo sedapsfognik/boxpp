@@ -1,0 +1,13 @@
+name: PayplaceTrxType
+type: string_enum
+description: >
+  A Payplace JSON:API document's `data.type` (today's PayplaceTrxType, TrxType.cpp:9-24): the wire strings
+  have a `-`, so a model's `type` is a string written from toStringStd.
+values:
+  - Invalid
+  - PaymentInvoices # payin
+  - PayoutInvoices # payout
+string_aliases: # the wire strings (toStringStd gives the first)
+  Invalid: ["invalid"]
+  PaymentInvoices: ["payment-invoices"]
+  PayoutInvoices: ["payout-invoices"]

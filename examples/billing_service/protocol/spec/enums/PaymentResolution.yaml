@@ -1,0 +1,42 @@
+name: PaymentResolution
+type: integer_enum
+description: >
+  Why a provider declined a payment, as Payplace reports it (account_service's engine::api::PaymentResolution,
+  same names and numbers; the `payment_resolution` catalog).
+values:
+  - Invalid: 0
+  - InsufficientFunds: 1
+  - InvalidCvv: 2
+  - CardExpired: 3
+  - InvalidExpireDate: 4
+  - InvalidCard: 5
+  - InvalidPan: 6
+  - InvalidCardType: 7
+  - IssuerDecline: 8
+  - DeclinedError: 9
+  - GeneralDecline: 10
+  - LimitViolation: 11
+  - CardUsageFrequencyLimitViolation: 12
+  - Timeout: 13
+  - ClientAuthFailed: 14
+  - CardVerificationFailed: 15
+  - ProcessingError: 16
+  - GatewayInternalError: 17
+  - ProviderError: 18
+  - ProviderFatalError: 19
+  - IssuerUnavailable: 20
+  - FatalIssuerUnavailable: 21
+  - InvalidAmount: 22
+  - InvalidCredentials: 23
+  - InvalidRequest: 24
+  - PinTriesLimitWasReached: 25
+  - CardRestricted: 26
+  - CardStatusIsRestrictedForProvider: 27
+  - FunctionalityIsNotPermitted: 28
+  - InvalidAccount: 29
+  - RoutingError: 30
+  - ProcessFailed: 31
+  - VerifyFailed: 32
+  - Expired: 33
+  - AuthorizeFailed: 34
+  - Ok: 35

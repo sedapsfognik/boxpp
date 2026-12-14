@@ -1,0 +1,203 @@
+#include "billing/withdrawals/RequestWithdrawal.hpp"
+
+#include "billing/core/ExpectValid.hpp"
+#include "billing/core/Failures.hpp"
+#include "billing/storage/PaymentMethods.hpp"
+#include "billing/withdrawals/RequestRows.hpp"
+#include "billing/withdrawals/StoredRequest.hpp"
+#include "billing/withdrawals/WithdrawalLimits.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
+#include "generated/cpp/models/MoneyConfigValidator.hpp"
+#include "generated/cpp/models/WithdrawalStartedValidator.hpp"
+#include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
+
+#include <string>
+
+#include <boxpp/types/UuidGeneration.hpp>
+
+namespace billing::withdrawals
+{
+
+namespace
+{
+
+// today's PaymentProviderTools::usesIbanRequisite (engine/src/PaymentProvider.cpp:82-85)
+bool usesIbanRequisite(billing_api::PspId provider) noexcept
+{
+  return provider == billing_api::PspId::PayplaceIban;
+}
+
+// The saved method's requisite when the request names one (WithdrawalAPI.cpp:659-699).
+Outcome<std::optional<std::string>> methodRequisite(const Billing& billing, const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept
+{
+  if (!request.payment_method_id())
+  {
+    return Outcome<std::optional<std::string>>::of(std::nullopt);
+  }
+  const billing_api::PlayerPaymentMethodId& id                 = *request.payment_method_id();
+  const Outcome<std::optional<PlayerPaymentMethodData>> method = billing.storage().read<std::optional<PlayerPaymentMethodData>>(
+    [&id](BillingTx& tx)
+    {
+      return storage::paymentMethod(tx, id);
+    });
+  if (!method.ok())
+  {
+    return Outcome<std::optional<std::string>>::fail(*method.failure);
+  }
+  const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalInvalidPaymentMethodId;
+  if (!*method.value || (*method.value)->player_id() != player)
+  {
+    return Outcome<std::optional<std::string>>::fail(badRequest(code, "payment method not found for this player"));
+  }
+  const PlayerPaymentMethodData& found = **method.value;
+  if (found.psp_id() != request.psp_id())
+  {
+    return Outcome<std::optional<std::string>>::fail(badRequest(code, "payment method's provider does not match \"psp_id\""));
+  }
+  if (!found.payment_account() || found.payment_account()->value().empty())
+  {
+    return Outcome<std::optional<std::string>>::fail(badRequest(code, "payment method has no stored requisite"));
+  }
+  // The stored requisite goes to the provider as is, so it must be a full account, not a "prefix+suffix" mask.
+  if (found.payment_account()->value().find('+') != std::string::npos)
+  {
+    return Outcome<std::optional<std::string>>::fail(badRequest(code, "payment method has no full stored requisite, please provide it explicitly"));
+  }
+  return Outcome<std::optional<std::string>>::of(std::string(found.payment_account()->value()));
+}
+
+// The request as the first row keeps it: the requisites resolved (the payout reads only this).
+Outcome<WithdrawalRequest> requestToKeep(const WithdrawalRequest& request, const std::string& cardNumber, const std::string& iban) noexcept
+{
+  WithdrawalRequest::Fields fields = request.fields();
+  // TODO(billing): the full card number (and IBAN) is kept in the request column, as today: the payout
+  // (Internal's manual transfer, PayplaceCard) reads it back from there, so masking it here (the porting
+  // guide's PAN rule) would break the payout; needs a vault or a token first (bug B21). Today:
+  // WithdrawalAPI.cpp:729-734.
+  fields.card_number                                = cardNumber.empty() ? std::nullopt : std::optional<std::string>(cardNumber);
+  fields.iban                                       = iban.empty() ? std::nullopt : billing_api::PaymentAccount::create(iban).value;
+  const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(fields);
+  if (!made.model)
+  {
+    return Outcome<WithdrawalRequest>::fail(internal("the withdrawal request breaks its model: " + made.error.value_or("")));
+  }
+  return Outcome<WithdrawalRequest>::of(*made.model);
+}
+
+} // namespace
+
+Outcome<WithdrawalStarted> requestWithdrawal(const Billing& billing, const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept
+{
+  // TODO(billing): review — changed from today: the player comes from the path (the gateway authenticated
+  // them; today the JWT); the body's player_id must agree.
+  if (request.player_id() != player)
+  {
+    return Outcome<WithdrawalStarted>::fail(badRequest("player_id differs from the path's player"));
+  }
+  // TODO(billing): today a body without valid funds answered 400 FundsExtractionFailed, an amount <= 0
+  // 400 WithdrawalZeroFundsAmount, an unknown provider 400 WithdrawalInvalidPaymentProviderId (after a
+  // truncation to 8 bits, bug B26); here boxpp refuses such a body (400, no code). Not restricted to real
+  // money, as today. Today: WithdrawalAPI.cpp:638-654.
+  const billing_api::PspId provider = request.psp_id();
+  const std::int64_t amount         = request.funds().amount().value();
+
+  const Outcome<std::optional<std::string>> requisite = methodRequisite(billing, player, request);
+  if (!requisite.ok())
+  {
+    return Outcome<WithdrawalStarted>::fail(*requisite.failure);
+  }
+  const bool ibanProvider      = usesIbanRequisite(provider);
+  const std::string cardNumber = !ibanProvider && *requisite.value ? **requisite.value : request.card_number().value_or(std::string());
+  const std::string iban       = ibanProvider && *requisite.value ? **requisite.value : request.iban() ? std::string(request.iban()->value()) : std::string();
+  if (provider == billing_api::PspId::Internal && cardNumber.empty())
+  {
+    return Outcome<WithdrawalStarted>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInvalidCardNumber, "invalid \"card_number\" field"));
+  }
+  if (ibanProvider && iban.empty())
+  {
+    // TODO(billing): today's code for a missing IBAN is DepositErrorCode::InvalidCardNumber (15), which
+    // collides with WithdrawalErrorCode 15 (bug B25); kept. Today: WithdrawalAPI.cpp:706-709.
+    return Outcome<WithdrawalStarted>::fail(badRequest(billing_api::DepositErrorCode::InvalidCardNumber, "invalid \"iban\" field"));
+  }
+
+  const MoneyConfig moneyConfig = expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
+                                                .money_type_id = request.funds().money_type_id(),
+                                                .currency_id   = request.funds().currency_id(),
+                                              }),
+                                              "MoneyConfig");
+  // TODO(billing): review — changed from today: the balance is the ledger's available balance (today an
+  // unlocked read of the balance table, dereferenced unchecked when the player had none, bug B22).
+  const Outcome<billing_api::Cents> available = billing.ledger().availableBalance(player, moneyConfig);
+  if (!available.ok())
+  {
+    return Outcome<WithdrawalStarted>::fail(*available.failure);
+  }
+  const Outcome<BillingPlayerProfile> profile = billing.players().profile(player);
+  if (!profile.ok())
+  {
+    return Outcome<WithdrawalStarted>::fail(*profile.failure);
+  }
+  const std::string externalId                  = ibanProvider ? iban : cardNumber;
+  const std::int64_t availableCents             = available.value->value();
+  const Outcome<WithdrawalLimitVerdict> verdict = billing.storage().read<WithdrawalLimitVerdict>(
+    [&billing, &profile, availableCents, &moneyConfig, amount, provider, &externalId](BillingTx& tx)
+    {
+      return checkWithdrawalLimits(billing, tx, *profile.value, availableCents, moneyConfig, amount, provider, externalId);
+    });
+  if (!verdict.ok())
+  {
+    return Outcome<WithdrawalStarted>::fail(*verdict.failure);
+  }
+
+  const Outcome<WithdrawalRequest> kept = requestToKeep(request, cardNumber, iban);
+  if (!kept.ok())
+  {
+    return Outcome<WithdrawalStarted>::fail(*kept.failure);
+  }
+  const std::string storedRequest = storedRequestJson(*kept.value);
+
+  const std::int64_t allowed = verdict.value->corrected().value();
+  if (allowed < amount)
+  {
+    const billing_api::WithdrawalErrorCode code = verdict.value->error_code();
+    const std::string description =
+      "request failed due to limit[" + billing_api::toStringStd(code) + "] -> requested: " + std::to_string(amount) + ", allowed: " + std::to_string(allowed);
+    const Outcome<PaymentTransactionData> failed = recordLimitFailure(billing, player, moneyConfig, amount, provider, std::nullopt, storedRequest, description);
+    if (!failed.ok())
+    {
+      return Outcome<WithdrawalStarted>::fail(*failed.failure);
+    }
+    // TODO(boxpp): today's 400 also carries the failure row's `id` and `uuid` beside the error; boxpp's
+    // Error has only `error` and `code`. Today: WithdrawalAPI.cpp:767-771.
+    return Outcome<WithdrawalStarted>::fail(badRequest(code, description));
+  }
+
+  const boxpp::Uuid uuid = boxpp::generateUuid();
+  // TODO(billing): today's notice passes the card holder's name where the crypto wallet goes and drops the
+  // phone and the wallet (its arguments are shifted by one); kept. Today: WithdrawalAPI.cpp:800-810.
+  const BalanceUpdated::Fields notice{
+    .player_id        = player,
+    .reason           = billing_api::UpdateBalanceReason::WithdrawalRequestByPlayer,
+    .transaction_uuid = uuid,
+    .crypto_wallet    = request.card_holder_name(),
+    .bonuses_updated  = false,
+  };
+  // TODO(billing): the request row names no payment method even when payment_method_id chose one; kept.
+  // Today: WithdrawalAPI.cpp:779-783.
+  const Outcome<PaymentTransactionData> requested = recordRequest(billing, uuid, player, moneyConfig, amount, provider, std::nullopt, storedRequest, notice);
+  if (!requested.ok())
+  {
+    return Outcome<WithdrawalStarted>::fail(*requested.failure);
+  }
+  if (const std::optional<Failure> refused = settleRequest(billing, *requested.value, availableCents))
+  {
+    return Outcome<WithdrawalStarted>::fail(*refused);
+  }
+  return Outcome<WithdrawalStarted>::of(expectValid(WithdrawalStartedValidator::create(WithdrawalStarted::Fields{
+                                                      .id   = requested.value->id(),
+                                                      .uuid = uuid,
+                                                    }),
+                                                    "WithdrawalStarted"));
+}
+
+} // namespace billing::withdrawals

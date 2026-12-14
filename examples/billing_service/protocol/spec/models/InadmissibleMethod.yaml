@@ -1,0 +1,9 @@
+name: InadmissibleMethod
+type: object
+description: >
+  A method a limit forbids, and which.
+properties:
+  id: PlayerPaymentMethodId
+  account: string
+  limit: Cents # the amount of the limit the method crosses (0 for a Ludoman refusal)
+  psp_id: PspId

@@ -1,0 +1,9 @@
+name: PaymentTransactionRecorded
+type: BillingEvent
+description: >
+  A payment transaction got a new status row (today's `PlayerTransaction` outbox event): account_service's
+  observers (push notifications, traffic attribution, the Telegram bot) take it from here.
+properties:
+  event:
+    const: PaymentTransactionRecorded
+  row: PaymentTransactionData

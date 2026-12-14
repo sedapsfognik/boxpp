@@ -1,0 +1,9 @@
+name: InterkassaWithdrawAnswer
+type: object
+description: >
+  The withdraw API's answer to a payout (today's InterkassaRequestWithdrawalResponse, swagger.yaml:14778-14786):
+  accepted when `status` is ok (InterkassaApiStatus). Optional fields, as today's reader defaulted them.
+properties:
+  status: optional<string>
+  code: optional<i64>
+  message: optional<string>

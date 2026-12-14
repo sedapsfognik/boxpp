@@ -1,0 +1,54 @@
+# billing_service
+
+account_service's deposits, withdrawals and payment-provider integrations as a boxpp service:
+HTTP `public` (the player's, behind the gateway's API key), `admin` (staff and services) and
+`callbacks` (the providers' webhooks), PostgreSQL `billing`, RabbitMQ `events`, chron jobs for the
+two outboxes and Payplace's card holds. Balances are the ledger's (examples/ledger_service), always
+through its generated client.
+
+| Read | For |
+| --- | --- |
+| `docs/DESIGN.md` | what owns what, the service graph, how specs are shared, how third-party APIs become clients |
+| `docs/PORTING_GUIDE.md` | how code is ported and written here: rules, the foundation, where files go, contracts |
+| `docs/HANDOVER.md` | every decision taken during the port, with the alternative not taken; open questions |
+| `docs/source-notes/` | the old code, described piece by piece with file:line (the port's source) |
+
+## Layout
+
+- `protocol/spec/` — billing's spec; `clients/` holds the services billing calls as specs (each provider's
+  API, account_service's, the exchange-rate API); the ledger's spec is imported at configure time
+  (`cmake/BillingProtocol.cmake`).
+- `src/*.cpp` — one handler per endpoint, a few lines each; `src/glue/` the lifetime and answers.
+- `src/billing/` — the business logic: `core/`, `storage/` (hand-written PostgreSQL), `payments/`,
+  `ledger/`, `events/`, `money/`, `players/`, `deposits/`, `withdrawals/`, `providers/<provider>/`.
+- `db/billing/` — dbmate migrations, `schema.sql` (`tools/boxpp db snapshot examples/billing_service`).
+
+## Building
+
+The ledger's rules apply (`examples/ledger_service/CLAUDE.md`): Docker only, from the repository root, the
+log live in a visible terminal tab.
+
+```sh
+docker build -f examples/billing_service/docker/Dockerfile.builder -t billing-service --progress=plain .
+```
+
+`examples/billing_service/scripts/check-spec.sh` checks the spec without Docker (every generator on the
+composed spec).
+
+## Rules
+
+- **Billing decides, the ledger books.** No balance lives here. Every balance effect is a ledger posting
+  written to the outbox (`ledger_posting`) in the same transaction as the status row that causes it
+  (`payments::record`), delivered right after the commit (`ledger::deliverFor`) and retried by
+  `chron/ledger_outbox`.
+- **A payment is a uuid with append-only status rows** (`payment_transaction`, a trigger refuses updates
+  but the receipt id). Its status is its latest row. Anything that acts on a status locks the payment
+  first (`storage::latestRowLocked` inside `storage().write`).
+- **Every call to another system goes through a generated client** of a spec in `protocol/spec/clients/`;
+  a provider's authentication is its transport (`SigningTransport`), never code around the client.
+- **Every webhook checks its provider's signature over the request as received** (the `request`
+  parameter), before it reads anything else.
+- **`TODO(billing):` marks every known bug and every deliberate change from account_service**, with the
+  old code's file:line. Keep the list true: fixing one removes its marker.
+- boxpp's rules apply in full (`../../CLAUDE.md`, `.claude/rules/`): no throw, no crash, models not
+  structs, enums from YAML, strong types, one thing per file.

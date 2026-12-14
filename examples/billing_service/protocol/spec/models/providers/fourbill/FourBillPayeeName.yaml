@@ -1,0 +1,8 @@
+name: FourBillPayeeName
+type: object
+description: >
+  A payout's card_holder_name split at its first space (FourBillPp.cpp:163-176): "Maria de la Cruz" is
+  Maria / de la Cruz.
+properties:
+  first_name: string
+  last_name: string

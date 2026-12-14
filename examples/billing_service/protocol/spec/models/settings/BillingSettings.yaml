@@ -1,0 +1,31 @@
+name: BillingSettings
+type: object
+description: >
+  billing's own settings (config/billing.json): everything today's account_service reads from payments.* and
+  limits.global.*, plus where the ledger and account_service are. Secrets come from the environment in
+  production; never commit real values.
+properties:
+  base_currency: Currency # the platform's real-money currency (USD)
+  fixed_rates: FixedRates
+  exchange_rate_api_url: optional<Url>
+  exchange_rate_api_key: optional<string>
+  rate_cache_ttl_seconds: u32
+  transactions_history_max_count: u32
+  max_deposit_hints: u32
+  default_request_transactions_period_in_days: u32
+  transactions_report_limit: u32
+  global_deposit_limits: GlobalLimitSettings
+  global_withdrawal_limits: GlobalLimitSettings
+  withdrawal_remainder: CentsOrZero # limits.global.withdrawal.remainder: what a bonus player must leave
+  withdrawal_minimum_with_bonus: CentsOrZero # limits.global.withdrawal.minimum_w_bonus: a bonus player's minimum without deposits
+  mastercard_bin_regex: string # regex.mastercard_bin: a PayplaceCard payout card must match it (Boost.Regex, searched)
+  ledger: ServiceEndpoint # the ledger's admin server: postings
+  ledger_public: ServiceEndpoint # the ledger's public server: balances
+  account_service: ServiceEndpoint
+  events_exchange: string # the RabbitMQ exchange billing publishes its events on
+  fiscal_receipts_routing_key: string
+  transaction_events_routing_key: string
+  balance_events_routing_key: string
+  require_real_ip: bool # today: X-Real-Ip required on withdrawal approval unless ip_data.api_key is the INVALID placeholder
+  allow_test_mode: bool # today's __ALLOW_BOTS__ builds: is_test requests make no provider call
+  providers: ProvidersSettings

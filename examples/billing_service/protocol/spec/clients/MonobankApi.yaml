@@ -1,0 +1,19 @@
+boxpp: "1.0"
+name: MonobankApi
+type: service
+info:
+  version: 0.1.0
+  title: Monobank's merchant API (acquiring), as MonoFop calls it
+  description: >
+    The public key that signs Monobank's webhooks (X-Sign), fetched with the merchant token in X-Token (added by the
+    transport). TODO(billing): today TLS verification is off for this call while the merchant token is sent
+    (bug #2); boxpp's transport verifies. The direct invoice creation (POST /invoice/create) is never called today
+    and is not ported (MonoFopPp.cpp:277-437).
+
+resources:
+  http: [api]
+
+http/api/get/pubkey:
+  operationId: publicKey
+  responses:
+    200: json::MonoFopPublicKey

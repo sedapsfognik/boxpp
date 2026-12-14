@@ -1,0 +1,23 @@
+name: DepositRequest
+type: object
+description: >
+  A player asks to deposit (today's POST /public/deposit): the amount in the player's own money config and the
+  provider. The provider-specific fields are optional here; each provider refuses what it needs and lacks.
+  The whole request is kept on the deposit's first row, as today.
+properties:
+  player_id: PlayerId
+  funds: Funds # what the player wants on their balance, in their money config
+  psp_id: PspId
+  customer_ip: optional<IpAddress> # the player's X-Real-Ip, which the caller forwards
+  platform: optional<string> # the player's platform as the app reports it (ios, macos, osx, android, …): Apple Pay or Google Pay
+  card_number: optional<CardNumber> # GumBallPay
+  first_name: optional<string>
+  last_name: optional<string>
+  document_id: optional<string> # 4bill: the player's CPF/DNI
+  email: optional<EmailAddress>
+  phone_number: optional<string>
+  chosen_deposit_bonus: optional<json> # read back by account_service's traffic observer
+  is_test: optional<bool> # test builds only (today's __ALLOW_BOTS__): no provider call
+  fail_funds_conversion: optional<bool> # Test provider
+  fail_deposit_preparation: optional<bool> # Test provider
+  is_bot: optional<bool> # TODO(billing): today any player may send it to skip every deposit limit (bug B7); kept, but only from the admin API

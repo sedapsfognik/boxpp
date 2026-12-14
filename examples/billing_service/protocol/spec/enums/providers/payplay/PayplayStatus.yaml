@@ -1,0 +1,12 @@
+name: PayplayStatus
+type: string_enum
+description: >
+  A Payplay transaction's status as its callbacks send it (case-sensitive, today's PayplayTrxStatus). DECLINED
+  applies to payouts only ("topup has no declination status"). Today's "Invalid" (an empty or unknown status) is
+  the absence of a value: boxpp::fromString answers std::nullopt.
+values:
+  - INIT
+  - OPEN
+  - COMPLETE
+  - DECLINED
+  - PENDING_WITHDRAWAL

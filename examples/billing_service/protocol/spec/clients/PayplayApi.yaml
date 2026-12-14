@@ -1,0 +1,30 @@
+boxpp: "1.0"
+name: PayplayApi
+type: service
+info:
+  version: 0.1.0
+  title: Payplay's private API, as today's PayplayPp calls it
+  description: >
+    Two calls, both POST with a JSON body and Authorization Bearer <api_key> (billing::HeaderTransport), both
+    expecting 200. The origin is payments.payplay.base_url; the paths are today's deposit_url and withdrawal_url
+    templates with the merchant slug. TODO(billing): today TLS verification is off for these calls (bug 5);
+    boxpp's transport verifies. Today's timeout is cpprest's default, 30 s.
+
+resources:
+  http: [api]
+
+http/api/post/private-api/crypto-topups/{slug}:
+  summary: "A crypto top-up (PayplayPp.cpp:827-882)"
+  operationId: createCryptoTopup
+  query: PayplayMerchantPath
+  body: json::PayplayTopupRequest
+  responses:
+    200: json::PayplayTopupCreated
+
+http/api/post/private-api/{slug}/withdrawal:
+  summary: "A payout (PayplayPp.cpp:884-938)"
+  operationId: createWithdrawal
+  query: PayplayMerchantPath
+  body: json::PayplayPayoutRequest
+  responses:
+    200: json::PayplayPayoutCreated

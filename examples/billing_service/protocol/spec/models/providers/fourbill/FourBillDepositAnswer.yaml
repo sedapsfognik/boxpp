@@ -1,0 +1,6 @@
+name: FourBillDepositAnswer
+type: object
+description: >
+  `response` of a created deposit.
+properties:
+  result: optional<FourBillDepositResult>

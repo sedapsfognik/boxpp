@@ -1,0 +1,10 @@
+name: FourBillDepositFields
+type: object
+description: >
+  A deposit's `fields` (FourBillPp.cpp:52-68): the payer's data.
+properties:
+  traffic_type: optional<FourBillTrafficType> # always sent today
+  first_name: optional<string> # Mercado Pago only
+  last_name: optional<string> # Mercado Pago only
+  email: string # the player's e-mail
+  tax_id: string # the request's document_id: CPF (Pix), DNI/CUIT (Mercado Pago)

@@ -1,0 +1,8 @@
+name: TransactionPage
+type: object
+description: >
+  A page of payment transactions, each at its latest status.
+properties:
+  data: array<TransactionView>
+  total: u64
+  limit_max: u32

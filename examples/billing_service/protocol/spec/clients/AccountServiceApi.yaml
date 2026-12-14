@@ -1,0 +1,30 @@
+boxpp: "1.0"
+name: AccountServiceApi
+type: service
+info:
+  version: 0.1.0
+  title: account_service, as billing calls it
+  description: >
+    What billing needs from account_service, which today's payment code reads from account_service's own
+    tables (the player's e-mail, language, traffic country, KYC data, limits). TODO(account_service): none of
+    these endpoints exists yet; this spec is the contract to build there (docs/HANDOVER.md, decision D6).
+    Authentication is today's private token, added by billing's transport (X-Auth-Token).
+
+resources:
+  http: [private]
+
+http/private/get/private/billing/players/{player_id}/profile:
+  summary: "What billing needs to know about a player"
+  operationId: getBillingProfile
+  query: PlayerPath
+  responses:
+    200: json::BillingPlayerProfile
+    404: json::Error
+
+http/private/post/private/billing/players/{player_id}/limits/check:
+  summary: "The player-side limits of a payment: Ludoman (which logs the player out on a hit, as today) and the player's own limits"
+  operationId: checkLimits
+  query: PlayerPath
+  body: json::LimitCheckRequest
+  responses:
+    200: json::LimitCheckAnswer

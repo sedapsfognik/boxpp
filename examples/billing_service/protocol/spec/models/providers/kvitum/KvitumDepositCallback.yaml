@@ -1,0 +1,33 @@
+name: KvitumDepositCallback
+type: object
+description: >
+  Kvitum's deposit callback (POST, application/x-www-form-urlencoded, every value text), as billing reads it
+  after decoding the form the way today's code does (KvitumForm). Every field may be absent: a missing one
+  reads as empty text, as today. The signature is computed over the decoded fields themselves
+  (KvitumSignature), not over this model.
+properties:
+  sign: optional<string> # sha256 hex over the other fields (KvitumSignature::callbackSignature)
+  shop_order_id: optional<string> # our payment transaction uuid
+  status: optional<string> # KvitumPaymentStatus
+  client_price: optional<string> # what the payer paid, in ps_currency, decimal text ("332.0")
+  ps_currency: optional<string> # KvitumCurrencyCode as decimal text
+  is_test: optional<string> # "true" only from billing's own tests; never sent by Kvitum
+  callback_rejected_url: optional<string>
+  callback_url: optional<string>
+  created: optional<string> # "2023-08-28 11:55:09"
+  customer_id: optional<string>
+  description: optional<string>
+  failed_url: optional<string>
+  ip_address: optional<string>
+  is_overwritten: optional<string>
+  lang: optional<string>
+  payer_account: optional<string>
+  payment_id: optional<string> # Kvitum's own id (kept only in the stored callback)
+  payway: optional<string> # card_uah, privatbank_uah
+  processed: optional<string>
+  ps_data: optional<string> # JSON text
+  shop_amount: optional<string>
+  shop_currency: optional<string>
+  shop_id: optional<string>
+  shop_refund: optional<string>
+  success_url: optional<string>

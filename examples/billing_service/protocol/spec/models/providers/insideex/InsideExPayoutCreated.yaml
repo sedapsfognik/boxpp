@@ -1,0 +1,7 @@
+name: InsideExPayoutCreated
+type: object
+description: >
+  InsideEx's 201 to a payout: the one field today's code reads (InsideExPp.cpp:841).
+  TODO(boxpp): today the whole answer is stored on the row; a ClientResult keeps only this field.
+properties:
+  payout_id: optional<string>

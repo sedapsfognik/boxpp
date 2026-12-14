@@ -1,0 +1,79 @@
+#include "billing/withdrawals/DeclineWithdrawal.hpp"
+
+#include "billing/core/ExpectValid.hpp"
+#include "billing/core/Failures.hpp"
+#include "billing/ledger/LedgerOutbox.hpp"
+#include "billing/ledger/LedgerRequests.hpp"
+#include "billing/payments/Recorder.hpp"
+#include "billing/storage/PaymentRows.hpp"
+#include "billing/withdrawals/Transitions.hpp"
+#include "billing/withdrawals/WithdrawalRows.hpp"
+#include "generated/cpp/models/TerminalDecisionValidator.hpp"
+
+namespace billing::withdrawals
+{
+
+Outcome<PaymentTransactionData> recordDecline(BillingTx& tx,
+                                              const BillingSettings& settings,
+                                              const PaymentTransactionData& latest,
+                                              billing_api::UpdateBalanceReason reason,
+                                              const std::string& response) noexcept
+{
+  const Outcome<NewPaymentTransactionData> row = decisionRow(latest, billing_api::TransactionType::WithdrawalDeclinedByPrm, 0, 0, response);
+  if (!row.ok())
+  {
+    return Outcome<PaymentTransactionData>::fail(*row.failure);
+  }
+  // TODO(billing): review — changed from today: a decline took the amount out of pending for good
+  // (withdrawalDeclineByPrm: a confiscation, fee and tax left in pending); the ledger withholds the amount
+  // instead, the player's but unplayable (ledger COMPATIBILITY.md, reasons 8 and 91). The fee and tax
+  // stay pending, as today. Today: BalanceController.cpp:1206-1256.
+  const std::int64_t withheld = latest.amount().value();
+  return payments::record(tx,
+                          settings,
+                          *row.value,
+                          [withheld, reason](const PaymentTransactionData& stored)
+                          {
+                            return ledger::withdrawalWithheld(stored, withheld, reason);
+                          });
+}
+
+Outcome<TerminalDecision> declineWithdrawal(const Billing& billing, const WithdrawalDecision& request) noexcept
+{
+  const boxpp::Uuid& uuid                        = request.withdrawal_request_uuid();
+  const std::string comment                      = request.comment() ? std::string(request.comment()->value()) : std::string();
+  const Outcome<PaymentTransactionData> declined = billing.storage().write<PaymentTransactionData>(
+    [&billing, &uuid, &comment](BillingTx& tx) -> Outcome<PaymentTransactionData>
+    {
+      // TODO(billing): review — changed from today: the decline checked the transition before its
+      // transaction and without FOR UPDATE (bug B7), under a process-wide mutex; here the payment is locked
+      // first. Today: WithdrawalAPI.cpp:2258-2270.
+      const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+      if (!latest.ok())
+      {
+        return Outcome<PaymentTransactionData>::fail(*latest.failure);
+      }
+      if (!*latest.value)
+      {
+        return Outcome<PaymentTransactionData>::fail(
+          badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
+      }
+      if (const std::optional<Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
+      {
+        return Outcome<PaymentTransactionData>::fail(*refused);
+      }
+      return recordDecline(tx, billing.settings(), **latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, comment);
+    });
+  if (!declined.ok())
+  {
+    return Outcome<TerminalDecision>::fail(*declined.failure);
+  }
+  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
+  // TODO(account_service): today the decline e-mails the player (template WithdrawalDecline, data {uuid,
+  // amount: the latest row's funds as text, comment}) from a detached thread after the answer; e-mails
+  // are account_service's, which must send it on billing's PaymentTransactionRecorded event of the
+  // WithdrawalDeclinedByPrm row. Today: WithdrawalAPI.cpp:3017-3043.
+  return Outcome<TerminalDecision>::of(expectValid(TerminalDecisionValidator::create(true), "TerminalDecision"));
+}
+
+} // namespace billing::withdrawals

@@ -1,0 +1,9 @@
+name: OutboxStatus
+type: string_enum
+description: >
+  Where an outbox row stands: Pending until it is delivered (Posted) or refused for good (Refused: the
+  ledger refused the operation, which is a bug or a race to look at; never retried).
+values:
+  - Pending
+  - Posted
+  - Refused

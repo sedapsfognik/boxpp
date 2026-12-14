@@ -1,0 +1,17 @@
+name: GumBallPayStatusAnswer
+type: object
+description: >
+  An order status answer (GumBallPayPp.cpp:550-558, 694-696), `key=value&…` with hyphenated keys read with '-'
+  as '_' (TODO(boxpp): wire names). Every field is optional, as today's code reads each with a default of "".
+properties:
+  type: optional<string> # a GumBallPayAnswerType: status-response
+  status: optional<string> # a GumBallPayOrderStatus
+  merchant_order_id: optional<string> # our uuid
+  paynet_order_id: optional<string>
+  amount: optional<string> # major units
+  currency: optional<string> # a currency code
+  email: optional<string> # the payer's e-mail
+  bin: optional<string>
+  last_four_digits: optional<string>
+  error_code: optional<string>
+  error_message: optional<string>

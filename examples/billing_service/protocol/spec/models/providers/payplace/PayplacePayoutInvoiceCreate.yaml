@@ -1,0 +1,6 @@
+name: PayplacePayoutInvoiceCreate
+type: object
+description: >
+  POST /payout-invoices (today's createWithdrawalTransaction, PayplacePp.cpp:1538-1577).
+properties:
+  data: PayplacePayoutInvoiceCreateData

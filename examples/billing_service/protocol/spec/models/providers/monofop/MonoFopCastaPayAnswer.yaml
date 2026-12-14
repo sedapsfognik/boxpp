@@ -1,0 +1,7 @@
+name: MonoFopCastaPayAnswer
+type: object
+description: >
+  CastaPay's answer to a deposit link (MonoFopPp.cpp:552-561): `status` true and the payment page in `data`.
+properties:
+  status: bool
+  data: optional<string> # the Monobank invoice page; read only when status is true

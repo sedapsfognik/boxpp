@@ -1,0 +1,6 @@
+name: ReceiptRef
+type: object
+description: >
+  A payment's fiscal receipt id.
+properties:
+  uuid: FiscalReceiptId

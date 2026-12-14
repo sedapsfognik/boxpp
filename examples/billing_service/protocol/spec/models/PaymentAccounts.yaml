@@ -1,0 +1,7 @@
+name: PaymentAccounts
+type: object
+description: >
+  A player's saved payment accounts.
+properties:
+  cards: array<PaymentAccountView>
+  ibans: array<PaymentAccountView>

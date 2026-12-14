@@ -1,0 +1,6 @@
+name: GlobalLimit
+type: object
+description: >
+  One global limit (minor units of any currency, as today).
+properties:
+  limit: CentsOrZero

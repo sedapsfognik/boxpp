@@ -1,0 +1,6 @@
+name: PaymentMethodStatus
+type: integer_enum
+description: >
+  A player's payment method (`player_payment_method.payment_method_status_id`).
+values:
+  - Active: 1

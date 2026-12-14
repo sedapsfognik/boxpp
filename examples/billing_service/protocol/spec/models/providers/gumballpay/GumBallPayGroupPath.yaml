@@ -1,0 +1,6 @@
+name: GumBallPayGroupPath
+type: object
+description: >
+  The endpoint group of a Paynet API v2 call: the last segment of its path.
+properties:
+  group_id: string

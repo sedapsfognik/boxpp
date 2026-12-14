@@ -1,0 +1,6 @@
+name: PayplayPayoutTransaction
+type: object
+description: >
+  One transaction of Payplay's answer to a payout: the field today's code reads.
+properties:
+  id: optional<string> # Payplay's id of the payout

@@ -1,0 +1,34 @@
+boxpp: "1.0"
+name: GumBallPayApi
+type: service
+info:
+  version: 0.1.0
+  title: GumBallPay's Paynet API v2, as billing calls it
+  description: >
+    Three operations on https://<host>/paynet/api/v2 (GumBallPayPp.cpp). Each request is a form
+    (GumBallPaySaleForm, GumBallPayOrderRequest) sent as multipart/form-data, as today's swagger client sends it,
+    and each answer is `key=value&…` text (GumBallPaySaleFormAnswer, GumBallPayStatusAnswer,
+    GumBallPayCardRefAnswer). The client generator writes neither, so the calls are made through the transport by
+    billing/providers/gumballpay/GumBallPayPaynet (TODO(boxpp): form:: encoding); this spec says what they are.
+    TLS verification is on, as today.
+
+resources:
+  http: [api]
+
+http/api/post/sale-form/group/{group_id}:
+  operationId: saleForm
+  query: GumBallPayGroupPath
+  responses:
+    200: none
+
+http/api/post/status/group/{group_id}:
+  operationId: orderStatus
+  query: GumBallPayGroupPath
+  responses:
+    200: none
+
+http/api/post/create-card-ref/group/{group_id}:
+  operationId: createCardRef
+  query: GumBallPayGroupPath
+  responses:
+    200: none

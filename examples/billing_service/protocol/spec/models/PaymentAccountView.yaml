@@ -1,0 +1,8 @@
+name: PaymentAccountView
+type: object
+description: >
+  A saved payment account as the player sees it (an IBAN masked).
+properties:
+  id: PlayerPaymentMethodId
+  mask: string
+  psp_id: PspId

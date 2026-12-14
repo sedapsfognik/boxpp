@@ -1,0 +1,13 @@
+name: PayplacePaymentNetwork
+type: integer_enum
+description: >
+  A card's network on a fiscal receipt (today's engine::api::fiscal::PaymentNetwork, ReceiptRequest.h:29-34),
+  written as its number; read from Payplace's payload.payment_card.network, case-insensitively.
+values:
+  - Unknown: 0
+  - Mastercard: 1
+  - Visa: 2
+string_aliases: # the wire strings (toStringStd gives the first)
+  Unknown: ["unknown"]
+  Mastercard: ["mastercard"]
+  Visa: ["visa"]

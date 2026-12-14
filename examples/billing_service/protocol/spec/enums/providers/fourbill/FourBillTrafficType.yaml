@@ -1,0 +1,8 @@
+name: FourBillTrafficType
+type: string_enum
+description: >
+  A deposit's `fields.traffic_type`: `ftd` for the player's first deposit, `std` for a later one
+  (FourBillPp.cpp:52-55). TODO(billing): always ftd today (bug 8), see FourBillDeposits.
+values:
+  - ftd
+  - std

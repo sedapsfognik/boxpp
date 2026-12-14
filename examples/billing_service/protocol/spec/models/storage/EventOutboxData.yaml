@@ -1,0 +1,13 @@
+name: EventOutboxData
+type: object
+description: >
+  One event billing owes RabbitMQ (`event_outbox`): written with the row that causes it, published by
+  chron/event_outbox (today's account_service `event_outbox`).
+properties:
+  id: OutboxRowId
+  routing_key: ExternalRefId
+  payload: ProviderPayload
+  status: OutboxStatus
+  attempts: Attempts
+  last_error: optional<ErrorText>
+  created_at: timestamp

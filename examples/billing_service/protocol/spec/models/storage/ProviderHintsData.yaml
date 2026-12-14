@@ -1,0 +1,16 @@
+name: ProviderHintsData
+type: object
+description: >
+  What a provider allows in one of the players' currencies (`hints_per_currency_per_payment_provider`): deposit
+  bounds and quick-pick amounts, withdrawal steps and bounds.
+properties:
+  psp_id: PspId
+  currency_id: Currency # the player's balance currency this row is for
+  min_deposit: CentsOrZero
+  max_deposit: CentsOrZero
+  default_deposit: CentsOrZero # not used by the cashier (today's code takes the second hint)
+  deposit_hints: array<CentsOrZero>
+  withdrawal_steps: array<CentsOrZero> # the minimum withdrawal by how many the player already made
+  max_withdrawal: CentsOrZero
+  default_withdrawal: CentsOrZero
+  withdrawal_hints: array<CentsOrZero>

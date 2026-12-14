@@ -1,0 +1,8 @@
+name: P2PaySearchRequestCreated
+type: object
+description: >
+  P2Pay's answer to a search request (today's GeneratedPpTransactionResponse, swagger.yaml:13031-13042): its
+  id, which every webhook names as searchRequestId, and the widget's URL (it already has a query string).
+properties:
+  id: string
+  paymentUrl: optional<string> # e.g. https://p2p-widget2.cc/?searchRequestId=<id>

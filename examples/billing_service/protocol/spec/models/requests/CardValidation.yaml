@@ -1,0 +1,8 @@
+name: CardValidation
+type: object
+description: >
+  GumBallPay: ask KYC to whitelist a card (today's POST /public/validate_card).
+properties:
+  player_id: PlayerId
+  psp_id: PspId
+  card_number: string # checked to be 16 digits by the handler, as today

@@ -1,0 +1,10 @@
+name: GlobalLimitWindow
+type: string_enum
+description: >
+  A rolling window of the global deposit and withdrawal limits: 1, 7 and 31 days back from now. Invalid
+  when no global limit is configured (the withdrawal hints' `limit_name`).
+values:
+  - Invalid
+  - Daily
+  - Weekly
+  - Monthly

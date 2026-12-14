@@ -1,0 +1,6 @@
+name: MonoFopPublicKey
+type: object
+description: >
+  Monobank's public key for X-Sign (GET /pubkey, MonoFopPp.cpp:620-643): base64 of a PEM public key.
+properties:
+  key: string

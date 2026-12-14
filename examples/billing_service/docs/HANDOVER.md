@@ -1,0 +1,77 @@
+# billing_service — handover
+
+The decision log of the port (started 2026-12-14). Every decision taken without the owner is here, with
+the alternative not taken, so it can be reversed. Newest questions at the top of "Open".
+
+## Security problems in today's account_service (production, not only the port)
+
+Found while reading the old code. They are live today; the port fixes them, but account_service still has
+them until billing replaces it.
+
+| # | Where today | What | In billing |
+| --- | --- | --- | --- |
+| S1 | `P2PayPp.cpp:283` | P2Pay's webhook signature check is **inverted** (since 2023-11): any unsigned webhook passes, valid ones fail. The `searchRequestId` is in the player's payment URL, so a player can approve their own pending P2Pay deposit without paying. P2Pay is **active**. | Verified properly |
+| S2 | `TestsPaymentProviderAPI.cpp:255-452` | `POST /public/testpp/deposit_webhook` is public and unauthenticated and credits the amount in its body to any pending deposit (any provider); a player can open a Test-provider deposit themselves (no active check). | On the admin server, behind the API key |
+| S3 | `TestsPaymentProviderAPI.cpp:454-611` | `POST /public/testpp/withdrawal_webhook` is public and takes `player_id` and `funds` from the body. | Same |
+| S4 | `DepositAPI.cpp:1042-1109`, `InternalPp.cpp:224-332` | `POST /public/internal/deposit_webhook` is public and approves any link-generated deposit by uuid, of any provider. | Same |
+| S5 | `KvitumPp.cpp:357-358` | A Kvitum callback with `is_test=true` is checked against the hard-coded key `"DummySecretKey"`: anyone can credit a pending Kvitum deposit (Kvitum is archived, but nothing checks that). | `is_test` only with `allow_test_mode`, with the configured key |
+| S6 | `DepositAPI.cpp:344-381` | `is_bot` from the player's own request skips every deposit limit (Ludoman, responsible gambling, provider bounds, global limits). | Only on the admin endpoint |
+| S7 | every provider webhook | The duplicate check reads the latest row without a lock: two concurrent "approved" webhooks credit twice. | The payment is locked |
+
+Whether an ingress in front of account_service blocks S2-S4 could not be checked from the code.
+**Recommended now, independently of this port:** fix S1 in account_service, and block S2-S4 at the
+ingress.
+
+## Decisions taken during the port
+
+| # | Decision | Alternative not taken | Why |
+| --- | --- | --- | --- |
+| D1 | billing **imports the ledger's spec** at configure time (`cmake/BillingProtocol.cmake` composes one spec tree: the ledger's models/enums/types, its service as a client only) | Copy the specs; a shared spec package now; `IMPORTS` in boxpp's CMake | No drift, no change to boxpp's contract or to the ledger's tree while its performance work runs. The function is written to move into boxpp as is (DESIGN §3, §7). |
+| D2 | **Third-party APIs are service specs** in `protocol/spec/clients/`, called through boxpp's existing client generator; authentication is a **signing transport** per provider | Hand-written HTTP per provider; a new "client spec" dialect | No generator change; the provider-agnostic generated client stays; signing is one small class. Gaps (form bodies, response headers, raw error bodies) are `TODO(boxpp)`. |
+| D3 | **boxpp change: the `request` handler parameter** (`BOXPP_HTTP(…, boxpp::HttpRequest, request)`), five lines in `HttpRouteMacros.hpp` + `RouteMacros.hpp`, documented in `.claude/rules/service-runtime.md` | Hand-registered routes for webhooks; signatures over re-serialised models | Webhook signatures are over the raw bytes (Payplace) or every received form field (UnityFinance, Interkassa); a model can't give those back. **Needs the owner's yes** (CLAUDE.md "design first"). |
+| D4 | **Outboxes**: `ledger_posting` (written with the status row, posted right after commit, retried by chron) and `event_outbox` | Post to the ledger inside the billing transaction; post first, then write | Two databases can't share a transaction; the ledger's idempotency key makes retries safe. |
+| D5 | The **public server is behind an API key** and the player is in the path; the caller (gateway / account_service) authenticated the player and checked Deposit/Withdraw permissions | boxpp JWT on billing | Today's tokens are opaque sessions in account_service's Redis; boxpp's JWT is a different format. Billing doesn't own sessions. |
+| D6 | **account_service API for player data** (`clients/AccountServiceApi.yaml`: profile, limit check) | Billing reads account_service's tables; billing owns copies | Database per service. **The endpoints don't exist yet**: billing can't take a deposit until account_service has them. |
+| D7 | **Currencies are the ledger's ISO 4217 numbers** (USD 840, not today's 3) on billing's API and in its database | Today's ids | One currency vocabulary with the ledger. The gateway (or the data move) maps today's ids. |
+| D8 | The ledger's **public and admin servers are two configured endpoints** (`ledger`, `ledger_public`) | One | They have different ports and keys. |
+| D9 | Errors are boxpp's `{"error", "code"}` with **the code's name** (`"DepositLimitError"`), not today's `{"error":{"code":8,"description"}}` | Today's shape | boxpp's Error is fixed. A gateway maps names to today's numbers if old apps need them. |
+| D10 | Today's generic **500s are 503** (Internal/Unavailable) | 500 | boxpp keeps 500 for itself (a handler that throws); a spec can't declare it. |
+| D11 | **PRM decline / Risk reject withhold** the money in the ledger (`WithdrawalWithheld`): it stays the player's, unplayable | Today's confiscation (pending − amount, gone) | The ledger's own decision (COMPATIBILITY.md); the money must go somewhere in a double-entry ledger. |
+| D12 | A **withdrawal request posts to the ledger and waits** for it; a refusal (insufficient funds) writes the failed row | Today's unlocked balance check | The ledger is the balance. When the ledger is down the request stays pending in the outbox (TODO: decide whether to refuse instead). |
+| D13 | **payment_provider updates in place** | Today's archive-and-insert with a new id (bug B12) | The new id breaks the enum mapping. |
+| D14 | **Exchange-rate cache per process** (same TTL) | Redis | Billing has no Redis; add one when several replicas need one rate. |
+| D15 | **Provider settings in config/billing.json**, one optional block per provider (a provider without one refuses) | All required | Archived providers needn't be configured. |
+| D16 | **Pushed to the public boxpp repo** on the owner's word ("push, I want to see the concept", 2026-12-14), on top of `feature/ledger-performance` | Keep it local; a private repo | The owner's choice, as for the ledger. It publishes the providers' integrations (endpoints, field names, signature schemes) and the security findings above; no secret values (scanned before the push). |
+
+## Owner's review notes (2026-12-14, during the port)
+
+- Done: `ProviderTxId` → `PspTxId`, `ProviderName` → `PspName`, `FeeRatio` → `PspFeeRatio`;
+  `TelegramUserId` minimum 1; patterns on `IpAddress`, `Url`, `EmailAddress`; `LogoUrl` dropped, the
+  field is `logo_url: optional<Url>` (column `logo_url`).
+- Pending, one mechanical pass after the porting agents finish: the enum `PspId` → `PspId`, in
+  billing **and the ledger** (the ledger owns it: its spec, `ProtocolTypes.hpp` and 15 C++ lines). Field
+  names (`psp_id`, the ledger's `provider`) are unchanged. Expect a small conflict with
+  `feature/ledger-performance`.
+
+## Open questions
+
+- Q1 (D3) Is the `request` parameter kind acceptable in boxpp? If not: a `raw::` body encoding?
+- Q2 (D6) Who builds the account_service endpoints, and should the limit check (Ludoman logs the player out)
+  stay there?
+- Q3 Where do the deposit promo, deposit bonus accrual and player deposit-limit usage on approval go? Today
+  they happen inside the approval's transaction (`BalanceController.cpp:1044-1051`); here account_service
+  would consume `PaymentTransactionRecorded`.
+- Q4 Should the archived providers (InterKassa, GumBallPay, Kvitum, MonoFop, InternalCrypto, UnityFinance,
+  InsideEx, PayplaceCard) be ported at all? They are, as asked; deleting them is cheap.
+- Q5 (D16) The security findings (S1-S7) are public with this branch: fix S1 in account_service first?
+
+## Moving the data
+
+Not done. The tables are today's, renamed where noted in the first migration; currencies map to ISO
+numbers (D7), `logo` becomes `logo_url` ('' → NULL), `transaction` rows of payment types move to
+`payment_transaction` (types 20, 23-27, 33-41, 43-54, 59, 69 stay in account_service).
+
+## Catalogs
+
+`db/billing/migrations/20261215000001_catalogs.sql` was generated from the YAML enums (a Python one-off in
+the port's history). A new enum value needs a migration inserting it.

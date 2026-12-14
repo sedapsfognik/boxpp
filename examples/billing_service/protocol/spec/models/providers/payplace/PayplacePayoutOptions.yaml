@@ -1,0 +1,7 @@
+name: PayplacePayoutOptions
+type: object
+description: >
+  An IBAN payout's options: never partially, processed at once.
+properties:
+  allow_partially: bool
+  auto_process: bool

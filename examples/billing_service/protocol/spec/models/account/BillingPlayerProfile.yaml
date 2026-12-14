@@ -1,0 +1,24 @@
+name: BillingPlayerProfile
+type: object
+description: >
+  What billing needs to know about a player from account_service: today's code reads it from account_service's
+  tables directly. TODO(account_service): GET /private/billing/players/{player_id}/profile does not exist yet.
+properties:
+  player_id: PlayerId
+  email: optional<EmailAddress>
+  language: optional<LanguageCode> # the app language; deposit pages default to en
+  traffic_country_id: optional<CountryId>
+  min_deposit: optional<Funds> # the traffic processing strategy's minimum, in the base currency
+  kyc: optional<KycPersonalData>
+  has_deposit_limit: bool # players without a Deposit limit row see no providers (today's rule)
+  deposit_limit_remaining: optional<CentsOrZero>
+  is_bonus_player: bool # the mandatory withdrawal remainder applies
+  first_name: optional<string> # player.first_name
+  second_name: optional<string> # player.second_name (GumBallPay's last_name)
+  date_of_birth: optional<DateText> # player.dob, YYYY-MM-DD
+  address1: optional<string> # player.address1
+  city: optional<string> # player.city
+  zip: optional<string> # player.zip
+  phone: optional<string> # the player's latest active phone
+  registration_country_code: optional<string> # ISO alpha-2 of the country of the player's registration IP
+  traffic_country_code: optional<string> # ISO alpha-2 of the traffic country (Interkassa picks its payout checkout by it)

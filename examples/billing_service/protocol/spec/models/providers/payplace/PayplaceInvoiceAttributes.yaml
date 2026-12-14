@@ -1,0 +1,46 @@
+name: PayplaceInvoiceAttributes
+type: object
+description: >
+  What billing reads of an invoice's attributes (payplace.md §3.3, §3.6). Amounts are JSON numbers in
+  major units here (strings in billing's requests). Status, resolution and failure reason are strings,
+  mapped by payplace::statusOf, resolutionOf and failureReasonOf: an unknown value never fails a callback.
+properties:
+  hpp_url:
+    type: optional<string> # the hosted page (create's answer)
+    nullable: true
+  status:
+    type: optional<string> # PayplaceTrxStatus
+    nullable: true
+  resolution:
+    type: optional<string> # PayplaceResolution
+    nullable: true
+  failure_reason:
+    type: optional<string> # PayplaceFailureReason
+    nullable: true
+  reference_id:
+    type: optional<string> # billing's uuid of the payment
+    nullable: true
+  amount:
+    type: optional<f64>
+    nullable: true
+  processed_amount:
+    type: optional<f64> # what was paid; preferred over amount
+    nullable: true
+  currency:
+    type: optional<string>
+    nullable: true
+  fee:
+    type: optional<f64>
+    nullable: true
+  rrn:
+    type: optional<string> # fiscal receipt
+    nullable: true
+  approval_code:
+    type: optional<string> # fiscal receipt
+    nullable: true
+  payload:
+    type: optional<PayplacePayload>
+    nullable: true
+  payouts:
+    type: optional<array<PayplacePayoutItem>> # a processed payout's parts (fiscal receipt)
+    nullable: true

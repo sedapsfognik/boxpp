@@ -1,0 +1,470 @@
+boxpp: "1.0"
+name: BillingService
+type: service
+info:
+  version: 0.1.0
+  title: Billing Service
+  description: >
+    Deposits, withdrawals and the payment providers, moved out of account_service
+    (docs/DESIGN.md). Billing keeps every payment's history (append-only status rows per
+    transaction uuid), talks to the providers through clients generated from our specs of their
+    APIs, and books every balance effect in the ledger through the ledger's generated client.
+    The old route of each endpoint is in its summary.
+
+# Every resource, by name. The generated BillingService has a typed accessor per name:
+# publicHttp(), adminHttp(), callbacksHttp(), billingPostgres(), eventsRmq().
+resources:
+  http: [public, admin, callbacks] # public: the player's (through the gateway that authenticated them); admin: staff and services; callbacks: the providers
+  postgres: [billing]              # payments, providers, payment methods, outboxes (db/billing/migrations)
+  rabbitmq: [events]               # billing's events out (BillingEvent)
+
+# TODO(billing): today the player endpoints take the player's JWT session (account_service's own tokens, kept
+# in Redis). Billing doesn't own sessions: the public server is behind an API key and its caller (the
+# gateway or account_service, which authenticated the player and checked the Deposit/Withdraw permission)
+# names the player in the path. docs/HANDOVER.md, decision D5.
+
+# --- public: the player's -------------------------------------------------------------------------
+
+http/public/get/health:
+  summary: "Health check"
+  operationId: handleHealth
+  responses:
+    200: json::BillingHealth
+
+http/public/post/players/{player_id}/deposits:
+  summary: "Request a deposit (POST /public/deposit)"
+  operationId: handleRequestDeposit
+  query: PlayerPath
+  body: json::DepositRequest
+  responses:
+    200: json::DepositStarted
+    400: json::Error # the code is a DepositErrorCode
+    503: json::Error # billing's database or the ledger is down
+  authorization: api_key
+
+http/public/get/players/{player_id}/payment_providers:
+  summary: "The cashier: providers, bounds, fees and hints (GET /public/payment_providers)"
+  operationId: handlePaymentProviders
+  query: PlayerPath
+  responses:
+    200: json::CashierProviders
+    503: json::Error
+  authorization: api_key
+
+http/public/get/transactions/{transaction_uuid}:
+  summary: "A payment transaction at its latest status (POST /public/transaction)"
+  operationId: handleTransaction
+  query: TransactionPath
+  responses:
+    200: json::TransactionView
+    404: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/public/post/players/{player_id}/transactions:
+  summary: "A page of a player's payment transactions (POST /public/transactions)"
+  operationId: handleTransactions
+  query: PlayerPath
+  body: json::TransactionSearch
+  responses:
+    200: json::TransactionPage
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/public/post/players/{player_id}/transactions/formatted:
+  summary: "The CSV report of a player's payment transactions (POST /public/transactions/formatted)"
+  operationId: handleFormattedTransactions
+  query: PlayerPath
+  body: json::TransactionSearch
+  responses:
+    200: json::TransactionReport
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/public/get/transactions/{transaction_uuid}/receipt_id:
+  summary: "A payment's fiscal receipt id (GET /public/transactions/:id/receipt-id)"
+  operationId: handleReceiptId
+  query: TransactionPath
+  responses:
+    200: json::ReceiptRef
+    404: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/public/get/players/{player_id}/card_masks:
+  summary: "A player's verified card masks (GET /public/player_card_masks)"
+  operationId: handleCardMasks
+  query: PlayerPath
+  responses:
+    200: json::CardMasks
+    503: json::Error
+  authorization: api_key
+
+http/public/get/players/{player_id}/payment_accounts:
+  summary: "A player's saved payment accounts (GET /public/player_payment_accounts)"
+  operationId: handlePaymentAccounts
+  query: PlayerPath
+  responses:
+    200: json::PaymentAccounts
+    503: json::Error
+  authorization: api_key
+
+http/public/post/players/{player_id}/cards/validate:
+  summary: "GumBallPay: ask KYC to whitelist a card (POST /public/validate_card)"
+  operationId: handleValidateCard
+  query: PlayerPath
+  body: json::CardValidation
+  responses:
+    200: json::CardValidated
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/public/get/players/{player_id}/deposits/net:
+  summary: "Approved deposits and paid withdrawals summed (GET /public/deposit/net)"
+  operationId: handleNetDeposit
+  query: NetDepositQuery
+  responses:
+    200: json::NetDeposit
+    503: json::Error
+  authorization: api_key
+
+http/public/post/exchange_rate:
+  summary: "The rate between two currencies (POST /public/exchange_rate)"
+  operationId: handleExchangeRate
+  body: json::ExchangeRateQuery
+  responses:
+    200: json::ExchangeRateAnswer
+    400: json::Error
+  authorization: api_key
+
+http/public/get/limits/global:
+  summary: "The global deposit and withdrawal limits (GET /public/limits/global_withdrawal_deposit_limits)"
+  operationId: handleGlobalLimits
+  responses:
+    200: json::GlobalLimits
+  authorization: api_key
+
+http/public/post/players/{player_id}/withdrawals:
+  summary: "Request a withdrawal (POST /public/v2/request_withdrawal)"
+  operationId: handleRequestWithdrawal
+  query: PlayerPath
+  body: json::WithdrawalRequest
+  responses:
+    200: json::WithdrawalStarted
+    400: json::Error # the code is a WithdrawalErrorCode
+    503: json::Error
+  authorization: api_key
+
+http/public/post/players/{player_id}/withdrawals/legacy:
+  summary: "Request a withdrawal the legacy way, mandatory methods first (POST /public/withdrawal)"
+  operationId: handleRequestWithdrawalLegacy
+  query: PlayerPath
+  body: json::WithdrawalRequestV1
+  responses:
+    200: json::WithdrawalsStarted
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/public/post/players/{player_id}/withdrawals/hints:
+  summary: "What the player may withdraw and where (POST /public/withdrawal/hints)"
+  operationId: handleWithdrawalHints
+  query: PlayerPath
+  body: json::WithdrawalHintsRequest
+  responses:
+    200: json::WithdrawalHints
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/public/post/players/{player_id}/withdrawals/cancel:
+  summary: "The player cancels a withdrawal (POST /public/cancel_withdrawal)"
+  operationId: handleCancelWithdrawalByPlayer
+  query: PlayerPath
+  body: json::WithdrawalCancelByPlayer
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+# --- admin: staff (backoffice, the support and PRM bots) and other services ----------------------
+
+http/admin/post/deposits/approve:
+  summary: "PRM approves a held deposit (POST /private/deposit_approve)"
+  operationId: handleApproveDepositByPrm
+  body: json::DepositApproveByPrm
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/players/{player_id}/deposits:
+  summary: "A deposit on a player's behalf, which may skip the limits (is_bot); see DepositRequest.is_bot"
+  operationId: handleRequestDepositByStaff
+  query: PlayerPath
+  body: json::DepositRequest
+  responses:
+    200: json::DepositStarted
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/payment_providers:
+  summary: "Add a payment provider (POST /private/payment_provider)"
+  operationId: handleAddProvider
+  body: json::ProviderCreate
+  responses:
+    200: json::ProviderRef
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/admin/put/payment_providers:
+  summary: "Change a payment provider (PUT /private/payment_provider)"
+  operationId: handleUpdateProvider
+  body: json::ProviderUpdate
+  responses:
+    200: json::ProviderRef
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/admin/get/payment_providers/info:
+  summary: "Every provider the exposure rule applies to (POST /private/payment_providers_info)"
+  operationId: handleProvidersInfo
+  responses:
+    200: json::ProvidersInfo
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/transactions/{transaction_uuid}/receipt:
+  summary: "The fiscal processor names a payment's receipt (POST /private/transactions/:id/receipt)"
+  operationId: handleSetReceipt
+  query: TransactionPath
+  body: json::ReceiptSet
+  responses:
+    200: none
+    400: json::Error # the body names another payment than the path
+    404: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/withdrawals/risk_review:
+  summary: "The Risk Manager's terminal decision (POST /private/withdrawal_risk_review)"
+  operationId: handleRiskReview
+  body: json::WithdrawalRiskReview
+  responses:
+    200: json::ProviderAnswer
+    400: json::Error
+    502: json::Error # the provider's payout failed: its answer, as today (500 there)
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/withdrawals/approve:
+  summary: "PRM approves a withdrawal and billing pays it out (POST /private/v2/withdrawal_approve)"
+  operationId: handleApproveWithdrawal
+  body: json::WithdrawalApprove
+  responses:
+    200: json::ProviderAnswer
+    400: json::Error
+    502: json::Error # the provider's payout failed: its answer
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/withdrawals/approve/legacy:
+  summary: "The legacy approval (POST /private/withdrawal_approve)"
+  operationId: handleApproveWithdrawalLegacy
+  body: json::WithdrawalApprove
+  responses:
+    200: json::ProviderAnswer
+    400: json::Error
+    502: json::Error # the provider's payout failed: its answer
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/withdrawals/decline:
+  summary: "PRM declines a withdrawal: the money is withheld (POST /private/withdrawal_decline)"
+  operationId: handleDeclineWithdrawal
+  body: json::WithdrawalDecision
+  responses:
+    200: json::TerminalDecision
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/withdrawals/cancel:
+  summary: "PRM cancels a withdrawal: the money returns (POST /private/cancel_withdrawal)"
+  operationId: handleCancelWithdrawalByPrm
+  body: json::WithdrawalDecision
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/test/deposit_webhook:
+  summary: "The Test provider's deposit callback (POST /public/testpp/deposit_webhook, now behind the API key)"
+  operationId: handleTestDepositWebhook
+  body: json::TestDepositWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/test/withdrawal_webhook:
+  summary: "The Test provider's withdrawal callback (POST /public/testpp/withdrawal_webhook, now behind the API key)"
+  operationId: handleTestWithdrawalWebhook
+  body: json::TestWithdrawalWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+http/admin/post/internal/deposit_webhook:
+  summary: "Approve or decline an Internal deposit (POST /public/internal/deposit_webhook, now behind the API key)"
+  operationId: handleInternalDepositWebhook
+  body: json::InternalDepositWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+  authorization: api_key
+
+# --- callbacks: the providers' webhooks ----------------------------------------------------------
+# No API key: each handler checks its provider's signature over the request as received (the
+# `request` parameter, docs/DESIGN.md §4), as today. Form posts declare no body: the handler decodes
+# them the provider's way and validates them into the provider's model. Errors answer 400 with the
+# reason, as today; a duplicate success is a 400 too (today's behaviour, kept: TODO(billing)).
+
+http/callbacks/post/interkassa/deposit_webhook:
+  summary: "Interkassa deposit (POST /public/interkassa/deposit_webhook, form)"
+  operationId: handleInterkassaDepositWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/post/p2pay/deposit_webhook:
+  summary: "P2Pay deposit (POST /public/p2pay/deposit_webhook)"
+  operationId: handleP2PayDepositWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/post/kvitum/deposit_webhook:
+  summary: "Kvitum deposit (POST /public/kvitum/deposit_webhook, form). TODO(boxpp): Kvitum wants the text OK; boxpp answers only JSON or nothing"
+  operationId: handleKvitumDepositWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/post/casta_pay/deposit_webhook:
+  summary: "MonoFop (CastaPay) deposit (POST /public/casta_pay/deposit_webhook)"
+  operationId: handleMonoFopDepositWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/get/fourbill/deposit_webhook/{transaction_uuid}:
+  summary: "4bill deposit: a nudge with our uuid; billing asks 4bill (GET /public/fourbill/deposit_webhook/:id)"
+  operationId: handleFourBillDepositWebhook
+  query: TransactionPath
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/get/fourbill/withdrawal_webhook/{transaction_uuid}:
+  summary: "4bill payout: a nudge with our uuid (GET /public/fourbill/withdrawal_webhook/:id)"
+  operationId: handleFourBillWithdrawalWebhook
+  query: TransactionPath
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/post/unityfinance/deposit_webhook:
+  summary: "UnityFinance deposit (POST /public/unityfinance/deposit_webhook, form)"
+  operationId: handleUnityFinanceDepositWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/post/insideex/deposit_webhook:
+  summary: "InsideEx deposit (POST /public/insideex/deposit_webhook)"
+  operationId: handleInsideExDepositWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/post/insideex/withdrawal_webhook:
+  summary: "InsideEx payout (POST /public/insideex/withdrawal_webhook)"
+  operationId: handleInsideExWithdrawalWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/post/payplay/deposit_webhook:
+  summary: "Payplay deposit (POST /public/payplay/deposit_webhook)"
+  operationId: handlePayplayDepositWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/post/payplay/withdrawal_webhook:
+  summary: "Payplay payout (POST /public/payplay/withdrawal_webhook)"
+  operationId: handlePayplayWithdrawalWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/post/payplace/deposit_webhook:
+  summary: "Payplace deposit, IBAN, card or Apple/Google Pay (POST /public/payplace/deposit_webhook)"
+  operationId: handlePayplaceDepositWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+http/callbacks/post/payplace/withdrawal_webhook:
+  summary: "Payplace payout (POST /public/payplace/withdrawal_webhook)"
+  operationId: handlePayplaceWithdrawalWebhook
+  responses:
+    200: none
+    400: json::Error
+    503: json::Error
+
+# --- background ---------------------------------------------------------------------------------
+
+chron/ledger_outbox:
+  summary: "Post what the ledger is still owed (ledger_posting, Pending)"
+  schedule:
+    every: 5s
+    runOnStart: true
+
+chron/event_outbox:
+  summary: "Publish what RabbitMQ is still owed (event_outbox, Pending)"
+  schedule:
+    every: 2s
+    runOnStart: true
+
+chron/payplace_preauth:
+  summary: "Capture or void Payplace card holds (today's PayplaceCardPp cron, payments.payplace.check_deposit_frequency_ms = 15 s)"
+  schedule:
+    every: 15s
+    runOnStart: false

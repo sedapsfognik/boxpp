@@ -1,0 +1,11 @@
+name: PayplayTopupRequest
+type: object
+description: >
+  POST {base_url}/private-api/crypto-topups/{slug}: a crypto top-up priced in USD (PayplayPp.cpp:827-835).
+  Fields in alphabetical order, as today's std::map-backed JSON writes them.
+properties:
+  amount: string # "%.2f" of the USD cents to pay (amount + fee) / 100
+  currency: string # "USD"
+  external_order_id: string # our transaction uuid
+  failure_link: string # result_url + the transaction uuid (the same as successful_link)
+  successful_link: string # result_url + the transaction uuid

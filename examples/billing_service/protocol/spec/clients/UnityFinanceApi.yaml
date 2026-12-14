@@ -1,0 +1,25 @@
+boxpp: "1.0"
+name: UnityFinanceApi
+type: service
+info:
+  version: 0.1.0
+  title: UnityFinance's payment API, as today's UnityFinancePp calls it
+  description: >
+    One call (docs/source-notes/unity-finance.md §2.1): POST <payments.unityfinance.base_url> (the URL itself,
+    no path) with a hand-built multipart/form-data body, answered by 302 Found whose Location header is the page
+    to send the player to. The client generator can send neither a multipart body nor read a response header,
+    and a 3xx can't be declared, so billing sends it through the transport from one function
+    (billing::providers::unityfinance::requestRedirectUrl). TODO(boxpp): multipart client bodies, response
+    headers, 3xx responses. The operation below documents the fields; its path and 200 are not the wire's.
+    TODO(billing): today TLS verification is off for this call (UnityFinancePp.cpp:463, bug 5); boxpp's
+    transport verifies.
+
+resources:
+  http: [api]
+
+http/api/post/process:
+  operationId: process
+  summary: "Create an invoice: really POST base_url itself, answered 302 with Location (see the description)"
+  body: multipart::UnityFinanceProcessRequest
+  responses:
+    200: none

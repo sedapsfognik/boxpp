@@ -1,0 +1,11 @@
+name: WithdrawalLimitVerdict
+type: object
+description: >
+  What one withdrawal limit concluded (today's BalanceController::LimitsCheckResult): its result, the limit
+  it crossed, the amount it allows (a request is refused when that is less than asked) and today's
+  error code for the refusal.
+properties:
+  result: LimitCheckResult
+  crossed_limit: Cents
+  corrected: Cents # the amount the limit allows
+  error_code: WithdrawalErrorCode

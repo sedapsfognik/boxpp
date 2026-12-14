@@ -1,0 +1,20 @@
+boxpp: "1.0"
+name: P2PayApi
+type: service
+info:
+  version: 0.1.0
+  title: P2Pay's API, as today's P2PayPp calls it
+  description: >
+    One call: create a search request (today through a swagger client generated from our own swagger.yaml,
+    operation getGeneratedPpTransaction). No authentication header and no request signature: the body's
+    merchantId is the only credential. TODO(billing): today TLS certificate validation is off for this
+    call (P2PayPp.cpp:122, bug 8); boxpp's transport verifies.
+
+resources:
+  http: [api]
+
+http/api/post/api/search-requests:
+  operationId: createSearchRequest
+  body: json::P2PaySearchRequest
+  responses:
+    200: json::P2PaySearchRequestCreated

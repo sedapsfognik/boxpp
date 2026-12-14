@@ -1,0 +1,19 @@
+name: GumBallPayOrderStatus
+type: string_enum
+description: >
+  An order's `status` in a Paynet API v2 status answer (GumBallPay). approved credits the deposit; declined,
+  error and filtered decline it; the rest leave it for the next poll (GumBallPayPp.cpp:625-763).
+values:
+  - Approved
+  - Declined
+  - Error
+  - Filtered
+  - Processing
+  - Unknown
+string_aliases:
+  Approved: ["approved"]
+  Declined: ["declined"]
+  Error: ["error"]
+  Filtered: ["filtered"]
+  Processing: ["processing"]
+  Unknown: ["unknown"]

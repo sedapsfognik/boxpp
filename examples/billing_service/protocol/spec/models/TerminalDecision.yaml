@@ -1,0 +1,6 @@
+name: TerminalDecision
+type: object
+description: >
+  A decision that ends the withdrawal's review.
+properties:
+  terminal: bool

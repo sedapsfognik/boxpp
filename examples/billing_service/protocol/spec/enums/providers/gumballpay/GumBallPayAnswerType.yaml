@@ -1,0 +1,17 @@
+name: GumBallPayAnswerType
+type: string_enum
+description: >
+  The `type` of a Paynet API v2 answer (GumBallPay): what kind of answer it is. An error answer has another type
+  (validation-error, error) and carries error-code and error-message.
+values:
+  - AsyncFormResponse
+  - StatusResponse
+  - CreateCardRefResponse
+  - ValidationError
+  - Error
+string_aliases:
+  AsyncFormResponse: ["async-form-response"]
+  StatusResponse: ["status-response"]
+  CreateCardRefResponse: ["create-card-ref-response"]
+  ValidationError: ["validation-error"]
+  Error: ["error"]

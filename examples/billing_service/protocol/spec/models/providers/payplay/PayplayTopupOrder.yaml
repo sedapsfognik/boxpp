@@ -1,0 +1,7 @@
+name: PayplayTopupOrder
+type: object
+description: >
+  The `order` of Payplay's answer to a top-up: the fields today's code reads.
+properties:
+  acquiring_url: optional<string> # where to send the player; required by our code
+  order_number: optional<string> # Payplay's id of the order

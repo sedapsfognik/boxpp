@@ -1,0 +1,50 @@
+name: TransactionType
+type: integer_enum
+description: >
+  The status of a payment: one row of a payment transaction's history (a deposit or a withdrawal is a
+  uuid with an append-only list of rows, its status the latest row's type). account_service's
+  engine::api::TransactionType, the payment values only, same names and numbers; the numbers it uses for
+  other things (20, 23-27, 33-41, 43-54, 59, 69: AdMob, P2P, bonuses, prizes, manual edits) are not payments
+  and stay there.
+values:
+  - Invalid: 0
+  - DepositRequestedByPlayer: 1
+  - DepositRequestedByPlayerFailed: 2
+  - DepositLinkGeneratedByPaymentProvider: 3
+  - DepositLinkGenerationByPaymentProviderFailed: 4
+  - DepositWebhookApprovedByPaymentProvider: 5
+  - DepositWebhookQueuedByPaymentProvider: 6
+  - DepositWebhookDeclinedByPaymentProvider: 7
+  - DepositCurrencyConversionFailed: 8
+  - WithdrawalRequestedByPlayer: 9
+  - WithdrawalRequestedByPlayerFailed: 10
+  - WithdrawalApprovedByPrm: 11
+  - WithdrawalDeclinedByPrm: 12
+  - WithdrawalCancelledByPlayer: 13
+  - WithdrawalRequestApprovedByPaymentProvider: 14
+  - WithdrawalRequestDeclinedByPaymentProvider: 15
+  - WithdrawalWebhookApprovedByPaymentProvider: 16
+  - WithdrawalWebhookDeclinedByPaymentProvider: 17
+  - WithdrawalConversionToPaymentProviderCurrencyFailed: 18
+  - WithdrawalConversionFromPaymentProviderCurrencyFailed: 19
+  - WithdrawalWebhookQueuedByPaymentProvider: 21
+  - WithdrawalRequestApprovalPeriodExpired: 22
+  - DepositLinkExpired: 28
+  - WithdrawalCancelledByPrm: 29
+  - DepositWebhookAwaitFiatSent: 30
+  - DepositWebhookAwaitFiatReceived: 31
+  - DepositWebhookDispute: 32
+  - InstantFixedDepositBonus: 42
+  - WithdrawalWebhookExpiredByPaymentProvider: 55
+  - DepositRefundedByPrmPersonMismatch: 56
+  - DepositRefundedByPrmNonVerifiedCard: 57
+  - DepositRefundedByPrmNonVerifiedAccount: 58
+  - DepositWebhookAuthPending: 60
+  - DepositWebhookAuthorized: 61
+  - DepositWebhookRefundPending: 62
+  - DepositWebhookRefunded: 63
+  - DepositWebhookRefundedPartially: 64
+  - DepositWebhookRefundFailed: 65
+  - WithdrawalApprovedByRiskManager: 66
+  - WithdrawalRejectedByRiskManager: 67
+  - WithdrawalCancelledByRiskManager: 68

@@ -1,0 +1,11 @@
+name: WithdrawalHints
+type: object
+description: >
+  What the player may withdraw and where (today's POST /public/withdrawal/hints answer).
+properties:
+  mandatory_withdrawal_methods: array<WithdrawalMethod>
+  allowed_withdrawal_amount: Cents
+  inadmissible_mandatory_methods: array<InadmissibleMethod>
+  inadmissible_optional_methods: array<InadmissibleMethod>
+  limit_name: GlobalLimitWindow
+  cleared_withdrawal_methods: array<ClearedMethod>

@@ -1,0 +1,6 @@
+name: PayplaceInvoiceRef
+type: object
+description: >
+  The body of a capture or a void: the invoice (PayplacePp.cpp:1685-1686).
+properties:
+  data: PayplaceInvoiceRefData

@@ -1,0 +1,6 @@
+name: PayplayNetwork
+type: string_enum
+description: >
+  The blockchain network of a Payplay payout. Today only TRC20 is ever sent (PayplayPp.cpp:52, 892).
+values:
+  - TRC20

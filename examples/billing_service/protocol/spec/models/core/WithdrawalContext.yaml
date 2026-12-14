@@ -1,0 +1,14 @@
+name: WithdrawalContext
+type: object
+description: >
+  What a provider gets to pay a withdrawal out (today's WithdrawalParameters): the original request row and
+  the request it kept, the approval row, the player's e-mail and KYC where today's code read them, and the IP
+  the player asked from.
+properties:
+  request: WithdrawalRequest # as kept on the original row
+  original_row: PaymentTransactionData # the WithdrawalRequestedByPlayer row
+  approval_row: PaymentTransactionData # the WithdrawalApprovedByPrm row just written
+  profile: BillingPlayerProfile
+  customer_ip: optional<IpAddress>
+  fail_funds_conversion: optional<bool> # the Test provider's flags, from the approval (WithdrawalApprove)
+  fail_withdrawal_preparation: optional<bool>
