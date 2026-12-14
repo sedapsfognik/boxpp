@@ -390,9 +390,9 @@ Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::o
     return ReadResult<std::vector<AccountData>>::fail(StorageFault::Failed, notReady(catalog_));
   }
   std::vector<AccountType> types;
-  for (const auto& [id, def] : catalog().accountTypes())
+  for (const auto& [id, definition] : catalog().accountTypes())
   {
-    if (def.owner_type_id() == ownerType)
+    if (definition.owner_type_id() == ownerType)
     {
       types.push_back(id);
     }
@@ -407,15 +407,15 @@ Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::o
   {
     return ReadResult<std::vector<AccountData>>::fail(failureOf(read));
   }
-  std::vector<AccountData> out;
+  std::vector<AccountData> matching;
   for (const AccountData& account : *accounts)
   {
     if (!moneyConfig || inMoneyConfig(account, *moneyConfig))
     {
-      out.push_back(account);
+      matching.push_back(account);
     }
   }
-  return ReadResult<std::vector<AccountData>>::of(std::move(out));
+  return ReadResult<std::vector<AccountData>>::of(std::move(matching));
 }
 
 ReadResult<std::optional<JournalEntryId>>
@@ -464,8 +464,8 @@ ReadResult<std::vector<JournalEntryData>> Ledger::journalEntriesByLink(const Jou
   {
     return ReadResult<std::vector<JournalEntryData>>::fail(failureOf(read));
   }
-  std::vector<JournalEntryData> out;
-  out.reserve(ids->size());
+  std::vector<JournalEntryData> journalEntries;
+  journalEntries.reserve(ids->size());
   for (const JournalEntryId& id : *ids)
   {
     const StorageResult<std::optional<JournalEntryData>> entry = storage->journalEntry(id);
@@ -476,10 +476,10 @@ ReadResult<std::vector<JournalEntryData>> Ledger::journalEntriesByLink(const Jou
     }
     if (*found)
     {
-      out.push_back(**found);
+      journalEntries.push_back(**found);
     }
   }
-  return ReadResult<std::vector<JournalEntryData>>::of(std::move(out));
+  return ReadResult<std::vector<JournalEntryData>>::of(std::move(journalEntries));
 }
 
 } // namespace ledger

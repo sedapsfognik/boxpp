@@ -19,13 +19,13 @@ std::int64_t asBigint(const StrongNumber& value) noexcept
 
 std::vector<std::int64_t> asBigints(const std::vector<AccountId>& ids) noexcept
 {
-  std::vector<std::int64_t> out;
-  out.reserve(ids.size());
+  std::vector<std::int64_t> bigints;
+  bigints.reserve(ids.size());
   for (const AccountId& id : ids)
   {
-    out.push_back(asBigint(id));
+    bigints.push_back(asBigint(id));
   }
-  return out;
+  return bigints;
 }
 
 template<class StrongNumber>

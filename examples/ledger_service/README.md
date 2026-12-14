@@ -30,7 +30,7 @@ domain — money — carried by boxpp end to end.
 | `protocol/spec/service/LedgerService.yaml` | The service: resources and every endpoint — the contract, read top to bottom |
 | `protocol/spec/{models,types,enums}` | Requests, responses, payment events; `PlayerId`, `Cents`, `IdempotencyKey`; `Currency` |
 | `src/*.cpp` | One handler per endpoint: the business call only (auth, validation, JSON, logging are boxpp's) |
-| `src/Ledger.cpp` | The ledger inside the service: built over boxpp's PostgreSQL pool, outcomes → HTTP/RabbitMQ answers |
+| `src/glue/` | The ledger inside the service: built over boxpp's PostgreSQL pool (`LedgerLifetime.cpp`), outcomes → HTTP/RabbitMQ answers (`Receipts.cpp`, `RmqAnswers.cpp`), reads as the API's models (`LedgerReads.cpp`) |
 | `ledger/` | The ledger library: engine, chart, templates, reconciliation, PostgreSQL storage — [its README](ledger/README.md) |
 | `db/ledger/` | dbmate migrations and the committed schema snapshot the storage's sqlpp11 tables are generated from |
 | `infra/local/main.tf` | Terraform: PostgreSQL, RabbitMQ, migrations and the service, from the spec's `resources:` |
@@ -125,12 +125,12 @@ posted on its own, and its `Receipt` says what happened — `Posted`, `AlreadyPo
 `Unavailable`: nothing posted for that item; retrying it is safe) with its `error`. A body that
 isn't a list of valid operations is a 400 for the whole request, and nothing is posted. Handlers hold no try/catch and no validation: the body is already a
 valid model, nothing in the ledger throws (every outcome is a value), and each handler is one line,
-the operation's template posted and answered (`answer(deposit::approved(body))`).
+the operation's template posted and answered (`receiptOfPosting(deposit::approved(body))`).
 
 ## Changing it
 
 - **A new endpoint**: add its key to `LedgerService.yaml`, its models under `protocol/spec`, and
   `src/<EndpointHeader>.cpp` with the handler macro. The build generates the rest.
-- **A new posting rule**: a template in `ledger/src/templates/`, with its test in `ledger/tests/`.
+- **A new posting rule**: a template in `ledger/src/ledger/templates/<module>/<JournalTemplate>.cpp`, with its test in `ledger/tests/`.
 - **A schema change**: a new file in `db/ledger/migrations` (`tools/boxpp db new examples/ledger_service ledger <name>`),
   then `tools/boxpp db snapshot examples/ledger_service` and commit `schema.sql` with it.

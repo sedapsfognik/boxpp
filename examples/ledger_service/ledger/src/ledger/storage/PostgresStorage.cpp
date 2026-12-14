@@ -89,9 +89,9 @@ StorageStatus withConnectionStatus(const PostgresStorage::ConnectionSource& sour
 std::map<std::int64_t, std::string> ownerTypeRows(const Catalog& catalog) noexcept
 {
   std::map<std::int64_t, std::string> rows;
-  for (const auto& [id, def] : catalog.ownerTypes())
+  for (const auto& [id, definition] : catalog.ownerTypes())
   {
-    rows.insert_or_assign(enumAsBigint(id), def.code().value() + "|" + (def.has_owner_id() ? "1" : "0"));
+    rows.insert_or_assign(enumAsBigint(id), definition.code().value() + "|" + (definition.has_owner_id() ? "1" : "0"));
   }
   return rows;
 }
@@ -110,9 +110,9 @@ std::map<std::int64_t, std::string> storedOwnerTypeRows(sqlpp::postgresql::conne
 std::map<std::int64_t, std::string> refTypeRows(const Catalog& catalog) noexcept
 {
   std::map<std::int64_t, std::string> rows;
-  for (const auto& [id, def] : catalog.refTypes())
+  for (const auto& [id, definition] : catalog.refTypes())
   {
-    rows.insert_or_assign(enumAsBigint(id), def.code().value());
+    rows.insert_or_assign(enumAsBigint(id), definition.code().value());
   }
   return rows;
 }
@@ -131,9 +131,9 @@ std::map<std::int64_t, std::string> storedRefTypeRows(sqlpp::postgresql::connect
 std::map<std::int64_t, std::string> linkTypeRows(const Catalog& catalog) noexcept
 {
   std::map<std::int64_t, std::string> rows;
-  for (const auto& [id, def] : catalog.linkTypes())
+  for (const auto& [id, definition] : catalog.linkTypes())
   {
-    rows.insert_or_assign(enumAsBigint(id), def.code().value());
+    rows.insert_or_assign(enumAsBigint(id), definition.code().value());
   }
   return rows;
 }
@@ -152,12 +152,13 @@ std::map<std::int64_t, std::string> storedLinkTypeRows(sqlpp::postgresql::connec
 std::map<std::int64_t, std::string> accountTypeRows(const Catalog& catalog) noexcept
 {
   std::map<std::int64_t, std::string> rows;
-  for (const auto& [id, def] : catalog.accountTypes())
+  for (const auto& [id, definition] : catalog.accountTypes())
   {
-    const std::optional<RefType>& refType = def.ref_type_id();
+    const std::optional<RefType>& refType = definition.ref_type_id();
     rows.insert_or_assign(enumAsBigint(id),
-                          def.code().value() + "|" + std::to_string(enumAsBigint(def.owner_type_id())) + "|" +
-                            (refType ? std::to_string(enumAsBigint(*refType)) : "NULL") + "|" + (def.allow_negative() ? "1" : "0") + "|" + def.notes().value());
+                          definition.code().value() + "|" + std::to_string(enumAsBigint(definition.owner_type_id())) + "|" +
+                            (refType ? std::to_string(enumAsBigint(*refType)) : "NULL") + "|" + (definition.allow_negative() ? "1" : "0") + "|" +
+                            definition.notes().value());
   }
   return rows;
 }

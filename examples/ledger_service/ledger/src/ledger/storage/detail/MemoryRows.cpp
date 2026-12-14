@@ -34,12 +34,12 @@ StorageResult<std::optional<Row>> copyOf(const std::map<Id, Row>& table, const I
 template<class Id, class Row>
 std::vector<Row> rowsAfter(const std::map<Id, Row>& table, const std::optional<Id>& after, const std::uint64_t limit) noexcept
 {
-  std::vector<Row> out;
-  for (auto it = after ? table.upper_bound(*after) : table.begin(); it != table.end() && out.size() < limit; ++it)
+  std::vector<Row> rows;
+  for (auto it = after ? table.upper_bound(*after) : table.begin(); it != table.end() && rows.size() < limit; ++it)
   {
-    out.push_back(it->second);
+    rows.push_back(it->second);
   }
-  return out;
+  return rows;
 }
 
 std::vector<JournalEntryId> linkedTo(const std::map<JournalEntryLink, std::set<JournalEntryId>>& index, const JournalEntryLink& link) noexcept

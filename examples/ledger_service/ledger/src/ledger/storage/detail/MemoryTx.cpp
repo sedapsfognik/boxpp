@@ -92,7 +92,7 @@ StorageResult<std::vector<AccountData>> MemoryTx::lockAccounts(const std::vector
     --tables_.injectedFailures;
     return StorageResult<std::vector<AccountData>>::fail(StorageFault::Retryable, "injected deadlock");
   }
-  std::vector<AccountData> out;
+  std::vector<AccountData> locked;
   for (const AccountId& id : sortedIds)
   {
     const AccountData* const account = boxpp::valueAt(tables_.accounts, id);
@@ -100,9 +100,9 @@ StorageResult<std::vector<AccountData>> MemoryTx::lockAccounts(const std::vector
     {
       return StorageResult<std::vector<AccountData>>::fail(missingRow("account", id.value()));
     }
-    out.push_back(*account);
+    locked.push_back(*account);
   }
-  return StorageResult<std::vector<AccountData>>::of(std::move(out));
+  return StorageResult<std::vector<AccountData>>::of(std::move(locked));
 }
 
 StorageResult<std::optional<JournalEntryHeaderData>> MemoryTx::findByIdempotencyKey(const IdempotencyKey& key) noexcept

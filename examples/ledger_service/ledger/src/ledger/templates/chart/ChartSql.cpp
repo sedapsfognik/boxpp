@@ -73,9 +73,10 @@ std::string chartNotesSql(const Catalog& catalog) noexcept
          "-- differ. Regenerate with ledger_seed_sql --notes. Brings every account type's notes to the chart's\n"
          "-- words, in a database seeded with older ones (20261205100001 seeds the current words).\n\n"
          "-- migrate:up\n";
-  for (const auto& [id, def] : catalog.accountTypes())
+  for (const auto& [id, definition] : catalog.accountTypes())
   {
-    sql << "UPDATE ledger_account_type SET notes = " << sqlString(def.notes().value()) << " WHERE id = " << std::to_string(ledger_api::toInt(id)) << ";\n";
+    sql << "UPDATE ledger_account_type SET notes = " << sqlString(definition.notes().value()) << " WHERE id = " << std::to_string(ledger_api::toInt(id))
+        << ";\n";
   }
   sql << "\n-- migrate:down\n"
          "-- The notes are documentation: rolling back keeps the current words.\n";
@@ -88,28 +89,29 @@ std::string seedSql(const Catalog& catalog) noexcept
   sql << "-- Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp). Do not edit by\n"
          "-- hand: a test fails when this file and the C++ catalog differ. Regenerate with ledger_seed_sql.\n\n"
          "-- migrate:up\n";
-  for (const auto& [id, def] : catalog.ownerTypes())
+  for (const auto& [id, definition] : catalog.ownerTypes())
   {
-    sql << "INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(def.code().value())
-        << ", " << (def.has_owner_id() ? "TRUE" : "FALSE") << ");\n";
+    sql << "INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", "
+        << sqlString(definition.code().value()) << ", " << (definition.has_owner_id() ? "TRUE" : "FALSE") << ");\n";
   }
   sql << "\n";
-  for (const auto& [id, def] : catalog.refTypes())
+  for (const auto& [id, definition] : catalog.refTypes())
   {
-    sql << "INSERT INTO ledger_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(def.code().value()) << ");\n";
+    sql << "INSERT INTO ledger_ref_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(definition.code().value()) << ");\n";
   }
   sql << "\n";
-  for (const auto& [id, def] : catalog.linkTypes())
+  for (const auto& [id, definition] : catalog.linkTypes())
   {
-    sql << "INSERT INTO ledger_link_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(def.code().value()) << ");\n";
+    sql << "INSERT INTO ledger_link_type (id, code) VALUES (" << std::to_string(ledger_api::toInt(id)) << ", " << sqlString(definition.code().value())
+        << ");\n";
   }
   sql << "\n";
-  for (const auto& [id, def] : catalog.accountTypes())
+  for (const auto& [id, definition] : catalog.accountTypes())
   {
     sql << "INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (" << std::to_string(ledger_api::toInt(id))
-        << ", " << sqlString(def.code().value()) << ", " << std::to_string(ledger_api::toInt(def.owner_type_id())) << ", "
-        << (def.ref_type_id() ? std::to_string(ledger_api::toInt(*def.ref_type_id())) : std::string("NULL")) << ", "
-        << (def.allow_negative() ? "TRUE" : "FALSE") << ", " << sqlString(def.notes().value()) << ");\n";
+        << ", " << sqlString(definition.code().value()) << ", " << std::to_string(ledger_api::toInt(definition.owner_type_id())) << ", "
+        << (definition.ref_type_id() ? std::to_string(ledger_api::toInt(*definition.ref_type_id())) : std::string("NULL")) << ", "
+        << (definition.allow_negative() ? "TRUE" : "FALSE") << ", " << sqlString(definition.notes().value()) << ");\n";
   }
   sql << "\n-- migrate:down\n"
          "DELETE FROM ledger_account_type;\n"

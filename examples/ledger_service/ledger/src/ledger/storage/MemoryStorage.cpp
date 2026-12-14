@@ -43,17 +43,17 @@ StorageResult<std::vector<MoneyConfigSumData>> balanceSums(const std::map<Accoun
     }
     sum = *next;
   }
-  std::vector<MoneyConfigSumData> out;
+  std::vector<MoneyConfigSumData> moneyConfigSums;
   for (const auto& [moneyConfig, total] : sums)
   {
-    out.push_back(expectValid(MoneyConfigSumDataValidator::create({
-                                .money_type_id = moneyConfig.money_type_id(),
-                                .currency_id   = moneyConfig.currency_id(),
-                                .sum           = expectValid(Cents::create(total), "a sum of balances"),
-                              }),
-                              "a sum of balances"));
+    moneyConfigSums.push_back(expectValid(MoneyConfigSumDataValidator::create({
+                                            .money_type_id = moneyConfig.money_type_id(),
+                                            .currency_id   = moneyConfig.currency_id(),
+                                            .sum           = expectValid(Cents::create(total), "a sum of balances"),
+                                          }),
+                                          "a sum of balances"));
   }
-  return StorageResult<std::vector<MoneyConfigSumData>>::of(std::move(out));
+  return StorageResult<std::vector<MoneyConfigSumData>>::of(std::move(moneyConfigSums));
 }
 
 } // namespace
@@ -86,15 +86,15 @@ StorageResult<std::vector<AccountData>> MemoryStorage::accountsOfOwner(const Own
 {
   const std::lock_guard lock(mutex_);
   const std::set<AccountType> wanted(types.begin(), types.end());
-  std::vector<AccountData> out;
+  std::vector<AccountData> owned;
   for (const auto& [id, storedAccount] : tables_->accounts)
   {
     if (storedAccount.owner_id() == owner && wanted.contains(storedAccount.type_id()))
     {
-      out.push_back(storedAccount);
+      owned.push_back(storedAccount);
     }
   }
-  return StorageResult<std::vector<AccountData>>::of(std::move(out));
+  return StorageResult<std::vector<AccountData>>::of(std::move(owned));
 }
 
 StorageResult<std::optional<JournalEntryData>> MemoryStorage::journalEntry(const JournalEntryId& id) noexcept
@@ -137,19 +137,19 @@ StorageResult<std::optional<JournalEntryId>> MemoryStorage::latestJournalEntryOf
 StorageResult<std::vector<TransferData>> MemoryStorage::transfersOf(const AccountId& account, std::uint64_t limit) noexcept
 {
   const std::lock_guard lock(mutex_);
-  std::vector<TransferData> out;
+  std::vector<TransferData> accountTransfers;
   for (const auto& [id, transfer] : tables_->transfers)
   {
-    if (out.size() >= limit)
+    if (accountTransfers.size() >= limit)
     {
       break;
     }
     if (transfer.from_account_id() == account || transfer.to_account_id() == account)
     {
-      out.push_back(transfer);
+      accountTransfers.push_back(transfer);
     }
   }
-  return StorageResult<std::vector<TransferData>>::of(std::move(out));
+  return StorageResult<std::vector<TransferData>>::of(std::move(accountTransfers));
 }
 
 StorageResult<std::vector<AccountData>> MemoryStorage::accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept
@@ -161,18 +161,18 @@ StorageResult<std::vector<AccountData>> MemoryStorage::accountsAfter(const std::
 StorageResult<std::vector<PostingData>> MemoryStorage::postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept
 {
   const std::lock_guard lock(mutex_);
-  std::vector<PostingData> out;
+  std::vector<PostingData> postingsAfter;
   if (const std::vector<PostingData>* const postings = boxpp::valueAt(tables_->postingsByAccount, account))
   {
     for (const PostingData& posting : *postings)
     {
       if (!afterSeq || afterSeq->value() < posting.seq().value())
       {
-        out.push_back(posting);
+        postingsAfter.push_back(posting);
       }
     }
   }
-  return StorageResult<std::vector<PostingData>>::of(std::move(out));
+  return StorageResult<std::vector<PostingData>>::of(std::move(postingsAfter));
 }
 
 StorageResult<std::vector<JournalEntryData>> MemoryStorage::journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept

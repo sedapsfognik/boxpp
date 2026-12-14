@@ -49,15 +49,15 @@ StorageStatus eachModel(Rows&& result, const std::string_view table, AddRow&& ad
 template<class Validator, class Rows>
 StorageResult<std::vector<ModelOf<Validator>>> modelsFrom(Rows&& result, const std::string_view table)
 {
-  std::vector<ModelOf<Validator>> out;
+  std::vector<ModelOf<Validator>> models;
   const StorageStatus failed = eachModel<Validator>(std::forward<Rows>(result),
                                                     table,
-                                                    [&out](const auto&, const ModelOf<Validator>& model) noexcept -> StorageStatus
+                                                    [&models](const auto&, const ModelOf<Validator>& model) noexcept -> StorageStatus
                                                     {
-                                                      out.push_back(model);
+                                                      models.push_back(model);
                                                       return std::nullopt;
                                                     });
-  return failed ? StorageResult<std::vector<ModelOf<Validator>>>::fail(*failed) : StorageResult<std::vector<ModelOf<Validator>>>::of(std::move(out));
+  return failed ? StorageResult<std::vector<ModelOf<Validator>>>::fail(*failed) : StorageResult<std::vector<ModelOf<Validator>>>::of(std::move(models));
 }
 
 template<class Validator, class Rows>
@@ -76,7 +76,7 @@ StorageResult<std::optional<ModelOf<Validator>>> firstModel(Rows&& result, const
 template<class Rows>
 StorageResult<std::vector<JournalEntryId>> journalEntryIdsFrom(Rows&& result)
 {
-  std::vector<JournalEntryId> out;
+  std::vector<JournalEntryId> ids;
   for (const auto& row : result)
   {
     const StorageResult<JournalEntryId> id = idFrom<JournalEntryId>(row.journalEntryId.value(), "ledger_journal_entry_link");
@@ -84,9 +84,9 @@ StorageResult<std::vector<JournalEntryId>> journalEntryIdsFrom(Rows&& result)
     {
       return StorageResult<std::vector<JournalEntryId>>::fail(failureOf(id));
     }
-    out.push_back(*id.value);
+    ids.push_back(*id.value);
   }
-  return StorageResult<std::vector<JournalEntryId>>::of(std::move(out));
+  return StorageResult<std::vector<JournalEntryId>>::of(std::move(ids));
 }
 
 } // namespace ledger::pg

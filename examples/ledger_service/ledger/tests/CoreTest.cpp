@@ -315,9 +315,9 @@ TEST(Chart, EnumCatalogMigrationMatchesTheEnums)
 TEST(Chart, EveryAccountTypeHasNotes)
 {
   const std::shared_ptr<Catalog> catalog = standardCatalog();
-  for (const auto& [id, def] : catalog->accountTypes())
+  for (const auto& [id, definition] : catalog->accountTypes())
   {
-    EXPECT_FALSE(def.notes().value().empty()) << def.code().value();
+    EXPECT_FALSE(definition.notes().value().empty()) << definition.code().value();
   }
 }
 
