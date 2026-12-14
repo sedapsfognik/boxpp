@@ -113,6 +113,12 @@ variable "database_replicas" {
   default     = { ledger_replica = "ledger" }
 }
 
+variable "database_version" {
+  description = "PostgreSQL major version. 18, not boxpp's default 16: 18 keeps up to max_locks_per_transaction (64) relation locks per connection in its fast path, 16 only 16, and a posting locks 36 (5 tables, their indexes, the catalogs its foreign keys reference), so on 16 the shared lock manager's LWLocks (LockManager waits) slowed every statement as concurrency grew"
+  type        = string
+  default     = "18"
+}
+
 variable "database_replica_size" {
   type    = string
   default = "db-s-1vcpu-2gb"
@@ -156,6 +162,7 @@ module "postgres" {
   replica_name          = one([for replica, primary in var.database_replicas : replica if primary == each.key])
   replica_size          = contains(values(var.database_replicas), each.key) ? var.database_replica_size : null
   connect_through_pool  = var.connect_through_pool
+  engine_version        = var.database_version
 }
 
 output "cluster_name" {

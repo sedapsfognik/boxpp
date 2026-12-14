@@ -83,19 +83,66 @@ std::string preparedName(const std::string& sql) noexcept
   return "ledger_" + std::to_string(hash.value());
 }
 
-// Runs `sql` with `parameters` as a prepared statement: prepared once per connection (the first
-// time the connection sees its text; a posting's statements take a few shapes), so PostgreSQL plans
-// it once, not on every posting. The connections it prepared on are remembered by server process and
-// socket, so a new connection prepares again.
-PgResult executePrepared(PGconn* const handle, const std::string& sql, const Parameters& parameters) noexcept
+// What an owned transaction runs first, and how long a posting waits for an account another posting
+// holds: half a second, since a request over a second is worse than an Unavailable the caller
+// retries (a lock timeout isn't retried). SET LOCAL lasts until the transaction ends.
+const std::vector<std::string> kBeginStatements{"BEGIN", "SET LOCAL lock_timeout = '500ms'"};
+
+// Prepares `sql` on the connection under `name` unless it already is: once per connection (the
+// first time it sees the text; a posting's statements take a few shapes), so PostgreSQL plans it
+// once, not on every posting. The connections it prepared on are remembered by server process and
+// socket, so a new connection prepares again. False when PostgreSQL refuses it.
+bool prepareOnce(PGconn* const handle, const std::string& name, const std::string& sql, const std::uint64_t count) noexcept
 {
   static std::mutex mutex;
   static std::set<std::string> prepared;
-  const std::string name = preparedName(sql);
-  const std::string key  = std::to_string(PQbackendPID(handle)) + ":" + std::to_string(PQsocket(handle)) + ":" + name;
+  const std::string key = std::to_string(PQbackendPID(handle)) + ":" + std::to_string(PQsocket(handle)) + ":" + name;
+  {
+    const std::lock_guard<std::mutex> lock(mutex);
+    if (prepared.contains(key))
+    {
+      return true;
+    }
+  }
+  const PgResult preparation(PQprepare(handle, name.c_str(), sql.c_str(), static_cast<int>(count), nullptr), PQclear);
+  const char* const state    = preparation ? PQresultErrorField(preparation.get(), PG_DIAG_SQLSTATE) : nullptr;
+  const bool alreadyPrepared = state && std::string_view(state) == "42P05";
+  if (!preparation || (PQresultStatus(preparation.get()) != PGRES_COMMAND_OK && !alreadyPrepared))
+  {
+    return false;
+  }
+  const std::lock_guard<std::mutex> lock(mutex);
+  prepared.insert(key);
+  return true;
+}
+
+// The next result of a pipeline, and the null that ends it; null when the connection broke.
+PgResult nextPipelineResult(PGconn* const handle) noexcept
+{
+  PgResult result(PQgetResult(handle), PQclear);
+  if (result)
+  {
+    const PgResult end(PQgetResult(handle), PQclear); // every query's results end with a null
+  }
+  return result;
+}
+
+// Runs `before`, the prepared statement `sql` with `parameters`, then `after`, in one round trip
+// (libpq's pipeline mode): PostgreSQL runs them in order, and once one fails it skips the rest. The
+// answer is the first that failed, else the statement's result; `afterOk` says whether every
+// statement of `after` ran.
+PgResult executePipelined(PGconn* const handle,
+                          const std::vector<std::string>& before,
+                          const std::string& sql,
+                          const Parameters& parameters,
+                          const std::vector<std::string>& after,
+                          bool& afterOk) noexcept
+{
+  afterOk = false;
   // libpq counts parameters in an int: a posting has a few dozen values, far below its limit.
   const std::uint64_t count = parameters.size();
-  if (count > 65535)
+  const std::string name    = preparedName(sql);
+  if (count > 65535 || !prepareOnce(handle, name, sql, count))
   {
     return PgResult(nullptr, PQclear);
   }
@@ -105,24 +152,50 @@ PgResult executePrepared(PGconn* const handle, const std::string& sql, const Par
   {
     values.push_back(value ? value->c_str() : nullptr);
   }
-  bool known = false;
+  if (PQenterPipelineMode(handle) != 1)
   {
-    const std::lock_guard<std::mutex> lock(mutex);
-    known = prepared.contains(key);
+    return PgResult(nullptr, PQclear);
   }
-  if (!known)
+  bool sent = true;
+  for (const std::string& statement : before)
   {
-    const PgResult preparation(PQprepare(handle, name.c_str(), sql.c_str(), static_cast<int>(count), nullptr), PQclear);
-    const char* const state    = preparation ? PQresultErrorField(preparation.get(), PG_DIAG_SQLSTATE) : nullptr;
-    const bool alreadyPrepared = state && std::string_view(state) == "42P05";
-    if (!preparation || (PQresultStatus(preparation.get()) != PGRES_COMMAND_OK && !alreadyPrepared))
+    sent = sent && PQsendQueryParams(handle, statement.c_str(), 0, nullptr, nullptr, nullptr, nullptr, 0) == 1;
+  }
+  sent = sent && PQsendQueryPrepared(handle, name.c_str(), static_cast<int>(count), values.data(), nullptr, nullptr, 0) == 1;
+  for (const std::string& statement : after)
+  {
+    sent = sent && PQsendQueryParams(handle, statement.c_str(), 0, nullptr, nullptr, nullptr, nullptr, 0) == 1;
+  }
+  sent = sent && PQpipelineSync(handle) == 1;
+  PgResult answer(nullptr, PQclear);
+  bool failed = !sent;
+  if (sent)
+  {
+    for (std::uint64_t index = 0; index < before.size(); ++index)
     {
-      return PgResult(nullptr, PQclear);
+      PgResult result = nextPipelineResult(handle);
+      if (!failed && (!result || PQresultStatus(result.get()) != PGRES_COMMAND_OK))
+      {
+        failed = true;
+        answer = std::move(result);
+      }
     }
-    const std::lock_guard<std::mutex> lock(mutex);
-    prepared.insert(key);
+    PgResult result = nextPipelineResult(handle);
+    if (!failed)
+    {
+      failed = !result || PQresultStatus(result.get()) != PGRES_TUPLES_OK;
+      answer = std::move(result);
+    }
+    afterOk = !failed;
+    for (std::uint64_t index = 0; index < after.size(); ++index)
+    {
+      const PgResult afterResult = nextPipelineResult(handle);
+      afterOk                    = afterOk && afterResult && PQresultStatus(afterResult.get()) == PGRES_COMMAND_OK;
+    }
+    const PgResult sync(PQgetResult(handle), PQclear); // PGRES_PIPELINE_SYNC, which no null follows
   }
-  return PgResult(PQexecPrepared(handle, name.c_str(), static_cast<int>(count), values.data(), nullptr, nullptr, 0), PQclear);
+  PQexitPipelineMode(handle);
+  return answer;
 }
 
 template<typename Text>
@@ -366,13 +439,13 @@ PostgresTx::PostgresTx(Lease lease, sqlpp::postgresql::connection& connection) n
 {
 }
 
-PostgresTx::PostgresTx(sqlpp::postgresql::connection& connection) noexcept : connection_(connection), owned_(false)
+PostgresTx::PostgresTx(sqlpp::postgresql::connection& connection) noexcept : connection_(connection), owned_(false), begun_(true)
 {
 }
 
 PostgresTx::~PostgresTx() noexcept
 {
-  if (owned_ && !done_)
+  if (owned_ && begun_ && !done_)
   {
     execute(connection_, "ROLLBACK"); // nothing to do if it fails: the connection's transaction is lost either way
   }
@@ -380,6 +453,10 @@ PostgresTx::~PostgresTx() noexcept
 
 StorageResult<AccountId> PostgresTx::resolveAccount(const Account& account) noexcept
 {
+  if (const StorageStatus failure = beginIfNeeded())
+  {
+    return StorageResult<AccountId>::fail(*failure);
+  }
   return guarded<AccountId>(
     [&]
     {
@@ -400,7 +477,9 @@ StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccounts(const
   {
     Parameters parameters;
     const std::string sql = resolveAndLockStatement(accounts, parameters);
-    const PgResult result = executePrepared(handle, sql, parameters);
+    bool unused           = false;
+    const PgResult result = executePipelined(handle, begun_ ? std::vector<std::string>{} : kBeginStatements, sql, parameters, {}, unused);
+    begun_                = true; // sent: whatever it answered, the connection is in a transaction or the transaction is lost
     if (!result || PQresultStatus(result.get()) != PGRES_TUPLES_OK)
     {
       return StorageResult<std::vector<AccountData>>::fail(failureOfResult(result.get(), handle));
@@ -436,6 +515,10 @@ StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccounts(const
 
 StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const std::vector<AccountId>& sortedIds) noexcept
 {
+  if (const StorageStatus failure = beginIfNeeded())
+  {
+    return StorageResult<std::vector<AccountData>>::fail(*failure);
+  }
   if (sortedIds.empty())
   {
     return StorageResult<std::vector<AccountData>>::of({});
@@ -455,6 +538,10 @@ StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const std::vect
 
 StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findByIdempotencyKey(const IdempotencyKey& key) noexcept
 {
+  if (const StorageStatus failure = beginIfNeeded())
+  {
+    return StorageResult<std::optional<JournalEntryHeaderData>>::fail(*failure);
+  }
   return guarded<std::optional<JournalEntryHeaderData>>(
     [&]
     {
@@ -467,6 +554,10 @@ StorageResult<std::optional<JournalEntryHeaderData>> PostgresTx::findByIdempoten
 
 StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(const JournalEntryId& id) noexcept
 {
+  if (const StorageStatus failure = beginIfNeeded())
+  {
+    return StorageResult<std::optional<JournalEntryId>>::fail(*failure);
+  }
   return guarded<std::optional<JournalEntryId>>(
     [&]() -> StorageResult<std::optional<JournalEntryId>>
     {
@@ -485,6 +576,10 @@ StorageResult<std::optional<JournalEntryId>> PostgresTx::findReversalOf(const Jo
 
 StorageResult<std::vector<JournalEntryId>> PostgresTx::journalEntriesWithLink(const JournalEntryLink& link) noexcept
 {
+  if (const StorageStatus failure = beginIfNeeded())
+  {
+    return StorageResult<std::vector<JournalEntryId>>::fail(*failure);
+  }
   return guarded<std::vector<JournalEntryId>>(
     [&]
     {
@@ -521,17 +616,38 @@ StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const Journ
   const std::string transferIds = write.transfers().empty() ? "NULL::text" : "(SELECT string_agg(id::text, ',' ORDER BY ord) FROM tid)";
   const std::string sql         = "WITH " + parts + " SELECT (SELECT id FROM je), " + updated + ", " + transferIds;
 
+  // The write is the posting's last statement, so an owned transaction commits with it: the accounts'
+  // locks go a round trip sooner, and commit() then has nothing left to do.
   PGconn* const handle  = connection_.native_handle();
-  const PgResult result = executePrepared(handle, sql, parameters);
+  const bool commits    = owned_;
+  bool committed        = false;
+  const PgResult result = executePipelined(handle,
+                                           begun_ ? std::vector<std::string>{} : kBeginStatements,
+                                           sql,
+                                           parameters,
+                                           commits ? std::vector<std::string>{"COMMIT"} : std::vector<std::string>{},
+                                           committed);
+  begun_                = true;
   if (!result || PQresultStatus(result.get()) != PGRES_TUPLES_OK)
   {
     return StorageResult<WrittenJournalEntryData>::fail(failureOfResult(result.get(), handle));
   }
+  if (commits && !committed)
+  {
+    done_ = true; // a failed COMMIT ends the transaction
+    return StorageResult<WrittenJournalEntryData>::fail(failureOfResult(nullptr, handle));
+  }
+  committed_ = commits;
+  done_      = commits;
   return writtenFrom(result.get(), write.accounts().size());
 }
 
 StorageStatus PostgresTx::closeAccount(const AccountId& id) noexcept
 {
+  if (const StorageStatus failure = beginIfNeeded())
+  {
+    return failure;
+  }
   return guardedStatus(
     [&]() -> StorageStatus
     {
@@ -545,6 +661,10 @@ StorageStatus PostgresTx::closeAccount(const AccountId& id) noexcept
 
 StorageResult<std::optional<JournalEntryData>> PostgresTx::loadJournalEntry(const JournalEntryId& id) noexcept
 {
+  if (const StorageStatus failure = beginIfNeeded())
+  {
+    return StorageResult<std::optional<JournalEntryData>>::fail(*failure);
+  }
   return guarded<std::optional<JournalEntryData>>(
     [&]
     {
@@ -554,6 +674,10 @@ StorageResult<std::optional<JournalEntryData>> PostgresTx::loadJournalEntry(cons
 
 StorageResult<std::optional<AccountData>> PostgresTx::loadAccount(const AccountId& id) noexcept
 {
+  if (const StorageStatus failure = beginIfNeeded())
+  {
+    return StorageResult<std::optional<AccountData>>::fail(*failure);
+  }
   return guarded<std::optional<AccountData>>(
     [&]
     {
@@ -567,6 +691,15 @@ StorageStatus PostgresTx::commit() noexcept
   {
     return storageFailure(StorageFault::Failed, "a joined transaction is committed by its owner");
   }
+  if (committed_ || !begun_)
+  {
+    done_ = true;
+    return std::nullopt; // committed with the write, or nothing ran
+  }
+  if (done_)
+  {
+    return storageFailure(StorageFault::Failed, "the transaction already ended");
+  }
   done_ = true;
   return execute(connection_, "COMMIT");
 }
@@ -577,8 +710,23 @@ StorageStatus PostgresTx::rollback() noexcept
   {
     return storageFailure(StorageFault::Failed, "a joined transaction is rolled back by its owner");
   }
+  if (done_ || !begun_)
+  {
+    done_ = true;
+    return std::nullopt; // the transaction already ended, or nothing ran
+  }
   done_ = true;
   return execute(connection_, "ROLLBACK");
+}
+
+StorageStatus PostgresTx::beginIfNeeded() noexcept
+{
+  if (begun_)
+  {
+    return std::nullopt;
+  }
+  begun_ = true;
+  return execute(connection_, kBeginStatements.at(0) + "; " + kBeginStatements.at(1));
 }
 
 } // namespace ledger::pg

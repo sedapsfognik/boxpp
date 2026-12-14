@@ -12,11 +12,13 @@ namespace ledger::pg
 
 // A PostgreSQL transaction: one the ledger owns, on a borrowed connection (PostgresStorage::begin),
 // or the caller's own, joined (PostgresStorage::join), which it never commits or rolls back. An owned
-// transaction still open when it is destroyed is rolled back.
+// transaction commits with writeJournalEntry (the posting's last statement; commit() then only
+// confirms it) and is rolled back when it is destroyed still open.
 class PostgresTx final : public StorageTx
 {
 public:
-  // Owned: a borrowed connection (`connection`, held by `lease`) on which BEGIN already ran.
+  // Owned: a borrowed connection (`connection`, held by `lease`). BEGIN goes with the first statement
+  // (one round trip), and COMMIT with the journal entry's write.
   PostgresTx(Lease lease, sqlpp::postgresql::connection& connection) noexcept;
   // Joined: the caller's connection and transaction.
   explicit PostgresTx(sqlpp::postgresql::connection& connection) noexcept;
@@ -36,10 +38,15 @@ public:
   StorageStatus rollback() noexcept override;
 
 private:
+  // BEGIN, for a statement that can't carry it in its round trip; nothing once it ran.
+  StorageStatus beginIfNeeded() noexcept;
+
   Lease lease_;
   sqlpp::postgresql::connection& connection_;
   bool owned_;
-  bool done_ = false;
+  bool begun_     = false; // BEGIN was sent
+  bool committed_ = false; // COMMIT went with the write and succeeded
+  bool done_      = false;
 };
 
 } // namespace ledger::pg
