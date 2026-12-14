@@ -61,9 +61,9 @@ StorageStatus FaultyTx::insertPostings(const std::vector<PostingData>& postings)
   return failing() ? StorageStatus(failure()) : inner_->insertPostings(postings);
 }
 
-StorageResult<bool> FaultyTx::updateAccount(const AccountData& updated, const Seq& expectedSeq) noexcept
+StorageResult<bool> FaultyTx::updateAccounts(const std::vector<AccountData>& updated, const std::vector<Seq>& expectedSeqs) noexcept
 {
-  return failing() ? StorageResult<bool>::fail(failure()) : inner_->updateAccount(updated, expectedSeq);
+  return failing() ? StorageResult<bool>::fail(failure()) : inner_->updateAccounts(updated, expectedSeqs);
 }
 
 StorageStatus FaultyTx::closeAccount(const AccountId& id) noexcept

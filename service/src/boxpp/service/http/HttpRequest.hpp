@@ -32,6 +32,9 @@ public:
 
   Pistache::Http::Method method() const noexcept;
 
+  /// The HTTP version of the request line (1.0 or 1.1).
+  Pistache::Http::Version version() const noexcept;
+
   /// The method's name, for logs ("GET", "POST", …).
   const char* methodName() const noexcept;
 

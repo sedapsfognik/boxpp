@@ -125,13 +125,13 @@ balance; her debt account is read (a deposit repays debt first) and so created w
 
 | id | from | to | amount |
 |---|---|---|---|
-| 1 | #3 psp_clearing · Skrill | #1 player_available · p101 | 10000 |
+| 1 | #3 psp_clearing · Skrill:0 | #1 player_available · p101 | 10000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 1 | 1 | #3 psp_clearing · Skrill | 1 | -10000 | -10000 |
+| 1 | 1 | #3 psp_clearing · Skrill:0 | 1 | -10000 | -10000 |
 | 2 | 1 | #1 player_available · p101 | 1 | +10000 | 10000 |
 
 `ledger_account` (new or changed rows)
@@ -140,7 +140,7 @@ balance; her debt account is read (a deposit repays debt first) and so created w
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | new → 10000 | 1 | Open |
 | #2 player_debt · p101 | EUR | new, 0 | 0 | Open |
-| #3 psp_clearing · Skrill | EUR | new → -10000 | 1 | Open |
+| #3 psp_clearing · Skrill:0 | EUR | new → -10000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -162,7 +162,7 @@ balance; her debt account is read (a deposit repays debt first) and so created w
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "Skrill",
+        "ref": "Skrill:0",
         "status_id": 1,
         "type_id": 70
       }

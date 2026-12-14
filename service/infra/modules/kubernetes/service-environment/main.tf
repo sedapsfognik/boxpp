@@ -343,7 +343,9 @@ resource "kubernetes_deployment_v1" "this" {
                 path = var.health_path
                 port = local.first_http
               }
+              # Quick to take a busy pod out of the Service, quick to put it back.
               period_seconds    = 5
+              timeout_seconds   = 3
               failure_threshold = 2
             }
           }
@@ -355,9 +357,13 @@ resource "kubernetes_deployment_v1" "this" {
                 path = var.health_path
                 port = local.first_http
               }
+              # Slower to give up than readiness: a restart is for a process that stopped
+              # answering (a minute of silence), never for one that is merely busy, which
+              # would take capacity away at the peak (Kubernetes' default timeout is 1s).
               initial_delay_seconds = 10
               period_seconds        = 10
-              failure_threshold     = 3
+              timeout_seconds       = 5
+              failure_threshold     = 6
             }
           }
 

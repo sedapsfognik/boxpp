@@ -41,15 +41,19 @@ public:
 
   // Reconciliation scans. `after` is exclusive; absent - from the first.
   virtual StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept                 = 0;
-  virtual StorageResult<std::vector<PostingData>> postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept                  = 0;
   virtual StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept = 0;
   // Σ balance per money config (money type and currency) of every account.
   virtual StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept = 0;
   // Σ balance per money config of the accounts of one type (invariant I11).
   virtual StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(AccountType type) noexcept = 0;
-  // How far reconciliation verified the account, if it did.
-  virtual StorageResult<std::optional<CheckpointData>> checkpoint(const AccountId& account) noexcept = 0;
-  virtual StorageStatus saveCheckpoint(const CheckpointData& checkpoint) noexcept                    = 0;
+  // Reconciliation's checkpoints, a batch of accounts at a time, so a run costs a few round trips
+  // per batch, not per account. How far it verified each of the accounts, for those it did:
+  virtual StorageResult<std::vector<CheckpointData>> checkpointsOf(const std::vector<AccountId>& accounts) noexcept = 0;
+  // The postings of the accounts after each one's checkpoint (every posting of an account without
+  // one), by account, then seq:
+  virtual StorageResult<std::vector<PostingData>> postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept = 0;
+  // Each account's checkpoint moves to the one given:
+  virtual StorageStatus saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept = 0;
 };
 
 } // namespace ledger

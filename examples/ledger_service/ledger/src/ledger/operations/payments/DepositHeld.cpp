@@ -3,6 +3,7 @@
 #include "ledger/operations/MoneyConfigs.hpp"
 #include "ledger/operations/Transfers.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
+#include "ledger/operations/payments/PaymentClearing.hpp"
 #include "ledger/operations/payments/PaymentKeys.hpp"
 #include "ledger/operations/payments/PaymentLinks.hpp"
 #include "ledger/operations/payments/PaymentsOperations.hpp"
@@ -16,7 +17,7 @@ Result<JournalEntrySpec> held(const DepositHeld& request) noexcept
 {
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
   const IdempotencyKey key      = payments::idempotencyKey(request.transaction_id(), "deposit_held");
-  const Account clearingAccount = pspClearingAccount(request.provider(), moneyConfig);
+  const Account clearingAccount = payments::transactionClearingAccount(request.provider(), moneyConfig, request.transaction_id());
   const Account holdAccount     = playerDepositHoldAccount(request.player_id(), moneyConfig, request.transaction_id());
   return journalEntrySpec({
     .operation_id      = LedgerOperation::DepositHeld,

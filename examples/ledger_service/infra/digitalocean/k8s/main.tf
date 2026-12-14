@@ -134,6 +134,11 @@ module "ledger" {
     admin  = 9181
   }
 
+  # A thread waits on the database for most of a posting (network round trips), so a
+  # pod needs as many threads as its database connections (the cloud stack's
+  # instance_pool_size) for CPU, not waiting, to be what fills it.
+  http_threads = 16
+
   # Measured locally: ~10 MiB of memory, ~0.45 CPU at ~700 postings/s with every
   # request logged. 500m per pod, scaled out at 70% of it.
   cpu_request    = "500m"

@@ -18,6 +18,7 @@
 
 #include <chrono>
 #include <map>
+#include <string>
 #include <utility>
 
 #include <boxpp/CheckedAccess.hpp>
@@ -354,21 +355,6 @@ StorageResult<std::vector<AccountData>> PostgresStorage::accountsAfter(const std
     });
 }
 
-StorageResult<std::vector<PostingData>> PostgresStorage::postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept
-{
-  return withConnection<std::vector<PostingData>>(
-    source_,
-    [&](sqlpp::postgresql::connection& connection)
-    {
-      const db::ledger::LedgerPosting postings{};
-      return modelsFrom<PostingDataValidator>(connection(sqlpp::select(sqlpp::all_of(postings))
-                                                           .from(postings)
-                                                           .where(postings.accountId == asBigint(account) && postings.seq > exclusiveLowerBound(afterSeq))
-                                                           .order_by(postings.seq.asc())),
-                                              "ledger_posting");
-    });
-}
-
 StorageResult<std::vector<JournalEntryData>> PostgresStorage::journalEntriesAfter(const std::optional<JournalEntryId>& afterId,
                                                                                   const std::uint64_t limit) noexcept
 {
@@ -420,35 +406,66 @@ StorageResult<std::vector<MoneyConfigSumData>> PostgresStorage::balanceSumsOfTyp
     });
 }
 
-StorageResult<std::optional<CheckpointData>> PostgresStorage::checkpoint(const AccountId& account) noexcept
+StorageResult<std::vector<CheckpointData>> PostgresStorage::checkpointsOf(const std::vector<AccountId>& accounts) noexcept
 {
-  return withConnection<std::optional<CheckpointData>>(
+  if (accounts.empty())
+  {
+    return StorageResult<std::vector<CheckpointData>>::of({});
+  }
+  return withConnection<std::vector<CheckpointData>>(
     source_,
     [&](sqlpp::postgresql::connection& connection)
     {
       const db::ledger::LedgerReconciliationCheckpoint checkpoints{};
-      return firstModel<CheckpointDataValidator>(
-        connection(sqlpp::select(sqlpp::all_of(checkpoints)).from(checkpoints).where(checkpoints.accountId == asBigint(account))),
+      return modelsFrom<CheckpointDataValidator>(
+        connection(sqlpp::select(sqlpp::all_of(checkpoints)).from(checkpoints).where(checkpoints.accountId.in(sqlpp::value_list(asBigints(accounts))))),
         "ledger_reconciliation_checkpoint");
     });
 }
 
-StorageStatus PostgresStorage::saveCheckpoint(const CheckpointData& checkpoint) noexcept
+StorageResult<std::vector<PostingData>> PostgresStorage::postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept
 {
-  const std::int64_t account = asBigint(checkpoint.account_id());
-  const std::int64_t seq     = asBigint(checkpoint.verified_seq());
-  const std::int64_t balance = checkpoint.verified_balance().value();
-  return withConnectionStatus(
-    source_,
-    [&](sqlpp::postgresql::connection& connection) -> StorageStatus
-    {
-      const db::ledger::LedgerReconciliationCheckpoint checkpoints{};
-      connection(sqlpp::postgresql::insert_into(checkpoints)
-                   .set(checkpoints.accountId = account, checkpoints.verifiedSeq = seq, checkpoints.verifiedBalance = balance)
-                   .on_conflict(checkpoints.accountId)
-                   .do_update(checkpoints.verifiedSeq = seq, checkpoints.verifiedBalance = balance, checkpoints.verifiedAt = std::chrono::system_clock::now()));
-      return std::nullopt;
-    });
+  if (accounts.empty())
+  {
+    return StorageResult<std::vector<PostingData>>::of({});
+  }
+  return withConnection<std::vector<PostingData>>(source_,
+                                                  [&](sqlpp::postgresql::connection& connection)
+                                                  {
+                                                    const db::ledger::LedgerPosting postings{};
+                                                    const db::ledger::LedgerReconciliationCheckpoint checkpoints{};
+                                                    return modelsFrom<PostingDataValidator>(
+                                                      connection(sqlpp::select(sqlpp::all_of(postings))
+                                                                   .from(postings.left_outer_join(checkpoints).on(checkpoints.accountId == postings.accountId))
+                                                                   .where(postings.accountId.in(sqlpp::value_list(asBigints(accounts))) &&
+                                                                          (checkpoints.verifiedSeq.is_null() || postings.seq > checkpoints.verifiedSeq))
+                                                                   .order_by(postings.accountId.asc(), postings.seq.asc())),
+                                                      "ledger_posting");
+                                                  });
+}
+
+StorageStatus PostgresStorage::saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept
+{
+  if (checkpoints.empty())
+  {
+    return std::nullopt;
+  }
+  // One statement for the batch. sqlpp11 has no multi-row upsert, so it is text: only integers
+  // from validated models go in it.
+  std::string rows;
+  for (const CheckpointData& checkpoint : checkpoints)
+  {
+    rows += (rows.empty() ? "(" : ", (") + std::to_string(asBigint(checkpoint.account_id())) + ", " + std::to_string(asBigint(checkpoint.verified_seq())) +
+            ", " + std::to_string(checkpoint.verified_balance().value()) + ")";
+  }
+  const std::string sql = "INSERT INTO ledger_reconciliation_checkpoint (account_id, verified_seq, verified_balance) VALUES " + rows +
+                          " ON CONFLICT (account_id) DO UPDATE SET verified_seq = EXCLUDED.verified_seq,"
+                          " verified_balance = EXCLUDED.verified_balance, verified_at = now()";
+  return withConnectionStatus(source_,
+                              [&](sqlpp::postgresql::connection& connection) -> StorageStatus
+                              {
+                                return execute(connection, sql);
+                              });
 }
 
 StorageResult<std::vector<std::string>> PostgresStorage::verifyCatalog(const Catalog& catalog) noexcept

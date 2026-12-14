@@ -155,13 +155,16 @@ resource "kubernetes_stateful_set_v1" "this" {
             period_seconds        = 15
             timeout_seconds       = 10
           }
+          # `ping` (the node is up and answers), not `status`, which gathers the whole
+          # node's state and can take seconds on a busy broker: RabbitMQ's own advice.
           liveness_probe {
             exec {
-              command = ["rabbitmq-diagnostics", "-q", "status"]
+              command = ["rabbitmq-diagnostics", "-q", "ping"]
             }
             initial_delay_seconds = 60
             period_seconds        = 30
             timeout_seconds       = 15
+            failure_threshold     = 4
           }
 
           volume_mount {

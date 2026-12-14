@@ -108,11 +108,21 @@ resource "digitalocean_database_db" "this" {
 resource "digitalocean_database_user" "this" {
   cluster_id = digitalocean_database_cluster.this.id
   name       = var.name
+
+  # The API returns an empty settings block that Terraform then tries to remove, and
+  # DigitalOcean refuses that update (user_settings required). Nothing here sets it.
+  lifecycle {
+    ignore_changes = [settings]
+  }
 }
 
 resource "digitalocean_database_user" "owner" {
   cluster_id = digitalocean_database_cluster.this.id
   name       = "${var.name}_owner"
+
+  lifecycle {
+    ignore_changes = [settings]
+  }
 }
 
 resource "digitalocean_database_connection_pool" "this" {

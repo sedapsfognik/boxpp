@@ -5,6 +5,7 @@
 #include "ledger/operations/MoneyConfigs.hpp"
 #include "ledger/operations/Transfers.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
+#include "ledger/operations/payments/PaymentClearing.hpp"
 #include "ledger/operations/payments/PaymentLinks.hpp"
 #include "ledger/operations/payments/PaymentsOperations.hpp"
 #include "ledger/operations/payments/PlannerInput.hpp"
@@ -25,7 +26,7 @@ Result<JournalEntrySpec> chargedBack(const DepositChargedBack& request) noexcept
   const PositiveCents amount     = request.funds().amount();
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
-  const Account clearingAccount  = pspClearingAccount(request.provider(), moneyConfig);
+  const Account clearingAccount  = payments::transactionClearingAccount(request.provider(), moneyConfig, request.transaction_id());
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::DepositChargedBack,

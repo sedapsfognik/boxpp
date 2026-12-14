@@ -65,21 +65,21 @@ A campaign needs no setup: its expense account appears with its first credit.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 65 | #41 house_bonus_expense · welcome-2026 | #40 player_available · p106 | 300 |
+| 65 | #45 house_bonus_expense · welcome-2026 | #44 player_available · p106 | 300 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 129 | 65 | #41 house_bonus_expense · welcome-2026 | 1 | -300 | -300 |
-| 130 | 65 | #40 player_available · p106 | 1 | +300 | 300 |
+| 129 | 65 | #45 house_bonus_expense · welcome-2026 | 1 | -300 | -300 |
+| 130 | 65 | #44 player_available · p106 | 1 | +300 | 300 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #40 player_available · p106 | EUR | new → 300 | 1 | Open |
-| #41 house_bonus_expense · welcome-2026 | EUR | new → -300 | 1 | Open |
+| #44 player_available · p106 | EUR | new → 300 | 1 | Open |
+| #45 house_bonus_expense · welcome-2026 | EUR | new → -300 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -157,13 +157,13 @@ The house makes good a problem it caused.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 102 | #67 house_compensation_expense | #1 player_available · p101 | 300 |
+| 102 | #75 house_compensation_expense | #1 player_available · p101 | 300 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 203 | 102 | #67 house_compensation_expense | 1 | -300 | -300 |
+| 203 | 102 | #75 house_compensation_expense | 1 | -300 | -300 |
 | 204 | 102 | #1 player_available · p101 | 16 | +300 | 3730 |
 
 `ledger_account` (new or changed rows)
@@ -171,7 +171,7 @@ The house makes good a problem it caused.
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 3430 → 3730 | 15 → 16 | Open |
-| #67 house_compensation_expense | EUR | new → -300 | 1 | Open |
+| #75 house_compensation_expense | EUR | new → -300 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -254,13 +254,13 @@ never 0).
 
 | id | from | to | amount |
 |---|---|---|---|
-| 103 | #68 house_payroll_expense | #6 player_available · p102 | 1000 |
+| 103 | #76 house_payroll_expense | #6 player_available · p102 | 1000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 205 | 103 | #68 house_payroll_expense | 1 | -1000 | -1000 |
+| 205 | 103 | #76 house_payroll_expense | 1 | -1000 | -1000 |
 | 206 | 103 | #6 player_available · p102 | 11 | +1000 | 5800 |
 
 `ledger_account` (new or changed rows)
@@ -268,7 +268,7 @@ never 0).
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #6 player_available · p102 | EUR | 4800 → 5800 | 10 → 11 | Open |
-| #68 house_payroll_expense | EUR | new → -1000 | 1 | Open |
+| #76 house_payroll_expense | EUR | new → -1000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -331,21 +331,21 @@ never 0).
 
 | id | from | to | amount |
 |---|---|---|---|
-| 104 | #6 player_available · p102 | #68 house_payroll_expense | 200 |
+| 104 | #6 player_available · p102 | #76 house_payroll_expense | 200 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 207 | 104 | #6 player_available · p102 | 12 | -200 | 5600 |
-| 208 | 104 | #68 house_payroll_expense | 2 | +200 | -800 |
+| 208 | 104 | #76 house_payroll_expense | 2 | +200 | -800 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #6 player_available · p102 | EUR | 5800 → 5600 | 11 → 12 | Open |
-| #68 house_payroll_expense | EUR | -1000 → -800 | 1 → 2 | Open |
+| #76 house_payroll_expense | EUR | -1000 → -800 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -429,21 +429,21 @@ are the same entry here).
 
 | id | from | to | amount |
 |---|---|---|---|
-| 17 | #6 player_available · p102 | #9 player_available · p103 | 7000 |
+| 17 | #6 player_available · p102 | #10 player_available · p103 | 7000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 33 | 17 | #6 player_available · p102 | 2 | -7000 | 3000 |
-| 34 | 17 | #9 player_available · p103 | 2 | +7000 | 17000 |
+| 34 | 17 | #10 player_available · p103 | 2 | +7000 | 17000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #6 player_available · p102 | EUR | 10000 → 3000 | 1 → 2 | Open |
-| #9 player_available · p103 | EUR | 10000 → 17000 | 1 → 2 | Open |
+| #10 player_available · p103 | EUR | 10000 → 17000 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -523,21 +523,21 @@ Money the house gives a player it manages (a house account playing on the platfo
 
 | id | from | to | amount |
 |---|---|---|---|
-| 105 | #70 house_managed_float | #69 player_available · p104 | 5000 |
+| 105 | #78 house_managed_float | #77 player_available · p104 | 5000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 209 | 105 | #70 house_managed_float | 1 | -5000 | -5000 |
-| 210 | 105 | #69 player_available · p104 | 1 | +5000 | 5000 |
+| 209 | 105 | #78 house_managed_float | 1 | -5000 | -5000 |
+| 210 | 105 | #77 player_available · p104 | 1 | +5000 | 5000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #69 player_available · p104 | EUR | new → 5000 | 1 | Open |
-| #70 house_managed_float | EUR | new → -5000 | 1 | Open |
+| #77 player_available · p104 | EUR | new → 5000 | 1 | Open |
+| #78 house_managed_float | EUR | new → -5000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -616,21 +616,21 @@ balance: `NothingToPost`.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 106 | #69 player_available · p104 | #70 house_managed_float | 5000 |
+| 106 | #77 player_available · p104 | #78 house_managed_float | 5000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 211 | 106 | #69 player_available · p104 | 2 | -5000 | 0 |
-| 212 | 106 | #70 house_managed_float | 2 | +5000 | 0 |
+| 211 | 106 | #77 player_available · p104 | 2 | -5000 | 0 |
+| 212 | 106 | #78 house_managed_float | 2 | +5000 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #69 player_available · p104 | EUR | 5000 → 0 | 1 → 2 | Open |
-| #70 house_managed_float | EUR | -5000 → 0 | 1 → 2 | Open |
+| #77 player_available · p104 | EUR | 5000 → 0 | 1 → 2 | Open |
+| #78 house_managed_float | EUR | -5000 → 0 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -719,13 +719,13 @@ wrong: it keeps the link to what it corrects. An adjustment is for what no entry
 
 | id | from | to | amount |
 |---|---|---|---|
-| 107 | #71 house_manual_adjustment | #1 player_available · p101 | 700 |
+| 107 | #79 house_manual_adjustment | #1 player_available · p101 | 700 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 213 | 107 | #71 house_manual_adjustment | 1 | -700 | -700 |
+| 213 | 107 | #79 house_manual_adjustment | 1 | -700 | -700 |
 | 214 | 107 | #1 player_available · p101 | 17 | +700 | 4430 |
 
 `ledger_account` (new or changed rows)
@@ -733,7 +733,7 @@ wrong: it keeps the link to what it corrects. An adjustment is for what no entry
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 3730 → 4430 | 16 → 17 | Open |
-| #71 house_manual_adjustment | EUR | new → -700 | 1 | Open |
+| #79 house_manual_adjustment | EUR | new → -700 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -796,21 +796,21 @@ wrong: it keeps the link to what it corrects. An adjustment is for what no entry
 
 | id | from | to | amount |
 |---|---|---|---|
-| 108 | #1 player_available · p101 | #71 house_manual_adjustment | 200 |
+| 108 | #1 player_available · p101 | #79 house_manual_adjustment | 200 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 215 | 108 | #1 player_available · p101 | 18 | -200 | 4230 |
-| 216 | 108 | #71 house_manual_adjustment | 2 | +200 | -500 |
+| 216 | 108 | #79 house_manual_adjustment | 2 | +200 | -500 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 4430 → 4230 | 17 → 18 | Open |
-| #71 house_manual_adjustment | EUR | -700 → -500 | 1 → 2 | Open |
+| #79 house_manual_adjustment | EUR | -700 → -500 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -894,21 +894,21 @@ the endpoint opens available only.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 109 | #73 house_opening_balance | #72 player_available · p108 | 1000000 |
+| 109 | #81 house_opening_balance | #80 player_available · p108 | 1000000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 217 | 109 | #73 house_opening_balance | 1 | -1000000 | -1000000 |
-| 218 | 109 | #72 player_available · p108 | 1 | +1000000 | 1000000 |
+| 217 | 109 | #81 house_opening_balance | 1 | -1000000 | -1000000 |
+| 218 | 109 | #80 player_available · p108 | 1 | +1000000 | 1000000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #72 player_available · p108 | play money | new → 1000000 | 1 | Open |
-| #73 house_opening_balance | play money | new → -1000000 | 1 | Open |
+| #80 player_available · p108 | play money | new → 1000000 | 1 | Open |
+| #81 house_opening_balance | play money | new → -1000000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -1000,26 +1000,26 @@ house's exposure per currency.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 110 | #1 player_available · p101 | #76 house_fx_position | 1000 |
-| 111 | #75 house_fx_position | #74 player_available · p101 | 1080 |
+| 110 | #1 player_available · p101 | #84 house_fx_position | 1000 |
+| 111 | #83 house_fx_position | #82 player_available · p101 | 1080 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 219 | 110 | #1 player_available · p101 | 19 | -1000 | 3230 |
-| 220 | 110 | #76 house_fx_position | 1 | +1000 | 1000 |
-| 221 | 111 | #75 house_fx_position | 1 | -1080 | -1080 |
-| 222 | 111 | #74 player_available · p101 | 1 | +1080 | 1080 |
+| 220 | 110 | #84 house_fx_position | 1 | +1000 | 1000 |
+| 221 | 111 | #83 house_fx_position | 1 | -1080 | -1080 |
+| 222 | 111 | #82 player_available · p101 | 1 | +1080 | 1080 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 4230 → 3230 | 18 → 19 | Open |
-| #74 player_available · p101 | USD | new → 1080 | 1 | Open |
-| #75 house_fx_position | USD | new → -1080 | 1 | Open |
-| #76 house_fx_position | EUR | new → 1000 | 1 | Open |
+| #82 player_available · p101 | USD | new → 1080 | 1 | Open |
+| #83 house_fx_position | USD | new → -1080 | 1 | Open |
+| #84 house_fx_position | EUR | new → 1000 | 1 | Open |
 
 <details><summary>The full response</summary>
 

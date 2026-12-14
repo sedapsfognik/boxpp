@@ -1,0 +1,29 @@
+# k6 running loadtest/operations.js inside the cluster, next to the ledger. run.sh creates the
+# ConfigMap ledger-load-ops from operations.js and fills in __RATE__ and __DURATION__.
+# The API keys come from the secret ledger-load (keys admin and public; README.md says how to make it).
+apiVersion: batch/v1
+kind: Job
+metadata: {name: ledger-load-ops, namespace: ledger}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata: {labels: {app: ledger-load-ops}}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6:0.57.0
+          args: [run, --quiet, /scripts/operations.js]
+          env:
+            - {name: RATE, value: "__RATE__"}
+            - {name: DURATION, value: "__DURATION__"}
+            - name: ADMIN_KEY
+              valueFrom: {secretKeyRef: {name: ledger-load, key: admin}}
+            - name: PUBLIC_KEY
+              valueFrom: {secretKeyRef: {name: ledger-load, key: public}}
+          resources: {requests: {cpu: 500m, memory: 256Mi}, limits: {memory: 1Gi}}
+          volumeMounts: [{name: scripts, mountPath: /scripts}]
+      volumes:
+        - name: scripts
+          configMap: {name: ledger-load-ops}

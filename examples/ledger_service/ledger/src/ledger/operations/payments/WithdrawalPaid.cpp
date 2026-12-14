@@ -4,6 +4,7 @@
 #include "ledger/operations/MoneyConfigs.hpp"
 #include "ledger/operations/Transfers.hpp"
 #include "ledger/operations/chart/LedgerOperationVersions.hpp"
+#include "ledger/operations/payments/PaymentClearing.hpp"
 #include "ledger/operations/payments/PaymentKeys.hpp"
 #include "ledger/operations/payments/PaymentLinks.hpp"
 #include "ledger/operations/payments/PaymentsOperations.hpp"
@@ -37,9 +38,10 @@ Result<JournalEntrySpec> paid(const WithdrawalPaid& request) noexcept
   {
     return Result<JournalEntrySpec>::fail("tax needs a country");
   }
-  const IdempotencyKey key           = payments::idempotencyKey(request.transaction_id(), "withdrawal_paid");
-  const Account pendingAccount       = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
-  const Result<TransferLine> paidOut = transfer(pendingAccount, pspClearingAccount(request.provider(), moneyConfig), asCents(amount - fee - taxed));
+  const IdempotencyKey key     = payments::idempotencyKey(request.transaction_id(), "withdrawal_paid");
+  const Account pendingAccount = playerPendingWithdrawalAccount(request.player_id(), moneyConfig);
+  const Result<TransferLine> paidOut =
+    transfer(pendingAccount, payments::transactionClearingAccount(request.provider(), moneyConfig, request.transaction_id()), asCents(amount - fee - taxed));
   if (!paidOut.value)
   {
     return Result<JournalEntrySpec>::fail(paidOut.error);

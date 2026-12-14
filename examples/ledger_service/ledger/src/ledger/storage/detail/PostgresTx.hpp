@@ -31,7 +31,7 @@ public:
   StorageStatus insertLinks(const JournalEntryId& journalEntry, const std::vector<JournalEntryLink>& links) noexcept override;
   StorageResult<TransferId> insertTransfer(const NewTransferData& transfer) noexcept override;
   StorageStatus insertPostings(const std::vector<PostingData>& postings) noexcept override;
-  StorageResult<bool> updateAccount(const AccountData& updated, const Seq& expectedSeq) noexcept override;
+  StorageResult<bool> updateAccounts(const std::vector<AccountData>& updated, const std::vector<Seq>& expectedSeqs) noexcept override;
   StorageStatus closeAccount(const AccountId& id) noexcept override;
   StorageResult<std::optional<JournalEntryData>> loadJournalEntry(const JournalEntryId& id) noexcept override;
   StorageResult<std::optional<AccountData>> loadAccount(const AccountId& id) noexcept override;

@@ -817,7 +817,7 @@ TEST(Wallet, PokerWinningsAreHeldWhileTheBonusIsLive)
 
 namespace
 {
-// A payment's fields (Payment) for `player` through Skrill (1, its clearing account "Skrill"): EUR
+// A payment's fields (Payment) for `player` through Skrill (1, its clearing accounts "Skrill:<shard>"): EUR
 // `amount` of transaction `transactionId`, then `more` (",\"field\":…").
 std::string skrillPayment(const std::uint64_t player, const std::int64_t amount, const std::string& transactionId, const std::string& more = {}) noexcept
 {

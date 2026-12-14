@@ -202,15 +202,79 @@ Reconciler::checkAccounts(const Reconciliation& reconciliation, ReconcileReport:
     {
       after = account.id();
       moneyConfigs.insert_or_assign(account.id(), AccountDataValidator::toMoneyConfig(account));
-      if (const std::optional<std::string> stopped = checkAccount(reconciliation, account, report))
-      {
-        return stopped;
-      }
+    }
+    if (const std::optional<std::string> stopped = checkAccountBatch(reconciliation, *accounts, report))
+    {
+      return stopped;
     }
   }
 }
 
-std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconciliation, const AccountData& account, ReconcileReport::Fields& report) noexcept
+std::optional<std::string>
+Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::vector<AccountData>& accounts, ReconcileReport::Fields& report) noexcept
+{
+  std::vector<AccountId> ids;
+  for (const AccountData& account : accounts)
+  {
+    ids.push_back(account.id());
+  }
+  const StorageResult<std::vector<CheckpointData>> readCheckpoints = storage_.checkpointsOf(ids);
+  const std::vector<CheckpointData>* const checkpoints             = valueOf(readCheckpoints);
+  if (!checkpoints)
+  {
+    return storageFailedWhile("reading checkpoints", failureOf(readCheckpoints));
+  }
+  std::map<AccountId, CheckpointData> checkpointOf;
+  for (const CheckpointData& checkpoint : *checkpoints)
+  {
+    checkpointOf.insert_or_assign(checkpoint.account_id(), checkpoint);
+  }
+  // Only an account that moved since its checkpoint has postings to read.
+  std::vector<AccountId> moved;
+  for (const AccountData& account : accounts)
+  {
+    const CheckpointData* const verified = boxpp::valueAt(checkpointOf, account.id());
+    if (!verified || verified->verified_seq().value() != account.seq().value())
+    {
+      moved.push_back(account.id());
+    }
+  }
+  const StorageResult<std::vector<PostingData>> readPostings = storage_.postingsSinceCheckpoints(moved);
+  const std::vector<PostingData>* const postings             = valueOf(readPostings);
+  if (!postings)
+  {
+    return storageFailedWhile("reading postings", failureOf(readPostings));
+  }
+  std::map<AccountId, std::vector<PostingData>> postingsOf;
+  for (const PostingData& posting : *postings)
+  {
+    std::vector<PostingData>& accountPostings = postingsOf.try_emplace(posting.account_id()).first->second;
+    accountPostings.push_back(posting);
+  }
+  const std::vector<PostingData> noPostings;
+  std::vector<CheckpointData> verifiedNow;
+  for (const AccountData& account : accounts)
+  {
+    const std::vector<PostingData>* const accountPostings = boxpp::valueAt(postingsOf, account.id());
+    if (const std::optional<std::string> stopped = checkAccount(
+          reconciliation, account, boxpp::valueAt(checkpointOf, account.id()), accountPostings ? *accountPostings : noPostings, report, verifiedNow))
+    {
+      return stopped;
+    }
+  }
+  if (const StorageStatus failure = storage_.saveCheckpoints(verifiedNow))
+  {
+    return storageFailedWhile("saving checkpoints", *failure);
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconciliation,
+                                                    const AccountData& account,
+                                                    const CheckpointData* const verified,
+                                                    const std::vector<PostingData>& postings,
+                                                    ReconcileReport::Fields& report,
+                                                    std::vector<CheckpointData>& verifiedNow) noexcept
 {
   const std::uint64_t id     = account.id().value();
   const std::uint64_t seqNow = account.seq().value();
@@ -228,24 +292,10 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
     addViolation(report, "I10", id, "owner " + account.owner_id().toString() + " does not exist");
   }
 
-  const StorageResult<std::optional<CheckpointData>> readCheckpoint = storage_.checkpoint(account.id());
-  const std::optional<CheckpointData>* const checkpoint             = valueOf(readCheckpoint);
-  if (!checkpoint)
-  {
-    return storageFailedWhile("reading a checkpoint", failureOf(readCheckpoint));
-  }
-  const CheckpointData* const verified = *checkpoint ? &**checkpoint : nullptr;
-  const std::uint64_t verifiedSeq      = verified ? verified->verified_seq().value() : 0;
-  const StorageResult<std::vector<PostingData>> read =
-    storage_.postingsOf(account.id(), verified ? std::optional<Seq>(verified->verified_seq()) : std::nullopt);
-  const std::vector<PostingData>* const postings = valueOf(read);
-  if (!postings)
-  {
-    return storageFailedWhile("reading postings", failureOf(read));
-  }
-  std::uint64_t seq = verifiedSeq;
-  Cents balance     = verified ? verified->verified_balance() : asCents(0);
-  for (const PostingData& posting : *postings)
+  const std::uint64_t verifiedSeq = verified ? verified->verified_seq().value() : 0;
+  std::uint64_t seq               = verifiedSeq;
+  Cents balance                   = verified ? verified->verified_balance() : asCents(0);
+  for (const PostingData& posting : postings)
   {
     const std::uint64_t postingSeq = posting.seq().value();
     const Cents balanceAfter       = posting.balance_after();
@@ -301,10 +351,7 @@ std::optional<std::string> Reconciler::checkAccount(const Reconciliation& reconc
   {
     return storageFailedWhile("saving a checkpoint", storageFailure(StorageFault::Corrupt, saved.error));
   }
-  if (const StorageStatus failure = storage_.saveCheckpoint(*saved.value))
-  {
-    return storageFailedWhile("saving a checkpoint", *failure);
-  }
+  verifiedNow.push_back(*saved.value);
   return std::nullopt;
 }
 

@@ -204,9 +204,11 @@ Account houseManagedFloatAccount(const MoneyConfig& moneyConfig) noexcept
   return ownedByNoPlayer(AccountType::HouseManagedFloat, moneyConfig);
 }
 
-Account pspClearingAccount(const PaymentProvider provider, const MoneyConfig& moneyConfig) noexcept
+Account pspClearingAccount(const PaymentProvider provider, const MoneyConfig& moneyConfig, const std::uint32_t shard) noexcept
 {
-  return ownedByNoPlayer(AccountType::PspClearing, moneyConfig, ledger_api::toStringStd(provider));
+  // A provider's name is at most 22 characters and a shard below chart::shardCount (64): the ref
+  // fits an AccountRef (CoreTest, Chart.ShardCountsFitTheirAccounts).
+  return ownedByNoPlayer(AccountType::PspClearing, moneyConfig, ledger_api::toStringStd(provider) + ":" + std::to_string(shard));
 }
 
 Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, const std::uint32_t shard) noexcept

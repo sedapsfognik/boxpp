@@ -102,21 +102,21 @@ it is released.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 75 | #49 player_available · p105 | #51 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | 10000 |
+| 75 | #54 player_available · p105 | #57 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | 10000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 149 | 75 | #49 player_available · p105 | 2 | -10000 | 0 |
-| 150 | 75 | #51 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | 1 | +10000 | 10000 |
+| 149 | 75 | #54 player_available · p105 | 2 | -10000 | 0 |
+| 150 | 75 | #57 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | 1 | +10000 | 10000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #49 player_available · p105 | EUR | 10000 → 0 | 1 → 2 | Open |
-| #51 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | EUR | new → 10000 | 1 | Open |
+| #54 player_available · p105 | EUR | 10000 → 0 | 1 → 2 | Open |
+| #57 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | EUR | new → 10000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -206,21 +206,21 @@ player_available`; it closes.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 101 | #66 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000013 | #49 player_available · p105 | 2000 |
+| 101 | #74 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000013 | #54 player_available · p105 | 2000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 201 | 101 | #66 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000013 | 2 | -2000 | 0 |
-| 202 | 101 | #49 player_available · p105 | 11 | +2000 | 25000 |
+| 201 | 101 | #74 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000013 | 2 | -2000 | 0 |
+| 202 | 101 | #54 player_available · p105 | 11 | +2000 | 25000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #49 player_available · p105 | EUR | 23000 → 25000 | 10 → 11 | Open |
-| #66 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000013 | EUR | 2000 → 0 | 1 → 2 | Open → **Closed** |
+| #54 player_available · p105 | EUR | 23000 → 25000 | 10 → 11 | Open |
+| #74 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000013 | EUR | 2000 → 0 | 1 → 2 | Open → **Closed** |
 
 <details><summary>The full response</summary>
 
@@ -319,36 +319,36 @@ the cap is in another money config (`Invalid`).
 
 | id | from | to | amount |
 |---|---|---|---|
-| 76 | #56 bonus_control_source | #57 bonus_live_slot · p105 | 1 |
-| 77 | #56 bonus_control_source | #58 bonus_live · p105 · bonus-e1 | 1 |
-| 78 | #55 bonus_control_source | #54 bonus_allowance · p105 · bonus-e1 | 50000 |
-| 79 | #51 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | #52 player_bonus_deposit · p105 · bonus-e1 | 10000 |
+| 76 | #62 bonus_control_source | #63 bonus_live_slot · p105 | 1 |
+| 77 | #62 bonus_control_source | #64 bonus_live · p105 · bonus-e1 | 1 |
+| 78 | #61 bonus_control_source | #60 bonus_allowance · p105 · bonus-e1 | 50000 |
+| 79 | #57 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | #58 player_bonus_deposit · p105 · bonus-e1 | 10000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 151 | 76 | #56 bonus_control_source | 1 | -1 | -1 |
-| 152 | 76 | #57 bonus_live_slot · p105 | 1 | +1 | 1 |
-| 153 | 77 | #56 bonus_control_source | 2 | -1 | -2 |
-| 154 | 77 | #58 bonus_live · p105 · bonus-e1 | 1 | +1 | 1 |
-| 155 | 78 | #55 bonus_control_source | 1 | -50000 | -50000 |
-| 156 | 78 | #54 bonus_allowance · p105 · bonus-e1 | 1 | +50000 | 50000 |
-| 157 | 79 | #51 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | 2 | -10000 | 0 |
-| 158 | 79 | #52 player_bonus_deposit · p105 · bonus-e1 | 1 | +10000 | 10000 |
+| 151 | 76 | #62 bonus_control_source | 1 | -1 | -1 |
+| 152 | 76 | #63 bonus_live_slot · p105 | 1 | +1 | 1 |
+| 153 | 77 | #62 bonus_control_source | 2 | -1 | -2 |
+| 154 | 77 | #64 bonus_live · p105 · bonus-e1 | 1 | +1 | 1 |
+| 155 | 78 | #61 bonus_control_source | 1 | -50000 | -50000 |
+| 156 | 78 | #60 bonus_allowance · p105 · bonus-e1 | 1 | +50000 | 50000 |
+| 157 | 79 | #57 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | 2 | -10000 | 0 |
+| 158 | 79 | #58 player_bonus_deposit · p105 · bonus-e1 | 1 | +10000 | 10000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #51 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | EUR | 10000 → 0 | 1 → 2 | Open → **Closed** |
-| #52 player_bonus_deposit · p105 · bonus-e1 | EUR | new → 10000 | 1 | Open |
-| #53 player_bonus_winnings · p105 · bonus-e1 | EUR | new, 0 | 0 | Open |
-| #54 bonus_allowance · p105 · bonus-e1 | allowance EUR | new → 50000 | 1 | Open |
-| #55 bonus_control_source | allowance EUR | new → -50000 | 1 | Open |
-| #56 bonus_control_source | slot EUR | new → -2 | 2 | Open |
-| #57 bonus_live_slot · p105 | slot EUR | new → 1 | 1 | Open |
-| #58 bonus_live · p105 · bonus-e1 | slot EUR | new → 1 | 1 | Open |
+| #57 player_bonus_deposit · p105 · 00000000-0000-4000-8000-000000000011 | EUR | 10000 → 0 | 1 → 2 | Open → **Closed** |
+| #58 player_bonus_deposit · p105 · bonus-e1 | EUR | new → 10000 | 1 | Open |
+| #59 player_bonus_winnings · p105 · bonus-e1 | EUR | new, 0 | 0 | Open |
+| #60 bonus_allowance · p105 · bonus-e1 | allowance EUR | new → 50000 | 1 | Open |
+| #61 bonus_control_source | allowance EUR | new → -50000 | 1 | Open |
+| #62 bonus_control_source | slot EUR | new → -2 | 2 | Open |
+| #63 bonus_live_slot · p105 | slot EUR | new → 1 | 1 | Open |
+| #64 bonus_live · p105 · bonus-e1 | slot EUR | new → 1 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -463,28 +463,28 @@ accounts are created (read), only the flags move.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 92 | #56 bonus_control_source | #57 bonus_live_slot · p105 | 1 |
-| 93 | #56 bonus_control_source | #64 bonus_live · p105 · bonus-e2 | 1 |
+| 92 | #62 bonus_control_source | #63 bonus_live_slot · p105 | 1 |
+| 93 | #62 bonus_control_source | #71 bonus_live · p105 · bonus-e2 | 1 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 183 | 92 | #56 bonus_control_source | 5 | -1 | -1 |
-| 184 | 92 | #57 bonus_live_slot · p105 | 3 | +1 | 1 |
-| 185 | 93 | #56 bonus_control_source | 6 | -1 | -2 |
-| 186 | 93 | #64 bonus_live · p105 · bonus-e2 | 1 | +1 | 1 |
+| 183 | 92 | #62 bonus_control_source | 5 | -1 | -1 |
+| 184 | 92 | #63 bonus_live_slot · p105 | 3 | +1 | 1 |
+| 185 | 93 | #62 bonus_control_source | 6 | -1 | -2 |
+| 186 | 93 | #71 bonus_live · p105 · bonus-e2 | 1 | +1 | 1 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #56 bonus_control_source | slot EUR | 0 → -2 | 4 → 6 | Open |
-| #57 bonus_live_slot · p105 | slot EUR | 0 → 1 | 2 → 3 | Open |
-| #61 player_bonus_deposit · p105 · bonus-e2 | EUR | new, 0 | 0 | Open |
-| #62 player_bonus_winnings · p105 · bonus-e2 | EUR | new, 0 | 0 | Open |
-| #63 bonus_allowance · p105 · bonus-e2 | allowance EUR | new, 0 | 0 | Open |
-| #64 bonus_live · p105 · bonus-e2 | slot EUR | new → 1 | 1 | Open |
+| #62 bonus_control_source | slot EUR | 0 → -2 | 4 → 6 | Open |
+| #63 bonus_live_slot · p105 | slot EUR | 0 → 1 | 2 → 3 | Open |
+| #68 player_bonus_deposit · p105 · bonus-e2 | EUR | new, 0 | 0 | Open |
+| #69 player_bonus_winnings · p105 · bonus-e2 | EUR | new, 0 | 0 | Open |
+| #70 bonus_allowance · p105 · bonus-e2 | allowance EUR | new, 0 | 0 | Open |
+| #71 bonus_live · p105 · bonus-e2 | slot EUR | new → 1 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -585,21 +585,21 @@ winnings, each `→ casino_aggregator_clearing`. A full stake the three can't co
 
 | id | from | to | amount |
 |---|---|---|---|
-| 81 | #52 player_bonus_deposit · p105 · bonus-e1 | #59 casino_aggregator_clearing · evo:59 | 3000 |
+| 81 | #58 player_bonus_deposit · p105 · bonus-e1 | #66 casino_aggregator_clearing · evo:59 | 3000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 161 | 81 | #52 player_bonus_deposit · p105 · bonus-e1 | 2 | -3000 | 7000 |
-| 162 | 81 | #59 casino_aggregator_clearing · evo:59 | 1 | +3000 | 3000 |
+| 161 | 81 | #58 player_bonus_deposit · p105 · bonus-e1 | 2 | -3000 | 7000 |
+| 162 | 81 | #66 casino_aggregator_clearing · evo:59 | 1 | +3000 | 3000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #52 player_bonus_deposit · p105 · bonus-e1 | EUR | 10000 → 7000 | 1 → 2 | Open |
-| #59 casino_aggregator_clearing · evo:59 | EUR | new → 3000 | 1 | Open |
+| #58 player_bonus_deposit · p105 · bonus-e1 | EUR | 10000 → 7000 | 1 → 2 | Open |
+| #66 casino_aggregator_clearing · evo:59 | EUR | new → 3000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -670,21 +670,21 @@ winnings, each `→ casino_aggregator_clearing`. A full stake the three can't co
 
 | id | from | to | amount |
 |---|---|---|---|
-| 82 | #59 casino_aggregator_clearing · evo:59 | #53 player_bonus_winnings · p105 · bonus-e1 | 8000 |
+| 82 | #66 casino_aggregator_clearing · evo:59 | #59 player_bonus_winnings · p105 · bonus-e1 | 8000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 163 | 82 | #59 casino_aggregator_clearing · evo:59 | 2 | -8000 | -5000 |
-| 164 | 82 | #53 player_bonus_winnings · p105 · bonus-e1 | 1 | +8000 | 8000 |
+| 163 | 82 | #66 casino_aggregator_clearing · evo:59 | 2 | -8000 | -5000 |
+| 164 | 82 | #59 player_bonus_winnings · p105 · bonus-e1 | 1 | +8000 | 8000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #53 player_bonus_winnings · p105 · bonus-e1 | EUR | 0 → 8000 | 0 → 1 | Open |
-| #59 casino_aggregator_clearing · evo:59 | EUR | 3000 → -5000 | 1 → 2 | Open |
+| #59 player_bonus_winnings · p105 · bonus-e1 | EUR | 0 → 8000 | 0 → 1 | Open |
+| #66 casino_aggregator_clearing · evo:59 | EUR | 3000 → -5000 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -756,21 +756,21 @@ forfeited.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 98 | #65 casino_aggregator_clearing · evo:46 | #47 house_bonus_forfeit | 700 |
+| 98 | #72 casino_aggregator_clearing · evo:46 | #52 house_bonus_forfeit | 700 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 195 | 98 | #65 casino_aggregator_clearing · evo:46 | 2 | -700 | -2200 |
-| 196 | 98 | #47 house_bonus_forfeit | 2 | +700 | 2200 |
+| 195 | 98 | #72 casino_aggregator_clearing · evo:46 | 2 | -700 | -2200 |
+| 196 | 98 | #52 house_bonus_forfeit | 2 | +700 | 2200 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #47 house_bonus_forfeit | EUR | 1500 → 2200 | 1 → 2 | Open |
-| #65 casino_aggregator_clearing · evo:46 | EUR | -1500 → -2200 | 1 → 2 | Open |
+| #52 house_bonus_forfeit | EUR | 1500 → 2200 | 1 → 2 | Open |
+| #72 casino_aggregator_clearing · evo:46 | EUR | -1500 → -2200 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -860,21 +860,21 @@ becomes held winnings, like a casino win would.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 83 | #49 player_available · p105 | #53 player_bonus_winnings · p105 · bonus-e1 | 1000 |
+| 83 | #54 player_available · p105 | #59 player_bonus_winnings · p105 · bonus-e1 | 1000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 165 | 83 | #49 player_available · p105 | 4 | -1000 | 1000 |
-| 166 | 83 | #53 player_bonus_winnings · p105 · bonus-e1 | 2 | +1000 | 9000 |
+| 165 | 83 | #54 player_available · p105 | 4 | -1000 | 1000 |
+| 166 | 83 | #59 player_bonus_winnings · p105 · bonus-e1 | 2 | +1000 | 9000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #49 player_available · p105 | EUR | 2000 → 1000 | 3 → 4 | Open |
-| #53 player_bonus_winnings · p105 · bonus-e1 | EUR | 8000 → 9000 | 1 → 2 | Open |
+| #54 player_available · p105 | EUR | 2000 → 1000 | 3 → 4 | Open |
+| #59 player_bonus_winnings · p105 · bonus-e1 | EUR | 8000 → 9000 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -989,43 +989,43 @@ campaign. The allowance drops to €370; Eve's available gets €70 + €90 + �
 
 | id | from | to | amount |
 |---|---|---|---|
-| 84 | #52 player_bonus_deposit · p105 · bonus-e1 | #49 player_available · p105 | 7000 |
-| 85 | #58 bonus_live · p105 · bonus-e1 | #56 bonus_control_source | 1 |
-| 86 | #57 bonus_live_slot · p105 | #56 bonus_control_source | 1 |
-| 87 | #53 player_bonus_winnings · p105 · bonus-e1 | #49 player_available · p105 | 9000 |
-| 88 | #60 house_bonus_expense · welcome-v2 | #49 player_available · p105 | 4000 |
-| 89 | #54 bonus_allowance · p105 · bonus-e1 | #55 bonus_control_source | 13000 |
+| 84 | #58 player_bonus_deposit · p105 · bonus-e1 | #54 player_available · p105 | 7000 |
+| 85 | #64 bonus_live · p105 · bonus-e1 | #62 bonus_control_source | 1 |
+| 86 | #63 bonus_live_slot · p105 | #62 bonus_control_source | 1 |
+| 87 | #59 player_bonus_winnings · p105 · bonus-e1 | #54 player_available · p105 | 9000 |
+| 88 | #67 house_bonus_expense · welcome-v2 | #54 player_available · p105 | 4000 |
+| 89 | #60 bonus_allowance · p105 · bonus-e1 | #61 bonus_control_source | 13000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 167 | 84 | #52 player_bonus_deposit · p105 · bonus-e1 | 3 | -7000 | 0 |
-| 168 | 84 | #49 player_available · p105 | 5 | +7000 | 8000 |
-| 169 | 85 | #58 bonus_live · p105 · bonus-e1 | 2 | -1 | 0 |
-| 170 | 85 | #56 bonus_control_source | 3 | +1 | -1 |
-| 171 | 86 | #57 bonus_live_slot · p105 | 2 | -1 | 0 |
-| 172 | 86 | #56 bonus_control_source | 4 | +1 | 0 |
-| 173 | 87 | #53 player_bonus_winnings · p105 · bonus-e1 | 3 | -9000 | 0 |
-| 174 | 87 | #49 player_available · p105 | 6 | +9000 | 17000 |
-| 175 | 88 | #60 house_bonus_expense · welcome-v2 | 1 | -4000 | -4000 |
-| 176 | 88 | #49 player_available · p105 | 7 | +4000 | 21000 |
-| 177 | 89 | #54 bonus_allowance · p105 · bonus-e1 | 2 | -13000 | 37000 |
-| 178 | 89 | #55 bonus_control_source | 2 | +13000 | -37000 |
+| 167 | 84 | #58 player_bonus_deposit · p105 · bonus-e1 | 3 | -7000 | 0 |
+| 168 | 84 | #54 player_available · p105 | 5 | +7000 | 8000 |
+| 169 | 85 | #64 bonus_live · p105 · bonus-e1 | 2 | -1 | 0 |
+| 170 | 85 | #62 bonus_control_source | 3 | +1 | -1 |
+| 171 | 86 | #63 bonus_live_slot · p105 | 2 | -1 | 0 |
+| 172 | 86 | #62 bonus_control_source | 4 | +1 | 0 |
+| 173 | 87 | #59 player_bonus_winnings · p105 · bonus-e1 | 3 | -9000 | 0 |
+| 174 | 87 | #54 player_available · p105 | 6 | +9000 | 17000 |
+| 175 | 88 | #67 house_bonus_expense · welcome-v2 | 1 | -4000 | -4000 |
+| 176 | 88 | #54 player_available · p105 | 7 | +4000 | 21000 |
+| 177 | 89 | #60 bonus_allowance · p105 · bonus-e1 | 2 | -13000 | 37000 |
+| 178 | 89 | #61 bonus_control_source | 2 | +13000 | -37000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #49 player_available · p105 | EUR | 1000 → 21000 | 4 → 7 | Open |
-| #52 player_bonus_deposit · p105 · bonus-e1 | EUR | 7000 → 0 | 2 → 3 | Open → **Closed** |
-| #53 player_bonus_winnings · p105 · bonus-e1 | EUR | 9000 → 0 | 2 → 3 | Open → **Closed** |
-| #54 bonus_allowance · p105 · bonus-e1 | allowance EUR | 50000 → 37000 | 1 → 2 | Open |
-| #55 bonus_control_source | allowance EUR | -50000 → -37000 | 1 → 2 | Open |
-| #56 bonus_control_source | slot EUR | -2 → 0 | 2 → 4 | Open |
-| #57 bonus_live_slot · p105 | slot EUR | 1 → 0 | 1 → 2 | Open |
-| #58 bonus_live · p105 · bonus-e1 | slot EUR | 1 → 0 | 1 → 2 | Open → **Closed** |
-| #60 house_bonus_expense · welcome-v2 | EUR | new → -4000 | 1 | Open |
+| #54 player_available · p105 | EUR | 1000 → 21000 | 4 → 7 | Open |
+| #58 player_bonus_deposit · p105 · bonus-e1 | EUR | 7000 → 0 | 2 → 3 | Open → **Closed** |
+| #59 player_bonus_winnings · p105 · bonus-e1 | EUR | 9000 → 0 | 2 → 3 | Open → **Closed** |
+| #60 bonus_allowance · p105 · bonus-e1 | allowance EUR | 50000 → 37000 | 1 → 2 | Open |
+| #61 bonus_control_source | allowance EUR | -50000 → -37000 | 1 → 2 | Open |
+| #62 bonus_control_source | slot EUR | -2 → 0 | 2 → 4 | Open |
+| #63 bonus_live_slot · p105 | slot EUR | 1 → 0 | 1 → 2 | Open |
+| #64 bonus_live · p105 · bonus-e1 | slot EUR | 1 → 0 | 1 → 2 | Open → **Closed** |
+| #67 house_bonus_expense · welcome-v2 | EUR | new → -4000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -1158,26 +1158,26 @@ campaign. The allowance drops to €370; Eve's available gets €70 + €90 + �
 
 | id | from | to | amount |
 |---|---|---|---|
-| 90 | #60 house_bonus_expense · welcome-v2 | #49 player_available · p105 | 2000 |
-| 91 | #54 bonus_allowance · p105 · bonus-e1 | #55 bonus_control_source | 2000 |
+| 90 | #67 house_bonus_expense · welcome-v2 | #54 player_available · p105 | 2000 |
+| 91 | #60 bonus_allowance · p105 · bonus-e1 | #61 bonus_control_source | 2000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 179 | 90 | #60 house_bonus_expense · welcome-v2 | 2 | -2000 | -6000 |
-| 180 | 90 | #49 player_available · p105 | 8 | +2000 | 23000 |
-| 181 | 91 | #54 bonus_allowance · p105 · bonus-e1 | 3 | -2000 | 35000 |
-| 182 | 91 | #55 bonus_control_source | 3 | +2000 | -35000 |
+| 179 | 90 | #67 house_bonus_expense · welcome-v2 | 2 | -2000 | -6000 |
+| 180 | 90 | #54 player_available · p105 | 8 | +2000 | 23000 |
+| 181 | 91 | #60 bonus_allowance · p105 · bonus-e1 | 3 | -2000 | 35000 |
+| 182 | 91 | #61 bonus_control_source | 3 | +2000 | -35000 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #49 player_available · p105 | EUR | 21000 → 23000 | 7 → 8 | Open |
-| #54 bonus_allowance · p105 · bonus-e1 | allowance EUR | 37000 → 35000 | 2 → 3 | Open |
-| #55 bonus_control_source | allowance EUR | -37000 → -35000 | 2 → 3 | Open |
-| #60 house_bonus_expense · welcome-v2 | EUR | -4000 → -6000 | 1 → 2 | Open |
+| #54 player_available · p105 | EUR | 21000 → 23000 | 7 → 8 | Open |
+| #60 bonus_allowance · p105 · bonus-e1 | allowance EUR | 37000 → 35000 | 2 → 3 | Open |
+| #61 bonus_control_source | allowance EUR | -37000 → -35000 | 2 → 3 | Open |
+| #67 house_bonus_expense · welcome-v2 | EUR | -4000 → -6000 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -1266,32 +1266,32 @@ forfeited, every account of the bonus closes.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 95 | #64 bonus_live · p105 · bonus-e2 | #56 bonus_control_source | 1 |
-| 96 | #57 bonus_live_slot · p105 | #56 bonus_control_source | 1 |
-| 97 | #62 player_bonus_winnings · p105 · bonus-e2 | #47 house_bonus_forfeit | 1500 |
+| 95 | #71 bonus_live · p105 · bonus-e2 | #62 bonus_control_source | 1 |
+| 96 | #63 bonus_live_slot · p105 | #62 bonus_control_source | 1 |
+| 97 | #69 player_bonus_winnings · p105 · bonus-e2 | #52 house_bonus_forfeit | 1500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 189 | 95 | #64 bonus_live · p105 · bonus-e2 | 2 | -1 | 0 |
-| 190 | 95 | #56 bonus_control_source | 7 | +1 | -1 |
-| 191 | 96 | #57 bonus_live_slot · p105 | 4 | -1 | 0 |
-| 192 | 96 | #56 bonus_control_source | 8 | +1 | 0 |
-| 193 | 97 | #62 player_bonus_winnings · p105 · bonus-e2 | 2 | -1500 | 0 |
-| 194 | 97 | #47 house_bonus_forfeit | 1 | +1500 | 1500 |
+| 189 | 95 | #71 bonus_live · p105 · bonus-e2 | 2 | -1 | 0 |
+| 190 | 95 | #62 bonus_control_source | 7 | +1 | -1 |
+| 191 | 96 | #63 bonus_live_slot · p105 | 4 | -1 | 0 |
+| 192 | 96 | #62 bonus_control_source | 8 | +1 | 0 |
+| 193 | 97 | #69 player_bonus_winnings · p105 · bonus-e2 | 2 | -1500 | 0 |
+| 194 | 97 | #52 house_bonus_forfeit | 1 | +1500 | 1500 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #47 house_bonus_forfeit | EUR | 0 → 1500 | 0 → 1 | Open |
-| #56 bonus_control_source | slot EUR | -2 → 0 | 6 → 8 | Open |
-| #57 bonus_live_slot · p105 | slot EUR | 1 → 0 | 3 → 4 | Open |
-| #61 player_bonus_deposit · p105 · bonus-e2 | EUR | 0 | 0 | Open → **Closed** |
-| #62 player_bonus_winnings · p105 · bonus-e2 | EUR | 1500 → 0 | 1 → 2 | Open → **Closed** |
-| #63 bonus_allowance · p105 · bonus-e2 | allowance EUR | 0 | 0 | Open → **Closed** |
-| #64 bonus_live · p105 · bonus-e2 | slot EUR | 1 → 0 | 1 → 2 | Open → **Closed** |
+| #52 house_bonus_forfeit | EUR | 0 → 1500 | 0 → 1 | Open |
+| #62 bonus_control_source | slot EUR | -2 → 0 | 6 → 8 | Open |
+| #63 bonus_live_slot · p105 | slot EUR | 1 → 0 | 3 → 4 | Open |
+| #68 player_bonus_deposit · p105 · bonus-e2 | EUR | 0 | 0 | Open → **Closed** |
+| #69 player_bonus_winnings · p105 · bonus-e2 | EUR | 1500 → 0 | 1 → 2 | Open → **Closed** |
+| #70 bonus_allowance · p105 · bonus-e2 | allowance EUR | 0 | 0 | Open → **Closed** |
+| #71 bonus_live · p105 · bonus-e2 | slot EUR | 1 → 0 | 1 → 2 | Open → **Closed** |
 
 <details><summary>The full response</summary>
 

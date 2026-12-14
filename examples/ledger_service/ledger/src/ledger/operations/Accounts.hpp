@@ -113,8 +113,9 @@ Account houseManagedFloatAccount(const MoneyConfig& moneyConfig) noexcept;
 
 // --- Counterparties (owner: external) ------------------------------------------------------------
 
-// PspClearing: money in transit with a payment provider. Ref: the provider (counterparty), by name.
-Account pspClearingAccount(PaymentProvider provider, const MoneyConfig& moneyConfig) noexcept;
+// PspClearing: money in transit with a payment provider, one account per shard (chart::shardCount).
+// Ref: the provider (counterparty), by name, and the shard: "<provider>:<shard>".
+Account pspClearingAccount(PaymentProvider provider, const MoneyConfig& moneyConfig, std::uint32_t shard) noexcept;
 // CasinoAggregatorClearing: money in transit with a casino aggregator. Ref: the aggregator (counterparty)
 // and the shard, <aggregator_id>:<shard> (a round's shard: casino::roundClearingAccount).
 Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, std::uint32_t shard) noexcept;

@@ -18,18 +18,23 @@
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/operations/Accounts.hpp"
 #include "ledger/operations/Links.hpp"
+#include "ledger/operations/Shards.hpp"
+#include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/operations/other/OtherOperations.hpp"
+#include "ledger/operations/payments/PaymentClearing.hpp"
 #include "ledger/operations/payments/PaymentsOperations.hpp"
 #include "ledger/reconcile/IsClean.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/RequestJson.hpp"
 #include "support/TestAccess.hpp"
+#include "support/TestAccounts.hpp"
 #include "support/TestMoney.hpp"
 #include "support/TestValues.hpp"
 
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
@@ -59,7 +64,7 @@ const std::string kWithheldWithdrawal  = test::uuid(14);
 const std::string kNetDeposit          = test::uuid(21);
 const std::string kNetWithdrawal       = test::uuid(22);
 
-// The provider of every payment here, PayplaceCard (19): its name is its clearing account's ref.
+// The provider of every payment here, PayplaceCard (19): its name and a shard are its clearing accounts' refs.
 const PaymentProvider kProvider = PaymentProvider::PayplaceCard;
 
 // The player of every payment here.
@@ -71,9 +76,21 @@ boxpp::Uuid transaction(const std::string& uuid) noexcept
   return test::strong<boxpp::Uuid>(uuid);
 }
 
-Account clearingAccount() noexcept
+// The provider's clearing balance: the sum of its shards.
+std::int64_t clearingBalance(const MemoryLedger& memoryLedger) noexcept
 {
-  return pspClearingAccount(kProvider, kEur);
+  std::int64_t sum = 0;
+  for (const Account& shardAccount : test::pspClearingAccounts(kProvider))
+  {
+    sum += memoryLedger.balance(shardAccount).value();
+  }
+  return sum;
+}
+
+// The clearing account payment `uuid` books to: its transaction's shard.
+Account clearingAccountOf(const std::string& uuid) noexcept
+{
+  return payments::transactionClearingAccount(kProvider, kEur, transaction(uuid));
 }
 
 Account debtAccount() noexcept
@@ -155,7 +172,7 @@ TEST(Payments, DepositCreditsAvailableAndLinksTheTransaction)
   const PostingOutcome approved = memoryLedger.ledger.post(deposit::approved(approvedOf(100, kDeposit1, kStateRow)));
   ASSERT_EQ(approved.result(), PostingResult::Posted) << test::refusalWords(approved);
   EXPECT_EQ(memoryLedger.available(1), 100);
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), -100);
+  EXPECT_EQ(clearingBalance(memoryLedger), -100);
   const std::vector<JournalEntryData> entries = memoryLedger.journalEntriesByLink(paymentTransactionLink(transaction(kDeposit1)));
   ASSERT_EQ(entries.size(), 1u);
   const JournalEntryData* const first = test::modelAt(entries, 0);
@@ -174,7 +191,7 @@ TEST(Payments, DepositAbsorbedFeeGoesToPspExpense)
   ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(100, kDeposit1, R"(,"house_absorbed_fee":)" + eurJson(3)))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(1), 100);
   EXPECT_EQ(memoryLedger.balance(housePspFeeExpenseAccount(kEur, kProvider)), -3);
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), -97) << "the provider owes us 97";
+  EXPECT_EQ(clearingBalance(memoryLedger), -97) << "the provider owes us 97";
 }
 
 TEST(Payments, ChargebackTurnsIntoDebtAndDepositsRepayItFirst)
@@ -192,7 +209,7 @@ TEST(Payments, ChargebackTurnsIntoDebtAndDepositsRepayItFirst)
   ASSERT_EQ(chargedBack.result(), PostingResult::Posted) << test::refusalWords(chargedBack);
   EXPECT_EQ(memoryLedger.available(1), 0) << "what the player had is taken back";
   EXPECT_EQ(memoryLedger.balance(debtAccount()), -70) << "the rest is debt";
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), 0);
+  EXPECT_EQ(clearingBalance(memoryLedger), 0);
 
   // Next deposit of 50 repays 50 of the debt, nothing reaches available.
   ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(50, kDeposit2))).result(), PostingResult::Posted);
@@ -208,7 +225,7 @@ TEST(Payments, ChargebackTurnsIntoDebtAndDepositsRepayItFirst)
   const PostedTransfer* const repaid = test::modelAt(last.transfers(), 0);
   ASSERT_TRUE(repaid);
   EXPECT_EQ(repaid->to(), debtAccount()) << "repayment comes straight from the provider";
-  EXPECT_EQ(repaid->from(), clearingAccount());
+  EXPECT_EQ(repaid->from(), clearingAccountOf(kDeposit3));
   const ReconcileReport report = memoryLedger.reconcile();
   EXPECT_TRUE(ledger::isClean(report)) << test::findingsText(report);
 }
@@ -246,7 +263,7 @@ TEST(Payments, HeldDepositRefundedToPayer)
   const DepositRefunded refund = test::request<DepositRefundedValidator>(holdJson(kRefundedDeposit, R"(,"reason_id":80)"));
   ASSERT_EQ(memoryLedger.ledger.post(deposit::held(heldOf(100, kRefundedDeposit))).result(), PostingResult::Posted);
   ASSERT_EQ(memoryLedger.ledger.post(deposit::refunded(refund)).result(), PostingResult::Posted);
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), 0);
+  EXPECT_EQ(clearingBalance(memoryLedger), 0);
   EXPECT_EQ(memoryLedger.available(1), 0);
   // The same refund again is the same entry; a release after the refund finds nothing held.
   EXPECT_EQ(memoryLedger.ledger.post(deposit::refunded(refund)).result(), PostingResult::AlreadyPosted);
@@ -266,7 +283,7 @@ TEST(Payments, WithdrawalLifecycle)
   const std::string feeAndTax = R"(,"fee_to_house":)" + eurJson(5) + R"(,"tax":)" + eurJson(15) + R"(,"tax_country":"BR")";
   ASSERT_EQ(memoryLedger.ledger.post(withdrawal::paid(paidOf(200, kWithdrawal1, feeAndTax))).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.balance(pendingAccount()), 0);
-  EXPECT_EQ(memoryLedger.balance(clearingAccount()), 180);
+  EXPECT_EQ(clearingBalance(memoryLedger), 180);
   EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur)), 5);
   EXPECT_EQ(memoryLedger.balance(taxPayableAccount(test::strong<ledger_api::CountryCode>("BR"), kEur)), 15);
 
@@ -311,5 +328,53 @@ TEST(Payments, NetDepositIsDepositsMinusWithdrawals)
   ASSERT_EQ(memoryLedger.ledger.post(withdrawal::paid(paidOf(50, kNetWithdrawal))).result(), PostingResult::Posted);
   // psp_clearing per player isn't a thing; net deposit comes from the player's transfers with
   // the provider: here simply −clearing balance for a single-player ledger.
-  EXPECT_EQ(-memoryLedger.balance(clearingAccount()), 50);
+  EXPECT_EQ(-clearingBalance(memoryLedger), 50);
+}
+
+// A transaction's deposit and its chargeback book to one shard of the provider's clearing account,
+// the shard of the transaction's uuid, and leave it where it started.
+TEST(Payments, ATransactionStaysOnItsShard)
+{
+  MemoryLedger memoryLedger;
+  const Account shardAccount   = clearingAccountOf(kDeposit1);
+  const PostingOutcome deposit = memoryLedger.ledger.post(deposit::approved(approvedOf(100, kDeposit1)));
+  ASSERT_EQ(deposit.result(), PostingResult::Posted);
+  const PostedTransfer* const credited = test::modelAt(deposit.transfers(), 0);
+  ASSERT_TRUE(credited);
+  EXPECT_EQ(credited->from(), shardAccount);
+  EXPECT_EQ(memoryLedger.balance(shardAccount), -100);
+
+  const PostingOutcome chargeback = memoryLedger.ledger.post(deposit::chargedBack(chargebackOf(100, kDeposit1, "cb-1")));
+  ASSERT_EQ(chargeback.result(), PostingResult::Posted);
+  const PostedTransfer* const takenBack = test::modelAt(chargeback.transfers(), 0);
+  ASSERT_TRUE(takenBack);
+  EXPECT_EQ(takenBack->to(), shardAccount);
+  EXPECT_EQ(memoryLedger.balance(shardAccount), 0);
+  EXPECT_EQ(clearingBalance(memoryLedger), 0);
+}
+
+// Transactions spread over the provider's shards, and the provider's balance is their sum.
+TEST(Payments, PaymentsSpreadOverTheShards)
+{
+  MemoryLedger memoryLedger;
+  std::set<std::string> refs;
+  for (std::uint64_t number = 1000; number < 1200; ++number)
+  {
+    const std::string uuid = test::uuid(number);
+    ASSERT_EQ(memoryLedger.ledger.post(deposit::approved(approvedOf(1, uuid))).result(), PostingResult::Posted);
+    refs.insert(clearingAccountOf(uuid).ref().value());
+  }
+  const std::uint64_t shardsUsed = refs.size();
+  EXPECT_GT(shardsUsed, chart::shardCount(AccountType::PspClearing) / 2) << "200 transactions use most of the 64 shards";
+  EXPECT_EQ(clearingBalance(memoryLedger), -200);
+}
+
+// The shard comes from the uuid whatever its letter case, so a later event that spells the
+// transaction in upper case still finds the deposit's shard.
+TEST(Payments, ShardIgnoresTheUuidsCase)
+{
+  const std::string lower = "0000000a-000b-4000-8000-00000000000c";
+  const std::string upper = "0000000A-000B-4000-8000-00000000000C";
+  EXPECT_EQ(shardOf(transaction(lower), 64), shardOf(transaction(upper), 64));
+  EXPECT_EQ(clearingAccountOf(lower), clearingAccountOf(upper));
 }

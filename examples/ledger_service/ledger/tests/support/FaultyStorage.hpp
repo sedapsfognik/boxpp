@@ -33,12 +33,12 @@ public:
   StorageResult<std::vector<TransferData>> transfersOf(const AccountId& account, std::uint64_t limit) noexcept override;
   StorageResult<std::optional<JournalEntryId>> latestJournalEntryOf(const std::vector<AccountId>& accounts, LedgerOperation ledgerOperation) noexcept override;
   StorageResult<std::vector<AccountData>> accountsAfter(const std::optional<AccountId>& after, std::uint64_t limit) noexcept override;
-  StorageResult<std::vector<PostingData>> postingsOf(const AccountId& account, const std::optional<Seq>& afterSeq) noexcept override;
   StorageResult<std::vector<JournalEntryData>> journalEntriesAfter(const std::optional<JournalEntryId>& after, std::uint64_t limit) noexcept override;
   StorageResult<std::vector<MoneyConfigSumData>> balanceSumsByMoneyConfig() noexcept override;
   StorageResult<std::vector<MoneyConfigSumData>> balanceSumsOfType(AccountType type) noexcept override;
-  StorageResult<std::optional<CheckpointData>> checkpoint(const AccountId& account) noexcept override;
-  StorageStatus saveCheckpoint(const CheckpointData& checkpoint) noexcept override;
+  StorageResult<std::vector<CheckpointData>> checkpointsOf(const std::vector<AccountId>& accounts) noexcept override;
+  StorageResult<std::vector<PostingData>> postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept override;
+  StorageStatus saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept override;
 
 private:
   std::shared_ptr<MemoryStorage> inner_;

@@ -97,7 +97,14 @@ The storage was first written for MySQL (the MySQL C API); this copy runs on Pos
 - Unsigned ids are `BIGINT`/`INTEGER`; the account status is its `AccountStatus` number (`INTEGER` with a `CHECK`); metadata is `JSONB`.
 - Append-only (invariant I6) is one plpgsql trigger function on the journal tables.
 - A failed statement aborts a PostgreSQL transaction, but the engine reads after a duplicate
-  idempotency key: the entry insert runs in a savepoint.
+  idempotency key: the entry insert is `ON CONFLICT DO NOTHING`, so a duplicate inserts nothing
+  and fails nothing (no savepoint: two round trips fewer while the accounts are locked).
+- A posting's balance updates are one statement (`UPDATE … FROM (VALUES …)`, each row guarded by
+  its seq), not one per account. On a managed database every statement under the locks is a
+  network round trip, and the round trips, not the database's CPU, set how often a busy account
+  can be posted to.
+- Reconciliation reads and saves checkpoints a batch of accounts at a time and reads postings only
+  for the accounts that moved since their checkpoint: a few round trips per batch.
 - Deadlocks (`40P01`), serialization failures (`40001`) and lock timeouts become a `Retryable`
   failure, a unique violation a `Duplicate` one (`StorageFault`).
 - Text compares byte-wise, so refs and idempotency keys that differ in case or trailing spaces are

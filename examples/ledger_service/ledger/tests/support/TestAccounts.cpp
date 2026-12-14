@@ -27,4 +27,14 @@ std::vector<Account> aggregatorClearingAccounts(const std::string& aggregatorId,
   return shards;
 }
 
+std::vector<Account> pspClearingAccounts(const PaymentProvider provider, const MoneyConfig& moneyConfig) noexcept
+{
+  std::vector<Account> shards;
+  for (std::uint32_t shard = 0; shard < chart::shardCount(AccountType::PspClearing); ++shard)
+  {
+    shards.push_back(operations::pspClearingAccount(provider, moneyConfig, shard));
+  }
+  return shards;
+}
+
 } // namespace ledger::test

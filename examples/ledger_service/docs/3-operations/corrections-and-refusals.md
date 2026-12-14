@@ -60,21 +60,21 @@ operation. The original is never touched.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 112 | #1 player_available · p101 | #67 house_compensation_expense | 300 |
+| 112 | #1 player_available · p101 | #75 house_compensation_expense | 300 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 223 | 112 | #1 player_available · p101 | 20 | -300 | 2930 |
-| 224 | 112 | #67 house_compensation_expense | 2 | +300 | 0 |
+| 224 | 112 | #75 house_compensation_expense | 2 | +300 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 3230 → 2930 | 19 → 20 | Open |
-| #67 house_compensation_expense | EUR | -300 → 0 | 1 → 2 | Open |
+| #75 house_compensation_expense | EUR | -300 → 0 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -421,13 +421,13 @@ again returns the same entries item by item. (There is no all-or-nothing batch.)
 
 | id | from | to | amount |
 |---|---|---|---|
-| 113 | #9 player_available · p103 | #6 player_available · p102 | 500 |
+| 113 | #10 player_available · p103 | #6 player_available · p102 | 500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 225 | 113 | #9 player_available · p103 | 11 | -500 | 16800 |
+| 225 | 113 | #10 player_available · p103 | 11 | -500 | 16800 |
 | 226 | 113 | #6 player_available · p102 | 13 | +500 | 6100 |
 
 `ledger_account` (new or changed rows)
@@ -435,7 +435,7 @@ again returns the same entries item by item. (There is no all-or-nothing batch.)
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #6 player_available · p102 | EUR | 5600 → 6100 | 12 → 13 | Open |
-| #9 player_available · p103 | EUR | 17300 → 16800 | 10 → 11 | Open |
+| #10 player_available · p103 | EUR | 17300 → 16800 | 10 → 11 | Open |
 
 <details><summary>The full response</summary>
 
