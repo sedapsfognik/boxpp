@@ -344,7 +344,8 @@ account to close that would keep a balance. See each operation's "Refused when".
 
 ### Unavailable
 
-The database failed, or stayed busy through 10 attempts. Nothing was posted; retrying the same item
+The database failed (not retried), or killed the transaction — a deadlock, a serialization failure,
+a lock timeout — in each of 10 attempts. Nothing was posted; retrying the same item
 is safe (idempotency makes a retry of something that did commit `AlreadyPosted`). Over RabbitMQ the
 message is requeued.
 

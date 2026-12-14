@@ -265,8 +265,11 @@ One operation is one database transaction:
 9. **The entry is written**: the entry, its links, its transfers, their postings; each account's
    balance is updated **only if its seq is still the one locked** (a guard against anything writing
    around the ledger); accounts to close are closed.
-10. **Commit.** A deadlock or a busy database retries the whole transaction, 10 attempts in all;
-    after that the answer is `Unavailable` and nothing was written — retrying the item later is safe.
+10. **Commit.** A transaction the database kills — a deadlock, a serialization failure or a lock
+    timeout — is rolled back and the whole posting runs again in a new one, 10 attempts in all;
+    when the last one dies too, the answer is `Unavailable`. Any other database failure (the
+    database is down, a statement fails) is `Unavailable` at once, without a retry. Either way the
+    transaction was rolled back and nothing was written — retrying the item later is safe.
 
 ## Idempotency: the same request twice is one entry
 
