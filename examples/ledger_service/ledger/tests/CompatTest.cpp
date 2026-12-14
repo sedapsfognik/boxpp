@@ -30,27 +30,26 @@
 #include "TournamentClosedValidator.hpp"
 #include "TournamentPrizeAwardedValidator.hpp"
 #include "TournamentRefundedValidator.hpp"
-#include "WithdrawalExtrasValidator.hpp"
 #include "WithdrawalPaidValidator.hpp"
 #include "WithdrawalRequestedValidator.hpp"
 #include "ledger/core/AsCents.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/TextForPeople.hpp"
-#include "ledger/templates/Accounts.hpp"
-#include "ledger/templates/JournalEntries.hpp"
-#include "ledger/templates/Links.hpp"
-#include "ledger/templates/MoneyConfigs.hpp"
-#include "ledger/templates/Transfers.hpp"
-#include "ledger/templates/casino/BonusMoneyConfigs.hpp"
-#include "ledger/templates/casino/CasinoTemplates.hpp"
-#include "ledger/templates/casino/RollbackLegs.hpp"
-#include "ledger/templates/chart/RakePoints.hpp"
-#include "ledger/templates/chart/TemplateVersions.hpp"
-#include "ledger/templates/other/OtherTemplates.hpp"
-#include "ledger/templates/payments/PaymentsTemplates.hpp"
-#include "ledger/templates/poker/PokerTemplates.hpp"
-#include "ledger/templates/poker/SplitRakePoints.hpp"
+#include "ledger/operations/Accounts.hpp"
+#include "ledger/operations/JournalEntries.hpp"
+#include "ledger/operations/Links.hpp"
+#include "ledger/operations/MoneyConfigs.hpp"
+#include "ledger/operations/Transfers.hpp"
+#include "ledger/operations/casino/BonusMoneyConfigs.hpp"
+#include "ledger/operations/casino/CasinoOperations.hpp"
+#include "ledger/operations/casino/RollbackLegs.hpp"
+#include "ledger/operations/chart/LedgerOperationVersions.hpp"
+#include "ledger/operations/chart/RakePoints.hpp"
+#include "ledger/operations/other/OtherOperations.hpp"
+#include "ledger/operations/payments/PaymentsOperations.hpp"
+#include "ledger/operations/poker/PokerOperations.hpp"
+#include "ledger/operations/poker/SplitRakePoints.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/RequestJson.hpp"
@@ -69,7 +68,7 @@
 #include <gtest/gtest.h>
 
 using namespace ledger;
-using namespace ledger::templates;
+using namespace ledger::operations;
 using ledger::test::fundsJson;
 using ledger::test::kEur;
 using ledger::test::kUsd;
@@ -110,7 +109,7 @@ std::string number(const std::uint64_t value) noexcept
   return std::to_string(value);
 }
 
-// A reason as a request carries it (the posting's reason, for the templates that take one).
+// A reason as a request carries it (the posting's reason, for the operations that take one).
 std::string reasonNumber(const UpdateBalanceReason reason) noexcept
 {
   return number(ledger_api::toInt(reason));
@@ -296,15 +295,15 @@ TEST(HandFromNets, ParticipationRakeIsBookedExactlyAsPoints)
 TEST(HandFromNets, ReconciliationCatchesRakeWithoutPoints)
 {
   // I11: the points issued always equal house_rake x 10^6. A hand that books rake but no points
-  // (here built by hand: the templates never do) is reported.
+  // (here built by hand: the operations never do) is reported.
   MemoryLedger memoryLedger;
   seat(memoryLedger, alice, 100);
-  const JournalEntrySpec raw = test::must(templates::journalEntrySpec({
-    .template_id      = JournalTemplate::PokerHandNetsSettled,
-    .template_version = chart::version1(),
-    .reason_id        = UpdateBalanceReason::ShowdownWinLoss,
-    .idempotency_key  = test::strong<IdempotencyKey>("hand:t1:raw"),
-    .transfers        = {templates::transfer(inPlayAccount(alice), houseRakeAccount(kEur, 0), strong<PositiveCents>(5))},
+  const JournalEntrySpec raw = test::must(operations::journalEntrySpec({
+    .operation_id      = LedgerOperation::PokerHandNetsSettled,
+    .operation_version = chart::version1(),
+    .reason_id         = UpdateBalanceReason::ShowdownWinLoss,
+    .idempotency_key   = test::strong<IdempotencyKey>("hand:t1:raw"),
+    .transfers         = {operations::transfer(inPlayAccount(alice), houseRakeAccount(kEur, 0), strong<PositiveCents>(5))},
   }));
   expectPosted(memoryLedger.ledger.post(raw));
   const ReconcileReport report = memoryLedger.reconcile();
@@ -641,7 +640,7 @@ PostingOutcome walletWin(MemoryLedger& memoryLedger, const std::string& callback
 }
 
 // The casino settles kBonus: `completed` or cancelled, with the bonus balance it settles (the
-// template's reason: CasinoBonusCompleted or CasinoBonusForfeiture).
+// operation's reason: CasinoBonusCompleted or CasinoBonusForfeiture).
 PostingOutcome settle(MemoryLedger& memoryLedger, const std::string& settlementId, const std::int64_t bonusBalance, const bool completed) noexcept
 {
   return memoryLedger.ledger.post(casino::bonusSettled(test::request<CasinoBonusSettledValidator>(
@@ -826,20 +825,20 @@ TEST(WithdrawalRevision, IsTheLatestWithdrawalRequestEntry)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(alice, 1000);
-  EXPECT_EQ(memoryLedger.latestJournalEntryOf(alice, AccountType::PlayerPendingWithdrawal, JournalTemplate::WithdrawalRequested), std::nullopt);
+  EXPECT_EQ(memoryLedger.latestJournalEntryOf(alice, AccountType::PlayerPendingWithdrawal, LedgerOperation::WithdrawalRequested), std::nullopt);
   const PostingOutcome firstRequest = withdrawalRequest(memoryLedger, alice, 100, test::uuid(21));
   expectPosted(firstRequest);
-  EXPECT_EQ(memoryLedger.latestJournalEntryOf(alice, AccountType::PlayerPendingWithdrawal, JournalTemplate::WithdrawalRequested),
+  EXPECT_EQ(memoryLedger.latestJournalEntryOf(alice, AccountType::PlayerPendingWithdrawal, LedgerOperation::WithdrawalRequested),
             firstRequest.journal_entry_id());
   const PostingOutcome secondRequest = withdrawalRequest(memoryLedger, alice, 50, test::uuid(22));
   expectPosted(secondRequest);
-  EXPECT_EQ(memoryLedger.latestJournalEntryOf(alice, AccountType::PlayerPendingWithdrawal, JournalTemplate::WithdrawalRequested),
+  EXPECT_EQ(memoryLedger.latestJournalEntryOf(alice, AccountType::PlayerPendingWithdrawal, LedgerOperation::WithdrawalRequested),
             secondRequest.journal_entry_id());
-  EXPECT_EQ(memoryLedger.latestJournalEntryOf(bob, AccountType::PlayerPendingWithdrawal, JournalTemplate::WithdrawalRequested), std::nullopt);
+  EXPECT_EQ(memoryLedger.latestJournalEntryOf(bob, AccountType::PlayerPendingWithdrawal, LedgerOperation::WithdrawalRequested), std::nullopt);
 }
 
 // --- Overflow ------------------------------------------------------------------------------------
-// The API takes any int64 an amount's type allows, so a template that adds, negates or scales them
+// The API takes any int64 an amount's type allows, so an operation that adds, negates or scales them
 // refuses the request (Invalid) instead of wrapping around.
 
 TEST(Overflow, ExtremeAmountsAreRefusedNotWrapped)
@@ -856,14 +855,8 @@ TEST(Overflow, ExtremeAmountsAreRefusedNotWrapped)
             PostingResult::Invalid)
     << "-INT64_MIN has no value";
 
-  const WithdrawalExtras taxed = test::make<WithdrawalExtrasValidator>({
-    .tax         = test::funds(kEur, kMax),
-    .tax_country = test::strong<ledger_api::CountryCode>("BR"),
-  });
-  EXPECT_EQ(memoryLedger.ledger
-              .post(withdrawal::paid(
-                test::request<WithdrawalPaidValidator>(skrillPayment(alice, 100, test::uuid(31), R"(,"fee_to_house":)" + fundsJson(kEur, kMax))), taxed))
-              .result(),
+  const std::string feeAndTax = R"(,"fee_to_house":)" + fundsJson(kEur, kMax) + R"(,"tax":)" + fundsJson(kEur, kMax) + R"(,"tax_country":"BR")";
+  EXPECT_EQ(memoryLedger.ledger.post(withdrawal::paid(test::request<WithdrawalPaidValidator>(skrillPayment(alice, 100, test::uuid(31), feeAndTax)))).result(),
             PostingResult::Invalid)
     << "fee + tax would overflow";
 

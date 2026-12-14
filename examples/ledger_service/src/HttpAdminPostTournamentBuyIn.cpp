@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentBuyIn.hpp"
 
-#include "ledger/templates/other/OtherTemplates.hpp"
+#include "ledger/operations/other/OtherOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -11,7 +11,7 @@ namespace
 {
 Receipt postItem(const TournamentBoughtIn& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::tournament::boughtIn(body));
+  return ledger_service::receiptOfPosting(ledger::operations::tournament::boughtIn(body));
 }
 } // namespace
 

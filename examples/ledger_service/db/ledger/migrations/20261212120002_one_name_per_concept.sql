@@ -23,7 +23,7 @@ ALTER TABLE ledger_account ALTER COLUMN status_id SET DEFAULT 1; -- AccountStatu
 ALTER TABLE ledger_account ADD CONSTRAINT ledger_account_status_id_fkey FOREIGN KEY (status_id) REFERENCES ledger_account_status (id);
 
 ALTER TABLE ledger_journal_entry ALTER COLUMN reason_id TYPE INTEGER;
-ALTER TABLE ledger_journal_entry ADD CONSTRAINT ledger_journal_entry_template_id_fkey FOREIGN KEY (template_id) REFERENCES ledger_journal_template (id);
+ALTER TABLE ledger_journal_entry ADD CONSTRAINT ledger_journal_entry_operation_id_fkey FOREIGN KEY (operation_id) REFERENCES ledger_operation (id);
 ALTER TABLE ledger_journal_entry ADD CONSTRAINT ledger_journal_entry_reason_id_fkey FOREIGN KEY (reason_id) REFERENCES ledger_reason (id);
 
 ALTER TABLE ledger_journal_entry_link RENAME COLUMN link_type_id TO type_id;
@@ -34,7 +34,7 @@ ALTER TABLE ledger_journal_entry_link RENAME CONSTRAINT ledger_journal_entry_lin
 ALTER TABLE ledger_journal_entry_link RENAME COLUMN type_id TO link_type_id;
 
 ALTER TABLE ledger_journal_entry DROP CONSTRAINT ledger_journal_entry_reason_id_fkey;
-ALTER TABLE ledger_journal_entry DROP CONSTRAINT ledger_journal_entry_template_id_fkey;
+ALTER TABLE ledger_journal_entry DROP CONSTRAINT ledger_journal_entry_operation_id_fkey;
 ALTER TABLE ledger_journal_entry ALTER COLUMN reason_id TYPE BIGINT;
 
 ALTER TABLE ledger_account DROP CONSTRAINT ledger_account_status_id_fkey;

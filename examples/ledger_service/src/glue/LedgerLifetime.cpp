@@ -4,8 +4,8 @@
 #include "generated/cpp/types/ServiceName.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
+#include "ledger/operations/chart/StandardCatalog.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
-#include "ledger/templates/chart/StandardCatalog.hpp"
 #include "src/glue/RunningLedger.hpp"
 #include "src/glue/StorageFailureText.hpp"
 
@@ -130,7 +130,7 @@ bool startLedger(LedgerService& service) noexcept
     .storage = storage,
     .ledger  = std::make_unique<ledger::Ledger>(catalog, storage, ledgerOptions()),
   });
-  spdlog::info("[ledger] chart in sync with postgres 'ledger': {} account types, {} templates", catalog->accountTypes().size(), catalog->templates().size());
+  spdlog::info("[ledger] chart in sync with postgres 'ledger': {} account types, {} operations", catalog->accountTypes().size(), catalog->operations().size());
   return true;
 }
 

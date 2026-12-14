@@ -24,7 +24,7 @@
 #include <sqlpp11/sqlpp11.h>
 
 // `auto` in this file names only a sqlpp11 type (a statement, a query's result, one of its rows), whose
-// name is the library's own template.
+// name is the library's own operation.
 
 namespace ledger::pg
 {
@@ -44,8 +44,8 @@ auto identifiedBy(const db::ledger::LedgerAccount& table, const Account& account
 JournalEntryData::Fields journalEntryFields(const JournalEntryHeaderData& header) noexcept
 {
   return JournalEntryData::Fields{
-    .template_id               = header.template_id(),
-    .template_version          = header.template_version(),
+    .operation_id              = header.operation_id(),
+    .operation_version         = header.operation_version(),
     .reason_id                 = header.reason_id(),
     .service                   = header.service(),
     .idempotency_key           = header.idempotency_key(),

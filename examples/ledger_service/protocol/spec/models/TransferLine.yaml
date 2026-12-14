@@ -5,4 +5,4 @@ properties:
   from: Account
   to: Account
   amount: PositiveCents # Always positive - the direction is from → to
-  group_ref: optional<GroupRef> # a template's sub-group of transfers (poker - the pot)
+  group_ref: optional<GroupRef> # an operation's sub-group of transfers (poker - the pot)

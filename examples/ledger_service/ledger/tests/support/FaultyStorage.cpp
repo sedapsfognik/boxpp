@@ -66,9 +66,9 @@ StorageResult<std::vector<TransferData>> FaultyStorage::transfersOf(const Accoun
 }
 
 StorageResult<std::optional<JournalEntryId>> FaultyStorage::latestJournalEntryOf(const std::vector<AccountId>& accounts,
-                                                                                 const JournalTemplate journalTemplate) noexcept
+                                                                                 const LedgerOperation ledgerOperation) noexcept
 {
-  return inner_->latestJournalEntryOf(accounts, journalTemplate);
+  return inner_->latestJournalEntryOf(accounts, ledgerOperation);
 }
 
 StorageResult<std::vector<AccountData>> FaultyStorage::accountsAfter(const std::optional<AccountId>& after, const std::uint64_t limit) noexcept

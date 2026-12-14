@@ -20,7 +20,7 @@
 #include <sqlpp11/sqlpp11.h>
 
 // `auto` in this file names only a sqlpp11 type (a statement, a query's result, one of its rows), whose
-// name is the library's own template.
+// name is the library's own operation.
 
 namespace ledger::pg
 {
@@ -33,8 +33,8 @@ StorageResult<JournalEntryId> insertJournalEntryRow(sqlpp::postgresql::connectio
 {
   const db::ledger::LedgerJournalEntry journalEntries{};
   auto created          = connection(sqlpp::postgresql::insert_into(journalEntries)
-                              .set(journalEntries.templateId             = enumAsBigint(journalEntry.template_id()),
-                                   journalEntries.templateVersion        = std::int64_t{journalEntry.template_version().value()},
+                              .set(journalEntries.operationId            = enumAsBigint(journalEntry.operation_id()),
+                                   journalEntries.operationVersion       = std::int64_t{journalEntry.operation_version().value()},
                                    journalEntries.reasonId               = enumAsBigint(journalEntry.reason_id()),
                                    journalEntries.service                = journalEntry.service().value(),
                                    journalEntries.idempotencyKey         = textOrNull(journalEntry.idempotency_key()),

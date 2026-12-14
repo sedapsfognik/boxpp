@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDebtWriteOff.hpp"
 
-#include "ledger/templates/payments/PaymentsTemplates.hpp"
+#include "ledger/operations/payments/PaymentsOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -11,7 +11,7 @@ namespace
 {
 Receipt postItem(const DebtWrittenOff& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::debt::writtenOff(body));
+  return ledger_service::receiptOfPosting(ledger::operations::debt::writtenOff(body));
 }
 } // namespace
 

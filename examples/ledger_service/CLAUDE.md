@@ -7,7 +7,7 @@ is `protocol/spec/service/LedgerService.yaml`; handlers are `src/<EndpointHeader
 outcomes into answers, `LedgerReads.cpp` serves the reads). The engine is the library in `ledger/` (its own README).
 `README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the
 map from every platform balance operation (`UpdateBalanceReason`) to its endpoint — keep it in
-step when an endpoint or template changes.
+step when an endpoint or operation changes.
 
 ## Building
 
@@ -40,14 +40,19 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 
 ## Rules
 
+- **The ledger changes spec first** (`docs/5-changing-the-ledger.md`). `docs/` is the specification
+  people review: a change to an operation, an account type, a flow or a reason updates its page in
+  the same change, words first, then the YAML, the code and the tests. A changed or new operation
+  gets a step in `docs/examples/story.py`; regenerate the examples (`docs/examples/up.sh`, then
+  `docs/examples/render.py`) from the image built from the change, and commit the pages with it.
 - **Everything on the wire is a number or an enum** (`protocol/spec/enums`): currencies are ISO 4217
   numeric codes, reasons and providers the platform's enums. Strings only for ids and free text.
 - **The YAML enums are the definition, the ledger uses the generated ones.** Account types,
-  templates, owner/ref/link types, money types, currencies, reasons, posting results and storage
+  operations, owner/ref/link types, money types, currencies, reasons, posting results and storage
   faults are `protocol/spec/enums/*.yaml`; the ledger library includes the generated headers and
-  never defines its own enum or numeric constant for them. A new account type or template is a YAML
-  value first, then the chart's description of it (`ledger/src/ledger/templates/chart/StandardCatalog.cpp`).
-- **Nothing in the ledger throws.** Templates that can refuse return `Result<JournalEntrySpec>`,
+  never defines its own enum or numeric constant for them. A new account type or operation is a YAML
+  value first, then the chart's description of it (`ledger/src/ledger/operations/chart/StandardCatalog.cpp`).
+- **Nothing in the ledger throws.** Operations that can refuse return `Result<JournalEntrySpec>`,
   postings a `PostingOutcome`, reads a `ReadResult`, the storage a `StorageResult`; sqlpp11's
   exceptions are caught at one boundary, `ledger/storage/detail/SqlppBoundary.hpp` (`guarded()`,
   `try // nothrow: sqlpp11`) and,
@@ -62,9 +67,9 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   `CentsOrZero`, `SignedFunds` with any `Cents`, `FundsChange` with `NonZeroCents`: signed, never 0),
   and a kind of money without an amount is a `MoneyConfig` (`money_type`, `currency`). No request,
   event or answer carries a bare `Currency`, `MoneyType` or amount field. A request with several
-  amounts carries each as its own `Funds`; its template refuses (Invalid) amounts in different
+  amounts carries each as its own `Funds`; its operation refuses (Invalid) amounts in different
   money configs. The ledger's kind of money is the same `MoneyConfig`; there is no other type for it.
-- **One name per event.** An operation (`JournalTemplate`) is area + subject + verb in the past
+- **One name per event.** An operation (`LedgerOperation`) is area + subject + verb in the past
   (`CasinoBonusActivated`); its request carries the same name; its endpoint is the same words in
   the present as a path (`/casino/bonus/activate`); its ledger function is the words after the area
   in the area's namespace (`casino::bonusActivated`). A ledger-owned reason (97 and up) uses the
@@ -81,7 +86,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   every layer derives from (`Account` takes `OwnerId` and `AccountRef`), so requests, responses and
   storage rows all inherit it; a layer never narrows late what its parent could have said.
 - **Amount types carry meaning, not invented limits**: `Cents` is any `i64`, `PositiveCents` is at
-  least 1, `CentsOrZero` at least 0, `NonZeroCents` `except: [0]`. Templates that add, negate or
+  least 1, `CentsOrZero` at least 0, `NonZeroCents` `except: [0]`. Operations that add, negate or
   scale request amounts use `ledger/core/CheckedArithmetic.hpp` and refuse an overflow as Invalid.
 - **Every amount the ledger computes is a `Cents`**: balances, sums, what a planner moves. Arithmetic
   on strong numbers gives the plain `int64` (boxpp's rule), and `asCents(...)`
@@ -89,12 +94,12 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   `CentsOrZero` or `NonZeroCents`. No alias for a raw amount; a plain `std::int64_t` only for what
   isn't money (participation weights, the rake-points ratio) and at the database boundary.
 - **One posting, one transaction.** A handler posts one entry; the engine runs it in one database
-  transaction (accounts locked, idempotency and the template's checks under the locks). Anything a
+  transaction (accounts locked, idempotency and the operation's checks under the locks). Anything a
   posting depends on is checked inside that transaction, never read before it: an entry that acts
   on other entries (a rollback's targets) declares them in `acts_on`, and the engine refuses, under
   the locks, a target that was reversed or already acted on.
 - **Everything the ledger passes is a generated model or strong type** (`ledger/core/ProtocolTypes.hpp` names
-  them). A template takes only its operation's validated request (`deposit::approved(const
+  them). An operation takes only its validated request (`deposit::approved(const
   DepositApproved&)`): the reason, actor and comment come from the request (the operation's own
   reason where it has none), the posting service from the engine's `LedgerOptions`. The engine
   answers a `PostingOutcome` (a `Receipt`, plus the transfers it posted and the accounts it closed)
@@ -113,7 +118,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   returns a `Result`: a transfer of a computed `Cents` (refused at 0 or less; `transferIfAny` in a
   planner, none for 0), a value composed from several parts that could exceed its type (type the
   parts so it can't, where possible), and the journal entry (`journalEntrySpec(...)`). The builders are
-  `ledger/templates/Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp` and
+  `ledger/operations/Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp` and
   `JournalEntries.hpp`.
 - **Check what can fail step by step, returning the first failure at once.** Build a `Result`, check
   it, return its error when it failed, then go on; never build several and collect them afterwards
@@ -126,9 +131,9 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   `allowanceMoneyConfig`, `rakePointsMoneyConfig`), never "money" or "unit". A variable or parameter
   holding an `Account` ends in `Account` (`fromAccount`, `debtAccount`). Account builders are named
   after their `AccountType` plus `Account` (`playerAvailableAccount(playerId, moneyConfig)`,
-  `providerClearingAccount(provider, moneyConfig)`), one per type, all in
-  `ledger/templates/Accounts.hpp`, and templates name accounts only through them; links likewise
-  (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `ledger/templates/Links.hpp`.
+  `pspClearingAccount(provider, moneyConfig)`), one per type, all in
+  `ledger/operations/Accounts.hpp`, and operations name accounts only through them; links likewise
+  (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `ledger/operations/Links.hpp`.
 - **The storage hands out validated models, never raw values.** `ledger/engine/Storage.hpp` returns
   the protocol's storage models (`protocol/spec/models/storage/`, every one named `…Data`:
   `AccountData`, `JournalEntryData`, `TransferData`, `PostingData`, …) and takes them for what it
@@ -139,16 +144,16 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 - **One name per concept, database and protocol alike.** A column has its model field's name, so a
   row reads into its model with no mapping. A column or field that references another row or a
   catalog row is `<what>_id`, named from its own table's point of view: `ledger_account.type_id`
-  (not `account_type_id`), `template_id`, `reason_id`, `status_id`, `money_type_id`, `currency_id`,
+  (not `account_type_id`), `operation_id`, `reason_id`, `status_id`, `money_type_id`, `currency_id`,
   `journal_entry_id`. Every enum the journal stores has a catalog table seeded from its YAML
   (`ledger_seed_sql --enums`), and its column is a foreign key to it: no value list in SQL. A journal
   entry is always "journal entry" (`JournalEntryId`, `journal_entry_id`, `JournalEntryHeader`), never
   a bare "entry", which also names a poker `waitlist_entry_id`. References in requests, events and
   answers follow the same rule: `player_id`, `table_id`, `aggregator_tx_id`, `transaction_id`.
-- **Postings go through templates** (`ledger/src/ledger/templates/`), never ad-hoc `JournalEntrySpec`s in a
+- **Postings go through operations** (`ledger/src/ledger/operations/`), never ad-hoc `JournalEntrySpec`s in a
   handler, and never SQL against the journal tables: they are append-only, and the reconciler
   reports anything that writes around the engine.
-- **Every posting has an idempotency key**, from the caller or the template (payments: transaction
+- **Every posting has an idempotency key**, from the caller or the operation (payments: transaction
   + state).
 - **A schema change is a new migration**, then `tools/boxpp db snapshot examples/ledger_service`;
   commit `schema.sql` with it. The storage's table classes come from that snapshot.
@@ -157,7 +162,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
 - Every posting endpoint takes a list (`array<Model>`) and answers 207 Multi-Status with a list of
   Receipts, each its item's status (refusals and `Unavailable` included; never a 5xx for one item):
   the handler is `return Result::multiStatus(ledger_service::postEach(items, postItem));` (`src/glue/Batch.hpp`) over a per-item `postItem`
-  that is one line, `return ledger_service::receiptOfPosting(ledger::templates::<area>::<fn>(body));`,
+  that is one line, `return ledger_service::receiptOfPosting(ledger::operations::<area>::<fn>(body));`,
   so every outcome becomes the same Receipt (`refusedReceipt()` for what the handler refuses
   itself). RabbitMQ handlers answer through `rmqAnswerOf()`. `src/glue/` is glue only: the engine's
   start, outcomes as answers, and reads as the API's models through `toAncestor`.

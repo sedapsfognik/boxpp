@@ -1,9 +1,9 @@
 #pragma once
 
-// A random but reproducible stream of business operations through the templates. Used by the
+// A random but reproducible stream of business operations through the operations. Used by the
 // property tests (invariants hold after any sequence) and by the differential test (PostgreSQL storage
 // produces exactly the same balances as the in-memory oracle). Every operation is a request model,
-// as a client sends it, through its template; the hand settlement, which has no endpoint, is built
+// as a client sends it, through its operation; the hand settlement, which has no endpoint, is built
 // from its model.
 
 #include "Account.hpp"
@@ -41,7 +41,7 @@ private:
   MoneyConfig randomMoneyConfig() noexcept;
   // `prefix` and the step's number: an id unique to the step ("bonus12").
   static std::string stepId(const char* prefix, std::uint64_t stepNumber) noexcept;
-  // Posts a template's journal entry; a posted one may be reversed or replayed by a later step.
+  // Posts an operation's journal entry; a posted one may be reversed or replayed by a later step.
   PostingResult post(const Result<JournalEntrySpec>& spec) noexcept;
 
   // A JSON object of these fields (without the braces), and its fields.

@@ -1,8 +1,8 @@
 #include "AccountFlowValidator.hpp"
 #include "AccountTypeDefValidator.hpp"
 #include "BalanceAdjustedValidator.hpp"
+#include "LedgerOperationDefValidator.hpp"
 #include "OwnerTypeDefValidator.hpp"
-#include "TemplateDefValidator.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
 #include "ledger/core/AsCents.hpp"
@@ -13,15 +13,15 @@
 #include "ledger/core/RequestHash.hpp"
 #include "ledger/core/Validation.hpp"
 #include "ledger/engine/Ledger.hpp"
+#include "ledger/operations/Accounts.hpp"
+#include "ledger/operations/JournalEntries.hpp"
+#include "ledger/operations/Links.hpp"
+#include "ledger/operations/Transfers.hpp"
+#include "ledger/operations/chart/ChartSql.hpp"
+#include "ledger/operations/chart/LedgerOperationVersions.hpp"
+#include "ledger/operations/chart/StandardCatalog.hpp"
+#include "ledger/operations/other/OtherOperations.hpp"
 #include "ledger/storage/MemoryStorage.hpp"
-#include "ledger/templates/Accounts.hpp"
-#include "ledger/templates/JournalEntries.hpp"
-#include "ledger/templates/Links.hpp"
-#include "ledger/templates/Transfers.hpp"
-#include "ledger/templates/chart/ChartSql.hpp"
-#include "ledger/templates/chart/StandardCatalog.hpp"
-#include "ledger/templates/chart/TemplateVersions.hpp"
-#include "ledger/templates/other/OtherTemplates.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/P2pSpec.hpp"
 #include "support/RequestJson.hpp"
@@ -64,7 +64,7 @@ JournalEntrySpec changed(const JournalEntrySpec& spec, const std::function<void(
 {
   JournalEntryDraft::Fields fields = spec.fields();
   change(fields);
-  return must(templates::journalEntrySpec(fields, spec.planner));
+  return must(operations::journalEntrySpec(fields, spec.planner));
 }
 
 // `spec` with these links.
@@ -80,7 +80,7 @@ JournalEntrySpec linked(const JournalEntrySpec& spec, const std::vector<JournalE
 // A link of `type` to `ref`, of any type the catalog may or may not describe.
 JournalEntryLink link(const LinkType type, const std::string& ref) noexcept
 {
-  return templates::link(type, strong<ledger_api::LinkRef>(ref));
+  return operations::link(type, strong<ledger_api::LinkRef>(ref));
 }
 
 // Any account of `type` in EUR, whatever its shape (the catalog checks the shape).
@@ -110,7 +110,7 @@ AccountTypeDef accountTypeDef(const AccountType id, const std::string& code, con
   });
 }
 
-TemplateDef templateDef(const JournalTemplate id, const std::string& code, const std::vector<std::pair<AccountType, AccountType>>& flows) noexcept
+LedgerOperationDef operationDef(const LedgerOperation id, const std::string& code, const std::vector<std::pair<AccountType, AccountType>>& flows) noexcept
 {
   std::vector<AccountFlow> allowed;
   for (const auto& [from, to] : flows)
@@ -120,13 +120,13 @@ TemplateDef templateDef(const JournalTemplate id, const std::string& code, const
       .to_type_id   = to,
     }));
   }
-  return test::make<TemplateDefValidator>({
-    .template_id      = id,
-    .template_version = version1(),
-    .code             = strong<ledger_api::CatalogCode>(code),
-    .flows            = allowed,
-    .requires_actor   = false,
-    .enabled          = true,
+  return test::make<LedgerOperationDefValidator>({
+    .operation_id      = id,
+    .operation_version = version1(),
+    .code              = strong<ledger_api::CatalogCode>(code),
+    .flows             = allowed,
+    .requires_actor    = false,
+    .enabled           = true,
   });
 }
 
@@ -156,7 +156,7 @@ TEST(Catalog, RejectsDuplicatesAndDanglingReferences)
   fresh.addAccountType(accountTypeDef(AccountType::PlayerAvailable, "player_available", OwnerType::Player));
   EXPECT_TRUE(fresh.addAccountType(accountTypeDef(AccountType::PlayerInPlay, "player_available", OwnerType::Player))) << "duplicate code";
   EXPECT_TRUE(fresh.addAccountType(accountTypeDef(AccountType::HouseRake, "x", OwnerType::House))) << "unknown owner type";
-  EXPECT_TRUE(fresh.addTemplate(templateDef(JournalTemplate::P2pTransferred, "bad", {{AccountType::PlayerAvailable, AccountType::HouseRake}})))
+  EXPECT_TRUE(fresh.addOperation(operationDef(LedgerOperation::P2pTransferred, "bad", {{AccountType::PlayerAvailable, AccountType::HouseRake}})))
     << "a flow to a type the catalog doesn't have";
   EXPECT_EQ(fresh.errors().size(), 3u);
   EXPECT_FALSE(fresh.ok());
@@ -175,15 +175,15 @@ TEST(Validation, RejectsBadTransfers)
 {
   const std::shared_ptr<Catalog> catalog = standardCatalog();
   // An amount of 0 or less isn't a transfer: TransferLine's PositiveCents refuses it before any check.
-  EXPECT_FALSE(templates::transfer(availableAccount(1), availableAccount(2), asCents(0)).ok());
-  EXPECT_FALSE(templates::transfer(availableAccount(1), availableAccount(2), asCents(-5)).ok());
+  EXPECT_FALSE(operations::transfer(availableAccount(1), availableAccount(2), asCents(0)).ok());
+  EXPECT_FALSE(operations::transfer(availableAccount(1), availableAccount(2), asCents(-5)).ok());
   EXPECT_TRUE(validateSpec(*catalog, p2pSpec(1, 1, 5), service())) << "same account";
 
   const JournalEntrySpec crossing =
     changed(p2pSpec(1, 2, 5),
             [](JournalEntryDraft::Fields& fields) noexcept
             {
-              fields.transfers = {templates::transfer(availableAccount(1), availableAccount(2, kUsd), strong<PositiveCents>(5))};
+              fields.transfers = {operations::transfer(availableAccount(1), availableAccount(2, kUsd), strong<PositiveCents>(5))};
             });
   EXPECT_TRUE(validateSpec(*catalog, crossing, service())) << "transfer must stay in one money config";
 
@@ -191,31 +191,31 @@ TEST(Validation, RejectsBadTransfers)
     changed(p2pSpec(1, 2, 5),
             [](JournalEntryDraft::Fields& fields) noexcept
             {
-              fields.transfers = {templates::transfer(availableAccount(1), templates::houseRakeAccount(kEur, 0), strong<PositiveCents>(5))};
+              fields.transfers = {operations::transfer(availableAccount(1), operations::houseRakeAccount(kEur, 0), strong<PositiveCents>(5))};
             });
   const std::optional<std::string> error = validateSpec(*catalog, wrongFlow, service());
   ASSERT_TRUE(error);
   EXPECT_NE(error->find("does not allow"), std::string::npos) << *error;
 
-  const JournalEntrySpec empty = must(templates::journalEntrySpec({
-    .template_id      = JournalTemplate::P2pTransferred,
-    .template_version = version1(),
-    .reason_id        = UpdateBalanceReason::TransferMoneyP2P,
+  const JournalEntrySpec empty = must(operations::journalEntrySpec({
+    .operation_id      = LedgerOperation::P2pTransferred,
+    .operation_version = version1(),
+    .reason_id         = UpdateBalanceReason::TransferMoneyP2P,
   }));
   EXPECT_TRUE(validateSpec(*catalog, empty, service()));
 }
 
-TEST(Validation, ChecksTemplatePolicy)
+TEST(Validation, ChecksOperationPolicy)
 {
   const std::shared_ptr<Catalog> catalog = standardCatalog();
   const JournalEntrySpec version2        = changed(p2pSpec(1, 2, 5),
                                             [](JournalEntryDraft::Fields& fields) noexcept
                                             {
-                                              fields.template_version = strong<TemplateVersion>(2);
+                                              fields.operation_version = strong<LedgerOperationVersion>(2);
                                             });
-  EXPECT_TRUE(validateSpec(*catalog, version2, service())) << "unknown template version";
+  EXPECT_TRUE(validateSpec(*catalog, version2, service())) << "unknown operation version";
 
-  catalog->restrictReasons(version1Of(JournalTemplate::P2pTransferred), {UpdateBalanceReason::CasinoRollback});
+  catalog->restrictReasons(version1Of(LedgerOperation::P2pTransferred), {UpdateBalanceReason::CasinoRollback});
   EXPECT_TRUE(validateSpec(*catalog, p2pSpec(1, 2, 5), service()));
   const JournalEntrySpec allowedReason = changed(p2pSpec(1, 2, 5),
                                                  [](JournalEntryDraft::Fields& fields) noexcept
@@ -226,23 +226,23 @@ TEST(Validation, ChecksTemplatePolicy)
 
   // The posting service is the engine's (LedgerOptions), not the journal entry's.
   const ServiceName account = strong<ServiceName>("account");
-  catalog->restrictServices(version1Of(JournalTemplate::P2pTransferred), {account});
+  catalog->restrictServices(version1Of(LedgerOperation::P2pTransferred), {account});
   EXPECT_TRUE(validateSpec(*catalog, allowedReason, service())) << "service not allowed";
   EXPECT_FALSE(validateSpec(*catalog, allowedReason, account));
 
-  catalog->setTemplateEnabled(version1Of(JournalTemplate::P2pTransferred), false);
+  catalog->setOperationEnabled(version1Of(LedgerOperation::P2pTransferred), false);
   EXPECT_TRUE(validateSpec(*catalog, allowedReason, account)) << "kill switch";
 }
 
-TEST(Validation, ManualTemplatesNeedActorAndComment)
+TEST(Validation, ManualOperationsNeedActorAndComment)
 {
   const std::shared_ptr<Catalog> catalog = standardCatalog();
   // The entry's actor and comment are the request's: the request refuses to go without them, and the
-  // chart refuses a journal entry of the template that has none.
+  // chart refuses a journal entry of the operation that has none.
   const std::string withoutActor = R"({"player_id":1,"idempotency_key":"k","reason_id":2,"funds":)" + test::fundsJson(kEur, 10);
   EXPECT_FALSE(BalanceAdjustedValidator::create<boxpp::NlohmannJsonReader>(withoutActor + "}").model);
   const BalanceAdjusted request             = test::request<BalanceAdjustedValidator>(withoutActor + R"(,"actor":"admin:7","comment":"support ticket 42"})");
-  const Result<JournalEntrySpec> adjustment = templates::balance::adjusted(request);
+  const Result<JournalEntrySpec> adjustment = operations::balance::adjusted(request);
   ASSERT_TRUE(adjustment.ok()) << adjustment.error;
   EXPECT_FALSE(validateSpec(*catalog, *adjustment.value, service()));
   const JournalEntrySpec anonymous = changed(*adjustment.value,
@@ -327,7 +327,7 @@ TEST(Types, JsonTextNeverChanges)
 {
   EXPECT_EQ(jsonText(kEur), R"({"currency_id":978,"money_type_id":1})");
   EXPECT_EQ(jsonText(availableAccount(5)), R"({"currency_id":978,"money_type_id":1,"owner_id":5,"ref":"","type_id":1})");
-  EXPECT_EQ(jsonText(templates::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::ExternalRefId>("t1"))),
+  EXPECT_EQ(jsonText(operations::playerInPlayAccount(strong<ledger_api::PlayerId>(5), kEur, strong<ledger_api::ExternalRefId>("t1"))),
             R"({"currency_id":978,"money_type_id":1,"owner_id":5,"ref":"t1","type_id":3})");
   EXPECT_EQ(availableAccount(5).digest(), availableAccount(5).digest());
   EXPECT_EQ(availableAccount(5).digest().size(), 16u);

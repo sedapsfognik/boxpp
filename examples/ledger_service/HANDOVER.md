@@ -28,8 +28,8 @@ Then read one path end to end, top to bottom:
 2. `protocol/spec/models/requests/P2pTransferred.yaml` — what a valid request is (a `Funds` amount is a
    `PositiveCents`, `IdempotencyKey` 1–128 characters). boxpp rejects anything else with 400 before any
    code of ours runs.
-3. `src/HttpAdminPostP2pTransfer.cpp` — the whole handler: one template call.
-4. `ledger/src/ledger/templates/other/P2pTransferred.cpp` (`p2p::transferred`) — the posting rule:
+3. `src/HttpAdminPostP2pTransfer.cpp` — the whole handler: one operation call.
+4. `ledger/src/ledger/operations/other/P2pTransferred.cpp` (`p2p::transferred`) — the posting rule:
    which accounts, which amounts.
 5. `ledger/src/ledger/engine/Ledger.cpp` (`post`, `postCore`) and `engine/detail/PostingRun.cpp`
    (`run()`, one step per stage) — locks, idempotency, planner, postings, the `seq` guard.
@@ -59,10 +59,10 @@ Then read one path end to end, top to bottom:
   append-only (a database trigger enforces it).
 - Idempotency on every posting (same key + same request = `already_posted`, different request =
   conflict), reversals at most once, accounts locked in id order with a `seq` guard.
-- The chart of accounts and the templates of payments, poker, casino, tournaments and promotions;
+- The chart of accounts and the operations of payments, poker, casino, tournaments and promotions;
   this service exposes every one of them, one endpoint per operation.
 - Reconciliation of invariants I1–I11, incremental from checkpoints (I11: linked balances, e.g. rake points = rake × 10⁶).
-- Tests: unit, per template, property-based, a differential test (PostgreSQL storage vs the
+- Tests: unit, per operation, property-based, a differential test (PostgreSQL storage vs the
   in-memory oracle on random operation sequences) and concurrency tests (deadlocks, idempotency
   races, concurrent account creation).
 
@@ -79,9 +79,9 @@ Then read one path end to end, top to bottom:
 | `Currency` numbers are **ISO 4217 numeric codes** (EUR 978) | The standard code, and what the ledger stores: no mapping | The platform's own ids (GBP 1, EUR 2, USD 3), which `protocol/spec/enums/Currency.yaml` in the platform uses; USDT has no ISO code |
 | `UpdateBalanceReason` and `PaymentProvider` are the platform's full enums, same names and numbers, copied from account_service's C++ headers | Any platform reason can be posted and read back | The platform should own them as YAML specs both sides generate from |
 | Fixed reasons per endpoint (deposit `DepositApproveByPp`, P2P `TransferMoneyP2P`, …); the caller gives it for returns, adjustments and reversals | Those are the only ones that vary | A reason on every request |
-| **The spec's YAML enums are the only definition** (account types, templates, owner/ref/link types, money types, currencies, reasons, posting results, storage faults); the ledger library uses the generated enums | One source of truth, no synchronisation step; a new value starts in YAML | Generating the YAML from the C++ chart (the first version) |
-| **`OwnerType`, `RefType`, `LinkType`**, like `AccountType` (tables `ledger_owner_type`, `ledger_ref_type`, `ledger_link_type`; columns `*_type_id`) | One word for every classifier of the chart: there was no difference between a "kind" and a "type" | `OwnerKind`, `RefKind`, `LinkKind` next to `AccountType` |
-| **The ledger never throws**: templates return `Result`, postings `PostingOutcome`, reads `ReadResult`, the storage `StorageResult`; sqlpp11's exceptions are caught in the PostgreSQL storage only | boxpp's error model, everywhere | Exceptions inside the library (the first version) |
+| **The spec's YAML enums are the only definition** (account types, operations, owner/ref/link types, money types, currencies, reasons, posting results, storage faults); the ledger library uses the generated enums | One source of truth, no synchronisation step; a new value starts in YAML | Generating the YAML from the C++ chart (the first version) |
+| **`OwnerType`, `AccountRefType`, `LinkType`**, like `AccountType` (tables `ledger_owner_type`, `ledger_account_ref_type`, `ledger_link_type`; columns `*_type_id`) | One word for every classifier of the chart: there was no difference between a "kind" and a "type" | `OwnerKind`, `RefKind`, `LinkKind` next to `AccountType` |
+| **The ledger never throws**: operations return `Result`, postings `PostingOutcome`, reads `ReadResult`, the storage `StorageResult`; sqlpp11's exceptions are caught in the PostgreSQL storage only | boxpp's error model, everywhere | Exceptions inside the library (the first version) |
 | API keys on both servers | boxpp's simplest auth, enough locally | JWT (boxpp supports it per endpoint) |
 | **Every balance operation account_service performs has an endpoint** ([COMPATIBILITY.md](COMPATIBILITY.md)), limits staying with the callers | account_service's custom updates move to the ledger through the generated client | Limits in the ledger |
 | **Hand results are posted as today's per-player nets** (`PokerHandNetsSettled`): rake from whoever paid it, losers' chips to winners in the order given | The game server sends nets, not pots | Pairwise settlement from pots (`PokerHandSettled`, kept), which needs a game-server change |
@@ -109,6 +109,8 @@ Then read one path end to end, top to bottom:
 | **VolunteerSalary (60)** is spelled right in the ledger's enum | Numbers go on the wire, so the name is the ledger's own | The platform's VolounteerSalary; the platform keeps it, since it stores the name in its database and maps it in its API |
 | **Every posting endpoint takes a batch** — decided: the body is a JSON list of the operation (no wrapper object), the answer a list of Receipts in the same order. Items are independent: each is its own entry and transaction with its own idempotency key, and its Receipt carries its result and error. Per-event arrays inside operations (players[] in cash-outs, prizes[], recipients[]) are not added: a batch of single-player items covers them | gs and account_service batch today; one shape for every operation; a resent batch returns the same entries item by item | An all-or-nothing batch; arrays inside chosen operations; a `/batch` path beside each endpoint |
 | The seed migration (`…_standard_chart.sql`) was **regenerated in place** for the new chart | Nothing is deployed yet; a local database must be recreated (`terraform destroy` + `apply`) | A new migration per chart change — required from the first deployment on |
+| **2026-12-14. `psp_clearing`** (it was `provider_clearing`): account type 70 is the payment service provider's clearing account, named like `house_psp_fee_expense`; a migration renames the code, the number stays — decided | Says whose clearing it is, next to `casino_aggregator_clearing` | `payment_provider_clearing`; keep `provider_clearing` |
+| **2026-12-14. Payment extras are request fields** — decided: `house_absorbed_fee` (`DepositApproved`), `tax` + `tax_country` (`WithdrawalPaid`), `state_row_id` (every payment) are optional fields of the requests, over HTTP and RabbitMQ; `DepositExtras` / `WithdrawalExtras` are gone, and with them the key's state override: a payment's key is always `{transaction}:{operation}` | Everything the library books is reachable through the API, and the HTTP and RabbitMQ twins can't key the same payment differently | Remove the features; keep them library-only |
 | **2026-12-11. No throw, no crash** (boxpp's policy, `.claude/rules/cpp-code.md`): every ledger function is `noexcept`, the storage port's virtuals too (an implementation, a test double included, must be `noexcept`); no `[]`, `.at()`, `front()`/`back()` or `substr` (`<boxpp/CheckedAccess.hpp>`; `ledger_core` adds boxpp's header path, it links nothing of boxpp). What threw or was undefined is now a value: a posting on an account the spec didn't declare is `Invalid` (it was `std::out_of_range`), rows `lockAccounts` didn't return `Unavailable`, an INSERT … RETURNING without a row a `Failed` storage result, a rollback whose legs overflow `PreconditionFailed`; `legsOf` with no `keyOf` gives no legs; `splitRakePoints` and the pot split give zeros for inputs their callers refuse (negative weights, a rake too large to count in points); the reconciler reports a running balance that overflows as I2 and sums entries in 128 bits. The service: a stored value the API can't show is logged and answered 503 (it threw, 500: a spec can't declare 500); a Receipt its model refuses is `boxpp::fatal` (it has no constraint a posting can break); a pool that isn't connected lends a Lease without a connection (`Failed`). `requestHash` hashes byte by byte, the same bytes as before on little-endian machines, so stored hashes still match | A missed case is a value or a crash in tests, never undefined behaviour in production | Exceptions caught in the service (what boxpp's handler guard did) |
 
 ## Open questions
@@ -128,7 +130,7 @@ Then read one path end to end, top to bottom:
    - compensation for a rejected casino bet;
    - `WinLossFinalization` as its own reason;
    - `PokerHandSettled` from the game server's transfers;
-   - reason allow-lists per template;
+   - reason allow-lists per operation;
    - per-service database users and grants;
    - metrics;
    - benchmarks on production-like hardware (the MySQL benchmark was not ported).
@@ -169,6 +171,6 @@ changes boxpp's documented targets, so it's a decision of its own.
 | To… | Change |
 | --- | --- |
 | Add an endpoint | `LedgerService.yaml` + its models + `src/<Endpoint>.cpp` |
-| Add or change a posting rule | `ledger/src/ledger/templates/<module>/<JournalTemplate>.cpp`, with a test in `ledger/tests/` |
+| Add or change a posting rule | `ledger/src/ledger/operations/<module>/<LedgerOperation>.cpp`, with a test in `ledger/tests/` |
 | Change the schema | a new migration in `db/ledger/migrations`, then `tools/boxpp db snapshot examples/ledger_service` |
-| Change the chart | `ledger/src/ledger/templates/chart/StandardCatalog.cpp`, then regenerate the seed and the protocol enums (see `ledger/README.md`) |
+| Change the chart | `ledger/src/ledger/operations/chart/StandardCatalog.cpp`, then regenerate the seed and the protocol enums (see `ledger/README.md`) |

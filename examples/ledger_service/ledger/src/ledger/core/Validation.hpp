@@ -4,7 +4,7 @@
 // type or a model says (an amount above 0, an idempotency key's length, an actor that isn't empty)
 // the generated models already checked when the draft was built.
 
-#include "TemplateDef.hpp"
+#include "LedgerOperationDef.hpp"
 #include "TransferLine.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
@@ -16,7 +16,7 @@
 namespace ledger
 {
 
-// The journal entry against the chart: its template (known, enabled, the reason and the posting
+// The journal entry against the chart: its operation (known, enabled, the reason and the posting
 // `service` allowed, actor and comment where it requires them), its links' types (known, no
 // duplicate), something to post, and every transfer and account it declares. Returns an error or
 // nullopt. `reversal` skips the reason check and reads the flows backwards (a reversal mirrors a
@@ -24,8 +24,8 @@ namespace ledger
 std::optional<std::string> validateSpec(const Catalog& catalog, const JournalEntrySpec& spec, const ServiceName& service, bool reversal = false) noexcept;
 
 // One transfer: two different accounts in one money config, each the shape of its type, on a flow the
-// template allows (reversed for a reversal).
+// operation allows (reversed for a reversal).
 std::optional<std::string>
-validateTransfer(const Catalog& catalog, const TemplateDef& templateDef, const TransferLine& transfer, bool reversal = false) noexcept;
+validateTransfer(const Catalog& catalog, const LedgerOperationDef& operationDef, const TransferLine& transfer, bool reversal = false) noexcept;
 
 } // namespace ledger

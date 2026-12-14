@@ -1,4 +1,4 @@
 name: AccountRef
 type: string
-description: An account's ref - the id of its type's ref type (a table, a bonus, a shard); empty when the type takes none
+description: An account's ref - the id of its type's account ref type (a table, a bonus, a shard); empty when the type takes none
 maxLength: 64

@@ -9,8 +9,8 @@ CREATE TABLE ledger_account_status (
   code  VARCHAR(64) NOT NULL UNIQUE
 );
 
-CREATE TABLE ledger_journal_template (
-  id    INTEGER     PRIMARY KEY,   -- JournalTemplate.yaml
+CREATE TABLE ledger_operation (
+  id    INTEGER     PRIMARY KEY,   -- LedgerOperation.yaml
   code  VARCHAR(64) NOT NULL UNIQUE
 );
 
@@ -33,5 +33,5 @@ CREATE TABLE ledger_currency (
 DROP TABLE ledger_currency;
 DROP TABLE ledger_money_type;
 DROP TABLE ledger_reason;
-DROP TABLE ledger_journal_template;
+DROP TABLE ledger_operation;
 DROP TABLE ledger_account_status;

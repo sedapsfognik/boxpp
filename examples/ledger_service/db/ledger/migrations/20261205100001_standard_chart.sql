@@ -1,4 +1,4 @@
--- Generated from ledger::chart::standardCatalog() (ledger/src/templates/chart.cpp). Do not edit by
+-- Generated from ledger::chart::standardCatalog() (ledger/src/operations/chart.cpp). Do not edit by
 -- hand: a test fails when this file and the C++ catalog differ. Regenerate with ledger_seed_sql.
 
 -- migrate:up
@@ -7,15 +7,15 @@ INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (2, 'house', FALSE
 INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (3, 'external', FALSE);
 INSERT INTO ledger_owner_type (id, code, has_owner_id) VALUES (4, 'pool', FALSE);
 
-INSERT INTO ledger_ref_type (id, code) VALUES (1, 'game_session');
-INSERT INTO ledger_ref_type (id, code) VALUES (2, 'queue_entry');
-INSERT INTO ledger_ref_type (id, code) VALUES (3, 'competition');
-INSERT INTO ledger_ref_type (id, code) VALUES (4, 'counterparty');
-INSERT INTO ledger_ref_type (id, code) VALUES (5, 'campaign');
-INSERT INTO ledger_ref_type (id, code) VALUES (6, 'bonus');
-INSERT INTO ledger_ref_type (id, code) VALUES (7, 'shard');
-INSERT INTO ledger_ref_type (id, code) VALUES (8, 'payment_transaction');
-INSERT INTO ledger_ref_type (id, code) VALUES (9, 'country');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (1, 'game_session');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (2, 'queue_entry');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (3, 'competition');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (4, 'counterparty');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (5, 'campaign');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (6, 'bonus');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (7, 'shard');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (8, 'payment_transaction');
+INSERT INTO ledger_account_ref_type (id, code) VALUES (9, 'country');
 
 INSERT INTO ledger_link_type (id, code) VALUES (1, 'payment_transaction');
 INSERT INTO ledger_link_type (id, code) VALUES (2, 'payment_transaction_state');
@@ -58,7 +58,7 @@ INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_neg
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (55, 'house_psp_fee_expense', 2, 4, TRUE, 'Payment-provider fees the house absorbs.');
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (56, 'house_bad_debt_expense', 2, NULL, TRUE, 'Player debt the house writes off.');
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (57, 'house_managed_float', 2, NULL, TRUE, 'Source and sink of money for house-managed players.');
-INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (70, 'provider_clearing', 3, 4, TRUE, 'Money in transit with a payment provider; must match its settlement reports.');
+INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (70, 'psp_clearing', 3, 4, TRUE, 'Money in transit with a payment provider; must match its settlement reports.');
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (71, 'casino_aggregator_clearing', 3, 4, TRUE, 'Money in transit with a casino aggregator (net casino result, GGR).');
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (72, 'tax_payable', 3, 9, FALSE, 'Country tax we withhold from players and owe to a tax authority.');
 INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_negative, notes) VALUES (73, 'house_fx_position', 2, NULL, TRUE, 'Open currency exposure from conversions, one per currency (its money config).');
@@ -68,5 +68,5 @@ INSERT INTO ledger_account_type (id, code, owner_type_id, ref_type_id, allow_neg
 -- migrate:down
 DELETE FROM ledger_account_type;
 DELETE FROM ledger_link_type;
-DELETE FROM ledger_ref_type;
+DELETE FROM ledger_account_ref_type;
 DELETE FROM ledger_owner_type;

@@ -6,7 +6,7 @@
 namespace ledger
 {
 
-// A value that a template or the catalog may refuse to build: `value` when ok(), `error` otherwise.
+// A value that an operation or the catalog may refuse to build: `value` when ok(), `error` otherwise.
 template<class T>
 struct Result
 {

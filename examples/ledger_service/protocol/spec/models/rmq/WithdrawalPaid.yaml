@@ -7,3 +7,5 @@ properties:
   event:
     const: withdrawal_paid
   fee_to_house: optional<Funds> # The part of the funds the house keeps (same money type and currency)
+  tax: optional<Funds> # The part withheld for a tax authority (tax_payable), same money type and currency
+  tax_country: optional<CountryCode> # The tax's country; required with a tax

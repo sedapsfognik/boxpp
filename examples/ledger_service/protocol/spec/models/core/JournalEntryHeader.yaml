@@ -1,5 +1,5 @@
 name: JournalEntryHeader
-type: JournalTemplateRef
+type: LedgerOperationRef
 description: What a journal entry is - its posting rule, why, who posted it - without its transfers
 properties:
   reason_id: UpdateBalanceReason

@@ -18,7 +18,7 @@ casino bonus wallet v2 is from `origin/fix/welcome-pack-withdrawal-v2`, which ca
 - the daily-bonus period and the birthday prize.
 
 The caller applies them and posts the amount it allowed. The ledger enforces only what keeps it
-correct: no overdraft on a non-negative account, closed accounts, idempotency, and the template's
+correct: no overdraft on a non-negative account, closed accounts, idempotency, and the operation's
 allowed flows.
 
 ## Reasons → endpoints
@@ -70,7 +70,7 @@ abbreviations:
 | 80–82 | DepositRefundedByPrm… | `POST /deposit/refund` (after `POST /deposit/hold`) | DepositRefunded (4) | The held deposit → the provider. A deposit PRM holds goes provider → `player_deposit_hold` with `POST /deposit/hold` (DepositHeld, #102); `POST /deposit/release` (DepositReleased, #103) pays it to the player, debt first. Today the deposit is held without a credit and credited later via #5. |
 | 83 | PresavedBalance | `POST /balance/open` | BalanceOpened (61) | house_opening_balance → A, with its own key. |
 | 93 | CasinoBonusCompleted | `POST /casino/bonus/settle` (`completed: true`) | CasinoBonusSettled (49) | Held winnings, then bonus money, → A within the allowance. The rest is forfeited. The principal is unlocked. |
-| 96 | CasinoBonusForfeiture | `POST /casino/bonus/settle` (`completed: false`); `POST /withdrawal/request` (`bonus_forfeiture`) | CasinoBonusSettled (49) / WithdrawalRequested (5) | Held winnings → house_bonus_forfeit, principal → A. |
+| 96 | CasinoBonusForfeiture | `POST /casino/bonus/settle` (`completed: false`); `POST /withdrawal/request` (`bonus_forfeiture`: one entry under the request's reason 41, so 96 isn't stored there) | CasinoBonusSettled (49) / WithdrawalRequested (5) | Held winnings → house_bonus_forfeit, principal → A. |
 | 97–101 | CasinoDepositReserved, CasinoDepositReleased, CasinoBonusActivated, TournamentClosed, CurrencyConverted | `POST /casino/deposit/reserve`, `/casino/deposit/release`, `/casino/bonus/activate`, `/tournament/close`, `/currency/convert` | 45, 46, 47, 36, 62 (the same names) | Money the ledger books where account_service moves none or writes no audit row. New in the platform's enum too (HANDOVER, D-R1). |
 | 102–106 | DepositHeld, DepositReleased, FundsConfiscated, DepositChargedBack, DebtWrittenOff | `POST /deposit/hold`, `/deposit/release`, `/funds/confiscate`, `/deposit/charge_back`, `/debt/write_off` | 2, 3, 9, 10, 11 (the same names) | Holds, chargebacks, confiscations and debt write-offs, which account_service has no reason for. Confiscation and write-off need an actor and a comment. New in the platform's enum too (HANDOVER, D-R7). |
 | 0, 6, 53, 64 | Invalid, PendingWithdrawal, deprecated | — | — | Never posted. account_service throws on them too. |

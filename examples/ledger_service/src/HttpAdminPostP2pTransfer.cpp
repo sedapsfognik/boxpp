@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostP2pTransfer.hpp"
 
-#include "ledger/templates/other/OtherTemplates.hpp"
+#include "ledger/operations/other/OtherOperations.hpp"
 #include "src/glue/Batch.hpp"
 #include "src/glue/Receipts.hpp"
 
@@ -12,7 +12,7 @@ namespace
 {
 Receipt postItem(const P2pTransferred& body) noexcept
 {
-  return ledger_service::receiptOfPosting(ledger::templates::p2p::transferred(body));
+  return ledger_service::receiptOfPosting(ledger::operations::p2p::transferred(body));
 }
 } // namespace
 

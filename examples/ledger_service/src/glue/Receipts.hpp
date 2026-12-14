@@ -19,7 +19,7 @@ namespace ledger_service
 // postInTransaction answers it) means the database stayed busy: Unavailable.
 Receipt receiptOf(const PostingOutcome& outcome) noexcept;
 
-// A template's journal entry, posted, as its Receipt; a template's refusal is Invalid.
+// An operation's journal entry, posted, as its Receipt; an operation's refusal is Invalid.
 Receipt receiptOfPosting(const ledger::Result<ledger::JournalEntrySpec>& spec) noexcept;
 
 // An item the handler refuses before posting (Invalid, PreconditionFailed, Unavailable).

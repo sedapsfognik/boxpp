@@ -1,6 +1,0 @@
-name: JournalTemplateRef
-type: object
-description: The posting rule that produced a journal entry, and its version (a changed rule is a new version; old entries keep theirs)
-properties:
-  template_id: JournalTemplate
-  template_version: TemplateVersion

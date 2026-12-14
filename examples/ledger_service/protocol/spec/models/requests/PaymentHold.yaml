@@ -9,3 +9,4 @@ properties:
   provider: PaymentProvider
   transaction_id: uuid # The held deposit's transaction uuid
   provider_tx_id: optional<ExternalRefId> # The provider's own transaction id, when known
+  state_row_id: optional<ExternalRefId> # The platform's payment state row, when the caller has one (PaymentTransactionState)

@@ -6,7 +6,7 @@
 #   docker build -f examples/ledger_service/docker/Dockerfile.builder -t ledger-service --progress=plain .
 #
 # The tester stage runs boxpp's own tests (generators, core) and the ledger's
-# against real servers — unit, template, property, the differential test
+# against real servers — unit, operation, property, the differential test
 # (PostgreSQL vs the in-memory oracle) and the concurrency tests — so the image
 # only exists when they all pass.
 # =============================================================================

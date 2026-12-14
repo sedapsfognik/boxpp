@@ -8,3 +8,4 @@ description: >
 properties:
   event:
     const: deposit_approved
+  house_absorbed_fee: optional<Funds> # The provider's fee the house pays (house_psp_fee_expense), in the funds' money type and currency

@@ -2,6 +2,6 @@ name: PlayerOperationWithReason
 type: PlayerOperation
 description: >
   A player operation whose reason the caller chooses (the platform's UpdateBalanceReason, checked
-  against the template's allowed reasons).
+  against the operation's allowed reasons).
 properties:
   reason_id: UpdateBalanceReason

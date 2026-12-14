@@ -1,12 +1,12 @@
 #include "AccountFlowValidator.hpp"
+#include "AccountRefTypeDefValidator.hpp"
 #include "AccountTypeDefValidator.hpp"
 #include "JournalEntryDataValidator.hpp"
+#include "LedgerOperationDefValidator.hpp"
 #include "LinkTypeDefValidator.hpp"
 #include "OwnerTypeDefValidator.hpp"
 #include "PokerBoughtInValidator.hpp"
 #include "PromoCreditedValidator.hpp"
-#include "RefTypeDefValidator.hpp"
-#include "TemplateDefValidator.hpp"
 #include "generated/cpp/types/CatalogCode.hpp"
 #include "generated/cpp/types/CatalogNotes.hpp"
 #include "ledger/core/AsCents.hpp"
@@ -18,16 +18,16 @@
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/engine/Ledger.hpp"
+#include "ledger/operations/Accounts.hpp"
+#include "ledger/operations/JournalEntries.hpp"
+#include "ledger/operations/Links.hpp"
+#include "ledger/operations/Transfers.hpp"
+#include "ledger/operations/chart/LedgerOperationVersions.hpp"
+#include "ledger/operations/other/OtherOperations.hpp"
+#include "ledger/operations/poker/PokerOperations.hpp"
 #include "ledger/reconcile/IsClean.hpp"
 #include "ledger/reconcile/Reconciler.hpp"
 #include "ledger/storage/MemoryStorage.hpp"
-#include "ledger/templates/Accounts.hpp"
-#include "ledger/templates/JournalEntries.hpp"
-#include "ledger/templates/Links.hpp"
-#include "ledger/templates/Transfers.hpp"
-#include "ledger/templates/chart/TemplateVersions.hpp"
-#include "ledger/templates/other/OtherTemplates.hpp"
-#include "ledger/templates/poker/PokerTemplates.hpp"
 #include "support/CheckedReads.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
@@ -69,26 +69,26 @@ JournalEntrySpec changed(const JournalEntrySpec& spec, const std::function<void(
 {
   JournalEntryDraft::Fields fields = spec.fields();
   change(fields);
-  return must(templates::journalEntrySpec(fields, spec.planner));
+  return must(operations::journalEntrySpec(fields, spec.planner));
 }
 
-// A journal entry of `journalTemplate` (version 1) for `reason`: these transfers and links, or none and the
+// A journal entry of `ledgerOperation` (version 1) for `reason`: these transfers and links, or none and the
 // planner, which may read `reads`.
-JournalEntrySpec draft(const JournalTemplate journalTemplate,
+JournalEntrySpec draft(const LedgerOperation ledgerOperation,
                        const UpdateBalanceReason reason,
                        std::vector<TransferLine> transfers,
                        std::vector<JournalEntryLink> links = {},
                        std::vector<Account> reads          = {},
                        Planner planner                     = nullptr) noexcept
 {
-  return must(templates::journalEntrySpec(
+  return must(operations::journalEntrySpec(
     {
-      .template_id      = journalTemplate,
-      .template_version = version1(),
-      .reason_id        = reason,
-      .links            = std::move(links),
-      .transfers        = std::move(transfers),
-      .reads            = std::move(reads),
+      .operation_id      = ledgerOperation,
+      .operation_version = version1(),
+      .reason_id         = reason,
+      .links             = std::move(links),
+      .transfers         = std::move(transfers),
+      .reads             = std::move(reads),
     },
     std::move(planner)));
 }
@@ -96,7 +96,7 @@ JournalEntrySpec draft(const JournalTemplate journalTemplate,
 // A P2pTransferred whose transfers the planner decides, reading `reads`.
 JournalEntrySpec plannedEntry(std::vector<Account> reads, Planner planner) noexcept
 {
-  return draft(JournalTemplate::P2pTransferred, UpdateBalanceReason::TransferMoneyP2P, {}, {}, std::move(reads), std::move(planner));
+  return draft(LedgerOperation::P2pTransferred, UpdateBalanceReason::TransferMoneyP2P, {}, {}, std::move(reads), std::move(planner));
 }
 
 // The chart's definitions, from their parts.
@@ -112,7 +112,7 @@ OwnerTypeDef ownerTypeDef(const OwnerType id, const std::string& code, const boo
 AccountTypeDef accountTypeDef(const AccountType id,
                               const std::string& code,
                               const OwnerType owner,
-                              const std::optional<RefType>& ref,
+                              const std::optional<AccountRefType>& ref,
                               const bool allowNegative,
                               const std::string& notes) noexcept
 {
@@ -126,7 +126,7 @@ AccountTypeDef accountTypeDef(const AccountType id,
   });
 }
 
-TemplateDef templateDef(const JournalTemplate id, const std::string& code, const std::vector<std::pair<AccountType, AccountType>>& flows) noexcept
+LedgerOperationDef operationDef(const LedgerOperation id, const std::string& code, const std::vector<std::pair<AccountType, AccountType>>& flows) noexcept
 {
   std::vector<AccountFlow> allowed;
   for (const auto& [from, to] : flows)
@@ -136,13 +136,13 @@ TemplateDef templateDef(const JournalTemplate id, const std::string& code, const
       .to_type_id   = to,
     }));
   }
-  return test::make<TemplateDefValidator>({
-    .template_id      = id,
-    .template_version = version1(),
-    .code             = strong<ledger_api::CatalogCode>(code),
-    .flows            = allowed,
-    .requires_actor   = false,
-    .enabled          = true,
+  return test::make<LedgerOperationDefValidator>({
+    .operation_id      = id,
+    .operation_version = version1(),
+    .code              = strong<ledger_api::CatalogCode>(code),
+    .flows             = allowed,
+    .requires_actor    = false,
+    .enabled           = true,
   });
 }
 
@@ -152,7 +152,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
 {
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 100);
-  const JournalEntryLink round = templates::gameRoundLink(strong<ledger_api::ExternalRefId>("r1"));
+  const JournalEntryLink round = operations::gameRoundLink(strong<ledger_api::ExternalRefId>("r1"));
   const JournalEntrySpec spec  = changed(p2pSpec(1, 2, 30, "t1"),
                                         [&round](JournalEntryDraft::Fields& fields) noexcept
                                         {
@@ -166,7 +166,7 @@ TEST(Engine, PostsTransfersAndDerivesPostings)
   ASSERT_EQ(posted.transfers().size(), 1u);
   const std::optional<JournalEntryData> entry = memoryLedger.journalEntry(posted);
   ASSERT_TRUE(entry);
-  EXPECT_EQ(JournalEntryDataValidator::toJournalTemplateRef(*entry), version1Of(JournalTemplate::P2pTransferred));
+  EXPECT_EQ(JournalEntryDataValidator::toLedgerOperationRef(*entry), version1Of(LedgerOperation::P2pTransferred));
   EXPECT_EQ(test::plainValue(entry->idempotency_key()), "t1");
   ASSERT_EQ(entry->links().size(), 1u);
   ASSERT_EQ(entry->transfers().size(), 1u);
@@ -217,10 +217,10 @@ TEST(Engine, NegativeAllowedOnlyWhereTheTypeSaysSo)
 {
   MemoryLedger memoryLedger;
   // house_bonus_expense may go negative (it is the source of promo money).
-  const PostingOutcome credited = memoryLedger.ledger.post(templates::promo::credited(test::request<PromoCreditedValidator>(
+  const PostingOutcome credited = memoryLedger.ledger.post(operations::promo::credited(test::request<PromoCreditedValidator>(
     R"({"player_id":1,"idempotency_key":"p1","reason_id":19,"campaign_id":"welcome","funds":)" + test::fundsJson(kEur, 50) + "}")));
   ASSERT_EQ(credited.result(), PostingResult::Posted) << test::refusalWords(credited);
-  EXPECT_EQ(memoryLedger.balance(templates::houseBonusExpenseAccount(kEur, strong<ledger_api::ExternalRefId>("welcome"))), -50);
+  EXPECT_EQ(memoryLedger.balance(operations::houseBonusExpenseAccount(kEur, strong<ledger_api::ExternalRefId>("welcome"))), -50);
 }
 
 TEST(Engine, ClosedAccountsRejectPostings)
@@ -249,7 +249,7 @@ TEST(Engine, CloseAfterRequiresZeroBalance)
   const JournalEntrySpec emptying = changed(closing,
                                             [](JournalEntryDraft::Fields& fields) noexcept
                                             {
-                                              fields.transfers = {templates::transfer(availableAccount(1), availableAccount(2), strong<PositiveCents>(10))};
+                                              fields.transfers = {operations::transfer(availableAccount(1), availableAccount(2), strong<PositiveCents>(10))};
                                             });
   ASSERT_EQ(memoryLedger.ledger.post(emptying).result(), PostingResult::Posted);
   EXPECT_EQ(test::statusOf(memoryLedger.account(availableAccount(1))), AccountStatus::Closed);
@@ -264,8 +264,8 @@ TEST(Engine, PlannerDecidesOnLockedBalances)
     {availableAccount(1), availableAccount(2)},
     [](const BalanceView& balances) noexcept
     {
-      return templates::moves({templates::transferIfAny(availableAccount(1), availableAccount(2), asCents(balances.balance(availableAccount(1)) / 2)),
-                               templates::transferIfAny(availableAccount(2), availableAccount(1), asCents(0))});
+      return operations::moves({operations::transferIfAny(availableAccount(1), availableAccount(2), asCents(balances.balance(availableAccount(1)) / 2)),
+                                operations::transferIfAny(availableAccount(2), availableAccount(1), asCents(0))});
     }));
   ASSERT_EQ(halved.result(), PostingResult::Posted) << test::refusalWords(halved);
   EXPECT_EQ(memoryLedger.available(1), 20);
@@ -295,7 +295,7 @@ TEST(Engine, PlannerRejectionsAndMisuse)
     plannedEntry({availableAccount(1)},
                  [](const BalanceView&) noexcept
                  {
-                   return ledger::planned({templates::transfer(availableAccount(1), availableAccount(9), strong<PositiveCents>(1))});
+                   return ledger::planned({operations::transfer(availableAccount(1), availableAccount(9), strong<PositiveCents>(1))});
                  });
   EXPECT_EQ(memoryLedger.ledger.post(undeclaredTarget).result(), PostingResult::Invalid);
 
@@ -353,10 +353,10 @@ TEST(Engine, MultiMoneyConfigEntryBalancesPerMoneyConfig)
   MemoryLedger memoryLedger;
   memoryLedger.fund(1, 100, kEur);
   memoryLedger.fund(1, 100, kUsd);
-  const JournalEntrySpec inTwoCurrencies = draft(JournalTemplate::P2pTransferred,
+  const JournalEntrySpec inTwoCurrencies = draft(LedgerOperation::P2pTransferred,
                                                  UpdateBalanceReason::TransferMoneyP2P,
-                                                 {templates::transfer(availableAccount(1, kEur), availableAccount(2, kEur), strong<PositiveCents>(10)),
-                                                  templates::transfer(availableAccount(1, kUsd), availableAccount(2, kUsd), strong<PositiveCents>(20))});
+                                                 {operations::transfer(availableAccount(1, kEur), availableAccount(2, kEur), strong<PositiveCents>(10)),
+                                                  operations::transfer(availableAccount(1, kUsd), availableAccount(2, kUsd), strong<PositiveCents>(20))});
   ASSERT_EQ(memoryLedger.ledger.post(inTwoCurrencies).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(2, kUsd), 20);
   EXPECT_TRUE(isClean(memoryLedger.reconcile()));
@@ -403,7 +403,7 @@ TEST(Engine, BalancesOfOwner)
   memoryLedger.fund(1, 100);
   memoryLedger.fund(1, 7, kUsd);
   ASSERT_EQ(memoryLedger.ledger
-              .post(templates::poker::boughtIn(test::request<PokerBoughtInValidator>(
+              .post(operations::poker::boughtIn(test::request<PokerBoughtInValidator>(
                 R"({"player_id":1,"idempotency_key":"b","reason_id":12,"table_id":"t1","funds":)" + test::fundsJson(kEur, 40) + "}")))
               .result(),
             PostingResult::Posted);
@@ -426,8 +426,8 @@ TEST(Engine, WorksOnAnyCatalog)
   const std::shared_ptr<Catalog> catalog = std::make_shared<Catalog>();
   catalog->addOwnerType(ownerTypeDef(OwnerType::Player, "player", true));
   catalog->addOwnerType(ownerTypeDef(OwnerType::House, "house", false));
-  catalog->addRefType(test::make<RefTypeDefValidator>({
-    .id   = RefType::GameSession,
+  catalog->addAccountRefType(test::make<AccountRefTypeDefValidator>({
+    .id   = AccountRefType::GameSession,
     .code = strong<ledger_api::CatalogCode>("seat"),
   }));
   catalog->addLinkType(test::make<LinkTypeDefValidator>({
@@ -435,13 +435,13 @@ TEST(Engine, WorksOnAnyCatalog)
     .code = strong<ledger_api::CatalogCode>("game_round"),
   }));
   catalog->addAccountType(accountTypeDef(AccountType::PlayerAvailable, "cash", OwnerType::Player, std::nullopt, false, "Cash"));
-  catalog->addAccountType(accountTypeDef(AccountType::PlayerInPlay, "seat", OwnerType::Player, RefType::GameSession, false, "Chips at a seat"));
+  catalog->addAccountType(accountTypeDef(AccountType::PlayerInPlay, "seat", OwnerType::Player, AccountRefType::GameSession, false, "Chips at a seat"));
   catalog->addAccountType(accountTypeDef(AccountType::HouseRake, "dealer_bank", OwnerType::House, std::nullopt, true, "House bank"));
   catalog->addAccountType(accountTypeDef(AccountType::HouseOpeningBalance, "opening", OwnerType::House, std::nullopt, true, "Opening"));
-  catalog->addTemplate(templateDef(JournalTemplate::BalanceOpened, "fund", {{AccountType::HouseOpeningBalance, AccountType::PlayerAvailable}}));
-  catalog->addTemplate(templateDef(JournalTemplate::PokerBoughtIn, "sit", {{AccountType::PlayerAvailable, AccountType::PlayerInPlay}}));
-  catalog->addTemplate(templateDef(
-    JournalTemplate::PokerHandSettled, "settle", {{AccountType::PlayerInPlay, AccountType::HouseRake}, {AccountType::HouseRake, AccountType::PlayerInPlay}}));
+  catalog->addOperation(operationDef(LedgerOperation::BalanceOpened, "fund", {{AccountType::HouseOpeningBalance, AccountType::PlayerAvailable}}));
+  catalog->addOperation(operationDef(LedgerOperation::PokerBoughtIn, "sit", {{AccountType::PlayerAvailable, AccountType::PlayerInPlay}}));
+  catalog->addOperation(operationDef(
+    LedgerOperation::PokerHandSettled, "settle", {{AccountType::PlayerInPlay, AccountType::HouseRake}, {AccountType::HouseRake, AccountType::PlayerInPlay}}));
   ASSERT_TRUE(catalog->ok()) << test::firstError(*catalog);
 
   const auto storage = std::make_shared<MemoryStorage>();
@@ -450,23 +450,24 @@ TEST(Engine, WorksOnAnyCatalog)
   const Account seatAccount = test::anyAccount(AccountType::PlayerInPlay, 1, kEur, "shoe-7:seat-2");
   const Account bankAccount = test::anyAccount(AccountType::HouseRake, 0, kEur);
   ASSERT_EQ(ledger
-              .post(draft(JournalTemplate::BalanceOpened,
+              .post(draft(LedgerOperation::BalanceOpened,
                           UpdateBalanceReason::Initial,
-                          {templates::transfer(test::anyAccount(AccountType::HouseOpeningBalance, 0, kEur), availableAccount(1), strong<PositiveCents>(100))}))
+                          {operations::transfer(test::anyAccount(AccountType::HouseOpeningBalance, 0, kEur), availableAccount(1), strong<PositiveCents>(100))}))
               .result(),
             PostingResult::Posted);
-  ASSERT_EQ(ledger
-              .post(draft(
-                JournalTemplate::PokerBoughtIn, UpdateBalanceReason::BuyIn, {templates::transfer(availableAccount(1), seatAccount, strong<PositiveCents>(50))}))
-              .result(),
-            PostingResult::Posted);
+  ASSERT_EQ(
+    ledger
+      .post(
+        draft(LedgerOperation::PokerBoughtIn, UpdateBalanceReason::BuyIn, {operations::transfer(availableAccount(1), seatAccount, strong<PositiveCents>(50))}))
+      .result(),
+    PostingResult::Posted);
   // The split hand is a group ref, the round is a generic game_round link.
   const PostingOutcome settled =
-    ledger.post(draft(JournalTemplate::PokerHandSettled,
+    ledger.post(draft(LedgerOperation::PokerHandSettled,
                       UpdateBalanceReason::WinLoss,
-                      {templates::transfer(seatAccount, bankAccount, strong<PositiveCents>(10), strong<ledger_api::GroupRef>("split-1")),
-                       templates::transfer(bankAccount, seatAccount, strong<PositiveCents>(20), strong<ledger_api::GroupRef>("split-2"))},
-                      {templates::gameRoundLink(strong<ledger_api::ExternalRefId>("bj-round-1"))}));
+                      {operations::transfer(seatAccount, bankAccount, strong<PositiveCents>(10), strong<ledger_api::GroupRef>("split-1")),
+                       operations::transfer(bankAccount, seatAccount, strong<PositiveCents>(20), strong<ledger_api::GroupRef>("split-2"))},
+                      {operations::gameRoundLink(strong<ledger_api::ExternalRefId>("bj-round-1"))}));
   ASSERT_EQ(settled.result(), PostingResult::Posted) << test::refusalWords(settled);
   EXPECT_EQ(test::CheckedReads{ledger}.balance(seatAccount), 60);
   Reconciler reconciler(*catalog, *storage);

@@ -1,7 +1,7 @@
 -- The ledger's core schema (PostgreSQL). Game-agnostic: everything domain-specific (account
--- types, ref types, link types) is seed data owned by the template modules, see the next migration.
+-- types, account ref types, link types) is seed data owned by the operation modules, see the next migration.
 --
--- Ids of the catalog tables are the C++ catalog's (ledger/src/templates/chart.cpp); row ids of
+-- Ids of the catalog tables are the C++ catalog's (ledger/src/operations/chart.cpp); row ids of
 -- accounts, entries, transfers and postings are the database's. Amounts are signed minor units
 -- (BIGINT), never floating point. Text compares exactly (PostgreSQL's equality is byte-wise), so
 -- refs and idempotency keys that differ only in case or trailing spaces are different.
@@ -13,7 +13,7 @@ CREATE TABLE ledger_owner_type (
   has_owner_id  BOOLEAN     NOT NULL                -- player: yes (owner_id = player id); house: no (owner_id = 0)
 );
 
-CREATE TABLE ledger_ref_type (
+CREATE TABLE ledger_account_ref_type (
   id    INTEGER     PRIMARY KEY,
   code  VARCHAR(32) NOT NULL UNIQUE
 );
@@ -27,7 +27,7 @@ CREATE TABLE ledger_account_type (
   id             INTEGER       PRIMARY KEY,
   code           VARCHAR(64)   NOT NULL UNIQUE,
   owner_type_id  INTEGER       NOT NULL REFERENCES ledger_owner_type (id),
-  ref_type_id    INTEGER       NULL REFERENCES ledger_ref_type (id),   -- NULL: the type takes no ref
+  ref_type_id    INTEGER       NULL REFERENCES ledger_account_ref_type (id),   -- NULL: the type takes no ref
   allow_negative BOOLEAN       NOT NULL DEFAULT FALSE,
   notes          VARCHAR(1024) NOT NULL
 );
@@ -50,8 +50,8 @@ CREATE INDEX idx_ledger_account_owner ON ledger_account (owner_id, type_id);
 
 CREATE TABLE ledger_journal_entry (
   id                        BIGSERIAL     PRIMARY KEY,
-  template_id               INTEGER       NOT NULL,
-  template_version          INTEGER       NOT NULL,
+  operation_id               INTEGER       NOT NULL,
+  operation_version          INTEGER       NOT NULL,
   reason_id                 BIGINT        NOT NULL,
   service                   VARCHAR(32)   NOT NULL,
   idempotency_key           VARCHAR(128)  NULL UNIQUE,
@@ -133,6 +133,6 @@ DROP TABLE ledger_journal_entry;
 DROP TABLE ledger_account;
 DROP TABLE ledger_account_type;
 DROP TABLE ledger_link_type;
-DROP TABLE ledger_ref_type;
+DROP TABLE ledger_account_ref_type;
 DROP TABLE ledger_owner_type;
 DROP FUNCTION ledger_append_only();

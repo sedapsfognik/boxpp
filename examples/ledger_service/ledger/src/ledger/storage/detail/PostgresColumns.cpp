@@ -71,11 +71,11 @@ template std::int64_t exclusiveLowerBound(const std::optional<Seq>&) noexcept;
 template std::int64_t enumAsBigint(AccountStatus) noexcept;
 template std::int64_t enumAsBigint(AccountType) noexcept;
 template std::int64_t enumAsBigint(Currency) noexcept;
-template std::int64_t enumAsBigint(JournalTemplate) noexcept;
+template std::int64_t enumAsBigint(LedgerOperation) noexcept;
 template std::int64_t enumAsBigint(LinkType) noexcept;
 template std::int64_t enumAsBigint(MoneyType) noexcept;
 template std::int64_t enumAsBigint(OwnerType) noexcept;
-template std::int64_t enumAsBigint(RefType) noexcept;
+template std::int64_t enumAsBigint(AccountRefType) noexcept;
 template std::int64_t enumAsBigint(UpdateBalanceReason) noexcept;
 
 // The strong texts the ledger's tables store.

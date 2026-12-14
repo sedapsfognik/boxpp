@@ -1,0 +1,4 @@
+name: LedgerOperationVersion
+type: u16
+description: The version of an operation; a changed rule is a new version, old entries keep theirs
+minimum: 1

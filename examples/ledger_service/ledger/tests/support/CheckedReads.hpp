@@ -27,7 +27,7 @@ struct CheckedReads
   std::optional<JournalEntryData> journalEntry(const PostingOutcome& outcome) const noexcept;
   std::vector<JournalEntryData> journalEntriesByLink(const JournalEntryLink& link) const noexcept;
   std::vector<AccountData> balancesOf(OwnerType ownerType, std::uint64_t owner, const std::optional<MoneyConfig>& moneyConfig = std::nullopt) const noexcept;
-  std::optional<JournalEntryId> latestJournalEntryOf(std::uint64_t owner, AccountType type, JournalTemplate journalTemplate) const noexcept;
+  std::optional<JournalEntryId> latestJournalEntryOf(std::uint64_t owner, AccountType type, LedgerOperation ledgerOperation) const noexcept;
 
   const Ledger& ledger;
 };

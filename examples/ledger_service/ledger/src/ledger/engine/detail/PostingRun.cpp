@@ -143,13 +143,13 @@ AccountBalance balanceOfAccount(const AccountData& account, const bool closed) n
 
 PostingRun::PostingRun(StorageTx& tx,
                        const Catalog& catalog,
-                       const TemplateDef& templateDef,
+                       const LedgerOperationDef& operationDef,
                        const JournalEntrySpec& spec,
                        const ServiceName& service,
                        const std::optional<JournalEntryId>& reverses) noexcept
   : tx_(tx)
   , catalog_(catalog)
-  , templateDef_(templateDef)
+  , operationDef_(operationDef)
   , spec_(spec)
   , service_(service)
   , reverses_(reverses)
@@ -368,7 +368,7 @@ std::optional<PostingOutcome> PostingRun::runPlanner() noexcept
   }
   for (const TransferLine& transferLine : plan.transfers())
   {
-    if (const std::optional<std::string> error = validateTransfer(catalog_, templateDef_, transferLine, reverses_.has_value()))
+    if (const std::optional<std::string> error = validateTransfer(catalog_, operationDef_, transferLine, reverses_.has_value()))
     {
       return outcome(PostingResult::Invalid, "planner: " + *error);
     }
@@ -460,7 +460,7 @@ std::optional<PostingOutcome> PostingRun::computeLegs() noexcept
       return outcome(PostingResult::Invalid, debited.value ? credited.error : debited.error);
     }
     // Every posting, not just the final balance: the reconciler checks each balance_after (I4), so
-    // a template that dips an account below zero inside the journal entry is refused here.
+    // an operation that dips an account below zero inside the journal entry is refused here.
     const AccountTypeDef* const fromType = catalog_.accountType(transferLine.from().type_id());
     if (!fromType)
     {
@@ -555,8 +555,8 @@ Result<NewJournalEntryData> PostingRun::newJournalEntry() const noexcept
     return Result<NewJournalEntryData>::fail(storedHash.error);
   }
   return asResult(NewJournalEntryDataValidator::create({
-    .template_id               = spec_.template_id(),
-    .template_version          = spec_.template_version(),
+    .operation_id              = spec_.operation_id(),
+    .operation_version         = spec_.operation_version(),
     .reason_id                 = spec_.reason_id(),
     .service                   = service_,
     .idempotency_key           = spec_.idempotency_key(),

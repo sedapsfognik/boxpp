@@ -3,7 +3,7 @@
 #include "src/glue/LedgerReads.hpp"
 
 // GET /entries/{journal_entry_id} on the `public` server: one journal entry as the ledger stored it — the
-// template that posted it, why, and every transfer and posting — accounts, templates and reasons
+// operation that posted it, why, and every transfer and posting — accounts, operations and reasons
 // as the protocol's enums.
 
 BOXPP_HTTP(LedgerService, JournalEntryRef, query)

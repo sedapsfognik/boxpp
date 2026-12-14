@@ -1,7 +1,7 @@
 #include "ledger/core/Catalog.hpp"
 
-#include "JournalTemplateRefValidator.hpp"
-#include "TemplateDefValidator.hpp"
+#include "LedgerOperationDefValidator.hpp"
+#include "LedgerOperationRefValidator.hpp"
 #include "ledger/core/AsResult.hpp"
 
 #include <algorithm>
@@ -20,9 +20,9 @@ std::string name(const AccountType type) noexcept
   return ledger_api::toStringStd(type);
 }
 
-std::string name(const JournalTemplateRef& ref) noexcept
+std::string name(const LedgerOperationRef& ref) noexcept
 {
-  return ledger_api::toStringStd(ref.template_id()) + " v" + ref.template_version().toString();
+  return ledger_api::toStringStd(ref.operation_id()) + " v" + ref.operation_version().toString();
 }
 } // namespace
 
@@ -37,9 +37,10 @@ std::optional<std::string> Catalog::addOwnerType(const OwnerTypeDef& definition)
   return ownerTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate owner type " + ledger_api::toStringStd(definition.id()));
 }
 
-std::optional<std::string> Catalog::addRefType(const RefTypeDef& definition) noexcept
+std::optional<std::string> Catalog::addAccountRefType(const AccountRefTypeDef& definition) noexcept
 {
-  return refTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate ref type " + ledger_api::toStringStd(definition.id()));
+  return accountRefTypes_.emplace(definition.id(), definition).second ? std::nullopt
+                                                                      : fail("duplicate account ref type " + ledger_api::toStringStd(definition.id()));
 }
 
 std::optional<std::string> Catalog::addLinkType(const LinkTypeDef& definition) noexcept
@@ -54,9 +55,9 @@ std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& definit
   {
     return fail("account type " + code + ": unknown owner type");
   }
-  if (definition.ref_type_id() && !refType(*definition.ref_type_id()))
+  if (definition.ref_type_id() && !accountRefType(*definition.ref_type_id()))
   {
-    return fail("account type " + code + ": unknown ref type");
+    return fail("account type " + code + ": unknown account ref type");
   }
   const bool codeTaken = std::any_of(accountTypes_.begin(),
                                      accountTypes_.end(),
@@ -71,17 +72,17 @@ std::optional<std::string> Catalog::addAccountType(const AccountTypeDef& definit
   return accountTypes_.emplace(definition.id(), definition).second ? std::nullopt : fail("duplicate account type " + name(definition.id()));
 }
 
-std::optional<std::string> Catalog::addTemplate(const TemplateDef& definition) noexcept
+std::optional<std::string> Catalog::addOperation(const LedgerOperationDef& definition) noexcept
 {
   for (const AccountFlow& flow : definition.flows())
   {
     if (!accountType(flow.from_type_id()) || !accountType(flow.to_type_id()))
     {
-      return fail("template " + definition.code().value() + ": flow references an unknown account type");
+      return fail("operation " + definition.code().value() + ": flow references an unknown account type");
     }
   }
-  const JournalTemplateRef ref = TemplateDefValidator::toJournalTemplateRef(definition);
-  return templates_.emplace(ref, definition).second ? std::nullopt : fail("duplicate template " + name(ref));
+  const LedgerOperationRef ref = LedgerOperationDefValidator::toLedgerOperationRef(definition);
+  return operations_.emplace(ref, definition).second ? std::nullopt : fail("duplicate operation " + name(ref));
 }
 
 std::optional<std::string> Catalog::addBalanceLink(const BalanceLink& link) noexcept
@@ -104,9 +105,9 @@ std::optional<std::string> Catalog::addOwnerType(const Result<OwnerTypeDef>& def
   return definition.value ? addOwnerType(*definition.value) : fail("owner type: " + definition.error);
 }
 
-std::optional<std::string> Catalog::addRefType(const Result<RefTypeDef>& definition) noexcept
+std::optional<std::string> Catalog::addAccountRefType(const Result<AccountRefTypeDef>& definition) noexcept
 {
-  return definition.value ? addRefType(*definition.value) : fail("ref type: " + definition.error);
+  return definition.value ? addAccountRefType(*definition.value) : fail("account ref type: " + definition.error);
 }
 
 std::optional<std::string> Catalog::addLinkType(const Result<LinkTypeDef>& definition) noexcept
@@ -119,9 +120,9 @@ std::optional<std::string> Catalog::addAccountType(const Result<AccountTypeDef>&
   return definition.value ? addAccountType(*definition.value) : fail("account type: " + definition.error);
 }
 
-std::optional<std::string> Catalog::addTemplate(const Result<TemplateDef>& definition) noexcept
+std::optional<std::string> Catalog::addOperation(const Result<LedgerOperationDef>& definition) noexcept
 {
-  return definition.value ? addTemplate(*definition.value) : fail("template: " + definition.error);
+  return definition.value ? addOperation(*definition.value) : fail("operation: " + definition.error);
 }
 
 std::optional<std::string> Catalog::addBalanceLink(const Result<BalanceLinkDef>& definition, BalanceLink::TargetMoneyConfig targetMoneyConfig) noexcept
@@ -129,49 +130,49 @@ std::optional<std::string> Catalog::addBalanceLink(const Result<BalanceLinkDef>&
   return definition.value ? addBalanceLink(BalanceLink(*definition.value, std::move(targetMoneyConfig))) : fail("balance link: " + definition.error);
 }
 
-std::optional<std::string> Catalog::changeTemplate(const JournalTemplateRef& ref, const std::function<void(TemplateDef::Fields&)>& change) noexcept
+std::optional<std::string> Catalog::changeOperation(const LedgerOperationRef& ref, const std::function<void(LedgerOperationDef::Fields&)>& change) noexcept
 {
-  const auto found = templates_.find(ref);
-  if (found == templates_.end())
+  const auto found = operations_.find(ref);
+  if (found == operations_.end())
   {
-    return fail("unknown template " + name(ref));
+    return fail("unknown operation " + name(ref));
   }
-  TemplateDef::Fields fields = found->second.fields();
+  LedgerOperationDef::Fields fields = found->second.fields();
   change(fields);
-  const Result<TemplateDef> changed = asResult(TemplateDefValidator::create(fields));
+  const Result<LedgerOperationDef> changed = asResult(LedgerOperationDefValidator::create(fields));
   if (!changed.value)
   {
-    return fail("template " + name(ref) + ": " + changed.error);
+    return fail("operation " + name(ref) + ": " + changed.error);
   }
   found->second = *changed.value;
   return std::nullopt;
 }
 
-std::optional<std::string> Catalog::setTemplateEnabled(const JournalTemplateRef& ref, const bool enabled) noexcept
+std::optional<std::string> Catalog::setOperationEnabled(const LedgerOperationRef& ref, const bool enabled) noexcept
 {
-  return changeTemplate(ref,
-                        [enabled](TemplateDef::Fields& fields) noexcept
-                        {
-                          fields.enabled = enabled;
-                        });
+  return changeOperation(ref,
+                         [enabled](LedgerOperationDef::Fields& fields) noexcept
+                         {
+                           fields.enabled = enabled;
+                         });
 }
 
-std::optional<std::string> Catalog::restrictReasons(const JournalTemplateRef& ref, const std::vector<UpdateBalanceReason>& reasons) noexcept
+std::optional<std::string> Catalog::restrictReasons(const LedgerOperationRef& ref, const std::vector<UpdateBalanceReason>& reasons) noexcept
 {
-  return changeTemplate(ref,
-                        [&reasons](TemplateDef::Fields& fields) noexcept
-                        {
-                          fields.reasons = reasons;
-                        });
+  return changeOperation(ref,
+                         [&reasons](LedgerOperationDef::Fields& fields) noexcept
+                         {
+                           fields.reasons = reasons;
+                         });
 }
 
-std::optional<std::string> Catalog::restrictServices(const JournalTemplateRef& ref, const std::vector<ServiceName>& services) noexcept
+std::optional<std::string> Catalog::restrictServices(const LedgerOperationRef& ref, const std::vector<ServiceName>& services) noexcept
 {
-  return changeTemplate(ref,
-                        [&services](TemplateDef::Fields& fields) noexcept
-                        {
-                          fields.services = services;
-                        });
+  return changeOperation(ref,
+                         [&services](LedgerOperationDef::Fields& fields) noexcept
+                         {
+                           fields.services = services;
+                         });
 }
 
 const std::vector<std::string>& Catalog::errors() const noexcept
@@ -194,9 +195,9 @@ const OwnerTypeDef* Catalog::ownerType(const OwnerType id) const noexcept
   return boxpp::valueAt(ownerTypes_, id);
 }
 
-const RefTypeDef* Catalog::refType(const RefType id) const noexcept
+const AccountRefTypeDef* Catalog::accountRefType(const AccountRefType id) const noexcept
 {
-  return boxpp::valueAt(refTypes_, id);
+  return boxpp::valueAt(accountRefTypes_, id);
 }
 
 const LinkTypeDef* Catalog::linkType(const LinkType id) const noexcept
@@ -209,9 +210,9 @@ const AccountTypeDef* Catalog::accountType(const AccountType id) const noexcept
   return boxpp::valueAt(accountTypes_, id);
 }
 
-const TemplateDef* Catalog::templateDef(const JournalTemplateRef& ref) const noexcept
+const LedgerOperationDef* Catalog::operationDef(const LedgerOperationRef& ref) const noexcept
 {
-  return boxpp::valueAt(templates_, ref);
+  return boxpp::valueAt(operations_, ref);
 }
 
 std::optional<std::string> Catalog::checkAccountShape(const Account& account) const noexcept
@@ -253,9 +254,9 @@ const std::map<OwnerType, OwnerTypeDef>& Catalog::ownerTypes() const noexcept
   return ownerTypes_;
 }
 
-const std::map<RefType, RefTypeDef>& Catalog::refTypes() const noexcept
+const std::map<AccountRefType, AccountRefTypeDef>& Catalog::accountRefTypes() const noexcept
 {
-  return refTypes_;
+  return accountRefTypes_;
 }
 
 const std::map<LinkType, LinkTypeDef>& Catalog::linkTypes() const noexcept
@@ -268,9 +269,9 @@ const std::map<AccountType, AccountTypeDef>& Catalog::accountTypes() const noexc
   return accountTypes_;
 }
 
-const std::map<JournalTemplateRef, TemplateDef>& Catalog::templates() const noexcept
+const std::map<LedgerOperationRef, LedgerOperationDef>& Catalog::operations() const noexcept
 {
-  return templates_;
+  return operations_;
 }
 
 } // namespace ledger

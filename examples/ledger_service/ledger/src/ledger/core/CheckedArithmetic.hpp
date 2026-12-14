@@ -1,9 +1,9 @@
 #pragma once
 
 // Arithmetic that can overflow, answered as nullopt instead: on amounts that come from requests
-// (the API accepts any int64 an amount's type allows, so a template that adds, negates or scales
+// (the API accepts any int64 an amount's type allows, so an operation that adds, negates or scales
 // them refuses an overflow as Invalid), on balances in the engine, and on the plain counters a
-// template sums (participation weights).
+// operation sums (participation weights).
 
 #include "ledger/core/ProtocolTypes.hpp"
 
