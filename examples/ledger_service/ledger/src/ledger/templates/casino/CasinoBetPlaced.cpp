@@ -63,7 +63,7 @@ Planner partialStakeFromAvailable(const Cents& stakeAmount, const Account& avail
 }
 
 // A stake on a live bonus.
-Result<JournalEntrySpec> bonusBet(const CasinoRound& round, const Funds& stake, const bool partial, const RefId& bonusId) noexcept
+Result<JournalEntrySpec> bonusBet(const CasinoRound& round, const Funds& stake, const bool partial, const ExternalRefId& bonusId) noexcept
 {
   const Result<IdempotencyKey> key = roundKey(round);
   if (!key.value)
@@ -130,7 +130,7 @@ Result<JournalEntrySpec> betPlaced(const CasinoBetPlaced& request) noexcept
 {
   const CasinoRound round = CasinoBetPlacedValidator::toCasinoRound(request);
   const bool partial      = request.partial().value_or(false);
-  if (const std::optional<RefId>& bonusId = round.bonus_id())
+  if (const std::optional<ExternalRefId>& bonusId = round.bonus_id())
   {
     return bonusBet(round, request.stake(), partial, *bonusId);
   }

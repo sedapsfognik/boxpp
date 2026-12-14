@@ -23,7 +23,7 @@ OwnerId noOwner() noexcept
   return expectValid(OwnerId::create(0), "owner 0");
 }
 
-// An account ref from the text of a typed id that fits it (a RefId, a uuid, a provider's name, a
+// An account ref from the text of a typed id that fits it (a ExternalRefId, a uuid, a provider's name, a
 // country, a shard: none longer than an AccountRef); empty for a type that takes no ref.
 AccountRef refOf(const std::string& text) noexcept
 {
@@ -59,12 +59,12 @@ Account playerAvailableAccount(const PlayerId& playerId, const MoneyConfig& mone
   return ownedByPlayer(AccountType::PlayerAvailable, playerId, moneyConfig);
 }
 
-Account playerInWaitlistAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& waitlistEntryId) noexcept
+Account playerInWaitlistAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& waitlistEntryId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerInWaitlist, playerId, moneyConfig, waitlistEntryId.value());
 }
 
-Account playerInPlayAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& tableId) noexcept
+Account playerInPlayAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& tableId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerInPlay, playerId, moneyConfig, tableId.value());
 }
@@ -89,7 +89,7 @@ Account playerBonusDepositAccount(const PlayerId& playerId, const MoneyConfig& m
   return ownedByPlayer(AccountType::PlayerBonusDeposit, playerId, moneyConfig, depositId.value());
 }
 
-Account playerBonusDepositAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& bonusId) noexcept
+Account playerBonusDepositAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerBonusDeposit, playerId, moneyConfig, bonusId.value());
 }
@@ -99,12 +99,12 @@ Account playerDebtAccount(const PlayerId& playerId, const MoneyConfig& moneyConf
   return ownedByPlayer(AccountType::PlayerDebt, playerId, moneyConfig);
 }
 
-Account playerBonusWinningsAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& bonusId) noexcept
+Account playerBonusWinningsAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
 {
   return ownedByPlayer(AccountType::PlayerBonusWinnings, playerId, moneyConfig, bonusId.value());
 }
 
-Account bonusAllowanceAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& bonusId) noexcept
+Account bonusAllowanceAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
 {
   return ownedByPlayer(AccountType::BonusAllowance, playerId, moneyConfig, bonusId.value());
 }
@@ -119,7 +119,7 @@ Account bonusLiveSlotAccount(const PlayerId& playerId, const MoneyConfig& moneyC
   return ownedByPlayer(AccountType::BonusLiveSlot, playerId, moneyConfig);
 }
 
-Account bonusLiveAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& bonusId) noexcept
+Account bonusLiveAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
 {
   return ownedByPlayer(AccountType::BonusLive, playerId, moneyConfig, bonusId.value());
 }
@@ -134,12 +134,12 @@ Account houseRakePointsIssuerAccount(const MoneyConfig& moneyConfig, const std::
   return ownedByNoPlayer(AccountType::HouseRakePointsIssuer, moneyConfig, std::to_string(shard));
 }
 
-Account tournamentPoolAccount(const RefId& tournamentId, const MoneyConfig& moneyConfig) noexcept
+Account tournamentPoolAccount(const ExternalRefId& tournamentId, const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByNoPlayer(AccountType::TournamentPool, moneyConfig, tournamentId.value());
 }
 
-Account tournamentChipIssuerAccount(const RefId& tournamentId, const MoneyConfig& moneyConfig) noexcept
+Account tournamentChipIssuerAccount(const ExternalRefId& tournamentId, const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByNoPlayer(AccountType::TournamentChipIssuer, moneyConfig, tournamentId.value());
 }
@@ -164,7 +164,7 @@ Account houseBonusForfeitAccount(const MoneyConfig& moneyConfig) noexcept
   return ownedByNoPlayer(AccountType::HouseBonusForfeit, moneyConfig);
 }
 
-Account houseBonusExpenseAccount(const MoneyConfig& moneyConfig, const RefId& campaignId) noexcept
+Account houseBonusExpenseAccount(const MoneyConfig& moneyConfig, const ExternalRefId& campaignId) noexcept
 {
   return ownedByNoPlayer(AccountType::HouseBonusExpense, moneyConfig, campaignId.value());
 }
@@ -209,7 +209,7 @@ Account providerClearingAccount(const PaymentProvider provider, const MoneyConfi
   return ownedByNoPlayer(AccountType::ProviderClearing, moneyConfig, ledger_api::toStringStd(provider));
 }
 
-Account casinoAggregatorClearingAccount(const RefId& aggregatorId, const MoneyConfig& moneyConfig) noexcept
+Account casinoAggregatorClearingAccount(const ExternalRefId& aggregatorId, const MoneyConfig& moneyConfig) noexcept
 {
   return ownedByNoPlayer(AccountType::CasinoAggregatorClearing, moneyConfig, aggregatorId.value());
 }

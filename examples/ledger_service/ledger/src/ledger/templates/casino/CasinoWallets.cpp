@@ -8,7 +8,7 @@
 namespace ledger::templates::casino
 {
 
-CasinoWallet walletOf(const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& bonusId) noexcept
+CasinoWallet walletOf(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept
 {
   return expectValid(CasinoWalletValidator::create({
                        .restricted       = playerBonusDepositAccount(playerId, moneyConfig, bonusId),

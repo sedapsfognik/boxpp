@@ -89,7 +89,7 @@ std::string legsPlannerInput(const std::vector<RolledBack>& legs) noexcept
 std::vector<JournalEntryLink> rollbackLinks(const CasinoRound& round, const CasinoRolledBack& request) noexcept
 {
   std::vector<JournalEntryLink> links = roundLinks(round);
-  for (const RefId& target : request.target_tx_ids())
+  for (const ExternalRefId& target : request.target_tx_ids())
   {
     if (target == round.aggregator_tx_id())
     {

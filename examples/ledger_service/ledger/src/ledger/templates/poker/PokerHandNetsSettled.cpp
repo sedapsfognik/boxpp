@@ -82,8 +82,8 @@ std::optional<std::string> checkHand(const PokerHandNetsSettled& request, const 
 // below zero inside the journal entry and the house takes exactly what the pots were raked.
 Result<std::vector<TransferLine>> losersPayWinners(const PokerHandNetsSettled& request, const MoneyConfig& moneyConfig, const Account& rakeAccount) noexcept
 {
-  const RefId& tableId   = request.table_id();
-  const Cents rakeAmount = asCents(request.rake().amount());
+  const ExternalRefId& tableId = request.table_id();
+  const Cents rakeAmount       = asCents(request.rake().amount());
   std::vector<std::pair<PlayerId, Cents>> losers;
   std::vector<std::pair<std::optional<PlayerId>, Cents>> winners;
   for (const HandPlayer& handPlayer : request.players())

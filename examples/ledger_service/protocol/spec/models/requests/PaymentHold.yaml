@@ -8,4 +8,4 @@ properties:
   money_config: MoneyConfig
   provider: PaymentProvider
   transaction_id: uuid # The held deposit's transaction uuid
-  provider_tx_id: optional<RefId> # The provider's own transaction id, when known
+  provider_tx_id: optional<ExternalRefId> # The provider's own transaction id, when known

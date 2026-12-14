@@ -85,13 +85,13 @@ const MoneyConfig kChips = moneyConfigOf(MoneyType::TournamentChips, Currency::T
 
 Account inPlayAccount(const std::uint64_t player, const std::string& table = "t1", const MoneyConfig& moneyConfig = kEur) noexcept
 {
-  return playerInPlayAccount(strong<PlayerId>(player), moneyConfig, strong<RefId>(table));
+  return playerInPlayAccount(strong<PlayerId>(player), moneyConfig, strong<ExternalRefId>(table));
 }
 
 // `player`'s buy-in reserved for waitlist entry `entry` (EUR).
 Account waitlistAccount(const std::uint64_t player, const std::string& entry) noexcept
 {
-  return playerInWaitlistAccount(strong<PlayerId>(player), kEur, strong<RefId>(entry));
+  return playerInWaitlistAccount(strong<PlayerId>(player), kEur, strong<ExternalRefId>(entry));
 }
 
 void expectPosted(const PostingOutcome& outcome) noexcept
@@ -393,7 +393,7 @@ TEST(Tournament, PoolFeeAndChipsFromBuyInToClose)
   expectPosted(memoryLedger.ledger.post(tournament::boughtIn(registration(alice, "T1", "tt1", 100, 10, 1500, "e1"))));
   memoryLedger.fund(bob, 110);
   expectPosted(memoryLedger.ledger.post(tournament::boughtIn(registration(bob, "T1", "tt1", 100, 10, 1500))));
-  const Account poolAccount = tournamentPoolAccount(strong<RefId>("T1"), kEur);
+  const Account poolAccount = tournamentPoolAccount(strong<ExternalRefId>("T1"), kEur);
   EXPECT_EQ(memoryLedger.balance(poolAccount), 200);
   EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur, 0)), 20);
   EXPECT_EQ(memoryLedger.balance(inPlayAccount(alice, "tt1", kChips)), 1500);
@@ -421,7 +421,7 @@ TEST(Tournament, PoolFeeAndChipsFromBuyInToClose)
   EXPECT_EQ(closed.closed().size(), 2u);
   EXPECT_EQ(memoryLedger.ledger.post(tournament::closed(closing("T1"))).result(), PostingResult::NothingToPost) << "repeatable";
   EXPECT_FALSE(isOpen(memoryLedger, poolAccount));
-  EXPECT_FALSE(isOpen(memoryLedger, tournamentChipIssuerAccount(strong<RefId>("T1"), kChips)));
+  EXPECT_FALSE(isOpen(memoryLedger, tournamentChipIssuerAccount(strong<ExternalRefId>("T1"), kChips)));
   expectClean(memoryLedger);
 }
 
@@ -437,7 +437,7 @@ TEST(Tournament, RefundReturnsBuyInAndFeeAndBurnsTheChips)
   expectPosted(memoryLedger.ledger.post(tournament::refunded(refund)));
   EXPECT_EQ(memoryLedger.available(carol), 55);
   EXPECT_FALSE(isOpen(memoryLedger, inPlayAccount(carol, "tt2", kChips)));
-  EXPECT_EQ(memoryLedger.balance(tournamentChipIssuerAccount(strong<RefId>("T2"), kChips)), 0);
+  EXPECT_EQ(memoryLedger.balance(tournamentChipIssuerAccount(strong<ExternalRefId>("T2"), kChips)), 0);
   expectClean(memoryLedger);
 }
 
@@ -457,7 +457,7 @@ const std::string kAggregator = "slotegrator";
 
 Account clearingAccount() noexcept
 {
-  return casinoAggregatorClearingAccount(strong<RefId>(kAggregator), kEur);
+  return casinoAggregatorClearingAccount(strong<ExternalRefId>(kAggregator), kEur);
 }
 
 // A casino round's fields (CasinoRound) for callback `callbackId` of round `roundId`, with the bonus
@@ -519,7 +519,7 @@ test::RollbackTargets targetsOf(MemoryLedger& memoryLedger, const std::vector<st
   test::RollbackTargets targets;
   for (const std::string& callbackId : callbackIds)
   {
-    const std::vector<JournalEntryData> entries = memoryLedger.journalEntriesByLink(aggregatorTxLink(strong<RefId>(callbackId)));
+    const std::vector<JournalEntryData> entries = memoryLedger.journalEntriesByLink(aggregatorTxLink(strong<ExternalRefId>(callbackId)));
     EXPECT_EQ(entries.size(), 1u);
     const JournalEntryData* const entry = test::modelAt(entries, 0);
     if (!entry)
@@ -597,17 +597,17 @@ const std::string kDeposit = test::uuid(1); // the qualifying deposit's transact
 
 Account principalAccount() noexcept
 {
-  return playerBonusDepositAccount(strong<PlayerId>(alice), kEur, strong<RefId>(kBonus));
+  return playerBonusDepositAccount(strong<PlayerId>(alice), kEur, strong<ExternalRefId>(kBonus));
 }
 
 Account heldAccount() noexcept
 {
-  return playerBonusWinningsAccount(strong<PlayerId>(alice), kEur, strong<RefId>(kBonus));
+  return playerBonusWinningsAccount(strong<PlayerId>(alice), kEur, strong<ExternalRefId>(kBonus));
 }
 
 Account allowanceAccount() noexcept
 {
-  return bonusAllowanceAccount(strong<PlayerId>(alice), casino::allowanceMoneyConfig(kEur.currency_id()), strong<RefId>(kBonus));
+  return bonusAllowanceAccount(strong<PlayerId>(alice), casino::allowanceMoneyConfig(kEur.currency_id()), strong<ExternalRefId>(kBonus));
 }
 
 Account forfeitAccount() noexcept
@@ -705,7 +705,7 @@ TEST(Wallet, CompletionReleasesWithinTheCapAndUnlocksThePrincipal)
   expectPosted(walletWin(memoryLedger, "w1", 2500));
   expectPosted(settle(memoryLedger, kBonus, 4000, true));
   EXPECT_EQ(memoryLedger.available(alice), 6000);
-  EXPECT_EQ(memoryLedger.balance(houseBonusExpenseAccount(kEur, strong<RefId>("welcome"))), -2500);
+  EXPECT_EQ(memoryLedger.balance(houseBonusExpenseAccount(kEur, strong<ExternalRefId>("welcome"))), -2500);
   EXPECT_EQ(memoryLedger.balance(allowanceAccount()), 0);
   EXPECT_FALSE(isOpen(memoryLedger, heldAccount()));
   EXPECT_FALSE(isOpen(memoryLedger, principalAccount()));

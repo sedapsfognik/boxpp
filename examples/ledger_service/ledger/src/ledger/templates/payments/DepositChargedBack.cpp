@@ -19,7 +19,7 @@ namespace ledger::templates::deposit
 Result<JournalEntrySpec> chargedBack(const DepositChargedBack& request) noexcept
 {
   const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
-  // A uuid (36), ":chargeback:" (12) and a RefId (at most 64) always fit an IdempotencyKey (128).
+  // A uuid (36), ":chargeback:" (12) and a ExternalRefId (at most 64) always fit an IdempotencyKey (128).
   const IdempotencyKey key =
     expectValid(IdempotencyKey::create(request.transaction_id().value() + ":chargeback:" + request.provider_status().value()), "chargeback idempotency key");
   const PositiveCents amount     = request.funds().amount();

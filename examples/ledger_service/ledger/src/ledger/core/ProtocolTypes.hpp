@@ -38,6 +38,7 @@
 #include "generated/cpp/types/CentsOrZero.hpp"
 #include "generated/cpp/types/Comment.hpp"
 #include "generated/cpp/types/CountryCode.hpp"
+#include "generated/cpp/types/ExternalRefId.hpp"
 #include "generated/cpp/types/GroupRef.hpp"
 #include "generated/cpp/types/IdempotencyKey.hpp"
 #include "generated/cpp/types/JournalEntryId.hpp"
@@ -47,7 +48,6 @@
 #include "generated/cpp/types/OwnerId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "generated/cpp/types/PositiveCents.hpp"
-#include "generated/cpp/types/RefId.hpp"
 #include "generated/cpp/types/Refusal.hpp"
 #include "generated/cpp/types/Seq.hpp"
 #include "generated/cpp/types/ServiceName.hpp"
@@ -80,6 +80,7 @@ using ledger_api::Cents;
 using ledger_api::CentsOrZero;
 using ledger_api::Comment;
 using ledger_api::CountryCode;
+using ledger_api::ExternalRefId;
 using ledger_api::GroupRef;
 using ledger_api::IdempotencyKey;
 using ledger_api::JournalEntryId;
@@ -89,7 +90,6 @@ using ledger_api::NonZeroCents;
 using ledger_api::OwnerId;
 using ledger_api::PlayerId;
 using ledger_api::PositiveCents;
-using ledger_api::RefId;
 using ledger_api::Refusal; // why an operation was refused
 using ledger_api::Seq;
 using ledger_api::ServiceName;

@@ -15,7 +15,7 @@ namespace ledger::templates::casino
 
 // A bonus's wallet: its player, the money config of its money (every Funds passed with it must be in
 // it) and the bonus.
-CasinoWallet walletOf(const PlayerId& playerId, const MoneyConfig& moneyConfig, const RefId& bonusId) noexcept;
+CasinoWallet walletOf(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept;
 
 // The wallet's accounts, then `more`.
 std::vector<Account> walletReads(const CasinoWallet& wallet, std::initializer_list<Account> more = {}) noexcept;

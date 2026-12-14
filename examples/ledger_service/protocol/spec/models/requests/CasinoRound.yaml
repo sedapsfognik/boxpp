@@ -5,8 +5,8 @@ description: >
   idempotency key: the same callback again returns the first entry.
 properties:
   player_id: PlayerId
-  aggregator_id: RefId # The casino aggregator (its clearing account's ref)
-  round_id: RefId
-  aggregator_tx_id: RefId # The aggregator's transaction id of this callback
-  bonus_id: optional<RefId> # The live casino bonus (wallet v2) that owns the round, if any
+  aggregator_id: ExternalRefId # The casino aggregator (its clearing account's ref)
+  round_id: ExternalRefId
+  aggregator_tx_id: ExternalRefId # The aggregator's transaction id of this callback
+  bonus_id: optional<ExternalRefId> # The live casino bonus (wallet v2) that owns the round, if any
   reason_id: UpdateBalanceReason

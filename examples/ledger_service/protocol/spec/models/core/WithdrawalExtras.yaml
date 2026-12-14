@@ -5,7 +5,7 @@ description: >
   money-moving state of the key when it isn't the operation's own, and (paid only) the part
   withheld for a tax authority, in the funds' money config, with its country (required with a tax)
 properties:
-  state_row_id: optional<RefId>
+  state_row_id: optional<ExternalRefId>
   state: optional<CatalogCode> # absent - the operation's own (withdrawal_requested, ...)
   tax: optional<Funds>
   tax_country: optional<CountryCode>

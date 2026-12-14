@@ -2,8 +2,8 @@
 
 // What every template builds its journal entry with: the protocol's models (Account, TransferLine,
 // JournalEntryLink, JournalEntryDraft, Plan). A builder whose parts are already valid returns its
-// model (an account from a PlayerId, a MoneyConfig and a RefId; a transfer of a PositiveCents; a link
-// from a RefId or a uuid): it can't fail, so there is nothing to check. Only what really can fail
+// model (an account from a PlayerId, a MoneyConfig and a ExternalRefId; a transfer of a PositiveCents; a link
+// from a ExternalRefId or a uuid): it can't fail, so there is nothing to check. Only what really can fail
 // returns a Result: a transfer of a computed Cents (0 or less), and the journal entry itself (journalEntrySpec).
 // A template checks what can fail step by step and returns the first failure at once. Accounts come
 // from ledger/templates/Accounts.hpp, one builder per account type; links from
