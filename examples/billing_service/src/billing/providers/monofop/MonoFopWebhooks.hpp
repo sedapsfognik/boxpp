@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <optional>
 
@@ -19,6 +19,6 @@ namespace billing::providers::monofop
 /// body as received, finds the deposit by the uuid at the end of `destination`, checks the status order, and
 /// appends the status's row; `success` credits the amount the player requested. Nothing on success; a
 /// BadRequest for what today answered 400, Internal for today's 500s.
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept;
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept;
 
 } // namespace billing::providers::monofop

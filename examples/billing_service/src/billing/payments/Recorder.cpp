@@ -15,7 +15,7 @@ record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransacti
   {
     return stored;
   }
-  if (const std::optional<Failure> evented = events::rowRecorded(tx, settings, *stored.value))
+  if (const std::optional<BillingFailure> evented = events::rowRecorded(tx, settings, *stored.value))
   {
     return Outcome<PaymentTransactionData>::fail(*evented);
   }

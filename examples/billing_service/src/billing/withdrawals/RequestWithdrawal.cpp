@@ -89,11 +89,7 @@ Outcome<WithdrawalRequest> requestToKeep(const WithdrawalRequest& request, const
 Outcome<WithdrawalStarted> requestWithdrawal(const Billing& billing, const billing_api::PlayerId& player, const WithdrawalRequest& request) noexcept
 {
   // TODO(billing): review — changed from today: the player comes from the path (the gateway authenticated
-  // them; today the JWT); the body's player_id must agree.
-  if (request.player_id() != player)
-  {
-    return Outcome<WithdrawalStarted>::fail(badRequest("player_id differs from the path's player"));
-  }
+  // them; today the JWT).
   // TODO(billing): today a body without valid funds answered 400 FundsExtractionFailed, an amount <= 0
   // 400 WithdrawalZeroFundsAmount, an unknown provider 400 WithdrawalInvalidPaymentProviderId (after a
   // truncation to 8 bits, bug B26); here boxpp refuses such a body (400, no code). Not restricted to real
@@ -189,7 +185,7 @@ Outcome<WithdrawalStarted> requestWithdrawal(const Billing& billing, const billi
   {
     return Outcome<WithdrawalStarted>::fail(*requested.failure);
   }
-  if (const std::optional<Failure> refused = settleRequest(billing, *requested.value, availableCents))
+  if (const std::optional<BillingFailure> refused = settleRequest(billing, *requested.value, availableCents))
   {
     return Outcome<WithdrawalStarted>::fail(*refused);
   }

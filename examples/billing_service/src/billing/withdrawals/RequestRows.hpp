@@ -4,7 +4,7 @@
 #include "billing/core/Outcome.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/MoneyConfig.hpp"
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/events/BalanceUpdated.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
@@ -49,6 +49,6 @@ Outcome<PaymentTransactionData> recordRequest(const Billing& billing,
 /// closed with WithdrawalRequestedByPlayerFailed on its uuid and the answer is today's for "not enough
 /// money" (Internal; today a 500 from BalanceController::withdrawalRequestByPlayer, thrown before any row
 /// was written). Nothing when the ledger took it or is unavailable.
-std::optional<Failure> settleRequest(const Billing& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept;
+std::optional<BillingFailure> settleRequest(const Billing& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept;
 
 } // namespace billing::withdrawals

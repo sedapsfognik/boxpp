@@ -50,10 +50,10 @@ std::string fieldOf(const std::map<std::string, std::string>& answer, const std:
 
 // Expires a link older than the window (GumBallPayPp.cpp:385-414): DepositLinkExpired with the link's amount
 // and Paynet's order id; no balance effect, no notification.
-std::optional<Failure> expireLink(Billing& billing, const PaymentTransactionData& link) noexcept
+std::optional<BillingFailure> expireLink(Billing& billing, const PaymentTransactionData& link) noexcept
 {
   return billing.storage().writeStatus(
-    [&](BillingTx& tx) -> std::optional<Failure>
+    [&](BillingTx& tx) -> std::optional<BillingFailure>
     {
       const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, link.uuid());
       if (!latest.ok())
@@ -113,7 +113,7 @@ paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool appr
 
 // What the player's apps are told (GumBallPayPp.cpp:709-720, 750-760): an approval with the credited amount
 // and the bonuses, a decline without.
-std::optional<Failure> notifyPlayer(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
+std::optional<BillingFailure> notifyPlayer(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
   if (row.type_id() != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
@@ -164,14 +164,14 @@ void logUnknownCard(BillingTx& tx, const PaymentTransactionData& row, const GumB
 }
 
 // One order's status, in the payment's transaction: the conversion failure's row, or the status's.
-std::optional<Failure> appendStatus(Billing& billing,
-                                    BillingTx& tx,
-                                    const boxpp::Uuid& transactionUuid,
-                                    const GumBallPayStatusAnswer& status,
-                                    billing_api::Currency currency,
-                                    std::int64_t cents,
-                                    const Outcome<std::int64_t>& converted,
-                                    const std::string& response) noexcept
+std::optional<BillingFailure> appendStatus(Billing& billing,
+                                           BillingTx& tx,
+                                           const boxpp::Uuid& transactionUuid,
+                                           const GumBallPayStatusAnswer& status,
+                                           billing_api::Currency currency,
+                                           std::int64_t cents,
+                                           const Outcome<std::int64_t>& converted,
+                                           const std::string& response) noexcept
 {
   const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, transactionUuid);
   if (!latest.ok())
@@ -257,7 +257,7 @@ std::optional<Failure> appendStatus(Billing& billing,
 }
 
 // A status-response: today's branches of the poller's loop (GumBallPayPp.cpp:550-763).
-std::optional<Failure> applyStatus(Billing& billing, const std::map<std::string, std::string>& answer) noexcept
+std::optional<BillingFailure> applyStatus(Billing& billing, const std::map<std::string, std::string>& answer) noexcept
 {
   const boxpp::CreateResult<GumBallPayStatusAnswer> status = formModel<GumBallPayStatusAnswer, GumBallPayStatusAnswerValidator>(modelKeys(answer));
   if (!status.model)
@@ -289,7 +289,7 @@ std::optional<Failure> applyStatus(Billing& billing, const std::map<std::string,
   const Outcome<std::int64_t> converted      = billing.exchange().toBase(*cents, *currency);
   const std::string response                 = answerJson(answer);
   const GumBallPayStatusAnswer& statusAnswer = *status.model;
-  const std::optional<Failure> failed        = billing.storage().writeStatus(
+  const std::optional<BillingFailure> failed = billing.storage().writeStatus(
     [&](BillingTx& tx)
     {
       return appendStatus(billing, tx, transactionUuid, statusAnswer, *currency, *cents, converted, response);
@@ -304,7 +304,7 @@ std::optional<Failure> applyStatus(Billing& billing, const std::map<std::string,
 
 } // namespace
 
-std::optional<Failure> checkPendingDeposits(Billing& billing) noexcept
+std::optional<BillingFailure> checkPendingDeposits(Billing& billing) noexcept
 {
   const std::optional<GumBallPaySettings>& settings = billing.settings().providers().gumballpay();
   if (!settings)
@@ -337,7 +337,7 @@ std::optional<Failure> checkPendingDeposits(Billing& billing) noexcept
     if (link.created_at() < expiredBefore)
     {
       spdlog::info("[billing] GumBallPay: expiring the deposit link of player {}, uuid {}", link.player_id().value(), link.uuid().value());
-      if (const std::optional<Failure> failed = expireLink(billing, link))
+      if (const std::optional<BillingFailure> failed = expireLink(billing, link))
       {
         return failed;
       }
@@ -361,7 +361,7 @@ std::optional<Failure> checkPendingDeposits(Billing& billing) noexcept
                       link.uuid().value() + ", error code: " + fieldOf(*answer.value, "error_code") +
                         ", error message: " + fieldOf(*answer.value, "error_message"));
     }
-    if (const std::optional<Failure> failed = applyStatus(billing, *answer.value))
+    if (const std::optional<BillingFailure> failed = applyStatus(billing, *answer.value))
     {
       return failed;
     }

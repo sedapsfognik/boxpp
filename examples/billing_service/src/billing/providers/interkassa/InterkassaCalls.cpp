@@ -27,7 +27,7 @@ constexpr std::int32_t httpOk         = 200;
 constexpr std::int32_t firstHttpError = 400;
 constexpr std::string_view formType   = "application/x-www-form-urlencoded";
 
-Failure preparationFailed(const std::string& text) noexcept
+BillingFailure preparationFailed(const std::string& text) noexcept
 {
   return internal(billing_api::DepositErrorCode::DepositPreparationFailed, text);
 }
@@ -51,11 +51,8 @@ Outcome<InterkassaRedirect> requestPaymentForm(const std::shared_ptr<boxpp::Http
   }
   // Today's callApi was told multipart/form-data but, with no file, sent the fields form-urlencoded
   // (interkassa.md §2, ApiClient.cpp:117-160).
-  const boxpp::HttpClientResponse response = transport->post(std::string(settings.deposit_api_address().value()),
-                                                             billing::encodeForm(fields),
-                                                             std::string(formType),
-                                                             withAccept({}),
-                                                             std::chrono::milliseconds(settings.timeout_ms()));
+  const boxpp::HttpClientResponse response = transport->post(
+    std::string(settings.deposit_api_address().value()), billing::encodeForm(fields), std::string(formType), withAccept({}), settings.timeout());
   if (response.statusCode != httpOk)
   {
     // TODO(billing): today's text names the reason phrase, which the transport doesn't give; the status and
@@ -114,7 +111,7 @@ Outcome<InterkassaWithdrawAnswer> postWithdrawal(const std::shared_ptr<boxpp::Ht
                                                              billing::encodeForm(form),
                                                              std::string(formType),
                                                              withAccept(headers),
-                                                             std::chrono::milliseconds(settings.timeout_ms()));
+                                                             settings.timeout());
   if (response.statusCode == 0 || response.statusCode >= firstHttpError)
   {
     return Outcome<InterkassaWithdrawAnswer>::fail(

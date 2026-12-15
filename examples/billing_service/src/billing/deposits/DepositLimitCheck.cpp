@@ -17,6 +17,7 @@ namespace billing::deposits
 
 Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
                                                 const BillingSettings& settings,
+                                                const billing_api::PlayerId& player,
                                                 const DepositRequest& request,
                                                 const BillingPlayerProfile& profile,
                                                 const LimitCheckAnswer& account,
@@ -29,7 +30,7 @@ Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
     return Outcome<DepositLimitVerdict>::fail(*hints.failure);
   }
   // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
-  const Outcome<std::vector<PaymentTransactionData>> rows = storage::playerRows(tx, request.player_id(), transactions::depositTypes(), std::nullopt);
+  const Outcome<std::vector<PaymentTransactionData>> rows = storage::playerRows(tx, player, transactions::depositTypes(), std::nullopt);
   if (!rows.ok())
   {
     return Outcome<DepositLimitVerdict>::fail(*rows.failure);

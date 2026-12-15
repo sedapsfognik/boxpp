@@ -91,8 +91,8 @@ PaymentProviderData mercadoPago()
 
 TEST(FourBillTest, AuthHashIsLowerHexMd5OfPointSecretAndKey)
 {
-  EXPECT_EQ(authHash(12345, "s3cr3t", 1700000000), std::optional<std::string>("94b838d0584962da468f0a55781a332d"));
-  EXPECT_EQ(authHash(70, "secret_key_example", 1734186000), std::optional<std::string>("e4098f7ae80da78433892459d649409e"));
+  EXPECT_EQ(authHash(12345, "s3cr3t", 1700000000), billing_api::Md5Hash::create(std::string("94b838d0584962da468f0a55781a332d")).value);
+  EXPECT_EQ(authHash(70, "secret_key_example", 1734186000), billing_api::Md5Hash::create(std::string("e4098f7ae80da78433892459d649409e")).value);
 }
 
 TEST(FourBillTest, AuthObjectCarriesTheKeyThePointAndTheHash)
@@ -145,7 +145,7 @@ TEST(FourBillTest, UnhandledDepositStatusesAreIncorrectWebhookStatus)
     const billing::Outcome<TransactionType> refused = depositRowType(code);
     ASSERT_FALSE(refused.ok()) << code;
     ASSERT_TRUE(refused.failure.has_value());
-    EXPECT_EQ(refused.failure->kind(), billing_api::FailureKind::BadRequest);
+    EXPECT_EQ(refused.failure->kind(), billing_api::BillingFailureKind::BadRequest);
     EXPECT_EQ(refused.failure->code(), std::optional<std::string>("IncorrectDepositWebhookStatus"));
   }
   const billing::Outcome<TransactionType> invalid = depositRowType(-1);

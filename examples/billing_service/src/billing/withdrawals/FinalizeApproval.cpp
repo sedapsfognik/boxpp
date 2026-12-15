@@ -139,7 +139,7 @@ Outcome<ProviderAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   {
     return answer;
   }
-  if (const std::optional<Failure> noticed = notifyBalanceUpdated(tx, billing.settings(), noticeOf(original, *payout.value, provider)))
+  if (const std::optional<BillingFailure> noticed = notifyBalanceUpdated(tx, billing.settings(), noticeOf(original, *payout.value, provider)))
   {
     return Outcome<ProviderAnswer>::fail(*noticed);
   }

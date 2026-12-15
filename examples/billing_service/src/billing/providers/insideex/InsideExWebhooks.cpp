@@ -79,7 +79,7 @@ Outcome<nlohmann::json> callbackOf(const std::string& body) noexcept
 }
 
 /// Today's checks before anything is read (InsideExPp.cpp:272-293, 485-499).
-std::optional<Failure> checkSignature(const nlohmann::json& callback, const std::string& apiKey) noexcept
+std::optional<BillingFailure> checkSignature(const nlohmann::json& callback, const std::string& apiKey) noexcept
 {
   if (!callback.contains("data"))
   {
@@ -226,7 +226,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept
 }
 
 /// Today's notifyBalanceUpdated after the row (and notifyBonusesUpdated after an approved deposit).
-std::optional<Failure> notifyPlayer(
+std::optional<BillingFailure> notifyPlayer(
   BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row, billing_api::UpdateBalanceReason reason, bool approvedDeposit) noexcept
 {
   const BalanceUpdated event = expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
@@ -253,7 +253,7 @@ std::string noArsBalanceText(const PaymentTransactionData& row) noexcept
   return "updateBalance: no balance found for player: " + std::to_string(row.player_id().value()) + " of type: RealMoney ARS";
 }
 
-std::optional<Failure>
+std::optional<BillingFailure>
 recordDeposit(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const std::string& bodies) noexcept
 {
   const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
@@ -378,7 +378,7 @@ payments::LedgerEffect payoutEffect(billing_api::TransactionType type) noexcept
   return payments::LedgerEffect{};
 }
 
-std::optional<Failure>
+std::optional<BillingFailure>
 recordPayout(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const std::string& bodies) noexcept
 {
   const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
@@ -471,7 +471,7 @@ recordPayout(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const Ins
 
 } // namespace
 
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
 {
   const std::optional<InsideExSettings>& settings = billing.settings().providers().insideex();
   if (!settings)
@@ -487,7 +487,7 @@ std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest
   // "is_test": "true" signed with the literal key "DummySecretKey", which credits money without paying;
   // here every callback is checked with the real key, whatever allow_test_mode says. Today:
   // InsideExPp.cpp:283-290.
-  if (const std::optional<Failure> refused = checkSignature(*callback.value, settings->api_key()))
+  if (const std::optional<BillingFailure> refused = checkSignature(*callback.value, settings->api_key()))
   {
     return refused;
   }
@@ -503,9 +503,9 @@ std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest
     // Today the lookup by a text that is no uuid finds nothing.
     return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText);
   }
-  const std::string bodies            = compactText(*callback.value);
-  const std::optional<Failure> failed = billing.storage().writeStatus(
-    [&](BillingTx& tx) -> std::optional<Failure>
+  const std::string bodies                   = compactText(*callback.value);
+  const std::optional<BillingFailure> failed = billing.storage().writeStatus(
+    [&](BillingTx& tx) -> std::optional<BillingFailure>
     {
       return recordDeposit(billing, tx, *uuid, *data.value, bodies);
     });
@@ -518,7 +518,7 @@ std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest
   return std::nullopt;
 }
 
-std::optional<Failure> withdrawalWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> withdrawalWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
 {
   const std::optional<InsideExSettings>& settings = billing.settings().providers().insideex();
   if (!settings)
@@ -530,7 +530,7 @@ std::optional<Failure> withdrawalWebhook(Billing& billing, const boxpp::HttpRequ
   {
     return callback.failure;
   }
-  if (const std::optional<Failure> refused = checkSignature(*callback.value, settings->api_key()))
+  if (const std::optional<BillingFailure> refused = checkSignature(*callback.value, settings->api_key()))
   {
     return refused;
   }
@@ -545,9 +545,9 @@ std::optional<Failure> withdrawalWebhook(Billing& billing, const boxpp::HttpRequ
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText);
   }
-  const std::string bodies            = compactText(*callback.value);
-  const std::optional<Failure> failed = billing.storage().writeStatus(
-    [&](BillingTx& tx) -> std::optional<Failure>
+  const std::string bodies                   = compactText(*callback.value);
+  const std::optional<BillingFailure> failed = billing.storage().writeStatus(
+    [&](BillingTx& tx) -> std::optional<BillingFailure>
     {
       return recordPayout(billing, tx, *uuid, *data.value, bodies);
     });

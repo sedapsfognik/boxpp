@@ -54,6 +54,7 @@ bound(const std::optional<billing_api::DateText>& day, bool end, const std::opti
 // The searched payments at their latest rows, newest first, and how many there are; the page from `offset`,
 // at most `limit` (getTransactionsJson, GE:358-493).
 Outcome<std::vector<PaymentTransactionData>> searched(Billing& billing,
+                                                      const billing_api::PlayerId& player,
                                                       const TransactionSearch& search,
                                                       const std::optional<std::chrono::system_clock::time_point>& from,
                                                       const std::optional<std::chrono::system_clock::time_point>& to) noexcept
@@ -67,9 +68,9 @@ Outcome<std::vector<PaymentTransactionData>> searched(Billing& billing,
   // TODO(billing): today one grouped SQL query pages in the database (GE:401-450); here the player's rows are
   // read and grouped in memory.
   const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().read<std::vector<PaymentTransactionData>>(
-    [&search](BillingTx& tx)
+    [&player](BillingTx& tx)
     {
-      return storage::allPlayerRows(tx, search.player_id());
+      return storage::allPlayerRows(tx, player);
     });
   if (!rows.ok())
   {
@@ -92,7 +93,7 @@ std::vector<TransactionView> pageOf(const std::vector<PaymentTransactionData>& l
 
 } // namespace
 
-Outcome<TransactionPage> transactionPage(Billing& billing, const TransactionSearch& search) noexcept
+Outcome<TransactionPage> transactionPage(Billing& billing, const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
   const std::uint32_t limitMax                                             = billing.settings().transactions_history_max_count();
   const Outcome<std::optional<std::chrono::system_clock::time_point>> from = bound(search.from(), false, std::nullopt);
@@ -101,7 +102,7 @@ Outcome<TransactionPage> transactionPage(Billing& billing, const TransactionSear
   {
     return Outcome<TransactionPage>::fail(from.ok() ? *to.failure : *from.failure);
   }
-  const Outcome<std::vector<PaymentTransactionData>> latest = searched(billing, search, *from.value, *to.value);
+  const Outcome<std::vector<PaymentTransactionData>> latest = searched(billing, player, search, *from.value, *to.value);
   if (!latest.ok())
   {
     return Outcome<TransactionPage>::fail(*latest.failure);
@@ -115,7 +116,7 @@ Outcome<TransactionPage> transactionPage(Billing& billing, const TransactionSear
                                                   "TransactionPage"));
 }
 
-Outcome<TransactionReport> transactionReport(Billing& billing, const TransactionSearch& search) noexcept
+Outcome<TransactionReport> transactionReport(Billing& billing, const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
   const std::uint32_t limitMax = billing.settings().transactions_report_limit();
   if (searchedLimit(search) > limitMax)
@@ -133,7 +134,7 @@ Outcome<TransactionReport> transactionReport(Billing& billing, const Transaction
   {
     return Outcome<TransactionReport>::fail(from.ok() ? *to.failure : *from.failure);
   }
-  const Outcome<std::vector<PaymentTransactionData>> latest = searched(billing, search, *from.value, *to.value);
+  const Outcome<std::vector<PaymentTransactionData>> latest = searched(billing, player, search, *from.value, *to.value);
   if (!latest.ok())
   {
     return Outcome<TransactionReport>::fail(*latest.failure);

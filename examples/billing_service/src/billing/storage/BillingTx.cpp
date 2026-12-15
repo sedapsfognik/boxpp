@@ -31,7 +31,7 @@ sqlpp::postgresql::connection& BillingTx::connection() noexcept
   return connection_;
 }
 
-std::optional<Failure> BillingTx::guarded(const std::function<std::optional<Failure>()>& work) noexcept
+std::optional<BillingFailure> BillingTx::guarded(const std::function<std::optional<BillingFailure>()>& work) noexcept
 {
   try // nothrow: sqlpp11
   {
@@ -52,10 +52,10 @@ std::optional<Failure> BillingTx::guarded(const std::function<std::optional<Fail
   }
 }
 
-std::optional<Failure> BillingTx::execute(const std::string& sql) noexcept
+std::optional<BillingFailure> BillingTx::execute(const std::string& sql) noexcept
 {
   return guarded(
-    [this, &sql]() -> std::optional<Failure>
+    [this, &sql]() -> std::optional<BillingFailure>
     {
       connection_.execute(sql);
       return std::nullopt;

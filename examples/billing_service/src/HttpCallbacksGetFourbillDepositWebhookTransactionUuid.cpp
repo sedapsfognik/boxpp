@@ -10,8 +10,8 @@
 // counts is 4bill's to our authenticated find. TODO(billing): only GET is routed, as today (bug 20).
 // TODO(billing): today a 500 is generic; here an Internal failure answers 503 with its text.
 
-BOXPP_HTTP(BillingService, TransactionPath, query, boxpp::HttpRequest, request)
+BOXPP_HTTP(BillingService, boxpp::HttpRequest request, TransactionPath query)
 {
-  const std::optional<Failure> failed = billing::providers::fourbill::depositWebhook(billing_service::app(), query->transaction_uuid());
+  const std::optional<BillingFailure> failed = billing::providers::fourbill::depositWebhook(billing_service::app(), query->transaction_uuid());
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

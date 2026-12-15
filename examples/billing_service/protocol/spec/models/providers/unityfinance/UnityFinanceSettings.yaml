@@ -18,6 +18,6 @@ properties:
     minLength: 1
     maxLength: 70
   result_url: Url # ik_result_url's prefix; the transaction uuid is appended
-  timeout_ms: u32 # the process call's timeout (today none was set: cpprest's 30 s)
+  timeout: ms # the process call's timeout (today none was set: cpprest's 30 s)
   api_key: optional<string> # TODO(billing): read at start today but never used (Settings.cpp:552); kept optional
   user_id: optional<string> # TODO(billing): never used today (Settings.cpp:560)

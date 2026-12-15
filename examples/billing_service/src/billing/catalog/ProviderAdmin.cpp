@@ -58,7 +58,7 @@ Outcome<ProviderRef> addProvider(Billing& billing, const ProviderCreate& provide
       {
         return Outcome<ProviderRef>::fail(badRequest("payment provider " + billing_api::toStringStd(provider.id()) + " already exists"));
       }
-      if (const std::optional<Failure> added = storage::addProvider(tx, provider))
+      if (const std::optional<BillingFailure> added = storage::addProvider(tx, provider))
       {
         return Outcome<ProviderRef>::fail(*added);
       }
@@ -92,7 +92,7 @@ Outcome<ProviderRef> updateProvider(Billing& billing, const ProviderUpdate& upda
       {
         return Outcome<ProviderRef>::fail(internal("Unable to update archived payment provider"));
       }
-      if (const std::optional<Failure> updated = storage::updateProvider(tx, update))
+      if (const std::optional<BillingFailure> updated = storage::updateProvider(tx, update))
       {
         return Outcome<ProviderRef>::fail(*updated);
       }

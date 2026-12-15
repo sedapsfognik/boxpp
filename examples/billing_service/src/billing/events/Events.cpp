@@ -15,7 +15,7 @@ namespace billing::events
 namespace
 {
 
-std::optional<Failure> enqueue(BillingTx& tx, const std::string& routingKey, const std::string& payload) noexcept
+std::optional<BillingFailure> enqueue(BillingTx& tx, const std::string& routingKey, const std::string& payload) noexcept
 {
   const std::optional<billing_api::ExternalRefId> key        = billing_api::ExternalRefId::create(routingKey).value;
   const std::optional<billing_api::ProviderPayload> contents = billing_api::ProviderPayload::create(payload).value;
@@ -34,19 +34,19 @@ std::optional<Failure> enqueue(BillingTx& tx, const std::string& routingKey, con
 
 } // namespace
 
-std::optional<Failure> rowRecorded(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
+std::optional<BillingFailure> rowRecorded(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
   const PaymentTransactionRecorded event =
     expectValid(PaymentTransactionRecordedValidator::create(PaymentTransactionRecorded::Fields{.row = row}), "PaymentTransactionRecorded");
   return enqueue(tx, settings.transaction_events_routing_key(), jsonOf<PaymentTransactionRecorded, PaymentTransactionRecordedValidator>(event));
 }
 
-std::optional<Failure> balanceUpdated(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated& event) noexcept
+std::optional<BillingFailure> balanceUpdated(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated& event) noexcept
 {
   return enqueue(tx, settings.balance_events_routing_key(), jsonOf<BalanceUpdated, BalanceUpdatedValidator>(event));
 }
 
-std::optional<Failure> fiscalReceiptRequested(BillingTx& tx, const BillingSettings& settings, const std::string& requestJson) noexcept
+std::optional<BillingFailure> fiscalReceiptRequested(BillingTx& tx, const BillingSettings& settings, const std::string& requestJson) noexcept
 {
   const boxpp::CreateResult<FiscalReceiptRequested> event = FiscalReceiptRequestedValidator::create(FiscalReceiptRequested::Fields{.request = requestJson});
   if (!event.model)

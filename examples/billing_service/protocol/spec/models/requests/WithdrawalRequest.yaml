@@ -5,7 +5,6 @@ description: >
   optional here and checked per provider (a card for Internal, an IBAN for Payplace IBAN); a saved payment
   method may stand for them. The whole request is kept on the withdrawal's first row.
 properties:
-  player_id: PlayerId
   funds: Funds
   psp_id: PspId
   payment_method_id: optional<PlayerPaymentMethodId>

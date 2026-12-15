@@ -9,12 +9,12 @@ BillingStorage::BillingStorage(Lender lender) noexcept : lender_(std::move(lende
 {
 }
 
-std::optional<Failure> BillingStorage::writeStatus(const std::function<std::optional<Failure>(BillingTx&)>& work) const noexcept
+std::optional<BillingFailure> BillingStorage::writeStatus(const std::function<std::optional<BillingFailure>(BillingTx&)>& work) const noexcept
 {
   const Outcome<bool> outcome = write<bool>(
     [&work](BillingTx& tx) -> Outcome<bool>
     {
-      if (const std::optional<Failure> failed = work(tx))
+      if (const std::optional<BillingFailure> failed = work(tx))
       {
         return Outcome<bool>::fail(*failed);
       }

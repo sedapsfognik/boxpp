@@ -18,6 +18,6 @@ namespace billing::deposits
 /// DepositLimitError), dispatches to the provider's integration and tells the player's apps their balance
 /// changed (BalanceUpdated, DepositLinkGenerationByPp) when an external provider started the deposit.
 /// `byStaff` is the admin endpoint: only there is `is_bot` read.
-Outcome<DepositStarted> requestDeposit(Billing& billing, const DepositRequest& request, bool byStaff) noexcept;
+Outcome<DepositStarted> requestDeposit(Billing& billing, const billing_api::PlayerId& player, const DepositRequest& request, bool byStaff) noexcept;
 
 } // namespace billing::deposits

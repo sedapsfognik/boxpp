@@ -41,7 +41,7 @@ namespace
 // list it all the same.
 constexpr billing_api::Currency depositCurrency = billing_api::Currency::EUR;
 
-Failure preparationFailed(const std::string& text) noexcept
+BillingFailure preparationFailed(const std::string& text) noexcept
 {
   return internal(billing_api::DepositErrorCode::DepositPreparationFailed, text);
 }
@@ -78,7 +78,7 @@ std::map<std::string, std::string> formOf(const UnityFinanceProcessRequest& requ
 /// UnityFinancePp.cpp:95-106). TODO(billing): review — changed from today: today's exceptions here carried
 /// a null JSON that made their constructor throw (as Interkassa's bug B6), so the text the core stored was
 /// nlohmann's; here it is the text today's code meant.
-std::optional<Failure> checkCurrencies(Billing& billing) noexcept
+std::optional<BillingFailure> checkCurrencies(Billing& billing) noexcept
 {
   const Outcome<std::vector<ProviderHintsData>> hints = billing.storage().read<std::vector<ProviderHintsData>>(
     [](BillingTx& tx)
@@ -145,7 +145,7 @@ Outcome<PaymentTransactionData> recordRow(Billing& billing, const NewPaymentTran
 /// Today's depositCurrencyConversionFail (UnityFinancePp.cpp:60-93): a DepositCurrencyConversionFailed row
 /// for `cents` of `currency` (no balance effect), the request as the player sent it and the error text; the
 /// answer is Internal DepositCurrencyConversionFailed (today's 500).
-Failure
+BillingFailure
 conversionFailed(Billing& billing, const DepositContext& context, billing_api::Currency currency, std::int64_t cents, const std::string& errorText) noexcept
 {
   const std::optional<billing_api::Cents> amount     = payments::cents(cents);
@@ -158,7 +158,7 @@ conversionFailed(Billing& billing, const DepositContext& context, billing_api::C
     recordRow(billing,
               NewPaymentTransactionData::Fields{
                 .uuid                            = context.transaction_uuid(),
-                .player_id                       = context.request().player_id(),
+                .player_id                       = context.profile().player_id(),
                 .type_id                         = billing_api::TransactionType::DepositCurrencyConversionFailed,
                 .money_type_id                   = context.request().funds().money_type_id(),
                 .currency_id                     = currency,
@@ -227,7 +227,7 @@ Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const DepositCon
     return Outcome<DepositStarted>::fail(preparationFailed("UnityFinance is not configured"));
   }
   const UnityFinanceSettings& settings = *configured;
-  if (const std::optional<Failure> refused = checkCurrencies(billing_))
+  if (const std::optional<BillingFailure> refused = checkCurrencies(billing_))
   {
     return Outcome<DepositStarted>::fail(*refused);
   }
@@ -235,7 +235,7 @@ Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const DepositCon
   if (!email)
   {
     return Outcome<DepositStarted>::fail(
-      preparationFailed("failed to generate deposit link since no email found for playerId " + context.request().player_id().toString()));
+      preparationFailed("failed to generate deposit link since no email found for playerId " + context.profile().player_id().toString()));
   }
 
   const Funds& requested                = context.request().funds();
@@ -305,7 +305,7 @@ Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const DepositCon
   const Outcome<PaymentTransactionData> link = recordRow(billing_,
                                                          NewPaymentTransactionData::Fields{
                                                            .uuid                     = context.transaction_uuid(),
-                                                           .player_id                = context.request().player_id(),
+                                                           .player_id                = context.profile().player_id(),
                                                            .type_id                  = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
                                                            .money_type_id            = requested.money_type_id(),
                                                            .currency_id              = base,

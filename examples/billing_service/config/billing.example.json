@@ -25,17 +25,17 @@
   "ledger": {
     "base_url": "http://127.0.0.1:9181",
     "api_key": "secret-api-key-change-in-production",
-    "timeout_ms": 10000
+    "timeout": 10000
   },
   "ledger_public": {
     "base_url": "http://127.0.0.1:9180",
     "api_key": "public-api-key-change-in-production",
-    "timeout_ms": 10000
+    "timeout": 10000
   },
   "account_service": {
     "base_url": "http://127.0.0.1:8080",
     "api_key": "account-service-auth-token-change-in-production",
-    "timeout_ms": 10000
+    "timeout": 10000
   },
   "events_exchange": "billing",
   "fiscal_receipts_routing_key": "fiscal_processor_service_requests",

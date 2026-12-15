@@ -1,4 +1,4 @@
-name: FailureKind
+name: BillingFailureKind
 type: string_enum
 description: >
   How a refused or failed operation answers: BadRequest 400 (the caller's request or a provider's webhook is

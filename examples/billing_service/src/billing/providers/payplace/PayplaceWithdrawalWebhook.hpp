@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <optional>
 
@@ -20,6 +20,6 @@ namespace billing::providers::payplace
 /// base64(SHA1(key + raw body + key)) in x-signature, checked before anything else is read. Then, with the payment
 /// locked: the next row, its balance effect (paid out, or back to the player), the notification and, when paid,
 /// the fiscal receipt (IBAN included); the ledger posting is delivered after the commit.
-std::optional<Failure> withdrawalWebhook(billing::Billing& billing, const boxpp::HttpRequest& request) noexcept;
+std::optional<BillingFailure> withdrawalWebhook(billing::Billing& billing, const boxpp::HttpRequest& request) noexcept;
 
 } // namespace billing::providers::payplace

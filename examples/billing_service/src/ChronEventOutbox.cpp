@@ -30,10 +30,10 @@ BOXPP_CHRON(BillingService)
       for (const EventOutboxData& event : *pending.value)
       {
         const bool sent = service->eventsRmq().publish(exchange, std::string(event.routing_key().value()), std::string(event.payload().value()));
-        const std::optional<Failure> marked = billing::storage::markEvent(tx,
-                                                                          event.id(),
-                                                                          sent ? billing_api::OutboxStatus::Posted : billing_api::OutboxStatus::Pending,
-                                                                          sent ? std::nullopt : std::optional<std::string>("RabbitMQ refused it"));
+        const std::optional<BillingFailure> marked = billing::storage::markEvent(tx,
+                                                                                 event.id(),
+                                                                                 sent ? billing_api::OutboxStatus::Posted : billing_api::OutboxStatus::Pending,
+                                                                                 sent ? std::nullopt : std::optional<std::string>("RabbitMQ refused it"));
         if (marked)
         {
           return billing::Outcome<std::uint32_t>::fail(*marked);

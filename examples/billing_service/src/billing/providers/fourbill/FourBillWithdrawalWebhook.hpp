@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <optional>
 
@@ -20,6 +20,6 @@ namespace billing::providers::fourbill
 /// approved amount and fee (the latest WithdrawalApprovedByPrm or WithdrawalApprovedByRiskManager row): paid
 /// out of pending, returned to the player, queued, or expired. One transaction on the locked payment; the
 /// posting delivered after the commit.
-std::optional<Failure> withdrawalWebhook(Billing& billing, const boxpp::Uuid& transactionUuid) noexcept;
+std::optional<BillingFailure> withdrawalWebhook(Billing& billing, const boxpp::Uuid& transactionUuid) noexcept;
 
 } // namespace billing::providers::fourbill

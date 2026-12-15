@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <optional>
 
@@ -20,6 +20,6 @@ namespace billing::providers::interkassa
 /// duplicate guard, the `ua` checkout's id, the paid amount in the base currency less the latest row's fee,
 /// and the new row: `success` approves and credits it, any other state declines; the player's notification;
 /// the ledger posting after the commit. std::nullopt answers 200 empty.
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept;
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept;
 
 } // namespace billing::providers::interkassa

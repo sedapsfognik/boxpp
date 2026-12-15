@@ -33,9 +33,9 @@ namespace billing::providers::unityfinance
 namespace
 {
 
-/// What the webhook's transaction did, once committed: std::nullopt, answered 200; or a Failure to answer
+/// What the webhook's transaction did, once committed: std::nullopt, answered 200; or a BillingFailure to answer
 /// although its row was recorded (a failed conversion, as today).
-using Settled = Outcome<std::optional<Failure>>;
+using Settled = Outcome<std::optional<BillingFailure>>;
 
 /// The decoded form as today's handler held it (a JSON object of strings, keys in order), for the rows'
 /// response column. TODO(billing): today's dump() throws on text that isn't UTF-8 (a 500); here it is replaced.
@@ -52,7 +52,7 @@ std::optional<billing_api::Currency> currencyOf(const std::string& text) noexcep
   return currency && billing_api::toStringStd(*currency) == text ? currency : std::nullopt;
 }
 
-std::optional<Failure> notify(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
+std::optional<BillingFailure> notify(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
   const bool approved = row.type_id() == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
   const bool declined = row.type_id() == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider;
@@ -249,7 +249,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(*recorded.failure);
   }
-  if (const std::optional<Failure> notified = notify(tx, billing.settings(), *recorded.value))
+  if (const std::optional<BillingFailure> notified = notify(tx, billing.settings(), *recorded.value))
   {
     return Settled::fail(*notified);
   }
@@ -258,7 +258,7 @@ Settled settle(BillingTx& tx,
 
 } // namespace
 
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
 {
   const std::optional<UnityFinanceSettings>& configured = billing.settings().providers().unity_finance();
   if (!configured)
@@ -287,7 +287,7 @@ std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest
   {
     return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + notification.model->ik_pm_no());
   }
-  const Settled settled = billing.storage().write<std::optional<Failure>>(
+  const Settled settled = billing.storage().write<std::optional<BillingFailure>>(
     [&billing, &settings, &notification, &fields, &uuid](BillingTx& tx)
     {
       return settle(tx, billing, settings, *notification.model, fields, *uuid);

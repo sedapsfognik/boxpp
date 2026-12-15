@@ -39,7 +39,7 @@ Outcome<ReceiptRef> receiptId(Billing& billing, const boxpp::Uuid& uuid) noexcep
   return Outcome<ReceiptRef>::of(expectValid(ReceiptRefValidator::create(ReceiptRef::Fields{.uuid = *first->fiscal_receipt_id()}), "ReceiptRef"));
 }
 
-std::optional<Failure> setReceipt(Billing& billing, const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept
+std::optional<BillingFailure> setReceipt(Billing& billing, const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept
 {
   const Outcome<std::uint64_t> updated = billing.storage().write<std::uint64_t>(
     [&uuid, &receipt](BillingTx& tx)

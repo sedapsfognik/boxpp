@@ -1,7 +1,7 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpAdminPostWithdrawalsApproveLegacy.hpp"
 
 #include "billing/withdrawals/ApproveWithdrawalLegacy.hpp"
-#include "generated/cpp/enums/FailureKind.hpp"
+#include "generated/cpp/enums/BillingFailureKind.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -9,14 +9,14 @@
 // approval; the provider's answer.
 // A failed payout is 502 with the provider's answer (today a 500 with it).
 
-BOXPP_HTTP(BillingService, WithdrawalApprove, body)
+BOXPP_HTTP(BillingService, WithdrawalApprove body)
 {
   const billing::Outcome<ProviderAnswer> paid = billing::withdrawals::approveWithdrawalLegacy(billing_service::app(), *body);
   if (paid.ok())
   {
     return Result::ok(*paid.value);
   }
-  if (paid.failure->kind() == billing_api::FailureKind::ProviderFailed)
+  if (paid.failure->kind() == billing_api::BillingFailureKind::ProviderFailed)
   {
     return Result::badGateway(paid.failure->description(), paid.failure->code());
   }

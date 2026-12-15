@@ -21,13 +21,13 @@ public:
 
   sqlpp::postgresql::connection& connection() noexcept;
 
-  /// `work`, which runs sqlpp11 (it throws), with what it throws turned into a Failure: Unavailable for
+  /// `work`, which runs sqlpp11 (it throws), with what it throws turned into a BillingFailure: Unavailable for
   /// a broken connection or a dead transaction (a deadlock, a lock timeout), Internal for the rest.
   /// The one place billing catches sqlpp11.
-  std::optional<Failure> guarded(const std::function<std::optional<Failure>()>& work) noexcept;
+  std::optional<BillingFailure> guarded(const std::function<std::optional<BillingFailure>()>& work) noexcept;
 
   /// The same for raw SQL (BEGIN, COMMIT, a lock timeout).
-  std::optional<Failure> execute(const std::string& sql) noexcept;
+  std::optional<BillingFailure> execute(const std::string& sql) noexcept;
 
 private:
   sqlpp::postgresql::connection& connection_;

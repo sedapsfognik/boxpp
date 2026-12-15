@@ -58,7 +58,7 @@ Outcome<PaymentTransactionData> lockedLatest(BillingTx& tx, const boxpp::Uuid& u
 
 Outcome<ProviderAnswer> approve(const Billing& billing, const WithdrawalRiskReview& request, const std::string& envelope) noexcept
 {
-  if (const std::optional<Failure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
+  if (const std::optional<BillingFailure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
   {
     return Outcome<ProviderAnswer>::fail(*noIp);
   }
@@ -93,7 +93,7 @@ Outcome<ProviderAnswer> reject(const Billing& billing, const boxpp::Uuid& uuid, 
       {
         return latest;
       }
-      if (const std::optional<Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
+      if (const std::optional<BillingFailure> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
       {
         return Outcome<PaymentTransactionData>::fail(*refused);
       }

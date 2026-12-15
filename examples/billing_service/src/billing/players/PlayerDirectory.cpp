@@ -1,9 +1,7 @@
 #include "billing/players/PlayerDirectory.hpp"
 
-#include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
-#include "generated/cpp/models/requests/PlayerPathValidator.hpp"
 
 #include <string>
 #include <utility>
@@ -21,8 +19,7 @@ Outcome<BillingPlayerProfile> PlayerDirectory::profile(const billing_api::Player
   {
     return Outcome<BillingPlayerProfile>::fail(unavailable("no account_service client"));
   }
-  const PlayerPath path                                    = expectValid(PlayerPathValidator::create(player), "PlayerPath");
-  const boxpp::ClientResult<BillingPlayerProfile> answered = client_->getBillingProfile(path);
+  const boxpp::ClientResult<BillingPlayerProfile> answered = client_->getBillingProfile({.player_id = player});
   if (answered.statusCode == 404)
   {
     return Outcome<BillingPlayerProfile>::fail(notFound("player " + std::to_string(player.value()) + " not found"));
@@ -34,14 +31,13 @@ Outcome<BillingPlayerProfile> PlayerDirectory::profile(const billing_api::Player
   return Outcome<BillingPlayerProfile>::of(*answered.data);
 }
 
-Outcome<LimitCheckAnswer> PlayerDirectory::checkLimits(const LimitCheckRequest& request) const noexcept
+Outcome<LimitCheckAnswer> PlayerDirectory::checkLimits(const LimitCheckRequest::Fields& request) const noexcept
 {
   if (!client_)
   {
     return Outcome<LimitCheckAnswer>::fail(unavailable("no account_service client"));
   }
-  const PlayerPath path                                = expectValid(PlayerPathValidator::create(request.player_id()), "PlayerPath");
-  const boxpp::ClientResult<LimitCheckAnswer> answered = client_->checkLimits(request, path);
+  const boxpp::ClientResult<LimitCheckAnswer> answered = client_->checkLimits(request, {.player_id = request.player_id});
   if (!answered.ok() || !answered.data)
   {
     return Outcome<LimitCheckAnswer>::fail(unavailable("account_service limits: " + answered.error.value_or("no answer")));

@@ -2,7 +2,7 @@
 
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/PspId.hpp"
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/providers/PayplaceInvoiceAttributes.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 
@@ -22,7 +22,7 @@ namespace billing::providers::payplace
 /// saves nothing. What can't be read is logged and skipped, as today.
 /// TODO(billing): review — changed from today: today every error is swallowed and logged; here a failed save
 /// fails the webhook (a failed statement ends PostgreSQL's transaction), which Payplace sends again.
-std::optional<Failure>
+std::optional<BillingFailure>
 saveApprovedAccount(BillingTx& tx, billing_api::PspId provider, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept;
 
 /// The card account to store for Payplace's mask: normalizedCardMask, except that a full card number (no '*'

@@ -16,7 +16,7 @@ properties:
   deposit_webhook_url: Url # ik_ia_u: billing's callbacks URL of /interkassa/deposit_webhook
   result_url: Url # ik_result_url's prefix; the transaction uuid is appended
   withdrawal_api_address: Url # the withdraw API's base: /v1/withdraw is appended (TODO(billing): today's template already ends in /v1/withdraw, bug B4)
-  timeout_ms: u32 # each call's timeout (today none was set: cpprest's 30 s)
+  timeout: ms # each call's timeout (today none was set: cpprest's 30 s)
   checkouts: array<InterkassaCheckout>
   withdrawal_poll_count: optional<u32> # the status poller's batch (today's withdrawal_refresh_thread.transactions_count); the poller is not scheduled
   withdrawal_confirm_window_ms: optional<u64> # the poller's approval window (today's withdrawal_allowed_milliseconds_number_to_confirm_transaction)

@@ -2,6 +2,7 @@
 
 #include "generated/cpp/models/providers/FourBillAuth.hpp"
 #include "generated/cpp/models/providers/FourBillMethodSettings.hpp"
+#include "generated/cpp/types/Md5Hash.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -16,7 +17,7 @@ namespace billing::providers::fourbill
 
 /// hash = lower-case hex MD5 of the point id, the secret and the key, the numbers as decimal text, nothing
 /// between them. std::nullopt only when OpenSSL fails.
-std::optional<std::string> authHash(std::uint64_t pointId, std::string_view secretKey, std::uint64_t key) noexcept;
+std::optional<billing_api::Md5Hash> authHash(std::uint64_t pointId, std::string_view secretKey, std::uint64_t key) noexcept;
 
 /// The session key: the Unix time in seconds (4bill's "unixtime as a key value").
 std::uint64_t sessionKey() noexcept;

@@ -34,7 +34,7 @@ public:
   Outcome<T> read(const std::function<Outcome<T>(BillingTx&)>& work) const noexcept;
 
   /// The same, for work with no value.
-  std::optional<Failure> writeStatus(const std::function<std::optional<Failure>(BillingTx&)>& work) const noexcept;
+  std::optional<BillingFailure> writeStatus(const std::function<std::optional<BillingFailure>(BillingTx&)>& work) const noexcept;
 
 private:
   std::optional<boxpp::PostgresConnectionGuard> lend() const noexcept;

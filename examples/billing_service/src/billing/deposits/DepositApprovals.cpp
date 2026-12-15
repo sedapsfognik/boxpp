@@ -27,7 +27,7 @@ using json = nlohmann::json;
 // bonuses, and the fiscal receipt but for IBAN. The credited funds are the approved row's (today: the provider's
 // `delta`, the same funds). TODO(billing): review — changed from today: today they were sent before the commit,
 // so a rolled-back approval was still announced (bug B11); here they are outbox events, published after it.
-std::optional<Failure> announce(
+std::optional<BillingFailure> announce(
   BillingTx& tx, const BillingSettings& settings, billing_api::PspId provider, const PaymentTransactionData& approved, const ProviderAnswer& answer) noexcept
 {
   const FundsOrZero delta    = expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
@@ -45,7 +45,7 @@ std::optional<Failure> announce(
                                              .bonuses_updated  = true,
                                            }),
                                            "BalanceUpdated");
-  if (const std::optional<Failure> written = events::balanceUpdated(tx, settings, event))
+  if (const std::optional<BillingFailure> written = events::balanceUpdated(tx, settings, event))
   {
     return written;
   }
@@ -79,7 +79,7 @@ std::string approvalComment(const DepositApproveByPrm& approval) noexcept
   return approval.comment() ? std::string(approval.comment()->value()) : std::string();
 }
 
-std::optional<Failure> approveDepositByPrm(Billing& billing, const DepositApproveByPrm& approval) noexcept
+std::optional<BillingFailure> approveDepositByPrm(Billing& billing, const DepositApproveByPrm& approval) noexcept
 {
   const boxpp::Uuid& uuid   = approval.transaction_uuid();
   const std::string comment = approvalComment(approval);
@@ -122,7 +122,7 @@ std::optional<Failure> approveDepositByPrm(Billing& billing, const DepositApprov
       {
         return Outcome<ProviderAnswer>::fail(internal("deposit " + uuid.value() + " has no row after its approval"));
       }
-      if (const std::optional<Failure> announced = announce(tx, billing.settings(), provider, **credited.value, *answer.value))
+      if (const std::optional<BillingFailure> announced = announce(tx, billing.settings(), provider, **credited.value, *answer.value))
       {
         return Outcome<ProviderAnswer>::fail(*announced);
       }

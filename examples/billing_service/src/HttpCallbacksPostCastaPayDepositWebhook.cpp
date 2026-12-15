@@ -9,8 +9,8 @@
 // TODO(billing): today a refusal's body is the bare description string and every other failure a generic 500
 // (DepositAPI.cpp:1373-1384); here a JSON Error, 400 or 503.
 
-BOXPP_HTTP(BillingService, boxpp::HttpRequest, request)
+BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<Failure> failed = billing::providers::monofop::depositWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::providers::monofop::depositWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

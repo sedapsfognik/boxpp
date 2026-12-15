@@ -16,4 +16,4 @@ properties:
   whitelist_emails: array<string> # who gets a card mask to whitelist (POST validate_card)
   time_allowed_to_use_deposit_link_ms: u32 # the poller expires a link older than this (600000)
   check_deposit_frequency_ms: u32 # the poller's period (30000); the poller is not scheduled (see GumBallPayPoller)
-  timeout_ms: u32 # each call's timeout (today cpprestsdk's default, 30 s)
+  timeout: ms # each call's timeout (today cpprestsdk's default, 30 s)

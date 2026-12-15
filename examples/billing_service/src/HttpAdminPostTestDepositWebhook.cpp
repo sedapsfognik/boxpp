@@ -9,8 +9,8 @@
 // TODO(billing): review — changed from today: public and unauthenticated today (bug B1: anyone could credit
 // any amount), here behind the admin server's API key. Today: AccountAPI.cpp:1142, TestsPaymentProviderAPI.cpp:255-275.
 
-BOXPP_HTTP(BillingService, TestDepositWebhook, body)
+BOXPP_HTTP(BillingService, TestDepositWebhook body)
 {
-  const std::optional<Failure> failed = billing::providers::test::depositWebhook(billing_service::app(), *body);
+  const std::optional<BillingFailure> failed = billing::providers::test::depositWebhook(billing_service::app(), *body);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

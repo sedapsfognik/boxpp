@@ -5,7 +5,6 @@
 #include "billing/providers/fourbill/FourBillTransport.hpp"
 #include "generated/cpp/clients/FourBillApiApiClient.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
-#include "generated/cpp/models/providers/FourBillFindRequestValidator.hpp"
 
 #include <chrono>
 #include <utility>
@@ -24,7 +23,7 @@ std::shared_ptr<billing_api::FourBillApiApiClient> clientOf(const std::shared_pt
                                                              billing_api::FourBillApiApiClient::JwtProvider{},
                                                              "",
                                                              std::string(settings.base_url().value()),
-                                                             std::chrono::milliseconds(settings.timeout_ms()));
+                                                             settings.timeout());
 }
 
 } // namespace
@@ -56,12 +55,12 @@ std::optional<FourBillAuth> FourBillGateway::auth() const noexcept
   return authOf(methodSettings(), sessionKey());
 }
 
-boxpp::ClientResult<FourBillCreateDepositResponse> FourBillGateway::createDeposit(const FourBillCreateDepositRequest& request) const noexcept
+boxpp::ClientResult<FourBillCreateDepositResponse> FourBillGateway::createDeposit(const FourBillCreateDepositRequest::Fields& request) const noexcept
 {
   return client_->createDeposit(request);
 }
 
-boxpp::ClientResult<FourBillCreatePayoutResponse> FourBillGateway::createPayout(const FourBillCreatePayoutRequest& request) const noexcept
+boxpp::ClientResult<FourBillCreatePayoutResponse> FourBillGateway::createPayout(const FourBillCreatePayoutRequest::Fields& request) const noexcept
 {
   return client_->createPayout(request);
 }
@@ -74,16 +73,10 @@ std::optional<FourBillFindResponse> FourBillGateway::findTransaction(const boxpp
     spdlog::error("[billing] FourBill transaction finding error - no auth hash (OpenSSL), uuid: {}", transactionUuid.value());
     return std::nullopt;
   }
-  const boxpp::CreateResult<FourBillFindRequest> request = FourBillFindRequestValidator::create(FourBillFindRequest::Fields{
+  const boxpp::ClientResult<FourBillFindResponse> answer = client_->findTransaction({
     .auth                    = *authObject,
     .external_transaction_id = transactionUuid,
   });
-  if (!request.model)
-  {
-    spdlog::error("[billing] FourBill transaction finding error - request: {}", request.error.value_or(""));
-    return std::nullopt;
-  }
-  const boxpp::ClientResult<FourBillFindResponse> answer = client_->findTransaction(*request.model);
   if (!answer.ok() || !answer.data)
   {
     spdlog::error("[billing] FourBill transaction finding error - response: {}, uuid: {}, method: {}",

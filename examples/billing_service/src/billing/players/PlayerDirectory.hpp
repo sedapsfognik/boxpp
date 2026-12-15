@@ -30,7 +30,7 @@ public:
 
   /// The player-side limits of a payment: Ludoman and the player's own limits (account_service's part
   /// of today's checkLimits).
-  Outcome<LimitCheckAnswer> checkLimits(const LimitCheckRequest& request) const noexcept;
+  Outcome<LimitCheckAnswer> checkLimits(const LimitCheckRequest::Fields& request) const noexcept;
 
 private:
   std::shared_ptr<billing_api::AccountServiceApiPrivateClient> client_;

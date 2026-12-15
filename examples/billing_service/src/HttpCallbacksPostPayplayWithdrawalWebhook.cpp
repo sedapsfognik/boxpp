@@ -11,8 +11,8 @@
 // TODO(billing): today a success answers 200 with the body `null`, a 400 {"error":{"code","description"}}
 // and a 500 its detailed JSON; here 200 with no body and boxpp's Error (an Internal failure answers 503).
 // Today: WithdrawalAPI.cpp:2042-2086.
-BOXPP_HTTP(BillingService, boxpp::HttpRequest, request)
+BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<Failure> failed = billing::providers::payplay::withdrawalWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::providers::payplay::withdrawalWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

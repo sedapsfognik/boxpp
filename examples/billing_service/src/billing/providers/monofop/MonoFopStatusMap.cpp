@@ -46,7 +46,7 @@ billing_api::TransactionType transactionTypeOf(std::string_view status) noexcept
       return billing_api::TransactionType::DepositWebhookDispute;
     case billing_api::MonoFopInvoiceStatus::Success:
       return billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
-    case billing_api::MonoFopInvoiceStatus::Failure:
+    case billing_api::MonoFopInvoiceStatus::BillingFailure:
       return billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider;
     case billing_api::MonoFopInvoiceStatus::Expired:
       return billing_api::TransactionType::DepositLinkExpired;

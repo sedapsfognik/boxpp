@@ -40,6 +40,6 @@ Outcome<PaymentTransactionData>
 appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData::Fields& fields, const payments::LedgerEffect& effect) noexcept;
 
 /// Tells the player's apps their balance changed (events::balanceUpdated).
-std::optional<Failure> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept;
+std::optional<BillingFailure> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept;
 
 } // namespace billing::providers::payplace

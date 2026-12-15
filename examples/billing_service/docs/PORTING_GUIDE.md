@@ -37,7 +37,7 @@ Only these, each with a "review — changed from today" TODO:
   with `storage::latestRowLocked()` inside `storage().write(...)`, so the second of two concurrent
   callbacks sees the first one's row. The rest of the idempotency rule (a duplicate success answers 400,
   what counts as final) is kept as today.
-- **Crashes** (null dereference, `.at()` on input, an unchecked JSON access): they become a Failure.
+- **Crashes** (null dereference, `.at()` on input, an unchecked JSON access): they become a BillingFailure.
 - **Full card numbers in logs or stored rows**: mask them (first 6 + last 4) where today's code stores
   or logs a PAN.
 
@@ -75,7 +75,7 @@ boxpp's rules apply in full: read `CLAUDE.md` (root), `.claude/rules/cpp-code.md
 | The provider's HTTP API, as a service spec (one server `api`) | `protocol/spec/clients/<Name>Api.yaml` → generated `<Name>ApiApiClient` |
 | Its request/response/webhook models | `protocol/spec/models/providers/<dir>/<Name>….yaml` (every model name starts with the provider's name: model names are global) |
 | Its enums (statuses, methods) | `protocol/spec/enums/providers/<dir>/<Name>….yaml` |
-| Its settings | `protocol/spec/models/providers/<dir>/<Name>Settings.yaml` (the exact name `ProvidersSettings.yaml` expects) |
+| Its settings | `protocol/spec/models/providers/<dir>/<Name>Settings.yaml` (the exact name `PspSettings.yaml` expects) |
 | Its integration (the flows dispatch to it) | `src/billing/providers/<dir>/<Name>Integration.hpp/.cpp`, class `billing::providers::<dir>::<Name>Integration : public billing::ProviderIntegration`, constructor `explicit <Name>Integration(billing::Billing& billing) noexcept` |
 | Its webhook logic | functions in `src/billing/providers/<dir>/<Name>Webhooks.hpp/.cpp` (or one file per webhook) |
 | Its signing transport | `src/billing/providers/<dir>/<Name>Transport.hpp/.cpp`, deriving `billing::SigningTransport` (or use `billing::HeaderTransport` for static headers) |
@@ -95,14 +95,14 @@ received, so the signature is checked over the exact bytes:
 
 // POST /kvitum/deposit_webhook on `callbacks` (today's POST /public/kvitum/deposit_webhook): …
 
-BOXPP_HTTP(BillingService, boxpp::HttpRequest, request)
+BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<Failure> failed = billing::providers::kvitum::depositWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::providers::kvitum::depositWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }
 ```
 
-(4bill's GET webhooks: `BOXPP_HTTP(BillingService, TransactionPath, query, boxpp::HttpRequest, request)`.)
+(4bill's GET webhooks: `BOXPP_HTTP(BillingService, boxpp::HttpRequest request, TransactionPath query)`.)
 
 `boxpp::HttpRequest` (`<boxpp/service/http/HttpRequest.hpp>`) gives `body()`, `headers()` (lower-cased
 names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `queryString()`.
@@ -111,8 +111,8 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 
 | Need | Use |
 | --- | --- |
-| Return a value or a failure | `billing::Outcome<T>` (`billing/core/Outcome.hpp`); `std::optional<Failure>` when there is no value |
-| Make a Failure | `billing/core/Failures.hpp`: `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `badRequest(text)`, `notFound`, `unavailable`, `providerFailed`, `internal(…)` |
+| Return a value or a failure | `billing::Outcome<T>` (`billing/core/Outcome.hpp`); `std::optional<BillingFailure>` when there is no value |
+| Make a BillingFailure | `billing/core/Failures.hpp`: `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `badRequest(text)`, `notFound`, `unavailable`, `providerFailed`, `internal(…)` |
 | Build a model that can't be refused | `billing::expectValid(Validator::create(...), "Name")` (`billing/core/ExpectValid.hpp`) |
 | A model ↔ JSON text | `billing::jsonOf<M, MValidator>(m)`, `billing::modelOfJson<M, MValidator>(text)` (`billing/core/ModelJson.hpp`) |
 | The app | `billing::Billing& billing` (`billing/app/Billing.hpp`): `settings()`, `storage()`, `ledger()`, `players()`, `exchange()`, `transport()`, `integration(provider)`; in a handler `billing_service::app()` |
@@ -131,7 +131,7 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 | Hashes and MACs | `billing/crypto/Hashing.hpp` (md5/sha1/sha256/sha512 hex and base64, HMACs, base64, `sameSignature`) |
 | Forms | `billing/transport/FormEncoding.hpp` (`percentDecode`, `percentEncode`, `decodeForm`, `encodeForm`), `billing/transport/FormModel.hpp` (`formModel<M, MValidator>(fields)`) |
 | Provider authentication | `billing/transport/SigningTransport.hpp` (derive), `HeaderTransport.hpp` (static headers) |
-| Call the provider | its generated client: `std::make_shared<billing_api::<Name>ApiApiClient>(transport, {}, "", baseUrl, std::chrono::milliseconds(…))`; one per integration, built in its constructor |
+| Call the provider | its generated client: `std::make_shared<billing_api::<Name>ApiApiClient>(transport, {}, "", baseUrl, std::chrono::milliseconds(…))`; one per integration, built in its constructor. Its methods take the request's `Fields` (`client_->findTransaction({.auth = …, .external_transaction_id = …})`) and build the model themselves: never build a request model only to pass it to a client; a refused value is the call's error |
 
 Generated code: models are in the global namespace (`#include "generated/cpp/models/<folder>/<Model>.hpp"`,
 validators `…Validator.hpp`), enums and strong types in `billing_api` (`generated/cpp/enums/<Enum>.hpp`,
@@ -150,12 +150,12 @@ A model's fields: `M::Fields` (designated, spec order), `MValidator::create(Fiel
   in its own `storage().write`, and answers `DepositStarted`. Where today's provider **throws** (the core
   then writes `DepositLinkGenerationByPaymentProviderFailed` with the exception's text and answers 500
   `DepositPreparationFailed`), the provider returns `internal(DepositErrorCode::DepositPreparationFailed,
-  text)` and writes nothing: the core writes that row. Any other Failure is passed on as is (the
+  text)` and writes nothing: the core writes that row. Any other BillingFailure is passed on as is (the
   provider wrote its row). Today's 500s with `DepositCurrencyConversionFailed` are `internal(…)` too; the
   rest are `badRequest(…)`.
 - **requestWithdrawal** (`ProviderIntegration::requestWithdrawal(tx, WithdrawalContext)`): runs inside the
   approval's transaction (the `WithdrawalApprovedByPrm` row is `context.approval_row`). The provider
-  appends its rows with `payments::record(tx, …)`; a Failure rolls the whole approval back (today's
+  appends its rows with `payments::record(tx, …)`; a BillingFailure rolls the whole approval back (today's
   behaviour). Its `ProviderAnswer` is what today's approve endpoint answered. A failed payout is
   `providerFailed(text)` (502).
 - **approveDepositByPrm** (Payplace): inside the core's transaction, which has locked the payment.

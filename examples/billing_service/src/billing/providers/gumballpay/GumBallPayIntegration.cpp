@@ -39,7 +39,7 @@ constexpr std::string_view fallbackIp       = "65.153.12.232";
 
 // What today's provider threw: the core writes DepositLinkGenerationByPaymentProviderFailed with the text
 // and answers 500 DepositPreparationFailed (DepositAPI.cpp:512-536).
-Failure preparationFailed(const std::string& text) noexcept
+BillingFailure preparationFailed(const std::string& text) noexcept
 {
   return internal(billing_api::DepositErrorCode::DepositPreparationFailed, text);
 }
@@ -47,7 +47,7 @@ Failure preparationFailed(const std::string& text) noexcept
 // The provider's currencies (its hints rows) must include the base currency the amount is computed in
 // (GumBallPayPp.cpp:110-120). TODO(billing): today these throw InternalErrorException(FundsInvalidCurrency),
 // which the generic catch answers as DepositPreparationFailed; kept.
-std::optional<Failure> baseCurrencyOffered(const Billing& billing, billing_api::Currency base) noexcept
+std::optional<BillingFailure> baseCurrencyOffered(const Billing& billing, billing_api::Currency base) noexcept
 {
   const Outcome<std::vector<ProviderHintsData>> hints = billing.storage().read<std::vector<ProviderHintsData>>(
     [](BillingTx& tx)
@@ -68,7 +68,7 @@ std::optional<Failure> baseCurrencyOffered(const Billing& billing, billing_api::
                                    {
                                      return row.currency_id() == base;
                                    });
-  return offered ? std::nullopt : std::optional<Failure>(preparationFailed("no payment provider currency match for player's deposit currency"));
+  return offered ? std::nullopt : std::optional<BillingFailure>(preparationFailed("no payment provider currency match for player's deposit currency"));
 }
 
 // The deposit's DepositRequestedByPlayer row, which the core committed.
@@ -86,9 +86,9 @@ Outcome<PaymentTransactionData> requestedRow(BillingTx& tx, const DepositContext
   return Outcome<PaymentTransactionData>::of(**row.value);
 }
 
-// A conversion failure: its row in its own transaction, then the Failure today's {"error": {16, …}} answer
+// A conversion failure: its row in its own transaction, then the BillingFailure today's {"error": {16, …}} answer
 // became (a 500 from the core, DepositAPI.cpp:188-200).
-Failure conversionFailed(const Billing& billing, const DepositContext& context, const Funds& funds, const std::string& errorText) noexcept
+BillingFailure conversionFailed(const Billing& billing, const DepositContext& context, const Funds& funds, const std::string& errorText) noexcept
 {
   const Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> Outcome<PaymentTransactionData>
@@ -126,7 +126,7 @@ Outcome<std::optional<std::string>> cardReference(const Billing& billing, const 
   return billing.storage().read<std::optional<std::string>>(
     [&context, &cardMask](BillingTx& tx)
     {
-      return cardRefId(tx, context.request().player_id(), cardMask);
+      return cardRefId(tx, context.profile().player_id(), cardMask);
     });
 }
 
@@ -288,7 +288,7 @@ Outcome<DepositStarted> GumBallPayIntegration::requestDeposit(const DepositConte
   // the core now keeps it masked (its review TODO, billing/deposits/DepositRequests.cpp keptRequest). Here the
   // number is only turned into its mask, never stored or logged.
   const billing_api::Currency base = billing_.exchange().baseCurrency();
-  if (const std::optional<Failure> notOffered = baseCurrencyOffered(billing_, base))
+  if (const std::optional<BillingFailure> notOffered = baseCurrencyOffered(billing_, base))
   {
     return Outcome<DepositStarted>::fail(*notOffered);
   }

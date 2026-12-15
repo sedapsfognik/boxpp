@@ -179,11 +179,11 @@ Outcome<std::vector<LedgerPostingData>> pendingLedgerPostings(BillingTx& tx, std
     });
 }
 
-std::optional<Failure>
+std::optional<BillingFailure>
 markLedgerPosting(BillingTx& tx, const billing_api::OutboxRowId& id, billing_api::OutboxStatus status, const std::optional<std::string>& error) noexcept
 {
   return tx.guarded(
-    [&tx, &id, status, &error]() -> std::optional<Failure>
+    [&tx, &id, status, &error]() -> std::optional<BillingFailure>
     {
       const db::billing::LedgerPosting table{};
       if (status == billing_api::OutboxStatus::Pending)
@@ -284,11 +284,11 @@ Outcome<std::vector<EventOutboxData>> pendingEvents(BillingTx& tx, std::uint32_t
     });
 }
 
-std::optional<Failure>
+std::optional<BillingFailure>
 markEvent(BillingTx& tx, const billing_api::OutboxRowId& id, billing_api::OutboxStatus status, const std::optional<std::string>& error) noexcept
 {
   return tx.guarded(
-    [&tx, &id, status, &error]() -> std::optional<Failure>
+    [&tx, &id, status, &error]() -> std::optional<BillingFailure>
     {
       const db::billing::EventOutbox table{};
       tx.connection()(sqlpp::update(table)

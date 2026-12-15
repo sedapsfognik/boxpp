@@ -3,5 +3,4 @@ type: object
 description: >
   The fiscal processor names a payment's receipt (today's POST /private/transactions/:id/receipt).
 properties:
-  transaction_uuid: uuid
   receipt_id: FiscalReceiptId

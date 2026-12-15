@@ -4,7 +4,6 @@
 #include "billing/money/Amounts.hpp"
 #include "generated/cpp/clients/ExchangeRateApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
-#include "generated/cpp/models/rates/ExchangeRatesQueryValidator.hpp"
 
 #include <charconv>
 #include <cmath>
@@ -101,16 +100,11 @@ Outcome<double> Exchange::apiRate(billing_api::Currency from, billing_api::Curre
   {
     return Outcome<double>::fail(badRequest("the exchange rate API is not configured"));
   }
-  const boxpp::CreateResult<ExchangeRatesQuery> query = ExchangeRatesQueryValidator::create(ExchangeRatesQuery::Fields{
+  const boxpp::ClientResult<ExchangeRatesAnswer> answer = api_->latest({
     .access_key = *settings_.exchange_rate_api_key(),
     .base       = fromName,
     .symbols    = toName,
   });
-  if (!query.model)
-  {
-    return Outcome<double>::fail(internal("exchange rate query: " + query.error.value_or("")));
-  }
-  const boxpp::ClientResult<ExchangeRatesAnswer> answer = api_->latest(*query.model);
   if (!answer.ok() || !answer.data)
   {
     return Outcome<double>::fail(badRequest("exchange rate API: " + answer.error.value_or("no answer")));

@@ -18,6 +18,7 @@ namespace billing::deposits
 /// global limits over the player's deposit rows; the verdict that decides (DepositLimits).
 Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
                                                 const BillingSettings& settings,
+                                                const billing_api::PlayerId& player,
                                                 const DepositRequest& request,
                                                 const BillingPlayerProfile& profile,
                                                 const LimitCheckAnswer& account,

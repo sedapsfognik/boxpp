@@ -50,12 +50,13 @@ std::string jsonText(const nlohmann::json& document) noexcept
 
 // One row after the deposit's DepositRequestedByPlayer row, built by `rowAfter` from it, in its own transaction
 // (today's TransactionGuard around each updateBalance).
-std::optional<Failure> recordAfterRequest(Billing& billing,
-                                          const DepositContext& context,
-                                          const std::function<Outcome<NewPaymentTransactionData>(const PaymentTransactionData& requested)>& rowAfter) noexcept
+std::optional<BillingFailure>
+recordAfterRequest(Billing& billing,
+                   const DepositContext& context,
+                   const std::function<Outcome<NewPaymentTransactionData>(const PaymentTransactionData& requested)>& rowAfter) noexcept
 {
   return billing.storage().writeStatus(
-    [&](BillingTx& tx) -> std::optional<Failure>
+    [&](BillingTx& tx) -> std::optional<BillingFailure>
     {
       const Outcome<std::optional<PaymentTransactionData>> requested = storage::rowById(tx, context.requested_row_id());
       if (!requested.ok())
@@ -78,12 +79,12 @@ std::optional<Failure> recordAfterRequest(Billing& billing,
 
 // Today's depositCurrencyConversionFail (Pix.cpp:56-91): DepositCurrencyConversionFailed with the funds that
 // didn't convert, the player's request and the error text; no balance effect.
-std::optional<Failure> recordConversionFailure(Billing& billing,
-                                               const DepositContext& context,
-                                               billing_api::MoneyType moneyType,
-                                               billing_api::Currency currency,
-                                               std::int64_t cents,
-                                               const std::string& errorText) noexcept
+std::optional<BillingFailure> recordConversionFailure(Billing& billing,
+                                                      const DepositContext& context,
+                                                      billing_api::MoneyType moneyType,
+                                                      billing_api::Currency currency,
+                                                      std::int64_t cents,
+                                                      const std::string& errorText) noexcept
 {
   const std::string sentByPlayer = jsonOf<DepositRequest, DepositRequestValidator>(context.request());
   return recordAfterRequest(billing,
@@ -200,7 +201,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& 
   const std::optional<billing_api::EmailAddress>& email = context.profile().email();
   if (!email)
   {
-    return thrown("failed to generate deposit link since no email found for playerId " + std::to_string(request.player_id().value()));
+    return thrown("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().player_id().value()));
   }
 
   const Outcome<std::optional<PaymentProviderData>> providerRow = billing.storage().read<std::optional<PaymentProviderData>>(
@@ -225,7 +226,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& 
   if (!converted.ok())
   {
     const std::string errorText = "to payment currency funds: " + converted.failure->description();
-    if (const std::optional<Failure> failed =
+    if (const std::optional<BillingFailure> failed =
           recordConversionFailure(billing, context, requested.money_type_id(), requested.currency_id(), requestedCents, errorText))
     {
       return Outcome<DepositStarted>::fail(*failed);
@@ -243,7 +244,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& 
   if (!base.ok())
   {
     const std::string errorText = "to base currency funds: " + base.failure->description();
-    if (const std::optional<Failure> failed =
+    if (const std::optional<BillingFailure> failed =
           recordConversionFailure(billing, context, requested.money_type_id(), requested.currency_id(), requestedCents, errorText))
     {
       return Outcome<DepositStarted>::fail(*failed);
@@ -256,7 +257,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& 
   if (!feeBase.ok())
   {
     const std::string errorText = "to base currency fee funds: " + feeBase.failure->description();
-    if (const std::optional<Failure> failed = recordConversionFailure(billing, context, requested.money_type_id(), providerCurrency, fee, errorText))
+    if (const std::optional<BillingFailure> failed = recordConversionFailure(billing, context, requested.money_type_id(), providerCurrency, fee, errorText))
     {
       return Outcome<DepositStarted>::fail(*failed);
     }
@@ -265,7 +266,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& 
 
   // TODO(billing): today asks for approved deposits in the provider's currency (BRL, ARS), but approvals are
   // recorded in the base currency, so every deposit is "ftd" (bug 8); kept. Today: Pix.cpp:165, MP.cpp:176.
-  const Outcome<bool> deposited = hasApprovedDeposits(billing, request.player_id(), requested.money_type_id(), providerCurrency);
+  const Outcome<bool> deposited = hasApprovedDeposits(billing, context.profile().player_id(), requested.money_type_id(), providerCurrency);
   if (!deposited.ok())
   {
     return Outcome<DepositStarted>::fail(*deposited.failure);
@@ -308,7 +309,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& 
     .amount                  = *total,
     .amount_currency         = billing_api::toStringStd(providerCurrency),
     .locale                  = localeFor(context.profile().language(), settings.available_languages()),
-    .external_customer_id    = request.player_id().value(),
+    .external_customer_id    = context.profile().player_id().value(),
     .customer_ip_address     = customerIp,
     .external_transaction_id = context.transaction_uuid(),
     .point                   = *point.model,
@@ -319,28 +320,29 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& 
   }
   const std::string sent = requestToWire(jsonOf<FourBillCreateDepositRequest, FourBillCreateDepositRequestValidator>(*made.model));
 
-  const boxpp::ClientResult<FourBillCreateDepositResponse> answer = gateway.createDeposit(*made.model);
+  const boxpp::ClientResult<FourBillCreateDepositResponse> answer = gateway.createDeposit(made.model->fields());
   if (const std::optional<std::string> refusal = refusalOf(answer))
   {
     // Today the text is the `response` (a JSON string) of an InternalErrorException (FourBillPp.cpp:108-115)
     // that the method turns into this row and a 500 (Pix.cpp:126-160, 173-179). The 500 drops the code, and
     // the core passes a failure without a code on as it is (it wrote no row of its own).
     const std::string received = jsonText(nlohmann::json(*refusal));
-    if (const std::optional<Failure> failed = recordAfterRequest(billing,
-                                                                 context,
-                                                                 [&](const PaymentTransactionData& requestedRow)
-                                                                 {
-                                                                   return nextRow(requestedRow,
-                                                                                  billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
-                                                                                  requested.money_type_id(),
-                                                                                  billing.exchange().baseCurrency(),
-                                                                                  *base.value,
-                                                                                  *feeBase.value,
-                                                                                  std::nullopt,
-                                                                                  std::nullopt,
-                                                                                  sent,
-                                                                                  received);
-                                                                 }))
+    if (const std::optional<BillingFailure> failed =
+          recordAfterRequest(billing,
+                             context,
+                             [&](const PaymentTransactionData& requestedRow)
+                             {
+                               return nextRow(requestedRow,
+                                              billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
+                                              requested.money_type_id(),
+                                              billing.exchange().baseCurrency(),
+                                              *base.value,
+                                              *feeBase.value,
+                                              std::nullopt,
+                                              std::nullopt,
+                                              sent,
+                                              received);
+                             }))
     {
       return Outcome<DepositStarted>::fail(*failed);
     }
@@ -362,21 +364,21 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& 
     return thrown("FourBill deposit answer's pay_url is not a URL: " + *result->pay_url());
   }
   const std::string providerTransactionId = std::to_string(result->id().value_or(0));
-  if (const std::optional<Failure> failed = recordAfterRequest(billing,
-                                                               context,
-                                                               [&](const PaymentTransactionData& requestedRow)
-                                                               {
-                                                                 return nextRow(requestedRow,
-                                                                                billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
-                                                                                requested.money_type_id(),
-                                                                                providerCurrency,
-                                                                                *converted.value,
-                                                                                fee,
-                                                                                std::nullopt,
-                                                                                providerTransactionId,
-                                                                                sent,
-                                                                                received);
-                                                               }))
+  if (const std::optional<BillingFailure> failed = recordAfterRequest(billing,
+                                                                      context,
+                                                                      [&](const PaymentTransactionData& requestedRow)
+                                                                      {
+                                                                        return nextRow(requestedRow,
+                                                                                       billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
+                                                                                       requested.money_type_id(),
+                                                                                       providerCurrency,
+                                                                                       *converted.value,
+                                                                                       fee,
+                                                                                       std::nullopt,
+                                                                                       providerTransactionId,
+                                                                                       sent,
+                                                                                       received);
+                                                                      }))
   {
     return Outcome<DepositStarted>::fail(*failed);
   }

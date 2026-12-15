@@ -26,7 +26,7 @@ namespace billing::providers::gumballpay
 inline constexpr std::string_view multipartBoundary = "----billing-gumballpay-5f0c3e9a1d7b4e26";
 
 /// The one call to Paynet: `fields` as multipart/form-data to <base_url>/<operation>/group/<group_id>. A
-/// Failure only when nothing answered; the caller judges the status (TLS verification on, as today).
+/// BillingFailure only when nothing answered; the caller judges the status (TLS verification on, as today).
 Outcome<boxpp::HttpClientResponse>
 postForm(const Billing& billing, const GumBallPaySettings& settings, std::string_view operation, const std::map<std::string, std::string>& fields) noexcept;
 

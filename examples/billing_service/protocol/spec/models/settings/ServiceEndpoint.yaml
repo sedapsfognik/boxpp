@@ -5,4 +5,4 @@ description: >
 properties:
   base_url: Url
   api_key: string
-  timeout_ms: u32
+  timeout: ms

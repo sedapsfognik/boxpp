@@ -57,7 +57,6 @@ Outcome<WithdrawalRequest> requestOfTodaysForm(const PaymentTransactionData& ori
     return Outcome<WithdrawalRequest>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
   }
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(WithdrawalRequest::Fields{
-    .player_id         = original.player_id(),
     .funds             = *funds.model,
     .psp_id            = original.psp_id(),
     .payment_method_id = original.player_payment_method_id(),

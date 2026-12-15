@@ -38,7 +38,7 @@ postForm(const Billing& billing, const GumBallPaySettings& settings, std::string
                                                              multipartBody(fields, multipartBoundary),
                                                              "multipart/form-data; boundary=" + std::string(multipartBoundary),
                                                              std::map<std::string, std::string>{},
-                                                             std::chrono::milliseconds(settings.timeout_ms()));
+                                                             settings.timeout());
   if (response.statusCode == 0)
   {
     return Outcome<boxpp::HttpClientResponse>::fail(internal("GumBallPay " + std::string(operation) + ": no answer"));

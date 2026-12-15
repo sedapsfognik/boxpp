@@ -3,5 +3,4 @@ type: object
 description: >
   The player cancels a withdrawal still waiting for approval.
 properties:
-  player_id: PlayerId
   withdrawal_request_uuid: uuid

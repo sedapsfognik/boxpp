@@ -6,7 +6,7 @@
 
 // PUT /payment_providers on `admin` (today's PUT /private/payment_provider).
 
-BOXPP_HTTP(BillingService, ProviderUpdate, body)
+BOXPP_HTTP(BillingService, ProviderUpdate body)
 {
   const billing::Outcome<ProviderRef> updated = billing::catalog::updateProvider(billing_service::app(), *body);
   return updated.ok() ? Result::ok(*updated.value) : billing_service::answerFailure<Result>(*updated.failure);

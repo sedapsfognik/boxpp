@@ -9,7 +9,7 @@
 namespace billing::providers::fourbill
 {
 
-std::optional<std::string> authHash(std::uint64_t pointId, std::string_view secretKey, std::uint64_t key) noexcept
+std::optional<billing_api::Md5Hash> authHash(std::uint64_t pointId, std::string_view secretKey, std::uint64_t key) noexcept
 {
   // boost::format("%1%%2%%3%") of point, secret and key, then md5hex lower-cased (Util.cpp:88-97).
   const std::string text                = std::to_string(pointId) + std::string(secretKey) + std::to_string(key);
@@ -18,7 +18,8 @@ std::optional<std::string> authHash(std::uint64_t pointId, std::string_view secr
   {
     return std::nullopt;
   }
-  return crypto::toLower(*hash);
+  // A lower-cased hex MD5 is an Md5Hash: create() refuses nothing it gives.
+  return billing_api::Md5Hash::create(crypto::toLower(*hash)).value;
 }
 
 std::uint64_t sessionKey() noexcept
@@ -29,12 +30,11 @@ std::uint64_t sessionKey() noexcept
 
 std::optional<FourBillAuth> authOf(const FourBillMethodSettings& method, std::uint64_t key) noexcept
 {
-  const std::optional<std::string> hash = authHash(method.point_id(), method.secret_key(), key);
+  const std::optional<billing_api::Md5Hash> hash = authHash(method.point_id(), method.secret_key(), key);
   if (!hash)
   {
     return std::nullopt;
   }
-  // A 32-digit lower-case hex MD5 always fits the model's pattern.
   return expectValid(FourBillAuthValidator::create(FourBillAuth::Fields{
                        .key   = key,
                        .point = method.point_id(),

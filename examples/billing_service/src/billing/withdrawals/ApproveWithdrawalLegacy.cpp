@@ -40,7 +40,6 @@ Outcome<WithdrawalRequest> requestOfRowAlone(const PaymentTransactionData& origi
                                   }),
                                   "Funds");
   const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(WithdrawalRequest::Fields{
-    .player_id         = original.player_id(),
     .funds             = funds,
     .psp_id            = original.psp_id(),
     .payment_method_id = original.player_payment_method_id(),
@@ -120,7 +119,7 @@ Outcome<ProviderAnswer> payOut(BillingTx& tx,
 
 Outcome<ProviderAnswer> approveWithdrawalLegacy(const Billing& billing, const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<Failure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
+  if (const std::optional<BillingFailure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
   {
     return Outcome<ProviderAnswer>::fail(*noIp);
   }
@@ -139,7 +138,7 @@ Outcome<ProviderAnswer> approveWithdrawalLegacy(const Billing& billing, const Wi
         return Outcome<ProviderAnswer>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
-      if (const std::optional<Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, *latest.value))
+      if (const std::optional<BillingFailure> refused = checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, *latest.value))
       {
         return Outcome<ProviderAnswer>::fail(*refused);
       }

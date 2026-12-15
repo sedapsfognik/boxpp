@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <optional>
 
@@ -17,10 +17,10 @@ namespace billing::providers::payplace
 /// PayplaceAppleGooglePay), GET its invoice with the card payin account; an authorized hold whose card KYC verified is
 /// captured (DepositWebhookAuthorized), one whose card it didn't is voided and held for a PRM
 /// (DepositRefundedByPrmNonVerifiedCard); a voided or failed one is declined. Payplace's processed callback credits a
-/// captured deposit later. One deposit's failure is logged and it is tried again next run. A Failure only when the
+/// captured deposit later. One deposit's failure is logged and it is tried again next run. A BillingFailure only when the
 /// pending deposits can't be read.
 /// TODO(billing): today the job runs in every API process with no lock across them (N15); here chron runs in the one
 /// instance with base.chron_enabled, and each row is written with the payment locked.
-std::optional<Failure> runPreauth(billing::Billing& billing) noexcept;
+std::optional<BillingFailure> runPreauth(billing::Billing& billing) noexcept;
 
 } // namespace billing::providers::payplace

@@ -11,4 +11,4 @@ properties:
   secret_key: string # Monobank's merchant token, sent as X-Token (a secret)
   deposit_webhook_url: Url # sent as webhook_url: our callbacks server's /casta_pay/deposit_webhook
   result_url: Url # the player's page after paying; our uuid is appended (…/depositresult?order_id=)
-  timeout_ms: u32 # each call's timeout (today cpprestsdk's default, 30 s)
+  timeout: ms # each call's timeout (today cpprestsdk's default, 30 s)

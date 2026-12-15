@@ -34,7 +34,7 @@ namespace
 
 // What today's provider threw: the core writes DepositLinkGenerationByPaymentProviderFailed with the text
 // and answers 500 DepositPreparationFailed (DepositAPI.cpp:512-536).
-Failure preparationFailed(const std::string& text) noexcept
+BillingFailure preparationFailed(const std::string& text) noexcept
 {
   return internal(billing_api::DepositErrorCode::DepositPreparationFailed, text);
 }
@@ -42,7 +42,7 @@ Failure preparationFailed(const std::string& text) noexcept
 // The provider's currencies (its hints rows) must include the base currency the deposit is asked in
 // (MonoFopPp.cpp:489-499). TODO(billing): today these throw InternalErrorException(FundsInvalidCurrency),
 // which the generic catch answers as DepositPreparationFailed; kept.
-std::optional<Failure> baseCurrencyOffered(const Billing& billing, billing_api::Currency base) noexcept
+std::optional<BillingFailure> baseCurrencyOffered(const Billing& billing, billing_api::Currency base) noexcept
 {
   const Outcome<std::vector<ProviderHintsData>> hints = billing.storage().read<std::vector<ProviderHintsData>>(
     [](BillingTx& tx)
@@ -63,7 +63,7 @@ std::optional<Failure> baseCurrencyOffered(const Billing& billing, billing_api::
                                    {
                                      return row.currency_id() == base;
                                    });
-  return offered ? std::nullopt : std::optional<Failure>(preparationFailed("no payment provider currency match for player's deposit currency"));
+  return offered ? std::nullopt : std::optional<BillingFailure>(preparationFailed("no payment provider currency match for player's deposit currency"));
 }
 
 // The deposit's DepositRequestedByPlayer row, which the core committed.
@@ -81,14 +81,14 @@ Outcome<PaymentTransactionData> requestedRow(BillingTx& tx, const DepositContext
   return Outcome<PaymentTransactionData>::of(**row.value);
 }
 
-// A conversion failure: its row in its own transaction, then the Failure today's {"error": {16, …}} answer
+// A conversion failure: its row in its own transaction, then the BillingFailure today's {"error": {16, …}} answer
 // became (a 500 from the core, DepositAPI.cpp:188-200).
-Failure conversionFailed(const Billing& billing,
-                         const DepositContext& context,
-                         billing_api::MoneyType moneyType,
-                         billing_api::Currency currency,
-                         std::int64_t cents,
-                         const std::string& errorText) noexcept
+BillingFailure conversionFailed(const Billing& billing,
+                                const DepositContext& context,
+                                billing_api::MoneyType moneyType,
+                                billing_api::Currency currency,
+                                std::int64_t cents,
+                                const std::string& errorText) noexcept
 {
   const Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> Outcome<PaymentTransactionData>
@@ -129,11 +129,8 @@ Outcome<boxpp::HttpClientResponse> postToCastaPay(const Billing& billing, const 
   {
     return Outcome<boxpp::HttpClientResponse>::fail(preparationFailed("MonoFop: no HTTP transport"));
   }
-  const boxpp::HttpClientResponse response = transport->post(std::string(settings.deposit_api_address().value()),
-                                                             form,
-                                                             "application/x-www-form-urlencoded",
-                                                             std::map<std::string, std::string>{},
-                                                             std::chrono::milliseconds(settings.timeout_ms()));
+  const boxpp::HttpClientResponse response = transport->post(
+    std::string(settings.deposit_api_address().value()), form, "application/x-www-form-urlencoded", std::map<std::string, std::string>{}, settings.timeout());
   if (response.statusCode != 200)
   {
     return Outcome<boxpp::HttpClientResponse>::fail(
@@ -194,7 +191,7 @@ Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositContext&
     return Outcome<DepositStarted>::fail(preparationFailed("X-Real-Ip is empty"));
   }
   const billing_api::Currency base = billing_.exchange().baseCurrency();
-  if (const std::optional<Failure> notOffered = baseCurrencyOffered(billing_, base))
+  if (const std::optional<BillingFailure> notOffered = baseCurrencyOffered(billing_, base))
   {
     return Outcome<DepositStarted>::fail(*notOffered);
   }
@@ -230,7 +227,7 @@ Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositContext&
     // TODO(billing): today DepositInsufficientData, thrown inside the provider, reaches the player as a generic
     // 500 DepositPreparationFailed (bug #17); kept. Today: MonoFopPp.cpp:512-517.
     return Outcome<DepositStarted>::fail(
-      preparationFailed("failed to generate deposit link since no email found for playerId " + std::to_string(context.request().player_id().value())));
+      preparationFailed("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().player_id().value())));
   }
   const boxpp::CreateResult<MonoFopCastaPayDeposit> form = MonoFopCastaPayDepositValidator::create(MonoFopCastaPayDeposit::Fields{
     .amount       = money::decimalText(*converted.value + fee),

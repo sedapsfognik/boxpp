@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <optional>
 
@@ -20,6 +20,6 @@ namespace billing::providers::unityfinance
 /// the duplicate guard, the checkout id, the status, the paid amount in the base currency, the new row
 /// (approved: a credit of the amount requested at link generation) and the player's notification; the ledger
 /// posting after the commit. std::nullopt answers 200 empty.
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept;
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept;
 
 } // namespace billing::providers::unityfinance

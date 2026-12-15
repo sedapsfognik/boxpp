@@ -34,6 +34,6 @@ Outcome<PlayerPaymentMethodData> savePaymentMethodByData(BillingTx& tx, const Ne
 Outcome<std::vector<KycCardData>> kycCards(BillingTx& tx, const billing_api::PlayerId& player) noexcept;
 
 /// Records a verification (Payplace links an approved deposit's card or IBAN to KYC).
-std::optional<Failure> saveKycCard(BillingTx& tx, const KycCardData& card) noexcept;
+std::optional<BillingFailure> saveKycCard(BillingTx& tx, const KycCardData& card) noexcept;
 
 } // namespace billing::storage

@@ -150,7 +150,7 @@ Outcome<std::vector<PayplaceFiscalPayout>> fiscalPayoutsOf(const PayplaceInvoice
 }
 
 /// The player's notification of the new row (WithdrawalAPI.cpp:2144-2205).
-std::optional<Failure> notifyWithdrawal(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
+std::optional<BillingFailure> notifyWithdrawal(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
   // TODO(billing): an expired payout is returned to the player but notified as queued (bug B21); kept. Today: WithdrawalAPI.cpp:2185-2189.
   const billing_api::UpdateBalanceReason reason =
@@ -328,7 +328,7 @@ Outcome<PaymentTransactionData> recordPayout(billing::Billing& billing,
   {
     return written;
   }
-  if (const std::optional<Failure> notNotified = notifyWithdrawal(tx, billing.settings(), *written.value))
+  if (const std::optional<BillingFailure> notNotified = notifyWithdrawal(tx, billing.settings(), *written.value))
   {
     return Outcome<PaymentTransactionData>::fail(*notNotified);
   }
@@ -360,7 +360,7 @@ Outcome<PaymentTransactionData> recordPayout(billing::Billing& billing,
                   .payouts       = isCard && attributes.payouts() ? std::optional<std::vector<PayplaceFiscalPayout>>{*payouts.value} : std::nullopt,
                 }),
                 "PayplaceFiscalReceipt");
-  if (const std::optional<Failure> notQueued = requestFiscalReceipt(tx, billing.settings(), receipt))
+  if (const std::optional<BillingFailure> notQueued = requestFiscalReceipt(tx, billing.settings(), receipt))
   {
     return Outcome<PaymentTransactionData>::fail(*notQueued);
   }
@@ -369,7 +369,7 @@ Outcome<PaymentTransactionData> recordPayout(billing::Billing& billing,
 
 } // namespace
 
-std::optional<Failure> withdrawalWebhook(billing::Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> withdrawalWebhook(billing::Billing& billing, const boxpp::HttpRequest& request) noexcept
 {
   const std::optional<std::string_view> signature = request.header("x-signature");
   if (!signature)

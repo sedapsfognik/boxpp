@@ -8,7 +8,6 @@
 #include "generated/cpp/enums/LedgerCallConversions.hpp"
 #include "generated/cpp/enums/PostingResultConversions.hpp"
 #include "generated/cpp/models/core/PostingAnswerValidator.hpp"
-#include "generated/cpp/models/requests/PlayerRefValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestedValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalReturnedValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalWithheldValidator.hpp"
@@ -64,7 +63,8 @@ PostingAnswer answerOfReceipts(const boxpp::ClientResult<std::vector<Receipt>>& 
   return answerOf(billing_api::PostingVerdict::Refused, result, error.value_or(billing_api::toStringStd(result)));
 }
 
-// The posting's body as its request model, sent through `send` as a batch of one.
+// The posting's body, read back into its request model (a row that isn't one is refused), sent through
+// `send` as a batch of one.
 template<typename Model, typename Validator, typename Send>
 PostingAnswer sendAs(const LedgerPostingData& posting, const Send& send) noexcept
 {
@@ -73,7 +73,7 @@ PostingAnswer sendAs(const LedgerPostingData& posting, const Send& send) noexcep
   {
     return answerOf(billing_api::PostingVerdict::Refused, std::nullopt, "the outbox row's body isn't its request: " + request.error.value_or(""));
   }
-  return answerOfReceipts(send(std::vector<Model>{*request.model}));
+  return answerOfReceipts(send(std::vector<typename Model::Fields>{request.model->fields()}));
 }
 
 } // namespace
@@ -95,31 +95,31 @@ PostingAnswer LedgerPort::post(const LedgerPostingData& posting) const noexcept
   {
     case billing_api::LedgerCall::DepositApprove:
       return sendAs<DepositApproved, DepositApprovedValidator>(posting,
-                                                               [&admin](const std::vector<DepositApproved>& batch)
+                                                               [&admin](const std::vector<DepositApproved::Fields>& batch)
                                                                {
                                                                  return admin.httpAdminPostDepositApprove(batch);
                                                                });
     case billing_api::LedgerCall::WithdrawalRequest:
       return sendAs<WithdrawalRequested, WithdrawalRequestedValidator>(posting,
-                                                                       [&admin](const std::vector<WithdrawalRequested>& batch)
+                                                                       [&admin](const std::vector<WithdrawalRequested::Fields>& batch)
                                                                        {
                                                                          return admin.httpAdminPostWithdrawalRequest(batch);
                                                                        });
     case billing_api::LedgerCall::WithdrawalPay:
       return sendAs<WithdrawalPaid, WithdrawalPaidValidator>(posting,
-                                                             [&admin](const std::vector<WithdrawalPaid>& batch)
+                                                             [&admin](const std::vector<WithdrawalPaid::Fields>& batch)
                                                              {
                                                                return admin.httpAdminPostWithdrawalPay(batch);
                                                              });
     case billing_api::LedgerCall::WithdrawalReturn:
       return sendAs<WithdrawalReturned, WithdrawalReturnedValidator>(posting,
-                                                                     [&admin](const std::vector<WithdrawalReturned>& batch)
+                                                                     [&admin](const std::vector<WithdrawalReturned::Fields>& batch)
                                                                      {
                                                                        return admin.httpAdminPostWithdrawalReturn(batch);
                                                                      });
     case billing_api::LedgerCall::WithdrawalWithhold:
       return sendAs<WithdrawalWithheld, WithdrawalWithheldValidator>(posting,
-                                                                     [&admin](const std::vector<WithdrawalWithheld>& batch)
+                                                                     [&admin](const std::vector<WithdrawalWithheld::Fields>& batch)
                                                                      {
                                                                        return admin.httpAdminPostWithdrawalWithhold(batch);
                                                                      });
@@ -140,8 +140,7 @@ Outcome<billing_api::Cents> LedgerPort::availableBalance(const billing_api::Play
   {
     return Outcome<billing_api::Cents>::fail(unavailable("no ledger client"));
   }
-  const PlayerRef ref                                = expectValid(PlayerRefValidator::create(player), "PlayerRef");
-  const boxpp::ClientResult<PlayerBalances> balances = reads_->playerBalances(ref);
+  const boxpp::ClientResult<PlayerBalances> balances = reads_->playerBalances({.player_id = player});
   if (!balances.ok() || !balances.data)
   {
     return Outcome<billing_api::Cents>::fail(unavailable("the ledger's balances: " + balances.error.value_or("no answer")));

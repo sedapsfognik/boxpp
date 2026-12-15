@@ -16,6 +16,7 @@ namespace billing::withdrawals
 /// ledger's reason as its response, so it doesn't wait for approval with nothing held. Any other refused
 /// posting is left as it is (logged by the outbox: a bug or a race to look at). Runs in the outbox's
 /// transaction (ledger::deliverPending's RefusalHandler).
-std::optional<Failure> closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPostingData& posting, const PostingAnswer& answer) noexcept;
+std::optional<BillingFailure>
+closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPostingData& posting, const PostingAnswer& answer) noexcept;
 
 } // namespace billing::withdrawals

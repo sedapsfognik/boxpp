@@ -41,7 +41,6 @@
 #include "generated/cpp/models/providers/PayplacePaymentInvoiceCreateValidator.hpp"
 #include "generated/cpp/models/providers/PayplacePayoutInvoiceAttributesValidator.hpp"
 #include "generated/cpp/models/providers/PayplacePayoutInvoiceCreateDataValidator.hpp"
-#include "generated/cpp/models/providers/PayplacePayoutInvoiceCreateValidator.hpp"
 #include "generated/cpp/models/providers/PayplacePayoutOptionsValidator.hpp"
 #include "generated/cpp/types/Url.hpp"
 
@@ -58,7 +57,7 @@ namespace billing::providers::payplace
 namespace
 {
 
-/// A Failure with today's {"error": {"code", "description"}} text, as today's InternalErrorException carries it.
+/// A BillingFailure with today's {"error": {"code", "description"}} text, as today's InternalErrorException carries it.
 std::string errorJson(std::int32_t code, const std::string& description) noexcept
 {
   nlohmann::json error = nlohmann::json::object();
@@ -120,7 +119,7 @@ PayplaceGateway::PayplaceGateway(billing::Billing& billing, billing_api::PspId p
   }
 }
 
-std::optional<Failure> PayplaceGateway::recordDepositFailure(const DepositContext& context, const NewPaymentTransactionData::Fields& fields) noexcept
+std::optional<BillingFailure> PayplaceGateway::recordDepositFailure(const DepositContext& context, const NewPaymentTransactionData::Fields& fields) noexcept
 {
   const Outcome<PaymentTransactionData> written = billing_.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> Outcome<PaymentTransactionData>
@@ -224,7 +223,7 @@ Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositContext& co
       rowIn(*requested.value, billing_api::TransactionType::DepositCurrencyConversionFailed, moneyType, currency, cents);
     fields.request_to_payment_provider = payments::payload(kycJson);
     fields.payment_provider_response   = payments::payload(text);
-    if (const std::optional<Failure> notWritten = recordDepositFailure(context, fields))
+    if (const std::optional<BillingFailure> notWritten = recordDepositFailure(context, fields))
     {
       return Outcome<DepositStarted>::fail(*notWritten);
     }
@@ -318,7 +317,7 @@ Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositContext& co
     fields.fee                               = zeroOrMore(*baseFeeCents.value);
     fields.request_to_payment_provider       = payments::payload(invoiceJson);
     fields.payment_provider_response         = payments::payload(response);
-    if (const std::optional<Failure> notWritten = recordDepositFailure(context, fields))
+    if (const std::optional<BillingFailure> notWritten = recordDepositFailure(context, fields))
     {
       return Outcome<DepositStarted>::fail(*notWritten);
     }
@@ -326,7 +325,7 @@ Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositContext& co
     // own failure row after this one (docs/requests/payplace.md). Today's answer is the same 500.
     return Outcome<DepositStarted>::fail(internal("failed to create Payplace deposit transaction: " + text));
   };
-  const boxpp::ClientResult<PayplaceInvoice> answered = payin_->createPaymentInvoice(invoice);
+  const boxpp::ClientResult<PayplaceInvoice> answered = payin_->createPaymentInvoice(invoice.fields());
   if (!answered.ok() || !answered.data)
   {
     const std::string text = answered.error.value_or("no answer");
@@ -541,17 +540,14 @@ Outcome<ProviderAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, const 
     payee["iban"] = context.request().iban() ? std::string(context.request().iban()->value()) : std::string(); // safe: a new object
   }
   attributesJson["fields"] = payee; // safe: checked to be an object above
-  const PayplacePayoutInvoiceCreate payout =
-    expectValid(PayplacePayoutInvoiceCreateValidator::create(PayplacePayoutInvoiceCreate::Fields{
-                  .data = expectValid(PayplacePayoutInvoiceCreateDataValidator::create(PayplacePayoutInvoiceCreateData::Fields{
-                                        .type       = billing_api::toStringStd(billing_api::PayplaceTrxType::PayoutInvoices),
-                                        .attributes = jsonText(attributesJson),
-                                      }),
-                                      "PayplacePayoutInvoiceCreateData"),
-                }),
-                "PayplacePayoutInvoiceCreate");
 
-  const boxpp::ClientResult<PayplaceCreatedPayout> answered = payout_->createPayoutInvoice(payout);
+  const boxpp::ClientResult<PayplaceCreatedPayout> answered = payout_->createPayoutInvoice({
+    .data = expectValid(PayplacePayoutInvoiceCreateDataValidator::create(PayplacePayoutInvoiceCreateData::Fields{
+                          .type       = billing_api::toStringStd(billing_api::PayplaceTrxType::PayoutInvoices),
+                          .attributes = jsonText(attributesJson),
+                        }),
+                        "PayplacePayoutInvoiceCreateData"),
+  });
   // TODO(billing): review — changed from today: today a failed payout call writes WithdrawalRequestDeclinedByPaymentProvider
   // and a refund, then returns the JSON array ["error", "…"] (bug B11), which finalizeWithdrawalApproval doesn't see as
   // an error: the approval commits and answers 200 as if paid. Here a failed payout answers ProviderFailed (502) and the

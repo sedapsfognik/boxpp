@@ -9,8 +9,8 @@
 // us with our uuid; billing asks 4bill for the payout's status. TODO(billing): today a success answers 200
 // with the body `null` (fireOkResponse(json_t{})); `200: none` here answers an empty body.
 
-BOXPP_HTTP(BillingService, TransactionPath, query, boxpp::HttpRequest, request)
+BOXPP_HTTP(BillingService, boxpp::HttpRequest request, TransactionPath query)
 {
-  const std::optional<Failure> failed = billing::providers::fourbill::withdrawalWebhook(billing_service::app(), query->transaction_uuid());
+  const std::optional<BillingFailure> failed = billing::providers::fourbill::withdrawalWebhook(billing_service::app(), query->transaction_uuid());
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

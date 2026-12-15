@@ -119,11 +119,11 @@ TEST(TransitionsTest, TypesWithoutARuleAreRefused)
 TEST(TransitionsTest, CheckOnTheLatestRow)
 {
   EXPECT_FALSE(checkTransition(TransactionType::WithdrawalApprovedByPrm, rowOf(TransactionType::WithdrawalRequestedByPlayer)).has_value());
-  const std::optional<Failure> twice = checkTransition(TransactionType::WithdrawalApprovedByPrm, rowOf(TransactionType::WithdrawalApprovedByPrm));
+  const std::optional<BillingFailure> twice = checkTransition(TransactionType::WithdrawalApprovedByPrm, rowOf(TransactionType::WithdrawalApprovedByPrm));
   ASSERT_TRUE(twice.has_value());
   EXPECT_EQ(twice->code(), std::optional<std::string>("IncorrectPreviousTransactionTypeId"));
   EXPECT_EQ(twice->description(), "inappropriate previous transaction type state id: 11");
-  const std::optional<Failure> none = checkTransition(TransactionType::WithdrawalCancelledByPlayer, std::nullopt);
+  const std::optional<BillingFailure> none = checkTransition(TransactionType::WithdrawalCancelledByPlayer, std::nullopt);
   ASSERT_TRUE(none.has_value());
   EXPECT_EQ(none->description(), "inappropriate previous transaction type state id: 0");
 }

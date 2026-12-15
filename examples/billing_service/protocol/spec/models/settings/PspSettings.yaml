@@ -1,4 +1,4 @@
-name: ProvidersSettings
+name: PspSettings
 type: object
 description: >
   Each provider's settings; a provider without its block refuses every payment (DepositPreparationFailed).

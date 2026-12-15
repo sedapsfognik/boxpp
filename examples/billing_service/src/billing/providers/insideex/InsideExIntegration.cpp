@@ -106,7 +106,7 @@ Outcome<NewPaymentTransactionData> depositRow(const DepositContext& context,
   }
   return payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                            = context.transaction_uuid(),
-    .player_id                       = context.request().player_id(),
+    .player_id                       = context.profile().player_id(),
     .type_id                         = type,
     .money_type_id                   = context.request().funds().money_type_id(),
     .currency_id                     = currency,
@@ -124,14 +124,14 @@ Outcome<NewPaymentTransactionData> depositRow(const DepositContext& context,
 }
 
 /// Appends one row in its own transaction (today's TransactionGuard around updateBalance).
-std::optional<Failure> recordAlone(Billing& billing, const Outcome<NewPaymentTransactionData>& row) noexcept
+std::optional<BillingFailure> recordAlone(Billing& billing, const Outcome<NewPaymentTransactionData>& row) noexcept
 {
   if (!row.ok())
   {
     return row.failure;
   }
   return billing.storage().writeStatus(
-    [&](BillingTx& tx) -> std::optional<Failure>
+    [&](BillingTx& tx) -> std::optional<BillingFailure>
     {
       return payments::record(tx, billing.settings(), *row.value).failure;
     });
@@ -144,16 +144,16 @@ std::optional<Failure> recordAlone(Billing& billing, const Outcome<NewPaymentTra
 /// internal(DepositPreparationFailed)). Today: InsideExPp.cpp:146-163, DepositAPI.cpp:512-538.
 Outcome<DepositStarted> conversionFailed(Billing& billing, const DepositContext& context, const std::string& errorText) noexcept
 {
-  const DepositRequest& request         = context.request();
-  const std::optional<Failure> recorded = recordAlone(billing,
-                                                      depositRow(context,
-                                                                 billing_api::TransactionType::DepositCurrencyConversionFailed,
-                                                                 request.funds().currency_id(),
-                                                                 request.funds().amount().value(),
-                                                                 0,
-                                                                 "",
-                                                                 jsonOf<DepositRequest, DepositRequestValidator>(request),
-                                                                 errorText));
+  const DepositRequest& request                = context.request();
+  const std::optional<BillingFailure> recorded = recordAlone(billing,
+                                                             depositRow(context,
+                                                                        billing_api::TransactionType::DepositCurrencyConversionFailed,
+                                                                        request.funds().currency_id(),
+                                                                        request.funds().amount().value(),
+                                                                        0,
+                                                                        "",
+                                                                        jsonOf<DepositRequest, DepositRequestValidator>(request),
+                                                                        errorText));
   if (recorded)
   {
     return Outcome<DepositStarted>::fail(*recorded);
@@ -164,13 +164,13 @@ Outcome<DepositStarted> conversionFailed(Billing& billing, const DepositContext&
 
 /// The pay link request (InsideExPp.cpp:865-874): `data` and its `fields`, joined by hand.
 Outcome<InsideExDepositRequest>
-depositRequestOf(const InsideExSettings& settings, const DepositRequest& request, const std::string& uuidText, std::int64_t totalArs) noexcept
+depositRequestOf(const InsideExSettings& settings, const billing_api::PlayerId& player, const std::string& uuidText, std::int64_t totalArs) noexcept
 {
   const boxpp::CreateResult<InsideExDepositData> data  = InsideExDepositDataValidator::create(InsideExDepositData::Fields{
      .amount       = money::decimalText(totalArs),
      .callback_url = settings.deposit_webhook_url().value(),
      .currency     = billing_api::toStringStd(billing_api::Currency::ARS),
-     .customer_id  = std::to_string(request.player_id().value()),
+     .customer_id  = std::to_string(player.value()),
      .order_id     = uuidText,
      .redirect_url = settings.result_url().value() + uuidText,
   });
@@ -212,15 +212,15 @@ Outcome<DepositStarted> linkGenerated(Billing& billing,
                                       const std::string& response,
                                       const std::string& payUrl) noexcept
 {
-  const std::optional<Failure> recorded = recordAlone(billing,
-                                                      depositRow(context,
-                                                                 billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
-                                                                 billing.exchange().baseCurrency(),
-                                                                 baseFunds,
-                                                                 baseFee,
-                                                                 externalId,
-                                                                 request,
-                                                                 response));
+  const std::optional<BillingFailure> recorded = recordAlone(billing,
+                                                             depositRow(context,
+                                                                        billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
+                                                                        billing.exchange().baseCurrency(),
+                                                                        baseFunds,
+                                                                        baseFee,
+                                                                        externalId,
+                                                                        request,
+                                                                        response));
   if (recorded)
   {
     return Outcome<DepositStarted>::fail(*recorded);
@@ -235,12 +235,12 @@ Outcome<DepositStarted> linkGenerated(Billing& billing,
                                                  "DepositStarted"));
 }
 
-/// The payout request (InsideExPp.cpp:923-932). `pocketAddress` is the full card-number field.
-boxpp::CreateResult<InsideExPayoutRequest>
-payoutRequestOf(const InsideExSettings& settings, const WithdrawalContext& context, std::int64_t totalArs, const std::string& pocketAddress) noexcept
+/// The payout request's fields (InsideExPp.cpp:923-932). `pocketAddress` is the full card-number field.
+InsideExPayoutRequest::Fields
+payoutFieldsOf(const InsideExSettings& settings, const WithdrawalContext& context, std::int64_t totalArs, const std::string& pocketAddress) noexcept
 {
   const std::string uuidText = context.original_row().uuid().toString();
-  return InsideExPayoutRequestValidator::create(InsideExPayoutRequest::Fields{
+  return InsideExPayoutRequest::Fields{
     .amount         = money::decimalText(totalArs),
     .callback_url   = settings.withdrawal_webhook_url().value(),
     .currency       = billing_api::toStringStd(billing_api::Currency::ARS),
@@ -250,7 +250,7 @@ payoutRequestOf(const InsideExSettings& settings, const WithdrawalContext& conte
     .order_id       = uuidText,
     .pocket_address = pocketAddress,
     .redirect_url   = settings.result_url().value() + uuidText,
-  });
+  };
 }
 
 } // namespace
@@ -334,7 +334,7 @@ Outcome<DepositStarted> InsideExIntegration::requestDeposit(const DepositContext
     // TODO(billing): today's failure row here is in ARS (the fee's currency), which the player has no balance
     // in: updateBalance throws before writing it, and the core writes its own failure row with that error;
     // kept: no row of ours. Today: InsideExPp.cpp:165-171, BalanceController.cpp:212-218.
-    return Outcome<DepositStarted>::fail(internal(preparationFailed, noArsBalanceText(request.player_id())));
+    return Outcome<DepositStarted>::fail(internal(preparationFailed, noArsBalanceText(context.profile().player_id())));
   }
   if (billing_.settings().allow_test_mode() && request.is_test().value_or(false))
   {
@@ -342,13 +342,13 @@ Outcome<DepositStarted> InsideExIntegration::requestDeposit(const DepositContext
     return linkGenerated(billing_, context, *baseFunds.value, *baseFee.value, "", "null", R"({"pay_url":"DummyRedirectUrl"})", "DummyRedirectUrl");
   }
   const std::string uuidText                 = context.transaction_uuid().toString();
-  const Outcome<InsideExDepositRequest> body = depositRequestOf(*settings, request, uuidText, totalArs);
+  const Outcome<InsideExDepositRequest> body = depositRequestOf(*settings, context.profile().player_id(), uuidText, totalArs);
   if (!body.ok())
   {
     return Outcome<DepositStarted>::fail(*body.failure);
   }
   const std::string bodyText                               = jsonOf<InsideExDepositRequest, InsideExDepositRequestValidator>(*body.value);
-  const boxpp::ClientResult<InsideExDepositCreated> answer = api_->createTransaction(*body.value);
+  const boxpp::ClientResult<InsideExDepositCreated> answer = api_->createTransaction(body.value->fields());
   if (!answer.ok() || !answer.data)
   {
     // Today's depositCreationFail (InsideExPp.cpp:174-207, 226-232): its own failure row, then an error the
@@ -358,16 +358,16 @@ Outcome<DepositStarted> InsideExIntegration::requestDeposit(const DepositContext
     // {"description": …}); a ClientResult keeps only boxpp's error text. Today: InsideExPp.cpp:885-896.
     // TODO(billing): today a JSON answer longer than 8126 bytes was cut before parsing and so failed
     // (bug B11); here it is read whole. Today: InsideExPp.cpp:888.
-    const std::string error               = answer.error.value_or("no answer");
-    const std::optional<Failure> recorded = recordAlone(billing_,
-                                                        depositRow(context,
-                                                                   billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
-                                                                   billing_.exchange().baseCurrency(),
-                                                                   *baseFunds.value,
-                                                                   *baseFee.value,
-                                                                   "",
-                                                                   bodyText,
-                                                                   error));
+    const std::string error                      = answer.error.value_or("no answer");
+    const std::optional<BillingFailure> recorded = recordAlone(billing_,
+                                                               depositRow(context,
+                                                                          billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
+                                                                          billing_.exchange().baseCurrency(),
+                                                                          *baseFunds.value,
+                                                                          *baseFee.value,
+                                                                          "",
+                                                                          bodyText,
+                                                                          error));
     if (recorded)
     {
       return Outcome<DepositStarted>::fail(*recorded);
@@ -432,15 +432,15 @@ Outcome<ProviderAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, co
   const std::int64_t totalArs = *convertedArs.value - fee;
   // TODO(billing): pocket_address is the request's card_number, not its cbu_cvu (bug B24); kept. Today:
   // InsideExPp.cpp:931.
-  const std::string pocketAddress                       = context.request().card_number().value_or("");
-  const boxpp::CreateResult<InsideExPayoutRequest> sent = payoutRequestOf(*settings, context, totalArs, pocketAddress);
-  const boxpp::CreateResult<InsideExPayoutRequest> kept = payoutRequestOf(*settings, context, totalArs, maskedPocketAddress(pocketAddress));
-  if (!sent.model || !kept.model)
+  const std::string pocketAddress = context.request().card_number().value_or("");
+  const boxpp::CreateResult<InsideExPayoutRequest> kept =
+    InsideExPayoutRequestValidator::create(payoutFieldsOf(*settings, context, totalArs, maskedPocketAddress(pocketAddress)));
+  if (!kept.model)
   {
     return Outcome<ProviderAnswer>::fail(
-      internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx payout request: " + sent.error.value_or("")));
+      internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx payout request: " + kept.error.value_or("")));
   }
-  const boxpp::ClientResult<InsideExPayoutCreated> answer = api_->createPayout(*sent.model);
+  const boxpp::ClientResult<InsideExPayoutCreated> answer = api_->createPayout(payoutFieldsOf(*settings, context, totalArs, pocketAddress));
   if (!answer.ok() || !answer.data)
   {
     // TODO(billing): review — changed from today: a failed payout (a network error, a status other than

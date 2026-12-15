@@ -20,7 +20,7 @@ Outcome<ProviderAnswer> approveLocked(BillingTx& tx,
                                       const std::optional<bool>& failFundsConversion,
                                       const std::optional<bool>& failWithdrawalPreparation) noexcept
 {
-  if (const std::optional<Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, latest))
+  if (const std::optional<BillingFailure> refused = checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, latest))
   {
     return Outcome<ProviderAnswer>::fail(*refused);
   }
@@ -57,7 +57,7 @@ Outcome<ProviderAnswer> approveLocked(BillingTx& tx,
 
 Outcome<ProviderAnswer> approveWithdrawal(const Billing& billing, const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<Failure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
+  if (const std::optional<BillingFailure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
   {
     return Outcome<ProviderAnswer>::fail(*noIp);
   }

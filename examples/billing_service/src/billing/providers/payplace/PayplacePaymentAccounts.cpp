@@ -31,7 +31,7 @@ bool onlyDigits(std::string_view text) noexcept
 }
 
 /// Today's savePaymentMethod(player, provider, "", account) (PaymentProviderMysqlImpl.cpp:171-204).
-std::optional<Failure> saveAccount(BillingTx& tx, billing_api::PspId provider, const billing_api::PlayerId& player, const std::string& account) noexcept
+std::optional<BillingFailure> saveAccount(BillingTx& tx, billing_api::PspId provider, const billing_api::PlayerId& player, const std::string& account) noexcept
 {
   const std::optional<billing_api::PaymentAccount> paymentAccount = billing_api::PaymentAccount::create(account).value;
   if (!paymentAccount)
@@ -54,7 +54,7 @@ std::optional<Failure> saveAccount(BillingTx& tx, billing_api::PspId provider, c
   return saved.ok() ? std::nullopt : saved.failure;
 }
 
-std::optional<Failure> saveCard(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
+std::optional<BillingFailure> saveCard(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
 {
   const std::optional<std::string> rawMask =
     attributes.payload() && attributes.payload()->payment_card() ? attributes.payload()->payment_card()->mask() : std::nullopt;
@@ -69,7 +69,7 @@ std::optional<Failure> saveCard(BillingTx& tx, const billing_api::PlayerId& play
     spdlog::error("[payplace] failed to normalize card mask for player: {}", player.value());
     return std::nullopt;
   }
-  if (const std::optional<Failure> failed = saveAccount(tx, billing_api::PspId::PayplaceCard, player, mask))
+  if (const std::optional<BillingFailure> failed = saveAccount(tx, billing_api::PspId::PayplaceCard, player, mask))
   {
     return failed;
   }
@@ -94,7 +94,7 @@ std::optional<Failure> saveCard(BillingTx& tx, const billing_api::PlayerId& play
   return std::nullopt;
 }
 
-std::optional<Failure> saveIban(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
+std::optional<BillingFailure> saveIban(BillingTx& tx, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
 {
   if (!attributes.payload())
   {
@@ -116,7 +116,7 @@ std::optional<Failure> saveIban(BillingTx& tx, const billing_api::PlayerId& play
     return std::nullopt;
   }
   // The full IBAN, so a withdrawal matches it exactly; billing masks it wherever it shows it (PayplacePp.cpp:903-905).
-  if (const std::optional<Failure> failed = saveAccount(tx, billing_api::PspId::PayplaceIban, player, iban))
+  if (const std::optional<BillingFailure> failed = saveAccount(tx, billing_api::PspId::PayplaceIban, player, iban))
   {
     return failed;
   }
@@ -141,7 +141,7 @@ std::optional<Failure> saveIban(BillingTx& tx, const billing_api::PlayerId& play
 
 } // namespace
 
-std::optional<Failure>
+std::optional<BillingFailure>
 saveApprovedAccount(BillingTx& tx, billing_api::PspId provider, const billing_api::PlayerId& player, const PayplaceInvoiceAttributes& attributes) noexcept
 {
   if (provider == billing_api::PspId::PayplaceCard)

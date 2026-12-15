@@ -23,7 +23,6 @@
 #include "generated/cpp/models/providers/InterkassaPaymentRequestValidator.hpp"
 #include "generated/cpp/models/providers/InterkassaRedirectValidator.hpp"
 #include "generated/cpp/models/providers/InterkassaWithdrawRequestValidator.hpp"
-#include "generated/cpp/models/providers/InterkassaWithdrawalsQueryValidator.hpp"
 #include "generated/cpp/models/requests/DepositRequestValidator.hpp"
 #include "generated/cpp/types/Url.hpp"
 
@@ -51,7 +50,7 @@ constexpr std::string_view depositGeo           = "ua";
 // The payout's purse is always the checkout's USD one, whatever the base currency (InterkassaP2PPp.cpp:515).
 constexpr billing_api::Currency purseCurrency = billing_api::Currency::USD;
 
-Failure preparationFailed(const std::string& text) noexcept
+BillingFailure preparationFailed(const std::string& text) noexcept
 {
   return internal(billing_api::DepositErrorCode::DepositPreparationFailed, text);
 }
@@ -130,7 +129,7 @@ Outcome<std::vector<billing_api::Currency>> providerCurrencies(BillingTx& tx) no
 /// Whether the provider's hints list UAH (InterkassaP2PPp.cpp:107-118). TODO(billing): review — changed from
 /// today: today's exceptions here carried a null JSON that made their constructor throw (bug B6), so the text
 /// the core stored was nlohmann's; here it is the text today's code meant.
-std::optional<Failure> checkCurrencies(Billing& billing) noexcept
+std::optional<BillingFailure> checkCurrencies(Billing& billing) noexcept
 {
   const Outcome<std::vector<billing_api::Currency>> currencies = billing.storage().read<std::vector<billing_api::Currency>>(
     [](BillingTx& tx)
@@ -190,7 +189,7 @@ Outcome<PaymentTransactionData> recordRow(Billing& billing, const NewPaymentTran
 /// Today's depositCurrencyConversionFail (InterkassaP2PPp.cpp:72-105): a DepositCurrencyConversionFailed row
 /// for `cents` of `currency` (no balance effect), the request as the player sent it and the error text; the
 /// answer is Internal DepositCurrencyConversionFailed (today's 500).
-Failure
+BillingFailure
 conversionFailed(Billing& billing, const DepositContext& context, billing_api::Currency currency, std::int64_t cents, const std::string& errorText) noexcept
 {
   const std::optional<billing_api::Cents> amount     = payments::cents(cents);
@@ -203,7 +202,7 @@ conversionFailed(Billing& billing, const DepositContext& context, billing_api::C
     recordRow(billing,
               NewPaymentTransactionData::Fields{
                 .uuid                            = context.transaction_uuid(),
-                .player_id                       = context.request().player_id(),
+                .player_id                       = context.profile().player_id(),
                 .type_id                         = billing_api::TransactionType::DepositCurrencyConversionFailed,
                 .money_type_id                   = context.request().funds().money_type_id(),
                 .currency_id                     = currency,
@@ -254,7 +253,7 @@ formRequestOf(const InterkassaSettings& settings, const DepositContext& context,
     .ik_payment_currency    = billing_api::toStringStd(depositCurrency),
     .ik_pm_no               = context.transaction_uuid(),
     .ik_result_url          = *resultUrl,
-    .ik_sub_acc_no          = context.request().player_id(),
+    .ik_sub_acc_no          = context.profile().player_id(),
     .ik_sign                = std::nullopt,
   });
 }
@@ -296,7 +295,7 @@ Outcome<DepositStarted> InterkassaIntegration::requestDeposit(const DepositConte
     return Outcome<DepositStarted>::fail(preparationFailed("InterKassa is not configured"));
   }
   const InterkassaSettings& settings = *configured;
-  if (const std::optional<Failure> refused = checkCurrencies(billing_))
+  if (const std::optional<BillingFailure> refused = checkCurrencies(billing_))
   {
     return Outcome<DepositStarted>::fail(*refused);
   }
@@ -377,7 +376,7 @@ Outcome<DepositStarted> InterkassaIntegration::requestDeposit(const DepositConte
   const Outcome<PaymentTransactionData> link = recordRow(billing_,
                                                          NewPaymentTransactionData::Fields{
                                                            .uuid                     = context.transaction_uuid(),
-                                                           .player_id                = context.request().player_id(),
+                                                           .player_id                = context.profile().player_id(),
                                                            .type_id                  = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
                                                            .money_type_id            = requested.money_type_id(),
                                                            .currency_id              = billing_.exchange().baseCurrency(),
@@ -506,13 +505,8 @@ Outcome<ProviderAnswer> InterkassaIntegration::requestWithdrawal(BillingTx& tx, 
   // paymentNo (bug B26); kept.
   const Outcome<InterkassaWithdrawAnswer> posted = postWithdrawal(billing_.transport(), settings, form, headers);
   const std::string postFailure                  = posted.ok() ? "" : "withdrawal request failed: " + posted.failure->description();
-  const boxpp::CreateResult<InterkassaWithdrawalsQuery> query =
-    InterkassaWithdrawalsQueryValidator::create(InterkassaWithdrawalsQuery::Fields{.paymentNo = context.approval_row().uuid()});
-  if (!query.model)
-  {
-    return Outcome<ProviderAnswer>::fail(internal("InterkassaWithdrawalsQuery: " + query.error.value_or("")));
-  }
-  const boxpp::ClientResult<InterkassaWithdrawalList> found = withdrawApi_->withdrawalsByPaymentNo(*query.model, settings.api_key(), checkout->id());
+  const boxpp::ClientResult<InterkassaWithdrawalList> found =
+    withdrawApi_->withdrawalsByPaymentNo({.paymentNo = context.approval_row().uuid()}, settings.api_key(), checkout->id());
   if (!found.data)
   {
     spdlog::error("[billing] Interkassa's withdrawal by paymentNo {}: {}", std::string(context.approval_row().uuid().value()), found.error.value_or(""));

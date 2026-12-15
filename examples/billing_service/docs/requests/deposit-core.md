@@ -4,14 +4,6 @@ Area: `src/billing/deposits/`, `cashier/`, `transactions/`, `accounts/`, `catalo
 `storage/PaymentMethods.cpp`, their handlers in `src/`, `tests/{CashierHints,DepositLimits,TransactionReport,AccountViews}Test.cpp`.
 The code is written as if each request below were merged, unless it says otherwise.
 
-## 1. Spec: the receipt endpoint repeats the uuid (BillingService.yaml + models/requests/ReceiptSet.yaml)
-
-`http/admin/post/transactions/{transaction_uuid}/receipt` takes the uuid in the path (`TransactionPath`) and again
-in the body (`ReceiptSet.transaction_uuid`), and declares no 400. Either drop `transaction_uuid` from `ReceiptSet`
-(today's body is only `receipt_id`, GE:662) or declare `400: json::Error`. Until then
-`src/HttpAdminPostTransactionsTransactionUuidReceipt.cpp` answers a body naming another payment with 404 (marked
-TODO(billing)); with the field dropped, delete that check.
-
 ## 2. account_service: LimitCheckAnswer should name the crossed limit (clients/AccountServiceApi.yaml, models/account/LimitCheckAnswer.yaml)
 
 Today's refusal text is `request failed due to deposit limit[<result> -> <crossed limit as Funds>], requested: N,

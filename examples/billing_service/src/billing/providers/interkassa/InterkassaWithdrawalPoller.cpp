@@ -20,8 +20,6 @@
 #include "generated/cpp/enums/InterkassaWithdrawalCodeConversions.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/providers/InterkassaWithdrawalListValidator.hpp"
-#include "generated/cpp/models/providers/InterkassaWithdrawalPathValidator.hpp"
-#include "generated/cpp/models/providers/InterkassaWithdrawalsQueryValidator.hpp"
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
 
 #include <charconv>
@@ -120,13 +118,7 @@ Outcome<std::string> withdrawalAnswer(billing_api::InterkassaApiApiClient& api,
                                       const InterkassaCheckout& checkout,
                                       const boxpp::Uuid& uuid) noexcept
 {
-  const boxpp::CreateResult<InterkassaWithdrawalsQuery> query =
-    InterkassaWithdrawalsQueryValidator::create(InterkassaWithdrawalsQuery::Fields{.paymentNo = uuid});
-  if (!query.model)
-  {
-    return Outcome<std::string>::fail(internal("InterkassaWithdrawalsQuery: " + query.error.value_or("")));
-  }
-  const boxpp::ClientResult<InterkassaWithdrawalList> found = api.withdrawalsByPaymentNo(*query.model, settings.api_key(), checkout.id());
+  const boxpp::ClientResult<InterkassaWithdrawalList> found = api.withdrawalsByPaymentNo({.paymentNo = uuid}, settings.api_key(), checkout.id());
   if (!found.data || !isOk(found.data->status()))
   {
     return Outcome<std::string>::fail(
@@ -198,11 +190,11 @@ Outcome<bool> stillPending(BillingTx& tx, const PaymentTransactionData& pending)
 }
 
 /// Today's approveWithdrawalRequestByPp (InterkassaP2PPp.cpp:806-975): the payout made.
-std::optional<Failure> approvePayout(Billing& billing,
-                                     billing_api::InterkassaApiApiClient& api,
-                                     const InterkassaSettings& settings,
-                                     const InterkassaCheckout& checkout,
-                                     const PaymentTransactionData& pending) noexcept
+std::optional<BillingFailure> approvePayout(Billing& billing,
+                                            billing_api::InterkassaApiApiClient& api,
+                                            const InterkassaSettings& settings,
+                                            const InterkassaCheckout& checkout,
+                                            const PaymentTransactionData& pending) noexcept
 {
   const Outcome<std::string> answer = withdrawalAnswer(api, settings, checkout, pending.uuid());
   if (!answer.ok())
@@ -270,16 +262,17 @@ std::optional<Failure> approvePayout(Billing& billing,
                                                                                 .amount        = *delta,
                                                              })
                                                                             : boxpp::CreateResult<FundsOrZero>{};
-      const std::optional<Failure> noticed                = withdrawals::notifyBalanceUpdated(tx,
-                                                                               billing.settings(),
-                                                                               BalanceUpdated::Fields{
-                                                                                                          .player_id        = pending.player_id(),
-                                                                                                          .reason           = billing_api::UpdateBalanceReason::WithdrawalApproveByPp,
-                                                                                                          .transaction_uuid = pending.uuid(),
-                                                                                                          .psp_id           = billing_api::PspId::InterKassa,
-                                                                                                          .delta = funds.model ? std::optional<FundsOrZero>(*funds.model) : std::nullopt,
-                                                                                                          .bonuses_updated = false,
-                                                                               });
+      const std::optional<BillingFailure> noticed =
+        withdrawals::notifyBalanceUpdated(tx,
+                                          billing.settings(),
+                                          BalanceUpdated::Fields{
+                                                      .player_id        = pending.player_id(),
+                                                      .reason           = billing_api::UpdateBalanceReason::WithdrawalApproveByPp,
+                                                      .transaction_uuid = pending.uuid(),
+                                                      .psp_id           = billing_api::PspId::InterKassa,
+                                                      .delta            = funds.model ? std::optional<FundsOrZero>(*funds.model) : std::nullopt,
+                                                      .bonuses_updated  = false,
+                                          });
       return noticed ? Outcome<bool>::fail(*noticed) : Outcome<bool>::of(true);
     });
   if (!written.ok())
@@ -296,13 +289,13 @@ std::optional<Failure> approvePayout(Billing& billing,
 
 /// Today's declineWithdrawalRequestByPp (InterkassaP2PPp.cpp:977-1094): the payout declined as `type`, the
 /// money back to available (Interkassa's own refund: the amount only, BalanceController.cpp:355-360).
-std::optional<Failure> declinePayout(Billing& billing,
-                                     billing_api::InterkassaApiApiClient& api,
-                                     const InterkassaSettings& settings,
-                                     const InterkassaCheckout& checkout,
-                                     const PaymentTransactionData& pending,
-                                     billing_api::TransactionType type,
-                                     const std::string& reason) noexcept
+std::optional<BillingFailure> declinePayout(Billing& billing,
+                                            billing_api::InterkassaApiApiClient& api,
+                                            const InterkassaSettings& settings,
+                                            const InterkassaCheckout& checkout,
+                                            const PaymentTransactionData& pending,
+                                            billing_api::TransactionType type,
+                                            const std::string& reason) noexcept
 {
   const Outcome<std::string> answer = withdrawalAnswer(api, settings, checkout, pending.uuid());
   if (!answer.ok())
@@ -340,15 +333,16 @@ std::optional<Failure> declinePayout(Billing& billing,
       {
         return Outcome<bool>::fail(*recorded.failure);
       }
-      const std::optional<Failure> noticed = withdrawals::notifyBalanceUpdated(tx,
-                                                                               billing.settings(),
-                                                                               BalanceUpdated::Fields{
-                                                                                 .player_id = pending.player_id(),
-                                                                                 .reason    = billing_api::UpdateBalanceReason::WithdrawalRequestDeclineByPp,
-                                                                                 .transaction_uuid = pending.uuid(),
-                                                                                 .psp_id           = billing_api::PspId::InterKassa,
-                                                                                 .bonuses_updated  = false,
-                                                                               });
+      const std::optional<BillingFailure> noticed =
+        withdrawals::notifyBalanceUpdated(tx,
+                                          billing.settings(),
+                                          BalanceUpdated::Fields{
+                                            .player_id        = pending.player_id(),
+                                            .reason           = billing_api::UpdateBalanceReason::WithdrawalRequestDeclineByPp,
+                                            .transaction_uuid = pending.uuid(),
+                                            .psp_id           = billing_api::PspId::InterKassa,
+                                            .bonuses_updated  = false,
+                                          });
       return noticed ? Outcome<bool>::fail(*noticed) : Outcome<bool>::of(true);
     });
   if (!written.ok())
@@ -361,7 +355,7 @@ std::optional<Failure> declinePayout(Billing& billing,
 
 } // namespace
 
-std::optional<Failure> checkWithdrawalStatuses(Billing& billing) noexcept
+std::optional<BillingFailure> checkWithdrawalStatuses(Billing& billing) noexcept
 {
   const std::optional<InterkassaSettings>& settings              = billing.settings().providers().interkassa();
   const std::shared_ptr<billing_api::InterkassaApiApiClient> api = withdrawApiClient(billing);
@@ -388,13 +382,7 @@ std::optional<Failure> checkWithdrawalStatuses(Billing& billing) noexcept
       spdlog::error("[billing] Interkassa withdrawal {}: no data[0].id in its stored answer", std::string(row.uuid().value()));
       continue;
     }
-    const boxpp::CreateResult<InterkassaWithdrawalPath> path =
-      InterkassaWithdrawalPathValidator::create(InterkassaWithdrawalPath::Fields{.transaction_id = *interkassaId});
-    if (!path.model)
-    {
-      continue;
-    }
-    const boxpp::ClientResult<InterkassaWithdrawalInfo> info = api->withdrawal(*path.model, settings->api_key(), checkout->id());
+    const boxpp::ClientResult<InterkassaWithdrawalInfo> info = api->withdrawal({.transaction_id = *interkassaId}, settings->api_key(), checkout->id());
     if (!info.data)
     {
       spdlog::error("[billing] Interkassa withdrawal {}: {}", std::string(row.uuid().value()), info.error.value_or(""));
@@ -412,14 +400,14 @@ std::optional<Failure> checkWithdrawalStatuses(Billing& billing) noexcept
     {
       continue;
     }
-    const std::optional<Failure> settled = paid ? approvePayout(billing, *api, *settings, *checkout, row)
-                                                : declinePayout(billing,
-                                                                *api,
-                                                                *settings,
-                                                                *checkout,
-                                                                row,
-                                                                billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider,
-                                                                "Withdrawal transaction request got declined by InterKassa");
+    const std::optional<BillingFailure> settled = paid ? approvePayout(billing, *api, *settings, *checkout, row)
+                                                       : declinePayout(billing,
+                                                                       *api,
+                                                                       *settings,
+                                                                       *checkout,
+                                                                       row,
+                                                                       billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider,
+                                                                       "Withdrawal transaction request got declined by InterKassa");
     if (settled)
     {
       spdlog::error("[billing] Interkassa withdrawal {}: {}", std::string(row.uuid().value()), settled->description());
@@ -428,7 +416,7 @@ std::optional<Failure> checkWithdrawalStatuses(Billing& billing) noexcept
   return std::nullopt;
 }
 
-std::optional<Failure> declineExpiredWithdrawals(Billing& billing) noexcept
+std::optional<BillingFailure> declineExpiredWithdrawals(Billing& billing) noexcept
 {
   const std::optional<InterkassaSettings>& settings              = billing.settings().providers().interkassa();
   const std::shared_ptr<billing_api::InterkassaApiApiClient> api = withdrawApiClient(billing);
@@ -472,13 +460,13 @@ std::optional<Failure> declineExpiredWithdrawals(Billing& billing) noexcept
       spdlog::error("[billing] Interkassa withdrawal {}: no data[0].id in its stored answer", std::string(row.uuid().value()));
       continue;
     }
-    const std::optional<Failure> declined = declinePayout(billing,
-                                                          *api,
-                                                          *settings,
-                                                          *checkout,
-                                                          row,
-                                                          billing_api::TransactionType::WithdrawalRequestApprovalPeriodExpired,
-                                                          "InterKassa did not approve withdrawal transaction for allowed number of days");
+    const std::optional<BillingFailure> declined = declinePayout(billing,
+                                                                 *api,
+                                                                 *settings,
+                                                                 *checkout,
+                                                                 row,
+                                                                 billing_api::TransactionType::WithdrawalRequestApprovalPeriodExpired,
+                                                                 "InterKassa did not approve withdrawal transaction for allowed number of days");
     if (declined)
     {
       spdlog::error("[billing] Interkassa withdrawal {}: {}", std::string(row.uuid().value()), declined->description());

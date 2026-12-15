@@ -184,7 +184,7 @@ Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositContext& c
 
   const boxpp::CreateResult<P2PaySearchRequest> search = P2PaySearchRequestValidator::create(P2PaySearchRequest::Fields{
     .merchantId        = settings->merchant_id(),
-    .internalClientId  = std::to_string(context.request().player_id().value()),
+    .internalClientId  = std::to_string(context.profile().player_id().value()),
     .countryId         = settings->country_id(),
     .buyCurrencyId     = settings->buy_currency_id(),
     .sellCurrencyId    = sellCurrencyId(depositCurrency),
@@ -198,7 +198,7 @@ Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositContext& c
   }
   // TODO(billing): today the call is made with TLS certificate validation off (bug 8); boxpp's transport
   // verifies. Today: P2PayPp.cpp:122.
-  const boxpp::ClientResult<P2PaySearchRequestCreated> answer = client_->createSearchRequest(*search.model);
+  const boxpp::ClientResult<P2PaySearchRequestCreated> answer = client_->createSearchRequest(search.model->fields());
   if (!answer.ok() || !answer.data)
   {
     return thrown("P2Pay deposit error: " + answer.error.value_or("HTTP " + std::to_string(answer.statusCode)));

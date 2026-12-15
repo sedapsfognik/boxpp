@@ -62,7 +62,7 @@ never real ones:
 ```json
 "fourbill": {
   "base_url": "https://api.betterbro.com",
-  "timeout_ms": 30000,
+  "timeout": 30000,
   "deposit_webhook_url": "https://<callbacks host>/fourbill/deposit_webhook/%1%",
   "withdrawal_webhook_url": "https://<callbacks host>/fourbill/withdrawal_webhook/%1%",
   "result_url": "https://<website>/depositresult?order_id=",

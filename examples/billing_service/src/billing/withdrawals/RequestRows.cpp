@@ -119,7 +119,7 @@ Outcome<PaymentTransactionData> recordRequest(const Billing& billing,
       }
       // TODO(billing): the notice goes with the request's row, so a request the ledger then refuses was
       // announced too (today the notice followed the balance move); the apps re-read the balances.
-      if (const std::optional<Failure> noticed = notifyBalanceUpdated(tx, billing.settings(), *notice))
+      if (const std::optional<BillingFailure> noticed = notifyBalanceUpdated(tx, billing.settings(), *notice))
       {
         return Outcome<PaymentTransactionData>::fail(*noticed);
       }
@@ -127,7 +127,7 @@ Outcome<PaymentTransactionData> recordRequest(const Billing& billing,
     });
 }
 
-std::optional<Failure> settleRequest(const Billing& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept
+std::optional<BillingFailure> settleRequest(const Billing& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept
 {
   const PostingAnswer answer = ledger::deliverFor(billing.storage(), billing.ledger(), requested.uuid());
   if (answer.verdict() == billing_api::PostingVerdict::Unavailable)

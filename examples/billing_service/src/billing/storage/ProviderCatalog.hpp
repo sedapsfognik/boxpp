@@ -42,10 +42,10 @@ Outcome<std::vector<ProviderHintsData>> visibleHints(BillingTx& tx, const billin
 Outcome<std::vector<CountryTaxData>> countryTaxes(BillingTx& tx, billing_api::PspId id, const billing_api::CountryId& country) noexcept;
 
 /// Adds a provider and its one hints row (in its own currency, as today).
-std::optional<Failure> addProvider(BillingTx& tx, const ProviderCreate& provider) noexcept;
+std::optional<BillingFailure> addProvider(BillingTx& tx, const ProviderCreate& provider) noexcept;
 
 /// Changes a provider in place and its hints row in its currency. TODO(billing): today this archives
 /// the row and inserts a new id (bug B12); here the row is updated.
-std::optional<Failure> updateProvider(BillingTx& tx, const ProviderUpdate& update) noexcept;
+std::optional<BillingFailure> updateProvider(BillingTx& tx, const ProviderUpdate& update) noexcept;
 
 } // namespace billing::storage

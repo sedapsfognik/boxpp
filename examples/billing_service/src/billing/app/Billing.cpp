@@ -19,7 +19,7 @@ namespace
 
 std::chrono::milliseconds timeoutOf(const ServiceEndpoint& endpoint) noexcept
 {
-  return std::chrono::milliseconds(endpoint.timeout_ms());
+  return endpoint.timeout();
 }
 
 std::shared_ptr<billing_api::LedgerServiceAdminClient> ledgerAdmin(const BillingSettings& settings,

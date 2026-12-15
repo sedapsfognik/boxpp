@@ -5,7 +5,6 @@ description: >
   provider. The provider-specific fields are optional here; each provider refuses what it needs and lacks.
   The whole request is kept on the deposit's first row, as today.
 properties:
-  player_id: PlayerId
   funds: Funds # what the player wants on their balance, in their money config
   psp_id: PspId
   customer_ip: optional<IpAddress> # the player's X-Real-Ip, which the caller forwards

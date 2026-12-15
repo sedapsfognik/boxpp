@@ -15,9 +15,7 @@
 #include "generated/cpp/clients/PayplaceApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/PayplaceTrxTypeConversions.hpp"
-#include "generated/cpp/models/providers/PayplaceInvoicePathValidator.hpp"
 #include "generated/cpp/models/providers/PayplaceInvoiceRefDataValidator.hpp"
-#include "generated/cpp/models/providers/PayplaceInvoiceRefValidator.hpp"
 #include "generated/cpp/models/providers/PayplaceInvoiceValidator.hpp"
 
 #include <chrono>
@@ -64,16 +62,15 @@ baseCentsOf(billing::Billing& billing, const std::optional<std::int64_t>& cents,
 
 /// Capture (`capture` true) or void the hold (authorizeDepositTransaction, PayplacePp.cpp:1676-1729): no amount, the
 /// whole hold. False (logged) when Payplace refused or didn't answer.
-bool settleHold(billing_api::PayplaceApiApiClient& client, const PayplaceInvoicePath& path, bool capture, const std::string& uuid) noexcept
+bool settleHold(billing_api::PayplaceApiApiClient& client, const PayplaceInvoicePath::Fields& path, bool capture, const std::string& uuid) noexcept
 {
-  const PayplaceInvoiceRef reference    = expectValid(PayplaceInvoiceRefValidator::create(PayplaceInvoiceRef::Fields{
-                                                        .data = expectValid(PayplaceInvoiceRefDataValidator::create(PayplaceInvoiceRefData::Fields{
-                                                                              .id   = path.id(),
-                                                                              .type = billing_api::toStringStd(billing_api::PayplaceTrxType::PaymentInvoices),
-                                                                         }),
-                                                                         "PayplaceInvoiceRefData"),
-                                                   }),
-                                                   "PayplaceInvoiceRef");
+  const PayplaceInvoiceRef::Fields reference{
+    .data = expectValid(PayplaceInvoiceRefDataValidator::create(PayplaceInvoiceRefData::Fields{
+                          .id   = path.id,
+                          .type = billing_api::toStringStd(billing_api::PayplaceTrxType::PaymentInvoices),
+                        }),
+                        "PayplaceInvoiceRefData"),
+  };
   const boxpp::ClientVoidResult settled = capture ? client.capturePaymentInvoice(reference, path) : client.voidPaymentInvoice(reference, path);
   if (!settled.ok())
   {
@@ -125,15 +122,15 @@ std::optional<PaymentTransactionData> appendHoldRow(billing::Billing& billing,
       {
         return row;
       }
-      if (const std::optional<Failure> notNotified = notifyBalance(tx,
-                                                                   billing.settings(),
-                                                                   BalanceUpdated::Fields{
-                                                                     .player_id        = pending.player_id(),
-                                                                     .reason           = reason,
-                                                                     .transaction_uuid = pending.uuid(),
-                                                                     .psp_id           = pending.psp_id(),
-                                                                     .bonuses_updated  = false,
-                                                                   }))
+      if (const std::optional<BillingFailure> notNotified = notifyBalance(tx,
+                                                                          billing.settings(),
+                                                                          BalanceUpdated::Fields{
+                                                                            .player_id        = pending.player_id(),
+                                                                            .reason           = reason,
+                                                                            .transaction_uuid = pending.uuid(),
+                                                                            .psp_id           = pending.psp_id(),
+                                                                            .bonuses_updated  = false,
+                                                                          }))
       {
         return Outcome<PaymentTransactionData>::fail(*notNotified);
       }
@@ -157,14 +154,8 @@ checkHold(billing::Billing& billing, billing_api::PayplaceApiApiClient& client, 
     spdlog::warn("[payplace] preauth check: empty externalId for uuid: {}", uuid);
     return std::nullopt;
   }
-  const std::string externalId                        = std::string(pending.payment_provider_transaction_id()->value());
-  const boxpp::CreateResult<PayplaceInvoicePath> path = PayplaceInvoicePathValidator::create(PayplaceInvoicePath::Fields{.id = externalId});
-  if (!path.model)
-  {
-    spdlog::warn("[payplace] preauth check: unusable externalId for uuid: {}", uuid);
-    return std::nullopt;
-  }
-  const boxpp::ClientResult<PayplaceInvoice> found = client.getPaymentInvoice(*path.model);
+  const PayplaceInvoicePath::Fields path{.id = std::string(pending.payment_provider_transaction_id()->value())};
+  const boxpp::ClientResult<PayplaceInvoice> found = client.getPaymentInvoice(path);
   if (!found.ok() || !found.data)
   {
     spdlog::error("[payplace] preauth check: error for uuid: {}: {}", uuid, found.error.value_or("no answer"));
@@ -199,11 +190,11 @@ checkHold(billing::Billing& billing, billing_api::PayplaceApiApiClient& client, 
     if (!baseCents)
     {
       // Voided, and no row: the deposit stays pending, and the next run's GET says voided, a decline (PayplaceCardPp.cpp:159-179).
-      settleHold(client, *path.model, false, uuid);
+      settleHold(client, path, false, uuid);
       return std::nullopt;
     }
     const std::optional<std::int64_t> fee = feeCents(attributes);
-    if (!settleHold(client, *path.model, checksOk, uuid))
+    if (!settleHold(client, path, checksOk, uuid))
     {
       return std::nullopt;
     }
@@ -238,7 +229,7 @@ checkHold(billing::Billing& billing, billing_api::PayplaceApiApiClient& client, 
 
 } // namespace
 
-std::optional<Failure> runPreauth(billing::Billing& billing) noexcept
+std::optional<BillingFailure> runPreauth(billing::Billing& billing) noexcept
 {
   const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
   const std::optional<PayplaceSettings>& settings     = billing.settings().providers().payplace();

@@ -43,10 +43,10 @@ public:
   std::optional<FourBillAuth> auth() const noexcept;
 
   /// POST /transaction/create, as it is.
-  boxpp::ClientResult<FourBillCreateDepositResponse> createDeposit(const FourBillCreateDepositRequest& request) const noexcept;
+  boxpp::ClientResult<FourBillCreateDepositResponse> createDeposit(const FourBillCreateDepositRequest::Fields& request) const noexcept;
 
   /// POST /transaction/pay, as it is.
-  boxpp::ClientResult<FourBillCreatePayoutResponse> createPayout(const FourBillCreatePayoutRequest& request) const noexcept;
+  boxpp::ClientResult<FourBillCreatePayoutResponse> createPayout(const FourBillCreatePayoutRequest::Fields& request) const noexcept;
 
   /// POST /transaction/find for our uuid, the way today's findTransaction does it: a failed call is logged
   /// and std::nullopt, a refusal in a readable answer is logged and the answer returned all the same.

@@ -8,7 +8,7 @@
 namespace billing::withdrawals
 {
 
-std::optional<Failure> cancelWithdrawalByPrm(const Billing& billing, const WithdrawalDecision& request) noexcept
+std::optional<BillingFailure> cancelWithdrawalByPrm(const Billing& billing, const WithdrawalDecision& request) noexcept
 {
   // TODO(billing): today an empty or missing withdrawal_request_uuid answered 400
   // NoRequestedTransactionsToApproveWithdrawalByPrm "transaction not found"; here boxpp refuses the body

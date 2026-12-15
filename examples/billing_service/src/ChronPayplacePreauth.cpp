@@ -13,6 +13,6 @@
 
 BOXPP_CHRON(BillingService)
 {
-  const std::optional<Failure> failed = billing::providers::payplace::runPreauth(billing_service::app());
+  const std::optional<BillingFailure> failed = billing::providers::payplace::runPreauth(billing_service::app());
   return failed ? boxpp::ChronResult::error(failed->description()) : boxpp::ChronResult::ok();
 }

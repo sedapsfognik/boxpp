@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/requests/InternalDepositWebhook.hpp"
 
 #include <optional>
@@ -19,6 +19,6 @@ namespace billing::providers::house
 
 /// Approves the deposit the body's `transaction_uuid` names: locks it, checks its order, credits the
 /// requested amount, notifies the player.
-std::optional<Failure> depositWebhook(Billing& billing, const InternalDepositWebhook& webhook) noexcept;
+std::optional<BillingFailure> depositWebhook(Billing& billing, const InternalDepositWebhook& webhook) noexcept;
 
 } // namespace billing::providers::house

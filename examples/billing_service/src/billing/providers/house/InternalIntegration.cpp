@@ -39,7 +39,7 @@ std::string conversionFailureText(const std::string& errorText) noexcept
 
 /// WithdrawalConversionToPaymentProviderCurrencyFailed (reason WithdrawalCurrencyToPpCurrencyConversionFail:
 /// the amount back to available) with `errorText`, inside the approval's transaction.
-std::optional<Failure>
+std::optional<BillingFailure>
 recordConversionFailed(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& original, const std::string& errorText) noexcept
 {
   const Outcome<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
@@ -108,7 +108,7 @@ Outcome<DepositStarted> InternalIntegration::requestDeposit(const DepositContext
       const Funds& funds                           = context.request().funds();
       const Outcome<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
                                                                  uuid,
-                                                                 context.request().player_id(),
+                                                                 context.profile().player_id(),
                                                                  next,
                                                                  funds.money_type_id(),
                                                                  funds.currency_id(),
@@ -138,7 +138,7 @@ Outcome<ProviderAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx& t
 {
   // TODO(billing): the payout currency is UAH, hard-coded, whatever the provider's settings say; kept.
   // Today: InternalPp.cpp:77-82.
-  if (const std::optional<Failure> refused = checkProviderCurrency(
+  if (const std::optional<BillingFailure> refused = checkProviderCurrency(
         tx, billing_api::PspId::Internal, billing_api::Currency::UAH, "no payment provider currency match for player's withdraw currency"))
   {
     return Outcome<ProviderAnswer>::fail(*refused);
@@ -153,7 +153,7 @@ Outcome<ProviderAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx& t
     // TODO(billing): the conversion-failure row (and its return of the money) is written and then rolled back
     // with the whole approval: it is never stored, as today (its "own" guard is a nested no-op, bug M11).
     // Today: InternalPp.cpp:36-69, 85-90; TransactionGuard.cpp:4-11.
-    if (const std::optional<Failure> failed = recordConversionFailed(tx, billing_.settings(), original, errorText))
+    if (const std::optional<BillingFailure> failed = recordConversionFailed(tx, billing_.settings(), original, errorText))
     {
       return Outcome<ProviderAnswer>::fail(*failed);
     }

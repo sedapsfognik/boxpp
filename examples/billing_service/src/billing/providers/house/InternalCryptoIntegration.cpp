@@ -32,7 +32,7 @@ Outcome<DepositStarted> InternalCryptoIntegration::requestDeposit(const DepositC
 Outcome<ProviderAnswer> InternalCryptoIntegration::approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
   // Today's card number without spaces is computed and never used (InternalCryptoPp.cpp:28-29): not ported.
-  if (const std::optional<Failure> refused = checkProviderCurrency(
+  if (const std::optional<BillingFailure> refused = checkProviderCurrency(
         tx, billing_api::PspId::InternalCrypto, billing_.settings().base_currency(), "no payment provider currency match for player's withdrawal currency"))
   {
     return Outcome<ProviderAnswer>::fail(*refused);

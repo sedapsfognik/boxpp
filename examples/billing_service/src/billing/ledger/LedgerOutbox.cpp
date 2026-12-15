@@ -43,7 +43,7 @@ PostingAnswer postLocked(BillingTx& tx, const LedgerPort& ledger, const LedgerPo
     spdlog::error(
       "[billing] the ledger refused {} of {}: {}", billing_api::toStringStd(posting.call()), posting.transaction_uuid().value(), answer.error().value_or(""));
   }
-  const std::optional<Failure> marked = storage::markLedgerPosting(tx, posting.id(), statusOf(answer.verdict()), answer.error());
+  const std::optional<BillingFailure> marked = storage::markLedgerPosting(tx, posting.id(), statusOf(answer.verdict()), answer.error());
   if (marked)
   {
     spdlog::error("[billing] can't record the ledger's answer to posting {}: {}", posting.id().value(), marked->description());
@@ -129,7 +129,7 @@ Outcome<std::uint32_t> deliverPending(const BillingStorage& storage, const Ledge
         }
         if (answer.verdict() == billing_api::PostingVerdict::Refused && onRefused)
         {
-          if (const std::optional<Failure> handled = onRefused(tx, posting, answer))
+          if (const std::optional<BillingFailure> handled = onRefused(tx, posting, answer))
           {
             return Outcome<std::uint32_t>::fail(*handled);
           }

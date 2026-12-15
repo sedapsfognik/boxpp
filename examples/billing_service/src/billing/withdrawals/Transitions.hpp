@@ -2,7 +2,7 @@
 
 #include "billing/core/Outcome.hpp"
 #include "generated/cpp/enums/TransactionType.hpp"
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 
 #include <optional>
@@ -30,6 +30,6 @@ isTransitionAllowed(billing_api::TransactionType newType, billing_api::Transacti
 /// The gate on a payment's latest row (std::nullopt: no row), as every flow answers it: nothing when
 /// allowed, else 400 IncorrectPreviousTransactionTypeId "inappropriate previous transaction type state
 /// id: N" (or the unknown-type failure above).
-std::optional<Failure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept;
+std::optional<BillingFailure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept;
 
 } // namespace billing::withdrawals

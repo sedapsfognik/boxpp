@@ -58,7 +58,7 @@ Outcome<TerminalDecision> declineWithdrawal(const Billing& billing, const Withdr
         return Outcome<PaymentTransactionData>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
-      if (const std::optional<Failure> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
+      if (const std::optional<BillingFailure> refused = checkTransition(billing_api::TransactionType::WithdrawalDeclinedByPrm, *latest.value))
       {
         return Outcome<PaymentTransactionData>::fail(*refused);
       }

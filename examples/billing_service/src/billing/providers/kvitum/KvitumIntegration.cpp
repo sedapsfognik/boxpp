@@ -184,7 +184,7 @@ Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositContext& 
     .shop_order_id         = uuid,
     .failed_url            = settings->fail_url(),
     .success_url           = settings->success_url(),
-    .customer_id           = context.request().player_id(),
+    .customer_id           = context.profile().player_id(),
     .callback_url          = settings->deposit_webhook_url(),
     .callback_rejected_url = settings->deposit_webhook_url(),
   });

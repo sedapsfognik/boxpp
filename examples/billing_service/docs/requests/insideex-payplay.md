@@ -25,7 +25,7 @@ src/HttpCallbacksPost{Insideex,Payplay}{Deposit,Withdrawal}Webhook.cpp). Nothing
 
 - **What**: `finalizeWithdrawalApproval`'s part for InsideEx and Payplay (WithdrawalAPI.cpp:1380-1464) stays in the
   core: on success it commits and emits `events::balanceUpdated` with reason `WithdrawalRequestApproveByPp` and
-  the request's card holder, phone and crypto wallet; on any Failure (`providerFailed` for a failed payout, the
+  the request's card holder, phone and crypto wallet; on any BillingFailure (`providerFailed` for a failed payout, the
   `internal(…)`s for a refused currency or a failed conversion) it rolls the approval back and answers the
   failure. The providers write only `WithdrawalRequestApprovedByPaymentProvider` and emit nothing.
 - **Why**: today the notification is the caller's, not the provider's. A failed payout used to be committed as

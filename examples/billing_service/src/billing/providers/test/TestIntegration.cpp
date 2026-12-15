@@ -29,12 +29,12 @@ std::string moneyText(billing_api::Currency currency, std::int64_t cents) noexce
 
 /// The deposit's next row, in its own transaction, as today's guards around each row
 /// (TestsPaymentProviderAPI.cpp:51-139): the requested money, no payment method, no status check.
-std::optional<Failure>
+std::optional<BillingFailure>
 appendDepositRow(Billing& billing, const DepositContext& context, billing_api::TransactionType type, const std::optional<std::string>& response) noexcept
 {
   const Funds& funds                           = context.request().funds();
   const Outcome<NewPaymentTransactionData> row = testRow(context.transaction_uuid(),
-                                                         context.request().player_id(),
+                                                         context.profile().player_id(),
                                                          type,
                                                          funds.money_type_id(),
                                                          funds.currency_id(),
@@ -49,7 +49,7 @@ appendDepositRow(Billing& billing, const DepositContext& context, billing_api::T
   }
   const NewPaymentTransactionData& newRow = *row.value;
   return billing.storage().writeStatus(
-    [&billing, &newRow](BillingTx& tx) -> std::optional<Failure>
+    [&billing, &newRow](BillingTx& tx) -> std::optional<BillingFailure>
     {
       return payments::record(tx, billing.settings(), newRow).failure;
     });
@@ -57,7 +57,7 @@ appendDepositRow(Billing& billing, const DepositContext& context, billing_api::T
 
 /// WithdrawalRequestDeclinedByPaymentProvider (reason WithdrawalRequestDeclineByPp: the original amount back
 /// to available) with `response`, inside the approval's transaction.
-std::optional<Failure>
+std::optional<BillingFailure>
 recordDeclined(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& original, const std::string& response) noexcept
 {
   const Outcome<NewPaymentTransactionData> row = testRow(original.uuid(),
@@ -101,7 +101,7 @@ Outcome<DepositStarted> TestIntegration::requestDeposit(const DepositContext& co
   if (request.fail_funds_conversion().value_or(false))
   {
     const std::string text = "failed to convert funds: " + moneyText(request.funds().currency_id(), request.funds().amount().value());
-    if (const std::optional<Failure> failed =
+    if (const std::optional<BillingFailure> failed =
           appendDepositRow(billing_, context, billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed, text))
     {
       return Outcome<DepositStarted>::fail(*failed);
@@ -117,7 +117,7 @@ Outcome<DepositStarted> TestIntegration::requestDeposit(const DepositContext& co
     return Outcome<DepositStarted>::fail(
       billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed due to fail_deposit_preparation flag"));
   }
-  if (const std::optional<Failure> failed =
+  if (const std::optional<BillingFailure> failed =
         appendDepositRow(billing_, context, billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider, std::nullopt))
   {
     return Outcome<DepositStarted>::fail(*failed);
@@ -144,7 +144,7 @@ Outcome<ProviderAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, const 
     // the whole approval, as today's commitImmediately = false does: it is never stored. The code is a
     // DepositErrorCode in a withdrawal, as today. Today: TestsPaymentProviderAPI.cpp:155-176.
     const std::string text = "failed to convert funds: " + moneyText(original.currency_id(), original.amount().value());
-    if (const std::optional<Failure> failed = recordDeclined(tx, billing_.settings(), original, text))
+    if (const std::optional<BillingFailure> failed = recordDeclined(tx, billing_.settings(), original, text))
     {
       return Outcome<ProviderAnswer>::fail(*failed);
     }
@@ -153,7 +153,7 @@ Outcome<ProviderAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, const 
   if (context.fail_withdrawal_preparation().value_or(false))
   {
     // TODO(billing): rolled back with the approval like the one above. Today: TestsPaymentProviderAPI.cpp:180-202.
-    if (const std::optional<Failure> failed = recordDeclined(tx, billing_.settings(), original, "failed due to fail_withdrawal_preparation flag"))
+    if (const std::optional<BillingFailure> failed = recordDeclined(tx, billing_.settings(), original, "failed due to fail_withdrawal_preparation flag"))
     {
       return Outcome<ProviderAnswer>::fail(*failed);
     }

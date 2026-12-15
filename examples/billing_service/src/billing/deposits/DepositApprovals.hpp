@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/requests/DepositApproveByPrm.hpp"
 
 #include <optional>
@@ -22,6 +22,6 @@ std::string approvalComment(const DepositApproveByPrm& approval) noexcept;
 /// PayplaceCard or PayplaceIban deposit, the provider's approveDepositByPrm, the BalanceUpdated event
 /// (DepositApproveByPp, bonuses updated) and, but for IBAN, the fiscal receipt request; the ledger posting is
 /// delivered after the commit.
-std::optional<Failure> approveDepositByPrm(Billing& billing, const DepositApproveByPrm& approval) noexcept;
+std::optional<BillingFailure> approveDepositByPrm(Billing& billing, const DepositApproveByPrm& approval) noexcept;
 
 } // namespace billing::deposits

@@ -42,7 +42,7 @@ Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
     return Outcome<PaymentTransactionData>::fail(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
-  if (const std::optional<Failure> refused = checkTransition(type, *latest.value))
+  if (const std::optional<BillingFailure> refused = checkTransition(type, *latest.value))
   {
     return Outcome<PaymentTransactionData>::fail(*refused);
   }
@@ -67,14 +67,14 @@ Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
   {
     return recorded;
   }
-  if (const std::optional<Failure> noticed = notifyBalanceUpdated(tx,
-                                                                  settings,
-                                                                  BalanceUpdated::Fields{
-                                                                    .player_id        = request.player_id(),
-                                                                    .reason           = reason,
-                                                                    .transaction_uuid = request.uuid(),
-                                                                    .bonuses_updated  = false,
-                                                                  }))
+  if (const std::optional<BillingFailure> noticed = notifyBalanceUpdated(tx,
+                                                                         settings,
+                                                                         BalanceUpdated::Fields{
+                                                                           .player_id        = request.player_id(),
+                                                                           .reason           = reason,
+                                                                           .transaction_uuid = request.uuid(),
+                                                                           .bonuses_updated  = false,
+                                                                         }))
   {
     return Outcome<PaymentTransactionData>::fail(*noticed);
   }

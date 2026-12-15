@@ -10,14 +10,11 @@
 namespace billing::withdrawals
 {
 
-std::optional<Failure> cancelWithdrawalByPlayer(const Billing& billing, const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept
+std::optional<BillingFailure>
+cancelWithdrawalByPlayer(const Billing& billing, const billing_api::PlayerId& player, const WithdrawalCancelByPlayer& request) noexcept
 {
   // TODO(billing): review — changed from today: the player's id comes from the path (the gateway
-  // authenticated the player); the body's player_id must agree. Today the JWT named the player.
-  if (request.player_id() != player)
-  {
-    return badRequest("player_id differs from the path's player");
-  }
+  // authenticated the player). Today the JWT named the player.
   // TODO(billing): today a missing or non-string withdrawal_request_uuid answered 400 code 1 with
   // nlohmann's text and an empty one 400 WithdrawalNoTransactionUuid; here boxpp refuses the body (400,
   // no code). Today: WithdrawalAPI.cpp:2445-2449.

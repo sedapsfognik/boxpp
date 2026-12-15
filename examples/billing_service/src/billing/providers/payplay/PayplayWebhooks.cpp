@@ -48,16 +48,16 @@ namespace
 constexpr billing_api::PspId payplay = billing_api::PspId::Payplay;
 
 /// Rolls the callback's transaction back and answers `failure`.
-Outcome<std::optional<Failure>> rolledBack(const Failure& failure) noexcept
+Outcome<std::optional<BillingFailure>> rolledBack(const BillingFailure& failure) noexcept
 {
-  return Outcome<std::optional<Failure>>::fail(failure);
+  return Outcome<std::optional<BillingFailure>>::fail(failure);
 }
 
 /// Commits what the callback wrote, then answers `failure` (std::nullopt: 200). Today some failures are
 /// answered after their row was committed in its own TransactionGuard.
-Outcome<std::optional<Failure>> committed(const std::optional<Failure>& failure) noexcept
+Outcome<std::optional<BillingFailure>> committed(const std::optional<BillingFailure>& failure) noexcept
 {
-  return Outcome<std::optional<Failure>>::of(failure);
+  return Outcome<std::optional<BillingFailure>>::of(failure);
 }
 
 /// The body as today's OrderedBodyValidator parses it (keys in the order received, AccountAPI.cpp:534-555),
@@ -212,7 +212,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept
 }
 
 /// Today's notifyBalanceUpdated after the row (and notifyBonusesUpdated after an approved deposit).
-std::optional<Failure> notifyPlayer(
+std::optional<BillingFailure> notifyPlayer(
   BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row, billing_api::UpdateBalanceReason reason, bool approvedDeposit) noexcept
 {
   const BalanceUpdated event = expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
@@ -257,7 +257,7 @@ Outcome<std::int64_t> paidAmountOf(const PayplayDepositTransaction& transaction,
     badRequest(billing_api::DepositErrorCode::FundsInvalidCurrency, "No correct fiat currency provided among 'external_currency'"));
 }
 
-Outcome<std::optional<Failure>>
+Outcome<std::optional<BillingFailure>>
 recordDeposit(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const PayplayDepositTransaction& transaction, const std::string& bodies) noexcept
 {
   const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
@@ -343,7 +343,7 @@ recordDeposit(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const Pa
   }
   if (approved)
   {
-    if (const std::optional<Failure> notified =
+    if (const std::optional<BillingFailure> notified =
           notifyPlayer(tx, billing.settings(), *recorded.value, billing_api::UpdateBalanceReason::DepositApproveByPp, true))
     {
       return rolledBack(*notified);
@@ -376,7 +376,7 @@ payments::LedgerEffect payoutEffect(billing_api::TransactionType type) noexcept
   return payments::LedgerEffect{};
 }
 
-Outcome<std::optional<Failure>>
+Outcome<std::optional<BillingFailure>>
 recordPayout(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const PayplayWithdrawalTransaction& transaction, const std::string& bodies) noexcept
 {
   const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
@@ -478,7 +478,7 @@ recordPayout(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const Pay
     *type == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider   ? billing_api::UpdateBalanceReason::WithdrawalApproveByPp
     : *type == billing_api::TransactionType::WithdrawalWebhookDeclinedByPaymentProvider ? billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp
                                                                                         : billing_api::UpdateBalanceReason::WithdrawalWebhookQueueByPp;
-  if (const std::optional<Failure> notified = notifyPlayer(tx, billing.settings(), *recorded.value, reason, false))
+  if (const std::optional<BillingFailure> notified = notifyPlayer(tx, billing.settings(), *recorded.value, reason, false))
   {
     return rolledBack(*notified);
   }
@@ -486,7 +486,7 @@ recordPayout(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const Pay
 }
 
 /// What both callbacks do after recording: deliver the posting, answer.
-std::optional<Failure> answered(Billing& billing, const boxpp::Uuid& uuid, const Outcome<std::optional<Failure>>& done) noexcept
+std::optional<BillingFailure> answered(Billing& billing, const boxpp::Uuid& uuid, const Outcome<std::optional<BillingFailure>>& done) noexcept
 {
   if (!done.ok())
   {
@@ -499,7 +499,7 @@ std::optional<Failure> answered(Billing& billing, const boxpp::Uuid& uuid, const
 
 } // namespace
 
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
 {
   const std::optional<PayplaySettings>& settings = billing.settings().providers().payplay();
   if (!settings)
@@ -523,16 +523,16 @@ std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest
     // Today the lookup by a text that is no uuid finds nothing.
     return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText);
   }
-  const std::string bodies                   = compactText(*body.value);
-  const Outcome<std::optional<Failure>> done = billing.storage().write<std::optional<Failure>>(
-    [&](BillingTx& tx) -> Outcome<std::optional<Failure>>
+  const std::string bodies                          = compactText(*body.value);
+  const Outcome<std::optional<BillingFailure>> done = billing.storage().write<std::optional<BillingFailure>>(
+    [&](BillingTx& tx) -> Outcome<std::optional<BillingFailure>>
     {
       return recordDeposit(billing, tx, *uuid, *transaction.value, bodies);
     });
   return answered(billing, *uuid, done);
 }
 
-std::optional<Failure> withdrawalWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> withdrawalWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
 {
   const std::optional<PayplaySettings>& settings = billing.settings().providers().payplay();
   if (!settings)
@@ -555,9 +555,9 @@ std::optional<Failure> withdrawalWebhook(Billing& billing, const boxpp::HttpRequ
   {
     return badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText);
   }
-  const std::string bodies                   = compactText(*body.value);
-  const Outcome<std::optional<Failure>> done = billing.storage().write<std::optional<Failure>>(
-    [&](BillingTx& tx) -> Outcome<std::optional<Failure>>
+  const std::string bodies                          = compactText(*body.value);
+  const Outcome<std::optional<BillingFailure>> done = billing.storage().write<std::optional<BillingFailure>>(
+    [&](BillingTx& tx) -> Outcome<std::optional<BillingFailure>>
     {
       return recordPayout(billing, tx, *uuid, *transaction.value, bodies);
     });

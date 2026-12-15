@@ -17,7 +17,8 @@
 namespace billing::providers::house
 {
 
-std::optional<Failure> checkProviderCurrency(BillingTx& tx, billing_api::PspId provider, billing_api::Currency currency, const std::string& noMatch) noexcept
+std::optional<BillingFailure>
+checkProviderCurrency(BillingTx& tx, billing_api::PspId provider, billing_api::Currency currency, const std::string& noMatch) noexcept
 {
   const Outcome<std::vector<ProviderHintsData>> hints = storage::hintsOf(tx, provider);
   if (!hints.ok())

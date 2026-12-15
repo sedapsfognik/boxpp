@@ -18,6 +18,7 @@
 #include "generated/cpp/models/providers/InterkassaWithdrawAnswerValidator.hpp"
 #include "generated/cpp/models/providers/InterkassaWithdrawalListValidator.hpp"
 
+#include <chrono>
 #include <map>
 #include <optional>
 #include <string>
@@ -77,7 +78,7 @@ InterkassaSettings settingsWith(const std::vector<InterkassaCheckout>& checkouts
                                 .deposit_webhook_url    = url("https://billing.example.test/interkassa/deposit_webhook"),
                                 .result_url             = url("https://www.example.test/depositresult?order_id="),
                                 .withdrawal_api_address = url("https://api.example.test"),
-                                .timeout_ms             = 30000,
+                                .timeout                = std::chrono::milliseconds{30000},
                                 .checkouts              = checkouts,
                               }),
                               "InterkassaSettings");

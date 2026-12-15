@@ -39,11 +39,11 @@ std::optional<FundsOrZero> baseDelta(const Billing& billing, std::int64_t cents)
 
 /// The player's BalanceUpdated notification for a webhook's row (today's notifyBalanceUpdated in the
 /// handlers, after their commit; here in the row's transaction).
-std::optional<Failure> notifyPlayer(BillingTx& tx,
-                                    const Billing& billing,
-                                    const PaymentTransactionData& row,
-                                    billing_api::UpdateBalanceReason reason,
-                                    const std::optional<FundsOrZero>& delta,
-                                    bool bonusesUpdated) noexcept;
+std::optional<BillingFailure> notifyPlayer(BillingTx& tx,
+                                           const Billing& billing,
+                                           const PaymentTransactionData& row,
+                                           billing_api::UpdateBalanceReason reason,
+                                           const std::optional<FundsOrZero>& delta,
+                                           bool bonusesUpdated) noexcept;
 
 } // namespace billing::providers::fourbill

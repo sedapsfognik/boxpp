@@ -30,11 +30,11 @@ namespace billing::providers::p2pay
 namespace
 {
 
-std::optional<Failure> balanceUpdated(BillingTx& tx,
-                                      const BillingSettings& settings,
-                                      const PaymentTransactionData& row,
-                                      billing_api::UpdateBalanceReason reason,
-                                      const std::optional<FundsOrZero>& delta) noexcept
+std::optional<BillingFailure> balanceUpdated(BillingTx& tx,
+                                             const BillingSettings& settings,
+                                             const PaymentTransactionData& row,
+                                             billing_api::UpdateBalanceReason reason,
+                                             const std::optional<FundsOrZero>& delta) noexcept
 {
   const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create(BalanceUpdated::Fields{
     .player_id        = row.player_id(),
@@ -133,7 +133,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
     // In-flight statuses notify nobody (DepositAPI.cpp:1214-1219).
     if (type == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider)
     {
-      if (const std::optional<Failure> notified =
+      if (const std::optional<BillingFailure> notified =
             balanceUpdated(tx, settings, *recorded.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, std::nullopt))
       {
         return Outcome<boxpp::Uuid>::fail(*notified);
@@ -176,7 +176,8 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   {
     return Outcome<boxpp::Uuid>::fail(internal("FundsOrZero: " + funds.error.value_or("")));
   }
-  if (const std::optional<Failure> notified = balanceUpdated(tx, settings, *approved.value, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
+  if (const std::optional<BillingFailure> notified =
+        balanceUpdated(tx, settings, *approved.value, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
   {
     return Outcome<boxpp::Uuid>::fail(*notified);
   }
@@ -185,7 +186,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
 
 } // namespace
 
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
 {
   const std::optional<P2PaySettings>& settings = billing.settings().providers().p2pay();
   if (!settings)

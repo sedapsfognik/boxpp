@@ -131,7 +131,7 @@ payments::LedgerEffect withdrawalEffect(billing_api::TestWithdrawalWebhookStatus
 
 } // namespace
 
-std::optional<Failure> depositWebhook(Billing& billing, const TestDepositWebhook& body) noexcept
+std::optional<BillingFailure> depositWebhook(Billing& billing, const TestDepositWebhook& body) noexcept
 {
   // TODO(billing): review — changed from today: the stored response is the validated body written again
   // (funds nested under `funds`), not today's body.dump() (amount, money_type, currency at the top).
@@ -211,7 +211,7 @@ std::optional<Failure> depositWebhook(Billing& billing, const TestDepositWebhook
       // notifies no bonus change here, unlike the providers' webhooks). Today: TestsPaymentProviderAPI.cpp:343-353, 390-400.
       if (const std::optional<BalanceUpdated> notice = depositNotice(*status, requested, funds))
       {
-        if (const std::optional<Failure> notified = events::balanceUpdated(tx, billing.settings(), *notice))
+        if (const std::optional<BillingFailure> notified = events::balanceUpdated(tx, billing.settings(), *notice))
         {
           return Outcome<boxpp::Uuid>::fail(*notified);
         }
@@ -226,7 +226,7 @@ std::optional<Failure> depositWebhook(Billing& billing, const TestDepositWebhook
   return std::nullopt;
 }
 
-std::optional<Failure> withdrawalWebhook(Billing& billing, const TestWithdrawalWebhook& body) noexcept
+std::optional<BillingFailure> withdrawalWebhook(Billing& billing, const TestWithdrawalWebhook& body) noexcept
 {
   const std::optional<billing_api::TestWithdrawalWebhookStatus> status = boxpp::fromInt<billing_api::TestWithdrawalWebhookStatus>(body.status());
   if (!status)
@@ -235,9 +235,9 @@ std::optional<Failure> withdrawalWebhook(Billing& billing, const TestWithdrawalW
   }
   // TODO(billing): review — changed from today: the stored response is the validated body written again, not
   // today's body.dump(). `internal_transaction_id` is read and not used, as today. Today: TestsPaymentProviderAPI.cpp:461-466, 497.
-  const std::string bodyText          = jsonOf<TestWithdrawalWebhook, TestWithdrawalWebhookValidator>(body);
-  const std::optional<Failure> failed = billing.storage().writeStatus(
-    [&billing, &body, &bodyText, &status](BillingTx& tx) -> std::optional<Failure>
+  const std::string bodyText                 = jsonOf<TestWithdrawalWebhook, TestWithdrawalWebhookValidator>(body);
+  const std::optional<BillingFailure> failed = billing.storage().writeStatus(
+    [&billing, &body, &bodyText, &status](BillingTx& tx) -> std::optional<BillingFailure>
     {
       // TODO(billing): review — changed from today: the payment is locked before its status is checked (bug H8:
       // two approvals could both pay out). Today: TestsPaymentProviderAPI.cpp:468-503.
@@ -286,8 +286,8 @@ std::optional<Failure> withdrawalWebhook(Billing& billing, const TestWithdrawalW
   // TODO(billing): the payment method (the whole body as its data) is saved after the commit, on its own, its
   // failure only logged, as today; with no account it is the player's one Test method, found again each time.
   // Today: TestsPaymentProviderAPI.cpp:505-506, 544-545, 583-584.
-  const std::optional<Failure> saved = billing.storage().writeStatus(
-    [&body, &bodyText](BillingTx& tx) -> std::optional<Failure>
+  const std::optional<BillingFailure> saved = billing.storage().writeStatus(
+    [&body, &bodyText](BillingTx& tx) -> std::optional<BillingFailure>
     {
       return testPaymentMethod(tx, body.player_id(), bodyText).failure;
     });

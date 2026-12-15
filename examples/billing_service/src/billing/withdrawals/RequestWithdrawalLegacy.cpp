@@ -112,12 +112,7 @@ Outcome<std::vector<WithdrawalMethod>> methodsFor(
 
 Outcome<WithdrawalsStarted> requestWithdrawalLegacy(const Billing& billing, const billing_api::PlayerId& player, const WithdrawalRequestV1& request) noexcept
 {
-  // TODO(billing): review — changed from today: the player comes from the path (today the JWT); the
-  // body's player_id must agree.
-  if (request.player_id() != player)
-  {
-    return Outcome<WithdrawalsStarted>::fail(badRequest("player_id differs from the path's player"));
-  }
+  // TODO(billing): review — changed from today: the player comes from the path (today the JWT).
   // TODO(billing): today invalid funds answered 400 FundsExtractionFailed, an amount <= 0 400 code 6
   // (DepositErrorCode::ZeroFundsAmount) and an unknown provider 400 code 5 (DepositErrorCode::
   // InvalidPaymentProviderId); here boxpp refuses such a body (400, no code). psp_id is
@@ -201,7 +196,7 @@ Outcome<WithdrawalsStarted> requestWithdrawalLegacy(const Billing& billing, cons
     {
       return Outcome<WithdrawalsStarted>::fail(*requested.failure);
     }
-    if (const std::optional<Failure> refused = settleRequest(billing, *requested.value, availableCents))
+    if (const std::optional<BillingFailure> refused = settleRequest(billing, *requested.value, availableCents))
     {
       return Outcome<WithdrawalsStarted>::fail(*refused);
     }

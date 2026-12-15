@@ -251,10 +251,10 @@ Outcome<std::vector<KycCardData>> kycCards(BillingTx& tx, const billing_api::Pla
                                        });
 }
 
-std::optional<Failure> saveKycCard(BillingTx& tx, const KycCardData& card) noexcept
+std::optional<BillingFailure> saveKycCard(BillingTx& tx, const KycCardData& card) noexcept
 {
   return tx.guarded(
-    [&tx, &card]() -> std::optional<Failure>
+    [&tx, &card]() -> std::optional<BillingFailure>
     {
       const db::billing::KycAmlCard table{};
       tx.connection()(sqlpp::insert_into(table).set(

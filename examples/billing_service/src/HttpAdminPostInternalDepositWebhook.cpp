@@ -12,8 +12,8 @@
 // {"body": {"transaction_uuid": …}} (the spec's InternalDepositWebhook; docs/requests/test-internal-providers.md).
 // Its failures answer 400 with today's text and no code, as today; today's 500 for an unknown result type can't happen.
 
-BOXPP_HTTP(BillingService, InternalDepositWebhook, body)
+BOXPP_HTTP(BillingService, InternalDepositWebhook body)
 {
-  const std::optional<Failure> failed = billing::providers::house::depositWebhook(billing_service::app(), *body);
+  const std::optional<BillingFailure> failed = billing::providers::house::depositWebhook(billing_service::app(), *body);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

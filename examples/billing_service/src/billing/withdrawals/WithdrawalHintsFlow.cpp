@@ -163,12 +163,7 @@ Outcome<WithdrawalHints> hintsOf(const Billing& billing,
 
 Outcome<WithdrawalHints> withdrawalHints(const Billing& billing, const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept
 {
-  // TODO(billing): review — changed from today: the player comes from the path (today the JWT); the
-  // body's player_id must agree.
-  if (request.player_id() != player)
-  {
-    return Outcome<WithdrawalHints>::fail(badRequest("player_id differs from the path's player"));
-  }
+  // TODO(billing): review — changed from today: the player comes from the path (today the JWT).
   const MoneyConfig moneyConfig               = expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
                                                               .money_type_id = request.money_type_id(),
                                                               .currency_id   = request.currency_id(),

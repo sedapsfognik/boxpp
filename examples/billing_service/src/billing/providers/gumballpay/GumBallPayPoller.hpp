@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <optional>
 
@@ -24,6 +24,6 @@ namespace billing::providers::gumballpay
 /// lost; kept.
 /// TODO(billing): the first failure stops the round (today a throw inside the loop, bug #12): one bad order
 /// blocks every later one until it expires; kept.
-std::optional<Failure> checkPendingDeposits(Billing& billing) noexcept;
+std::optional<BillingFailure> checkPendingDeposits(Billing& billing) noexcept;
 
 } // namespace billing::providers::gumballpay

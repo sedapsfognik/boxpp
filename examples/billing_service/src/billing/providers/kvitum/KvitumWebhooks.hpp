@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <optional>
 
@@ -23,6 +23,6 @@ namespace billing::providers::kvitum
 /// DepositWebhookApprovedByPaymentProvider (credits the player through the ledger) or
 /// DepositWebhookDeclinedByPaymentProvider, and the player's BalanceUpdated event. The ledger posting is
 /// delivered after the commit. std::nullopt: answered 200.
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept;
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept;
 
 } // namespace billing::providers::kvitum

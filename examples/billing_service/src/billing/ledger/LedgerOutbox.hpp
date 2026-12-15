@@ -26,7 +26,7 @@ PostingAnswer deliverFor(const BillingStorage& storage, const LedgerPort& ledger
 
 /// What becomes of a posting the ledger refused, inside the transaction that records the refusal (a
 /// withdrawal whose hold the ledger refused is closed: billing/withdrawals/RefusedHold).
-using RefusalHandler = std::function<std::optional<Failure>(BillingTx& tx, const LedgerPostingData& posting, const PostingAnswer& answer)>;
+using RefusalHandler = std::function<std::optional<BillingFailure>(BillingTx& tx, const LedgerPostingData& posting, const PostingAnswer& answer)>;
 
 /// Posts up to `limit` pending rows (chron/ledger_outbox), `onRefused` called for each the ledger
 /// refuses. How many it delivered, or why it couldn't read.

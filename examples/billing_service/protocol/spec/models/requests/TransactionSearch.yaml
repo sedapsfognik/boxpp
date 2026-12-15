@@ -3,7 +3,6 @@ type: object
 description: >
   A page of a player's payment transactions (today's POST /public/transactions and /formatted).
 properties:
-  player_id: PlayerId
   limit: optional<PageLimit>
   offset: optional<PageOffset>
   statuses: array<TransactionType>

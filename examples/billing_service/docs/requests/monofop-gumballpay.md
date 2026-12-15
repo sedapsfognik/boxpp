@@ -36,7 +36,7 @@ src/HttpCallbacksPostCastaPayDepositWebhook.cpp). The code is written as if 1 we
   "secret_key": "<Monobank merchant token>",
   "deposit_webhook_url": "https://<callbacks host>/casta_pay/deposit_webhook",
   "result_url": "https://<website>/depositresult?order_id=",
-  "timeout_ms": 30000
+  "timeout": 30000
 },
 "gumballpay": {
   "base_url": "https://sandbox.gumballpay.com/paynet/api/v2",
@@ -49,7 +49,7 @@ src/HttpCallbacksPostCastaPayDepositWebhook.cpp). The code is written as if 1 we
   "whitelist_emails": [],
   "time_allowed_to_use_deposit_link_ms": 600000,
   "check_deposit_frequency_ms": 30000,
-  "timeout_ms": 30000
+  "timeout": 30000
 }
 ```
 

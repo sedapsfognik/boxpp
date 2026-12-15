@@ -65,7 +65,7 @@ refusal.
 - The Mastercard-only rule for card payouts (BC.cpp:2798-2806, `getMastercardBinRegex()`) is a request-time
   check of the core's; it is not in the Payplace code.
 
-## 5. Settings (`ProvidersSettings.payplace: PayplaceSettings`)
+## 5. Settings (`PspSettings.payplace: PayplaceSettings`)
 
 `PayplaceSettings` replaces payments.payplace.*: `base_url`, the two callback URLs (billing's
 `/payplace/deposit_webhook` and `/payplace/withdrawal_webhook` on `callbacks`), `result_url`, the two purposes,

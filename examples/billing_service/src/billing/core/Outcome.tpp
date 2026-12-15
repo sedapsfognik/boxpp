@@ -21,7 +21,7 @@ Outcome<T> Outcome<T>::of(T value) noexcept
 }
 
 template<class T>
-Outcome<T> Outcome<T>::fail(Failure failure) noexcept
+Outcome<T> Outcome<T>::fail(BillingFailure failure) noexcept
 {
   return Outcome{
     .value   = std::nullopt,

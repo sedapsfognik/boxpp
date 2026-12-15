@@ -157,7 +157,7 @@ Outcome<ProviderAnswer> requestPayout(Billing& billing, const FourBillGateway& g
   }
   const std::string sent = requestToWire(jsonOf<FourBillCreatePayoutRequest, FourBillCreatePayoutRequestValidator>(*made.model));
 
-  const boxpp::ClientResult<FourBillCreatePayoutResponse> answer = gateway.createPayout(*made.model);
+  const boxpp::ClientResult<FourBillCreatePayoutResponse> answer = gateway.createPayout(made.model->fields());
   if (const std::optional<std::string> refusal = refusalOf(answer))
   {
     // TODO(billing): Pix today writes WithdrawalRequestDeclinedByPaymentProvider (refunding the player), then
@@ -217,7 +217,7 @@ Outcome<ProviderAnswer> requestPayout(Billing& billing, const FourBillGateway& g
                                                     .bonuses_updated   = false,
                                                   }),
                                                   "BalanceUpdated");
-  if (const std::optional<Failure> evented = events::balanceUpdated(tx, billing.settings(), notification))
+  if (const std::optional<BillingFailure> evented = events::balanceUpdated(tx, billing.settings(), notification))
   {
     return Outcome<ProviderAnswer>::fail(*evented);
   }

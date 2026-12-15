@@ -1,28 +1,28 @@
 #pragma once
 
-#include "generated/cpp/enums/FailureKind.hpp"
+#include "generated/cpp/enums/BillingFailureKind.hpp"
 
 namespace billing_service
 {
 
 template<typename Result>
-Result answerFailure(const Failure& failure) noexcept
+Result answerFailure(const BillingFailure& failure) noexcept
 {
   switch (failure.kind())
   {
-    case billing_api::FailureKind::BadRequest:
-    case billing_api::FailureKind::NotFound:
-    case billing_api::FailureKind::ProviderFailed:
+    case billing_api::BillingFailureKind::BadRequest:
+    case billing_api::BillingFailureKind::NotFound:
+    case billing_api::BillingFailureKind::ProviderFailed:
       return Result::badRequest(failure.description(), failure.code());
-    case billing_api::FailureKind::Unavailable:
-    case billing_api::FailureKind::Internal:
+    case billing_api::BillingFailureKind::Unavailable:
+    case billing_api::BillingFailureKind::Internal:
       return Result::serviceUnavailable(failure.description(), failure.code());
   }
   return Result::serviceUnavailable(failure.description(), failure.code());
 }
 
 template<typename Result>
-Result answerUnavailable(const Failure& failure) noexcept
+Result answerUnavailable(const BillingFailure& failure) noexcept
 {
   return Result::serviceUnavailable(failure.description(), failure.code());
 }

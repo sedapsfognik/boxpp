@@ -57,12 +57,12 @@ std::optional<FundsOrZero> baseDelta(const Billing& billing, std::int64_t cents)
                      "FundsOrZero");
 }
 
-std::optional<Failure> notifyPlayer(BillingTx& tx,
-                                    const Billing& billing,
-                                    const PaymentTransactionData& row,
-                                    billing_api::UpdateBalanceReason reason,
-                                    const std::optional<FundsOrZero>& delta,
-                                    bool bonusesUpdated) noexcept
+std::optional<BillingFailure> notifyPlayer(BillingTx& tx,
+                                           const Billing& billing,
+                                           const PaymentTransactionData& row,
+                                           billing_api::UpdateBalanceReason reason,
+                                           const std::optional<FundsOrZero>& delta,
+                                           bool bonusesUpdated) noexcept
 {
   const BalanceUpdated notification = expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
                                                     .player_id         = row.player_id(),

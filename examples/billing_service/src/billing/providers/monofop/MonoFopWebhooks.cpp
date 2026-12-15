@@ -60,7 +60,7 @@ Outcome<std::optional<billing_api::PlayerPaymentMethodId>> paymentMethodOf(Billi
 
 // What the player's apps are told (today's notifyBalanceUpdated in the handler, DepositAPI.cpp:1338-1362):
 // an approval with the credited amount and the bonuses, a decline without; the other statuses nothing.
-std::optional<Failure> notifyPlayer(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
+std::optional<BillingFailure> notifyPlayer(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
   if (row.type_id() == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider)
   {
@@ -192,7 +192,7 @@ Outcome<std::optional<std::string>> appendStatus(Billing& billing,
   {
     return Outcome<std::optional<std::string>>::fail(*recorded.failure);
   }
-  if (const std::optional<Failure> notified = notifyPlayer(tx, billing.settings(), *recorded.value))
+  if (const std::optional<BillingFailure> notified = notifyPlayer(tx, billing.settings(), *recorded.value))
   {
     return Outcome<std::optional<std::string>>::fail(*notified);
   }
@@ -201,7 +201,7 @@ Outcome<std::optional<std::string>> appendStatus(Billing& billing,
 
 } // namespace
 
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
 {
   const std::optional<MonoFopSettings>& settings = billing.settings().providers().mono_fop();
   if (!settings)

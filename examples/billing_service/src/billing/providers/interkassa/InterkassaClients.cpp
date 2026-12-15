@@ -16,11 +16,8 @@ std::shared_ptr<billing_api::InterkassaApiApiClient> withdrawApiClient(Billing& 
   {
     return nullptr;
   }
-  return std::make_shared<billing_api::InterkassaApiApiClient>(billing.transport(),
-                                                               billing_api::InterkassaApiApiClient::JwtProvider{},
-                                                               "",
-                                                               std::string(settings->withdrawal_api_address().value()),
-                                                               std::chrono::milliseconds(settings->timeout_ms()));
+  return std::make_shared<billing_api::InterkassaApiApiClient>(
+    billing.transport(), billing_api::InterkassaApiApiClient::JwtProvider{}, "", std::string(settings->withdrawal_api_address().value()), settings->timeout());
 }
 
 } // namespace billing::providers::interkassa

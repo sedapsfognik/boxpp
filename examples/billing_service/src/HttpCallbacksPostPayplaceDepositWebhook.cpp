@@ -11,8 +11,8 @@
 // TODO(billing): today a refusal answers 400 with the description as a bare string, and any other error 500
 // {"error":{"code":0,"description":"internal error"}}; here boxpp's Error (an Internal failure answers 503).
 // Today: DepositAPI.cpp:1907-1919.
-BOXPP_HTTP(BillingService, boxpp::HttpRequest, request)
+BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<Failure> failed = billing::providers::payplace::depositWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::providers::payplace::depositWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

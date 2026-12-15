@@ -38,7 +38,7 @@ std::optional<WithdrawalMethod> withAccount(const WithdrawalMethod& method, cons
   return made.model ? std::optional<WithdrawalMethod>(*made.model) : std::nullopt;
 }
 
-Failure noAccount(const WithdrawalMethod& method) noexcept
+BillingFailure noAccount(const WithdrawalMethod& method) noexcept
 {
   // TODO(billing): a payment method whose data isn't JSON with an `account` (Internal's '' rows, every
   // method since M/V1.351) makes the legacy request and the hints fail for its player (bug B17); kept,

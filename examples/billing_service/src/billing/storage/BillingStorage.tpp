@@ -16,11 +16,11 @@ Outcome<T> BillingStorage::write(const std::function<Outcome<T>(BillingTx&)>& wo
     return Outcome<T>::fail(unavailable("postgres 'billing' is not connected"));
   }
   BillingTx tx(**guard);
-  if (const std::optional<Failure> begun = tx.execute("BEGIN"))
+  if (const std::optional<BillingFailure> begun = tx.execute("BEGIN"))
   {
     return Outcome<T>::fail(*begun);
   }
-  if (const std::optional<Failure> timeout = tx.execute("SET LOCAL lock_timeout = '2s'"))
+  if (const std::optional<BillingFailure> timeout = tx.execute("SET LOCAL lock_timeout = '2s'"))
   {
     tx.execute("ROLLBACK");
     return Outcome<T>::fail(*timeout);
@@ -31,7 +31,7 @@ Outcome<T> BillingStorage::write(const std::function<Outcome<T>(BillingTx&)>& wo
     tx.execute("ROLLBACK");
     return outcome;
   }
-  if (const std::optional<Failure> committed = tx.execute("COMMIT"))
+  if (const std::optional<BillingFailure> committed = tx.execute("COMMIT"))
   {
     tx.execute("ROLLBACK");
     return Outcome<T>::fail(*committed);

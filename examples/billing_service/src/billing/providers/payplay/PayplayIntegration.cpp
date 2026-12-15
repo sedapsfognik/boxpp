@@ -18,7 +18,6 @@
 #include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/ProviderAnswerValidator.hpp"
-#include "generated/cpp/models/providers/PayplayMerchantPathValidator.hpp"
 #include "generated/cpp/models/providers/PayplayPayoutCreatedValidator.hpp"
 #include "generated/cpp/models/providers/PayplayPayoutRequestValidator.hpp"
 #include "generated/cpp/models/providers/PayplaySettings.hpp"
@@ -60,19 +59,6 @@ std::shared_ptr<billing_api::PayplayApiApiClient> clientOf(const Billing& billin
     authenticated, billing_api::PayplayApiApiClient::JwtProvider{}, "", settings->base_url().value(), std::chrono::milliseconds(30000));
 }
 
-/// The merchant slug both paths carry (payments.payplay.slug).
-Outcome<PayplayMerchantPath> merchantOf(const PayplaySettings& settings) noexcept
-{
-  const boxpp::CreateResult<PayplayMerchantPath> path = PayplayMerchantPathValidator::create(PayplayMerchantPath::Fields{
-    .slug = settings.slug(),
-  });
-  if (!path.model)
-  {
-    return Outcome<PayplayMerchantPath>::fail(internal("Payplay's slug: " + path.error.value_or("")));
-  }
-  return Outcome<PayplayMerchantPath>::of(*path.model);
-}
-
 /// Today's provider-currency check (getPaymentProviderCurrencies, ExchangeCalculator.cpp:201-213): the
 /// provider's hints rows must include `currency`. The text of the refusal, or std::nullopt.
 std::optional<std::string> currencyRefusal(const std::vector<ProviderHintsData>& hints, billing_api::Currency currency, const std::string& direction) noexcept
@@ -111,7 +97,7 @@ Outcome<NewPaymentTransactionData> depositRow(const DepositContext& context,
   }
   return payments::newRow(NewPaymentTransactionData::Fields{
     .uuid                            = context.transaction_uuid(),
-    .player_id                       = context.request().player_id(),
+    .player_id                       = context.profile().player_id(),
     .type_id                         = type,
     .money_type_id                   = context.request().funds().money_type_id(),
     .currency_id                     = currency,
@@ -129,14 +115,14 @@ Outcome<NewPaymentTransactionData> depositRow(const DepositContext& context,
 }
 
 /// Appends one row in its own transaction (today's TransactionGuard around updateBalance).
-std::optional<Failure> recordAlone(Billing& billing, const Outcome<NewPaymentTransactionData>& row) noexcept
+std::optional<BillingFailure> recordAlone(Billing& billing, const Outcome<NewPaymentTransactionData>& row) noexcept
 {
   if (!row.ok())
   {
     return row.failure;
   }
   return billing.storage().writeStatus(
-    [&](BillingTx& tx) -> std::optional<Failure>
+    [&](BillingTx& tx) -> std::optional<BillingFailure>
     {
       return payments::record(tx, billing.settings(), *row.value).failure;
     });
@@ -150,15 +136,15 @@ std::optional<Failure> recordAlone(Billing& billing, const Outcome<NewPaymentTra
 Outcome<DepositStarted>
 conversionFailed(Billing& billing, const DepositContext& context, billing_api::Currency currency, std::int64_t funds, const std::string& errorText) noexcept
 {
-  const std::optional<Failure> recorded = recordAlone(billing,
-                                                      depositRow(context,
-                                                                 billing_api::TransactionType::DepositCurrencyConversionFailed,
-                                                                 currency,
-                                                                 funds,
-                                                                 0,
-                                                                 "",
-                                                                 jsonOf<DepositRequest, DepositRequestValidator>(context.request()),
-                                                                 errorText));
+  const std::optional<BillingFailure> recorded = recordAlone(billing,
+                                                             depositRow(context,
+                                                                        billing_api::TransactionType::DepositCurrencyConversionFailed,
+                                                                        currency,
+                                                                        funds,
+                                                                        0,
+                                                                        "",
+                                                                        jsonOf<DepositRequest, DepositRequestValidator>(context.request()),
+                                                                        errorText));
   if (recorded)
   {
     return Outcome<DepositStarted>::fail(*recorded);
@@ -184,11 +170,6 @@ Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositContext&
   if (!settings || !api_)
   {
     return Outcome<DepositStarted>::fail(internal(preparationFailed, "Payplay has no settings (providers.payplay)"));
-  }
-  const Outcome<PayplayMerchantPath> merchant = merchantOf(*settings);
-  if (!merchant.ok())
-  {
-    return Outcome<DepositStarted>::fail(internal(preparationFailed, merchant.failure->description()));
   }
   const Outcome<std::vector<ProviderHintsData>> hints = billing_.storage().read<std::vector<ProviderHintsData>>(
     [](BillingTx& tx) -> Outcome<std::vector<ProviderHintsData>>
@@ -256,23 +237,23 @@ Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositContext&
     return Outcome<DepositStarted>::fail(internal(preparationFailed, "Payplay top-up request: " + body.error.value_or("")));
   }
   const std::string bodyText                            = jsonOf<PayplayTopupRequest, PayplayTopupRequestValidator>(*body.model);
-  const boxpp::ClientResult<PayplayTopupCreated> answer = api_->createCryptoTopup(*body.model, *merchant.value);
+  const boxpp::ClientResult<PayplayTopupCreated> answer = api_->createCryptoTopup(body.model->fields(), {.slug = settings->slug()});
   if (!answer.ok() || !answer.data)
   {
     // Today's depositCreationFail (PayplayPp.cpp:162-198, 205-215): its own failure row, then an error the
     // core answers as a generic 500 (the code dropped). internal() without a code: the core passes it on.
     // TODO(boxpp): today's row keeps Payplay's answer to a failed call; a ClientResult keeps only boxpp's
     // error text. Today: PayplayPp.cpp:844-856.
-    const std::string error               = answer.error.value_or("no answer");
-    const std::optional<Failure> recorded = recordAlone(billing_,
-                                                        depositRow(context,
-                                                                   billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
-                                                                   billing_.exchange().baseCurrency(),
-                                                                   *baseFunds.value,
-                                                                   *baseFee.value,
-                                                                   "",
-                                                                   bodyText,
-                                                                   error));
+    const std::string error                      = answer.error.value_or("no answer");
+    const std::optional<BillingFailure> recorded = recordAlone(billing_,
+                                                               depositRow(context,
+                                                                          billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed,
+                                                                          billing_.exchange().baseCurrency(),
+                                                                          *baseFunds.value,
+                                                                          *baseFee.value,
+                                                                          "",
+                                                                          bodyText,
+                                                                          error));
     if (recorded)
     {
       return Outcome<DepositStarted>::fail(*recorded);
@@ -290,15 +271,15 @@ Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositContext&
   {
     return Outcome<DepositStarted>::fail(internal(preparationFailed, "no redirect url retrieved! response body: '" + answerText + "'"));
   }
-  const std::optional<Failure> recorded = recordAlone(billing_,
-                                                      depositRow(context,
-                                                                 billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
-                                                                 billing_.exchange().baseCurrency(),
-                                                                 *baseFunds.value,
-                                                                 *baseFee.value,
-                                                                 order.order_number().value_or(""),
-                                                                 bodyText,
-                                                                 answerText));
+  const std::optional<BillingFailure> recorded = recordAlone(billing_,
+                                                             depositRow(context,
+                                                                        billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider,
+                                                                        billing_.exchange().baseCurrency(),
+                                                                        *baseFunds.value,
+                                                                        *baseFee.value,
+                                                                        order.order_number().value_or(""),
+                                                                        bodyText,
+                                                                        answerText));
   if (recorded)
   {
     return Outcome<DepositStarted>::fail(*recorded);
@@ -320,11 +301,6 @@ Outcome<ProviderAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, con
   {
     return Outcome<ProviderAnswer>::fail(
       internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "Payplay has no settings (providers.payplay)"));
-  }
-  const Outcome<PayplayMerchantPath> merchant = merchantOf(*settings);
-  if (!merchant.ok())
-  {
-    return Outcome<ProviderAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, merchant.failure->description()));
   }
   const PaymentTransactionData& original              = context.original_row();
   const std::int64_t funds                            = original.amount().value();
@@ -380,7 +356,7 @@ Outcome<ProviderAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, con
   }
   // TODO(billing): today the payout request (the wallet) is logged at INFO (bug 13); not logged here.
   // Today: PayplayPp.cpp:907.
-  const boxpp::ClientResult<PayplayPayoutCreated> answer = api_->createWithdrawal(*body.model, *merchant.value);
+  const boxpp::ClientResult<PayplayPayoutCreated> answer = api_->createWithdrawal(body.model->fields(), {.slug = settings->slug()});
   if (!answer.ok() || !answer.data)
   {
     // TODO(billing): review — changed from today: a failed payout (a network error, a status other than

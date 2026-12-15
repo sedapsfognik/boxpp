@@ -6,7 +6,7 @@
 
 // POST /payment_providers on `admin` (today's POST /private/payment_provider).
 
-BOXPP_HTTP(BillingService, ProviderCreate, body)
+BOXPP_HTTP(BillingService, ProviderCreate body)
 {
   const billing::Outcome<ProviderRef> added = billing::catalog::addProvider(billing_service::app(), *body);
   return added.ok() ? Result::ok(*added.value) : billing_service::answerFailure<Result>(*added.failure);

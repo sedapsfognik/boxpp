@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <optional>
 
@@ -21,6 +21,6 @@ namespace billing::providers::fourbill
 /// currency at today's rate. The row, its ledger posting and the player's notification in one transaction on
 /// the locked payment; the posting delivered after the commit. A failure is the answer; a failed conversion
 /// is answered after its row is committed, as today.
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::Uuid& transactionUuid) noexcept;
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::Uuid& transactionUuid) noexcept;
 
 } // namespace billing::providers::fourbill

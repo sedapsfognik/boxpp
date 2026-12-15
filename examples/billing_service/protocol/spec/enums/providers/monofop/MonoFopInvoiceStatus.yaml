@@ -8,7 +8,7 @@ values:
   - Processing
   - Hold
   - Success
-  - Failure
+  - BillingFailure
   - Reversed
   - Expired
 string_aliases:
@@ -16,6 +16,6 @@ string_aliases:
   Processing: ["processing"]
   Hold: ["hold"]
   Success: ["success"]
-  Failure: ["failure"]
+  BillingFailure: ["failure"]
   Reversed: ["reversed"]
   Expired: ["expired"]

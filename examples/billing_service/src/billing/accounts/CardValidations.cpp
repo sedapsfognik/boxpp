@@ -60,7 +60,7 @@ std::optional<std::string> cardMaskOf(const std::string& cardNumber) noexcept
   return std::string(first) + "+" + std::string(last);
 }
 
-Outcome<CardValidated> validateCard(Billing& billing, const CardValidation& validation) noexcept
+Outcome<CardValidated> validateCard(Billing& billing, const billing_api::PlayerId& player, const CardValidation& validation) noexcept
 {
   if (validation.psp_id() != billing_api::PspId::GumBallPay)
   {
@@ -83,7 +83,7 @@ Outcome<CardValidated> validateCard(Billing& billing, const CardValidation& vali
   const Outcome<std::vector<KycCardData>> cards = billing.storage().read<std::vector<KycCardData>>(
     [&validation](BillingTx& tx)
     {
-      return storage::kycCards(tx, validation.player_id());
+      return storage::kycCards(tx, player);
     });
   if (!cards.ok())
   {

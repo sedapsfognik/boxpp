@@ -35,9 +35,9 @@ namespace billing::providers::kvitum
 namespace
 {
 
-/// What one callback did once its transaction committed: std::nullopt, answered 200; or a Failure to
+/// What one callback did once its transaction committed: std::nullopt, answered 200; or a BillingFailure to
 /// answer although its row was recorded (a failed conversion, as today).
-using Settled = Outcome<std::optional<Failure>>;
+using Settled = Outcome<std::optional<BillingFailure>>;
 
 /// The decoded form as today's handler held it (a JSON object of strings), for the rows' response column.
 /// TODO(billing): today's dump() throws on text that isn't UTF-8 (a 500); here it is replaced.
@@ -47,11 +47,11 @@ std::string callbackJson(const std::map<std::string, std::string>& fields) noexc
   return object.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
-std::optional<Failure> balanceUpdated(BillingTx& tx,
-                                      const BillingSettings& settings,
-                                      const PaymentTransactionData& row,
-                                      billing_api::UpdateBalanceReason reason,
-                                      const std::optional<FundsOrZero>& delta) noexcept
+std::optional<BillingFailure> balanceUpdated(BillingTx& tx,
+                                             const BillingSettings& settings,
+                                             const PaymentTransactionData& row,
+                                             billing_api::UpdateBalanceReason reason,
+                                             const std::optional<FundsOrZero>& delta) noexcept
 {
   const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create(BalanceUpdated::Fields{
     .player_id        = row.player_id(),
@@ -180,7 +180,7 @@ Settled settle(BillingTx& tx,
     {
       return Settled::fail(*declined.failure);
     }
-    if (const std::optional<Failure> notified =
+    if (const std::optional<BillingFailure> notified =
           balanceUpdated(tx, billing.settings(), *declined.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, std::nullopt))
     {
       return Settled::fail(*notified);
@@ -228,7 +228,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("FundsOrZero: " + funds.error.value_or("")));
   }
-  if (const std::optional<Failure> notified =
+  if (const std::optional<BillingFailure> notified =
         balanceUpdated(tx, billing.settings(), *approved.value, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
   {
     return Settled::fail(*notified);
@@ -238,7 +238,7 @@ Settled settle(BillingTx& tx,
 
 } // namespace
 
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
 {
   const std::optional<KvitumSettings>& settings = billing.settings().providers().kvitum();
   if (!settings)
@@ -265,7 +265,7 @@ std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest
   {
     return badRequest("No transaction found by uuid: " + orderId);
   }
-  const Settled settled = billing.storage().write<std::optional<Failure>>(
+  const Settled settled = billing.storage().write<std::optional<BillingFailure>>(
     [&](BillingTx& tx) -> Settled
     {
       return settle(tx, billing, *callback.model, fields, *uuid, orderId);

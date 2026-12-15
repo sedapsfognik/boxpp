@@ -77,7 +77,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& approved) noexc
 }
 
 /// Today's notifyBalanceUpdated(DepositApproveByPp, …, delta, depositBonusDelta) + notifyBonusesUpdated.
-std::optional<Failure> notifyApproved(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& approved) noexcept
+std::optional<BillingFailure> notifyApproved(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& approved) noexcept
 {
   // TODO(billing): today's delta is the amount plus the deposit promo processDepositPromo credited before the
   // row (InternalPp.cpp:298, bug 10.31: not rolled back with it), and the notice carries the amount again as
@@ -103,7 +103,7 @@ std::optional<Failure> notifyApproved(BillingTx& tx, const BillingSettings& sett
 
 } // namespace
 
-std::optional<Failure> depositWebhook(Billing& billing, const InternalDepositWebhook& webhook) noexcept
+std::optional<BillingFailure> depositWebhook(Billing& billing, const InternalDepositWebhook& webhook) noexcept
 {
   const std::string uuidText                 = transactionUuidOf(webhook.body());
   const std::string notFound                 = "failed to find transaction by uuid: " + uuidText;
@@ -112,8 +112,8 @@ std::optional<Failure> depositWebhook(Billing& billing, const InternalDepositWeb
   {
     return badRequest(notFound);
   }
-  const std::optional<Failure> failed = billing.storage().writeStatus(
-    [&billing, &webhook, &uuid, &notFound](BillingTx& tx) -> std::optional<Failure>
+  const std::optional<BillingFailure> failed = billing.storage().writeStatus(
+    [&billing, &webhook, &uuid, &notFound](BillingTx& tx) -> std::optional<BillingFailure>
     {
       // TODO(billing): review — changed from today: the payment is locked before its order is checked, so two
       // concurrent approvals can't both credit (bug B9; today an unlocked read). Today: InternalPp.cpp:231-246.

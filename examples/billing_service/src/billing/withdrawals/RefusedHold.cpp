@@ -7,7 +7,8 @@
 namespace billing::withdrawals
 {
 
-std::optional<Failure> closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPostingData& posting, const PostingAnswer& answer) noexcept
+std::optional<BillingFailure>
+closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPostingData& posting, const PostingAnswer& answer) noexcept
 {
   if (posting.call() != billing_api::LedgerCall::WithdrawalRequest)
   {

@@ -31,7 +31,7 @@ Outcome<std::optional<LedgerPostingData>> ledgerPostingLocked(BillingTx& tx, con
 /// SKIP LOCKED): two replicas never post the same one at once.
 Outcome<std::vector<LedgerPostingData>> pendingLedgerPostings(BillingTx& tx, std::uint32_t limit) noexcept;
 
-std::optional<Failure>
+std::optional<BillingFailure>
 markLedgerPosting(BillingTx& tx, const billing_api::OutboxRowId& id, billing_api::OutboxStatus status, const std::optional<std::string>& error) noexcept;
 
 /// The ids of the pending postings of one payment transaction, oldest first (delivered right after
@@ -42,7 +42,7 @@ Outcome<billing_api::OutboxRowId> addEvent(BillingTx& tx, const NewEventOutboxDa
 
 Outcome<std::vector<EventOutboxData>> pendingEvents(BillingTx& tx, std::uint32_t limit) noexcept;
 
-std::optional<Failure>
+std::optional<BillingFailure>
 markEvent(BillingTx& tx, const billing_api::OutboxRowId& id, billing_api::OutboxStatus status, const std::optional<std::string>& error) noexcept;
 
 } // namespace billing::storage

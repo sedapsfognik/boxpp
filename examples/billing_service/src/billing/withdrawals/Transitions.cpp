@@ -96,7 +96,7 @@ isTransitionAllowed(billing_api::TransactionType newType, billing_api::Transacti
   }
 }
 
-std::optional<Failure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept
+std::optional<BillingFailure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept
 {
   const billing_api::TransactionType previous = latest ? latest->type_id() : billing_api::TransactionType::Invalid;
   const std::optional<std::string> response =

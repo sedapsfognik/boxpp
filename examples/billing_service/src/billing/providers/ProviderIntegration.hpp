@@ -31,7 +31,7 @@ public:
   /// Starts a deposit after its DepositRequestedByPlayer row is committed (today's requestDeposit):
   /// converts and computes the fee, calls the provider, appends the next row (normally
   /// DepositLinkGeneratedByPaymentProvider, or a failure row) in its own transaction, and answers where
-  /// to send the player. A Failure it returns after writing its own failure row is passed on as is.
+  /// to send the player. A BillingFailure it returns after writing its own failure row is passed on as is.
   virtual Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept;
 
   /// Pays an approved withdrawal out (today's requestWithdrawal from finalizeWithdrawalApproval), inside

@@ -17,7 +17,7 @@ namespace billing::providers::gumballpay
 namespace
 {
 
-Failure preparationFailed(const std::string& text) noexcept
+BillingFailure preparationFailed(const std::string& text) noexcept
 {
   return internal(billing_api::DepositErrorCode::DepositPreparationFailed, text);
 }

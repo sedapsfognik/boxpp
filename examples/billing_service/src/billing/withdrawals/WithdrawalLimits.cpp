@@ -8,7 +8,6 @@
 #include "billing/withdrawals/LimitRules.hpp"
 #include "billing/withdrawals/RequisiteMasks.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
-#include "generated/cpp/models/account/LimitCheckRequestValidator.hpp"
 #include "generated/cpp/models/withdrawals/GlobalWindowUsageValidator.hpp"
 
 #include <chrono>
@@ -73,12 +72,11 @@ ludomanVerdict(const Billing& billing, const billing_api::PlayerId& player, cons
                                                          .amount        = *amount,
                                   }),
                                   "Funds");
-  const Outcome<LimitCheckAnswer> answer = billing.players().checkLimits(expectValid(LimitCheckRequestValidator::create(LimitCheckRequest::Fields{
-                                                                                       .player_id     = player,
-                                                                                       .funds         = funds,
-                                                                                       .is_withdrawal = true,
-                                                                                     }),
-                                                                                     "LimitCheckRequest"));
+  const Outcome<LimitCheckAnswer> answer = billing.players().checkLimits({
+    .player_id     = player,
+    .funds         = funds,
+    .is_withdrawal = true,
+  });
   if (!answer.ok())
   {
     return Outcome<std::optional<WithdrawalLimitVerdict>>::fail(*answer.failure);
@@ -134,7 +132,7 @@ Outcome<std::set<std::string>> depositAccounts(BillingTx& tx, const billing_api:
   return Outcome<std::set<std::string>>::of(std::move(accounts));
 }
 
-Failure readFailure(const std::optional<Failure>& failure) noexcept
+BillingFailure readFailure(const std::optional<BillingFailure>& failure) noexcept
 {
   return failure ? *failure : internal("a read failed without a reason");
 }

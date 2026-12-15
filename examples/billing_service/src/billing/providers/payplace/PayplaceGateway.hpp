@@ -5,8 +5,8 @@
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/ProviderAnswer.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/core/DepositContext.hpp"
-#include "generated/cpp/models/core/Failure.hpp"
 #include "generated/cpp/models/core/WithdrawalContext.hpp"
 #include "generated/cpp/models/storage/NewPaymentTransactionData.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
@@ -58,7 +58,7 @@ public:
 private:
   /// Appends a deposit's own failure row: DepositCurrencyConversionFailed or
   /// DepositLinkGenerationByPaymentProviderFailed, in its own transaction, as today's lambdas.
-  std::optional<Failure> recordDepositFailure(const DepositContext& context, const NewPaymentTransactionData::Fields& fields) noexcept;
+  std::optional<BillingFailure> recordDepositFailure(const DepositContext& context, const NewPaymentTransactionData::Fields& fields) noexcept;
 
   billing::Billing& billing_;
   const billing_api::PspId provider_;

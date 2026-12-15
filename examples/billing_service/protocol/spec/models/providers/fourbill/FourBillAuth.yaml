@@ -7,6 +7,4 @@ description: >
 properties:
   key: u64 # TODO(billing): seconds, so two calls in one second share a key (bug 21); kept
   point: u64
-  hash:
-    type: string
-    pattern: '^[0-9a-f]{32}$'
+  hash: Md5Hash

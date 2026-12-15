@@ -202,11 +202,11 @@ PayplaceFiscalReceipt depositReceipt(billing_api::PspId provider,
 }
 
 /// The player's notification of the new row (DepositAPI.cpp:1783-1906), in the row's transaction.
-std::optional<Failure> notifyDeposit(BillingTx& tx,
-                                     const BillingSettings& settings,
-                                     const PaymentTransactionData& row,
-                                     const std::optional<billing_api::PaymentResolution>& resolution,
-                                     billing_api::PayplaceFailureReason failureReason) noexcept
+std::optional<BillingFailure> notifyDeposit(BillingTx& tx,
+                                            const BillingSettings& settings,
+                                            const PaymentTransactionData& row,
+                                            const std::optional<billing_api::PaymentResolution>& resolution,
+                                            billing_api::PayplaceFailureReason failureReason) noexcept
 {
   const FundsOrZero delta = expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
                                           .money_type_id = row.money_type_id(),
@@ -347,12 +347,12 @@ Outcome<PaymentTransactionData> appendDepositRow(billing::Billing& billing,
   }
   if (approved)
   {
-    if (const std::optional<Failure> notSaved = saveApprovedAccount(tx, provider, previous.player_id(), attributes))
+    if (const std::optional<BillingFailure> notSaved = saveApprovedAccount(tx, provider, previous.player_id(), attributes))
     {
       return Outcome<PaymentTransactionData>::fail(*notSaved);
     }
   }
-  if (const std::optional<Failure> notNotified = notifyDeposit(tx, billing.settings(), *written.value, storedResolution, failureReason))
+  if (const std::optional<BillingFailure> notNotified = notifyDeposit(tx, billing.settings(), *written.value, storedResolution, failureReason))
   {
     return Outcome<PaymentTransactionData>::fail(*notNotified);
   }
@@ -362,7 +362,7 @@ Outcome<PaymentTransactionData> appendDepositRow(billing::Billing& billing,
   if (approved && provider != billing_api::PspId::PayplaceIban)
   {
     const PayplaceFiscalReceipt receipt = depositReceipt(provider, previous.uuid(), attributes, *currency, *paidAmount, profile);
-    if (const std::optional<Failure> notQueued = requestFiscalReceipt(tx, billing.settings(), receipt))
+    if (const std::optional<BillingFailure> notQueued = requestFiscalReceipt(tx, billing.settings(), receipt))
     {
       return Outcome<PaymentTransactionData>::fail(*notQueued);
     }
@@ -460,7 +460,7 @@ Outcome<PaymentTransactionData> recordDeposit(billing::Billing& billing,
 
 } // namespace
 
-std::optional<Failure> depositWebhook(billing::Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> depositWebhook(billing::Billing& billing, const boxpp::HttpRequest& request) noexcept
 {
   const std::optional<std::string_view> signature = request.header("x-signature");
   if (!signature)

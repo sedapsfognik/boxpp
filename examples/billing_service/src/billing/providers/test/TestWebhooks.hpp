@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/requests/TestDepositWebhook.hpp"
 #include "generated/cpp/models/requests/TestWithdrawalWebhook.hpp"
 
@@ -19,9 +19,9 @@ namespace billing::providers::test
 // payment, checks today's transition rule, appends the status row with its balance effect and posts it.
 
 /// A deposit's approval, decline or queueing, the payment found by its row id.
-std::optional<Failure> depositWebhook(Billing& billing, const TestDepositWebhook& body) noexcept;
+std::optional<BillingFailure> depositWebhook(Billing& billing, const TestDepositWebhook& body) noexcept;
 
 /// A withdrawal's payout, decline or queueing, the payment found by its uuid.
-std::optional<Failure> withdrawalWebhook(Billing& billing, const TestWithdrawalWebhook& body) noexcept;
+std::optional<BillingFailure> withdrawalWebhook(Billing& billing, const TestWithdrawalWebhook& body) noexcept;
 
 } // namespace billing::providers::test

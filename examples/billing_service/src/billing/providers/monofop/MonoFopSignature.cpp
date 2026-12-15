@@ -44,11 +44,8 @@ Outcome<std::string> fetchPublicKey(const Billing& billing, const MonoFopSetting
                                                              {"X-Token", settings.secret_key()},
                                                              {"Content-Type", "application/json"},
                                                            });
-  billing_api::MonobankApiApiClient monobank(transport,
-                                             billing_api::MonobankApiApiClient::JwtProvider{},
-                                             "",
-                                             std::string(settings.merchant_api_base_url().value()),
-                                             std::chrono::milliseconds(settings.timeout_ms()));
+  billing_api::MonobankApiApiClient monobank(
+    transport, billing_api::MonobankApiApiClient::JwtProvider{}, "", std::string(settings.merchant_api_base_url().value()), settings.timeout());
   const boxpp::ClientResult<MonoFopPublicKey> answer = monobank.publicKey();
   if (!answer.ok() || !answer.data)
   {

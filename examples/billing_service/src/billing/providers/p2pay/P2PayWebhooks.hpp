@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/models/core/Failure.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <optional>
 
@@ -23,6 +23,6 @@ namespace billing::providers::p2pay
 /// in-flight row (AwaitFiatSent, AwaitFiatReceived, Dispute) or DepositWebhookDeclinedByPaymentProvider,
 /// with the player's BalanceUpdated event for an approval or a decline. The ledger posting is delivered
 /// after the commit. std::nullopt: answered 200.
-std::optional<Failure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept;
+std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept;
 
 } // namespace billing::providers::p2pay
