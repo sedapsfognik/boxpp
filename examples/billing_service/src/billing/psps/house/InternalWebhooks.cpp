@@ -4,7 +4,6 @@
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/events/Events.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
@@ -174,7 +173,6 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
   {
     return failed;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), *uuid.value);
   return std::nullopt;
 }
 

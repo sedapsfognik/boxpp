@@ -2,7 +2,6 @@
 
 #include "BillingService.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
 #include "billing/withdrawals/WithdrawalTypes.hpp"
@@ -60,7 +59,6 @@ cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::Playe
   {
     return cancelled.failure;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return std::nullopt;
 }
 

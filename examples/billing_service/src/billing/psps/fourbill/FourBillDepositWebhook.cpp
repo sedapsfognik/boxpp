@@ -3,7 +3,6 @@
 #include "BillingService.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/psps/fourbill/FourBillAmounts.hpp"
@@ -280,7 +279,6 @@ std::optional<boxpp::Failure> recordDepositStatus(BillingService& billing, const
   {
     return written.failure;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), transactionUuid);
   return *written.value;
 }
 

@@ -1,6 +1,5 @@
 #include "billing/storage/detail/Columns.hpp"
 
-#include <boxpp/CheckedAccess.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::storage
@@ -60,11 +59,6 @@ std::string centsArrayText(const std::vector<billing_api::CentsOrZero>& amounts)
 std::chrono::time_point<std::chrono::system_clock, std::chrono::microseconds> microsecondsNow() noexcept
 {
   return std::chrono::time_point_cast<std::chrono::microseconds>(std::chrono::system_clock::now());
-}
-
-sqlpp::value_or_null_t<sqlpp::text> errorColumn(const std::optional<std::string>& error) noexcept
-{
-  return error ? sqlpp::value_or_null(std::string(boxpp::slice(*error, 0, 8000))) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null);
 }
 
 } // namespace billing::storage

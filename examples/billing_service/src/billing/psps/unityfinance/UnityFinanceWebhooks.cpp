@@ -3,7 +3,6 @@
 #include "BillingService.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/events/Events.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/money/Amounts.hpp"
 #include "billing/payments/Recorder.hpp"
@@ -284,7 +283,6 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing,
   {
     return *settled.failure;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return *settled.value;
 }
 

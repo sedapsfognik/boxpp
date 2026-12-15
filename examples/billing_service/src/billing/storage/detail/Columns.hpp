@@ -19,8 +19,8 @@
 namespace billing::storage
 {
 
-// Values between the database and the models: enums are their numbers (catalog foreign keys) or,
-// for the outboxes' status and call, their names; strong types their root value. A value read back
+// Values between the database and the models: enums are their numbers (catalog foreign keys);
+// strong types their root value. A value read back
 // that its type refuses is reported by the caller as Internal (the row breaks its model).
 
 /// An integer enum as its column value.
@@ -47,9 +47,6 @@ std::string centsArrayText(const std::vector<billing_api::CentsOrZero>& amounts)
 
 /// sqlpp11 reads a timestamp in microseconds; a model's time point may be finer.
 std::chrono::time_point<std::chrono::system_clock, std::chrono::microseconds> microsecondsNow() noexcept;
-
-/// An outbox's last_error: the error's first 8000 bytes, NULL for none.
-sqlpp::value_or_null_t<sqlpp::text> errorColumn(const std::optional<std::string>& error) noexcept;
 
 } // namespace billing::storage
 

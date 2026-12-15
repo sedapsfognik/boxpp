@@ -22,7 +22,7 @@ settings: BillingSettings
 # publicHttp(), adminHttp(), callbacksHttp(), billingPostgres(), eventsRmq().
 resources:
   http: [public, admin, callbacks] # public: the player's (through the gateway that authenticated them); admin: staff and services; callbacks: the providers
-  postgres: [billing]              # payments, providers, payment methods, outboxes (db/billing/migrations)
+  postgres: [billing]              # payments, providers, payment methods, boxpp_outbox (db/billing/migrations)
   rabbitmq: [events]               # billing's events out (BillingEvent)
 
 # The public and admin endpoints want their server's API key (its `api_key` setting) in x-auth-token, the
@@ -461,18 +461,9 @@ http/callbacks/post/payplace/withdrawal_webhook:
     503: json::Error
 
 # --- background ---------------------------------------------------------------------------------
-
-chron/ledger_outbox:
-  summary: "Post what the ledger is still owed (ledger_posting, Pending)"
-  schedule:
-    every: 5s
-    runOnStart: true
-
-chron/event_outbox:
-  summary: "Publish what RabbitMQ is still owed (event_outbox, Pending)"
-  schedule:
-    every: 2s
-    runOnStart: true
+# What billing owes the ledger and RabbitMQ are at-least-once calls (docs/proposals/OUTBOX.md): boxpp
+# delivers them after their commit and runs their retry job itself (BillingSettings' `outbox`), so no
+# chron key here.
 
 chron/payplace_preauth:
   summary: "Capture or void Payplace card holds (today's PayplaceCardPp cron, payments.payplace.check_deposit_frequency_ms = 15 s)"

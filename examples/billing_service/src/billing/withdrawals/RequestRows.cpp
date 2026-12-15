@@ -2,13 +2,11 @@
 
 #include "BillingService.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
 #include "generated/cpp/enums/MoneyTypeConversions.hpp"
-#include "generated/cpp/enums/PostingVerdict.hpp"
 
 #include <boxpp/types/UuidGeneration.hpp>
 #include <spdlog/spdlog.h>
@@ -18,6 +16,12 @@ namespace billing::withdrawals
 
 namespace
 {
+
+// Why the ledger refused a closed request's hold: the closing row's response (withdrawals/RefusedHold).
+std::string refusalOf(const PaymentTransactionData& closed) noexcept
+{
+  return closed.psp_response() ? std::string(closed.psp_response()->value()) : std::string("refused by the ledger");
+}
 
 boxpp::Outcome<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uuid,
                                                      billing_api::TransactionType type,
@@ -130,18 +134,16 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(const BillingService& billi
 
 std::optional<boxpp::Failure> settleRequest(const BillingService& billing, const PaymentTransactionData& requested, std::int64_t available) noexcept
 {
-  const PostingAnswer answer = ledger::deliverFor(billing.storage(), billing.ledger(), requested.uuid());
-  if (answer.verdict() == billing_api::PostingVerdict::Unavailable)
+  // The hold was delivered right after the request's row committed (an at-least-once posting, written with
+  // the row by recordRequest); a hold the ledger refused then has closed the request already, in the
+  // refusal's transaction (BillingService::onRefused: withdrawals/RefusedHold).
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = billing.storage().latestRow(requested.uuid());
+  const bool refused = latest.ok() && *latest.value && (*latest.value)->type_id() == billing_api::TransactionType::WithdrawalRequestedByPlayerFailed;
+  if (!refused)
   {
     // TODO(billing): review — changed from today: the balance check and the hold were synchronous; when
-    // the ledger is unavailable the hold waits in the outbox (chron/ledger_outbox) and the request answers
-    // as accepted. Should the ledger refuse it later, the withdrawal waits at WithdrawalRequestedByPlayer
-    // with nothing held (docs/requests/withdrawals.md asks chron/ledger_outbox to close it).
-    spdlog::warn("[billing] withdrawal {}: the ledger didn't answer; its hold waits in the outbox", requested.uuid().value());
-    return std::nullopt;
-  }
-  if (answer.verdict() != billing_api::PostingVerdict::Refused)
-  {
+    // the ledger is unavailable the hold waits in the outbox (boxpp's retry job) and the request answers
+    // as accepted. Should the ledger refuse it later, the withdrawal is closed then (onRefused: RefusedHold).
     return std::nullopt;
   }
   // TODO(billing): review — changed from today: today the balance check (an unlocked read, bug B6) threw
@@ -150,25 +152,7 @@ std::optional<boxpp::Failure> settleRequest(const BillingService& billing, const
   // Today: BalanceController.cpp:1114-1122.
   const std::string description = "not enough money of type " + billing_api::toStringStd(requested.money_type_id()) + ": " + std::to_string(available) +
                                   " to prepare withdraw: " + std::to_string(requested.amount().value()) +
-                                  " for player: " + std::to_string(requested.player_id().value()) + " (" + answer.error().value_or("refused by the ledger") +
-                                  ")";
-  NewPaymentTransactionData::Fields fields            = payments::nextRowFields(requested, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
-  fields.request_to_psp                               = requested.request_to_psp();
-  fields.psp_response                                 = payments::payload(description);
-  const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
-  if (!row.ok())
-  {
-    return row.failure;
-  }
-  const boxpp::Outcome<PaymentTransactionData> closed = billing.storage().write<PaymentTransactionData>(
-    [&billing, &row](BillingTx& tx)
-    {
-      return payments::record(tx, billing.settings(), *row.value);
-    });
-  if (!closed.ok())
-  {
-    spdlog::error("[billing] withdrawal {}: the ledger refused its hold and it can't be closed: {}", requested.uuid().value(), closed.failure->message());
-  }
+                                  " for player: " + std::to_string(requested.player_id().value()) + " (" + refusalOf(**latest.value) + ")";
   return internal("BalanceController::withdrawalRequestByPlayer -> " + description);
 }
 

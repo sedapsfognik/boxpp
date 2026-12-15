@@ -5,9 +5,8 @@
 #include "billing/storage/detail/BillingRows.hpp"
 #include "billing/storage/detail/Columns.hpp"
 #include "db/billing.h"
+#include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
-#include "generated/cpp/enums/LedgerCallConversions.hpp"
-#include "generated/cpp/enums/OutboxStatusConversions.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 
 #include <utility>
@@ -91,7 +90,13 @@ boxpp::Outcome<PlayerPaymentMethodData> foundOrInserted(sqlpp::postgresql::conne
 
 } // namespace
 
-BillingTx::BillingTx(boxpp::SqlTransaction& sql) noexcept : sql_(sql), connection_(sql.connection())
+BillingTx::BillingTx(boxpp::SqlTransaction& sql,
+                     const billing_api::LedgerServiceAdminClient& ledgerAdmin,
+                     const std::function<boxpp::RmqClient&()>& events) noexcept
+  : sql_(sql)
+  , connection_(sql.connection())
+  , ledgerAdmin_(ledgerAdmin)
+  , events_(events)
 {
 }
 
@@ -297,198 +302,14 @@ std::optional<boxpp::Failure> BillingTx::lockPlayerDeposits(const billing_api::P
   return execute("SELECT pg_advisory_xact_lock(hashtextextended('billing-deposit-" + std::to_string(player.value()) + "', 0))");
 }
 
-boxpp::Outcome<billing_api::OutboxRowId> BillingTx::addLedgerPosting(const NewLedgerPostingData& posting) noexcept
+billing_api::LedgerServiceAdminAtLeastOnce BillingTx::ledgerAtLeastOnce(const boxpp::Uuid& payment) noexcept
 {
-  return sql_.run<billing_api::OutboxRowId>(
-    [this, &posting]()
-    {
-      const db::billing::LedgerPosting table{};
-      auto inserted = connection_(sqlpp::postgresql::insert_into(table)
-                                    .set(table.transactionUuid = posting.transaction_uuid().value(),
-                                         table.call            = billing_api::toStringStd(posting.call()),
-                                         table.body            = posting.body().value(),
-                                         table.status          = billing_api::toStringStd(billing_api::OutboxStatus::Pending))
-                                    .returning(table.id));
-      for (const auto& row : inserted)
-      {
-        const std::optional<billing_api::OutboxRowId> id = storage::strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
-        if (id)
-        {
-          return boxpp::Outcome<billing_api::OutboxRowId>::of(*id);
-        }
-      }
-      return boxpp::Outcome<billing_api::OutboxRowId>::fail(internal("ledger_posting insert returned no id"));
-    });
+  return sql_.atLeastOnce(ledgerAdmin_, payment.value());
 }
 
-boxpp::Outcome<std::optional<LedgerPostingData>> BillingTx::ledgerPostingLocked(const billing_api::OutboxRowId& id) noexcept
+boxpp::RmqAtLeastOnce BillingTx::eventsAtLeastOnce() noexcept
 {
-  return sql_.run<std::optional<LedgerPostingData>>(
-    [this, &id]()
-    {
-      const db::billing::LedgerPosting table{};
-      auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.id == id.value()).for_update());
-      for (const auto& row : result)
-      {
-        boxpp::Outcome<LedgerPostingData> posting = storage::ledgerPostingOf(row);
-        if (!posting.ok())
-        {
-          return boxpp::Outcome<std::optional<LedgerPostingData>>::fail(*posting.failure);
-        }
-        return boxpp::Outcome<std::optional<LedgerPostingData>>::of(std::move(*posting.value));
-      }
-      return boxpp::Outcome<std::optional<LedgerPostingData>>::of(std::nullopt);
-    });
-}
-
-boxpp::Outcome<std::vector<LedgerPostingData>> BillingTx::pendingLedgerPostings(std::uint32_t limit) noexcept
-{
-  return sql_.run<std::vector<LedgerPostingData>>(
-    [this, limit]()
-    {
-      // sqlpp11 has FOR UPDATE but not SKIP LOCKED: the ids come from raw SQL, the rows from sqlpp11.
-      const db::billing::LedgerPosting table{};
-      auto ids = connection_(sqlpp::custom_query(sqlpp::verbatim("SELECT id FROM ledger_posting WHERE status = 'Pending' ORDER BY id LIMIT " +
-                                                                 std::to_string(limit) + " FOR UPDATE SKIP LOCKED"))
-                               .with_result_type_of(sqlpp::select(table.id).from(table).unconditionally()));
-      std::vector<std::int64_t> locked;
-      for (const auto& row : ids)
-      {
-        locked.push_back(row.id.value());
-      }
-      std::vector<LedgerPostingData> postings;
-      if (locked.empty())
-      {
-        return boxpp::Outcome<std::vector<LedgerPostingData>>::of(std::move(postings));
-      }
-      auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.id.in(sqlpp::value_list(locked))).order_by(table.id.asc()));
-      for (const auto& row : result)
-      {
-        boxpp::Outcome<LedgerPostingData> posting = storage::ledgerPostingOf(row);
-        if (!posting.ok())
-        {
-          return boxpp::Outcome<std::vector<LedgerPostingData>>::fail(*posting.failure);
-        }
-        postings.push_back(std::move(*posting.value));
-      }
-      return boxpp::Outcome<std::vector<LedgerPostingData>>::of(std::move(postings));
-    });
-}
-
-std::optional<boxpp::Failure>
-BillingTx::markLedgerPosting(const billing_api::OutboxRowId& id, billing_api::OutboxStatus status, const std::optional<std::string>& error) noexcept
-{
-  return sql_.guarded(
-    [this, &id, status, &error]() -> std::optional<boxpp::Failure>
-    {
-      const db::billing::LedgerPosting table{};
-      if (status == billing_api::OutboxStatus::Pending)
-      {
-        connection_(sqlpp::update(table).set(table.attempts = table.attempts + 1, table.lastError = storage::errorColumn(error)).where(table.id == id.value()));
-        return std::nullopt;
-      }
-      connection_(sqlpp::update(table)
-                    .set(table.status    = billing_api::toStringStd(status),
-                         table.attempts  = table.attempts + 1,
-                         table.lastError = storage::errorColumn(error),
-                         table.postedAt  = std::chrono::system_clock::now())
-                    .where(table.id == id.value()));
-      return std::nullopt;
-    });
-}
-
-boxpp::Outcome<std::vector<billing_api::OutboxRowId>> BillingTx::pendingLedgerPostingIds(const boxpp::Uuid& transactionUuid) noexcept
-{
-  return sql_.run<std::vector<billing_api::OutboxRowId>>(
-    [this, &transactionUuid]()
-    {
-      const db::billing::LedgerPosting table{};
-      auto result =
-        connection_(sqlpp::select(table.id)
-                      .from(table)
-                      .where(table.transactionUuid == transactionUuid.value() && table.status == billing_api::toStringStd(billing_api::OutboxStatus::Pending))
-                      .order_by(table.id.asc()));
-      std::vector<billing_api::OutboxRowId> ids;
-      for (const auto& row : result)
-      {
-        const std::optional<billing_api::OutboxRowId> id = storage::strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
-        if (id)
-        {
-          ids.push_back(*id);
-        }
-      }
-      return boxpp::Outcome<std::vector<billing_api::OutboxRowId>>::of(std::move(ids));
-    });
-}
-
-boxpp::Outcome<billing_api::OutboxRowId> BillingTx::addEvent(const NewEventOutboxData& event) noexcept
-{
-  return sql_.run<billing_api::OutboxRowId>(
-    [this, &event]()
-    {
-      const db::billing::EventOutbox table{};
-      auto inserted = connection_(sqlpp::postgresql::insert_into(table)
-                                    .set(table.routingKey = event.routing_key().value(),
-                                         table.payload    = event.payload().value(),
-                                         table.status     = billing_api::toStringStd(billing_api::OutboxStatus::Pending))
-                                    .returning(table.id));
-      for (const auto& row : inserted)
-      {
-        const std::optional<billing_api::OutboxRowId> id = storage::strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
-        if (id)
-        {
-          return boxpp::Outcome<billing_api::OutboxRowId>::of(*id);
-        }
-      }
-      return boxpp::Outcome<billing_api::OutboxRowId>::fail(internal("event_outbox insert returned no id"));
-    });
-}
-
-boxpp::Outcome<std::vector<EventOutboxData>> BillingTx::pendingEvents(std::uint32_t limit) noexcept
-{
-  return sql_.run<std::vector<EventOutboxData>>(
-    [this, limit]()
-    {
-      const db::billing::EventOutbox table{};
-      auto ids = connection_(sqlpp::custom_query(sqlpp::verbatim("SELECT id FROM event_outbox WHERE status = 'Pending' ORDER BY id LIMIT " +
-                                                                 std::to_string(limit) + " FOR UPDATE SKIP LOCKED"))
-                               .with_result_type_of(sqlpp::select(table.id).from(table).unconditionally()));
-      std::vector<std::int64_t> locked;
-      for (const auto& row : ids)
-      {
-        locked.push_back(row.id.value());
-      }
-      std::vector<EventOutboxData> events;
-      if (locked.empty())
-      {
-        return boxpp::Outcome<std::vector<EventOutboxData>>::of(std::move(events));
-      }
-      auto result = connection_(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.id.in(sqlpp::value_list(locked))).order_by(table.id.asc()));
-      for (const auto& row : result)
-      {
-        boxpp::Outcome<EventOutboxData> event = storage::eventOutboxOf(row);
-        if (!event.ok())
-        {
-          return boxpp::Outcome<std::vector<EventOutboxData>>::fail(*event.failure);
-        }
-        events.push_back(std::move(*event.value));
-      }
-      return boxpp::Outcome<std::vector<EventOutboxData>>::of(std::move(events));
-    });
-}
-
-std::optional<boxpp::Failure>
-BillingTx::markEvent(const billing_api::OutboxRowId& id, billing_api::OutboxStatus status, const std::optional<std::string>& error) noexcept
-{
-  return sql_.guarded(
-    [this, &id, status, &error]() -> std::optional<boxpp::Failure>
-    {
-      const db::billing::EventOutbox table{};
-      connection_(sqlpp::update(table)
-                    .set(table.status = billing_api::toStringStd(status), table.attempts = table.attempts + 1, table.lastError = storage::errorColumn(error))
-                    .where(table.id == id.value()));
-      return std::nullopt;
-    });
+  return sql_.atLeastOnce(events_());
 }
 
 boxpp::Outcome<std::optional<PspData>> BillingTx::psp(billing_api::PspId id) noexcept

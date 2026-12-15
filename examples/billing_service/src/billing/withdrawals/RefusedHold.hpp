@@ -1,9 +1,9 @@
 #pragma once
 
 #include "billing/storage/BillingTx.hpp"
-#include "generated/cpp/models/core/PostingAnswer.hpp"
+#include "generated/cpp/boxpp/Delivery.hpp"
+#include "generated/cpp/boxpp/OutboxCallData.hpp"
 #include "generated/cpp/models/settings/BillingSettings.hpp"
-#include "generated/cpp/models/storage/LedgerPostingData.hpp"
 
 #include <optional>
 
@@ -12,12 +12,12 @@
 namespace billing::withdrawals
 {
 
-/// A withdrawal hold the ledger refused when chron/ledger_outbox delivered it late (the request answered
-/// while the ledger was down): the withdrawal is closed with WithdrawalRequestedByPlayerFailed, the
-/// ledger's reason as its response, so it doesn't wait for approval with nothing held. Any other refused
-/// posting is left as it is (logged by the outbox: a bug or a race to look at). Runs in the outbox's
-/// transaction (ledger::deliverPending's RefusalHandler).
+/// A withdrawal hold the ledger refused (the at-least-once WithdrawalRequest posting, refused right after
+/// the request committed or later by boxpp's retry job): the withdrawal is closed with
+/// WithdrawalRequestedByPlayerFailed, the ledger's reason as its response, so it doesn't wait for approval
+/// with nothing held. Any other refused call is left as it is (boxpp logs it: a bug or a race to look at).
+/// Runs in the transaction that records the refusal (BillingService::onRefused).
 std::optional<boxpp::Failure>
-closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPostingData& posting, const PostingAnswer& answer) noexcept;
+closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept;
 
 } // namespace billing::withdrawals

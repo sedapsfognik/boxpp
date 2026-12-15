@@ -108,5 +108,13 @@
   "balance_events_routing_key": "billing.balance",
   "require_real_ip": false,
   "allow_test_mode": true,
-  "psps": {}
+  "psps": {},
+  "outbox": {
+    "interval": 2000,
+    "batch": 100,
+    "first_backoff": 1000,
+    "max_backoff": 300000,
+    "loud_after": 10,
+    "lock_timeout": 2000
+  }
 }

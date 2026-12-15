@@ -1,17 +1,13 @@
 #pragma once
 
+#include "generated/cpp/clients/LedgerServiceAdminAtLeastOnce.hpp"
 #include "generated/cpp/enums/Currency.hpp"
-#include "generated/cpp/enums/OutboxStatus.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/enums/TransactionType.hpp"
 #include "generated/cpp/models/requests/PspCreate.hpp"
 #include "generated/cpp/models/requests/PspUpdate.hpp"
 #include "generated/cpp/models/storage/CountryTaxData.hpp"
-#include "generated/cpp/models/storage/EventOutboxData.hpp"
 #include "generated/cpp/models/storage/KycCardData.hpp"
-#include "generated/cpp/models/storage/LedgerPostingData.hpp"
-#include "generated/cpp/models/storage/NewEventOutboxData.hpp"
-#include "generated/cpp/models/storage/NewLedgerPostingData.hpp"
 #include "generated/cpp/models/storage/NewPaymentTransactionData.hpp"
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodData.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
@@ -20,7 +16,6 @@
 #include "generated/cpp/models/storage/PspHintsData.hpp"
 #include "generated/cpp/types/CountryId.hpp"
 #include "generated/cpp/types/FiscalReceiptId.hpp"
-#include "generated/cpp/types/OutboxRowId.hpp"
 #include "generated/cpp/types/PaymentTransactionRowId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "generated/cpp/types/PlayerPaymentMethodId.hpp"
@@ -28,14 +23,26 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include <boxpp/service/Outcome.hpp>
 #include <boxpp/service/databases/SqlTransaction.hpp>
+#include <boxpp/service/outbox/RmqAtLeastOnce.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <sqlpp11/postgresql/connection.h>
+
+namespace boxpp
+{
+class RmqClient;
+} // namespace boxpp
+
+namespace billing_api
+{
+class LedgerServiceAdminClient; // NOLINT(readability-identifier-naming): generated client
+} // namespace billing_api
 
 namespace billing
 {
@@ -43,7 +50,7 @@ namespace billing
 /// One PostgreSQL connection of the `billing` database, borrowed for one unit of work: inside a
 /// transaction when BillingStorage::write() runs it, on its own when read() does. Its members are
 /// every query billing makes (BillingStorage's reads run them too): the locks, the appends, the
-/// outbox writes and the reads that must see the transaction. Each takes and returns generated models
+/// at-least-once calls and the reads that must see the transaction. Each takes and returns generated models
 /// (`…Data`, the requests), strong types and enums; no row, SQL or sqlpp11 type leaves it, and nothing
 /// throws: sqlpp11 is caught inside (boxpp::SqlTransaction's run() and guarded()), its failure a boxpp::Failure.
 class BillingTx
@@ -101,32 +108,15 @@ public:
   /// player row; a transaction-scoped advisory lock on the player stands for it.
   std::optional<boxpp::Failure> lockPlayerDeposits(const billing_api::PlayerId& player) noexcept;
 
-  // ledger_posting and event_outbox: what billing owes the ledger and RabbitMQ, written in the same
-  // transaction as the status row that causes it (docs/DESIGN.md §5).
+  // boxpp_outbox: what billing owes the ledger and RabbitMQ, written in the same transaction as the status
+  // row that causes it and delivered by boxpp after the commit, again until done (docs/proposals/OUTBOX.md).
 
-  boxpp::Outcome<billing_api::OutboxRowId> addLedgerPosting(const NewLedgerPostingData& posting) noexcept;
+  /// The ledger's admin server at least once, in `payment`'s order: each call is written in this
+  /// transaction (billing/ledger/LedgerRequests).
+  billing_api::LedgerServiceAdminAtLeastOnce ledgerAtLeastOnce(const boxpp::Uuid& payment) noexcept;
 
-  /// One posting by id, locked for its delivery (the handler that wrote it posts it right after).
-  boxpp::Outcome<std::optional<LedgerPostingData>> ledgerPostingLocked(const billing_api::OutboxRowId& id) noexcept;
-
-  /// Up to `limit` pending postings, oldest first, locked and skipped by every other worker (FOR UPDATE
-  /// SKIP LOCKED): two replicas never post the same one at once.
-  boxpp::Outcome<std::vector<LedgerPostingData>> pendingLedgerPostings(std::uint32_t limit) noexcept;
-
-  std::optional<boxpp::Failure>
-  markLedgerPosting(const billing_api::OutboxRowId& id, billing_api::OutboxStatus status, const std::optional<std::string>& error) noexcept;
-
-  /// The ids of the pending postings of one payment transaction, oldest first (delivered right after
-  /// the transaction that wrote them commits).
-  boxpp::Outcome<std::vector<billing_api::OutboxRowId>> pendingLedgerPostingIds(const boxpp::Uuid& transactionUuid) noexcept;
-
-  boxpp::Outcome<billing_api::OutboxRowId> addEvent(const NewEventOutboxData& event) noexcept;
-
-  /// Up to `limit` pending events, oldest first, locked and skipped by every other worker.
-  boxpp::Outcome<std::vector<EventOutboxData>> pendingEvents(std::uint32_t limit) noexcept;
-
-  std::optional<boxpp::Failure>
-  markEvent(const billing_api::OutboxRowId& id, billing_api::OutboxStatus status, const std::optional<std::string>& error) noexcept;
+  /// RabbitMQ `events` at least once: billing's events (billing/events), written in this transaction.
+  boxpp::RmqAtLeastOnce eventsAtLeastOnce() noexcept;
 
   // psp, hints_per_currency_per_psp, psp_per_country, psp_per_player and country_tax: the providers
   // and what they allow.
@@ -184,14 +174,17 @@ private:
   // Only BillingStorage borrows a connection and makes a BillingTx of it.
   friend class BillingStorage;
 
-  // On the borrowed connection of `sql` (BillingStorage begins, commits and rolls back the transaction).
-  explicit BillingTx(boxpp::SqlTransaction& sql) noexcept;
+  // On the borrowed connection of `sql` (BillingStorage begins, commits and rolls back the transaction);
+  // the at-least-once calls go to `ledgerAdmin` and to `events` (both the service's, which outlive it).
+  BillingTx(boxpp::SqlTransaction& sql, const billing_api::LedgerServiceAdminClient& ledgerAdmin, const std::function<boxpp::RmqClient&()>& events) noexcept;
 
   /// Raw SQL with no result (an advisory lock).
   std::optional<boxpp::Failure> execute(const std::string& sql) noexcept;
 
   boxpp::SqlTransaction& sql_;
   sqlpp::postgresql::connection& connection_;
+  const billing_api::LedgerServiceAdminClient& ledgerAdmin_;
+  const std::function<boxpp::RmqClient&()>& events_;
 };
 
 } // namespace billing

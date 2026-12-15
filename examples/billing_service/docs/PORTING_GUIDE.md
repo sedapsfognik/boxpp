@@ -56,7 +56,7 @@ boxpp's rules apply in full: read `CLAUDE.md` (root), `.claude/rules/cpp-code.md
   `operator[]`: mark that line `// safe: <why>`.
 - **The storage is the only door to the data.** Billing's storage is one class, `BillingStorage` (every
   read), and its transaction, `BillingTx` (everything done inside `storage().write(...)`: the locks, the
-  appends, the outbox writes and the reads that must see the transaction), in `src/billing/storage/`. It
+  appends, the at-least-once calls and the reads that must see the transaction), in `src/billing/storage/`. It
   is written by AI and performance-tested, so its size doesn't matter: one header and one `.cpp` each,
   their helpers in `storage/detail/`, which nothing outside `storage/` includes. It takes and returns
   only generated models of the spec (`…Data` in `models/storage/`, the requests), strong types and
@@ -130,11 +130,11 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 | A model ↔ JSON text | `billing::jsonOf<M, MValidator>(m)`, `billing::modelOfJson<M, MValidator>(text)` (`billing/core/ModelJson.hpp`) |
 | The service | `BillingService& billing` (`src/BillingService.hpp`), the one object that holds everything: `settings()` (the settings model: every resource's and billing's own, `BillingSettings`), `storage()`, `ledger()`, `players()`, `exchange()`, `clientTransport()` (the one HTTP transport a provider's client wraps), `integration(provider)`. A handler gets it as `service` and calls one of its methods; there is no global |
 | Read data | `billing.storage()` (`billing/storage/BillingStorage.hpp`): one member per read, each on a connection of its own (`billing.storage().psp(id)`, `.history(uuid)`, `.kycCards(player)`; the header is the list). Need a new query? Add a member to both classes (below), never SQL beside them |
-| A database transaction | `billing.storage().write<T>([&](billing::BillingTx& tx) -> boxpp::Outcome<T> {...})`, `writeStatus(...)`; `read<T>(...)` for several reads on one connection. Return a failure to roll back. Inside, every query is a member of `tx` (`billing/storage/BillingTx.hpp`): the same reads, the locks (`tx.latestRowLocked(uuid)` locks the payment), the appends (`payments::record`), the outboxes and the catalog's writes |
+| A database transaction | `billing.storage().write<T>([&](billing::BillingTx& tx) -> boxpp::Outcome<T> {...})`, `writeStatus(...)`; `read<T>(...)` for several reads on one connection. Return a failure to roll back. Inside, every query is a member of `tx` (`billing/storage/BillingTx.hpp`): the same reads, the locks (`tx.latestRowLocked(uuid)` locks the payment), the appends (`payments::record`), the at-least-once calls (`tx.ledgerAtLeastOnce(payment)`, `tx.eventsAtLeastOnce()`) and the catalog's writes |
 | Append a status row | `billing/payments/Recorder.hpp`: `payments::record(tx, billing.settings(), newRow, effect)`: the row, its event and its ledger posting, all in `tx` |
 | Build a row | `billing/payments/Rows.hpp`: `nextRowFields(previous, type)` then change fields, `newRow(fields)`; `cents()`, `centsOrZero()`, `payload(text)`, `pspTxId(text)` |
 | The balance effect of a row | `billing/ledger/LedgerRequests.hpp`: `depositApproved(row, cents)`, `withdrawalRequested(row, total)`, `withdrawalPaid(row, total, fee, tax)`, `withdrawalReturned(row, total, reason)`, `withdrawalWithheld(row, cents, reason)`, passed to `record()` as the effect: `[](const PaymentTransactionData& row) { return billing::ledger::depositApproved(row, row.amount().value()); }` |
-| Post it after the commit | `billing::ledger::deliverFor(billing.storage(), billing.ledger(), uuid)` right after the `write` succeeds (chron/ledger_outbox retries what the ledger didn't take) |
+| Post it after the commit | Nothing to call: the posting is an at-least-once call, delivered by boxpp right after the `write` commits and retried until the ledger takes or refuses it (a refused hold: `BillingService::onRefused`) |
 | The player's balance | `billing.ledger().availableBalance(player, moneyConfig)` |
 | Notify the player's apps | `billing/events/Events.hpp`: `events::balanceUpdated(tx, settings, BalanceUpdated)`; fiscal receipts `events::fiscalReceiptRequested(tx, settings, json)` |
 | Player data (e-mail, language, country, KYC) | `billing.players().profile(player)` (account_service) |
@@ -178,7 +178,7 @@ A model's fields: `M::Fields` (designated, spec order), `MValidator::create(Fiel
   does everything today's code did up to and including the signature comparison, in the same order and
   with the same answers; the webhook reads the request again. Inside, one `storage().write(...)`:
   `latestRowLocked`, the checks today's code makes, the new row with `payments::record`, the balance
-  event; then `ledger::deliverFor` after the commit.
+  event; the commit delivers the posting (boxpp's outbox).
 - **Notifications** (today's `notifyBalanceUpdated` / `notifyBonusesUpdated`): `events::balanceUpdated` in
   the same transaction as the row, with the reason today's handler used.
 

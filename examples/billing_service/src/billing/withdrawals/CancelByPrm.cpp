@@ -2,7 +2,6 @@
 
 #include "BillingService.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
 
@@ -40,7 +39,6 @@ std::optional<boxpp::Failure> cancelWithdrawalByPrm(const BillingService& billin
   {
     return cancelled.failure;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return std::nullopt;
 }
 

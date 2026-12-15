@@ -7,41 +7,21 @@
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/events/FiscalReceiptRequestedValidator.hpp"
 #include "generated/cpp/models/events/PaymentTransactionRecordedValidator.hpp"
-#include "generated/cpp/models/storage/NewEventOutboxDataValidator.hpp"
 
 namespace billing::events
 {
 
-namespace
-{
-
-std::optional<boxpp::Failure> enqueue(BillingTx& tx, const std::string& routingKey, const std::string& payload) noexcept
-{
-  const std::optional<billing_api::ExternalRefId> key   = billing_api::ExternalRefId::create(routingKey).value;
-  const std::optional<billing_api::PspPayload> contents = billing_api::PspPayload::create(payload).value;
-  if (!key || !contents)
-  {
-    return internal("an event doesn't fit the outbox (routing key '" + routingKey + "')");
-  }
-  const boxpp::Outcome<billing_api::OutboxRowId> added = tx.addEvent(expectValid(NewEventOutboxDataValidator::create({
-                                                                                   .routing_key = *key,
-                                                                                   .payload     = *contents,
-                                                                                 }),
-                                                                                 "NewEventOutboxData"));
-  return added.failure;
-}
-
-} // namespace
-
 std::optional<boxpp::Failure> rowRecorded(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
   const PaymentTransactionRecorded event = expectValid(PaymentTransactionRecordedValidator::create({.row = row}), "PaymentTransactionRecorded");
-  return enqueue(tx, settings.transaction_events_routing_key(), jsonOf<PaymentTransactionRecorded, PaymentTransactionRecordedValidator>(event));
+  return tx.eventsAtLeastOnce().publish(
+    settings.events_exchange(), settings.transaction_events_routing_key(), jsonOf<PaymentTransactionRecorded, PaymentTransactionRecordedValidator>(event));
 }
 
 std::optional<boxpp::Failure> balanceUpdated(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated& event) noexcept
 {
-  return enqueue(tx, settings.balance_events_routing_key(), jsonOf<BalanceUpdated, BalanceUpdatedValidator>(event));
+  return tx.eventsAtLeastOnce().publish(
+    settings.events_exchange(), settings.balance_events_routing_key(), jsonOf<BalanceUpdated, BalanceUpdatedValidator>(event));
 }
 
 std::optional<boxpp::Failure> fiscalReceiptRequested(BillingTx& tx, const BillingSettings& settings, const std::string& requestJson) noexcept
@@ -51,7 +31,8 @@ std::optional<boxpp::Failure> fiscalReceiptRequested(BillingTx& tx, const Billin
   {
     return internal("a fiscal receipt request isn't JSON: " + event.error.value_or(""));
   }
-  return enqueue(tx, settings.fiscal_receipts_routing_key(), jsonOf<FiscalReceiptRequested, FiscalReceiptRequestedValidator>(*event.model));
+  return tx.eventsAtLeastOnce().publish(
+    settings.events_exchange(), settings.fiscal_receipts_routing_key(), jsonOf<FiscalReceiptRequested, FiscalReceiptRequestedValidator>(*event.model));
 }
 
 } // namespace billing::events

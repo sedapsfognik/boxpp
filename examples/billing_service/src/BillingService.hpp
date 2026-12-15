@@ -22,6 +22,7 @@
 // BillingServiceJobs.cpp (the chron jobs).
 
 #include "billing/ledger/LedgerPort.hpp"
+#include "billing/ledger/LedgerVerdicts.hpp"
 #include "billing/money/Exchange.hpp"
 #include "billing/players/PlayerDirectory.hpp"
 #include "billing/psps/PspIntegration.hpp"
@@ -30,6 +31,7 @@
 #include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
 #include "generated/cpp/clients/ExchangeRateApiApiClient.hpp"
 #include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
+#include "generated/cpp/clients/LedgerServiceAdminSender.hpp"
 #include "generated/cpp/clients/LedgerServicePublicClient.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/BillingHealth.hpp"
@@ -77,6 +79,7 @@
 
 #include <boxpp/service/Outcome.hpp>
 #include <boxpp/service/http/HttpRequest.hpp>
+#include <boxpp/service/outbox/Outbox.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 class BillingService final : public BillingServiceBase
@@ -146,14 +149,16 @@ public:
   boxpp::Outcome<void> depositWebhook(billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept;
   boxpp::Outcome<void> withdrawalWebhook(billing_api::PspId psp, const boxpp::HttpRequest& request) noexcept;
 
-  // --- The chron jobs (BillingServiceJobs.cpp) ---------------------------------------------------
+  // --- The chron jobs and the at-least-once calls (BillingServiceJobs.cpp) ------------------------
 
-  /// chron/ledger_outbox: the ledger postings not delivered yet.
-  boxpp::Outcome<void> deliverLedgerOutbox() noexcept;
-  /// chron/event_outbox: billing's events not published yet, on `events`.
-  boxpp::Outcome<void> publishEventOutbox() noexcept;
   /// chron/payplace_preauth: Payplace's card holds.
   boxpp::Outcome<void> payplacePreauth() noexcept;
+
+  /// A posting the ledger refused (docs/proposals/OUTBOX.md), inside the transaction that records the
+  /// refusal: a withdrawal whose hold the ledger refused is closed (billing/withdrawals/RefusedHold). Any
+  /// other refusal is left as boxpp logged it: billing allowed something the ledger didn't, a bug or a race
+  /// to look at.
+  std::optional<boxpp::Failure> onRefused(boxpp::SqlTransaction& tx, const boxpp::OutboxCallData& call, const boxpp::Delivery& refusal) noexcept override;
 
 protected:
   bool onInit() noexcept override;
@@ -189,6 +194,12 @@ private:
   const billing_api::LedgerServicePublicClient ledgerPublic_;
   const billing_api::AccountServiceApiPrivateClient accountService_;
   const billing_api::ExchangeRateApiApiClient exchangeRates_;
+  // The at-least-once calls (docs/proposals/OUTBOX.md): what billing makes of the ledger's 207s, the
+  // sender of the postings through ledgerAdmin_, and boxpp's outbox, which delivers them and billing's
+  // events after each commit and retries them (BillingSettings' `outbox`).
+  const billing::ledger::LedgerVerdicts ledgerVerdicts_;
+  const billing_api::LedgerServiceAdminSender ledgerAdminSender_;
+  const boxpp::Outbox outbox_;
   billing::BillingStorage storage_;
   billing::ledger::LedgerPort ledger_;
   billing::PlayerDirectory players_;

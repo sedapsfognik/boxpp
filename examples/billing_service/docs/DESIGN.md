@@ -31,7 +31,7 @@ computes a balance, and it asks the ledger (`GET /players/{id}/balances`) when i
              ┌──────────────── billing_service ─────────────────┐
              │ http/public     http/admin     http/callbacks     │◀── provider webhooks
              │ postgres/billing                                  │    (signed, no API key)
-             │ chron/*   (expiry, provider polling, ledger outbox)│
+             │ chron/*   (expiry, provider polling); boxpp_outbox  │
              └──┬────────────────────┬──────────────────────┬───┘
    generated    │ LedgerService       │ <Provider>Api        │ rabbitmq/events
    C++ clients  │ AdminClient,        │ ApiClient × 14,      │ (BillingEvent family:
@@ -153,7 +153,8 @@ examples/billing_service/
                                   machine, fees (taking BillingService& for what they need)
     billing/psps/<provider>/ one folder per provider: its PspId implementation,
                                   its transport, its status mapping
-    billing/ledger/               the ledger port: the generated client + the outbox
+    billing/ledger/               the ledger: its balances (LedgerPort), the postings billing owes
+                                  (LedgerRequests, at least once), the verdict on its 207s
     billing/storage/              the storage: BillingStorage (every read) + BillingTx (a transaction),
                                   the only door to the data, returning …Data models
   db/billing/migrations/          dbmate; schema.sql snapshot → sqlpp11 tables at build time
@@ -163,15 +164,17 @@ examples/billing_service/
 - **Storage**: PostgreSQL `billing` (one driver per database; today's tables are MySQL and are
   ported to PostgreSQL). The storage layer is one class, `BillingStorage`, whose members are every
   read billing does, plus its transaction, `BillingTx` (`storage().write(...)`: the locks, the
-  appends, the outbox writes, the reads that must see the transaction), the ledger's way
+  appends, the at-least-once calls, the reads that must see the transaction), the ledger's way
   (`StorageReader` + `begin()` → `StorageTx`). It is written by AI and performance-tested, the only
   door to the data: it takes and returns only the generated models of the spec (`…Data`, the
   requests), strong types and enums, and business code never sees SQL, a table or a row.
 - **One payment, one billing transaction, one ledger posting.** A state change and the ledger
   posting it causes can't share a database transaction any more (two services). So a state change
-  writes, in the same billing transaction, an **outbox row** with the ledger request; the handler
-  then posts it at once, and `chron/ledger_outbox` re-posts what is left. The ledger's idempotency
-  key (`{transaction_id}:{operation}`) makes a repeat harmless. Today's code books the balance in
+  makes the posting **at least once** (boxpp's outbox, ../../docs/proposals/OUTBOX.md): written in
+  `boxpp_outbox` in the same billing transaction, delivered by boxpp right after the commit and retried
+  by its own job until the ledger takes it (Posted, AlreadyPosted, NothingToPost) or refuses it (a
+  withdrawal's refused hold closes the withdrawal: `onRefused`). The ledger's idempotency key
+  (`{transaction_id}:{operation}`) makes a repeat harmless. Today's code books the balance in
   the same MySQL transaction as the state change; this is the one deliberate change of behaviour,
   forced by the split, and it is what keeps it safe.
 - **A provider is an implementation of one interface** (`billing/psps/PspId.hpp`),

@@ -3,7 +3,6 @@
 #include "BillingService.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
@@ -274,7 +273,6 @@ std::optional<boxpp::Failure> approvePayout(BillingService& billing,
   {
     return badRequest(billing_api::WithdrawalErrorCode::InterKassaWithdrawalApprovalFailed, written.failure->message());
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), pending.uuid());
   if (!converted.ok())
   {
     return badRequest(billing_api::WithdrawalErrorCode::InterKassaWithdrawalApprovalFailed, "to base currency funds: " + converted.failure->message());
@@ -344,7 +342,6 @@ std::optional<boxpp::Failure> declinePayout(BillingService& billing,
   {
     return badRequest(billing_api::WithdrawalErrorCode::InterKassaWithdrawalDeclinationFailed, written.failure->message());
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), pending.uuid());
   return std::nullopt;
 }
 

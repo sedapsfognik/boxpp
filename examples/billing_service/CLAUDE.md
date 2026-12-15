@@ -2,9 +2,10 @@
 
 account_service's deposits, withdrawals and payment-provider integrations as a boxpp service:
 HTTP `public` (the player's, behind the gateway's API key), `admin` (staff and services) and
-`callbacks` (the providers' webhooks), PostgreSQL `billing`, RabbitMQ `events`, chron jobs for the
-two outboxes and Payplace's card holds. Balances are the ledger's (examples/ledger_service), always
-through its generated client.
+`callbacks` (the providers' webhooks), PostgreSQL `billing`, RabbitMQ `events`, a chron job for
+Payplace's card holds. Balances are the ledger's (examples/ledger_service), always through its generated
+client; what billing books there, and its events, are at-least-once calls (boxpp's outbox,
+`../../docs/proposals/OUTBOX.md`).
 
 | Read | For |
 | --- | --- |
@@ -30,7 +31,9 @@ through its generated client.
   a `boxpp::Outcome` whose failure kind is the status the endpoint answers today (`answered()` and the
   `as400Or503`… folds). No globals.
 - `src/Http*.cpp`, `src/Chron*.cpp` — one handler per endpoint: `BillingService& service` first, one call,
-  `return Result::of(…)`.
+  `return Result::of(…)`. BillingService also holds boxpp's `Outbox` (built from `BillingSettings.outbox`,
+  with the ledger's `LedgerServiceAdminSender` and billing's verdict on its 207s, `ledger/LedgerVerdicts`)
+  and overrides `onRefused` (a refused withdrawal hold is closed: `withdrawals/RefusedHold`).
 - `src/billing/` — what the service holds and calls (taking `BillingService&` for what it needs): `core/`,
   `storage/` (the storage: `BillingStorage` + `BillingTx`), `payments/`, `ledger/`, `events/`, `money/`,
   `players/`, `deposits/`, `withdrawals/`, `psps/<provider>/`.
@@ -54,15 +57,17 @@ composed spec).
   folders `psps/`, tables and columns `psp…`); "provider" only as an English word in prose. Kept: the wire
   enum values marked TODO(billing), Payplace's own resolution names, the ledger's `provider` field.
 - **Billing decides, the ledger books.** No balance lives here. Every balance effect is a ledger posting
-  written to the outbox (`ledger_posting`) in the same transaction as the status row that causes it
-  (`payments::record`), delivered right after the commit (`ledger::deliverFor`) and retried by
-  `chron/ledger_outbox`.
+  made at least once: written in boxpp's `boxpp_outbox` in the same transaction as the status row that
+  causes it (`payments::record` with a `ledger/LedgerRequests` effect: `tx.ledgerAtLeastOnce(payment)`,
+  ordered by the payment's uuid), delivered right after the commit and retried by boxpp until the ledger
+  takes or refuses it. billing's events go the same way (`tx.eventsAtLeastOnce()`). Nothing calls a
+  delivery: the commit does.
 - **A payment is a uuid with append-only status rows** (`payment_transaction`, a trigger refuses updates
   but the receipt id). Its status is its latest row. Anything that acts on a status locks the payment
   first (`tx.latestRowLocked` inside `storage().write`).
 - **The storage is the only door to the data**: one class, `BillingStorage` (`src/billing/storage/`), whose
   members are every read, and its transaction, `BillingTx`, whose members are everything done inside
-  `storage().write(...)` (locks, appends, outbox writes, the reads that must see the transaction). It is
+  `storage().write(...)` (locks, appends, at-least-once calls, the reads that must see the transaction). It is
   written by AI and performance-tested (one header and one `.cpp` each, however large; helpers in
   `storage/detail/`), and it always takes and returns the generated models of the spec (`…Data`, requests),
   strong types and enums. Business code never sees SQL, a table, a row or sqlpp11; a new query is a new

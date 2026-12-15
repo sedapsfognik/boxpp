@@ -4,7 +4,6 @@
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
 #include "billing/events/Events.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
@@ -228,7 +227,6 @@ recordDepositCallback(BillingService& billing, const billing_api::PspTxId& searc
   {
     return settled.failure;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), *settled.value);
   return std::nullopt;
 }
 

@@ -5,7 +5,6 @@
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
 #include "billing/events/Events.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/money/Amounts.hpp"
 #include "billing/payments/Recorder.hpp"
@@ -449,15 +448,13 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
   return committed(std::nullopt);
 }
 
-/// What both callbacks do after recording: deliver the posting, answer.
-std::optional<boxpp::Failure> answered(BillingService& billing, const boxpp::Uuid& uuid, const boxpp::Outcome<std::optional<boxpp::Failure>>& done) noexcept
+/// What both callbacks answer after recording (the commit delivered the posting).
+std::optional<boxpp::Failure> answered(const boxpp::Outcome<std::optional<boxpp::Failure>>& done) noexcept
 {
   if (!done.ok())
   {
     return done.failure;
   }
-  // A posting the ledger doesn't take now stays in the outbox for chron/ledger_outbox.
-  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return *done.value;
 }
 
@@ -484,7 +481,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing,
     {
       return recordDeposit(billing, tx, uuid, transaction, bodies);
     });
-  return answered(billing, uuid, done);
+  return answered(done);
 }
 
 std::optional<boxpp::Failure> recordPayoutCallback(BillingService& billing,
@@ -498,7 +495,7 @@ std::optional<boxpp::Failure> recordPayoutCallback(BillingService& billing,
     {
       return recordPayout(billing, tx, uuid, transaction, bodies);
     });
-  return answered(billing, uuid, done);
+  return answered(done);
 }
 
 } // namespace billing::psps::payplay

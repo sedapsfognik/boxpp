@@ -11,7 +11,6 @@
 #include "generated/cpp/models/storage/PspData.hpp"
 #include "generated/cpp/models/storage/PspHintsData.hpp"
 #include "generated/cpp/types/CountryId.hpp"
-#include "generated/cpp/types/OutboxRowId.hpp"
 #include "generated/cpp/types/PaymentTransactionRowId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 #include "generated/cpp/types/PlayerPaymentMethodId.hpp"
@@ -25,6 +24,12 @@
 #include <boxpp/service/Outcome.hpp>
 #include <boxpp/service/databases/PostgresConnectionGuard.hpp>
 #include <boxpp/types/Uuid.hpp>
+
+namespace boxpp
+{
+class Outbox;
+class RmqClient;
+} // namespace boxpp
 
 namespace billing
 {
@@ -42,8 +47,13 @@ class BillingStorage
 public:
   /// Lends a connection from the pool: empty when the pool isn't connected.
   using Lender = std::function<std::optional<boxpp::PostgresConnectionGuard>()>;
+  /// The `events` RabbitMQ connection, which exists once the service started.
+  using EventsConnection = std::function<boxpp::RmqClient&()>;
 
-  explicit BillingStorage(Lender lender) noexcept;
+  /// Its transactions begin with the service's `outbox`, so a commit delivers the at-least-once calls they
+  /// wrote (docs/proposals/OUTBOX.md): to `ledgerAdmin` and on `events`. `outbox` and `ledgerAdmin` are the
+  /// service's and outlive the storage.
+  BillingStorage(Lender lender, const boxpp::Outbox& outbox, const billing_api::LedgerServiceAdminClient& ledgerAdmin, EventsConnection events) noexcept;
 
   /// `work` in one transaction: committed when it returns a value, rolled back when it fails. Every
   /// statement waits at most 2 s for a lock (today's code waits forever; a request that can't get its
@@ -57,6 +67,10 @@ public:
 
   /// The same as write(), for work with no value.
   std::optional<boxpp::Failure> writeStatus(const std::function<std::optional<boxpp::Failure>(BillingTx&)>& work) const noexcept;
+
+  /// The storage's members on a transaction boxpp began: the one that records a refused at-least-once call
+  /// (BillingService::onRefused), which commits or rolls back with what is done in it.
+  BillingTx inside(boxpp::SqlTransaction& sql) const noexcept;
 
   // Reads of committed data, one query each on a borrowed connection (BillingTx's of the same name
   // says what each returns).
@@ -91,9 +105,6 @@ public:
   /// The latest rows, one per uuid, of every payment whose latest row has one of `types`.
   boxpp::Outcome<std::vector<PaymentTransactionData>> latestRowsWithTypes(const std::vector<billing_api::TransactionType>& types) const noexcept;
 
-  /// The ids of the pending ledger postings of one payment transaction, oldest first.
-  boxpp::Outcome<std::vector<billing_api::OutboxRowId>> pendingLedgerPostingIds(const boxpp::Uuid& transactionUuid) const noexcept;
-
   /// One provider, std::nullopt when it has no row.
   boxpp::Outcome<std::optional<PspData>> psp(billing_api::PspId id) const noexcept;
 
@@ -125,6 +136,9 @@ private:
   std::optional<boxpp::PostgresConnectionGuard> lend() const noexcept;
 
   Lender lender_;
+  const boxpp::Outbox& outbox_;
+  const billing_api::LedgerServiceAdminClient& ledgerAdmin_;
+  EventsConnection events_;
 };
 
 } // namespace billing

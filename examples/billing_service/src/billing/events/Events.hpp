@@ -13,8 +13,9 @@
 namespace billing::events
 {
 
-// billing's events, written to event_outbox in the caller's transaction and published on RabbitMQ
-// `events` by chron/event_outbox (today's event_outbox and its in-memory notifications).
+// billing's events, published on RabbitMQ `events` at least once (tx.eventsAtLeastOnce(),
+// docs/proposals/OUTBOX.md): written in the caller's transaction, published by boxpp right after it
+// commits and again until RabbitMQ takes them (today's event_outbox and its in-memory notifications).
 
 /// A payment transaction's new status row (today's PlayerTransaction outbox event).
 std::optional<boxpp::Failure> rowRecorded(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept;

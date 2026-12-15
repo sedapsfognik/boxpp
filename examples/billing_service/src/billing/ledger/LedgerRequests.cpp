@@ -1,18 +1,16 @@
 #include "billing/ledger/LedgerRequests.hpp"
 
 #include "billing/core/ExpectValid.hpp"
-#include "billing/core/ModelJson.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestedValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalReturnedValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalWithheldValidator.hpp"
 #include "generated/cpp/models/rmq/DepositApprovedValidator.hpp"
 #include "generated/cpp/models/rmq/WithdrawalPaidValidator.hpp"
-#include "generated/cpp/models/storage/NewLedgerPostingDataValidator.hpp"
 
 #include <string>
-
-#include <boxpp/Fatal.hpp>
+#include <vector>
 
 namespace billing::ledger
 {
@@ -50,29 +48,14 @@ std::optional<billing_api::ExternalRefId> stateRowOf(const PaymentTransactionDat
   return refOf(std::to_string(row.id().value()));
 }
 
-NewLedgerPostingData postingOf(const PaymentTransactionData& row, billing_api::LedgerCall call, const std::string& body) noexcept
-{
-  const std::optional<billing_api::PspPayload> payload = billing_api::PspPayload::create(body).value;
-  if (!payload)
-  {
-    boxpp::fatal("a ledger request doesn't fit a PspPayload");
-  }
-  return expectValid(NewLedgerPostingDataValidator::create({
-                       .transaction_uuid = row.uuid(),
-                       .call             = call,
-                       .body             = *payload,
-                     }),
-                     "NewLedgerPostingData");
-}
-
 } // namespace
 
-std::optional<NewLedgerPostingData> depositApproved(const PaymentTransactionData& row, std::int64_t cents) noexcept
+LedgerPosting depositApproved(const PaymentTransactionData& row, std::int64_t cents) noexcept
 {
   const std::optional<Funds> funds = fundsOf(row, cents);
   if (!funds)
   {
-    return std::nullopt;
+    return LedgerPosting{};
   }
   const DepositApproved request = expectValid(DepositApprovedValidator::create({
                                                 .player_id          = row.player_id(),
@@ -84,15 +67,18 @@ std::optional<NewLedgerPostingData> depositApproved(const PaymentTransactionData
                                                 .house_absorbed_fee = std::nullopt,
                                               }),
                                               "DepositApproved");
-  return postingOf(row, billing_api::LedgerCall::DepositApprove, jsonOf<DepositApproved, DepositApprovedValidator>(request));
+  return [request, payment = row.uuid()](BillingTx& tx)
+  {
+    return tx.ledgerAtLeastOnce(payment).httpAdminPostDepositApprove(std::vector<DepositApproved::Fields>{request.fields()});
+  };
 }
 
-std::optional<NewLedgerPostingData> withdrawalRequested(const PaymentTransactionData& row, std::int64_t totalCents) noexcept
+LedgerPosting withdrawalRequested(const PaymentTransactionData& row, std::int64_t totalCents) noexcept
 {
   const std::optional<Funds> funds = fundsOf(row, totalCents);
   if (!funds)
   {
-    return std::nullopt;
+    return LedgerPosting{};
   }
   const WithdrawalRequested request = expectValid(WithdrawalRequestedValidator::create({
                                                     .player_id        = row.player_id(),
@@ -104,16 +90,18 @@ std::optional<NewLedgerPostingData> withdrawalRequested(const PaymentTransaction
                                                     .bonus_forfeiture = std::nullopt,
                                                   }),
                                                   "WithdrawalRequested");
-  return postingOf(row, billing_api::LedgerCall::WithdrawalRequest, jsonOf<WithdrawalRequested, WithdrawalRequestedValidator>(request));
+  return [request, payment = row.uuid()](BillingTx& tx)
+  {
+    return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalRequest(std::vector<WithdrawalRequested::Fields>{request.fields()});
+  };
 }
 
-std::optional<NewLedgerPostingData>
-withdrawalPaid(const PaymentTransactionData& row, std::int64_t totalCents, std::int64_t feeCents, std::int64_t taxCents) noexcept
+LedgerPosting withdrawalPaid(const PaymentTransactionData& row, std::int64_t totalCents, std::int64_t feeCents, std::int64_t taxCents) noexcept
 {
   const std::optional<Funds> funds = fundsOf(row, totalCents);
   if (!funds)
   {
-    return std::nullopt;
+    return LedgerPosting{};
   }
   // TODO(billing): the tax needs its country (tax_country) in the ledger; today's code keeps it in the
   // pending amount and the payout. Until the country travels with the row, the tax stays in the payout.
@@ -130,16 +118,18 @@ withdrawalPaid(const PaymentTransactionData& row, std::int64_t totalCents, std::
                                                .tax_country    = std::nullopt,
                                              }),
                                              "WithdrawalPaid");
-  return postingOf(row, billing_api::LedgerCall::WithdrawalPay, jsonOf<WithdrawalPaid, WithdrawalPaidValidator>(request));
+  return [request, payment = row.uuid()](BillingTx& tx)
+  {
+    return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalPay(std::vector<WithdrawalPaid::Fields>{request.fields()});
+  };
 }
 
-std::optional<NewLedgerPostingData>
-withdrawalReturned(const PaymentTransactionData& row, std::int64_t totalCents, billing_api::UpdateBalanceReason reason) noexcept
+LedgerPosting withdrawalReturned(const PaymentTransactionData& row, std::int64_t totalCents, billing_api::UpdateBalanceReason reason) noexcept
 {
   const std::optional<Funds> funds = fundsOf(row, totalCents);
   if (!funds)
   {
-    return std::nullopt;
+    return LedgerPosting{};
   }
   const WithdrawalReturned request = expectValid(WithdrawalReturnedValidator::create({
                                                    .player_id      = row.player_id(),
@@ -151,15 +141,18 @@ withdrawalReturned(const PaymentTransactionData& row, std::int64_t totalCents, b
                                                    .reason_id      = reason,
                                                  }),
                                                  "WithdrawalReturned");
-  return postingOf(row, billing_api::LedgerCall::WithdrawalReturn, jsonOf<WithdrawalReturned, WithdrawalReturnedValidator>(request));
+  return [request, payment = row.uuid()](BillingTx& tx)
+  {
+    return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalReturn(std::vector<WithdrawalReturned::Fields>{request.fields()});
+  };
 }
 
-std::optional<NewLedgerPostingData> withdrawalWithheld(const PaymentTransactionData& row, std::int64_t cents, billing_api::UpdateBalanceReason reason) noexcept
+LedgerPosting withdrawalWithheld(const PaymentTransactionData& row, std::int64_t cents, billing_api::UpdateBalanceReason reason) noexcept
 {
   const std::optional<Funds> funds = fundsOf(row, cents);
   if (!funds)
   {
-    return std::nullopt;
+    return LedgerPosting{};
   }
   const WithdrawalWithheld request = expectValid(WithdrawalWithheldValidator::create({
                                                    .player_id      = row.player_id(),
@@ -171,7 +164,10 @@ std::optional<NewLedgerPostingData> withdrawalWithheld(const PaymentTransactionD
                                                    .reason_id      = reason,
                                                  }),
                                                  "WithdrawalWithheld");
-  return postingOf(row, billing_api::LedgerCall::WithdrawalWithhold, jsonOf<WithdrawalWithheld, WithdrawalWithheldValidator>(request));
+  return [request, payment = row.uuid()](BillingTx& tx)
+  {
+    return tx.ledgerAtLeastOnce(payment).httpAdminPostWithdrawalWithhold(std::vector<WithdrawalWithheld::Fields>{request.fields()});
+  };
 }
 
 } // namespace billing::ledger

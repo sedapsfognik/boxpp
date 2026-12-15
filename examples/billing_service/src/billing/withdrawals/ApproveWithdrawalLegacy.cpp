@@ -3,7 +3,6 @@
 #include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/RealIpRule.hpp"
@@ -166,10 +165,6 @@ boxpp::Outcome<PspAnswer> approveWithdrawalLegacy(const BillingService& billing,
       }
       return payOut(tx, billing, *approval.value, **original.value, request);
     });
-  if (paid.ok())
-  {
-    ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
-  }
   return paid;
 }
 
