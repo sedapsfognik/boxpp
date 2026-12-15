@@ -1,7 +1,7 @@
 #pragma once
 
 // The storage port. The engine (engine/Ledger.hpp) implements the posting algorithm once, on top of
-// it; storage/MemoryStorage.hpp and storage/PostgresStorage.hpp implement it. A storage reads
+// it; storage/PostgresStorage.hpp implements it (the tests' tests/support/MemoryStorage.hpp too, the oracle). A storage reads
 // committed data (StorageReader) and opens transactions (StorageTx). No call throws: each returns its
 // value or a StorageFailure (core/StorageResult.hpp).
 //

@@ -141,7 +141,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `ledger/operations/Links.hpp`.
 - **The storage is the ledger's one door to its data** (`../../.claude/rules/service-runtime.md`,
   "Storage"): `ledger/engine/Storage.hpp` (`StorageReader` + `begin()`) and `StorageTx.hpp`, implemented
-  by `ledger/storage/PostgresStorage` and `MemoryStorage`. Every read or write, the startup catalog
+  by `ledger/storage/PostgresStorage` (and, for the differential tests only, `tests/support/MemoryStorage`). Every read or write, the startup catalog
   check included, is a member of both; nothing outside `ledger/storage/` touches SQL or a connection.
 - **The storage hands out validated models, never raw values.** `ledger/engine/Storage.hpp` returns
   the protocol's storage models (`protocol/spec/models/storage/`, every one named `…Data`:

@@ -2,7 +2,7 @@
 
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/engine/Storage.hpp"
-#include "ledger/storage/MemoryStorage.hpp"
+#include "support/MemoryStorage.hpp"
 
 #include <cstdint>
 #include <memory>

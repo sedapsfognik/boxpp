@@ -23,7 +23,7 @@
 #include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/operations/chart/StandardCatalog.hpp"
 #include "ledger/operations/other/OtherOperations.hpp"
-#include "ledger/storage/MemoryStorage.hpp"
+#include "support/MemoryStorage.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/P2pSpec.hpp"
 #include "support/RequestJson.hpp"
