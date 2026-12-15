@@ -1717,8 +1717,6 @@ info:
 resources:
   http: [public, internal]          # one port each
 
-auth: jwt(bearer)                   # every endpoint without its own `auth:` (see "Auth" below)
-
 http/public/get/balance/{userId}:
   summary: "Get user balance by ID with optional currency filter"
   operationId: handleHttpGetBalanceById
@@ -1726,6 +1724,7 @@ http/public/get/balance/{userId}:
   query: GetBalanceByIdParams
   responses:
     200: json::Balance
+  auth: jwt(bearer)                 # see "Auth" below
 
 http/public/post/balance:
   summary: "Get user balance"
@@ -1734,6 +1733,7 @@ http/public/post/balance:
   body: protobuf::GetBalanceRequest
   responses:
     200: protobuf::Balance
+  auth: jwt(bearer)
 
 http/internal/post/balance:
   summary: "Internal endpoint with API key"
@@ -1761,8 +1761,7 @@ http/internal/post/balance:
   - `query:` — URL path parameters + query string (validated together as one model)
   - `body: <encoding>::<Model>` — the body and its wire format: `json::`, `protobuf::`, or
     `multipart::` (file uploads and form fields); `json::array<Model>` is a list of models
-- **Auth:** `auth: <credential>(<place>)`, on the endpoint or at the root for every endpoint
-  (next section)
+- **Auth:** `auth: <credential>(<place>)` on the endpoint; none for a public one (next section)
 
 ### Auth
 
@@ -1780,16 +1779,15 @@ auth: jwt(bearer)             # a JWT, as `authorization: Bearer <token>`
   `exp`, when it has one). Each `resources.http` server has its own settings, so its own key.
 - **The place** is `header <name>` (lowercase), `query <name>`, or `bearer`, the `authorization`
   header with the `Bearer` scheme. `jwt(header <name>)` and `jwt(query <name>)` work too.
-- **A root `auth:`** applies to every HTTP endpoint of the spec that has none of its own; an
-  endpoint's `auth:` replaces it, and `auth: none` makes an endpoint public under a root `auth:`.
-  Without either the endpoint is public.
+- **Each endpoint states its own `auth:`**; an endpoint without one is public. There is no
+  service-wide default: a root `auth:` is refused, and so is `auth: none` (leave the key out).
 - A request without the credential, or with a wrong one, is answered 401 with a JSON Error before
   anything is validated; a spec doesn't declare the 401.
 - **The generated clients send it** where the called spec says: the key from the client's settings
   (`api_key`), a token from its JWT provider; nothing while it has none.
 - Only these long forms are read: `authorization:` is refused with the `auth:` to write instead, and
   so are the short forms (`api_key` → `key(header x-api-key)`, `jwt` → `jwt(bearer)`).
-- `examples/demo_service` has one endpoint per form (its admin endpoints under the root
+- `examples/demo_service` has one endpoint per form (its admin endpoints with
   `key(header x-api-key)`; `/notes/feed`, `/echo/bearer` and `/echo/jwt` on its public server), and
   `tests/ClientTest.cpp` checks where its generated clients put each credential.
 
@@ -1808,20 +1806,18 @@ Copy any block below as the starting point for your own service.
 #### HTTP (public, JWT, or API-key)
 
 ```yaml
-auth: key(header x-api-key)        # every HTTP endpoint without its own `auth:`
-
-http/public/get/health:            # GET /health on the public server
+http/public/get/health:            # GET /health on the public server — no `auth:`, public
   operationId: handleHttpDemoHealth
-  auth: none                       # public
   responses:
     200: json::HealthResponse
 
-http/admin/post/echo:              # POST /echo on the admin server — the root's API key
+http/admin/post/echo:              # POST /echo on the admin server — API-key protected
   operationId: handleHttpDemoEcho
   headers: [x-request-id]
   body: json::EchoRequest
   responses:
     200: json::EchoResponse
+  auth: key(header x-api-key)      # or key(query …), key(bearer), jwt(bearer)
 ```
 
 Each `resources.http` name is a server with its own port; an endpoint is

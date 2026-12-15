@@ -592,7 +592,7 @@ class TestCalledServices(unittest.TestCase):
 
 
 class TestAuth(unittest.TestCase):
-    """`auth: <credential>(<place>)` on an HTTP endpoint, or at the root for every endpoint."""
+    """`auth: <credential>(<place>)` on an HTTP endpoint; none at the root."""
 
     def ops(self, root=None, **endpoints):
         keys = {k: dict(_HEALTH, **v) for k, v in endpoints.items()}
@@ -613,15 +613,16 @@ class TestAuth(unittest.TestCase):
                 self.assertEqual(op["derivedStatuses"], [401, 500])
                 self.assertEqual(gen.auth_text(op["auth"]), text)
 
-    def test_root_auth_and_none(self):
-        ops = self.ops("key(header x-api-key)", **{"http/main/get/a": {}, "http/main/get/b": {"auth": "jwt(bearer)"},
-                                                   "http/main/get/health": {"auth": "none"}})
-        self.assertEqual(ops["http/main/get/a"]["auth"]["name"], "x-api-key", "the root's, without its own")
-        self.assertEqual(ops["http/main/get/b"]["auth"]["credential"], "jwt", "its own replaces the root's")
-        self.assertNotIn("auth", ops["http/main/get/health"], "`auth: none`: public")
+    def test_per_endpoint_only(self):
+        ops = self.ops(**{"http/main/get/a": {"auth": "key(header x-api-key)"}, "http/main/get/health": {}})
+        self.assertEqual(ops["http/main/get/a"]["auth"]["name"], "x-api-key")
+        self.assertNotIn("auth", ops["http/main/get/health"], "no `auth:`: public")
         self.assertEqual(ops["http/main/get/health"]["derivedStatuses"], [500])
-        self.assertNotIn("auth", self.ops(**{"http/main/get/a": {}})["http/main/get/a"], "no auth anywhere: public")
-        self.assertNotIn("auth", self.ops(**{"http/main/get/a": {"auth": "none"}})["http/main/get/a"])
+        for root in ("key(header x-api-key)", "none"):
+            with self.subTest(root=root):
+                with self.assertRaisesRegex(svc.ServiceSpecError, r"`auth:` at the root — auth is set per endpoint: give each "
+                                                                  r"HTTP endpoint its own `auth:`"):
+                    self.ops(root, **{"http/main/get/a": {}})
 
     def test_endpoint_header_per_place(self):
         for text, call in (("key(header x-api-key)", 'BOXPP_AUTH_KEY(req, res, service->getHttpSettings(BOXPP_ENDPOINT_handleHealth_SERVER), '
@@ -642,7 +643,6 @@ class TestAuth(unittest.TestCase):
         for where, value, message in (
                 ("endpoint", "api_key", r"api_key — write it in full: `auth: key\(header x-api-key\)`"),
                 ("endpoint", "jwt", r"jwt — write it in full: `auth: jwt\(bearer\)`"),
-                ("root", "api_key", r"`auth:` api_key — write it in full: `auth: key\(header x-api-key\)`"),
                 ("endpoint", {"type": "api_key"}, "one value, not a mapping"),
                 ("endpoint", 7, "`auth:` 7"),
                 ("endpoint", "basic(header x)", "the credential is `key` .* or `jwt` .*, not `basic`"),
@@ -656,13 +656,10 @@ class TestAuth(unittest.TestCase):
                 ("endpoint", "key(header X-Api-Key)", r"header names are lowercase — `auth: key\(header x-api-key\)`"),
                 ("endpoint", "key(header x_key!)", "is not a header name"),
                 ("endpoint", "key(query a&b)", "is not a query parameter name"),
-                ("root", "none", "`auth: none` at the root says nothing")):
+                ("endpoint", "none", "none — a public endpoint has no `auth:`; leave it out")):
             with self.subTest(where=where, value=value):
                 with self.assertRaisesRegex(svc.ServiceSpecError, message):
-                    if where == "root":
-                        self.ops(value, **{"http/main/get/x": {}})
-                    else:
-                        self.ops(**{"http/main/get/x": {"auth": value}})
+                    self.ops(**{"http/main/get/x": {"auth": value}})
 
     def test_authorization_is_gone(self):
         for where, old, long_form in (("endpoint", "api_key", "key(header x-api-key)"), ("endpoint", "jwt", "jwt(bearer)"),

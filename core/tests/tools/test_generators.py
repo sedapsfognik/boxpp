@@ -817,14 +817,13 @@ _SERVICE = """
     resources:
       http: [main]
 
-    auth: key(header x-api-key)
-
     http/main/get/items/{id}:
       headers: [x-request-id]
       query: ItemRef
       responses:
         200: json::Item
         404: json::Error
+      auth: key(header x-api-key)
 
     http/main/put/items:
       operationId: handlePutItem
@@ -1001,7 +1000,7 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn("transport_->put(url", client)
         self.assertIn("transport_->patch(url", client)
         self.assertIn("transport_->remove(url, headers, timeoutMs_)", client)   # `delete` is a keyword
-        # The credential goes where each endpoint's `auth:` says: the root's header, a query parameter,
+        # The credential goes where each endpoint's `auth:` says: a header, a query parameter,
         # authorization: Bearer with the key or a token of the JWT provider.
         self.assertIn("// GET /items/{id}  [auth: key(header x-api-key)]", header)
         self.assertIn('std::map<std::string, std::string> headers = credentialHeader("x-api-key", apiKey_);', client)

@@ -26,21 +26,19 @@ resources:
   websocket: [public, admin]  # public: echo, notes by id; admin: store notes, latest notes
   tgbot: [main, support]   # main: /start, /say, /note + plain text; support: /start, /notes
 
-# What every HTTP endpoint checks unless it says otherwise: the server's `api_key` setting, in the
-# x-api-key header. An endpoint's own `auth:` replaces it (the public server shows the other places:
-# a query parameter, a bearer key, a JWT); `auth: none` makes it public.
-auth: key(header x-api-key)
+# Each HTTP endpoint says what it checks with its own `auth:` (none: public). The admin endpoints take the
+# admin server's `api_key` in the x-api-key header; the public server shows the other places (a query
+# parameter, a bearer key, a JWT).
 
 http/public/get/health:
   summary: "Health check"
   description: "Returns the service running status. Public."
   operationId: handleHttpDemoHealth
-  auth: none
   responses:
     200: json::HealthResponse
 
 # The three other places a credential may be, one endpoint each on the public server (with the public
-# server's own `api_key` and `jwt_hs512key`); the admin endpoints below take the root's x-api-key header.
+# server's own `api_key` and `jwt_hs512key`); the admin endpoints below take the x-api-key header.
 
 http/public/get/notes/feed:
   summary: "Every stored note, for a reader that can only put its key in the URL"
@@ -78,12 +76,13 @@ http/admin/post/echo:
   description: >
     Demonstrates an authorized HTTP endpoint with a JSON body and a required
     header. Validates the EchoRequest body against the model spec and returns
-    the same text in an EchoResponse. Requires the x-api-key header (the root `auth:`).
+    the same text in an EchoResponse. Requires the x-api-key header (`auth: key(header x-api-key)`).
   operationId: handleHttpDemoEcho
   headers: [x-request-id]
   body: json::EchoRequest
   responses:
     200: json::EchoResponse
+  auth: key(header x-api-key)
 
 http/admin/post/notes:
   summary: "Store a note (API-key protected)"
@@ -96,6 +95,7 @@ http/admin/post/notes:
   body: json::CreateNoteRequest
   responses:
     200: json::Note
+  auth: key(header x-api-key)
 
 http/admin/get/notes:
   summary: "List stored notes (API-key protected)"
@@ -105,6 +105,7 @@ http/admin/get/notes:
   operationId: handleHttpDemoListNotes
   responses:
     200: json::NoteList
+  auth: key(header x-api-key)
 
 http/admin/get/notes/{public_id}:
   summary: "Get one note by its public id (API-key protected)"
@@ -119,6 +120,7 @@ http/admin/get/notes/{public_id}:
   responses:
     200: json::Note
     404: json::Error # No note with that public id
+  auth: key(header x-api-key)
 
 # WebSocket: ws/<server>/<Model>. <server> is a resources.websocket name, and
 # clients connect to ws://host:port/<server>; every message is an envelope

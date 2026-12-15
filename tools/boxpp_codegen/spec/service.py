@@ -191,12 +191,12 @@ BODYLESS_METHODS = ("get", "delete")
 
 PATH_PARAM = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
-# `auth: <credential>(<place>)`: what an endpoint checks, and where the caller puts it.
+# An endpoint's `auth: <credential>(<place>)`: what it checks, and where the caller puts it. Without
+# `auth:` an endpoint is public; there is no root-level default.
 #   key  a static secret: the server's `api_key` setting, compared
 #   jwt  a signed token: verified with the server's `jwt_hs512key` (HMAC-SHA512 and `exp`)
 # Places: `header <name>` (lowercase), `query <name>`, `bearer` (`authorization: Bearer <value>`, RFC 6750).
 AUTH_CREDENTIALS = ("key", "jwt")
-AUTH_NONE = "none"
 _AUTH_FORMS = "`auth: key(header x-api-key)`, `key(query access_key)`, `key(bearer)` or `jwt(bearer)`"
 # The short forms of before 2026-12-15, refused with their long form.
 _AUTH_SHORT = {"api_key": "key(header x-api-key)", "jwt": "jwt(bearer)"}
@@ -205,8 +205,8 @@ _HEADER_NAME = re.compile(r"[a-z][a-z0-9-]*")
 _QUERY_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
 
 
-def parse_auth(key: str, value) -> Optional[Dict[str, str]]:
-    """`auth: <credential>(<place>)` → {credential, place, name}; None for `auth: none`.
+def parse_auth(key: str, value) -> Dict[str, str]:
+    """An endpoint's `auth: <credential>(<place>)` → {credential, place, name}.
 
         auth: key(header x-api-key)   the `api_key` setting, in the header x-api-key
         auth: key(query access_key)   the `api_key` setting, as the query parameter access_key
@@ -221,13 +221,13 @@ def parse_auth(key: str, value) -> Optional[Dict[str, str]]:
     if not isinstance(value, str):
         raise ServiceSpecError(f"{where} {value!r} — {_AUTH_FORMS}")
     text = value.strip()
-    if text == AUTH_NONE:
-        return None
+    if text == "none":
+        raise ServiceSpecError(f"{where} none — a public endpoint has no `auth:`; leave it out")
     if text in _AUTH_SHORT:
         raise ServiceSpecError(f"{where} {text} — write it in full: `auth: {_AUTH_SHORT[text]}`")
     m = _AUTH.match(text)
     if not m:
-        raise ServiceSpecError(f"{where} {text!r} — `<credential>(<place>)`: {_AUTH_FORMS} (`auth: none` for "
+        raise ServiceSpecError(f"{where} {text!r} — `<credential>(<place>)`: {_AUTH_FORMS} (no `auth:` for "
                                f"a public endpoint)")
     credential, place_text = m.group(1), m.group(2).split()
     if credential not in AUTH_CREDENTIALS:
@@ -267,15 +267,12 @@ def _reject_authorization(key: str, block: Dict) -> None:
                            f"`auth: {long_form}`")
 
 
-def service_auth(spec: Dict) -> Optional[Dict[str, str]]:
-    """The root `auth:`: what every HTTP endpoint without its own checks. None without one."""
+def _reject_root_auth(spec: Dict) -> None:
+    """Auth is set per endpoint: a root `auth:` (or `authorization:`) is refused."""
     _reject_authorization("", spec)
-    if "auth" not in spec:
-        return None
-    if isinstance(spec["auth"], str) and spec["auth"].strip() == AUTH_NONE:
-        raise ServiceSpecError("`auth: none` at the root says nothing — leave the root `auth:` out, or name the "
-                               f"credential every endpoint checks: {_AUTH_FORMS}")
-    return parse_auth("", spec["auth"])
+    if "auth" in spec:
+        raise ServiceSpecError("`auth:` at the root — auth is set per endpoint: give each HTTP endpoint its own "
+                               f"`auth:` ({_AUTH_FORMS}); an endpoint without one is public")
 
 
 # A payload is `<encoding>::<type>`: the wire format, then a model or `array<Model>`.
@@ -462,7 +459,7 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
                                f"`ClientSettings` fields of its settings model (`settings:`), and the service builds "
                                f"their generated clients from them over clientTransport()")
     operations: List[Dict[str, str]] = []
-    root_auth = service_auth(spec)
+    _reject_root_auth(spec)
     service_wide = http_responses("responses", spec.get("responses"), "the service's `responses:`")
     for status in service_wide:
         if 200 <= status < 300:
@@ -564,9 +561,8 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
         if path_model:
             operation["pathModel"] = path_model
         _reject_authorization(key, op)
-        auth = parse_auth(key, op["auth"]) if "auth" in op else root_auth
-        if auth is not None:
-            operation["auth"] = auth
+        if "auth" in op:
+            operation["auth"] = parse_auth(key, op["auth"])
 
         responses = http_responses(key, op.get("responses"))
         for status, entry in service_wide.items():

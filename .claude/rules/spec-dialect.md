@@ -64,8 +64,8 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   model; a read that needs a structured body is a POST.
 - **Auth is `auth: <credential>(<place>)`, long forms only** (decided 2026-12-15): `key` or `jwt`,
   in `header <name>`, `query <name>` or `bearer`. No short forms (`api_key`, `jwt`), no
-  `authorization:` key, no `basic` (not now). A root `auth:` covers every HTTP endpoint without its
-  own; `auth: none` makes one public.
+  `authorization:` key, no `basic` (not now). Each endpoint states its own `auth:`; without one it is
+  public. No service-wide default (a root `auth:` is refused) and no `auth: none`.
 - **Header names are lowercase, everywhere** (decided 2026-12-15): the spec's `headers:` and
   `auth:`, `models/http_headers/<name>.yaml`, the generated clients, every lookup in code. An
   uppercase letter in a spec header is refused with the lowercase form.
@@ -275,7 +275,7 @@ properties:
   spec doesn't declare doesn't compile. `Result::of(outcome)` answers a `boxpp::Outcome` of the
   2xx's body (`Outcome<void>` for `none`): its failure gets the status its kind maps to only when
   declared here (`json::Error` or `none`), else boxpp's 500 (`service-runtime.md`, "Handlers").
-- `auth: <credential>(<place>)` (`spec/service.py` `parse_auth`, `service_auth`):
+- `auth: <credential>(<place>)`, on the endpoint (`spec/service.py` `parse_auth`):
 
   ```
   auth: key(header x-api-key)    the server's api_key setting, in the header x-api-key
@@ -285,9 +285,8 @@ properties:
   ```
 
   `<credential>` is `key` or `jwt`; `<place>` is `header <name>` (lowercase), `query <name>`
-  (letters, digits, `_ . -`) or `bearer`. A root `auth:` applies to every HTTP endpoint without
-  its own; an endpoint's `auth:` replaces it, `auth: none` makes it public. With neither the
-  endpoint is public. The server reads the credential where it says (`HttpCredentials.hpp`) and
+  (letters, digits, `_ . -`) or `bearer`. An endpoint without `auth:` is public; there is no
+  service-wide default. The server reads the credential where it says (`HttpCredentials.hpp`) and
   answers 401 without it; the generated clients send the key or a token there.
 - **Rejected with an error:**
   - `schema:` / `$ref:` / `type:` in a response
@@ -296,7 +295,8 @@ properties:
   - `authorization:` (root or endpoint), with the `auth:` to write; `auth: api_key` / `auth: jwt`,
     with their long forms (`key(header x-api-key)`, `jwt(bearer)`); `auth:` as a mapping; another
     credential (`basic(…)`) or place; `header`/`query` without a name, `bearer` with one; a header
-    name with an uppercase letter (with the lowercase form); a root `auth: none`
+    name with an uppercase letter (with the lowercase form); `auth: none`; `auth:` at the root (auth is
+    set per endpoint)
   - a header in `headers:` with an uppercase letter, with the lowercase form
   - a response as a mapping (`"200": {application/json: …}`, `description:`), a
     declared 401 or 500, or no 2xx / two 2xx

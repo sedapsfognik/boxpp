@@ -127,7 +127,7 @@ int main()
                                                      return std::string("the-token");
                                                    });
 
-  // auth: none — no credential anywhere.
+  // No `auth:` — no credential anywhere.
   transport->reply = {200, "application/json", R"({"status": "ok"})", {}};
   publicServer.httpDemoHealth();
   expect(transport->last.url == "http://localhost:9080/health" && headerOf(transport->last, "authorization").empty() &&
