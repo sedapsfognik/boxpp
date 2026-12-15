@@ -35,10 +35,14 @@ class the team writes) and the storage (one class, below).
   `orders_postgres`, `bus_rmq`; `spec/settings.py`); the spec's `settings: <Model>` derives from it
   and adds the service's own fields, or the generated one is used as it is. The settings JSON is that
   model, flat. Settings models refuse a key they have no field for (`unknownField`), so a missing,
-  misspelt or leftover resource fails the read. `main()` reads the JSON with
-  `<SettingsModel>Validator::create<NlohmannJsonReader>`, constructs the written class from the model
-  (`BillingService(const BillingSettings&)`) and calls `start()` (`examples/demo_service/main.cpp`):
-  no second check, no name matching, nothing to build "later".
+  misspelt or leftover resource fails the read. The generated base reads it (`readSettings(json)`);
+  the written class is built from the model (`BillingService(const BillingSettings&)`): no second
+  check, no name matching, nothing to build "later".
+- **`main()` is boxpp's**: `return boxpp::runService<<Name>>(argc, argv);` (`RunService.hpp`, the
+  non-template parts in `detail/ServiceMain.cpp`). It takes `<program> <settings.json>`, reads the
+  settings, initialises libcurl, builds the service, `start()`s it and destroys it before libcurl's
+  cleanup; 0 after a clean shutdown, 1 with the reason on stderr (usage, an unreadable file, refused
+  settings, a failed start). A service's `main.cpp` is that one line.
 - The generated base hands `BaseService` each resource's settings by name from its typed field
   (`resourcesOf()`, a `boxpp::ServiceResources`: pointers that share the model), and keeps the model:
   `settings()`.

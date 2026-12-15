@@ -583,6 +583,10 @@ class TestServiceSettings(unittest.TestCase):
         self.assertIn("  std::shared_ptr<const OrdersSettings> settings_;", header)
         self.assertNotIn("return", header)
         self.assertIn("    : OrdersServiceBase(std::make_shared<const OrdersSettings>(settings))", impl)
+        # boxpp::runService reads the settings JSON through the generated base.
+        self.assertIn("  static boxpp::CreateResult<OrdersSettings> readSettings(const std::string& json) noexcept;", header)
+        self.assertIn("  return OrdersSettingsValidator::create<boxpp::NlohmannJsonReader>(json);", impl)
+        self.assertIn('#include "generated/cpp/models/OrdersSettingsValidator.hpp"', impl)
         self.assertIn("  return *settings_;", impl)
         self.assertNotIn("throw", impl)
 

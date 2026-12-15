@@ -338,13 +338,15 @@ def generate_header(spec: Dict) -> str:
 {base_include_line}
 #include <boxpp/service/BaseService.hpp>
 #include <boxpp/service/ServiceResources.hpp>
+#include <boxpp/model/CreateResult.hpp>
 #include "generated/cpp/models/{model_include}.hpp"
 #include <memory>
+#include <string>
 
 // What the spec generates for {service_name}: its resources, settings and routes. The team
 // writes `class {service_name} final : public {base}` (src/{service_name}.hpp), the one entry point to
-// the business logic, with onInit() and onShutdown(); main() reads the settings JSON into a
-// {model} and constructs that one from it.
+// the business logic, with onInit() and onShutdown(); main() (boxpp::runService) reads the settings
+// JSON into a {model} and constructs that one from it.
 class {base} : public boxpp::BaseService {{
  public:
   /// The model the settings JSON is read into (`{model}Validator::create<…>(json)`): every resource
@@ -352,6 +354,10 @@ class {base} : public boxpp::BaseService {{
   /// service's own fields; a key it doesn't know is refused. Valid by construction, so the service is
   /// never built from settings it can't run with.
   using SettingsModel = {model};
+
+  /// The settings JSON read into the settings model (`boxpp::runService` does it): the model, or every
+  /// problem (a missing, misspelt or unknown key, a value its field refuses).
+  static boxpp::CreateResult<{model}> readSettings(const std::string& json) noexcept;
 
   /// The class the handler macros register their routes for (`ServiceType::GeneratedBase`), so a
   /// handler of the written {service_name} binds here.
@@ -480,13 +486,16 @@ void {base}::setupChronRoutes() noexcept
 """
 
     model = settings_model(spec).model
+    model_include = settings_model(spec).include
 
     return f"""{_banner(spec)}
 #include "generated/cpp/service/{service_name}/{base}.hpp"
+#include "generated/cpp/models/{model_include}Validator.hpp"
 #include "settings/BaseSettings.hpp"
 #include "settings/HttpSettings.hpp"
 
 #include <boxpp/Fatal.hpp>
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <boxpp/service/RouteRegistry.hpp>
 #include <optional>
 #include <string>
@@ -513,6 +522,11 @@ boxpp::ServiceResources {base}::resourcesOf(const std::shared_ptr<const {model}>
   return {{
 {_resources_of(resources)}
   }};
+}}
+
+boxpp::CreateResult<{model}> {base}::readSettings(const std::string& json) noexcept
+{{
+  return {model}Validator::create<boxpp::NlohmannJsonReader>(json);
 }}
 
 const {model}& {base}::settings() const noexcept

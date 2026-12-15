@@ -1632,8 +1632,11 @@ private:
 
 - Its methods may be defined in several `.cpp` files by area (`DemoService.cpp`,
   `DemoServiceNotes.cpp`, …); the header is one.
-- `main()` reads the settings JSON into the service's settings model, constructs `DemoService` from it
-  and calls `start()`: that object owns everything.
+- `main()` is boxpp's: `int main(int argc, char** argv) { return boxpp::runService<DemoService>(argc, argv); }`
+  (`<boxpp/service/RunService.hpp>`). `demo_service <settings.json>` reads the settings JSON into the
+  service's settings model, initialises libcurl, constructs `DemoService` from the model and calls
+  `start()` (that object owns everything), and destroys it before libcurl's cleanup: exit code 0 after a
+  clean shutdown, 1 with the reason on stderr (usage, an unreadable file, refused settings, a failed start).
 - Every handler gets it as its **first parameter**, `DemoService& service`, written like the
   others, calls one method and answers its result:
 
@@ -2175,17 +2178,12 @@ properties:
 ```
 
 Every field is required and a settings model refuses a key it has no field for (boxpp's settings models
-and the generated one are strict; the derived one inherits it). `main()` reads it and builds the service
-from it:
+and the generated one are strict; the derived one inherits it). `boxpp::runService<OrdersService>` (the
+service's `main()`) reads it (`OrdersService::readSettings(json)`, the generated base's) and builds the
+service from it, `OrdersService(const OrdersSettings&)`; refused settings stop it with every problem:
 
-```cpp
-const boxpp::CreateResult<OrdersSettings> settings = OrdersSettingsValidator::create<boxpp::NlohmannJsonReader>(json);
-if (!settings.ok() || !settings.model)
-{
-  std::cerr << "Error in settings: " << settings.error.value_or("refused") << std::endl;   // every problem
-  return 1;
-}
-const auto service = std::make_unique<OrdersService>(*settings.model);   // OrdersService(const OrdersSettings&)
+```
+Error in settings: [orders_postgres] is required; [order_postgres] is not a field of OrdersSettings (…)
 ```
 
 The service's constructor, its members, handlers and `onInit()` read it as `settings()`, a
