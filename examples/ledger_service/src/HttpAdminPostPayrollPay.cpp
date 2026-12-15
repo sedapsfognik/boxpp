@@ -1,21 +1,11 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPayrollPay.hpp"
 
-#include "glue/Batch.hpp"
-#include "glue/Receipts.hpp"
-#include "ledger/operations/other/OtherOperations.hpp"
+#include "LedgerService.hpp"
 
 // POST /payroll/pay on the `admin` server - pay (or take back) money for work.
 // Payroll: house_payroll_expense ↔ available.
 
-namespace
+BOXPP_HTTP(LedgerService, LedgerService& service, PayrollPaid items)
 {
-Receipt postItem(const PayrollPaid& body) noexcept
-{
-  return ledger_service::receiptOfPosting(ledger::operations::payroll::paid(body));
-}
-} // namespace
-
-BOXPP_HTTP(LedgerService, PayrollPaid items)
-{
-  return Result::multiStatus(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(service.postEach(items, &LedgerService::payrollPaid));
 }

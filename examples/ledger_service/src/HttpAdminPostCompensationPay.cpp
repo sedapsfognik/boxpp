@@ -1,21 +1,11 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCompensationPay.hpp"
 
-#include "glue/Batch.hpp"
-#include "glue/Receipts.hpp"
-#include "ledger/operations/other/OtherOperations.hpp"
+#include "LedgerService.hpp"
 
 // POST /compensation/pay on the `admin` server - compensation: the house makes good a problem it caused.
 // Compensation: house_compensation_expense → available.
 
-namespace
+BOXPP_HTTP(LedgerService, LedgerService& service, CompensationPaid items)
 {
-Receipt postItem(const CompensationPaid& body) noexcept
-{
-  return ledger_service::receiptOfPosting(ledger::operations::compensation::paid(body));
-}
-} // namespace
-
-BOXPP_HTTP(LedgerService, CompensationPaid items)
-{
-  return Result::multiStatus(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(service.postEach(items, &LedgerService::compensationPaid));
 }

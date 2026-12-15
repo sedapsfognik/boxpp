@@ -1,4 +1,4 @@
-#include "generated/cpp/service/LedgerService/LedgerService.hpp"
+#include "LedgerService.hpp"
 #include "generated/cpp/settings/Settings.hpp"
 #include "generated/cpp/settings/SettingsValidator.hpp"
 #include "settings/BaseSettings.hpp"
@@ -15,11 +15,12 @@
 #include <boxpp/service/BaseService.hpp>
 
 // Ledger service entrypoint — the canonical main() of a service built on the boxpp service
-// runtime: read the settings JSON, validate it into a Settings model and hand it to the service.
-// BaseService::start() checks that the settings declare exactly the spec's resources, creates them
-// (two HTTP servers, the `ledger` PostgreSQL pool, the `payments` RabbitMQ connection, the
-// scheduler), registers the routes, calls onInit() — which builds the ledger — and serves until
-// shutdown.
+// runtime: read the settings JSON, validate it into a Settings model and hand it to the service
+// (LedgerService, src/LedgerService.hpp, over the generated LedgerServiceBase): the one object that
+// owns everything. BaseService::start() checks that the settings declare exactly the spec's
+// resources, creates them (two HTTP servers, the `ledger` and `ledger_replica` PostgreSQL pools, the
+// `payments` RabbitMQ connection, the scheduler), registers the routes, calls onInit() — which
+// builds the ledger — and serves until shutdown.
 
 int main(int argc, char** argv)
 {

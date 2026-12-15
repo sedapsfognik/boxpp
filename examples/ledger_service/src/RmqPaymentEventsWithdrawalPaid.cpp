@@ -1,18 +1,12 @@
 #include "generated/cpp/service/LedgerService/endpoints/RmqPaymentEventsWithdrawalPaid.hpp"
 
-#include "glue/LedgerLifetime.hpp"
-#include "glue/RmqAnswers.hpp"
-#include "ledger/operations/payments/PaymentsOperations.hpp"
+#include "LedgerService.hpp"
 
 // Queue payment_events, message WithdrawalPaid (`event: withdrawal_paid`): the RabbitMQ twin of
-// POST /withdrawal/pay. Publishes an EntryPosted to ledger.events.
+// POST /withdrawal/pay. Publishes an EntryPosted to ledger.events; Unavailable requeues the message,
+// a refusal nacks it.
 
-BOXPP_RMQ(LedgerService, WithdrawalPaid body)
+BOXPP_RMQ(LedgerService, LedgerService& service, WithdrawalPaid body)
 {
-  if (!body)
-  {
-    return boxpp::RmqResult<EntryPosted>::makeError("an empty WithdrawalPaid");
-  }
-  return ledger_service::rmqAnswerOf(ledger_service::engine().post(ledger::operations::withdrawal::paid(*body)),
-                                     body->transaction_id().value() + ":withdrawal_paid");
+  return body ? Result::of(service.withdrawalPaidEvent(*body)) : Result::makeError("an empty WithdrawalPaid");
 }

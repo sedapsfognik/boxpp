@@ -3,8 +3,10 @@
 A double-entry ledger as a boxpp service: HTTP `public` (reads) and `admin` (postings), RabbitMQ
 `payments` (payment events in, `EntryPosted` out), `chron/reconcile`, PostgreSQL `ledger`. The spec
 is `protocol/spec/service/LedgerService.yaml`; handlers are `src/<EndpointHeaderName>.cpp`;
-`src/glue/` wires the engine (`LedgerLifetime.cpp` starts it, `Receipts.cpp` / `RmqAnswers.cpp` turn
-outcomes into answers, `LedgerReads.cpp` serves the reads). The engine is the library in `src/ledger/` (its own README), its tests in `tests/`.
+`src/LedgerService.hpp` is the service class over the generated `LedgerServiceBase`, the one entry
+point to the business logic: it holds the engine as members (built in `onInit()`, no globals), has
+one method per operation (defined by area in `src/LedgerService<Area>.cpp`) and turns outcomes into
+Receipts and `boxpp::Outcome`s. The engine is the library in `src/ledger/` (its own README), its tests in `tests/`.
 `README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the
 map from every platform balance operation (`UpdateBalanceReason`) to its endpoint — keep it in
 step when an endpoint or operation changes.
@@ -177,8 +179,12 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   (`CoreTest.cpp`, `Chart.MigrationCatalogRowsMatchTheChartAndEnums`).
 - Every posting endpoint takes a list (`array<Model>`) and answers 207 Multi-Status with a list of
   Receipts, each its item's status (refusals and `Unavailable` included; never a 5xx for one item):
-  the handler is `return Result::multiStatus(ledger_service::postEach(items, postItem));` (`src/glue/Batch.hpp`) over a per-item `postItem`
-  that is one line, `return ledger_service::receiptOfPosting(ledger::operations::<area>::<fn>(body));`,
-  so every outcome becomes the same Receipt (`refusedReceipt()` for what the handler refuses
-  itself). RabbitMQ handlers answer through `rmqAnswerOf()`. `src/glue/` is glue only: the engine's
-  start, outcomes as answers, and reads as the API's models through `toAncestor`.
+  the handler is `return Result::multiStatus(service.postEach(items, &LedgerService::<operation>));`
+  (`src/LedgerService.tpp`) over the operation's method, which is one line,
+  `return receiptOfPosting(ledger::operations::<area>::<fn>(request));`, so every outcome becomes
+  the same Receipt (`refusedReceipt()` for what the service refuses itself, a rollback's missing
+  target). Every other handler is `return Result::of(service.<method>(…));` (reads:
+  `boxpp::Outcome<Model>`, NotFound → 404, Unavailable → 503; RabbitMQ: `Outcome<EntryPosted>`,
+  Unavailable requeued, a refusal nacked; the chron job `Outcome<void>`). Handlers hold no logic;
+  nothing a handler reaches is global: the engine, its storages and the reconciliation checkpoint
+  are `LedgerService`'s members.

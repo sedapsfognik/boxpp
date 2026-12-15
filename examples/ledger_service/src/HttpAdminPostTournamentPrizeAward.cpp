@@ -1,21 +1,11 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentPrizeAward.hpp"
 
-#include "glue/Batch.hpp"
-#include "glue/Receipts.hpp"
-#include "ledger/operations/other/OtherOperations.hpp"
+#include "LedgerService.hpp"
 
 // POST /tournament/prize/award on the `admin` server - a prize from the pool (the house covers an overlay).
 // AwardTournamentPrizes: tournament_pool(t) → available; house_overlay_expense covers what the pool lacks.
 
-namespace
+BOXPP_HTTP(LedgerService, LedgerService& service, TournamentPrizeAwarded items)
 {
-Receipt postItem(const TournamentPrizeAwarded& body) noexcept
-{
-  return ledger_service::receiptOfPosting(ledger::operations::tournament::prizeAwarded(body));
-}
-} // namespace
-
-BOXPP_HTTP(LedgerService, TournamentPrizeAwarded items)
-{
-  return Result::multiStatus(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(service.postEach(items, &LedgerService::tournamentPrizeAwarded));
 }

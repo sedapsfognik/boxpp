@@ -1,21 +1,11 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostWithdrawalRequest.hpp"
 
-#include "glue/Batch.hpp"
-#include "glue/Receipts.hpp"
-#include "ledger/operations/payments/PaymentsOperations.hpp"
+#include "LedgerService.hpp"
 
 // POST /withdrawal/request on the `admin` server: WithdrawalRequested. Available → pending withdrawal.
 // Each step of a withdrawal is its own entry, keyed by the transaction and the step.
 
-namespace
+BOXPP_HTTP(LedgerService, LedgerService& service, WithdrawalRequested items)
 {
-Receipt postItem(const WithdrawalRequested& body) noexcept
-{
-  return ledger_service::receiptOfPosting(ledger::operations::withdrawal::requested(body));
-}
-} // namespace
-
-BOXPP_HTTP(LedgerService, WithdrawalRequested items)
-{
-  return Result::multiStatus(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(service.postEach(items, &LedgerService::withdrawalRequested));
 }

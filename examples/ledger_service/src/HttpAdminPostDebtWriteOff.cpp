@@ -1,21 +1,11 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDebtWriteOff.hpp"
 
-#include "glue/Batch.hpp"
-#include "glue/Receipts.hpp"
-#include "ledger/operations/payments/PaymentsOperations.hpp"
+#include "LedgerService.hpp"
 
 // POST /debt/write_off on the `admin` server: DebtWrittenOff. The house forgives the player's whole
 // debt in the money type and currency. Actor and comment are required.
 
-namespace
+BOXPP_HTTP(LedgerService, LedgerService& service, DebtWrittenOff items)
 {
-Receipt postItem(const DebtWrittenOff& body) noexcept
-{
-  return ledger_service::receiptOfPosting(ledger::operations::debt::writtenOff(body));
-}
-} // namespace
-
-BOXPP_HTTP(LedgerService, DebtWrittenOff items)
-{
-  return Result::multiStatus(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(service.postEach(items, &LedgerService::debtWrittenOff));
 }

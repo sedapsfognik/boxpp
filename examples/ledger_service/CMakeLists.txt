@@ -5,8 +5,8 @@
 # tree as examples/demo_service):
 #   cmake -S examples/ledger_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
 #
-#   src/               the include root: one handler per endpoint (src/*.cpp), the glue that wires
-#                      the engine (src/glue/), the ledger library (src/ledger/)
+#   src/               the include root: one handler per endpoint (src/*.cpp), the service class
+#                      that holds the engine (src/LedgerService*.cpp), the ledger library (src/ledger/)
 #   tests/             the ledger's tests (ledger_tests), their helpers in tests/support/
 #   tools/             ledger_seed_sql: writes the catalog rows into the migration
 #   protocol/          the spec → generated models, service skeleton, clients
@@ -90,10 +90,10 @@ boxpp_generate_sql_tables(
 # =============================================================================
 # The service
 # =============================================================================
-# The handlers (src/*.cpp) and the glue between them and the engine (src/glue/*.cpp)
-file(GLOB LEDGER_SERVICE_SOURCES CONFIGURE_DEPENDS ${SERVICE_SRC_DIR}/*.cpp ${SERVICE_SRC_DIR}/glue/*.cpp)
+# The handlers (src/<Endpoint>.cpp) and the service class they call (src/LedgerService*.cpp)
+file(GLOB LEDGER_SERVICE_SOURCES CONFIGURE_DEPENDS ${SERVICE_SRC_DIR}/*.cpp)
 add_library(ledger_service_endpoints OBJECT ${LEDGER_SERVICE_SOURCES})
-# src/ is the include root: #include "glue/Receipts.hpp", "ledger/engine/Ledger.hpp"
+# src/ is the include root: #include "LedgerService.hpp", "ledger/engine/Ledger.hpp"
 target_include_directories(ledger_service_endpoints PUBLIC ${SERVICE_SRC_DIR})
 target_link_libraries(ledger_service_endpoints PUBLIC
     LedgerService_generated_code
