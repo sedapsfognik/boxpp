@@ -1,7 +1,7 @@
 # One shape for every boxpp service (proposal)
 
-Status: **accepted 2026-12-15** with the owner's answers ("Decisions" at the end); the outbox design
-(section 7) is new and open for review. The storage consolidation (PR #16) fits this design.
+Status: **accepted 2026-12-15** with the owner's answers ("Decisions" at the end), the outbox design
+(section 7) included. The storage consolidation (PR #16) fits this design.
 
 ## The goal
 
@@ -156,7 +156,7 @@ Each of these is written today in two services, differently:
 No `glue/` folder: what is in it today is either the service class (lifetime, app object) or boxpp
 (answers, batches).
 
-### 7. The outbox, in boxpp (decided: now; this design is for review)
+### 7. The outbox, in boxpp (decided: now; design accepted)
 
 Billing has two (`ledger_posting`: postings it owes the ledger; `event_outbox`: RabbitMQ events). Both
 are the same pattern: a row written in the transaction that causes it, delivered right after the
