@@ -93,7 +93,7 @@ def max_id(table):
 
 def call(method, base, key, path, body=None):
     data = None if body is None else json.dumps(body).encode()
-    request = urllib.request.Request(base + path, data=data, method=method, headers={"X-API-Key": key, "Content-Type": "application/json"})
+    request = urllib.request.Request(base + path, data=data, method=method, headers={"x-api-key": key, "content-type": "application/json"})
     try:
         with urllib.request.urlopen(request) as response:
             return response.status, json.loads(response.read() or b"null")

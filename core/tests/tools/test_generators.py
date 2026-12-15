@@ -818,29 +818,33 @@ _SERVICE = """
       http: [main]
 
     http/main/get/items/{id}:
-      headers: [X-Request-Id]
+      headers: [x-request-id]
       query: ItemRef
       responses:
         200: json::Item
         404: json::Error
+      auth: key(header x-api-key)
 
     http/main/put/items:
       operationId: handlePutItem
       body: json::Item
       responses:
         200: json::Item
+      auth: key(query access_key)
 
     http/main/patch/items:
       operationId: handlePatchItem
       body: json::Item
       responses:
         204: none
+      auth: key(bearer)
 
     http/main/delete/items/{id}:
       operationId: handleDeleteItem
       query: ItemRef
       responses:
         204: none
+      auth: jwt(bearer)
     """
 
 
@@ -984,8 +988,8 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn('buildQueryString<ItemRef, ItemRefValidator>(queryModel, {"id"})', client)
         # A request model is taken as its Fields and built by the client: a value its validator
         # refuses is the call's error, named after the parameter, with status 0 (nothing sent).
-        self.assertIn("httpMainGetItemsId(const ItemRef::Fields& query, std::optional<std::string> xRequestId = std::nullopt) noexcept;", header)
-        self.assertIn("putItem(const Item::Fields& request) noexcept;", header)
+        self.assertIn("httpMainGetItemsId(const ItemRef::Fields& query, std::optional<std::string> xRequestId = std::nullopt) const noexcept;", header)
+        self.assertIn("putItem(const Item::Fields& request) const noexcept;", header)
         self.assertIn("const boxpp::CreateResult<ItemRef> queryResult = ItemRefValidator::create(query);", client)
         self.assertIn('return { nullptr, "query: " + queryResult.error.value_or("invalid"), 0 };', client)
         self.assertIn("const ItemRef& queryModel = *queryResult.model;", client)
@@ -996,9 +1000,23 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn("transport_->put(url", client)
         self.assertIn("transport_->patch(url", client)
         self.assertIn("transport_->remove(url, headers, timeoutMs_)", client)   # `delete` is a keyword
-        # The API key's header is the caller's to name (a `client/<name>` key's api_key_header).
-        self.assertIn('std::string apiKeyHeader = "X-Api-Key") noexcept;', header)
-        self.assertIn("return { { apiKeyHeader_, apiKey_ } };", client)
+        # The credential goes where each endpoint's `auth:` says: a header, a query parameter,
+        # authorization: Bearer with the key or a token of the JWT provider.
+        self.assertIn("// GET /items/{id}  [auth: key(header x-api-key)]", header)
+        self.assertIn('std::map<std::string, std::string> headers = credentialHeader("x-api-key", apiKey_);', client)
+        self.assertIn('headers.insert_or_assign("x-request-id", *xRequestId);', client)
+        self.assertIn('const std::string url = withCredentialParameter(baseUrl_ + std::string("/items"), "access_key", apiKey_);', client)
+        self.assertIn('const std::map<std::string, std::string> headers = credentialHeader("authorization", bearer(apiKey_));', client)
+        self.assertIn('const std::map<std::string, std::string> headers = credentialHeader("authorization", bearer(jwtToken()));', client)
+        self.assertIn("using JwtProvider = std::function<std::string()>;", header)
+        # Built from its settings (and, with a `jwt(…)` endpoint, a JWT provider); immutable after that, so
+        # const methods, safe from every thread.
+        self.assertIn("ItemServiceMainClient(std::shared_ptr<boxpp::HttpTransport> transport, const ClientSettings& settings, "
+                      "JwtProvider jwtProvider) noexcept;", header)
+        self.assertIn("#include <settings/ClientSettings.hpp>", header)
+        self.assertIn("    const std::string apiKey_;\n", header)
+        self.assertIn("    , apiKey_(settings.api_key().value_or(\"\"))", client)
+        self.assertIn("    , timeoutMs_(settings.timeout())", client)
         listed = _run("cpp-client", self.spec, "-o", self.p.out, "--list").split()
         self.assertEqual(listed, [str(self.p.out / "ItemServiceMainClient.hpp"),
                                   str(self.p.out / "ItemServiceMainClient.cpp")])
@@ -1029,8 +1047,11 @@ class TestServiceAndClients(unittest.TestCase):
         _run("cpp-client", spec, "-o", self.p.out, "--models", self.p.spec / "models", "--namespace", "demo")
         header = (self.p.out / "ListServiceMainClient.hpp").read_text()
         client = (self.p.out / "ListServiceMainClient.cpp").read_text()
+        # No `jwt(…)` endpoint: no JWT provider, built from its settings alone.
+        self.assertIn("ListServiceMainClient(std::shared_ptr<boxpp::HttpTransport> transport, const ClientSettings& settings) noexcept;", header)
+        self.assertNotIn("JwtProvider", header + client)
         self.assertIn('"/pages/" + urlEncode(std::to_string(queryModel.page()))', client)
-        self.assertIn("postItems(const std::vector<Item::Fields>& request) noexcept;", header)
+        self.assertIn("postItems(const std::vector<Item::Fields>& request) const noexcept;", header)
         self.assertIn("const boxpp::CreateResult<Item> itemResult = ItemValidator::create(item);", client)
         self.assertIn('"request[" + std::to_string(index) + "]: " + itemResult.error.value_or("invalid")', client)
         self.assertIn("for (const auto& item : requestModels) {", client)

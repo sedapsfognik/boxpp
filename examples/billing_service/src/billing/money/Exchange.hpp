@@ -30,9 +30,10 @@ namespace billing::money
 class Exchange
 {
 public:
-  /// `api` is the service's `exchange_rates` client and `apiSettings` its settings entry (its api_key is the
-  /// API's access_key; a base_url of INVALID_EXCHANGE_RATE_API_URL means it isn't configured, as today).
-  Exchange(const BillingSettings& settings, billing_api::ExchangeRateApiApiClient& api, const ClientSettings& apiSettings) noexcept;
+  /// `api` is the service's `exchange_rates` client and `apiSettings` its settings (the client sends their
+  /// api_key as the API's access_key; without one, or with a base_url of INVALID_EXCHANGE_RATE_API_URL, the
+  /// API isn't configured, as today).
+  Exchange(const BillingSettings& settings, const billing_api::ExchangeRateApiApiClient& api, const ClientSettings& apiSettings) noexcept;
 
   /// How many `to` one `from` buys.
   boxpp::Outcome<double> rate(billing_api::Currency from, billing_api::Currency to) noexcept;
@@ -56,9 +57,9 @@ private:
   boxpp::Outcome<double> apiRate(billing_api::Currency from, billing_api::Currency to) noexcept;
 
   const BillingSettings settings_;
-  billing_api::ExchangeRateApiApiClient& api_;
-  // The API's access_key; std::nullopt when the API isn't configured (no key, or the placeholder address).
-  const std::optional<std::string> accessKey_;
+  const billing_api::ExchangeRateApiApiClient& api_;
+  // Whether the API is configured: a key, and not the placeholder address.
+  const bool configured_;
   std::mutex mutex_;
   std::map<std::string, std::pair<double, std::chrono::steady_clock::time_point>> cache_;
 };

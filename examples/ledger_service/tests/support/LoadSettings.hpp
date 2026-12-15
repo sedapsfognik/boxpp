@@ -7,7 +7,7 @@
 //   LEDGER_LOAD_THREADS       the thread counts, comma-separated (default 1,4,16,32,64)
 //   LEDGER_LOAD_HTTP_URL      the HTTP tests' admin server, e.g. http://ledger-load-svc:9181
 //                             (HttpLoadTest runs only with it)
-//   LEDGER_LOAD_HTTP_API_KEY  its X-API-Key
+//   LEDGER_LOAD_HTTP_API_KEY  its x-api-key
 
 #include <cstdint>
 #include <optional>

@@ -69,7 +69,6 @@ BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared) no
   , rabbitmq_("rabbitmq")
   , websocket_("websocket")
   , tgbot_("tgbot")
-  , clients_("clients")
   , clientTransport_(std::make_shared<CurlTransport>())
 {
   collectResources();
@@ -92,7 +91,6 @@ std::vector<std::string> BaseService::settingsProblems(const Settings& settings,
   check("rabbitmq", declared.rabbitmq, configuredNames(settings.rabbitmq()));
   check("websocket", declared.websocket, configuredNames(settings.websocket()));
   check("tgbot", declared.tgbot, configuredNames(settings.tgbot()));
-  check("clients", declared.clients, configuredNames(settings.clients()));
   return problems;
 }
 
@@ -105,7 +103,6 @@ void BaseService::collectResources() noexcept
   addEntries(rabbitmq_, settings_, settings_->rabbitmq());
   addEntries(websocket_, settings_, settings_->websocket());
   addEntries(tgbot_, settings_, settings_->tgbot());
-  addEntries(clients_, settings_, settings_->clients());
 }
 
 void BaseService::logSettings() const noexcept
@@ -161,10 +158,6 @@ void BaseService::logSettings() const noexcept
   for (const auto& entry : tgbot_)
   {
     spdlog::info("  tgbot     '{}': polling_timeout={}s", entry.name, entry.settings->polling_timeout());
-  }
-  for (const auto& entry : clients_)
-  {
-    spdlog::info("  client    '{}': {} timeout={}ms", entry.name, entry.settings->base_url(), entry.settings->timeout().count());
   }
 }
 
@@ -530,11 +523,6 @@ TgBotClient& BaseService::getTgBot(const std::string_view name) const noexcept
 TgBotSettings::CPtr BaseService::getTgBotSettings(const std::string_view name) const noexcept
 {
   return tgbot_.settings(name, serviceName_);
-}
-
-ClientSettings::CPtr BaseService::getClientSettings(const std::string_view name) const noexcept
-{
-  return clients_.settings(name, serviceName_);
 }
 
 const std::shared_ptr<HttpTransport>& BaseService::clientTransport() const noexcept

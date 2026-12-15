@@ -22,8 +22,8 @@ const RAMP = __ENV.RAMP || '30s';
 const P99_MS = Number(__ENV.P99_MS || 1000);
 const LOG_FAILURES = Number(__ENV.LOG_FAILURES || 20); // per VU: request and answer of a failed check
 
-const adminHeaders = { 'Content-Type': 'application/json', 'X-API-Key': __ENV.ADMIN_KEY };
-const publicHeaders = { 'X-API-Key': __ENV.PUBLIC_KEY };
+const adminHeaders = { 'content-type': 'application/json', 'x-api-key': __ENV.ADMIN_KEY };
+const publicHeaders = { 'x-api-key': __ENV.PUBLIC_KEY };
 
 // --- the wire's numbers (protocol/spec/enums) -------------------------------------------------
 

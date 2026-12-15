@@ -17,3 +17,4 @@ http/api/get/v1/latest:
   query: ExchangeRatesQuery
   responses:
     200: json::ExchangeRatesAnswer
+  auth: key(query access_key)

@@ -132,7 +132,7 @@ Each of these is written today in two services, differently:
 
 | Generic piece | Today | In boxpp |
 | --- | --- | --- |
-| Clients of other services | billing builds each by hand over one `CurlTransport` | a resource kind `clients: [ledger_admin, account_service]`; the base owns the shared transport and builds each generated client from its settings entry (base URL, key, timeout): `ledgerAdminClient()` |
+| Clients of other services | billing builds each by hand over one `CurlTransport` | the base owns the shared transport (`clientTransport()`); the service's settings model names each called service as a `ClientSettings` field, and the service holds its generated client as a `const` member built from it (owner, 2026-12-15: no `clients:` resources) |
 | A service's own settings | ledger: spec `settings:`; billing: a second JSON file | spec `settings:` everywhere |
 | SQL transaction boundary | ledger `SqlppBoundary`, billing `BillingTx`/`Run`: both catch sqlpp11 around a transaction | `boxpp::SqlTransaction` (begin, guarded work, commit/rollback, lock timeout) |
 | Failure + answers | three versions (section 4) | `boxpp::Failure`, `Outcome<T>`, `Result::of` |

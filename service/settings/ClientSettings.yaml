@@ -1,18 +1,13 @@
 name: ClientSettings
 type: object
 description: >
-  Where a service this one calls is: one entry per name the service spec declares in
-  `resources.clients` (its `client/<name>` key says which service and server). The generated
-  base builds the client from it over the service's one HTTP transport.
+  Where a service this one calls is, and how to call it: a service's settings model names each
+  service it calls as a field of this type (billing's `ledger_admin: ClientSettings`), and the
+  service builds that service's generated client from it, `<Service><Server>Client(clientTransport(),
+  settings)`. A missing field fails the settings' validation, so the service never starts without
+  it.
 
 properties:
-  name:
-    type: string
-    pattern: "[a-z][a-z0-9_]*"
-    maxLength: 64
-    description: >
-      The client's name — one of the names the service spec declares in
-      `resources.clients` (e.g. `ledger_admin`).
   base_url:
     type: string
     minLength: 1
@@ -20,9 +15,8 @@ properties:
   api_key:
     type: optional<string>
     description: >
-      Sent on the endpoints the called spec marks `authorization: api_key`, in the header the
-      `client/<name>` key names (X-Api-Key unless it says otherwise). A secret: never commit a
-      real one.
+      Sent on the endpoints the called spec marks `auth: key(…)`, where that says (a header, a
+      query parameter, or authorization: Bearer). A secret: never commit a real one.
   timeout:
     type: ms
     description: How long one call may take, in milliseconds

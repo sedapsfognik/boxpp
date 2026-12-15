@@ -2,10 +2,14 @@ name: BillingSettings
 type: object
 description: >
   billing's own settings (the settings JSON's `service` section, `settings: BillingSettings` in the service
-  spec): everything today's account_service reads from payments.* and limits.global.*. Where the ledger,
-  account_service and the exchange-rate API are is the `clients` section. Secrets come from the environment in
-  production; never commit real values.
+  spec): everything today's account_service reads from payments.* and limits.global.*, and where the services
+  billing calls are (boxpp's ClientSettings each: base_url, api_key, timeout; BillingService builds their
+  generated clients from them). Secrets come from the environment in production; never commit real values.
 properties:
+  ledger_admin: ClientSettings # the ledger's admin server: postings (its key in x-api-key, its spec's auth:)
+  ledger_public: ClientSettings # the ledger's public server: balances
+  account_service: ClientSettings # account_service's private API (its key in x-auth-token)
+  exchange_rates: ClientSettings # the exchange-rate API (its api_key is the access_key query parameter); unconfigured without an api_key or at INVALID_EXCHANGE_RATE_API_URL, as today
   base_currency: Currency # the platform's real-money currency (USD)
   fixed_rates: FixedRates
   rate_cache_ttl_seconds: u32

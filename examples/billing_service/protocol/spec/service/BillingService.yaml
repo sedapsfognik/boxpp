@@ -11,25 +11,22 @@ info:
     APIs, and books every balance effect in the ledger through the ledger's generated client.
     The old route of each endpoint is in its summary.
 
-# Billing's own settings: the settings JSON's `service` section (rates, limits, routing keys, each provider's
-# credentials), checked before the service is built; serviceSettings().
+# Billing's own settings: the settings JSON's `service` section (where the ledger, account_service and the
+# exchange-rate API are, as ClientSettings fields; rates, limits, routing keys, each provider's credentials),
+# checked before the service is built; serviceSettings(). BillingService builds the generated clients of the
+# services it calls from those fields, over the service's one HTTP transport (clientTransport()).
 settings: BillingSettings
 
 # Every resource, by name. The generated BillingServiceBase has a typed accessor per name:
-# publicHttp(), adminHttp(), callbacksHttp(), billingPostgres(), eventsRmq(), ledgerAdminClient(), …
+# publicHttp(), adminHttp(), callbacksHttp(), billingPostgres(), eventsRmq().
 resources:
   http: [public, admin, callbacks] # public: the player's (through the gateway that authenticated them); admin: staff and services; callbacks: the providers
   postgres: [billing]              # payments, providers, payment methods, outboxes (db/billing/migrations)
   rabbitmq: [events]               # billing's events out (BillingEvent)
-  clients: [ledger_admin, ledger_public, account_service, exchange_rates] # the services billing calls
 
-# The services billing calls: their generated clients, built over the service's one HTTP transport from the
-# settings' `clients` entries (base_url, api_key, timeout). The providers' APIs are not here: each has an
-# optional settings block of its own and most sign their requests (src/billing/psps/).
-client/ledger_admin: {service: LedgerService, server: admin}   # postings
-client/ledger_public: {service: LedgerService, server: public} # balances
-client/account_service: {service: AccountServiceApi, server: private, api_key_header: X-Auth-Token}
-client/exchange_rates: {service: ExchangeRateApi, server: api} # its api_key is the `access_key` query parameter
+# The public and admin endpoints want their server's API key (its `api_key` setting) in x-auth-token, the
+# header today's callers (backoffice, bots, account_service) send it in: `auth: key(header x-auth-token)` on
+# each. Health and the providers' webhooks (callbacks, signed by the provider) have no `auth:`.
 
 # TODO(billing): today the player endpoints take the player's JWT session (account_service's own tokens, kept
 # in Redis). Billing doesn't own sessions: the public server is behind an API key and its caller (the
@@ -53,7 +50,7 @@ http/public/post/players/{player_id}/deposits:
     200: json::DepositStarted
     400: json::Error # the code is a DepositErrorCode
     503: json::Error # billing's database or the ledger is down
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/get/players/{player_id}/psps:
   summary: "The cashier: providers, bounds, fees and hints (GET /public/psps)"
@@ -62,7 +59,7 @@ http/public/get/players/{player_id}/psps:
   responses:
     200: json::CashierPsps
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/get/transactions/{transaction_uuid}:
   summary: "A payment transaction at its latest status (POST /public/transaction)"
@@ -72,7 +69,7 @@ http/public/get/transactions/{transaction_uuid}:
     200: json::TransactionView
     404: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/transactions:
   summary: "A page of a player's payment transactions (POST /public/transactions)"
@@ -83,7 +80,7 @@ http/public/post/players/{player_id}/transactions:
     200: json::TransactionPage
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/transactions/formatted:
   summary: "The CSV report of a player's payment transactions (POST /public/transactions/formatted)"
@@ -94,7 +91,7 @@ http/public/post/players/{player_id}/transactions/formatted:
     200: json::TransactionReport
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/get/transactions/{transaction_uuid}/receipt_id:
   summary: "A payment's fiscal receipt id (GET /public/transactions/:id/receipt-id)"
@@ -104,7 +101,7 @@ http/public/get/transactions/{transaction_uuid}/receipt_id:
     200: json::ReceiptRef
     404: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/get/players/{player_id}/card_masks:
   summary: "A player's verified card masks (GET /public/player_card_masks)"
@@ -113,7 +110,7 @@ http/public/get/players/{player_id}/card_masks:
   responses:
     200: json::CardMasks
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/get/players/{player_id}/payment_accounts:
   summary: "A player's saved payment accounts (GET /public/player_payment_accounts)"
@@ -122,7 +119,7 @@ http/public/get/players/{player_id}/payment_accounts:
   responses:
     200: json::PaymentAccounts
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/cards/validate:
   summary: "GumBallPay: ask KYC to whitelist a card (POST /public/validate_card)"
@@ -133,7 +130,7 @@ http/public/post/players/{player_id}/cards/validate:
     200: json::CardValidated
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/get/players/{player_id}/deposits/net:
   summary: "Approved deposits and paid withdrawals summed (GET /public/deposit/net)"
@@ -142,7 +139,7 @@ http/public/get/players/{player_id}/deposits/net:
   responses:
     200: json::NetDeposit
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/post/exchange_rate:
   summary: "The rate between two currencies (POST /public/exchange_rate)"
@@ -151,14 +148,14 @@ http/public/post/exchange_rate:
   responses:
     200: json::ExchangeRateAnswer
     400: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/get/limits/global:
   summary: "The global deposit and withdrawal limits (GET /public/limits/global_withdrawal_deposit_limits)"
   operationId: handleGlobalLimits
   responses:
     200: json::GlobalLimits
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/withdrawals:
   summary: "Request a withdrawal (POST /public/v2/request_withdrawal)"
@@ -169,7 +166,7 @@ http/public/post/players/{player_id}/withdrawals:
     200: json::WithdrawalStarted
     400: json::Error # the code is a WithdrawalErrorCode
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/withdrawals/legacy:
   summary: "Request a withdrawal the legacy way, mandatory methods first (POST /public/withdrawal)"
@@ -180,7 +177,7 @@ http/public/post/players/{player_id}/withdrawals/legacy:
     200: json::WithdrawalsStarted
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/withdrawals/hints:
   summary: "What the player may withdraw and where (POST /public/withdrawal/hints)"
@@ -191,7 +188,7 @@ http/public/post/players/{player_id}/withdrawals/hints:
     200: json::WithdrawalHints
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/public/post/players/{player_id}/withdrawals/cancel:
   summary: "The player cancels a withdrawal (POST /public/cancel_withdrawal)"
@@ -202,7 +199,7 @@ http/public/post/players/{player_id}/withdrawals/cancel:
     200: none
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 # --- admin: staff (backoffice, the support and PRM bots) and other services ----------------------
 
@@ -214,7 +211,7 @@ http/admin/post/deposits/approve:
     200: none
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/players/{player_id}/deposits:
   summary: "A deposit on a player's behalf, which may skip the limits (is_bot); see DepositRequest.is_bot"
@@ -225,7 +222,7 @@ http/admin/post/players/{player_id}/deposits:
     200: json::DepositStarted
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/psps:
   summary: "Add a payment provider (POST /private/psp)"
@@ -235,7 +232,7 @@ http/admin/post/psps:
     200: json::PspRef
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/put/psps:
   summary: "Change a payment provider (PUT /private/psp)"
@@ -245,7 +242,7 @@ http/admin/put/psps:
     200: json::PspRef
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/get/psps/info:
   summary: "Every provider the exposure rule applies to (POST /private/psps_info)"
@@ -253,7 +250,7 @@ http/admin/get/psps/info:
   responses:
     200: json::PspsInfo
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/transactions/{transaction_uuid}/receipt:
   summary: "The fiscal processor names a payment's receipt (POST /private/transactions/:id/receipt)"
@@ -265,7 +262,7 @@ http/admin/post/transactions/{transaction_uuid}/receipt:
     400: json::Error # the body names another payment than the path
     404: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/withdrawals/risk_review:
   summary: "The Risk Manager's terminal decision (POST /private/withdrawal_risk_review)"
@@ -276,7 +273,7 @@ http/admin/post/withdrawals/risk_review:
     400: json::Error
     502: json::Error # the provider's payout failed: its answer, as today (500 there)
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/withdrawals/approve:
   summary: "PRM approves a withdrawal and billing pays it out (POST /private/v2/withdrawal_approve)"
@@ -287,7 +284,7 @@ http/admin/post/withdrawals/approve:
     400: json::Error
     502: json::Error # the provider's payout failed: its answer
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/withdrawals/approve/legacy:
   summary: "The legacy approval (POST /private/withdrawal_approve)"
@@ -298,7 +295,7 @@ http/admin/post/withdrawals/approve/legacy:
     400: json::Error
     502: json::Error # the provider's payout failed: its answer
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/withdrawals/decline:
   summary: "PRM declines a withdrawal: the money is withheld (POST /private/withdrawal_decline)"
@@ -308,7 +305,7 @@ http/admin/post/withdrawals/decline:
     200: json::TerminalDecision
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/withdrawals/cancel:
   summary: "PRM cancels a withdrawal: the money returns (POST /private/cancel_withdrawal)"
@@ -318,7 +315,7 @@ http/admin/post/withdrawals/cancel:
     200: none
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/test/deposit_webhook:
   summary: "The Test provider's deposit callback (POST /public/testpp/deposit_webhook, now behind the API key)"
@@ -328,7 +325,7 @@ http/admin/post/test/deposit_webhook:
     200: none
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/test/withdrawal_webhook:
   summary: "The Test provider's withdrawal callback (POST /public/testpp/withdrawal_webhook, now behind the API key)"
@@ -338,7 +335,7 @@ http/admin/post/test/withdrawal_webhook:
     200: none
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 http/admin/post/internal/deposit_webhook:
   summary: "Approve or decline an Internal deposit (POST /public/internal/deposit_webhook, now behind the API key)"
@@ -348,7 +345,7 @@ http/admin/post/internal/deposit_webhook:
     200: none
     400: json::Error
     503: json::Error
-  authorization: api_key
+  auth: key(header x-auth-token)
 
 # --- callbacks: the providers' webhooks ----------------------------------------------------------
 # No API key: each handler checks its provider's signature over the request as received (the

@@ -23,9 +23,10 @@ through its generated client.
   with (the storage, the ledger, account_service, the exchange rates, the providers' integrations), built
   in its constructor from the settings `main.cpp` checked (`BillingService::validate`). The base holds
   billing's settings (`settings: BillingSettings`, the settings JSON's `service` section,
-  `serviceSettings()`), the clients of the services billing calls (`resources.clients`: `ledgerAdminClient()`,
-  `ledgerPublicClient()`, `accountServiceClient()`, `exchangeRatesClient()`) and the one HTTP transport
-  every client shares (`clientTransport()`, which the providers' signing transports wrap). One method per operation, answering
+  `serviceSettings()`, with a `ClientSettings` per service billing calls) and the one HTTP transport every
+  client shares (`clientTransport()`, which the providers' signing transports wrap). BillingService holds the
+  generated clients of the ledger (admin and public), account_service and the exchange-rate API as `const`
+  members built from those settings. One method per operation, answering
   a `boxpp::Outcome` whose failure kind is the status the endpoint answers today (`answered()` and the
   `as400Or503`… folds). No globals.
 - `src/Http*.cpp`, `src/Chron*.cpp` — one handler per endpoint: `BillingService& service` first, one call,
@@ -49,6 +50,9 @@ composed spec).
 
 ## Rules
 
+- **A payment service provider is `psp` in every name** (types `Psp…`, functions and variables `psp…`,
+  folders `psps/`, tables and columns `psp…`); "provider" only as an English word in prose. Kept: the wire
+  enum values marked TODO(billing), Payplace's own resolution names, the ledger's `provider` field.
 - **Billing decides, the ledger books.** No balance lives here. Every balance effect is a ledger posting
   written to the outbox (`ledger_posting`) in the same transaction as the status row that causes it
   (`payments::record`), delivered right after the commit (`ledger::deliverFor`) and retried by

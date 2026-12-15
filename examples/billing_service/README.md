@@ -22,8 +22,8 @@ providers ──signed webhooks─▶ billing ──generated client───▶
 docker build -f examples/billing_service/docker/Dockerfile.builder -t billing-service --progress=plain .
 ```
 
-Then `billing_service config/settings.example.json` (its `clients` section says where the ledger,
-account_service and the exchange-rate API are; its `service` section is billing's `BillingSettings`) with PostgreSQL
+Then `billing_service config/settings.example.json` (its `service` section is billing's `BillingSettings`:
+where the ledger, account_service and the exchange-rate API are, rates, limits, the providers) with PostgreSQL
 (`db/billing/migrations`, dbmate), RabbitMQ, the ledger and account_service reachable.
 
 | Port | Server | Who calls it |

@@ -4,11 +4,13 @@
 //
 // The spec generates BillingServiceBase (generated/cpp/service/BillingService/BillingServiceBase.hpp):
 // the declared resources (three HTTP servers, the `billing` PostgreSQL pool, the `events` RabbitMQ
-// connection), billing's settings (BillingSettings, serviceSettings()), the clients of the services it
-// calls (the ledger's two servers, account_service, the exchange-rate API, over the one HTTP transport,
-// clientTransport()) and the routes. This class derives from it and holds everything billing works with
-// as members, built in its constructor: the storage, the ledger, account_service, the exchange rates and
-// the providers' integrations. main() constructs it from the settings it validated.
+// connection), billing's settings (BillingSettings, serviceSettings()), the one HTTP transport every client
+// shares (clientTransport()) and the routes. This class derives from it and holds everything billing works
+// with as members, built in its constructor: the generated clients of the services it calls (the ledger's
+// two servers, account_service, the exchange-rate API, each from its ClientSettings in BillingSettings), the
+// storage, the ledger, account_service, the exchange rates and the providers' integrations. main()
+// constructs it from the settings it validated. Every member is immutable after construction or
+// synchronizes itself (the exchange-rate cache): every thread of every transport calls it.
 //
 // A handler (src/<Endpoint>.cpp) gets it as its first parameter, `BillingService& service`, calls one
 // method and answers the result (`return Result::of(service.requestDeposit(query->player_id(), *body));`).
@@ -25,6 +27,10 @@
 #include "billing/psps/PspIntegration.hpp"
 #include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
+#include "generated/cpp/clients/ExchangeRateApiApiClient.hpp"
+#include "generated/cpp/clients/LedgerServiceAdminClient.hpp"
+#include "generated/cpp/clients/LedgerServicePublicClient.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/BillingHealth.hpp"
 #include "generated/cpp/models/CardMasks.hpp"
@@ -178,6 +184,12 @@ private:
   /// An operation with no value (std::nullopt: done) as an Outcome<void>, its failure folded.
   static boxpp::Outcome<void> answered(const std::optional<boxpp::Failure>& failed, Fold fold) noexcept;
 
+  // The services billing calls, built from their settings over clientTransport(); first, since the members
+  // below keep references to them.
+  const billing_api::LedgerServiceAdminClient ledgerAdmin_;
+  const billing_api::LedgerServicePublicClient ledgerPublic_;
+  const billing_api::AccountServiceApiPrivateClient accountService_;
+  const billing_api::ExchangeRateApiApiClient exchangeRates_;
   billing::BillingStorage storage_;
   billing::ledger::LedgerPort ledger_;
   billing::PlayerDirectory players_;

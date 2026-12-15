@@ -267,11 +267,11 @@ def _gen_declaration(op: Dict) -> str:
     return_type = _make_return_type(op)
     http = op["method"].upper()
     path = op["path"]
-    auth = op.get("authType", "none")
-
-    comment = f"  // {http} {path}  [auth: {auth}]"
+    auth = op.get("auth")
+    place = ("bearer" if auth["place"] == "bearer" else f"{auth['place']} {auth['name']}") if auth else ""
+    comment = f"  // {http} {path}  [auth: {auth['credential'] + '(' + place + ')' if auth else 'none'}]"
     params_str = ", ".join(params)
-    return f"{comment}\n  {return_type} {method_name}({params_str}) noexcept;"
+    return f"{comment}\n  {return_type} {method_name}({params_str}) const noexcept;"
 
 
 def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path]) -> str:
@@ -287,7 +287,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     path_model = op.get("pathModel")
     multipart_model = op.get("multipartModel")
     header_names: List[str] = op.get("headerNames", [])
-    auth_type = op.get("authType")
+    auth = op.get("auth")
     consumes = op.get("consumes", "application/json")
     produces = op.get("produces", "application/json")
     response_model = op.get("responseModel")
@@ -295,7 +295,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     path = op["path"]
 
     lines: List[str] = []
-    lines.append(f"{return_type} {service_name}Client::{method_name}({params_str}) noexcept\n{{")
+    lines.append(f"{return_type} {service_name}Client::{method_name}({params_str}) const noexcept\n{{")
 
     # ── The request models, built from their Fields ───────────────────────────
     if body_model:
@@ -309,19 +309,25 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
         lines += _gen_model(op, multipart_model, "multipart")
 
     # ── URL ──────────────────────────────────────────────────────────────────
+    # The credential goes where the endpoint's `auth:` says: the settings' key, or a token of the JWT
+    # provider; none is sent while it is empty.
+    credential = ("apiKey_" if auth["credential"] == "key" else "jwtToken()") if auth else ""
     url = _url_expr(path, query_model, path_model, models_dir)
-    lines.append(f"    const std::string url = baseUrl_ + {url};")
+    if auth and auth["place"] == "query":
+        lines.append(f'    const std::string url = withCredentialParameter(baseUrl_ + {url}, "{auth["name"]}", {credential});')
+    else:
+        lines.append(f"    const std::string url = baseUrl_ + {url};")
 
-    # ── Auth headers ──────────────────────────────────────────────────────────
+    # ── Headers: the credential's, then the endpoint's ────────────────────────
     # Optional HTTP headers are added below; without them the map is never changed.
     headers_decl = ("std::map<std::string, std::string> headers" if header_names
                     else "const std::map<std::string, std::string> headers")
-    if auth_type == "jwt":
-        lines.append(f"    {headers_decl} = jwtHeaders();")
-    elif auth_type == "api_key":
-        lines.append(f"    {headers_decl} = apiKeyHeaders();")
+    if auth and auth["place"] == "header":
+        lines.append(f'    {headers_decl} = credentialHeader("{auth["name"]}", {credential});')
+    elif auth and auth["place"] == "bearer":
+        lines.append(f'    {headers_decl} = credentialHeader("authorization", bearer({credential}));')
     else:
-        lines.append(f"    {headers_decl} = noAuthHeaders();")
+        lines.append(f"    {headers_decl}{{}};")
 
     # ── Optional HTTP headers ─────────────────────────────────────────────────
     for h in header_names:
@@ -458,11 +464,27 @@ def _models_of(operations: List[Dict]) -> List[str]:
     return models
 
 
+def _uses_jwt(operations: List[Dict]) -> bool:
+    """Whether an endpoint of the server has `auth: jwt(…)`: its client then takes a JWT provider."""
+    return any((op.get("auth") or {}).get("credential") == "jwt" for op in operations)
+
+
 def _client_header(spec: Dict, class_name: str, server: str, operations: List[Dict],
                    models_dir: Optional[Path], namespace: str) -> str:
     """<Service><Server>Client.hpp: the client of one HTTP server, declared."""
     model_includes = "\n".join(_model_include(spec, m) for m in _models_of(operations))
     declarations = "\n\n".join(_gen_declaration(op) for op in operations)
+    jwt = _uses_jwt(operations)
+    jwt_usage = " of its JWT provider" if jwt else ""
+    jwt_example = ", [] { return myTokens.current(); }" if jwt else ""
+    jwt_alias = ("    /// Returns a fresh JWT on each call, for the endpoints with `auth: jwt(…)`. It must not throw: the\n"
+                 "    /// client's methods are noexcept.\n"
+                 "    using JwtProvider = std::function<std::string()>;\n\n") if jwt else ""
+    jwt_param = "\n    /// @param jwtProvider  Called before each request to an endpoint with `auth: jwt(…)`." if jwt else ""
+    jwt_arg = ", JwtProvider jwtProvider" if jwt else ""
+    jwt_token_decl = ("    /// A token of the JWT provider, or \"\" without one.\n"
+                      "    std::string jwtToken() const noexcept;\n") if jwt else ""
+    jwt_member = "    const JwtProvider jwtProvider_;\n" if jwt else ""
     return f"""\
 {banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
 #pragma once
@@ -484,6 +506,7 @@ def _client_header(spec: Dict, class_name: str, server: str, operations: List[Di
 #include <boxpp/client/ClientVoidResult.hpp>
 #include <boxpp/client/HttpClientResponse.hpp>
 #include <boxpp/client/HttpTransport.hpp>
+#include <settings/ClientSettings.hpp>
 
 {model_includes}
 
@@ -491,45 +514,34 @@ namespace {namespace} {{
 
 /// A type-safe client of the '{server}' HTTP server (resources.http) of {spec['name']}: one method per
 /// endpoint, which writes the request models with the validators the server uses and reads the
-/// response the same way. The caller injects an HttpTransport (CurlTransport, a mock).
+/// response the same way. It is built from its settings (where the server is, the key, the timeout)
+/// over an HttpTransport (the service's clientTransport(), a CurlTransport, or a mock), and puts the
+/// key, or a token{jwt_usage}, where each endpoint's `auth:` says. Its methods are const and only read
+/// what the constructor set, so one client serves every thread (the transport is thread-safe).
 ///
 /// Usage:
-///   auto transport = std::make_shared<MyCurlTransport>("https://host:port");
-///   {class_name} client(transport,
-///       /*jwtProvider=*/[] {{ return myAuthService.getToken(); }},
-///       /*apiKey=*/"my-private-key");
-///
-///   auto result = client.getBuyInConfig();
+///   const {class_name} client(transport, settings{jwt_example});
+///   const boxpp::ClientResult<…> result = client.someEndpoint(…);
 ///   if (result.ok()) {{ /* use *result.data */ }}
 class {class_name} {{
 public:
-    /// Returns a fresh JWT bearer token string on each call. It must not throw: the client's
-    /// methods are noexcept.
-    using JwtProvider = std::function<std::string()>;
-
-    /// @param transport    HTTP transport implementation (required).
-    /// @param jwtProvider  Called before each jwt-authenticated request.
-    /// @param apiKey       Static key for api_key-authenticated requests.
-    /// @param baseUrl      Optional base URL prefix (e.g. "https://host:8080").
-    /// @param timeoutMs    Default request timeout (0 = no timeout).
-    /// @param apiKeyHeader The header `apiKey` goes in (a server that names it otherwise).
-    explicit {class_name}(
-        std::shared_ptr<boxpp::HttpTransport> transport,
-        JwtProvider jwtProvider = {{}},
-        std::string apiKey      = {{}},
-        std::string baseUrl     = {{}},
-        std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{{10000}},
-        std::string apiKeyHeader = "X-Api-Key") noexcept;
+{jwt_alias}    /// @param transport  HTTP transport implementation (required).
+    /// @param settings   base_url (no trailing slash), api_key (sent where an endpoint's `auth: key(…)` says;
+    ///                   nothing is sent without one) and timeout.{jwt_param}
+    {class_name}(std::shared_ptr<boxpp::HttpTransport> transport, const ClientSettings& settings{jwt_arg}) noexcept;
 
     // ── Endpoints ─────────────────────────────────────────────────────────────
 {declarations}
 
 private:
-    // ── Auth header builders ──────────────────────────────────────────────────
-    std::map<std::string, std::string> noAuthHeaders()  const noexcept;
-    std::map<std::string, std::string> jwtHeaders()     const noexcept;
-    std::map<std::string, std::string> apiKeyHeaders()  const noexcept;
-
+    // ── Where a credential goes ───────────────────────────────────────────────
+    /// {{name: credential}}, or nothing for an empty credential.
+    static std::map<std::string, std::string> credentialHeader(std::string_view name, const std::string& credential) noexcept;
+    /// "Bearer <credential>" (RFC 6750), or "" for an empty credential.
+    static std::string bearer(const std::string& credential) noexcept;
+    /// `url` with the query parameter name=credential appended, or unchanged for an empty credential.
+    static std::string withCredentialParameter(const std::string& url, std::string_view name, const std::string& credential) noexcept;
+{jwt_token_decl}
     // ── URL builders ──────────────────────────────────────────────────────────
     // Serialises a request model to JSON via its validator, then converts the
     // JSON key-value pairs into a URL query string (?k1=v1&k2=v2), leaving out
@@ -548,13 +560,11 @@ private:
     // "HTTP <status>: <the Error body's message>"; a status the spec doesn't declare says so.
     static std::string errorOf(const boxpp::HttpClientResponse& response, std::initializer_list<std::int32_t> declared) noexcept;
 
-    std::shared_ptr<boxpp::HttpTransport> transport_;
-    JwtProvider                     jwtProvider_;
-    std::string                     apiKey_;
-    std::string                     baseUrl_;
-    std::chrono::milliseconds       timeoutMs_;
-    std::string                     apiKeyHeader_;
-}};
+    const std::shared_ptr<boxpp::HttpTransport> transport_;
+    const std::string baseUrl_;
+    const std::string apiKey_;
+    const std::chrono::milliseconds timeoutMs_;
+{jwt_member}}};
 
 }}  // namespace {namespace}
 """
@@ -567,6 +577,11 @@ def _client_impl(spec: Dict, class_name: str, operations: List[Dict], models_dir
     validator_includes = "\n".join(_validator_include(spec, m) for m in _models_of(operations))
     implementations = "\n\n".join(_gen_implementation(op, class_name[:-len("Client")], models_dir)
                                   for op in operations)
+    jwt = _uses_jwt(operations)
+    jwt_arg = ", JwtProvider jwtProvider" if jwt else ""
+    jwt_init = "\n    , jwtProvider_(std::move(jwtProvider))" if jwt else ""
+    jwt_token_def = (f"\nstd::string {class_name}::jwtToken() const noexcept\n{{\n"
+                     "    return jwtProvider_ ? jwtProvider_() : std::string();\n}\n") if jwt else ""
     return f"""\
 {banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
 #include "{class_name}.hpp"
@@ -587,45 +602,37 @@ def _client_impl(spec: Dict, class_name: str, operations: List[Dict], models_dir
 
 namespace {namespace} {{
 
-{class_name}::{class_name}(
-    std::shared_ptr<boxpp::HttpTransport> transport,
-    JwtProvider jwtProvider,
-    std::string apiKey,
-    std::string baseUrl,
-    std::chrono::milliseconds timeoutMs,
-    std::string apiKeyHeader) noexcept
+{class_name}::{class_name}(std::shared_ptr<boxpp::HttpTransport> transport, const ClientSettings& settings{jwt_arg}) noexcept
     : transport_(std::move(transport))
-    , jwtProvider_(std::move(jwtProvider))
-    , apiKey_(std::move(apiKey))
-    , baseUrl_(std::move(baseUrl))
-    , timeoutMs_(timeoutMs)
-    , apiKeyHeader_(std::move(apiKeyHeader))
+    , baseUrl_(settings.base_url())
+    , apiKey_(settings.api_key().value_or(""))
+    , timeoutMs_(settings.timeout()){jwt_init}
 {{
 }}
 
-// ── Auth header builders ──────────────────────────────────────────────────────
+// ── Where a credential goes ───────────────────────────────────────────────────
 
-std::map<std::string, std::string> {class_name}::noAuthHeaders() const noexcept
+std::map<std::string, std::string> {class_name}::credentialHeader(std::string_view name, const std::string& credential) noexcept
 {{
-    return {{}};
-}}
-
-std::map<std::string, std::string> {class_name}::jwtHeaders() const noexcept
-{{
-    if (!jwtProvider_) {{
+    if (credential.empty()) {{
         return {{}};
     }}
-    return {{ {{ "Authorization", "Bearer " + jwtProvider_() }} }};
+    return {{ {{ std::string(name), credential }} }};
 }}
 
-std::map<std::string, std::string> {class_name}::apiKeyHeaders() const noexcept
+std::string {class_name}::bearer(const std::string& credential) noexcept
 {{
-    if (apiKey_.empty()) {{
-        return {{}};
-    }}
-    return {{ {{ apiKeyHeader_, apiKey_ }} }};
+    return credential.empty() ? std::string() : "Bearer " + credential;
 }}
 
+std::string {class_name}::withCredentialParameter(const std::string& url, std::string_view name, const std::string& credential) noexcept
+{{
+    if (credential.empty()) {{
+        return url;
+    }}
+    return url + (url.find('?') == std::string::npos ? "?" : "&") + urlEncode(name) + "=" + urlEncode(credential);
+}}
+{jwt_token_def}
 // ── URL builders ──────────────────────────────────────────────────────────────
 
 std::string {class_name}::urlEncode(std::string_view text) noexcept

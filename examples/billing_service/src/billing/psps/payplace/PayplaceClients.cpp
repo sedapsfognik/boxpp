@@ -2,6 +2,7 @@
 
 #include "billing/crypto/Hashing.hpp"
 #include "billing/transport/HeaderTransport.hpp"
+#include "billing/transport/PspClientSettings.hpp"
 
 #include <chrono>
 #include <map>
@@ -16,10 +17,9 @@ clientFor(const std::shared_ptr<boxpp::HttpTransport>& shared, const PayplaceSet
   const std::string credentials = account.account_id() + ":" + account.auth_api_key();
   const auto authenticated      = std::make_shared<HeaderTransport>(shared,
                                                                std::map<std::string, std::string>{
-                                                                 {"Authorization", "Basic " + crypto::base64Encode(credentials)},
+                                                                 {"authorization", "Basic " + crypto::base64Encode(credentials)},
                                                                });
-  return std::make_shared<billing_api::PayplaceApiApiClient>(
-    authenticated, billing_api::PayplaceApiApiClient::JwtProvider{}, "", std::string(settings.base_url().value()), std::chrono::milliseconds(10000));
+  return std::make_shared<billing_api::PayplaceApiApiClient>(authenticated, pspClientSettings(settings.base_url(), std::chrono::milliseconds(10000)));
 }
 
 } // namespace billing::psps::payplace

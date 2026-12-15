@@ -18,8 +18,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from boxpp_codegen.common.naming import pascal
 from boxpp_codegen.common.output import banner, write_file
-from boxpp_codegen.spec.resources import CLIENTS, KINDS, accessor_name, load_resources
-from boxpp_codegen.spec.service import (ERROR_MODEL, uses_protobuf_operation, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info, service_clients,
+from boxpp_codegen.spec.resources import KINDS, accessor_name, load_resources
+from boxpp_codegen.spec.service import (ERROR_MODEL, uses_protobuf_operation, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info,
                                          service_settings, rmq_operations, rmq_queues, tgbot_operations, ws_operations)
 
 
@@ -326,8 +326,6 @@ def generate_header(spec: Dict) -> str:
         extra_setup += "  void setupChronRoutes() noexcept override;\n"
 
     accessors_block = _resource_accessors(resources, str(service_name))
-    clients = service_clients(spec)
-    namespace = _GENERATED_NS
 
     # `settings: <Model>`: the service's own settings, checked by validate() with the rest.
     own = service_settings(spec)
@@ -346,24 +344,7 @@ def generate_header(spec: Dict) -> str:
                         f"  const {own.model}& serviceSettings() const noexcept;\n\n")
         own_member_of_base = f"  {own.model}::CPtr serviceSettings_;\n"
 
-    # `resources: {clients: [...]}`: the services it calls, their clients built over clientTransport().
-    client_declarations = ""
-    client_accessors = ""
-    client_members = ""
-    destructor = ""
-    if clients:
-        client_declarations = (f"\nnamespace {namespace} {{\n"
-                               + "".join(f"class {c.class_name};\n" for c in clients)
-                               + f"}}  // namespace {namespace}\n")
-        client_accessors = "  // resources.clients: each client, and its settings entry\n" + "".join(
-            f"  {namespace}::{c.class_name}& {c.accessor}() const noexcept;\n"
-            f"  const ClientSettings& {c.accessor}Settings() const noexcept;\n" for c in clients)
-        client_members = "".join(f"  std::unique_ptr<{namespace}::{c.class_name}> {c.accessor}_;\n" for c in clients)
-        destructor = "\n  // Defined in the .cpp, where the clients are complete.\n" \
-                     f"  ~{base}() noexcept override;\n"
-    private_block = ""
-    if own_member_of_base or client_members:
-        private_block = f"\n private:\n{own_member_of_base}{client_members}"
+    private_block = f"\n private:\n{own_member_of_base}" if own_member_of_base else ""
 
     return f"""{_banner(spec)}
 #pragma once
@@ -374,14 +355,14 @@ def generate_header(spec: Dict) -> str:
 #include <boxpp/types/ValueResult.hpp>
 #include \"generated/cpp/settings/Settings.hpp\"
 {settings_include}#include <memory>
-{client_declarations}
-// What the spec generates for {service_name}: its resources, settings, clients and routes. The team
+
+// What the spec generates for {service_name}: its resources, settings and routes. The team
 // writes `class {service_name} final : public {base}` (src/{service_name}.hpp), the one entry point to
 // the business logic, with onInit() and onShutdown(); main() checks the settings (validate()) and
 // constructs that one from them.
 class {base} : public boxpp::BaseService {{
  public:
-  /// The settings JSON, checked against this spec: every resource and client it declares has its
+  /// The settings JSON, checked against this spec: every resource it declares has its
   /// entry and nothing else does, and the `service` section is what the spec's `settings:` says.
   /// Only validate() makes one, so the service is never built from settings it can't run with.
   class ValidSettings final {{
@@ -400,7 +381,7 @@ class {base} : public boxpp::BaseService {{
   /// The class the handler macros register their routes for (`ServiceType::GeneratedBase`), so a
   /// handler of the written {service_name} binds here.
   using GeneratedBase = {base};
-{destructor}
+
   /// `settings` checked against this spec, or every problem, one per line.
   static boxpp::ValueResult<ValidSettings> validate(Settings::CPtr settings) noexcept;
 
@@ -408,7 +389,7 @@ class {base} : public boxpp::BaseService {{
   /// them, and nothing else.
   static const boxpp::DeclaredResources& declaredResources() noexcept;
 
-{own_accessor}{accessors_block}{client_accessors}
+{own_accessor}{accessors_block}
  protected:
   explicit {base}(const ValidSettings& settings) noexcept;
 
@@ -477,7 +458,7 @@ def generate_impl(spec: Dict) -> str:
     if resources["tgbot"]:
         extra_includes += '#include <boxpp/service/telegram/TgRouteBinding.hpp>\n'
 
-    declared = ",\n".join(f"      .{kind} = {_cpp_string_list(resources[kind])}" for kind in (*KINDS, CLIENTS))
+    declared = ",\n".join(f"      .{kind} = {_cpp_string_list(resources[kind])}" for kind in KINDS)
 
     extra_setup = ""
     if resources["http"]:
@@ -526,29 +507,11 @@ void {base}::setupChronRoutes() noexcept
 """
 
     own = service_settings(spec)
-    clients = service_clients(spec)
-    namespace = _GENERATED_NS
     if own is not None:
         extra_includes += (f'#include "generated/cpp/models/{own.include}Validator.hpp"\n'
                            '#include <boxpp/adapters/json/NlohmannJsonReader.hpp>\n')
-    for client in clients:
-        extra_includes += f'#include "generated/cpp/clients/{client.class_name}.hpp"\n'
 
-    member_inits = ""
-    if own is not None:
-        member_inits += "\n    , serviceSettings_(settings.service())"
-    for c in clients:
-        member_inits += (f"\n    , {c.accessor}_(std::make_unique<{namespace}::{c.class_name}>(clientTransport(),\n"
-                         f"          {namespace}::{c.class_name}::JwtProvider{{}},\n"
-                         f'          getClientSettings("{c.name}")->api_key().value_or(""),\n'
-                         f'          getClientSettings("{c.name}")->base_url(),\n'
-                         f'          getClientSettings("{c.name}")->timeout(),\n'
-                         f'          "{c.api_key_header}"))')
-    destructor = f"\n{base}::~{base}() noexcept = default;\n" if clients else ""
-    client_accessors = "".join(f"\n{namespace}::{c.class_name}& {base}::{c.accessor}() const noexcept\n{{\n  return *{c.accessor}_;\n}}\n"
-                               f"\nconst ClientSettings& {base}::{c.accessor}Settings() const noexcept\n{{\n"
-                               f'  return *getClientSettings("{c.name}");\n}}\n'
-                               for c in clients)
+    member_inits = "\n    , serviceSettings_(settings.service())" if own is not None else ""
 
     return f"""{_banner(spec)}
 #include "generated/cpp/service/{service_name}/{base}.hpp"
@@ -576,7 +539,7 @@ const Settings::CPtr& {base}::ValidSettings::settings() const noexcept
     : BaseService(settings.settings(), declaredResources()){member_inits}
 {{
 }}
-{destructor}
+
 boxpp::ValueResult<{base}::ValidSettings> {base}::validate(Settings::CPtr settings) noexcept
 {{
   if (!settings)
@@ -603,7 +566,7 @@ const boxpp::DeclaredResources& {base}::declaredResources() noexcept
   }};
   return declared;
 }}
-{_service_settings_accessor(own, base)}{_resource_accessor_definitions(resources, str(service_name), base)}{client_accessors}
+{_service_settings_accessor(own, base)}{_resource_accessor_definitions(resources, str(service_name), base)}
 {extra_setup}"""
 
 
@@ -917,12 +880,25 @@ def _of_and_failed(cls: str, operation: Dict) -> List[str]:
     return lines
 
 
+def auth_text(auth: Dict[str, str]) -> str:
+    """`key(header x-api-key)`: an endpoint's `auth:` as the spec writes it."""
+    place = "bearer" if auth["place"] == "bearer" else f"{auth['place']} {auth['name']}"
+    return f"{auth['credential']}({place})"
+
+
+def _credential_call(auth: Dict[str, str]) -> str:
+    """The runtime call that reads an endpoint's credential where its `auth:` says (HttpCredentials.hpp)."""
+    if auth["place"] == "bearer":
+        return "boxpp::bearerCredential(req)"
+    return f'boxpp::{auth["place"]}Credential(req, "{auth["name"]}")'
+
+
 def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     """An HTTP endpoint header: the server, method and path, auth, the models."""
     service_name = spec.get("name")
     op_name = operation["name"]
     kind = operation["kind"]
-    auth_type = operation.get("authType")
+    auth = operation.get("auth")
 
     includes = [
         f'#include "generated/cpp/service/{service_name}/{base_class_name(spec)}.hpp"',
@@ -932,10 +908,8 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
         '#include <boxpp/adapters/http/UrlParamsReader.hpp>',
         '#include <boxpp/adapters/http/PistacheFormDataReader.hpp>',
     ]
-    if auth_type:
-        includes.append('#include "settings/BaseSettings.hpp"')
-    if auth_type == "jwt":
-        includes.append('#include <boxpp/service/http/JwtAuthorization.hpp>')
+    if auth:
+        includes.append('#include "settings/HttpSettings.hpp"')
     if operation.get("headersModel"):
         includes.append(f'#include "generated/cpp/service/http_headers/{operation["headersModel"]}.hpp"')
     for field, fallback in (("queryModel", "requests"), ("pathModel", "requests"), ("multipartModel", ""),
@@ -985,23 +959,17 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     header_content += f'#define BOXPP_ENDPOINT_{op_name}_ROUTE "{operation["route"]}"\n'
     header_content += f'#define BOXPP_ENDPOINT_{op_name}_PATTERN "{operation["path"]}"\n'
     
-    # Add authorization injector macro if authorization is required  
-    if auth_type:
-        header_content += f"\n// Authorization injector for this endpoint\n"
-        # JWT and API key auth both read their keys from HttpSettings
-        if auth_type in ["jwt", "api_key"]:
-            header_content += f"// Automatically validates authorization using HttpSettings\n"
-            header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) \\\n"
-            header_content += f"  BOXPP_AUTH_{auth_type}(req, res, service->getHttpSettings(BOXPP_ENDPOINT_{op_name}_SERVER))\n"
-        else:
-            header_content += f"// Automatically validates authorization using BaseSettings\n"
-            header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) \\\n"
-            header_content += f"  BOXPP_AUTH_{auth_type}(req, res, service->getBaseSettings())\n"
+    # The endpoint's `auth:`: its check (HttpAuthMacros.hpp), with the credential where the spec says
+    # and the key of the endpoint's HTTP server.
+    if auth:
+        header_content += f"\n// auth: {auth_text(auth)}\n"
+        header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) \\\n"
+        header_content += (f"  BOXPP_AUTH_{auth['credential'].upper()}(req, res, service->getHttpSettings("
+                           f"BOXPP_ENDPOINT_{op_name}_SERVER), {_credential_call(auth)})\n")
     else:
-        # No authorization required
-        header_content += f"\n// No authorization required for this endpoint\n"
+        header_content += "\n// No `auth:`: a public endpoint\n"
         header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) /* no auth */\n"
-    
+
     # The endpoint's answers: one constructor per declared status (results/<Result>.hpp)
     header_content += f"\n// What the handler returns: {result_class_name(operation)}::<status>(…)\n"
     header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESULT {result_class_name(operation)}\n"

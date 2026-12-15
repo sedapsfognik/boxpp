@@ -323,7 +323,7 @@ def _gen_ts_method(op: Dict, service_name: str) -> str:
     path_model = op.get("pathModel")
     multipart_model = op.get("multipartModel")
     header_names: List[str] = op.get("headerNames", [])
-    auth_type = op.get("authType")
+    auth = op.get("auth")
     consumes = op.get("consumes", "application/json")
     produces = op.get("produces", "application/json")
     response_model = op.get("responseModel")
@@ -331,18 +331,23 @@ def _gen_ts_method(op: Dict, service_name: str) -> str:
     path = op["path"]
 
     lines: List[str] = []
-    lines.append(f"  // {method.upper()} {path}  [auth: {auth_type or 'none'}]")
+    place = (("bearer" if auth["place"] == "bearer" else f"{auth['place']} {auth['name']}") if auth else "")
+    lines.append(f"  // {method.upper()} {path}  [auth: {auth['credential'] + '(' + place + ')' if auth else 'none'}]")
     lines.append(f"  async {method_name}({params_str}): {return_type} {{")
 
     # URL
     url_expr = _gen_url_expr(path, query_model, path_model, service_name)
-    lines.append(f"    const url = {url_expr};")
-
-    # Auth headers
-    if auth_type == "jwt":
-        lines.append("    const headers: Record<string, string> = await this.jwtHeaders();")
-    elif auth_type == "api_key":
-        lines.append("    const headers: Record<string, string> = this.apiKeyHeaders();")
+    # The credential goes where the endpoint's `auth:` says (the key, or a token of the JWT provider).
+    credential = ("this.apiKey" if auth["credential"] == "key" else "await this.jwtToken()") if auth else ""
+    _name = f"{service_name}Client."
+    if auth and auth["place"] == "query":
+        lines.append(f'    const url = {_name}withCredentialParameter({url_expr}, "{auth["name"]}", {credential});')
+    else:
+        lines.append(f"    const url = {url_expr};")
+    if auth and auth["place"] == "header":
+        lines.append(f'    const headers: Record<string, string> = {_name}credentialHeader("{auth["name"]}", {credential});')
+    elif auth and auth["place"] == "bearer":
+        lines.append(f'    const headers: Record<string, string> = {_name}credentialHeader("authorization", {_name}bearer({credential}));')
     else:
         lines.append("    const headers: Record<string, string> = {};")
 
@@ -560,8 +565,8 @@ def _client_class(service_name: str, server: str, method_bodies: str) -> str:
  * ```ts
  * const client = new {service_name}Client({{
  *   transport: new FetchTransport("https://api.example.com"),
- *   jwtProvider: () => authService.getToken(),
- *   apiKey: "my-private-key",
+ *   jwtProvider: () => authService.getToken(),   // endpoints with `auth: jwt(…)`
+ *   apiKey: "my-private-key",                    // endpoints with `auth: key(…)`
  * }});
  *
  * const result = await client.getBuyInConfig();
@@ -575,9 +580,9 @@ export class {service_name}Client {{
 
   constructor(options: {{
     transport: HttpTransport;
-    /** Called before each JWT-authenticated request to obtain a fresh token. */
+    /** Called before each request to an endpoint with `auth: jwt(…)` to obtain a fresh token. */
     jwtProvider?: () => string | Promise<string>;
-    /** Static key sent as X-Api-Key for api_key-authenticated endpoints. */
+    /** Sent where an endpoint's `auth: key(…)` says (a header, a query parameter, or Bearer). */
     apiKey?: string;
   }}) {{
     this.transport = options.transport;
@@ -587,15 +592,21 @@ export class {service_name}Client {{
 
   // ── Auth helpers ───────────────────────────────────────────────────────────
 
-  private async jwtHeaders(): Promise<Record<string, string>> {{
-    if (!this.jwtProvider) return {{}};
-    const token = await this.jwtProvider();
-    return {{ Authorization: `Bearer ${{token}}` }};
+  private async jwtToken(): Promise<string | undefined> {{
+    return this.jwtProvider ? await this.jwtProvider() : undefined;
   }}
 
-  private apiKeyHeaders(): Record<string, string> {{
-    if (!this.apiKey) return {{}};
-    return {{ "X-Api-Key": this.apiKey }};
+  private static credentialHeader(name: string, credential?: string): Record<string, string> {{
+    return credential ? {{ [name]: credential }} : {{}};
+  }}
+
+  private static bearer(credential?: string): string | undefined {{
+    return credential ? `Bearer ${{credential}}` : undefined;
+  }}
+
+  private static withCredentialParameter(url: string, name: string, credential?: string): string {{
+    if (!credential) return url;
+    return url + (url.includes("?") ? "&" : "?") + `${{encodeURIComponent(name)}}=${{encodeURIComponent(credential)}}`;
   }}
 
   // ── Utilities ──────────────────────────────────────────────────────────────

@@ -14,22 +14,27 @@
 // The service's members, its lifetime and how its endpoints answer a failure.
 //
 // The base (BillingServiceBase, over boxpp::BaseService) creates, wires and runs every resource the spec
-// declares — the three HTTP servers, the `billing` PostgreSQL pool, the `events` RabbitMQ connection,
-// the clients of the services billing calls — and the chron scheduler. The members are built here, from
+// declares — the three HTTP servers, the `billing` PostgreSQL pool, the `events` RabbitMQ connection —
+// the HTTP transport every client shares and the chron scheduler. The members are built here (the clients
+// of the services billing calls first, from their ClientSettings in BillingSettings), from
 // the settings main() validated, before start(): nothing in them touches a resource until a request or a
 // job runs (the storage takes a connection of the `billing` pool per call). onInit() runs once every
 // resource is connected, before anything is served.
 
 BillingService::BillingService(const ValidSettings& settings) noexcept
   : BillingServiceBase(settings)
+  , ledgerAdmin_(clientTransport(), serviceSettings().ledger_admin())
+  , ledgerPublic_(clientTransport(), serviceSettings().ledger_public())
+  , accountService_(clientTransport(), serviceSettings().account_service())
+  , exchangeRates_(clientTransport(), serviceSettings().exchange_rates())
   , storage_(
       [this]() noexcept
       {
         return billingPostgres().acquireConnection();
       })
-  , ledger_(ledgerAdminClient(), ledgerPublicClient())
-  , players_(accountServiceClient())
-  , exchange_(serviceSettings(), exchangeRatesClient(), exchangeRatesClientSettings())
+  , ledger_(ledgerAdmin_, ledgerPublic_)
+  , players_(accountService_)
+  , exchange_(serviceSettings(), exchangeRates_, serviceSettings().exchange_rates())
   , integrations_()
 {
   integrations_ = billing::psps::allIntegrations(*this);
@@ -70,7 +75,8 @@ boxpp::Outcome<BillingHealth> BillingService::health() noexcept
 
 bool BillingService::onInit() noexcept
 {
-  spdlog::info("[billing] started: ledger at {}, account_service at {}", ledgerAdminClientSettings().base_url(), accountServiceClientSettings().base_url());
+  spdlog::info(
+    "[billing] started: ledger at {}, account_service at {}", serviceSettings().ledger_admin().base_url(), serviceSettings().account_service().base_url());
   return true;
 }
 

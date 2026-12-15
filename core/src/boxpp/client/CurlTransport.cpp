@@ -94,7 +94,7 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
   }
   if (!contentType.empty())
   {
-    slist = curl_slist_append(slist, ("Content-Type: " + contentType).c_str());
+    slist = curl_slist_append(slist, ("content-type: " + contentType).c_str());
   }
   if (slist)
   {

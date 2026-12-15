@@ -14,8 +14,8 @@ generated from it.
 
 | Server | Port (local) | Serves | Auth |
 | --- | --- | --- | --- |
-| `public` | 9180 | reads | `X-API-Key` (except `GET /health`) |
-| `admin` | 9181 | every posting, one endpoint per operation ([the list](3-operations/README.md#all-operations)) | `X-API-Key` |
+| `public` | 9180 | reads | `x-api-key` (except `GET /health`) |
+| `admin` | 9181 | every posting, one endpoint per operation ([the list](3-operations/README.md#all-operations)) | `x-api-key` |
 
 ## Values on the wire
 
@@ -43,7 +43,7 @@ never an HTTP error. A body that isn't a list of valid operations is 400 for the
 ([batches](3-operations/corrections-and-refusals.md#batches)).
 
 ```sh
-curl -s -X POST localhost:9181/p2p/transfer -H 'X-API-Key: …' -H 'Content-Type: application/json' \
+curl -s -X POST localhost:9181/p2p/transfer -H 'x-api-key: …' -H 'content-type: application/json' \
   -d '[{"from_player_id":102,"to_player_id":103,"funds":{"money_type_id":1,"currency_id":978,"amount":7000},"idempotency_key":"p2p-bob-carol-1"}]'
 ```
 

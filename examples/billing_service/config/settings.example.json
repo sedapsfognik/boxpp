@@ -72,32 +72,26 @@
       "heartbeat": 60
     }
   ],
-  "clients": [
-    {
-      "name": "ledger_admin",
+  "service": {
+    "ledger_admin": {
       "base_url": "http://127.0.0.1:9181",
       "api_key": "secret-api-key-change-in-production",
       "timeout": 10000
     },
-    {
-      "name": "ledger_public",
+    "ledger_public": {
       "base_url": "http://127.0.0.1:9180",
       "api_key": "public-api-key-change-in-production",
       "timeout": 10000
     },
-    {
-      "name": "account_service",
+    "account_service": {
       "base_url": "http://127.0.0.1:8080",
       "api_key": "account-service-auth-token-change-in-production",
       "timeout": 10000
     },
-    {
-      "name": "exchange_rates",
+    "exchange_rates": {
       "base_url": "INVALID_EXCHANGE_RATE_API_URL",
       "timeout": 10000
-    }
-  ],
-  "service": {
+    },
     "base_currency": 840,
     "fixed_rates": {
       "uah_to_usd_rate": 4150

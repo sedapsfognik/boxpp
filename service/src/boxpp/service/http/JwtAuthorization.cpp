@@ -7,12 +7,14 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/detail/NumberText.hpp>
+#include <boxpp/service/http/HttpLogging.hpp>
 #include <boxpp/service/http/HttpSending.hpp>
 #include <boxpp/service/http/JwtAuthorization.hpp>
 #include <openssl/bio.h>
 #include <openssl/buffer.h>
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
+#include <spdlog/spdlog.h>
 
 #include <string_view>
 
@@ -112,25 +114,18 @@ std::optional<std::int64_t> extractJwtExp(const std::string& payloadJson) noexce
 
 } // namespace
 
-bool authorizeJwt(const HttpRequest& req, Pistache::Http::ResponseWriter& res, const std::string& key) noexcept
+bool authorizeJwt(const HttpRequest& req, Pistache::Http::ResponseWriter& res, const HttpCredential& given, const std::string& key) noexcept
 {
-  const std::optional<std::string_view> authorization = req.header("authorization");
-  if (!authorization)
+  if (!given.value)
   {
-    sendHttpError(res, Pistache::Http::Code::Unauthorized, "Authorization header required");
+    if (httpLog401Enabled())
+    {
+      spdlog::warn("[http] 401 missing token ({}): {} {}", given.where, req.methodName(), req.path());
+    }
+    sendHttpError(res, Pistache::Http::Code::Unauthorized, given.where + " required");
     return false;
   }
-  if (slice(*authorization, 0, 7) != "Bearer ")
-  {
-    sendHttpError(res, Pistache::Http::Code::Unauthorized, "Invalid authorization header format. Expected: Bearer <token>");
-    return false;
-  }
-  const std::string token(slice(*authorization, 7));
-  if (token.empty())
-  {
-    sendHttpError(res, Pistache::Http::Code::Unauthorized, "Empty JWT token");
-    return false;
-  }
+  const std::string& token = *given.value;
   // header.payload.signature
   const std::uint64_t firstDot  = token.find('.');
   const std::uint64_t secondDot = token.find('.', firstDot + 1);

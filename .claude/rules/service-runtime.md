@@ -18,13 +18,13 @@ class the team writes) and the storage (one class, below).
 
 - The spec `name: <Name>` generates `<Name>Base : public boxpp::BaseService`
   (`<Name>Base.hpp` / `.cpp`): `ValidSettings` and `validate()`, a typed accessor per declared
-  resource and client, `serviceSettings()`, the `setup*Routes()` functions and
+  resource, `serviceSettings()`, the `setup*Routes()` functions and
   `using GeneratedBase = <Name>Base`. Its constructor is protected and takes a `ValidSettings`, and
   it leaves `onInit()` / `onShutdown()` pure, so it is never constructed on its own.
 - The team writes `class <Name> final : public <Name>Base` (`src/<Name>.hpp`, its methods in
   `src/<Name>.cpp` and, by area, `src/<Name><Area>.cpp`): the one entry point to the business
   logic. It holds what the logic needs as members (its storage, its domain objects), built in its
-  constructor, where `serviceSettings()`, the clients and every resource's settings are already
+  constructor, where `serviceSettings()` and every resource's settings are already
   there (a member keeps the base and takes a resource per call, since the connections exist only
   after `start()`); there is no member that is only valid after `onInit()`. It overrides `onInit()`
   / `onShutdown()`, and has one method
@@ -34,7 +34,7 @@ class the team writes) and the storage (one class, below).
   against the spec with `<Name>::validate(settings)` (a `boxpp::ValueResult<ValidSettings>`; its
   error lists every problem), constructs the written class from the `ValidSettings` and calls
   `start()` (`examples/demo_service/main.cpp`). **The settings are checked before the service
-  exists**: every declared resource and client has its entry and nothing else does
+  exists**: every declared resource has its entry and nothing else does
   (`BaseService::settingsProblems`), and the `service` section is the spec's `settings:` model (or
   absent when it names none). Only `validate()` makes a `ValidSettings`, so a service is never built
   from settings it can't run with, and `serviceSettings()` is never empty.
@@ -43,18 +43,24 @@ class the team writes) and the storage (one class, below).
   servers, the Telegram bots and the chron scheduler, and the one HTTP transport
   (`clientTransport()`, a `CurlTransport`: kept-alive connections) every client of the service
   shares.
-- **Clients** (`resources.clients`, `spec-dialect.md`): the generated base builds each declared
-  client in its constructor (`<name>Client()`, its settings entry `<name>ClientSettings()`) over
-  `clientTransport()`, from the settings entry's `base_url`, `api_key` (in the header the
-  `client/<name>` key names) and `timeout`. A client the spec can't express (a provider's API
-  behind a signing transport, optional per settings) is built by the service over
-  `clientTransport()` too, never over a transport of its own. The client classes come from the
-  called service's spec (`boxpp cpp-client`, in `generated/cpp/clients/`); the generated base only
-  declares them in its header and links the library that holds them (`<Name>_generated_code`).
+- **Clients of the services it calls are built from their settings, nothing else.** The service's
+  settings model names each service it calls as a `ClientSettings` field (`base_url`, optional
+  `api_key`, `timeout`; billing's `ledger_admin: ClientSettings`), so a missing one fails `validate()`
+  like any field. The written class holds each generated client (`<Service><Server>Client`, `boxpp
+  cpp-client` from the called service's spec) as a `const` member built in its constructor:
+  `ledgerAdmin_(clientTransport(), serviceSettings().ledger_admin())`. The client puts the key where
+  the called spec's `auth:` says; a client of a server with a `jwt(…)` endpoint also takes a JWT
+  provider. A client the spec can't express (a provider's API behind a signing transport) is built the
+  same way, over a transport that wraps `clientTransport()`, never over one of its own.
+- **A member is immutable after construction or synchronizes itself.** Every transport's threads call
+  the one service object at once, so what the class holds is either never changed after its constructor
+  (the generated clients, whose methods are `const` and only read what the constructor set, over the
+  thread-safe `clientTransport()`; the storage; the settings) or guards its own state with a mutex or an
+  atomic (a cache). No `thread_local`.
 
 ## Resources (`DeclaredResources.hpp`, `NamedResources.hpp`)
 
-- Spec `resources:` ↔ settings: one list per kind (`clients` too), entries with `name`.
+- Spec `resources:` ↔ settings: one list per kind, entries with `name`.
   `validate()` refuses the settings, listing every problem, when:
   - a declared name has no settings entry
   - a settings entry isn't declared
@@ -240,15 +246,21 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   and instances an autoscaler adds get none of its load.
 - Requests are capped at 1 MiB (`maxRequestSize`). Changing that is a runtime
   decision, not a per-service tweak.
-- JWT (`JwtAuthorization.hpp`) checks only the HMAC-SHA512 signature and `exp`.
-  Adding `iss`/`aud`/`alg` checks is a security change; don't do it in passing.
-  The API key is compared with `X-API-Key`.
+- An endpoint's `auth:` (`spec-dialect.md`) is its `AUTH_CHECK` (`HttpAuthMacros.hpp`): the credential
+  read where the spec says (`HttpCredentials.hpp`: `headerCredential`, `queryCredential`,
+  `bearerCredential`), then `authorizeKey` (`KeyAuthorization.hpp`: equal to the server's `api_key`)
+  or `authorizeJwt` (`JwtAuthorization.hpp`: only the HMAC-SHA512 signature with `jwt_hs512key` and
+  `exp`). Adding `iss`/`aud`/`alg` checks is a security change; don't do it in passing.
+- **Header names are lowercase in code**: `HttpRequest::headers()` keys them lowercase and `header(name)`
+  takes a lowercase name; every header a service sets or reads is written lowercase (`"x-signature"`,
+  `{"authorization", "Bearer …"}`).
 
 ## Settings contract (`service/settings/*.yaml`)
 
-- `Settings.yaml` holds `base`, one `optional<array<…>>` per resource kind (`clients`:
-  `ClientSettings`, the services it calls), and `service` (`optional<json>`): the service's own
-  settings, typed by the model its spec names, checked by the generated `validate()`.
+- `Settings.yaml` holds `base`, one `optional<array<…>>` per resource kind, and `service`
+  (`optional<json>`): the service's own settings, typed by the model its spec names, checked by the
+  generated `validate()`. `ClientSettings.yaml` is what a service's settings model names a called
+  service with (no list, no `name`).
   The generated headers exist only in the build tree
   (`boxpp_service_settings_codegen`).
 - Adding an optional field is compatible. Adding a required field, or renaming,

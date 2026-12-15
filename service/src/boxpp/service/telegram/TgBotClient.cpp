@@ -407,7 +407,7 @@ std::string TgBotClient::apiPost(const std::string& method, const std::string& j
   const std::string url = apiBase_ + "/" + method;
   std::string response;
 
-  curl_slist* const headers = curl_slist_append(nullptr, "Content-Type: application/json");
+  curl_slist* const headers = curl_slist_append(nullptr, "content-type: application/json");
 
   curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
   curl_easy_setopt(curl, CURLOPT_POST, 1L);

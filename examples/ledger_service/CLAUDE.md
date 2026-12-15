@@ -35,8 +35,8 @@ examples/ledger_service/scripts/story.sh                                    # th
 
 | Port | What |
 | --- | --- |
-| 9180 | HTTP `public`: `/health`, `/players/{player_id}/balances`, `/entries/{journal_entry_id}` (`X-API-Key`) |
-| 9181 | HTTP `admin`: every posting, one endpoint per operation (`X-API-Key`) |
+| 9180 | HTTP `public`: `/health`, `/players/{player_id}/balances`, `/entries/{journal_entry_id}` (`x-api-key`) |
+| 9181 | HTTP `admin`: every posting, one endpoint per operation (`x-api-key`) |
 
 In the cloud: `infra/digitalocean/` (DigitalOcean Kubernetes; its README is the design and the
 steps).

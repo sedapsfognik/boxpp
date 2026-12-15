@@ -70,7 +70,7 @@ step() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 # batch <path> <json list> → prints "<http status> <list of receipts>"
 batch() {
   curl -s -o /tmp/ledger-story.body -w '%{http_code}' -X POST "$ADMIN$1" \
-    -H "X-API-Key: $ADMIN_KEY" -H 'Content-Type: application/json' -d "$2"
+    -H "x-api-key: $ADMIN_KEY" -H 'content-type: application/json' -d "$2"
   printf ' '; cat /tmp/ledger-story.body; echo
 }
 # post <path> <json> → one operation as a batch of one; prints "<status> <receipt>", the status
@@ -87,7 +87,7 @@ r = json.load(sys.stdin)[0]
 code = {1: 200, 2: 200, 3: 200, 4: 422, 5: 422, 6: 422, 7: 409, 8: 400, 9: 503, 10: 503}[r["result"]]
 print(code, json.dumps(r))'
 }
-get() { curl -s -H "X-API-Key: $PUBLIC_KEY" "$PUBLIC$1"; }
+get() { curl -s -H "x-api-key: $PUBLIC_KEY" "$PUBLIC$1"; }
 expect() { # expect <status> <"status body"> <what>
   local status=${2%% *}
   if [[ $status == "$1" ]]; then printf '\033[32mok\033[0m %s (%s)\n' "$3" "$status"

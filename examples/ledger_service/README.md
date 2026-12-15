@@ -61,7 +61,7 @@ service on `:9180` (public) and `:9181` (admin). It runs next to the demo's envi
 
 Everything on the wire is a number or an enum, so the generated clients (C++, TypeScript) catch a
 wrong value at compile time; strings are only ids (idempotency keys, refs) and free text (actor,
-comment). Amounts are integers in minor units (cents). Both servers want `X-API-Key` (the local keys
+comment). Amounts are integers in minor units (cents). Both servers want `x-api-key` (the local keys
 are in `infra/local/main.tf`), except `GET /health`.
 
 | Enum (`protocol/spec/enums`) | Numbers |
@@ -75,16 +75,16 @@ are in `infra/local/main.tf`), except `GET /health`.
 | `MoneyType` non-cash money types | Allowance 1001, BonusSlot 1002, RakePoints* 1003–1007 (participation rake, 10⁶ points per minor unit) |
 
 ```sh
-curl -s -X POST localhost:9181/deposit/approve -H 'X-API-Key: secret-api-key-change-in-production' \
-  -H 'Content-Type: application/json' \
+curl -s -X POST localhost:9181/deposit/approve -H 'x-api-key: secret-api-key-change-in-production' \
+  -H 'content-type: application/json' \
   -d '{"player_id":1,"funds":{"money_type_id":1,"currency_id":978,"amount":10000},"provider":1,"transaction_id":"5f0c…"}'
 # {"result":1,"journal_entry_id":1,"balances":[
 #   {"money_type_id":1,"currency_id":978,"type_id":1,"owner_id":1,"ref":"","balance":10000,"status_id":1},
 #   {"money_type_id":1,"currency_id":978,"type_id":70,"owner_id":0,"ref":"Skrill","balance":-10000,…}]}
 
-curl -s localhost:9180/players/1/balances -H 'X-API-Key: public-api-key-change-in-production'
-curl -s localhost:9180/players/1/withdrawal_revision -H 'X-API-Key: public-api-key-change-in-production'
-curl -s localhost:9180/entries/1 -H 'X-API-Key: public-api-key-change-in-production'
+curl -s localhost:9180/players/1/balances -H 'x-api-key: public-api-key-change-in-production'
+curl -s localhost:9180/players/1/withdrawal_revision -H 'x-api-key: public-api-key-change-in-production'
+curl -s localhost:9180/entries/1 -H 'x-api-key: public-api-key-change-in-production'
 ```
 
 Each endpoint is named after the operation it posts, in the same words: the path is the operation in

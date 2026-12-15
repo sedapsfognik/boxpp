@@ -9,7 +9,6 @@
       rabbitmq: [bus]                # RabbitMQ connections
       websocket: [public]            # WebSocket servers
       tgbot: [support]               # Telegram bots
-      clients: [ledger_admin]        # services it calls (a `client/<name>` key each, below)
 
 Every declared name must have an entry in the settings file (a list per kind,
 `{"name": "orders", …}`) and every entry must be declared; the service refuses
@@ -44,10 +43,11 @@ KINDS: Dict[str, tuple] = {
     "tgbot": ("boxpp::TgBotClient", "TgBot", "getTgBot"),
 }
 
-# The services a service calls: `resources: {clients: [names]}`, each name described by its
-# `client/<name>` key (spec/service.py, service_clients). Not in KINDS: a client is built by the
-# generated base from its settings entry, not by BaseService.
-CLIENTS = "clients"
+# The services a service calls are not resources: its settings model names each as a `ClientSettings`
+# field, and the service builds their generated clients (`resources.clients` is refused).
+_CALLED_SERVICES = ("`resources.clients` is gone — the services a service calls are `ClientSettings` fields of "
+                    "its settings model (`settings:`, e.g. `ledger_admin: ClientSettings`), and the service builds "
+                    "their generated clients from them over clientTransport()")
 
 _NAME = re.compile(r"[a-z][a-z0-9_]*")
 
@@ -57,14 +57,16 @@ class ResourceSpecError(SpecError):
 
 
 def load_resources(spec: Dict, where: str = "service spec") -> Dict[str, List[str]]:
-    """kind → declared names, in declaration order (every kind present, maybe empty; `clients` too)."""
+    """kind → declared names, in declaration order (every kind present, maybe empty)."""
     block = spec.get("resources")
-    resources: Dict[str, List[str]] = {kind: [] for kind in (*KINDS, CLIENTS)}
+    resources: Dict[str, List[str]] = {kind: [] for kind in KINDS}
     if block is None:
         return resources
     if not isinstance(block, dict):
         raise ResourceSpecError(f"{where}: 'resources' must be a mapping of kind → list of names")
     for kind, names in block.items():
+        if kind == "clients":
+            raise ResourceSpecError(f"{where}: {_CALLED_SERVICES}")
         if kind not in resources:
             raise ResourceSpecError(f"{where}: unknown resource kind '{kind}' (one of: {', '.join(resources)})")
         if not isinstance(names, list) or not names:

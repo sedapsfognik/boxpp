@@ -29,10 +29,12 @@
 #include <thread>
 #include <vector>
 
+#include <boxpp/Fatal.hpp>
 #include <boxpp/client/ClientResult.hpp>
 #include <boxpp/client/CurlTransport.hpp>
 #include <curl/curl.h>
 #include <gtest/gtest.h>
+#include <settings/ClientSettingsValidator.hpp>
 
 using namespace ledger;
 using ledger::test::Load;
@@ -106,10 +108,20 @@ protected:
     run_       = std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count());
   }
 
-  // A client over the test's one transport.
+  // A client over the test's one transport, built from its settings like a service builds one (SetUp()
+  // skipped the test without a URL, the one value they can refuse).
   std::shared_ptr<LedgerServiceAdminClient> client() const noexcept
   {
-    return std::make_shared<LedgerServiceAdminClient>(transport_, LedgerServiceAdminClient::JwtProvider{}, test::httpLoadApiKey(), url_);
+    const boxpp::CreateResult<ClientSettings> settings = ClientSettingsValidator::create({
+      .base_url = url_,
+      .api_key  = test::httpLoadApiKey(),
+      .timeout  = std::chrono::milliseconds(10000),
+    });
+    if (!settings.ok() || !settings.model)
+    {
+      boxpp::fatal("the load test's client settings: " + settings.error.value_or("refused"));
+    }
+    return std::make_shared<LedgerServiceAdminClient>(transport_, *settings.model);
   }
 
   // One client per thread.

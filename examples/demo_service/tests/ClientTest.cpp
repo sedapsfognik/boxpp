@@ -1,7 +1,9 @@
 // The generated C++ clients (generated/cpp/client/DemoService<Server>Client.hpp) against a
 // recording transport (tests/RecordingTransport.hpp): it must compile, and each method must send
-// the request the service's spec describes. A method takes the request models' Fields and builds
-// the models itself, so a value their validator refuses is the call's error and nothing is sent.
+// the request the service's spec describes, its credential where the endpoint's `auth:` says (a header,
+// a query parameter, authorization: Bearer with the key or a JWT). A method takes the request models'
+// Fields and builds the models itself, so a value their validator refuses is the call's error and nothing
+// is sent.
 // Run by the Docker build's tester stage.
 
 #include "generated/cpp/client/DemoServiceAdminClient.hpp"
@@ -19,6 +21,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
+#include <settings/ClientSettingsValidator.hpp>
 
 namespace
 {
@@ -43,7 +46,19 @@ std::string headerOf(const RecordedRequest& request, const std::string& name) no
 int main()
 {
   const auto transport = std::make_shared<RecordingTransport>();
-  demo::DemoServiceAdminClient admin(transport, {}, "the-key", "http://localhost:9081");
+  // A client is built from its settings (where the server is, its key, the timeout), as a service builds the
+  // clients of the services it calls from the ClientSettings fields of its settings model.
+  const boxpp::CreateResult<ClientSettings> adminSettings = ClientSettingsValidator::create({
+    .base_url = "http://localhost:9081",
+    .api_key  = "the-key",
+    .timeout  = std::chrono::milliseconds{5000},
+  });
+  expect(adminSettings.ok() && adminSettings.model, "ClientSettings");
+  if (!adminSettings.model)
+  {
+    return 1;
+  }
+  const demo::DemoServiceAdminClient admin(transport, *adminSettings.model);
 
   // A derived-type path parameter (public_id: uuid) goes into the path as text.
   const boxpp::CreateResult<NoteRef> ref =
@@ -58,8 +73,8 @@ int main()
   expect(transport->last.method == "GET", "GET note: method");
   expect(transport->last.url == "http://localhost:9081/notes/550e8400-e29b-41d4-a716-446655440000",
          "GET note: uuid path parameter, not in the query string (" + transport->last.url + ")");
-  expect(headerOf(transport->last, "X-Request-Id") == "6f1c2b1a-0000-4000-8000-000000000001", "GET note: header");
-  expect(headerOf(transport->last, "X-Api-Key") == "the-key", "GET note: API key");
+  expect(headerOf(transport->last, "x-request-id") == "6f1c2b1a-0000-4000-8000-000000000001", "GET note: header");
+  expect(headerOf(transport->last, "x-api-key") == "the-key", "GET note: API key");
 
   // A JSON body (POST /notes), and the response read back into a Note.
   const boxpp::CreateResult<CreateNoteRequest> draft =
@@ -92,6 +107,57 @@ int main()
   transport->reply                           = {401, "application/json", R"({"error": "no key"})", {}};
   const boxpp::ClientResult<NoteList> denied = admin.httpDemoListNotes();
   expect(!denied.ok() && denied.statusCode == 401, "401 is an error result");
+
+  // The public server's endpoints show the other places of `auth:`. Its client takes a JWT provider too:
+  // the server has a `jwt(bearer)` endpoint.
+  const boxpp::CreateResult<ClientSettings> publicSettings = ClientSettingsValidator::create({
+    .base_url = "http://localhost:9080",
+    .api_key  = "the-public-key",
+    .timeout  = std::chrono::milliseconds{5000},
+  });
+  expect(publicSettings.ok() && publicSettings.model, "public ClientSettings");
+  if (!publicSettings.model)
+  {
+    return 1;
+  }
+  const demo::DemoServicePublicClient publicServer(transport,
+                                                   *publicSettings.model,
+                                                   []() noexcept
+                                                   {
+                                                     return std::string("the-token");
+                                                   });
+
+  // No `auth:` — no credential anywhere.
+  transport->reply = {200, "application/json", R"({"status": "ok"})", {}};
+  publicServer.httpDemoHealth();
+  expect(transport->last.url == "http://localhost:9080/health" && headerOf(transport->last, "authorization").empty() &&
+           headerOf(transport->last, "x-api-key").empty(),
+         "health: no credential (" + transport->last.url + ")");
+
+  // auth: key(query access_key) — the key is a query parameter, not a header.
+  transport->reply                         = {200, "application/json", R"({"items": []})", {}};
+  const boxpp::ClientResult<NoteList> feed = publicServer.httpDemoNotesFeed();
+  expect(transport->last.url == "http://localhost:9080/notes/feed?access_key=the-public-key",
+         "key(query access_key): the key in the URL (" + transport->last.url + ")");
+  expect(headerOf(transport->last, "authorization").empty() && headerOf(transport->last, "x-api-key").empty(), "key(query access_key): no credential header");
+  expect(feed.ok(), "key(query access_key): response parsed (" + feed.error.value_or("") + ")");
+
+  // auth: key(bearer) — authorization: Bearer <the key>.
+  transport->reply = {200, "application/json", R"({"text": "hi"})", {}};
+  publicServer.httpDemoEchoBearer({.text = "hi"});
+  expect(headerOf(transport->last, "authorization") == "Bearer the-public-key",
+         "key(bearer): authorization: Bearer <key> (" + headerOf(transport->last, "authorization") + ")");
+  expect(transport->last.url == "http://localhost:9080/echo/bearer", "key(bearer): no key in the URL");
+
+  // auth: jwt(bearer) — authorization: Bearer <a token of the JWT provider>.
+  publicServer.httpDemoEchoJwt({.text = "hi"});
+  expect(headerOf(transport->last, "authorization") == "Bearer the-token",
+         "jwt(bearer): authorization: Bearer <token> (" + headerOf(transport->last, "authorization") + ")");
+
+  // auth: key(header x-api-key) on the admin server, lowercase like every header name.
+  admin.httpDemoListNotes();
+  expect(headerOf(transport->last, "x-api-key") == "the-key" && headerOf(transport->last, "authorization").empty(),
+         "key(header x-api-key): the key in x-api-key");
 
   std::cout << (failures == 0 ? "client: all checks passed" : "client: checks failed") << std::endl;
   return failures == 0 ? 0 : 1;

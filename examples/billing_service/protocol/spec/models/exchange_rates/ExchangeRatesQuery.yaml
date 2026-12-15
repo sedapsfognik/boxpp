@@ -1,8 +1,8 @@
 name: ExchangeRatesQuery
 type: object
 description: >
-  The latest rates of `base` into `symbols` (currency codes, ISO 4217 letters).
+  The latest rates of `base` into `symbols` (currency codes, ISO 4217 letters). The API's access_key is not
+  here: the client adds it (ExchangeRateApi's `auth: key(query access_key)`).
 properties:
-  access_key: string
   base: string
   symbols: string
