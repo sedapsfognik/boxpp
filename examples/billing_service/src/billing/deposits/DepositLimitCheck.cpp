@@ -4,7 +4,7 @@
 #include "billing/deposits/DepositLimits.hpp"
 #include "billing/deposits/GlobalLimitUsage.hpp"
 #include "billing/storage/PaymentRows.hpp"
-#include "billing/storage/ProviderCatalog.hpp"
+#include "billing/storage/PspCatalog.hpp"
 #include "billing/transactions/TransactionTypeSets.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
 
@@ -23,8 +23,8 @@ Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
                                                 const LimitCheckAnswer& account,
                                                 std::chrono::system_clock::time_point now) noexcept
 {
-  const Funds& requested                                = request.funds();
-  const Outcome<std::optional<ProviderHintsData>> hints = storage::hints(tx, request.psp_id(), requested.currency_id());
+  const Funds& requested                           = request.funds();
+  const Outcome<std::optional<PspHintsData>> hints = storage::hints(tx, request.psp_id(), requested.currency_id());
   if (!hints.ok())
   {
     return Outcome<DepositLimitVerdict>::fail(*hints.failure);
@@ -47,7 +47,7 @@ Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
   return Outcome<DepositLimitVerdict>::of(decideDepositLimits(amount,
                                                               accountLimit(account),
                                                               trafficMinimumLimit(profile.min_deposit(), requested),
-                                                              providerLimit(*hints.value, amount),
+                                                              pspLimit(*hints.value, amount),
                                                               globalDepositLimit(settings.global_deposit_limits(), daily, weekly, monthly, amount)));
 }
 

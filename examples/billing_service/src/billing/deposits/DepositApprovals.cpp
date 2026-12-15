@@ -27,8 +27,8 @@ using json = nlohmann::json;
 // bonuses, and the fiscal receipt but for IBAN. The credited funds are the approved row's (today: the provider's
 // `delta`, the same funds). TODO(billing): review — changed from today: today they were sent before the commit,
 // so a rolled-back approval was still announced (bug B11); here they are outbox events, published after it.
-std::optional<BillingFailure> announce(
-  BillingTx& tx, const BillingSettings& settings, billing_api::PspId provider, const PaymentTransactionData& approved, const ProviderAnswer& answer) noexcept
+std::optional<BillingFailure>
+announce(BillingTx& tx, const BillingSettings& settings, billing_api::PspId psp, const PaymentTransactionData& approved, const PspAnswer& answer) noexcept
 {
   const FundsOrZero delta    = expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
                                              .money_type_id = approved.money_type_id(),
@@ -40,7 +40,7 @@ std::optional<BillingFailure> announce(
                                              .player_id        = approved.player_id(),
                                              .reason           = billing_api::UpdateBalanceReason::DepositApproveByPp,
                                              .transaction_uuid = approved.uuid(),
-                                             .psp_id           = provider,
+                                             .psp_id           = psp,
                                              .delta            = delta,
                                              .bonuses_updated  = true,
                                            }),
@@ -50,7 +50,7 @@ std::optional<BillingFailure> announce(
     return written;
   }
   // Fiscal receipts are not issued for IBAN (DA:1981-1982).
-  if (provider == billing_api::PspId::PayplaceIban)
+  if (psp == billing_api::PspId::PayplaceIban)
   {
     return std::nullopt;
   }
@@ -85,30 +85,30 @@ std::optional<BillingFailure> approveDepositByPrm(Billing& billing, const Deposi
   const std::string comment = approvalComment(approval);
   // TODO(billing): review — changed from today: today a process-wide mutex serialised approvals of one replica only
   // (DA:1936, bugs B9, B34); here the payment's rows are locked (latestRowLocked) for the whole approval.
-  const Outcome<ProviderAnswer> approved = billing.storage().write<ProviderAnswer>(
-    [&billing, &uuid, &comment](BillingTx& tx) -> Outcome<ProviderAnswer>
+  const Outcome<PspAnswer> approved = billing.storage().write<PspAnswer>(
+    [&billing, &uuid, &comment](BillingTx& tx) -> Outcome<PspAnswer>
     {
       const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
       if (!latest.ok())
       {
-        return Outcome<ProviderAnswer>::fail(*latest.failure);
+        return Outcome<PspAnswer>::fail(*latest.failure);
       }
       if (!*latest.value)
       {
-        return Outcome<ProviderAnswer>::fail(badRequest("transaction not found by uuid: " + uuid.value()));
+        return Outcome<PspAnswer>::fail(badRequest("transaction not found by uuid: " + uuid.value()));
       }
-      const billing_api::PspId provider = (*latest.value)->psp_id();
+      const billing_api::PspId psp = (*latest.value)->psp_id();
       // Only Payplace card and IBAN deposits wait for PRM (DA:1955-1960); not Apple/Google Pay.
-      if (provider != billing_api::PspId::PayplaceCard && provider != billing_api::PspId::PayplaceIban)
+      if (psp != billing_api::PspId::PayplaceCard && psp != billing_api::PspId::PayplaceIban)
       {
-        return Outcome<ProviderAnswer>::fail(badRequest("payment provider does not support deposit approval: " + billing_api::toStringStd(provider)));
+        return Outcome<PspAnswer>::fail(badRequest("payment provider does not support deposit approval: " + billing_api::toStringStd(psp)));
       }
-      ProviderIntegration* const integration = billing.integration(provider);
+      PspIntegration* const integration = billing.integration(psp);
       if (!integration)
       {
-        return Outcome<ProviderAnswer>::fail(badRequest("can't handle payment provider: " + billing_api::toStringStd(provider)));
+        return Outcome<PspAnswer>::fail(badRequest("can't handle payment provider: " + billing_api::toStringStd(psp)));
       }
-      const Outcome<ProviderAnswer> answer = integration->approveDepositByPrm(tx, uuid, comment);
+      const Outcome<PspAnswer> answer = integration->approveDepositByPrm(tx, uuid, comment);
       if (!answer.ok())
       {
         return answer;
@@ -116,15 +116,15 @@ std::optional<BillingFailure> approveDepositByPrm(Billing& billing, const Deposi
       const Outcome<std::optional<PaymentTransactionData>> credited = storage::latestRow(tx, uuid);
       if (!credited.ok())
       {
-        return Outcome<ProviderAnswer>::fail(*credited.failure);
+        return Outcome<PspAnswer>::fail(*credited.failure);
       }
       if (!*credited.value)
       {
-        return Outcome<ProviderAnswer>::fail(internal("deposit " + uuid.value() + " has no row after its approval"));
+        return Outcome<PspAnswer>::fail(internal("deposit " + uuid.value() + " has no row after its approval"));
       }
-      if (const std::optional<BillingFailure> announced = announce(tx, billing.settings(), provider, **credited.value, *answer.value))
+      if (const std::optional<BillingFailure> announced = announce(tx, billing.settings(), psp, **credited.value, *answer.value))
       {
-        return Outcome<ProviderAnswer>::fail(*announced);
+        return Outcome<PspAnswer>::fail(*announced);
       }
       return answer;
     });

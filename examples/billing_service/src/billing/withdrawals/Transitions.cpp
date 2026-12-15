@@ -100,7 +100,7 @@ std::optional<BillingFailure> checkTransition(billing_api::TransactionType newTy
 {
   const billing_api::TransactionType previous = latest ? latest->type_id() : billing_api::TransactionType::Invalid;
   const std::optional<std::string> response =
-    latest && latest->payment_provider_response() ? std::optional<std::string>(std::string(latest->payment_provider_response()->value())) : std::nullopt;
+    latest && latest->psp_response() ? std::optional<std::string>(std::string(latest->psp_response()->value())) : std::nullopt;
   const Outcome<bool> allowed = isTransitionAllowed(newType, previous, response);
   if (!allowed.ok())
   {

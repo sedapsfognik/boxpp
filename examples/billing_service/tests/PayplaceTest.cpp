@@ -1,10 +1,10 @@
-#include "billing/providers/payplace/PayplaceAmounts.hpp"
-#include "billing/providers/payplace/PayplaceCardMasks.hpp"
-#include "billing/providers/payplace/PayplaceCodes.hpp"
-#include "billing/providers/payplace/PayplacePaymentAccounts.hpp"
-#include "billing/providers/payplace/PayplacePurposeText.hpp"
-#include "billing/providers/payplace/PayplaceSignature.hpp"
-#include "billing/providers/payplace/PayplaceVariants.hpp"
+#include "billing/psps/payplace/PayplaceAmounts.hpp"
+#include "billing/psps/payplace/PayplaceCardMasks.hpp"
+#include "billing/psps/payplace/PayplaceCodes.hpp"
+#include "billing/psps/payplace/PayplacePaymentAccounts.hpp"
+#include "billing/psps/payplace/PayplacePurposeText.hpp"
+#include "billing/psps/payplace/PayplaceSignature.hpp"
+#include "billing/psps/payplace/PayplaceVariants.hpp"
 
 #include <optional>
 #include <string>
@@ -20,7 +20,7 @@ using billing_api::PayplacePaymentNetwork;
 using billing_api::PayplaceResolution;
 using billing_api::PayplaceService;
 using billing_api::PayplaceTrxStatus;
-namespace payplace = billing::providers::payplace;
+namespace payplace = billing::psps::payplace;
 
 // Today's golden test's callback (api/tests/src/tests/PayplacePpTests.cpp:12-24), exactly these bytes, signed with
 // a made-up key (today's test uses Payplace's sandbox key, which is a credential and stays out of this
@@ -133,10 +133,10 @@ TEST(PayplaceVariantsTest, ServicesAndKeys)
   EXPECT_EQ(payplace::payinServiceOf(billing_api::PspId::PayplaceAppleGooglePay, std::nullopt), PayplaceService::GooglePayUahHpp);
   EXPECT_EQ(payplace::payoutServiceOf(billing_api::PspId::PayplaceIban), PayplaceService::MtbUahPayout);
   EXPECT_EQ(payplace::payoutServiceOf(billing_api::PspId::PayplaceCard), PayplaceService::PaymentCardUah);
-  EXPECT_EQ(payplace::depositProviderOf(PayplaceService::GooglePayUahHpp), std::optional(billing_api::PspId::PayplaceAppleGooglePay));
-  EXPECT_FALSE(payplace::depositProviderOf(PayplaceService::PaymentCardUah).has_value());
-  EXPECT_EQ(payplace::withdrawalProviderOf(PayplaceService::MtbUahPayout), std::optional(billing_api::PspId::PayplaceIban));
-  EXPECT_FALSE(payplace::withdrawalProviderOf(PayplaceService::MtbUahInvoice).has_value());
+  EXPECT_EQ(payplace::depositPspOf(PayplaceService::GooglePayUahHpp), std::optional(billing_api::PspId::PayplaceAppleGooglePay));
+  EXPECT_FALSE(payplace::depositPspOf(PayplaceService::PaymentCardUah).has_value());
+  EXPECT_EQ(payplace::withdrawalPspOf(PayplaceService::MtbUahPayout), std::optional(billing_api::PspId::PayplaceIban));
+  EXPECT_FALSE(payplace::withdrawalPspOf(PayplaceService::MtbUahInvoice).has_value());
 }
 
 TEST(PayplaceAmountsTest, RequestsAreTwoDecimalStrings)

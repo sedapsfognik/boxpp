@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostPayplaceWithdrawalWebhook.hpp"
 
-#include "billing/providers/payplace/PayplaceWithdrawalWebhook.hpp"
+#include "billing/psps/payplace/PayplaceWithdrawalWebhook.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -12,6 +12,6 @@
 // with no body and boxpp's Error (an Internal failure answers 503). Today: WithdrawalAPI.cpp:2144-2225.
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::providers::payplace::withdrawalWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::psps::payplace::withdrawalWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

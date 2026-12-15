@@ -9,7 +9,7 @@
 namespace billing::withdrawals
 {
 
-// The player's request as the withdrawal's first row keeps it (request_to_payment_provider): the payout
+// The player's request as the withdrawal's first row keeps it (request_to_psp): the payout
 // is built from it alone (today's getWithdrawalParametersV2, WithdrawalAPI.cpp:2530-2565).
 
 /// The request as stored: the WithdrawalRequest's JSON, with the requisites resolved and the player's IP.

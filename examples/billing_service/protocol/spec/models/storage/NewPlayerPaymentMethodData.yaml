@@ -5,5 +5,5 @@ description: >
 properties:
   player_id: PlayerId
   psp_id: PspId
-  data: ProviderPayload
+  data: PspPayload
   payment_account: optional<PaymentAccount>

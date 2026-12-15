@@ -1,6 +1,6 @@
 #include "billing/app/Billing.hpp"
 
-#include "billing/providers/Registry.hpp"
+#include "billing/psps/Registry.hpp"
 #include "billing/transport/HeaderTransport.hpp"
 #include "generated/cpp/clients/AccountServiceApiPrivateClient.hpp"
 #include "generated/cpp/clients/ExchangeRateApiApiClient.hpp"
@@ -79,7 +79,7 @@ Billing::Billing(BillingSettings settings, BillingStorage::Lender lender, std::s
   , exchange_(settings_, exchangeRates(settings_, transport_))
   , integrations_()
 {
-  integrations_ = providers::allIntegrations(*this);
+  integrations_ = psps::allIntegrations(*this);
 }
 
 Billing::~Billing() noexcept = default;
@@ -114,9 +114,9 @@ const std::shared_ptr<boxpp::HttpTransport>& Billing::transport() const noexcept
   return transport_;
 }
 
-ProviderIntegration* Billing::integration(billing_api::PspId provider) const noexcept
+PspIntegration* Billing::integration(billing_api::PspId psp) const noexcept
 {
-  const auto found = integrations_.find(provider);
+  const auto found = integrations_.find(psp);
   return found == integrations_.end() ? nullptr : found->second.get();
 }
 

@@ -6,7 +6,7 @@ namespace billing_service
 {
 
 // A BillingFailure as an endpoint's answer, its code as the Error's `code`. For an endpoint that declares
-// 400 and 503: BadRequest, NotFound and ProviderFailed answer 400, Unavailable and Internal 503 (an
+// 400 and 503: BadRequest, NotFound and PspFailed answer 400, Unavailable and Internal 503 (an
 // endpoint that declares 404 or 502 answers those kinds itself first).
 template<typename Result>
 Result answerFailure(const BillingFailure& failure) noexcept;

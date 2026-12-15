@@ -10,24 +10,24 @@ values:
   - Invalid: 0
   - DepositRequestedByPlayer: 1
   - DepositRequestedByPlayerFailed: 2
-  - DepositLinkGeneratedByPaymentProvider: 3
-  - DepositLinkGenerationByPaymentProviderFailed: 4
-  - DepositWebhookApprovedByPaymentProvider: 5
-  - DepositWebhookQueuedByPaymentProvider: 6
-  - DepositWebhookDeclinedByPaymentProvider: 7
+  - DepositLinkGeneratedByPaymentProvider: 3  # TODO(billing): today's wire name; Psp once clients move
+  - DepositLinkGenerationByPaymentProviderFailed: 4  # TODO(billing): today's wire name; Psp once clients move
+  - DepositWebhookApprovedByPaymentProvider: 5  # TODO(billing): today's wire name; Psp once clients move
+  - DepositWebhookQueuedByPaymentProvider: 6  # TODO(billing): today's wire name; Psp once clients move
+  - DepositWebhookDeclinedByPaymentProvider: 7  # TODO(billing): today's wire name; Psp once clients move
   - DepositCurrencyConversionFailed: 8
   - WithdrawalRequestedByPlayer: 9
   - WithdrawalRequestedByPlayerFailed: 10
   - WithdrawalApprovedByPrm: 11
   - WithdrawalDeclinedByPrm: 12
   - WithdrawalCancelledByPlayer: 13
-  - WithdrawalRequestApprovedByPaymentProvider: 14
-  - WithdrawalRequestDeclinedByPaymentProvider: 15
-  - WithdrawalWebhookApprovedByPaymentProvider: 16
-  - WithdrawalWebhookDeclinedByPaymentProvider: 17
-  - WithdrawalConversionToPaymentProviderCurrencyFailed: 18
-  - WithdrawalConversionFromPaymentProviderCurrencyFailed: 19
-  - WithdrawalWebhookQueuedByPaymentProvider: 21
+  - WithdrawalRequestApprovedByPaymentProvider: 14  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalRequestDeclinedByPaymentProvider: 15  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalWebhookApprovedByPaymentProvider: 16  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalWebhookDeclinedByPaymentProvider: 17  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalConversionToPaymentProviderCurrencyFailed: 18  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalConversionFromPaymentProviderCurrencyFailed: 19  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalWebhookQueuedByPaymentProvider: 21  # TODO(billing): today's wire name; Psp once clients move
   - WithdrawalRequestApprovalPeriodExpired: 22
   - DepositLinkExpired: 28
   - WithdrawalCancelledByPrm: 29
@@ -35,7 +35,7 @@ values:
   - DepositWebhookAwaitFiatReceived: 31
   - DepositWebhookDispute: 32
   - InstantFixedDepositBonus: 42
-  - WithdrawalWebhookExpiredByPaymentProvider: 55
+  - WithdrawalWebhookExpiredByPaymentProvider: 55  # TODO(billing): today's wire name; Psp once clients move
   - DepositRefundedByPrmPersonMismatch: 56
   - DepositRefundedByPrmNonVerifiedCard: 57
   - DepositRefundedByPrmNonVerifiedAccount: 58

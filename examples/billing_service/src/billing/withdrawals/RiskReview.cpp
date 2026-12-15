@@ -10,7 +10,7 @@
 #include "billing/withdrawals/RealIpRule.hpp"
 #include "billing/withdrawals/ReviewComments.hpp"
 #include "billing/withdrawals/Transitions.hpp"
-#include "generated/cpp/models/ProviderAnswerValidator.hpp"
+#include "generated/cpp/models/PspAnswerValidator.hpp"
 #include "generated/cpp/models/withdrawals/ReviewCommentValidator.hpp"
 
 #include <cstdint>
@@ -23,11 +23,11 @@ namespace billing::withdrawals
 namespace
 {
 
-ProviderAnswer terminalAnswer() noexcept
+PspAnswer terminalAnswer() noexcept
 {
-  // TODO(billing): today the body is {"terminal":true} itself; the endpoint's ProviderAnswer carries it
+  // TODO(billing): today the body is {"terminal":true} itself; the endpoint's PspAnswer carries it
   // as its `answer`. Today: WithdrawalAPI.cpp:1226, 1014.
-  return expectValid(ProviderAnswerValidator::create(std::string(R"({"terminal":true})")), "ProviderAnswer");
+  return expectValid(PspAnswerValidator::create(std::string(R"({"terminal":true})")), "PspAnswer");
 }
 
 ReviewComment noComment() noexcept
@@ -56,23 +56,23 @@ Outcome<PaymentTransactionData> lockedLatest(BillingTx& tx, const boxpp::Uuid& u
   return Outcome<PaymentTransactionData>::of(**latest.value);
 }
 
-Outcome<ProviderAnswer> approve(const Billing& billing, const WithdrawalRiskReview& request, const std::string& envelope) noexcept
+Outcome<PspAnswer> approve(const Billing& billing, const WithdrawalRiskReview& request, const std::string& envelope) noexcept
 {
   if (const std::optional<BillingFailure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
   {
-    return Outcome<ProviderAnswer>::fail(*noIp);
+    return Outcome<PspAnswer>::fail(*noIp);
   }
   const boxpp::Uuid& uuid = request.withdrawal_request_uuid();
   // TODO(billing): review — changed from today: the original request and its stored data were checked
   // before the payment was locked and the transition checked; here after (only which 400 comes first
   // differs). Today: WithdrawalAPI.cpp:914-934.
-  const Outcome<ProviderAnswer> paid = billing.storage().write<ProviderAnswer>(
-    [&billing, &request, &uuid, &envelope](BillingTx& tx) -> Outcome<ProviderAnswer>
+  const Outcome<PspAnswer> paid = billing.storage().write<PspAnswer>(
+    [&billing, &request, &uuid, &envelope](BillingTx& tx) -> Outcome<PspAnswer>
     {
       const Outcome<PaymentTransactionData> latest = lockedLatest(tx, uuid);
       if (!latest.ok())
       {
-        return Outcome<ProviderAnswer>::fail(*latest.failure);
+        return Outcome<PspAnswer>::fail(*latest.failure);
       }
       return approveLocked(tx, billing, *latest.value, envelope, request.fail_funds_conversion(), request.fail_withdrawal_preparation());
     });
@@ -83,7 +83,7 @@ Outcome<ProviderAnswer> approve(const Billing& billing, const WithdrawalRiskRevi
   return paid;
 }
 
-Outcome<ProviderAnswer> reject(const Billing& billing, const boxpp::Uuid& uuid, const std::string& envelope) noexcept
+Outcome<PspAnswer> reject(const Billing& billing, const boxpp::Uuid& uuid, const std::string& envelope) noexcept
 {
   const Outcome<PaymentTransactionData> declined = billing.storage().write<PaymentTransactionData>(
     [&billing, &uuid, &envelope](BillingTx& tx) -> Outcome<PaymentTransactionData>
@@ -101,16 +101,16 @@ Outcome<ProviderAnswer> reject(const Billing& billing, const boxpp::Uuid& uuid, 
     });
   if (!declined.ok())
   {
-    return Outcome<ProviderAnswer>::fail(*declined.failure);
+    return Outcome<PspAnswer>::fail(*declined.failure);
   }
   ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   // TODO(account_service): today the reject e-mails the player (template WithdrawalDecline, the comment's
   // text as `comment`); account_service must send it on the WithdrawalDeclinedByPrm row's event. Today:
   // WithdrawalAPI.cpp:1233, 3017-3043.
-  return Outcome<ProviderAnswer>::of(terminalAnswer());
+  return Outcome<PspAnswer>::of(terminalAnswer());
 }
 
-Outcome<ProviderAnswer> cancel(const Billing& billing, const boxpp::Uuid& uuid, const std::string& envelope) noexcept
+Outcome<PspAnswer> cancel(const Billing& billing, const boxpp::Uuid& uuid, const std::string& envelope) noexcept
 {
   const Outcome<PaymentTransactionData> cancelled = billing.storage().write<PaymentTransactionData>(
     [&billing, &uuid, &envelope](BillingTx& tx) -> Outcome<PaymentTransactionData>
@@ -140,15 +140,15 @@ Outcome<ProviderAnswer> cancel(const Billing& billing, const boxpp::Uuid& uuid, 
     });
   if (!cancelled.ok())
   {
-    return Outcome<ProviderAnswer>::fail(*cancelled.failure);
+    return Outcome<PspAnswer>::fail(*cancelled.failure);
   }
   ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
-  return Outcome<ProviderAnswer>::of(terminalAnswer());
+  return Outcome<PspAnswer>::of(terminalAnswer());
 }
 
 } // namespace
 
-Outcome<ProviderAnswer> reviewWithdrawal(const Billing& billing, const WithdrawalRiskReview& request) noexcept
+Outcome<PspAnswer> reviewWithdrawal(const Billing& billing, const WithdrawalRiskReview& request) noexcept
 {
   // TODO(billing): today a missing action answered 400 WithdrawalInsufficientData "missing risk manager
   // action", an unknown one "invalid risk manager action", a numeric actor_tg_id a 500 (bug B14) and a
@@ -164,14 +164,14 @@ Outcome<ProviderAnswer> reviewWithdrawal(const Billing& billing, const Withdrawa
     commentJson ? parseManagerComment(*commentJson, operation) : Outcome<std::optional<ReviewComment>>::of(std::nullopt);
   if (!parsed.ok())
   {
-    return Outcome<ProviderAnswer>::fail(*parsed.failure);
+    return Outcome<PspAnswer>::fail(*parsed.failure);
   }
   // The comment's manager stands in for an actor the body doesn't name.
   const std::optional<std::uint64_t> actorTgId = actorOfBody ? actorOfBody : *parsed.value ? (*parsed.value)->tg_manager_id() : std::nullopt;
   const ReviewComment comment                  = *parsed.value ? **parsed.value : noComment();
   if (reviewNeedsComment(action) && comment.text().empty())
   {
-    return Outcome<ProviderAnswer>::fail(
+    return Outcome<PspAnswer>::fail(
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "comment is required for risk manager reject/cancel"));
   }
   const std::string envelope = reviewEnvelope(action, comment, actorTgId);
@@ -187,7 +187,7 @@ Outcome<ProviderAnswer> reviewWithdrawal(const Billing& billing, const Withdrawa
     case billing_api::RiskManagerReviewAction::CANCELLED:
       return cancel(billing, request.withdrawal_request_uuid(), envelope);
   }
-  return Outcome<ProviderAnswer>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "invalid risk manager action"));
+  return Outcome<PspAnswer>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "invalid risk manager action"));
 }
 
 } // namespace billing::withdrawals

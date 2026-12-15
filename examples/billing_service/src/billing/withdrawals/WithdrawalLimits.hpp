@@ -33,7 +33,7 @@ Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const Billing& billing,
                                                       std::int64_t available,
                                                       const MoneyConfig& moneyConfig,
                                                       std::int64_t delta,
-                                                      billing_api::PspId provider,
+                                                      billing_api::PspId psp,
                                                       const std::string& externalId) noexcept;
 
 /// Each configured global withdrawal limit (daily 1 day, weekly 7, monthly 31, in that order) with what

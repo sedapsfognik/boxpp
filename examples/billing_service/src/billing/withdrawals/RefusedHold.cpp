@@ -26,7 +26,7 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPos
     return std::nullopt;
   }
   NewPaymentTransactionData::Fields fields     = payments::nextRowFields(**latest.value, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
-  fields.payment_provider_response             = payments::payload("the ledger refused the hold: " + answer.error().value_or("no reason"));
+  fields.psp_response                          = payments::payload("the ledger refused the hold: " + answer.error().value_or("no reason"));
   const Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {

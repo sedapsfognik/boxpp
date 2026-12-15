@@ -1,6 +1,6 @@
-#include "billing/providers/monofop/MonoFopDestination.hpp"
-#include "billing/providers/monofop/MonoFopSignature.hpp"
-#include "billing/providers/monofop/MonoFopStatusMap.hpp"
+#include "billing/psps/monofop/MonoFopDestination.hpp"
+#include "billing/psps/monofop/MonoFopSignature.hpp"
+#include "billing/psps/monofop/MonoFopStatusMap.hpp"
 #include "billing/transport/FormEncoding.hpp"
 
 #include <map>
@@ -11,10 +11,10 @@
 namespace
 {
 
-using billing::providers::monofop::isTrueDepositStatusOrder;
-using billing::providers::monofop::transactionTypeOf;
-using billing::providers::monofop::transactionUuidText;
-using billing::providers::monofop::verifySignature;
+using billing::psps::monofop::isTrueDepositStatusOrder;
+using billing::psps::monofop::transactionTypeOf;
+using billing::psps::monofop::transactionUuidText;
+using billing::psps::monofop::verifySignature;
 using billing_api::TransactionType;
 
 // account_service's VerificationTests vectors (api/tests/src/tests/VerificationTests.cpp): a Monobank key,

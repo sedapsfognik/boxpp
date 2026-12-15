@@ -1,7 +1,7 @@
 name: DepositContext
 type: object
 description: >
-  What a provider gets to start a deposit (today's IPaymentProvider::requestDeposit arguments): the player's
+  What a provider gets to start a deposit (today's IPsp::requestDeposit arguments): the player's
   request, what account_service knows about the player, and the deposit's first row, already committed.
 properties:
   request: DepositRequest

@@ -48,7 +48,7 @@ Outcome<CardMasks> cardMasks(Billing& billing, const billing_api::PlayerId& play
   }
   const PaymentTransactionData* const latest = boxpp::firstOf(*approved.value);
   const std::optional<std::string> response =
-    latest && latest->payment_provider_response() ? std::optional<std::string>(std::string(latest->payment_provider_response()->value())) : std::nullopt;
+    latest && latest->psp_response() ? std::optional<std::string>(std::string(latest->psp_response()->value())) : std::nullopt;
   return Outcome<CardMasks>::of(expectValid(CardMasksValidator::create(CardMasks::Fields{.masks = orderedCardMasks(masks, response)}), "CardMasks"));
 }
 

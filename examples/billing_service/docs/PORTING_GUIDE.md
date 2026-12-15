@@ -63,7 +63,7 @@ boxpp's rules apply in full: read `CLAUDE.md` (root), `.claude/rules/cpp-code.md
   every `if`/`for` body braced. No abbreviations (`request`, not `req`).
 - **Enums only from YAML** (`protocol/spec/enums/`), never a hand-written `enum` or a numeric constant
   standing for one. A provider's statuses are a `string_enum` (or `integer_enum`) in
-  `protocol/spec/enums/providers/<provider>/`.
+  `protocol/spec/enums/psps/<provider>/`.
 - **Models, not hand-written structs**: anything that carries data is a model in the spec.
 - **Strong types never convert**: `.value()` only for text and arithmetic; arithmetic on strong numbers
   gives the primitive, typed again with `create()`.
@@ -73,13 +73,13 @@ boxpp's rules apply in full: read `CLAUDE.md` (root), `.claude/rules/cpp-code.md
 | What | Where |
 | --- | --- |
 | The provider's HTTP API, as a service spec (one server `api`) | `protocol/spec/clients/<Name>Api.yaml` → generated `<Name>ApiApiClient` |
-| Its request/response/webhook models | `protocol/spec/models/providers/<dir>/<Name>….yaml` (every model name starts with the provider's name: model names are global) |
-| Its enums (statuses, methods) | `protocol/spec/enums/providers/<dir>/<Name>….yaml` |
-| Its settings | `protocol/spec/models/providers/<dir>/<Name>Settings.yaml` (the exact name `PspSettings.yaml` expects) |
-| Its integration (the flows dispatch to it) | `src/billing/providers/<dir>/<Name>Integration.hpp/.cpp`, class `billing::providers::<dir>::<Name>Integration : public billing::ProviderIntegration`, constructor `explicit <Name>Integration(billing::Billing& billing) noexcept` |
-| Its webhook logic | functions in `src/billing/providers/<dir>/<Name>Webhooks.hpp/.cpp` (or one file per webhook) |
-| Its signing transport | `src/billing/providers/<dir>/<Name>Transport.hpp/.cpp`, deriving `billing::SigningTransport` (or use `billing::HeaderTransport` for static headers) |
-| Its status mapping, signature, amount helpers | one file each under `src/billing/providers/<dir>/` |
+| Its request/response/webhook models | `protocol/spec/models/psps/<dir>/<Name>….yaml` (every model name starts with the provider's name: model names are global) |
+| Its enums (statuses, methods) | `protocol/spec/enums/psps/<dir>/<Name>….yaml` |
+| Its settings | `protocol/spec/models/psps/<dir>/<Name>Settings.yaml` (the exact name `PspSettings.yaml` expects) |
+| Its integration (the flows dispatch to it) | `src/billing/psps/<dir>/<Name>Integration.hpp/.cpp`, class `billing::providers::<dir>::<Name>Integration : public billing::PspIntegration`, constructor `explicit <Name>Integration(billing::Billing& billing) noexcept` |
+| Its webhook logic | functions in `src/billing/psps/<dir>/<Name>Webhooks.hpp/.cpp` (or one file per webhook) |
+| Its signing transport | `src/billing/psps/<dir>/<Name>Transport.hpp/.cpp`, deriving `billing::SigningTransport` (or use `billing::HeaderTransport` for static headers) |
+| Its status mapping, signature, amount helpers | one file each under `src/billing/psps/<dir>/` |
 | Its webhook handlers | `src/HttpCallbacks<Method><Path>.cpp` (the names below), a few lines each |
 | Its tests | `tests/<Name>Test.cpp` (gtest; pure functions: signatures with the old tests' vectors, status maps, amounts) |
 
@@ -89,7 +89,7 @@ received, so the signature is checked over the exact bytes:
 ```cpp
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostKvitumDepositWebhook.hpp"
 
-#include "billing/providers/kvitum/KvitumWebhooks.hpp"
+#include "billing/psps/kvitum/KvitumWebhooks.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -112,7 +112,7 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 | Need | Use |
 | --- | --- |
 | Return a value or a failure | `billing::Outcome<T>` (`billing/core/Outcome.hpp`); `std::optional<BillingFailure>` when there is no value |
-| Make a BillingFailure | `billing/core/Failures.hpp`: `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `badRequest(text)`, `notFound`, `unavailable`, `providerFailed`, `internal(…)` |
+| Make a BillingFailure | `billing/core/Failures.hpp`: `badRequest(DepositErrorCode, text)`, `badRequest(WithdrawalErrorCode, text)`, `badRequest(text)`, `notFound`, `unavailable`, `pspFailed`, `internal(…)` |
 | Build a model that can't be refused | `billing::expectValid(Validator::create(...), "Name")` (`billing/core/ExpectValid.hpp`) |
 | A model ↔ JSON text | `billing::jsonOf<M, MValidator>(m)`, `billing::modelOfJson<M, MValidator>(text)` (`billing/core/ModelJson.hpp`) |
 | The app | `billing::Billing& billing` (`billing/app/Billing.hpp`): `settings()`, `storage()`, `ledger()`, `players()`, `exchange()`, `transport()`, `integration(provider)`; in a handler `billing_service::app()` |
@@ -125,9 +125,9 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 | The player's balance | `billing.ledger().availableBalance(player, moneyConfig)` |
 | Notify the player's apps | `billing/events/Events.hpp`: `events::balanceUpdated(tx, settings, BalanceUpdated)`; fiscal receipts `events::fiscalReceiptRequested(tx, settings, json)` |
 | Player data (e-mail, language, country, KYC) | `billing.players().profile(player)` (account_service) |
-| Providers, hints, taxes | `billing/storage/ProviderCatalog.hpp` |
+| Providers, hints, taxes | `billing/storage/PspCatalog.hpp` |
 | Payment methods, KYC cards | `billing/storage/PaymentMethods.hpp` |
-| Exchange and fees | `billing.exchange()` (`rate`, `convert`, `fromBaseToProvider`, `toBase`), `billing/money/Fees.hpp` (`providerFee`, `countryTax`), `billing/money/Amounts.hpp` (`decimalText`, `wholeUnitsRoundedUp`, `centsTruncated`, `centsRounded`, `centsOfMajor`) |
+| Exchange and fees | `billing.exchange()` (`rate`, `convert`, `fromBaseToPsp`, `toBase`), `billing/money/Fees.hpp` (`pspFee`, `countryTax`), `billing/money/Amounts.hpp` (`decimalText`, `wholeUnitsRoundedUp`, `centsTruncated`, `centsRounded`, `centsOfMajor`) |
 | Hashes and MACs | `billing/crypto/Hashing.hpp` (md5/sha1/sha256/sha512 hex and base64, HMACs, base64, `sameSignature`) |
 | Forms | `billing/transport/FormEncoding.hpp` (`percentDecode`, `percentEncode`, `decodeForm`, `encodeForm`), `billing/transport/FormModel.hpp` (`formModel<M, MValidator>(fields)`) |
 | Provider authentication | `billing/transport/SigningTransport.hpp` (derive), `HeaderTransport.hpp` (static headers) |
@@ -143,7 +143,7 @@ A model's fields: `M::Fields` (designated, spec order), `MValidator::create(Fiel
 
 ## Contracts between the core flows and the providers
 
-- **requestDeposit** (`ProviderIntegration::requestDeposit(DepositContext)`): the core has validated the
+- **requestDeposit** (`PspIntegration::requestDeposit(DepositContext)`): the core has validated the
   request, checked the limits and committed the `DepositRequestedByPlayer` row (`context.requested_row_id`,
   `context.transaction_uuid`). The provider writes every row today's provider writes (normally
   `DepositLinkGeneratedByPaymentProvider`, or its own failure rows such as `DepositCurrencyConversionFailed`)
@@ -153,11 +153,11 @@ A model's fields: `M::Fields` (designated, spec order), `MValidator::create(Fiel
   text)` and writes nothing: the core writes that row. Any other BillingFailure is passed on as is (the
   provider wrote its row). Today's 500s with `DepositCurrencyConversionFailed` are `internal(…)` too; the
   rest are `badRequest(…)`.
-- **requestWithdrawal** (`ProviderIntegration::requestWithdrawal(tx, WithdrawalContext)`): runs inside the
+- **requestWithdrawal** (`PspIntegration::requestWithdrawal(tx, WithdrawalContext)`): runs inside the
   approval's transaction (the `WithdrawalApprovedByPrm` row is `context.approval_row`). The provider
   appends its rows with `payments::record(tx, …)`; a BillingFailure rolls the whole approval back (today's
-  behaviour). Its `ProviderAnswer` is what today's approve endpoint answered. A failed payout is
-  `providerFailed(text)` (502).
+  behaviour). Its `PspAnswer` is what today's approve endpoint answered. A failed payout is
+  `pspFailed(text)` (502).
 - **approveDepositByPrm** (Payplace): inside the core's transaction, which has locked the payment.
 - **Webhooks**: each provider's own functions, called by its handlers. Inside, one
   `storage().write(...)`: `latestRowLocked`, the checks today's code makes, the new row with

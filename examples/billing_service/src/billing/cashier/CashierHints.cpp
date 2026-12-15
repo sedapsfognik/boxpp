@@ -3,7 +3,7 @@
 #include "billing/core/ExpectValid.hpp"
 #include "billing/deposits/CentsValues.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
-#include "generated/cpp/models/CashierProviderValidator.hpp"
+#include "generated/cpp/models/CashierPspValidator.hpp"
 
 #include <algorithm>
 
@@ -53,13 +53,13 @@ std::int64_t minWithdrawalOf(const std::vector<billing_api::CentsOrZero>& steps,
   return step ? step->value() : 0;
 }
 
-CashierProvider cashierProvider(const PaymentProviderData& provider,
-                                const ProviderHintsData& hints,
-                                const std::optional<Funds>& trafficMinimum,
-                                std::int64_t depositLimitRemaining,
-                                std::uint64_t finishedWithdrawals,
-                                const FundsOrZero& depositFee,
-                                std::uint32_t maxHints) noexcept
+CashierPsp cashierPsp(const PspData& psp,
+                      const PspHintsData& hints,
+                      const std::optional<Funds>& trafficMinimum,
+                      std::int64_t depositLimitRemaining,
+                      std::uint64_t finishedWithdrawals,
+                      const FundsOrZero& depositFee,
+                      std::uint32_t maxHints) noexcept
 {
   const std::int64_t minDeposit                            = cashierMinDeposit(hints.min_deposit().value(), trafficMinimum);
   const std::vector<billing_api::CentsOrZero> depositHints = adaptedDepositHints(minDeposit, hints.deposit_hints(), maxHints);
@@ -68,26 +68,26 @@ CashierProvider cashierProvider(const PaymentProviderData& provider,
   const std::int64_t minWithdrawal                         = minWithdrawalOf(hints.withdrawal_steps(), finishedWithdrawals);
   const std::int64_t maxWithdrawal                         = hints.max_withdrawal().value();
   const bool withdrawalClosed                              = maxWithdrawal < minWithdrawal;
-  return expectValid(CashierProviderValidator::create(CashierProvider::Fields{
+  return expectValid(CashierPspValidator::create(CashierPsp::Fields{
                        .psp_id               = hints.psp_id(),
-                       .payment_provider     = billing_api::toStringStd(hints.psp_id()),
+                       .psp                  = billing_api::toStringStd(hints.psp_id()),
                        .currency_id          = hints.currency_id(),
                        .min_deposit          = deposits::nonNegativeCents(depositClosed ? 0 : minDeposit),
                        .max_deposit          = deposits::nonNegativeCents(depositClosed ? 0 : maxDeposit),
-                       .deposit_fee_ratio    = provider.deposit_fee_ratio() ? provider.deposit_fee_ratio()->value() : 0.0,
+                       .deposit_fee_ratio    = psp.deposit_fee_ratio() ? psp.deposit_fee_ratio()->value() : 0.0,
                        .deposit_fee_funds    = depositFee,
-                       .withdrawal_fee_ratio = provider.withdrawal_fee_ratio() ? provider.withdrawal_fee_ratio()->value() : 0.0,
-                       .withdrawal_fee_cents = provider.withdrawal_fee_cents(),
+                       .withdrawal_fee_ratio = psp.withdrawal_fee_ratio() ? psp.withdrawal_fee_ratio()->value() : 0.0,
+                       .withdrawal_fee_cents = psp.withdrawal_fee_cents(),
                        .default_deposit      = deposits::nonNegativeCents(depositClosed ? 0 : defaultDepositOf(depositHints, minDeposit)),
                        .deposit_hints        = depositHints,
                        .min_withdrawal       = deposits::nonNegativeCents(withdrawalClosed ? 0 : minWithdrawal),
                        .max_withdrawal       = deposits::nonNegativeCents(withdrawalClosed ? 0 : maxWithdrawal),
                        .default_withdrawal   = deposits::nonNegativeCents(withdrawalClosed ? 0 : hints.default_withdrawal().value()),
                        .withdrawal_hints     = hints.withdrawal_hints(),
-                       .logo_url             = provider.logo_url(),
+                       .logo_url             = psp.logo_url(),
                        .deposit_promo        = std::nullopt,
                      }),
-                     "CashierProvider");
+                     "CashierPsp");
 }
 
 } // namespace billing::cashier

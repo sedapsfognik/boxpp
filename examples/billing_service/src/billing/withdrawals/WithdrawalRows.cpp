@@ -21,7 +21,7 @@ Outcome<NewPaymentTransactionData> decisionRow(const PaymentTransactionData& fro
   NewPaymentTransactionData::Fields fields = payments::nextRowFields(from, type);
   fields.fee                               = *feeCents;
   fields.country_tax                       = *taxCents;
-  fields.payment_provider_response         = response ? std::optional<billing_api::ProviderPayload>(payments::payload(*response)) : std::nullopt;
+  fields.psp_response                      = response ? std::optional<billing_api::PspPayload>(payments::payload(*response)) : std::nullopt;
   return payments::newRow(fields);
 }
 

@@ -41,7 +41,7 @@ CREATE TABLE payment_method_status (
 );
 
 -- The providers: the id is the PaymentProvider enum value (the catalog of providers is this table).
-CREATE TABLE payment_provider (
+CREATE TABLE psp (
   id                     INTEGER          PRIMARY KEY,
   name                   VARCHAR(36)      NOT NULL,
   currency_id            INTEGER          NOT NULL REFERENCES currency (id),     -- the provider's settlement currency
@@ -58,8 +58,8 @@ CREATE TABLE payment_provider (
 );
 
 -- What a provider allows in one of the players' currencies. Hint lists are JSON arrays of minor units.
-CREATE TABLE hints_per_currency_per_payment_provider (
-  psp_id  INTEGER  NOT NULL REFERENCES payment_provider (id),
+CREATE TABLE hints_per_currency_per_psp (
+  psp_id  INTEGER  NOT NULL REFERENCES psp (id),
   currency_id          INTEGER  NOT NULL REFERENCES currency (id),
   min_deposit          BIGINT   NOT NULL DEFAULT 0,
   max_deposit          BIGINT   NOT NULL DEFAULT 0,
@@ -73,8 +73,8 @@ CREATE TABLE hints_per_currency_per_payment_provider (
 );
 
 -- Which countries (the player's traffic country) see a provider.
-CREATE TABLE payment_provider_per_country (
-  psp_id  INTEGER     NOT NULL REFERENCES payment_provider (id),
+CREATE TABLE psp_per_country (
+  psp_id  INTEGER     NOT NULL REFERENCES psp (id),
   country_id           INTEGER     NOT NULL,                                    -- account_service's country id
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -83,8 +83,8 @@ CREATE TABLE payment_provider_per_country (
 );
 
 -- A provider with any live row here is shown only to these players.
-CREATE TABLE payment_provider_per_player (
-  psp_id  INTEGER     NOT NULL REFERENCES payment_provider (id),
+CREATE TABLE psp_per_player (
+  psp_id  INTEGER     NOT NULL REFERENCES psp (id),
   player_id            BIGINT      NOT NULL,
   created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
   archived_at          TIMESTAMPTZ NULL,
@@ -107,7 +107,7 @@ CREATE TABLE country_tax (
 CREATE TABLE player_payment_method (
   id                        BIGSERIAL     PRIMARY KEY,
   player_id                 BIGINT        NOT NULL,
-  psp_id       INTEGER       NOT NULL REFERENCES payment_provider (id),
+  psp_id       INTEGER       NOT NULL REFERENCES psp (id),
   data                      VARCHAR(1024) NOT NULL,
   payment_account           VARCHAR(255)  NOT NULL DEFAULT '',              -- a card mask or a full IBAN; '' when none
   payment_method_status_id  INTEGER       NOT NULL DEFAULT 1 REFERENCES payment_method_status (id),
@@ -128,11 +128,11 @@ CREATE TABLE payment_transaction (
   amount                           BIGINT       NOT NULL,
   fee                              BIGINT       NOT NULL DEFAULT 0,
   country_tax                      BIGINT       NOT NULL DEFAULT 0,
-  psp_id              INTEGER      NOT NULL REFERENCES payment_provider (id),
+  psp_id              INTEGER      NOT NULL REFERENCES psp (id),
   player_payment_method_id         BIGINT       NULL REFERENCES player_payment_method (id),
-  payment_provider_transaction_id  VARCHAR(255) NULL,
-  request_to_payment_provider      TEXT         NULL,
-  payment_provider_response        TEXT         NULL,
+  psp_transaction_id  VARCHAR(255) NULL,
+  request_to_psp      TEXT         NULL,
+  psp_response        TEXT         NULL,
   commentary                       VARCHAR(4096) NULL,
   fiscal_receipt_id                VARCHAR(36)  NULL,
   created_at                       TIMESTAMPTZ  NOT NULL DEFAULT now()
@@ -207,10 +207,10 @@ DROP TABLE payment_transaction;
 DROP FUNCTION payment_transaction_append_only();
 DROP TABLE player_payment_method;
 DROP TABLE country_tax;
-DROP TABLE payment_provider_per_player;
-DROP TABLE payment_provider_per_country;
-DROP TABLE hints_per_currency_per_payment_provider;
-DROP TABLE payment_provider;
+DROP TABLE psp_per_player;
+DROP TABLE psp_per_country;
+DROP TABLE hints_per_currency_per_psp;
+DROP TABLE psp;
 DROP TABLE payment_method_status;
 DROP TABLE tax_type;
 DROP TABLE payment_resolution;

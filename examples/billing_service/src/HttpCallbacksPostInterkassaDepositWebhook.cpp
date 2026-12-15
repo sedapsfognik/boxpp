@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostInterkassaDepositWebhook.hpp"
 
-#include "billing/providers/interkassa/InterkassaWebhooks.hpp"
+#include "billing/psps/interkassa/InterkassaWebhooks.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -11,6 +11,6 @@
 
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::providers::interkassa::depositWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::psps::interkassa::depositWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

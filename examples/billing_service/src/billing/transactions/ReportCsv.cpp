@@ -59,8 +59,8 @@ std::string transactionsCsv(const std::vector<TransactionView>& views) noexcept
   {
     for (const TransactionView* const view : group)
     {
-      csv += view->uuid().value() + "," + reportTypeName(view->type_id()) + "," + view->payment_provider() + "," +
-             billing_api::toStringStd(view->currency_id()) + "," + money::decimalText(view->amount().value()) + "," + utcTimestampText(view->date()) + "\n";
+      csv += view->uuid().value() + "," + reportTypeName(view->type_id()) + "," + view->psp() + "," + billing_api::toStringStd(view->currency_id()) + "," +
+             money::decimalText(view->amount().value()) + "," + utcTimestampText(view->date()) + "\n";
     }
     csv += "\n";
   }

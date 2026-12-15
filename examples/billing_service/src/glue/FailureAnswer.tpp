@@ -12,7 +12,7 @@ Result answerFailure(const BillingFailure& failure) noexcept
   {
     case billing_api::BillingFailureKind::BadRequest:
     case billing_api::BillingFailureKind::NotFound:
-    case billing_api::BillingFailureKind::ProviderFailed:
+    case billing_api::BillingFailureKind::PspFailed:
       return Result::badRequest(failure.description(), failure.code());
     case billing_api::BillingFailureKind::Unavailable:
     case billing_api::BillingFailureKind::Internal:

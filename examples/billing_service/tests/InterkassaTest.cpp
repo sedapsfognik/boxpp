@@ -6,17 +6,17 @@
 // independent implementation of the algorithm (Python's hashlib) with today's test key.
 
 #include "billing/core/ExpectValid.hpp"
-#include "billing/providers/interkassa/DecodedBodyForm.hpp"
-#include "billing/providers/interkassa/InterkassaCheckouts.hpp"
-#include "billing/providers/interkassa/InterkassaPayoutDecision.hpp"
-#include "billing/providers/interkassa/InterkassaSignature.hpp"
+#include "billing/psps/interkassa/DecodedBodyForm.hpp"
+#include "billing/psps/interkassa/InterkassaCheckouts.hpp"
+#include "billing/psps/interkassa/InterkassaPayoutDecision.hpp"
+#include "billing/psps/interkassa/InterkassaSignature.hpp"
 #include "billing/transport/FormEncoding.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
-#include "generated/cpp/models/providers/InterkassaCheckoutValidator.hpp"
-#include "generated/cpp/models/providers/InterkassaPurseValidator.hpp"
-#include "generated/cpp/models/providers/InterkassaSettingsValidator.hpp"
-#include "generated/cpp/models/providers/InterkassaWithdrawAnswerValidator.hpp"
-#include "generated/cpp/models/providers/InterkassaWithdrawalListValidator.hpp"
+#include "generated/cpp/models/psps/InterkassaCheckoutValidator.hpp"
+#include "generated/cpp/models/psps/InterkassaPurseValidator.hpp"
+#include "generated/cpp/models/psps/InterkassaSettingsValidator.hpp"
+#include "generated/cpp/models/psps/InterkassaWithdrawAnswerValidator.hpp"
+#include "generated/cpp/models/psps/InterkassaWithdrawalListValidator.hpp"
 
 #include <chrono>
 #include <map>
@@ -109,10 +109,10 @@ InterkassaWithdrawalList found(const std::string& status)
 TEST(InterkassaTest, signsOnlyTheIkFields)
 {
   std::map<std::string, std::string> fields = todaysWebhook();
-  EXPECT_EQ(billing::providers::interkassa::interkassaSignature(fields, testSecretKey), std::optional<std::string>("rP1B4SLOAM9du2NJ80BzuA=="));
+  EXPECT_EQ(billing::psps::interkassa::interkassaSignature(fields, testSecretKey), std::optional<std::string>("rP1B4SLOAM9du2NJ80BzuA=="));
   fields.insert_or_assign("is_test", "true");
   fields.insert_or_assign("platform", "ios");
-  EXPECT_EQ(billing::providers::interkassa::interkassaSignature(fields, testSecretKey), std::optional<std::string>("rP1B4SLOAM9du2NJ80BzuA=="));
+  EXPECT_EQ(billing::psps::interkassa::interkassaSignature(fields, testSecretKey), std::optional<std::string>("rP1B4SLOAM9du2NJ80BzuA=="));
 }
 
 TEST(InterkassaTest, acceptsTodaysWebhook)
@@ -120,7 +120,7 @@ TEST(InterkassaTest, acceptsTodaysWebhook)
   std::map<std::string, std::string> fields = todaysWebhook();
   fields.insert_or_assign("ik_sign", billing::percentEncode("rP1B4SLOAM9du2NJ80BzuA=="));
   fields.insert_or_assign("is_test", "true");
-  EXPECT_TRUE(billing::providers::interkassa::interkassaWebhookSigned(fields, testSecretKey));
+  EXPECT_TRUE(billing::psps::interkassa::interkassaWebhookSigned(fields, testSecretKey));
 }
 
 TEST(InterkassaTest, signsEveryWebhookFieldButTheSignatureAndTheTestFlag)
@@ -131,19 +131,19 @@ TEST(InterkassaTest, signsEveryWebhookFieldButTheSignatureAndTheTestFlag)
   fields.insert_or_assign("extra", "x");
   fields.insert_or_assign("is_test", "true");
   fields.insert_or_assign("ik_sign", "sqk8RT3F+4o+TMVhhWgZ9g==");
-  EXPECT_TRUE(billing::providers::interkassa::interkassaWebhookSigned(fields, testSecretKey));
+  EXPECT_TRUE(billing::psps::interkassa::interkassaWebhookSigned(fields, testSecretKey));
   fields.erase("extra");
-  EXPECT_FALSE(billing::providers::interkassa::interkassaWebhookSigned(fields, testSecretKey));
+  EXPECT_FALSE(billing::psps::interkassa::interkassaWebhookSigned(fields, testSecretKey));
 }
 
 TEST(InterkassaTest, refusesAWebhookWithoutASignature)
 {
-  EXPECT_FALSE(billing::providers::interkassa::interkassaWebhookSigned(todaysWebhook(), testSecretKey));
+  EXPECT_FALSE(billing::psps::interkassa::interkassaWebhookSigned(todaysWebhook(), testSecretKey));
 }
 
 TEST(InterkassaTest, decodesTheWholeBodyBeforeSplittingIt)
 {
-  using billing::providers::interkassa::decodedBodyForm;
+  using billing::psps::interkassa::decodedBodyForm;
   const std::map<std::string, std::string> fields =
     decodedBodyForm("ik_desc=Deposit+to+PokerCasta&ik_sign=a%2Bb%3D%3D&ik_inv_crt=2024-01-01%2012%3A00&bare&k=1&k=2");
   EXPECT_EQ(fields.at("ik_desc"), "Deposit+to+PokerCasta");
@@ -165,8 +165,8 @@ TEST(InterkassaTest, decodesTheWholeBodyBeforeSplittingIt)
 
 TEST(InterkassaTest, picksTheLowestCheckoutOfAGeo)
 {
-  using billing::providers::interkassa::checkoutFor;
-  using billing::providers::interkassa::purseFor;
+  using billing::psps::interkassa::checkoutFor;
+  using billing::psps::interkassa::purseFor;
   const InterkassaSettings settings = settingsWith({
     checkout("b-kz-br", {"kz", "br"}, billing_api::Currency::USD),
     checkout("c-ua", {"ua"}, billing_api::Currency::UAH),
@@ -184,7 +184,7 @@ TEST(InterkassaTest, picksTheLowestCheckoutOfAGeo)
 
 TEST(InterkassaTest, acceptsAPayoutOnlyWhenBothCallsAreOk)
 {
-  using billing::providers::interkassa::payoutDecision;
+  using billing::psps::interkassa::payoutDecision;
   const InterkassaPayoutDecision accepted = payoutDecision(posted("ok"), "", found("ok"));
   EXPECT_TRUE(accepted.accepted());
   EXPECT_NE(accepted.text().find("\"status\":\"ok\""), std::string::npos);
@@ -200,7 +200,7 @@ TEST(InterkassaTest, acceptsAPayoutOnlyWhenBothCallsAreOk)
 TEST(InterkassaTest, declinesWithoutCrashingWhenThePostFailed)
 {
   // Today both of these dereferenced the missing POST answer (bug B1).
-  using billing::providers::interkassa::payoutDecision;
+  using billing::psps::interkassa::payoutDecision;
   const InterkassaPayoutDecision bothFailed = payoutDecision(std::nullopt, "withdrawal request failed: HTTP 0", std::nullopt);
   EXPECT_FALSE(bothFailed.accepted());
   EXPECT_EQ(bothFailed.text(), "\nwithdrawal request failed: HTTP 0");

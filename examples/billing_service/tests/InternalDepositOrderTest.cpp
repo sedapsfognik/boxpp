@@ -1,15 +1,15 @@
 // The order of an Internal deposit's statuses (today's InternalPp::isTrueDepositStatusOrder,
 // InternalPp.cpp:346-359) and its refusal text.
 
-#include "billing/providers/house/InternalDepositOrder.hpp"
+#include "billing/psps/house/InternalDepositOrder.hpp"
 
 #include <gtest/gtest.h>
 
 namespace
 {
 
-using billing::providers::house::depositOrderAllowed;
-using billing::providers::house::depositOrderRefusal;
+using billing::psps::house::depositOrderAllowed;
+using billing::psps::house::depositOrderRefusal;
 using billing_api::TransactionType;
 
 TEST(InternalDepositOrder, RequestedAlways)

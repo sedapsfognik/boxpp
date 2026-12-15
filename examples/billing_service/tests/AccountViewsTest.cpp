@@ -47,14 +47,14 @@ std::vector<std::string> texts(const std::vector<billing_api::CardMask>& masks)
   return values;
 }
 
-PlayerPaymentMethodData method(std::int64_t id, billing_api::PspId provider, const std::optional<std::string>& account)
+PlayerPaymentMethodData method(std::int64_t id, billing_api::PspId psp, const std::optional<std::string>& account)
 {
   return billing::expectValid(
     PlayerPaymentMethodDataValidator::create(PlayerPaymentMethodData::Fields{
       .id                       = typed<billing_api::PlayerPaymentMethodId>(id),
       .player_id                = typed<billing_api::PlayerId>(std::uint64_t{7}),
-      .psp_id                   = provider,
-      .data                     = typed<billing_api::ProviderPayload>(std::string()),
+      .psp_id                   = psp,
+      .data                     = typed<billing_api::PspPayload>(std::string()),
       .payment_account          = account ? std::optional<billing_api::PaymentAccount>(typed<billing_api::PaymentAccount>(*account)) : std::nullopt,
       .payment_method_status_id = billing_api::PaymentMethodStatus::Active,
       .created_at               = std::chrono::system_clock::time_point{},
@@ -65,24 +65,24 @@ PlayerPaymentMethodData method(std::int64_t id, billing_api::PspId provider, con
 PaymentTransactionData approvedRow(std::int64_t id, billing_api::TransactionType type, billing_api::Currency currency, std::int64_t amount, std::int64_t second)
 {
   return billing::expectValid(PaymentTransactionDataValidator::create(PaymentTransactionData::Fields{
-                                .id                              = typed<billing_api::PaymentTransactionRowId>(id),
-                                .uuid                            = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
-                                .player_id                       = typed<billing_api::PlayerId>(std::uint64_t{7}),
-                                .type_id                         = type,
-                                .money_type_id                   = billing_api::MoneyType::RealMoney,
-                                .currency_id                     = currency,
-                                .amount                          = billing::deposits::anyCents(amount),
-                                .fee                             = billing::deposits::nonNegativeCents(0),
-                                .country_tax                     = billing::deposits::nonNegativeCents(0),
-                                .resolution_id                   = std::nullopt,
-                                .psp_id                          = billing_api::PspId::Payplay,
-                                .player_payment_method_id        = std::nullopt,
-                                .payment_provider_transaction_id = std::nullopt,
-                                .request_to_payment_provider     = std::nullopt,
-                                .payment_provider_response       = std::nullopt,
-                                .commentary                      = std::nullopt,
-                                .fiscal_receipt_id               = std::nullopt,
-                                .created_at                      = std::chrono::system_clock::time_point(std::chrono::seconds(second)),
+                                .id                       = typed<billing_api::PaymentTransactionRowId>(id),
+                                .uuid                     = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
+                                .player_id                = typed<billing_api::PlayerId>(std::uint64_t{7}),
+                                .type_id                  = type,
+                                .money_type_id            = billing_api::MoneyType::RealMoney,
+                                .currency_id              = currency,
+                                .amount                   = billing::deposits::anyCents(amount),
+                                .fee                      = billing::deposits::nonNegativeCents(0),
+                                .country_tax              = billing::deposits::nonNegativeCents(0),
+                                .resolution_id            = std::nullopt,
+                                .psp_id                   = billing_api::PspId::Payplay,
+                                .player_payment_method_id = std::nullopt,
+                                .psp_transaction_id       = std::nullopt,
+                                .request_to_psp           = std::nullopt,
+                                .psp_response             = std::nullopt,
+                                .commentary               = std::nullopt,
+                                .fiscal_receipt_id        = std::nullopt,
+                                .created_at               = std::chrono::system_clock::time_point(std::chrono::seconds(second)),
                               }),
                               "PaymentTransactionData");
 }

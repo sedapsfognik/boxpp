@@ -1,7 +1,7 @@
-#include "billing/providers/gumballpay/GumBallPayCards.hpp"
-#include "billing/providers/gumballpay/GumBallPayPaynet.hpp"
-#include "billing/providers/gumballpay/GumBallPaySignature.hpp"
-#include "billing/providers/gumballpay/GumBallPayStatusMap.hpp"
+#include "billing/psps/gumballpay/GumBallPayCards.hpp"
+#include "billing/psps/gumballpay/GumBallPayPaynet.hpp"
+#include "billing/psps/gumballpay/GumBallPaySignature.hpp"
+#include "billing/psps/gumballpay/GumBallPayStatusMap.hpp"
 
 #include <map>
 #include <optional>
@@ -12,14 +12,14 @@
 namespace
 {
 
-using billing::providers::gumballpay::answerJson;
-using billing::providers::gumballpay::cardMaskOf;
-using billing::providers::gumballpay::modelKeys;
-using billing::providers::gumballpay::multipartBody;
-using billing::providers::gumballpay::orderControl;
-using billing::providers::gumballpay::parseAnswer;
-using billing::providers::gumballpay::saleFormControl;
-using billing::providers::gumballpay::transactionTypeOf;
+using billing::psps::gumballpay::answerJson;
+using billing::psps::gumballpay::cardMaskOf;
+using billing::psps::gumballpay::modelKeys;
+using billing::psps::gumballpay::multipartBody;
+using billing::psps::gumballpay::orderControl;
+using billing::psps::gumballpay::parseAnswer;
+using billing::psps::gumballpay::saleFormControl;
+using billing::psps::gumballpay::transactionTypeOf;
 using billing_api::TransactionType;
 
 constexpr std::string_view uuid = "a31e410c-9c7f-4713-9f4b-396843129f62";

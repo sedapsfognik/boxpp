@@ -20,7 +20,7 @@ through its generated client.
   (`cmake/BillingProtocol.cmake`).
 - `src/*.cpp` — one handler per endpoint, a few lines each; `src/glue/` the lifetime and answers.
 - `src/billing/` — the business logic: `core/`, `storage/` (hand-written PostgreSQL), `payments/`,
-  `ledger/`, `events/`, `money/`, `players/`, `deposits/`, `withdrawals/`, `providers/<provider>/`.
+  `ledger/`, `events/`, `money/`, `players/`, `deposits/`, `withdrawals/`, `psps/<provider>/`.
 - `db/billing/` — dbmate migrations, `schema.sql` (`tools/boxpp db snapshot examples/billing_service`).
 
 ## Building

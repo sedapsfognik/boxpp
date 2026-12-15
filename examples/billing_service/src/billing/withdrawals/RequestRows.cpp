@@ -23,7 +23,7 @@ Outcome<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uuid,
                                               const billing_api::PlayerId& player,
                                               const MoneyConfig& moneyConfig,
                                               std::int64_t amount,
-                                              billing_api::PspId provider,
+                                              billing_api::PspId psp,
                                               const std::optional<billing_api::PlayerPaymentMethodId>& method,
                                               const std::string& storedRequest,
                                               const std::optional<std::string>& response) noexcept
@@ -36,21 +36,21 @@ Outcome<NewPaymentTransactionData> requestRow(const boxpp::Uuid& uuid,
   }
   // Request rows carry no fee or tax (today's TransactionParams leave them unset): the amount is gross.
   return payments::newRow(NewPaymentTransactionData::Fields{
-    .uuid                            = uuid,
-    .player_id                       = player,
-    .type_id                         = type,
-    .money_type_id                   = moneyConfig.money_type_id(),
-    .currency_id                     = moneyConfig.currency_id(),
-    .amount                          = *cents,
-    .fee                             = *zero,
-    .country_tax                     = *zero,
-    .resolution_id                   = std::nullopt,
-    .psp_id                          = provider,
-    .player_payment_method_id        = method,
-    .payment_provider_transaction_id = std::nullopt,
-    .request_to_payment_provider     = payments::payload(storedRequest),
-    .payment_provider_response       = response ? std::optional<billing_api::ProviderPayload>(payments::payload(*response)) : std::nullopt,
-    .commentary                      = std::nullopt,
+    .uuid                     = uuid,
+    .player_id                = player,
+    .type_id                  = type,
+    .money_type_id            = moneyConfig.money_type_id(),
+    .currency_id              = moneyConfig.currency_id(),
+    .amount                   = *cents,
+    .fee                      = *zero,
+    .country_tax              = *zero,
+    .resolution_id            = std::nullopt,
+    .psp_id                   = psp,
+    .player_payment_method_id = method,
+    .psp_transaction_id       = std::nullopt,
+    .request_to_psp           = payments::payload(storedRequest),
+    .psp_response             = response ? std::optional<billing_api::PspPayload>(payments::payload(*response)) : std::nullopt,
+    .commentary               = std::nullopt,
   });
 }
 
@@ -60,7 +60,7 @@ Outcome<PaymentTransactionData> recordLimitFailure(const Billing& billing,
                                                    const billing_api::PlayerId& player,
                                                    const MoneyConfig& moneyConfig,
                                                    std::int64_t amount,
-                                                   billing_api::PspId provider,
+                                                   billing_api::PspId psp,
                                                    const std::optional<billing_api::PlayerPaymentMethodId>& method,
                                                    const std::string& storedRequest,
                                                    const std::string& description) noexcept
@@ -70,7 +70,7 @@ Outcome<PaymentTransactionData> recordLimitFailure(const Billing& billing,
                                                             player,
                                                             moneyConfig,
                                                             amount,
-                                                            provider,
+                                                            psp,
                                                             method,
                                                             storedRequest,
                                                             description);
@@ -91,13 +91,13 @@ Outcome<PaymentTransactionData> recordRequest(const Billing& billing,
                                               const billing_api::PlayerId& player,
                                               const MoneyConfig& moneyConfig,
                                               std::int64_t amount,
-                                              billing_api::PspId provider,
+                                              billing_api::PspId psp,
                                               const std::optional<billing_api::PlayerPaymentMethodId>& method,
                                               const std::string& storedRequest,
                                               const std::optional<BalanceUpdated::Fields>& notice) noexcept
 {
   const Outcome<NewPaymentTransactionData> row =
-    requestRow(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer, player, moneyConfig, amount, provider, method, storedRequest, std::nullopt);
+    requestRow(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer, player, moneyConfig, amount, psp, method, storedRequest, std::nullopt);
   if (!row.ok())
   {
     return Outcome<PaymentTransactionData>::fail(*row.failure);
@@ -152,8 +152,8 @@ std::optional<BillingFailure> settleRequest(const Billing& billing, const Paymen
                                   " for player: " + std::to_string(requested.player_id().value()) + " (" + answer.error().value_or("refused by the ledger") +
                                   ")";
   NewPaymentTransactionData::Fields fields     = payments::nextRowFields(requested, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
-  fields.request_to_payment_provider           = requested.request_to_payment_provider();
-  fields.payment_provider_response             = payments::payload(description);
+  fields.request_to_psp                        = requested.request_to_psp();
+  fields.psp_response                          = payments::payload(description);
   const Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {

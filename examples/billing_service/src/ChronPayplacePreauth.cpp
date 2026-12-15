@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/ChronPayplacePreauth.hpp"
 
-#include "billing/providers/payplace/PayplacePreauth.hpp"
+#include "billing/psps/payplace/PayplacePreauth.hpp"
 #include "src/glue/BillingLifetime.hpp"
 
 #include <optional>
@@ -13,6 +13,6 @@
 
 BOXPP_CHRON(BillingService)
 {
-  const std::optional<BillingFailure> failed = billing::providers::payplace::runPreauth(billing_service::app());
+  const std::optional<BillingFailure> failed = billing::psps::payplace::runPreauth(billing_service::app());
   return failed ? boxpp::ChronResult::error(failed->description()) : boxpp::ChronResult::ok();
 }

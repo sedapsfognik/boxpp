@@ -28,4 +28,4 @@ properties:
   balance_events_routing_key: string
   require_real_ip: bool # today: X-Real-Ip required on withdrawal approval unless ip_data.api_key is the INVALID placeholder
   allow_test_mode: bool # today's __ALLOW_BOTS__ builds: is_test requests make no provider call
-  providers: PspSettings
+  psps: PspSettings

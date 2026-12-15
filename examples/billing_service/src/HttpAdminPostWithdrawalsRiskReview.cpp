@@ -11,12 +11,12 @@
 
 BOXPP_HTTP(BillingService, WithdrawalRiskReview body)
 {
-  const billing::Outcome<ProviderAnswer> paid = billing::withdrawals::reviewWithdrawal(billing_service::app(), *body);
+  const billing::Outcome<PspAnswer> paid = billing::withdrawals::reviewWithdrawal(billing_service::app(), *body);
   if (paid.ok())
   {
     return Result::ok(*paid.value);
   }
-  if (paid.failure->kind() == billing_api::BillingFailureKind::ProviderFailed)
+  if (paid.failure->kind() == billing_api::BillingFailureKind::PspFailed)
   {
     return Result::badGateway(paid.failure->description(), paid.failure->code());
   }

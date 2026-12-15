@@ -1,7 +1,7 @@
 // What each status of the Test provider's callbacks writes: the row type and today's balance reason
-// (TestsPaymentProviderAPI.cpp:296-430, 468-603), and the wire numbers, which differ between the two callbacks.
+// (TestsPspAPI.cpp:296-430, 468-603), and the wire numbers, which differ between the two callbacks.
 
-#include "billing/providers/test/TestWebhookStatuses.hpp"
+#include "billing/psps/test/TestWebhookStatuses.hpp"
 
 #include "generated/cpp/enums/TestDepositWebhookStatusConversions.hpp"
 #include "generated/cpp/enums/TestWithdrawalWebhookStatusConversions.hpp"
@@ -35,28 +35,25 @@ TEST(TestWebhookStatuses, WithdrawalStatusNumbers)
 
 TEST(TestWebhookStatuses, DepositRows)
 {
-  EXPECT_EQ(billing::providers::test::depositRowType(TestDepositWebhookStatus::DepositWebhookApprove),
-            TransactionType::DepositWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(billing::providers::test::depositRowType(TestDepositWebhookStatus::DepositWebhookDecline),
-            TransactionType::DepositWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(billing::providers::test::depositRowType(TestDepositWebhookStatus::DepositWebhookQueue), TransactionType::DepositWebhookQueuedByPaymentProvider);
-  EXPECT_EQ(billing::providers::test::depositReason(TestDepositWebhookStatus::DepositWebhookApprove), UpdateBalanceReason::DepositApproveByPp);
-  EXPECT_EQ(billing::providers::test::depositReason(TestDepositWebhookStatus::DepositWebhookDecline), UpdateBalanceReason::DepositDeclineByPp);
-  EXPECT_EQ(billing::providers::test::depositReason(TestDepositWebhookStatus::DepositWebhookQueue), UpdateBalanceReason::DepositQueueByPp);
+  EXPECT_EQ(billing::psps::test::depositRowType(TestDepositWebhookStatus::DepositWebhookApprove), TransactionType::DepositWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(billing::psps::test::depositRowType(TestDepositWebhookStatus::DepositWebhookDecline), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(billing::psps::test::depositRowType(TestDepositWebhookStatus::DepositWebhookQueue), TransactionType::DepositWebhookQueuedByPaymentProvider);
+  EXPECT_EQ(billing::psps::test::depositReason(TestDepositWebhookStatus::DepositWebhookApprove), UpdateBalanceReason::DepositApproveByPp);
+  EXPECT_EQ(billing::psps::test::depositReason(TestDepositWebhookStatus::DepositWebhookDecline), UpdateBalanceReason::DepositDeclineByPp);
+  EXPECT_EQ(billing::psps::test::depositReason(TestDepositWebhookStatus::DepositWebhookQueue), UpdateBalanceReason::DepositQueueByPp);
 }
 
 TEST(TestWebhookStatuses, WithdrawalRows)
 {
-  EXPECT_EQ(billing::providers::test::withdrawalRowType(TestWithdrawalWebhookStatus::WithdrawalWebhookApprove),
+  EXPECT_EQ(billing::psps::test::withdrawalRowType(TestWithdrawalWebhookStatus::WithdrawalWebhookApprove),
             TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(billing::providers::test::withdrawalRowType(TestWithdrawalWebhookStatus::WithdrawalWebhookDecline),
+  EXPECT_EQ(billing::psps::test::withdrawalRowType(TestWithdrawalWebhookStatus::WithdrawalWebhookDecline),
             TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(billing::providers::test::withdrawalRowType(TestWithdrawalWebhookStatus::WithdrawalWebhookQueue),
+  EXPECT_EQ(billing::psps::test::withdrawalRowType(TestWithdrawalWebhookStatus::WithdrawalWebhookQueue),
             TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
-  EXPECT_EQ(billing::providers::test::withdrawalReason(TestWithdrawalWebhookStatus::WithdrawalWebhookApprove), UpdateBalanceReason::WithdrawalApproveByPp);
-  EXPECT_EQ(billing::providers::test::withdrawalReason(TestWithdrawalWebhookStatus::WithdrawalWebhookDecline),
-            UpdateBalanceReason::WithdrawalWebhookDeclineByPp);
-  EXPECT_EQ(billing::providers::test::withdrawalReason(TestWithdrawalWebhookStatus::WithdrawalWebhookQueue), UpdateBalanceReason::WithdrawalWebhookQueueByPp);
+  EXPECT_EQ(billing::psps::test::withdrawalReason(TestWithdrawalWebhookStatus::WithdrawalWebhookApprove), UpdateBalanceReason::WithdrawalApproveByPp);
+  EXPECT_EQ(billing::psps::test::withdrawalReason(TestWithdrawalWebhookStatus::WithdrawalWebhookDecline), UpdateBalanceReason::WithdrawalWebhookDeclineByPp);
+  EXPECT_EQ(billing::psps::test::withdrawalReason(TestWithdrawalWebhookStatus::WithdrawalWebhookQueue), UpdateBalanceReason::WithdrawalWebhookQueueByPp);
 }
 
 } // namespace

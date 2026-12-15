@@ -7,7 +7,7 @@
 #include "generated/cpp/models/core/DepositLimitVerdict.hpp"
 #include "generated/cpp/models/settings/GlobalLimitSettings.hpp"
 #include "generated/cpp/models/storage/GlobalLimitUsageData.hpp"
-#include "generated/cpp/models/storage/ProviderHintsData.hpp"
+#include "generated/cpp/models/storage/PspHintsData.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -32,7 +32,7 @@ std::optional<DepositLimitVerdict> trafficMinimumLimit(const std::optional<Funds
 /// The provider's bounds for the player's currency (BC:3316-3325, 3376-3394): below the minimum allows 0, above
 /// the maximum allows the maximum (a partial result, which still refuses a deposit). No hints row is
 /// FailedInternally with no crossed limit.
-DepositLimitVerdict providerLimit(const std::optional<ProviderHintsData>& hints, std::int64_t requested) noexcept;
+DepositLimitVerdict pspLimit(const std::optional<PspHintsData>& hints, std::int64_t requested) noexcept;
 
 /// account_service's answer as a verdict. TODO(account_service): LimitCheckAnswer doesn't say which limit it
 /// crossed; the allowed amount stands for it in the refusal's text (today: the crossed limit's Funds).
@@ -55,7 +55,7 @@ std::optional<DepositLimitVerdict> globalDepositLimit(const GlobalLimitSettings&
 DepositLimitVerdict decideDepositLimits(std::int64_t requested,
                                         const DepositLimitVerdict& account,
                                         const std::optional<DepositLimitVerdict>& traffic,
-                                        const DepositLimitVerdict& provider,
+                                        const DepositLimitVerdict& psp,
                                         const std::optional<DepositLimitVerdict>& global) noexcept;
 
 /// Today's refusal text when the verdict allows less than requested (DA:351-354): "request failed due to

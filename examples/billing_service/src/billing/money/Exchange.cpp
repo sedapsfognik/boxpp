@@ -168,14 +168,14 @@ Outcome<std::int64_t> Exchange::convert(std::int64_t cents, billing_api::Currenc
   return Outcome<std::int64_t>::of(centsOfMajor(major * *rateOutcome.value));
 }
 
-Outcome<std::int64_t> Exchange::fromBaseToProvider(std::int64_t cents, billing_api::Currency from, billing_api::Currency providerCurrency) noexcept
+Outcome<std::int64_t> Exchange::fromBaseToPsp(std::int64_t cents, billing_api::Currency from, billing_api::Currency pspCurrency) noexcept
 {
   if (from != settings_.base_currency())
   {
     return Outcome<std::int64_t>::fail(
       badRequest(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, "funds are not in the base currency: " + billing_api::toStringStd(from)));
   }
-  return convert(cents, from, providerCurrency);
+  return convert(cents, from, pspCurrency);
 }
 
 Outcome<std::int64_t> Exchange::toBase(std::int64_t cents, billing_api::Currency from) noexcept

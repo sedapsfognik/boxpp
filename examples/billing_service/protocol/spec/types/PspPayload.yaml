@@ -1,0 +1,4 @@
+name: PspPayload
+type: string
+description: "What billing sent to a provider or what a provider sent back, as text (a JSON document, a form, an error message), kept on the payment transaction row for support. Never a card number in full (TODO(billing): today's code stores some; see the provider notes)."
+maxLength: 1048576

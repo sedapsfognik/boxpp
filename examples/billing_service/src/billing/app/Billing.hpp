@@ -3,7 +3,7 @@
 #include "billing/ledger/LedgerPort.hpp"
 #include "billing/money/Exchange.hpp"
 #include "billing/players/PlayerDirectory.hpp"
-#include "billing/providers/ProviderIntegration.hpp"
+#include "billing/psps/PspIntegration.hpp"
 #include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/settings/BillingSettings.hpp"
@@ -37,7 +37,7 @@ public:
   const std::shared_ptr<boxpp::HttpTransport>& transport() const noexcept;
 
   /// The provider's integration; nullptr for a provider billing has none for (1-4, retired before it).
-  ProviderIntegration* integration(billing_api::PspId provider) const noexcept;
+  PspIntegration* integration(billing_api::PspId psp) const noexcept;
 
 private:
   BillingSettings settings_;
@@ -46,7 +46,7 @@ private:
   ledger::LedgerPort ledger_;
   PlayerDirectory players_;
   money::Exchange exchange_;
-  std::map<billing_api::PspId, std::unique_ptr<ProviderIntegration>> integrations_;
+  std::map<billing_api::PspId, std::unique_ptr<PspIntegration>> integrations_;
 };
 
 } // namespace billing

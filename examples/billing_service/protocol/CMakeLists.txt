@@ -2,7 +2,7 @@
 # billing_service protocol — YAML specs → generated code
 # =============================================================================
 #   spec/service/BillingService.yaml   the service: HTTP public|admin|callbacks, PostgreSQL, RabbitMQ, chron
-#   spec/models/…, spec/enums/…        billing's models; providers/ holds the providers' API models
+#   spec/models/…, spec/enums/…        billing's models; psps/ holds the providers' API models
 #   spec/clients/<Provider>Api.yaml    each provider's HTTP API, as a service spec: a client only
 #   ../../ledger_service/protocol/spec imported: its models, enums and types, and its client
 # One spec tree is composed in the build folder (cmake/BillingProtocol.cmake, docs/DESIGN.md §3).

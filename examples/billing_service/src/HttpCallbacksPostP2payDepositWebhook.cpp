@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostP2payDepositWebhook.hpp"
 
-#include "billing/providers/p2pay/P2PayWebhooks.hpp"
+#include "billing/psps/p2pay/P2PayWebhooks.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -11,6 +11,6 @@
 
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::providers::p2pay::depositWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::psps::p2pay::depositWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

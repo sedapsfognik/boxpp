@@ -20,7 +20,7 @@ BillingFailure notFound(const std::string& description) noexcept;
 /// The database, the ledger or account_service is down or busy: the caller may retry.
 BillingFailure unavailable(const std::string& description) noexcept;
 /// A provider's payout failed: `description` is its answer.
-BillingFailure providerFailed(const std::string& description) noexcept;
+BillingFailure pspFailed(const std::string& description) noexcept;
 BillingFailure internal(billing_api::DepositErrorCode code, const std::string& description) noexcept;
 BillingFailure internal(billing_api::WithdrawalErrorCode code, const std::string& description) noexcept;
 /// A bug, or stored data that breaks a rule.

@@ -21,10 +21,10 @@ namespace billing::withdrawals
 namespace
 {
 
-// today's PaymentProviderTools::usesIbanRequisite (engine/src/PaymentProvider.cpp:82-85)
-bool usesIbanRequisite(billing_api::PspId provider) noexcept
+// today's PspTools::usesIbanRequisite (engine/src/PaymentProvider.cpp:82-85)
+bool usesIbanRequisite(billing_api::PspId psp) noexcept
 {
-  return provider == billing_api::PspId::PayplaceIban;
+  return psp == billing_api::PspId::PayplaceIban;
 }
 
 // The saved method's requisite when the request names one (WithdrawalAPI.cpp:659-699).
@@ -94,22 +94,22 @@ Outcome<WithdrawalStarted> requestWithdrawal(const Billing& billing, const billi
   // 400 WithdrawalZeroFundsAmount, an unknown provider 400 WithdrawalInvalidPaymentProviderId (after a
   // truncation to 8 bits, bug B26); here boxpp refuses such a body (400, no code). Not restricted to real
   // money, as today. Today: WithdrawalAPI.cpp:638-654.
-  const billing_api::PspId provider = request.psp_id();
-  const std::int64_t amount         = request.funds().amount().value();
+  const billing_api::PspId psp = request.psp_id();
+  const std::int64_t amount    = request.funds().amount().value();
 
   const Outcome<std::optional<std::string>> requisite = methodRequisite(billing, player, request);
   if (!requisite.ok())
   {
     return Outcome<WithdrawalStarted>::fail(*requisite.failure);
   }
-  const bool ibanProvider      = usesIbanRequisite(provider);
-  const std::string cardNumber = !ibanProvider && *requisite.value ? **requisite.value : request.card_number().value_or(std::string());
-  const std::string iban       = ibanProvider && *requisite.value ? **requisite.value : request.iban() ? std::string(request.iban()->value()) : std::string();
-  if (provider == billing_api::PspId::Internal && cardNumber.empty())
+  const bool ibanPsp           = usesIbanRequisite(psp);
+  const std::string cardNumber = !ibanPsp && *requisite.value ? **requisite.value : request.card_number().value_or(std::string());
+  const std::string iban       = ibanPsp && *requisite.value ? **requisite.value : request.iban() ? std::string(request.iban()->value()) : std::string();
+  if (psp == billing_api::PspId::Internal && cardNumber.empty())
   {
     return Outcome<WithdrawalStarted>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInvalidCardNumber, "invalid \"card_number\" field"));
   }
-  if (ibanProvider && iban.empty())
+  if (ibanPsp && iban.empty())
   {
     // TODO(billing): today's code for a missing IBAN is DepositErrorCode::InvalidCardNumber (15), which
     // collides with WithdrawalErrorCode 15 (bug B25); kept. Today: WithdrawalAPI.cpp:706-709.
@@ -133,12 +133,12 @@ Outcome<WithdrawalStarted> requestWithdrawal(const Billing& billing, const billi
   {
     return Outcome<WithdrawalStarted>::fail(*profile.failure);
   }
-  const std::string externalId                  = ibanProvider ? iban : cardNumber;
+  const std::string externalId                  = ibanPsp ? iban : cardNumber;
   const std::int64_t availableCents             = available.value->value();
   const Outcome<WithdrawalLimitVerdict> verdict = billing.storage().read<WithdrawalLimitVerdict>(
-    [&billing, &profile, availableCents, &moneyConfig, amount, provider, &externalId](BillingTx& tx)
+    [&billing, &profile, availableCents, &moneyConfig, amount, psp, &externalId](BillingTx& tx)
     {
-      return checkWithdrawalLimits(billing, tx, *profile.value, availableCents, moneyConfig, amount, provider, externalId);
+      return checkWithdrawalLimits(billing, tx, *profile.value, availableCents, moneyConfig, amount, psp, externalId);
     });
   if (!verdict.ok())
   {
@@ -158,7 +158,7 @@ Outcome<WithdrawalStarted> requestWithdrawal(const Billing& billing, const billi
     const billing_api::WithdrawalErrorCode code = verdict.value->error_code();
     const std::string description =
       "request failed due to limit[" + billing_api::toStringStd(code) + "] -> requested: " + std::to_string(amount) + ", allowed: " + std::to_string(allowed);
-    const Outcome<PaymentTransactionData> failed = recordLimitFailure(billing, player, moneyConfig, amount, provider, std::nullopt, storedRequest, description);
+    const Outcome<PaymentTransactionData> failed = recordLimitFailure(billing, player, moneyConfig, amount, psp, std::nullopt, storedRequest, description);
     if (!failed.ok())
     {
       return Outcome<WithdrawalStarted>::fail(*failed.failure);
@@ -180,7 +180,7 @@ Outcome<WithdrawalStarted> requestWithdrawal(const Billing& billing, const billi
   };
   // TODO(billing): the request row names no payment method even when payment_method_id chose one; kept.
   // Today: WithdrawalAPI.cpp:779-783.
-  const Outcome<PaymentTransactionData> requested = recordRequest(billing, uuid, player, moneyConfig, amount, provider, std::nullopt, storedRequest, notice);
+  const Outcome<PaymentTransactionData> requested = recordRequest(billing, uuid, player, moneyConfig, amount, psp, std::nullopt, storedRequest, notice);
   if (!requested.ok())
   {
     return Outcome<WithdrawalStarted>::fail(*requested.failure);

@@ -16,9 +16,9 @@ properties:
   resolution_id: optional<PaymentResolution> # why the provider declined (Payplace)
   psp_id: PspId
   player_payment_method_id: optional<PlayerPaymentMethodId>
-  payment_provider_transaction_id: optional<PspTxId>
-  request_to_payment_provider: optional<ProviderPayload> # what billing sent (the player's request for the first row)
-  payment_provider_response: optional<ProviderPayload> # what the provider answered, an error text, or a manager's review
+  psp_transaction_id: optional<PspTxId>
+  request_to_psp: optional<PspPayload> # what billing sent (the player's request for the first row)
+  psp_response: optional<PspPayload> # what the provider answered, an error text, or a manager's review
   commentary: optional<ManagerComment>
   fiscal_receipt_id: optional<FiscalReceiptId>
   created_at: timestamp

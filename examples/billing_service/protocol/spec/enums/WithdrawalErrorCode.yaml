@@ -9,15 +9,15 @@ values:
   - WithdrawalPreparationFailed: 2
   - IncorrectWithdrawalWebhookStatus: 3
   - WithdrawalNoTransactionUuid: 4
-  - NoPaymentProviderWithdrawalError: 5
+  - NoPaymentProviderWithdrawalError: 5  # TODO(billing): today's wire name; Psp once clients move
   - GlobalWithdrawalLimitError: 6
-  - WithdrawalPaymentProviderLimitError: 7
+  - WithdrawalPaymentProviderLimitError: 7  # TODO(billing): today's wire name; Psp once clients move
   - WithdrawalLowBalanceLimitError: 8
   - NoRequestedTransactionsToApproveWithdrawalByPrm: 9
   - InterKassaWithdrawalApprovalFailed: 10
   - InterKassaWithdrawalDeclinationFailed: 11
-  - TestPaymentProviderWithdrawalApprovalFailed: 12
-  - TestPaymentProviderWithdrawalDeclinationFailed: 13
+  - TestPaymentProviderWithdrawalApprovalFailed: 12  # TODO(billing): today's wire name; Psp once clients move
+  - TestPaymentProviderWithdrawalDeclinationFailed: 13  # TODO(billing): today's wire name; Psp once clients move
   - WithdrawalMandatoryRemainderLimitError: 14
   - StatusExtractionFailed: 15
   - WithdrawalDataExtractionFailed: 16
@@ -32,7 +32,7 @@ values:
   - PlayerInLudomanDatabaseCheckFailedDueToExternalError: 25
   - WithdrawalCardNotMatchingDeposit: 26
   - WithdrawalZeroFundsAmount: 27
-  - WithdrawalInvalidPaymentProviderId: 28
+  - WithdrawalInvalidPaymentProviderId: 28  # TODO(billing): today's wire name; Psp once clients move
   - WithdrawalInvalidCardNumber: 29
   - WithdrawalNoDeposits: 30
   - WithdrawalInvalidPaymentMethodId: 31

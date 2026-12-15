@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostKvitumDepositWebhook.hpp"
 
-#include "billing/providers/kvitum/KvitumWebhooks.hpp"
+#include "billing/psps/kvitum/KvitumWebhooks.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -13,6 +13,6 @@
 
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::providers::kvitum::depositWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::psps::kvitum::depositWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

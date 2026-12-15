@@ -1,6 +1,6 @@
 # Requests from the deposit core and the read/admin endpoints
 
-Area: `src/billing/deposits/`, `cashier/`, `transactions/`, `accounts/`, `catalog/`, `storage/ProviderCatalog.cpp`,
+Area: `src/billing/deposits/`, `cashier/`, `transactions/`, `accounts/`, `catalog/`, `storage/PspCatalog.cpp`,
 `storage/PaymentMethods.cpp`, their handlers in `src/`, `tests/{CashierHints,DepositLimits,TransactionReport,AccountViews}Test.cpp`.
 The code is written as if each request below were merged, unless it says otherwise.
 
@@ -19,7 +19,7 @@ Four 400s carry today's codes from enums billing doesn't have; here they carry n
 | --- | --- |
 | `RequestTransactionsErrorCode::InvalidTimerange`, `MaximumTransactionLimitFailed` | `billing/transactions/TransactionHistory.cpp` |
 | `CurrencyErrorCode::InvalidCurrencyType` (exchange rate; net deposit's `MoneyTypeErrorCode` is now the model's 400) | `billing/catalog/ExchangeRates.cpp` |
-| `UpdatePaymentProviderErrorCode::InvalidPaymentProvider` | `billing/catalog/ProviderAdmin.cpp` |
+| `UpdatePspErrorCode::InvalidPsp` | `billing/catalog/PspAdmin.cpp` |
 
 If they should keep their codes: the enums in `protocol/spec/enums/` and a `badRequest(<Enum>, text)` overload each
 in `billing/core/Failures.hpp`.
@@ -41,7 +41,7 @@ TODO(billing)); fine for today's volumes, worth a query each later:
   `integration->approveDepositByPrm(tx, uuid, comment)` and then, in the same transaction, writes the
   `BalanceUpdated` event (reason `DepositApproveByPp`, `delta` = the payment's latest row's funds, `bonuses_updated`
   true) and, unless the provider is PayplaceIban, the `FiscalReceiptRequested` event from the **`fiscal_request`
-  object of `ProviderAnswer.answer`** (today's `result["fiscal_request"]`, DA:1978-1996). So the Payplace
+  object of `PspAnswer.answer`** (today's `result["fiscal_request"]`, DA:1978-1996). So the Payplace
   integration's `approveDepositByPrm` must not write those two events itself, and its answer JSON must carry
   `fiscal_request` for a card deposit (without it no receipt is requested and an error is logged). It writes the
   approved row with `payments::record` and its ledger effect; the core delivers the posting after the commit.

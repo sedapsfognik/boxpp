@@ -1,6 +1,6 @@
 # Requests from the InsideEx / Payplay port
 
-Shared changes InsideEx (15) and Payplay (16) need (src/billing/providers/insideex/, src/billing/providers/payplay/,
+Shared changes InsideEx (15) and Payplay (16) need (src/billing/psps/insideex/, src/billing/psps/payplay/,
 src/HttpCallbacksPost{Insideex,Payplay}{Deposit,Withdrawal}Webhook.cpp). Nothing here is needed to compile; 1 and
 2 are contracts the core flows must keep, 3 is needed for any payment to work at run time, 4-6 are clean-ups.
 
@@ -25,17 +25,17 @@ src/HttpCallbacksPost{Insideex,Payplay}{Deposit,Withdrawal}Webhook.cpp). Nothing
 
 - **What**: `finalizeWithdrawalApproval`'s part for InsideEx and Payplay (WithdrawalAPI.cpp:1380-1464) stays in the
   core: on success it commits and emits `events::balanceUpdated` with reason `WithdrawalRequestApproveByPp` and
-  the request's card holder, phone and crypto wallet; on any BillingFailure (`providerFailed` for a failed payout, the
+  the request's card holder, phone and crypto wallet; on any BillingFailure (`pspFailed` for a failed payout, the
   `internal(…)`s for a refused currency or a failed conversion) it rolls the approval back and answers the
   failure. The providers write only `WithdrawalRequestApprovedByPaymentProvider` and emit nothing.
 - **Why**: today the notification is the caller's, not the provider's. A failed payout used to be committed as
-  a success (the JSON-array bug, both providers): here it is `providerFailed`, rolled back ("review — changed
+  a success (the JSON-array bug, both providers): here it is `pspFailed`, rolled back ("review — changed
   from today" at both call sites).
 
 ## 3. Hints rows for InsideEx and Payplay (needed at run time)
 
-- **What**: `db/billing/migrations/20261215000002_providers.sql` seeds `payment_provider` rows 15 and 16 but no
-  `hints_per_currency_per_payment_provider` rows for them. Both providers refuse every payment (as today) unless
+- **What**: `db/billing/migrations/20261215000002_psps.sql` seeds `psp` rows 15 and 16 but no
+  `hints_per_currency_per_psp` rows for them. Both providers refuse every payment (as today) unless
   a hints row has their processing currency: ARS (32) for InsideEx, USD (840) for Payplay deposits and USDT
   (2004) for Payplay payouts. Today's rows (amounts in cents):
 
@@ -46,7 +46,7 @@ src/HttpCallbacksPost{Insideex,Payplay}{Deposit,Withdrawal}Webhook.cpp). Nothing
   | 16 (Payplay), 2004 USDT | 500 / 999999999 / 500, `[]` | `[1000]`, 999999999, 1000, `[]` | V1.297:7-23 |
   | 16 (Payplay), 840 USD | 600 / 999999999 / 500 (below min, bug 18), `[600,1000,2500,5000,10000,20000]` | `[2000]`, 999999999, 2000, `[2000,3000,5000,7500,10000,20000]` | V1.297:7-23 |
 
-- **Why**: today's `getPaymentProviderCurrencies` check (ExchangeCalculator.cpp:201-213) reads these rows. Also
+- **Why**: today's `getPspCurrencies` check (ExchangeCalculator.cpp:201-213) reads these rows. Also
   note the seed has Payplay's `withdrawal_fee_ratio` NULL where today's is 0 (same fee: 0).
 
 ## 4. Shared helpers now copied per provider (clean-up)
@@ -64,8 +64,8 @@ src/HttpCallbacksPost{Insideex,Payplay}{Deposit,Withdrawal}Webhook.cpp). Nothing
 
 ## 5. Example settings (for whoever owns config/)
 
-`config/billing.example.json` needs `providers.insideex` (InsideExSettings: `api_key`, `base_url`,
-`deposit_description`, `deposit_webhook_url`, `withdrawal_webhook_url`, `result_url`) and `providers.payplay`
+`config/billing.example.json` needs `psps.insideex` (InsideExSettings: `api_key`, `base_url`,
+`deposit_description`, `deposit_webhook_url`, `withdrawal_webhook_url`, `result_url`) and `psps.payplay`
 (PayplaySettings: `api_key`, `base_url`, `slug`, `result_url`, `deposit_webhook_api_key`,
 `withdrawal_webhook_api_key`) blocks with placeholder values. Today's `deposit_url` / `withdrawal_url` are the
 paths of `protocol/spec/clients/InsideExApi.yaml` and `PayplayApi.yaml`; Payplay's three unused settings are

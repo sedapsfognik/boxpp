@@ -3,6 +3,7 @@
 #include "billing/core/Outcome.hpp"
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/requests/DepositRequest.hpp"
+#include "generated/cpp/types/PlayerId.hpp"
 
 namespace billing
 {

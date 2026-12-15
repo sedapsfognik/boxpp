@@ -10,16 +10,16 @@ values:
   - FundsInvalidMoneyType: 2
   - FundsInvalidCurrency: 3
   - DepositPreparationFailed: 4
-  - InvalidPaymentProviderId: 5
+  - InvalidPaymentProviderId: 5  # TODO(billing): today's wire name; Psp once clients move
   - ZeroFundsAmount: 6
   - LackOfRequestedBalance: 7
   - DepositLimitError: 8
-  - NotSupportedPaymentProvider: 9
+  - NotSupportedPaymentProvider: 9  # TODO(billing): today's wire name; Psp once clients move
   - IncorrectPreviousTransactionTypeId: 10
   - IncorrectNewTransactionTypeId: 11
   - NoRequestedTransactionsToApproveDepositWebhook: 12
   - IncorrectDepositWebhookStatus: 13
-  - IncorrectDepositPaymentProvider: 14
+  - IncorrectDepositPaymentProvider: 14  # TODO(billing): today's wire name; Psp once clients move
   - InvalidCardNumber: 15
   - DepositCurrencyConversionFailed: 16
   - DailyBonusIsNotAvailable: 17

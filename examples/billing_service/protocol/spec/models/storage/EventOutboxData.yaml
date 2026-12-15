@@ -6,7 +6,7 @@ description: >
 properties:
   id: OutboxRowId
   routing_key: ExternalRefId
-  payload: ProviderPayload
+  payload: PspPayload
   status: OutboxStatus
   attempts: Attempts
   last_error: optional<ErrorText>

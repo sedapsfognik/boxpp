@@ -107,7 +107,7 @@ std::optional<DepositLimitVerdict> trafficMinimumLimit(const std::optional<Funds
   return verdict(billing_api::LimitCheckResult::FailedDueToPaymentProviderLimit, minimum->amount().value(), 0);
 }
 
-DepositLimitVerdict providerLimit(const std::optional<ProviderHintsData>& hints, std::int64_t requested) noexcept
+DepositLimitVerdict pspLimit(const std::optional<PspHintsData>& hints, std::int64_t requested) noexcept
 {
   if (!hints)
   {
@@ -178,7 +178,7 @@ std::optional<DepositLimitVerdict> globalDepositLimit(const GlobalLimitSettings&
 DepositLimitVerdict decideDepositLimits(std::int64_t requested,
                                         const DepositLimitVerdict& account,
                                         const std::optional<DepositLimitVerdict>& traffic,
-                                        const DepositLimitVerdict& provider,
+                                        const DepositLimitVerdict& psp,
                                         const std::optional<DepositLimitVerdict>& global) noexcept
 {
   // Ludoman is today's first check (BC:2710-2713); the player's own limits come after the provider's bounds
@@ -192,11 +192,11 @@ DepositLimitVerdict decideDepositLimits(std::int64_t requested,
     return *traffic;
   }
   std::vector<DepositLimitVerdict> candidates{verdict(billing_api::LimitCheckResult::Updated, std::nullopt, requested)};
-  if (isCriticalFailure(provider.result()))
+  if (isCriticalFailure(psp.result()))
   {
-    return provider;
+    return psp;
   }
-  candidates.push_back(provider);
+  candidates.push_back(psp);
   if (isCriticalFailure(account.result()))
   {
     return account;

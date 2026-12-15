@@ -8,7 +8,7 @@ properties:
   id: OutboxRowId
   transaction_uuid: uuid
   call: LedgerCall
-  body: ProviderPayload # the ledger request, as its JSON
+  body: PspPayload # the ledger request, as its JSON
   status: OutboxStatus
   attempts: Attempts
   last_error: optional<ErrorText>

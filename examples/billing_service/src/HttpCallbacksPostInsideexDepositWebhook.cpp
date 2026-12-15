@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostInsideexDepositWebhook.hpp"
 
-#include "billing/providers/insideex/InsideExWebhooks.hpp"
+#include "billing/psps/insideex/InsideExWebhooks.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -13,6 +13,6 @@
 // DepositAPI.cpp:1618-1629.
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::providers::insideex::depositWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::psps::insideex::depositWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

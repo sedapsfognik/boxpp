@@ -5,15 +5,15 @@
 namespace billing::money
 {
 
-std::int64_t providerFee(const PaymentProviderData& provider, std::int64_t cents, bool isDeposit, bool roundUp) noexcept
+std::int64_t pspFee(const PspData& psp, std::int64_t cents, bool isDeposit, bool roundUp) noexcept
 {
-  const std::optional<billing_api::PspFeeRatio>& ratio = isDeposit ? provider.deposit_fee_ratio() : provider.withdrawal_fee_ratio();
-  const std::int64_t fixed                             = isDeposit ? provider.deposit_fee_cents().value() : provider.withdrawal_fee_cents().value();
+  const std::optional<billing_api::PspFeeRatio>& ratio = isDeposit ? psp.deposit_fee_ratio() : psp.withdrawal_fee_ratio();
+  const std::int64_t fixed                             = isDeposit ? psp.deposit_fee_cents().value() : psp.withdrawal_fee_cents().value();
   const double amount                                  = static_cast<double>(cents);
   const double ratioValue                              = ratio ? ratio->value() : 0.0;
   const double proportional  = ratioValue <= 0.0 ? 0.0 : isDeposit ? amount / (1.0 - ratioValue) - amount : std::ceil(amount - amount / (1.0 + ratioValue));
   const std::int64_t rounded = static_cast<std::int64_t>(isDeposit && !roundUp ? std::trunc(proportional) : std::ceil(proportional));
-  const bool addsFixed       = provider.id() != billing_api::PspId::Payplay;
+  const bool addsFixed       = psp.id() != billing_api::PspId::Payplay;
   return rounded + (addsFixed ? fixed : 0);
 }
 

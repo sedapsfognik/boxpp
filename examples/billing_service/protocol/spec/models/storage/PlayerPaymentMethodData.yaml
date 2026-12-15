@@ -7,7 +7,7 @@ properties:
   id: PlayerPaymentMethodId
   player_id: PlayerId
   psp_id: PspId
-  data: ProviderPayload # provider-specific text (JSON or a raw webhook body)
+  data: PspPayload # provider-specific text (JSON or a raw webhook body)
   payment_account: optional<PaymentAccount>
   payment_method_status_id: PaymentMethodStatus
   created_at: timestamp

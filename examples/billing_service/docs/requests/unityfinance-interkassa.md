@@ -1,7 +1,7 @@
 # Requests from the UnityFinance / Interkassa port
 
-Shared changes UnityFinance (14) and Interkassa (5) need (src/billing/providers/unityfinance/,
-src/billing/providers/interkassa/, src/HttpCallbacksPostUnityfinanceDepositWebhook.cpp,
+Shared changes UnityFinance (14) and Interkassa (5) need (src/billing/psps/unityfinance/,
+src/billing/psps/interkassa/, src/HttpCallbacksPostUnityfinanceDepositWebhook.cpp,
 src/HttpCallbacksPostInterkassaDepositWebhook.cpp). The code is written as if 1 and 2 were merged; it does not
 compile without them. 3 is needed for any deposit to work at run time; 4-6 are clean-ups or heads-ups that
 change nothing today.
@@ -41,8 +41,8 @@ change nothing today.
 
 ## 3. Hints rows for Interkassa and UnityFinance (needed at run time)
 
-- **What**: `db/billing/migrations/20261215000002_providers.sql` seeds `payment_provider` rows 5 and 14 but no
-  `hints_per_currency_per_payment_provider` rows for them. Both `requestDeposit`s refuse every deposit (as
+- **What**: `db/billing/migrations/20261215000002_psps.sql` seeds `psp` rows 5 and 14 but no
+  `hints_per_currency_per_psp` rows for them. Both `requestDeposit`s refuse every deposit (as
   today) unless the provider's hints list its deposit currency: UAH (980) for Interkassa, EUR (978) for
   UnityFinance. Today's rows (currency ids mapped to ISO numbers, D7):
 
@@ -59,7 +59,7 @@ change nothing today.
 
 ## 4. One form reader for the decode-then-split webhooks (clean-up)
 
-- **What**: move `billing::providers::interkassa::decodedBodyForm` (src/billing/providers/interkassa/
+- **What**: move `billing::providers::interkassa::decodedBodyForm` (src/billing/psps/interkassa/
   DecodedBodyForm) into `billing/transport/FormEncoding` (Kvitum's request 3 names it
   `decodeThenSplitForm(body)`); UnityFinance, Interkassa and Kvitum call it.
 - **Why**: today's `split_query(uri::decode(body))` (DepositAPI.cpp:1121, 1251, 1490) is one quirk; UnityFinance
@@ -67,27 +67,27 @@ change nothing today.
 
 ## 5. Settings blocks in `config/billing.example.json` (clean-up)
 
-- **What**: `providers.interkassa` and `providers.unity_finance` example blocks (placeholders only, never real
+- **What**: `psps.interkassa` and `psps.unity_finance` example blocks (placeholders only, never real
   values): the fields of `InterkassaSettings` / `UnityFinanceSettings`
-  (protocol/spec/models/providers/<dir>/). Both providers are archived, so leaving them out (they then refuse
+  (protocol/spec/models/psps/<dir>/). Both providers are archived, so leaving them out (they then refuse
   every payment, D15) is also right.
 
 ## 6. Heads-up for boxpp / cmake: provider enums in sub-folders (no change needed for these two providers)
 
-Two limits of the generators meet PORTING_GUIDE.md's folders (`enums/providers/<p>/`, `models/providers/<p>/`);
+Two limits of the generators meet PORTING_GUIDE.md's folders (`enums/psps/<p>/`, `models/psps/<p>/`);
 `scripts/check-spec.sh` catches neither (it generates every enum into one flat folder, and an enum it can't
 find just becomes an unqualified type name):
 
-- **A model in `models/providers/<p>/` can't have an enum field at all**, even a top-level one such as
+- **A model in `models/psps/<p>/` can't have an enum field at all**, even a top-level one such as
   `Currency`: `find_enum_spec` (tools/boxpp_codegen/spec/enums.py) looks for the enum only in
   `<model dir>/../enums`, `<model dir>/enums` and `<model dir>/../../enums`, which from three levels down is
   `models/enums`; the generated header then names `Currency` unqualified and doesn't compile (found by a
   syntax-only compile of InterkassaPurse with the generated headers). Look one more level up, or search from
   the spec root.
-- **An enum in `enums/providers/<p>/` isn't on the include path** a generated model uses: models include an
+- **An enum in `enums/psps/<p>/` isn't on the include path** a generated model uses: models include an
   enum as `"<Enum>.hpp"`, found through `generated/cpp/enums` (in `_PROTOCOL_INCLUDE_DIRS`), but not its
   sub-folders. Add the enum sub-folders as the models' are (`_MODEL_SUBDIR_INCLUDES`).
-- **Why it matters**: other providers' models in `models/providers/` with enum fields won't compile.
+- **Why it matters**: other providers' models in `models/psps/` with enum fields won't compile.
   UnityFinance's and Interkassa's models carry the provider's words and currencies as strings, and the code
   reads them through the enums (`invoiceStatusOf`, `paymentMethodOf`, `InterkassaApiStatus`, `purseFor`).
 
@@ -99,4 +99,4 @@ find just becomes an unqualified type name):
   kept behind `allow_test_mode`.
 - Interkassa's declined payout: today's code wrote a decline row, a refund and a junk payment method and then
   answered an error, which made its caller roll everything back. Here nothing is written and the approval
-  fails with ProviderFailed; the net effect is the same.
+  fails with PspFailed; the net effect is the same.

@@ -1,0 +1,17 @@
+name: PayplaceFiscalReceipt
+type: object
+description: >
+  A fiscal receipt request, today's engine::api::fiscal::FiscalReceiptRequest JSON (ReceiptRequest.cpp):
+  published through events::fiscalReceiptRequested for card and wallet deposits and every payout. Enums are
+  their numbers (TODO(boxpp): a model two folders deep can't name an enum, spec/enums.py find_enum_spec).
+properties:
+  type: i32 # a PayplaceFiscalRequestType's number
+  transaction_uuid: uuid
+  psp: i32 # a PspId's number
+  funds: PayplaceFiscalFunds
+  email: optional<string>
+  card_number: optional<string> # Payplace's masked card, never a full number
+  payment_network: i32 # a PayplacePaymentNetwork's number
+  rrn: optional<string>
+  approval_code: optional<string>
+  payouts: optional<array<PayplaceFiscalPayout>>

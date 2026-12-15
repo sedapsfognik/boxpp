@@ -4,7 +4,7 @@
 #include "billing/core/ExpectValid.hpp"
 #include "billing/money/Fees.hpp"
 #include "generated/cpp/models/storage/CountryTaxDataValidator.hpp"
-#include "generated/cpp/models/storage/PaymentProviderDataValidator.hpp"
+#include "generated/cpp/models/storage/PspDataValidator.hpp"
 
 #include <chrono>
 
@@ -24,7 +24,7 @@ billing_api::CentsOrZero centsOrZero(std::int64_t value)
   return *made;
 }
 
-PaymentProviderData providerOf(billing_api::PspId id, std::optional<double> withdrawalRatio, std::int64_t withdrawalFixed)
+PspData pspOf(billing_api::PspId id, std::optional<double> withdrawalRatio, std::int64_t withdrawalFixed)
 {
   const std::optional<billing_api::PspName> name = billing_api::PspName::create(std::string("provider")).value;
   if (!name)
@@ -32,7 +32,7 @@ PaymentProviderData providerOf(billing_api::PspId id, std::optional<double> with
     boxpp::fatal("test value refused");
   }
   const std::optional<billing_api::PspFeeRatio> ratio = withdrawalRatio ? billing_api::PspFeeRatio::create(*withdrawalRatio).value : std::nullopt;
-  return billing::expectValid(PaymentProviderDataValidator::create(PaymentProviderData::Fields{
+  return billing::expectValid(PspDataValidator::create(PspData::Fields{
                                 .id                    = id,
                                 .name                  = *name,
                                 .currency_id           = billing_api::Currency::USD,
@@ -46,7 +46,7 @@ PaymentProviderData providerOf(billing_api::PspId id, std::optional<double> with
                                 .created_at            = std::chrono::system_clock::now(),
                                 .updated_at            = std::chrono::system_clock::now(),
                               }),
-                              "PaymentProviderData");
+                              "PspData");
 }
 
 CountryTaxData taxOf(billing_api::TaxType type, double ratio)
@@ -71,19 +71,19 @@ CountryTaxData taxOf(billing_api::TaxType type, double ratio)
 TEST(WithdrawalFeesTest, RatioIsTakenOutOfTheAmountRoundedUp)
 {
   // InterKassa: 0.02 (M/V1.247): ceil(10000 − 10000 / 1.02) = ceil(196.08).
-  EXPECT_EQ(billing::money::providerFee(providerOf(billing_api::PspId::InterKassa, 0.02, 0), 10000, false, true), 197);
+  EXPECT_EQ(billing::money::pspFee(pspOf(billing_api::PspId::InterKassa, 0.02, 0), 10000, false, true), 197);
   // A ratio of 0 and none alike charge nothing proportional.
-  EXPECT_EQ(billing::money::providerFee(providerOf(billing_api::PspId::Internal, 0.0, 0), 10000, false, true), 0);
-  EXPECT_EQ(billing::money::providerFee(providerOf(billing_api::PspId::Internal, std::nullopt, 0), 10000, false, true), 0);
+  EXPECT_EQ(billing::money::pspFee(pspOf(billing_api::PspId::Internal, 0.0, 0), 10000, false, true), 0);
+  EXPECT_EQ(billing::money::pspFee(pspOf(billing_api::PspId::Internal, std::nullopt, 0), 10000, false, true), 0);
 }
 
 TEST(WithdrawalFeesTest, FixedFeeExceptPayplay)
 {
   // InternalCrypto: ratio 0 + 100 fixed (M/V1.248).
-  EXPECT_EQ(billing::money::providerFee(providerOf(billing_api::PspId::InternalCrypto, 0.0, 100), 10000, false, true), 100);
-  EXPECT_EQ(billing::money::providerFee(providerOf(billing_api::PspId::InterKassa, 0.02, 50), 10000, false, true), 247);
+  EXPECT_EQ(billing::money::pspFee(pspOf(billing_api::PspId::InternalCrypto, 0.0, 100), 10000, false, true), 100);
+  EXPECT_EQ(billing::money::pspFee(pspOf(billing_api::PspId::InterKassa, 0.02, 50), 10000, false, true), 247);
   // Payplay's network fee is already netted: its fixed fee is not added.
-  EXPECT_EQ(billing::money::providerFee(providerOf(billing_api::PspId::Payplay, 0.01, 50), 10000, false, true), 100);
+  EXPECT_EQ(billing::money::pspFee(pspOf(billing_api::PspId::Payplay, 0.01, 50), 10000, false, true), 100);
 }
 
 TEST(WithdrawalFeesTest, CountryTaxEachRoundedThenSummed)

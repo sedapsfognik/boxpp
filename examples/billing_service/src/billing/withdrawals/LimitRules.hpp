@@ -29,10 +29,10 @@ bool isCriticalFail(billing_api::LimitCheckResult result) noexcept;
 /// std::nullopt when there are no steps.
 std::optional<std::int64_t> minimumWithdrawal(const std::vector<billing_api::CentsOrZero>& steps, std::uint64_t completedPayouts) noexcept;
 
-/// The provider's bounds (checkPaymentProviderLimits): below the minimum refused (critical), above the
+/// The provider's bounds (checkPspLimits): below the minimum refused (critical), above the
 /// maximum cut to it, else the whole delta; FailedInternally (corrected 0) when the provider has no
 /// minimum for the currency. Code WithdrawalPaymentProviderLimitError.
-WithdrawalLimitVerdict providerLimitVerdict(std::int64_t delta, const std::optional<std::int64_t>& minimum, std::int64_t maximum) noexcept;
+WithdrawalLimitVerdict pspLimitVerdict(std::int64_t delta, const std::optional<std::int64_t>& minimum, std::int64_t maximum) noexcept;
 
 /// The mandatory remainder of bonus players (checkWithdrawalMandatoryRemainderLimits): nothing unless
 /// the player got a sign-up bonus and `available` covers `delta`. The minimum withdrawal is the
@@ -43,7 +43,7 @@ std::optional<WithdrawalLimitVerdict> remainderVerdict(bool isBonusPlayer,
                                                        std::int64_t available,
                                                        std::int64_t delta,
                                                        bool hasDeposited,
-                                                       const std::optional<std::int64_t>& providerMinimum,
+                                                       const std::optional<std::int64_t>& pspMinimum,
                                                        std::int64_t minimumWithBonus,
                                                        std::int64_t remainder) noexcept;
 

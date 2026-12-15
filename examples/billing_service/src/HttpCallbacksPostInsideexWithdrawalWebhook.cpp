@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostInsideexWithdrawalWebhook.hpp"
 
-#include "billing/providers/insideex/InsideExWebhooks.hpp"
+#include "billing/psps/insideex/InsideExWebhooks.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -13,6 +13,6 @@
 // Today: WithdrawalAPI.cpp:1958-2008.
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::providers::insideex::withdrawalWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::psps::insideex::withdrawalWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

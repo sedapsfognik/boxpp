@@ -146,11 +146,11 @@ Outcome<WithdrawalsStarted> requestWithdrawalLegacy(const Billing& billing, cons
   for (const WithdrawalMethod& method : *methods.value)
   {
     const std::int64_t methodAmount               = method.funds().amount().value();
-    const billing_api::PspId provider             = method.psp_id();
+    const billing_api::PspId psp                  = method.psp_id();
     const Outcome<WithdrawalLimitVerdict> verdict = billing.storage().read<WithdrawalLimitVerdict>(
-      [&billing, &profile, availableCents, &moneyConfig, methodAmount, provider](BillingTx& tx)
+      [&billing, &profile, availableCents, &moneyConfig, methodAmount, psp](BillingTx& tx)
       {
-        return checkWithdrawalLimits(billing, tx, *profile.value, availableCents, moneyConfig, methodAmount, provider, std::string());
+        return checkWithdrawalLimits(billing, tx, *profile.value, availableCents, moneyConfig, methodAmount, psp, std::string());
       });
     if (!verdict.ok())
     {
@@ -165,7 +165,7 @@ Outcome<WithdrawalsStarted> requestWithdrawalLegacy(const Billing& billing, cons
     // TODO(billing): the failure row's amount is the whole request's, not the refused method's; kept.
     // Today: WithdrawalAPI.cpp:539-555.
     const Outcome<PaymentTransactionData> failed =
-      recordLimitFailure(billing, player, moneyConfig, amount, provider, method.player_payment_method_id(), storedRequest, description);
+      recordLimitFailure(billing, player, moneyConfig, amount, psp, method.player_payment_method_id(), storedRequest, description);
     if (!failed.ok())
     {
       return Outcome<WithdrawalsStarted>::fail(*failed.failure);

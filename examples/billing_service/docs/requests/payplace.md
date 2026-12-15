@@ -4,25 +4,25 @@ Shared changes the Payplace code needs or assumes. The code is written as if eac
 
 ## 1. Generated include paths of models and enums two folders deep (CMake / codegen)
 
-`protocol/spec/models/providers/payplace/` and `protocol/spec/enums/providers/payplace/` (the places
+`protocol/spec/models/psps/payplace/` and `protocol/spec/enums/psps/payplace/` (the places
 PORTING_GUIDE.md names) don't build as the CMake stands:
 
 - `boxpp_generate_protocol()` adds only the **first-level** `models/<sub>` folders as include directories
   (`cmake/BoxppCodegen.cmake`, `_MODEL_SUBDIR_INCLUDES`), and a generated model includes the models it nests
-  by file name (`#include "PayplaceInvoiceDataValidator.hpp"`): `models/providers/payplace/` is not one of
+  by file name (`#include "PayplaceInvoiceDataValidator.hpp"`): `models/psps/payplace/` is not one of
   them.
 - Enums are generated into `cpp/enums/<relative folder>/`, but the Payplace code (and the guide) include
   them flat, `"generated/cpp/enums/<Enum>.hpp"`; generated code includes them by bare name.
 - A model two folders deep can't name an enum at all: `find_enum_spec` (`tools/boxpp_codegen/spec/enums.py`)
-  looks for `enums/` at most one folder above the model's folder, so from `models/providers/payplace/` an
+  looks for `enums/` at most one folder above the model's folder, so from `models/psps/payplace/` an
   enum-typed field is taken for a model (`#include "TransactionTypeValidator.hpp"`). The Payplace models
   therefore hold no enum: status-like fields are strings mapped by functions, and the fiscal receipt and
   `PayplaceMatch.held_as` keep the enums' numbers (`TODO(boxpp)` at each).
 
-What the Payplace code assumes: models at `generated/cpp/models/providers/payplace/<Model>.hpp` (as the guide
+What the Payplace code assumes: models at `generated/cpp/models/psps/payplace/<Model>.hpp` (as the guide
 says) and enums **flat** at `generated/cpp/enums/<Enum>.hpp` (as the guide says for enums). Either glob the
-model folders recursively as include directories and generate every enum flat, or flatten `providers/<p>/`
-in `cmake/BillingProtocol.cmake` (then the C++ includes drop `providers/payplace/`: one sed). Every provider
+model folders recursively as include directories and generate every enum flat, or flatten `psps/<p>/`
+in `cmake/BillingProtocol.cmake` (then the C++ includes drop `psps/payplace/`: one sed). Every provider
 hits this. (Checked: every Payplace source and the test compile with `clang++ -std=c++20 -fsyntax-only
 -Wall -Wextra` against the generated headers laid out that way.)
 
@@ -50,7 +50,7 @@ Written to the core's contract: `approveDepositByPrm` (18 and 19) writes, in the
 approval row with its `DepositApproved` posting, and answers today's JSON (`transaction_type`, `player_id`,
 `transaction_uuid`, `delta`, `fiscal_request`); it emits neither the BalanceUpdated event nor the fiscal
 receipt (the core does, from `fiscal_request`, not for IBAN). The core should call
-`ledger::deliverFor(storage, ledger, uuid)` after its commit. AppleGooglePay keeps ProviderIntegration's
+`ledger::deliverFor(storage, ledger, uuid)` after its commit. AppleGooglePay keeps PspIntegration's
 refusal.
 
 ## 4. The withdrawal approval (`finalizeWithdrawalApproval`)

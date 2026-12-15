@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostPayplaceDepositWebhook.hpp"
 
-#include "billing/providers/payplace/PayplaceDepositWebhook.hpp"
+#include "billing/psps/payplace/PayplaceDepositWebhook.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -13,6 +13,6 @@
 // Today: DepositAPI.cpp:1907-1919.
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::providers::payplace::depositWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::psps::payplace::depositWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

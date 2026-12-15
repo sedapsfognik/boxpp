@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostCastaPayDepositWebhook.hpp"
 
-#include "billing/providers/monofop/MonoFopWebhooks.hpp"
+#include "billing/psps/monofop/MonoFopWebhooks.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -11,6 +11,6 @@
 
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::providers::monofop::depositWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::psps::monofop::depositWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

@@ -17,8 +17,8 @@ namespace
 
 std::optional<BillingFailure> enqueue(BillingTx& tx, const std::string& routingKey, const std::string& payload) noexcept
 {
-  const std::optional<billing_api::ExternalRefId> key        = billing_api::ExternalRefId::create(routingKey).value;
-  const std::optional<billing_api::ProviderPayload> contents = billing_api::ProviderPayload::create(payload).value;
+  const std::optional<billing_api::ExternalRefId> key   = billing_api::ExternalRefId::create(routingKey).value;
+  const std::optional<billing_api::PspPayload> contents = billing_api::PspPayload::create(payload).value;
   if (!key || !contents)
   {
     return internal("an event doesn't fit the outbox (routing key '" + routingKey + "')");

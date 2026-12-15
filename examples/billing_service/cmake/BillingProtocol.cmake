@@ -12,7 +12,7 @@
 #     lands in enums/, a model under models/<folder>/<sub>/ in models/<folder>/ (generated models
 #     include enums as "enums/<Name>.hpp" and models by file name from their first-level folder, so a
 #     deeper folder would not be found; names are global anyway). The source tree keeps its folders
-#     (models/providers/<provider>/) for the reader; the generated code is flat. Every copied file is a configure dependency (configure_file), so a change
+#     (models/psps/<provider>/) for the reader; the generated code is flat. Every copied file is a configure dependency (configure_file), so a change
 #     in an imported spec regenerates this protocol. <dir> must not be under a folder named
 #     `generated` (boxpp's model index skips those).
 #

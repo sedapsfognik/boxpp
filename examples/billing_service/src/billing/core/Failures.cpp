@@ -56,9 +56,9 @@ BillingFailure unavailable(const std::string& description) noexcept
   return failureOf(billing_api::BillingFailureKind::Unavailable, std::nullopt, description);
 }
 
-BillingFailure providerFailed(const std::string& description) noexcept
+BillingFailure pspFailed(const std::string& description) noexcept
 {
-  return failureOf(billing_api::BillingFailureKind::ProviderFailed, std::nullopt, description);
+  return failureOf(billing_api::BillingFailureKind::PspFailed, std::nullopt, description);
 }
 
 BillingFailure internal(billing_api::DepositErrorCode code, const std::string& description) noexcept

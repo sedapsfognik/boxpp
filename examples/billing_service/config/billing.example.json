@@ -43,5 +43,5 @@
   "balance_events_routing_key": "billing.balance",
   "require_real_ip": false,
   "allow_test_mode": true,
-  "providers": {}
+  "psps": {}
 }

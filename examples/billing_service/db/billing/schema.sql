@@ -105,10 +105,10 @@ ALTER SEQUENCE public.event_outbox_id_seq OWNED BY public.event_outbox.id;
 
 
 --
--- Name: hints_per_currency_per_payment_provider; Type: TABLE; Schema: public; Owner: -
+-- Name: hints_per_currency_per_psp; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.hints_per_currency_per_payment_provider (
+CREATE TABLE public.hints_per_currency_per_psp (
     psp_id integer NOT NULL,
     currency_id integer NOT NULL,
     min_deposit bigint DEFAULT 0 NOT NULL,
@@ -193,10 +193,10 @@ CREATE TABLE public.payment_method_status (
 
 
 --
--- Name: payment_provider; Type: TABLE; Schema: public; Owner: -
+-- Name: psp; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.payment_provider (
+CREATE TABLE public.psp (
     id integer NOT NULL,
     name character varying(36) NOT NULL,
     currency_id integer NOT NULL,
@@ -214,10 +214,10 @@ CREATE TABLE public.payment_provider (
 
 
 --
--- Name: payment_provider_per_country; Type: TABLE; Schema: public; Owner: -
+-- Name: psp_per_country; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.payment_provider_per_country (
+CREATE TABLE public.psp_per_country (
     psp_id integer NOT NULL,
     country_id integer NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -227,10 +227,10 @@ CREATE TABLE public.payment_provider_per_country (
 
 
 --
--- Name: payment_provider_per_player; Type: TABLE; Schema: public; Owner: -
+-- Name: psp_per_player; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.payment_provider_per_player (
+CREATE TABLE public.psp_per_player (
     psp_id integer NOT NULL,
     player_id bigint NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -265,9 +265,9 @@ CREATE TABLE public.payment_transaction (
     country_tax bigint DEFAULT 0 NOT NULL,
     psp_id integer NOT NULL,
     player_payment_method_id bigint,
-    payment_provider_transaction_id character varying(255),
-    request_to_payment_provider text,
-    payment_provider_response text,
+    psp_transaction_id character varying(255),
+    request_to_psp text,
+    psp_response text,
     commentary character varying(4096),
     fiscal_receipt_id character varying(36),
     created_at timestamp with time zone DEFAULT now() NOT NULL
@@ -409,11 +409,11 @@ ALTER TABLE ONLY public.event_outbox
 
 
 --
--- Name: hints_per_currency_per_payment_provider hints_per_currency_per_payment_provider_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: hints_per_currency_per_psp hints_per_currency_per_psp_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.hints_per_currency_per_payment_provider
-    ADD CONSTRAINT hints_per_currency_per_payment_provider_pkey PRIMARY KEY (currency_id, psp_id);
+ALTER TABLE ONLY public.hints_per_currency_per_psp
+    ADD CONSTRAINT hints_per_currency_per_psp_pkey PRIMARY KEY (currency_id, psp_id);
 
 
 --
@@ -465,27 +465,27 @@ ALTER TABLE ONLY public.payment_method_status
 
 
 --
--- Name: payment_provider_per_country payment_provider_per_country_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: psp_per_country psp_per_country_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.payment_provider_per_country
-    ADD CONSTRAINT payment_provider_per_country_pkey PRIMARY KEY (psp_id, country_id);
-
-
---
--- Name: payment_provider_per_player payment_provider_per_player_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.payment_provider_per_player
-    ADD CONSTRAINT payment_provider_per_player_pkey PRIMARY KEY (psp_id, player_id);
+ALTER TABLE ONLY public.psp_per_country
+    ADD CONSTRAINT psp_per_country_pkey PRIMARY KEY (psp_id, country_id);
 
 
 --
--- Name: payment_provider payment_provider_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: psp_per_player psp_per_player_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.payment_provider
-    ADD CONSTRAINT payment_provider_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.psp_per_player
+    ADD CONSTRAINT psp_per_player_pkey PRIMARY KEY (psp_id, player_id);
+
+
+--
+-- Name: psp psp_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.psp
+    ADD CONSTRAINT psp_pkey PRIMARY KEY (id);
 
 
 --
@@ -633,43 +633,43 @@ ALTER TABLE ONLY public.country_tax
 
 
 --
--- Name: hints_per_currency_per_payment_provider hints_per_currency_per_payment_provider_currency_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: hints_per_currency_per_psp hints_per_currency_per_psp_currency_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.hints_per_currency_per_payment_provider
-    ADD CONSTRAINT hints_per_currency_per_payment_provider_currency_id_fkey FOREIGN KEY (currency_id) REFERENCES public.currency(id);
-
-
---
--- Name: hints_per_currency_per_payment_provider hints_per_currency_per_payment_provider_psp_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.hints_per_currency_per_payment_provider
-    ADD CONSTRAINT hints_per_currency_per_payment_provider_psp_id_fkey FOREIGN KEY (psp_id) REFERENCES public.payment_provider(id);
+ALTER TABLE ONLY public.hints_per_currency_per_psp
+    ADD CONSTRAINT hints_per_currency_per_psp_currency_id_fkey FOREIGN KEY (currency_id) REFERENCES public.currency(id);
 
 
 --
--- Name: payment_provider payment_provider_currency_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: hints_per_currency_per_psp hints_per_currency_per_psp_psp_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.payment_provider
-    ADD CONSTRAINT payment_provider_currency_id_fkey FOREIGN KEY (currency_id) REFERENCES public.currency(id);
-
-
---
--- Name: payment_provider_per_country payment_provider_per_country_psp_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.payment_provider_per_country
-    ADD CONSTRAINT payment_provider_per_country_psp_id_fkey FOREIGN KEY (psp_id) REFERENCES public.payment_provider(id);
+ALTER TABLE ONLY public.hints_per_currency_per_psp
+    ADD CONSTRAINT hints_per_currency_per_psp_psp_id_fkey FOREIGN KEY (psp_id) REFERENCES public.psp(id);
 
 
 --
--- Name: payment_provider_per_player payment_provider_per_player_psp_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: psp psp_currency_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.payment_provider_per_player
-    ADD CONSTRAINT payment_provider_per_player_psp_id_fkey FOREIGN KEY (psp_id) REFERENCES public.payment_provider(id);
+ALTER TABLE ONLY public.psp
+    ADD CONSTRAINT psp_currency_id_fkey FOREIGN KEY (currency_id) REFERENCES public.currency(id);
+
+
+--
+-- Name: psp_per_country psp_per_country_psp_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.psp_per_country
+    ADD CONSTRAINT psp_per_country_psp_id_fkey FOREIGN KEY (psp_id) REFERENCES public.psp(id);
+
+
+--
+-- Name: psp_per_player psp_per_player_psp_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.psp_per_player
+    ADD CONSTRAINT psp_per_player_psp_id_fkey FOREIGN KEY (psp_id) REFERENCES public.psp(id);
 
 
 --
@@ -701,7 +701,7 @@ ALTER TABLE ONLY public.payment_transaction
 --
 
 ALTER TABLE ONLY public.payment_transaction
-    ADD CONSTRAINT payment_transaction_psp_id_fkey FOREIGN KEY (psp_id) REFERENCES public.payment_provider(id);
+    ADD CONSTRAINT payment_transaction_psp_id_fkey FOREIGN KEY (psp_id) REFERENCES public.psp(id);
 
 
 --
@@ -733,7 +733,7 @@ ALTER TABLE ONLY public.player_payment_method
 --
 
 ALTER TABLE ONLY public.player_payment_method
-    ADD CONSTRAINT player_payment_method_psp_id_fkey FOREIGN KEY (psp_id) REFERENCES public.payment_provider(id);
+    ADD CONSTRAINT player_payment_method_psp_id_fkey FOREIGN KEY (psp_id) REFERENCES public.psp(id);
 
 
 --

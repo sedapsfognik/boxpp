@@ -32,13 +32,13 @@ std::optional<Strong> optionalText(const Field& field)
 template<typename Row>
 Outcome<LedgerPostingData> postingOf(const Row& row)
 {
-  const std::optional<billing_api::OutboxRowId> id       = strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
-  const boxpp::ValueResult<boxpp::Uuid> uuid             = boxpp::Uuid::create(std::string(row.transactionUuid.value()));
-  const std::optional<billing_api::LedgerCall> call      = boxpp::fromString<billing_api::LedgerCall>(std::string(row.call.value()));
-  const std::optional<billing_api::ProviderPayload> body = strongFromColumn<billing_api::ProviderPayload>(std::string(row.body.value()));
-  const std::optional<billing_api::OutboxStatus> status  = boxpp::fromString<billing_api::OutboxStatus>(std::string(row.status.value()));
-  const std::optional<billing_api::Attempts> attempts    = strongFromColumn<billing_api::Attempts>(static_cast<std::uint32_t>(row.attempts.value()));
-  const std::optional<billing_api::ErrorText> lastError  = optionalText<billing_api::ErrorText>(row.lastError);
+  const std::optional<billing_api::OutboxRowId> id      = strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
+  const boxpp::ValueResult<boxpp::Uuid> uuid            = boxpp::Uuid::create(std::string(row.transactionUuid.value()));
+  const std::optional<billing_api::LedgerCall> call     = boxpp::fromString<billing_api::LedgerCall>(std::string(row.call.value()));
+  const std::optional<billing_api::PspPayload> body     = strongFromColumn<billing_api::PspPayload>(std::string(row.body.value()));
+  const std::optional<billing_api::OutboxStatus> status = boxpp::fromString<billing_api::OutboxStatus>(std::string(row.status.value()));
+  const std::optional<billing_api::Attempts> attempts   = strongFromColumn<billing_api::Attempts>(static_cast<std::uint32_t>(row.attempts.value()));
+  const std::optional<billing_api::ErrorText> lastError = optionalText<billing_api::ErrorText>(row.lastError);
   const std::optional<std::chrono::system_clock::time_point> postedAt =
     row.postedAt.is_null() ? std::nullopt : std::optional<std::chrono::system_clock::time_point>(row.postedAt.value());
   if (!id || !uuid.value || !call || !body || !status || !attempts)
@@ -66,11 +66,11 @@ Outcome<LedgerPostingData> postingOf(const Row& row)
 template<typename Row>
 Outcome<EventOutboxData> eventOf(const Row& row)
 {
-  const std::optional<billing_api::OutboxRowId> id       = strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
-  const std::optional<billing_api::ExternalRefId> key    = strongFromColumn<billing_api::ExternalRefId>(std::string(row.routingKey.value()));
-  const std::optional<billing_api::ProviderPayload> body = strongFromColumn<billing_api::ProviderPayload>(std::string(row.payload.value()));
-  const std::optional<billing_api::OutboxStatus> status  = boxpp::fromString<billing_api::OutboxStatus>(std::string(row.status.value()));
-  const std::optional<billing_api::Attempts> attempts    = strongFromColumn<billing_api::Attempts>(static_cast<std::uint32_t>(row.attempts.value()));
+  const std::optional<billing_api::OutboxRowId> id      = strongFromColumn<billing_api::OutboxRowId>(static_cast<std::int64_t>(row.id.value()));
+  const std::optional<billing_api::ExternalRefId> key   = strongFromColumn<billing_api::ExternalRefId>(std::string(row.routingKey.value()));
+  const std::optional<billing_api::PspPayload> body     = strongFromColumn<billing_api::PspPayload>(std::string(row.payload.value()));
+  const std::optional<billing_api::OutboxStatus> status = boxpp::fromString<billing_api::OutboxStatus>(std::string(row.status.value()));
+  const std::optional<billing_api::Attempts> attempts   = strongFromColumn<billing_api::Attempts>(static_cast<std::uint32_t>(row.attempts.value()));
   if (!id || !key || !body || !status || !attempts)
   {
     return Outcome<EventOutboxData>::fail(internal("event_outbox row " + std::to_string(row.id.value()) + " breaks its model"));

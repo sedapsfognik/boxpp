@@ -6,7 +6,7 @@
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 #include "generated/cpp/types/Cents.hpp"
 #include "generated/cpp/types/CentsOrZero.hpp"
-#include "generated/cpp/types/ProviderPayload.hpp"
+#include "generated/cpp/types/PspPayload.hpp"
 #include "generated/cpp/types/PspTxId.hpp"
 
 #include <cstdint>
@@ -32,8 +32,8 @@ Outcome<NewPaymentTransactionData> newRow(const NewPaymentTransactionData::Field
 std::optional<billing_api::Cents> cents(std::int64_t value) noexcept;
 std::optional<billing_api::CentsOrZero> centsOrZero(std::int64_t value) noexcept;
 /// Text for a request or response column. TODO(billing): today's columns are TEXT without a limit;
-/// ProviderPayload holds 1 MiB, longer text is cut there with a marker.
-billing_api::ProviderPayload payload(const std::string& text) noexcept;
+/// PspPayload holds 1 MiB, longer text is cut there with a marker.
+billing_api::PspPayload payload(const std::string& text) noexcept;
 std::optional<billing_api::PspTxId> pspTxId(const std::string& text) noexcept;
 
 } // namespace billing::payments

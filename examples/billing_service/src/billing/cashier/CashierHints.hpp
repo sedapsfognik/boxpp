@@ -1,10 +1,10 @@
 #pragma once
 
-#include "generated/cpp/models/CashierProvider.hpp"
+#include "generated/cpp/models/CashierPsp.hpp"
 #include "generated/cpp/models/Funds.hpp"
 #include "generated/cpp/models/FundsOrZero.hpp"
-#include "generated/cpp/models/storage/PaymentProviderData.hpp"
-#include "generated/cpp/models/storage/ProviderHintsData.hpp"
+#include "generated/cpp/models/storage/PspData.hpp"
+#include "generated/cpp/models/storage/PspHintsData.hpp"
 #include "generated/cpp/types/CentsOrZero.hpp"
 
 #include <cstdint>
@@ -15,7 +15,7 @@ namespace billing::cashier
 {
 
 // The cashier's numbers for one provider in one currency (today's getHintsData, PPM:92-144, and
-// requestPaymentProvidersInfo, GE:200-262; docs/source-notes/00-core-deposit-flow.md §1.5, §5.3).
+// requestPspsInfo, GE:200-262; docs/source-notes/00-core-deposit-flow.md §1.5, §5.3).
 
 /// The minimum deposit: the hints row's, raised to the traffic strategy's minimum when the player has one.
 /// TODO(billing): the strategy's minimum is in the base currency and compared raw with any currency's (bug B19);
@@ -39,12 +39,12 @@ std::int64_t minWithdrawalOf(const std::vector<billing_api::CentsOrZero>& steps,
 /// three zero when the maximum falls below the minimum), the withdrawal bounds (the same), the fees and the
 /// quick picks. TODO(account_service): the deposit promo (today's additional_data.deposit_promo, which listing
 /// the cashier may also create, GE:266-276) is account_service's; deposit_promo is left out.
-CashierProvider cashierProvider(const PaymentProviderData& provider,
-                                const ProviderHintsData& hints,
-                                const std::optional<Funds>& trafficMinimum,
-                                std::int64_t depositLimitRemaining,
-                                std::uint64_t finishedWithdrawals,
-                                const FundsOrZero& depositFee,
-                                std::uint32_t maxHints) noexcept;
+CashierPsp cashierPsp(const PspData& psp,
+                      const PspHintsData& hints,
+                      const std::optional<Funds>& trafficMinimum,
+                      std::int64_t depositLimitRemaining,
+                      std::uint64_t finishedWithdrawals,
+                      const FundsOrZero& depositFee,
+                      std::uint32_t maxHints) noexcept;
 
 } // namespace billing::cashier

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "generated/cpp/models/storage/CountryTaxData.hpp"
-#include "generated/cpp/models/storage/PaymentProviderData.hpp"
+#include "generated/cpp/models/storage/PspData.hpp"
 
 #include <cstdint>
 #include <vector>
@@ -16,7 +16,7 @@ namespace billing::money
 /// false, as MonoFop does for non-UAH); a withdrawal is amount − amount / (1 + ratio), always rounded
 /// up. Then the fixed fee is added, except for Payplay. TODO(billing): the fixed fee is in the
 /// provider's own currency and is added without converting (bug B18); kept.
-std::int64_t providerFee(const PaymentProviderData& provider, std::int64_t cents, bool isDeposit, bool roundUp) noexcept;
+std::int64_t pspFee(const PspData& psp, std::int64_t cents, bool isDeposit, bool roundUp) noexcept;
 
 /// A country's taxes on `cents`: each amount × ratio, rounded up (or truncated), summed.
 std::int64_t countryTax(const std::vector<CountryTaxData>& taxes, std::int64_t cents, bool roundUp) noexcept;

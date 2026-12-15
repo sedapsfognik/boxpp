@@ -1,6 +1,0 @@
-name: CashierProviders
-type: object
-description: >
-  The cashier's providers for a player.
-properties:
-  providers: array<CashierProvider>

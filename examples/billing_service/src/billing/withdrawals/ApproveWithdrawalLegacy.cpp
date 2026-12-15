@@ -10,7 +10,7 @@
 #include "billing/withdrawals/WithdrawalRows.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
-#include "generated/cpp/models/ProviderAnswerValidator.hpp"
+#include "generated/cpp/models/PspAnswerValidator.hpp"
 #include "generated/cpp/models/core/WithdrawalContextValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
 
@@ -53,46 +53,45 @@ Outcome<WithdrawalRequest> requestOfRowAlone(const PaymentTransactionData& origi
 }
 
 // Whether a provider's answer is empty (json_t::empty(): null, {} or []).
-bool isEmptyAnswer(const ProviderAnswer& answer) noexcept
+bool isEmptyAnswer(const PspAnswer& answer) noexcept
 {
   const nlohmann::json parsed = nlohmann::json::parse(answer.answer(), nullptr, false);
   return parsed.is_discarded() || parsed.empty();
 }
 
-Outcome<ProviderAnswer> payOut(BillingTx& tx,
-                               const Billing& billing,
-                               const PaymentTransactionData& approval,
-                               const PaymentTransactionData& original,
-                               const WithdrawalApprove& request) noexcept
+Outcome<PspAnswer> payOut(BillingTx& tx,
+                          const Billing& billing,
+                          const PaymentTransactionData& approval,
+                          const PaymentTransactionData& original,
+                          const WithdrawalApprove& request) noexcept
 {
-  const billing_api::PspId provider = original.psp_id();
-  if (provider == billing_api::PspId::InternalCrypto)
+  const billing_api::PspId psp = original.psp_id();
+  if (psp == billing_api::PspId::InternalCrypto)
   {
     // TODO(billing): the legacy approval of InternalCrypto records the approval and stops: no payout rows,
     // the money stays pending until someone cancels it (bug B15); kept. Today: WithdrawalAPI.cpp:1190-1195.
-    return Outcome<ProviderAnswer>::of(expectValid(ProviderAnswerValidator::create(std::string("{}")), "ProviderAnswer"));
+    return Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(std::string("{}")), "PspAnswer"));
   }
-  ProviderIntegration* const integration =
-    provider == billing_api::PspId::InterKassa || provider == billing_api::PspId::Test ? billing.integration(provider) : nullptr;
+  PspIntegration* const integration = psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::Test ? billing.integration(psp) : nullptr;
   if (!integration)
   {
     // TODO(billing): today a std::logic_error, a 500 after the rollback; here Internal (503).
-    return Outcome<ProviderAnswer>::fail(internal("no such payment provider [" + std::to_string(billing_api::toInt(provider)) +
-                                                  "] available for transaction id: " + std::to_string(original.id().value())));
+    return Outcome<PspAnswer>::fail(internal("no such payment provider [" + std::to_string(billing_api::toInt(psp)) +
+                                             "] available for transaction id: " + std::to_string(original.id().value())));
   }
   // TODO(billing): the legacy InterKassa payout gets the approver's IP, not the player's (V2 sends the
   // player's); kept. Today: WithdrawalAPI.cpp:1146.
   const Outcome<WithdrawalRequest> payout = requestOfRowAlone(original, request.customer_ip());
   if (!payout.ok())
   {
-    return Outcome<ProviderAnswer>::fail(*payout.failure);
+    return Outcome<PspAnswer>::fail(*payout.failure);
   }
   // TODO(billing): review — changed from today: the context carries account_service's profile, so the
   // legacy approval waits for account_service too (today it read nothing about the player).
   const Outcome<BillingPlayerProfile> profile = billing.players().profile(original.player_id());
   if (!profile.ok())
   {
-    return Outcome<ProviderAnswer>::fail(*profile.failure);
+    return Outcome<PspAnswer>::fail(*profile.failure);
   }
   const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create(WithdrawalContext::Fields{
     .request                     = *payout.value,
@@ -105,52 +104,51 @@ Outcome<ProviderAnswer> payOut(BillingTx& tx,
   });
   if (!context.model)
   {
-    return Outcome<ProviderAnswer>::fail(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
+    return Outcome<PspAnswer>::fail(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
   }
-  const Outcome<ProviderAnswer> answer = integration->requestWithdrawal(tx, *context.model);
-  if (answer.ok() && provider == billing_api::PspId::InterKassa && isEmptyAnswer(*answer.value))
+  const Outcome<PspAnswer> answer = integration->requestWithdrawal(tx, *context.model);
+  if (answer.ok() && psp == billing_api::PspId::InterKassa && isEmptyAnswer(*answer.value))
   {
-    return Outcome<ProviderAnswer>::fail(providerFailed("empty withdrawal response from payment provider"));
+    return Outcome<PspAnswer>::fail(pspFailed("empty withdrawal response from payment provider"));
   }
   return answer;
 }
 
 } // namespace
 
-Outcome<ProviderAnswer> approveWithdrawalLegacy(const Billing& billing, const WithdrawalApprove& request) noexcept
+Outcome<PspAnswer> approveWithdrawalLegacy(const Billing& billing, const WithdrawalApprove& request) noexcept
 {
   if (const std::optional<BillingFailure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
   {
-    return Outcome<ProviderAnswer>::fail(*noIp);
+    return Outcome<PspAnswer>::fail(*noIp);
   }
-  const boxpp::Uuid& uuid            = request.withdrawal_request_uuid();
-  const std::string response         = request.comment() ? std::string(request.comment()->value()) : std::string();
-  const Outcome<ProviderAnswer> paid = billing.storage().write<ProviderAnswer>(
-    [&billing, &request, &uuid, &response](BillingTx& tx) -> Outcome<ProviderAnswer>
+  const boxpp::Uuid& uuid       = request.withdrawal_request_uuid();
+  const std::string response    = request.comment() ? std::string(request.comment()->value()) : std::string();
+  const Outcome<PspAnswer> paid = billing.storage().write<PspAnswer>(
+    [&billing, &request, &uuid, &response](BillingTx& tx) -> Outcome<PspAnswer>
     {
       const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
       if (!latest.ok())
       {
-        return Outcome<ProviderAnswer>::fail(*latest.failure);
+        return Outcome<PspAnswer>::fail(*latest.failure);
       }
       if (!*latest.value)
       {
-        return Outcome<ProviderAnswer>::fail(
-          badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
+        return Outcome<PspAnswer>::fail(badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
       if (const std::optional<BillingFailure> refused = checkTransition(billing_api::TransactionType::WithdrawalApprovedByPrm, *latest.value))
       {
-        return Outcome<ProviderAnswer>::fail(*refused);
+        return Outcome<PspAnswer>::fail(*refused);
       }
       const Outcome<std::optional<PaymentTransactionData>> original =
         storage::firstRowOfType(tx, uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
       if (!original.ok())
       {
-        return Outcome<ProviderAnswer>::fail(*original.failure);
+        return Outcome<PspAnswer>::fail(*original.failure);
       }
       if (!*original.value)
       {
-        return Outcome<ProviderAnswer>::fail(
+        return Outcome<PspAnswer>::fail(
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "original withdrawal request not found"));
       }
       // TODO(billing): the legacy approval row has no fee (V2 copies the latest row's); kept. Today:
@@ -158,12 +156,12 @@ Outcome<ProviderAnswer> approveWithdrawalLegacy(const Billing& billing, const Wi
       const Outcome<NewPaymentTransactionData> row = decisionRow(**latest.value, billing_api::TransactionType::WithdrawalApprovedByPrm, 0, 0, response);
       if (!row.ok())
       {
-        return Outcome<ProviderAnswer>::fail(*row.failure);
+        return Outcome<PspAnswer>::fail(*row.failure);
       }
       const Outcome<PaymentTransactionData> approval = payments::record(tx, billing.settings(), *row.value);
       if (!approval.ok())
       {
-        return Outcome<ProviderAnswer>::fail(*approval.failure);
+        return Outcome<PspAnswer>::fail(*approval.failure);
       }
       return payOut(tx, billing, *approval.value, **original.value, request);
     });

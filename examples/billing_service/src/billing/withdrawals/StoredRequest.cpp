@@ -86,12 +86,11 @@ std::string storedRequestJson(const WithdrawalRequest& request) noexcept
 
 Outcome<WithdrawalRequest> requestOfRow(const PaymentTransactionData& original) noexcept
 {
-  if (!original.request_to_payment_provider() || original.request_to_payment_provider()->value().empty())
+  if (!original.request_to_psp() || original.request_to_psp()->value().empty())
   {
-    return Outcome<WithdrawalRequest>::fail(
-      badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing 'request_to_payment_provider' data"));
+    return Outcome<WithdrawalRequest>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "missing 'request_to_psp' data"));
   }
-  const std::string& stored                          = original.request_to_payment_provider()->value();
+  const std::string& stored                          = original.request_to_psp()->value();
   const boxpp::CreateResult<WithdrawalRequest> model = modelOfJson<WithdrawalRequest, WithdrawalRequestValidator>(stored);
   if (model.model)
   {

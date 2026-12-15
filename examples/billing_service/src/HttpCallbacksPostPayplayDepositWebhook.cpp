@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostPayplayDepositWebhook.hpp"
 
-#include "billing/providers/payplay/PayplayWebhooks.hpp"
+#include "billing/psps/payplay/PayplayWebhooks.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -13,6 +13,6 @@
 // DepositAPI.cpp:1689-1700.
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::providers::payplay::depositWebhook(billing_service::app(), request);
+  const std::optional<BillingFailure> failed = billing::psps::payplay::depositWebhook(billing_service::app(), request);
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

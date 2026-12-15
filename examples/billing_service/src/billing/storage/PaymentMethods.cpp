@@ -32,20 +32,20 @@ Outcome<PlayerPaymentMethodData> methodOf(const Row& row)
   const std::optional<billing_api::PlayerPaymentMethodId> id = strongFromColumn<billing_api::PlayerPaymentMethodId>(static_cast<std::int64_t>(row.id.value()));
   const std::optional<billing_api::PlayerId> player =
     row.playerId.value() < 1 ? std::nullopt : strongFromColumn<billing_api::PlayerId>(static_cast<std::uint64_t>(row.playerId.value()));
-  const std::optional<billing_api::PspId> provider       = enumFromColumn<billing_api::PspId>(row.pspId.value());
-  const std::optional<billing_api::ProviderPayload> data = strongFromColumn<billing_api::ProviderPayload>(std::string(row.data.value()));
-  const std::string accountText                          = std::string(row.paymentAccount.value());
+  const std::optional<billing_api::PspId> psp       = enumFromColumn<billing_api::PspId>(row.pspId.value());
+  const std::optional<billing_api::PspPayload> data = strongFromColumn<billing_api::PspPayload>(std::string(row.data.value()));
+  const std::string accountText                     = std::string(row.paymentAccount.value());
   // Today's column is NOT NULL DEFAULT '': an empty account is no account.
   const std::optional<billing_api::PaymentAccount> account = accountText.empty() ? std::nullopt : strongFromColumn<billing_api::PaymentAccount>(accountText);
   const std::optional<billing_api::PaymentMethodStatus> status = enumFromColumn<billing_api::PaymentMethodStatus>(row.paymentMethodStatusId.value());
-  if (!id || !player || !provider || !data || (!accountText.empty() && !account) || !status)
+  if (!id || !player || !psp || !data || (!accountText.empty() && !account) || !status)
   {
     return Outcome<PlayerPaymentMethodData>::fail(internal("player_payment_method row " + std::to_string(row.id.value()) + " breaks its model"));
   }
   const boxpp::CreateResult<PlayerPaymentMethodData> made = PlayerPaymentMethodDataValidator::create(PlayerPaymentMethodData::Fields{
     .id                       = *id,
     .player_id                = *player,
-    .psp_id                   = *provider,
+    .psp_id                   = *psp,
     .data                     = *data,
     .payment_account          = account,
     .payment_method_status_id = *status,

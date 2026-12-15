@@ -3,9 +3,9 @@
 // decode of ik_sign), the status map (UnityFinancePp.cpp:326-388), the payment method of a platform
 // (UnityFinancePp.cpp:124-134) and the multipart body (UnityFinancePp.cpp:472-478).
 
-#include "billing/providers/unityfinance/UnityFinanceProcessCall.hpp"
-#include "billing/providers/unityfinance/UnityFinanceSignature.hpp"
-#include "billing/providers/unityfinance/UnityFinanceStatuses.hpp"
+#include "billing/psps/unityfinance/UnityFinanceProcessCall.hpp"
+#include "billing/psps/unityfinance/UnityFinanceSignature.hpp"
+#include "billing/psps/unityfinance/UnityFinanceStatuses.hpp"
 #include "billing/transport/FormEncoding.hpp"
 
 #include <map>
@@ -42,7 +42,7 @@ std::map<std::string, std::string> todaysRequest()
 
 TEST(UnityFinanceTest, signsTodaysVector)
 {
-  EXPECT_EQ(billing::providers::unityfinance::unityFinanceSignature(todaysRequest(), testSecretKey),
+  EXPECT_EQ(billing::psps::unityfinance::unityFinanceSignature(todaysRequest(), testSecretKey),
             std::optional<std::string>("XlDYymtdppUR3WOaaGnq9yo3t+OxLdQAba8XsEytNEc="));
 }
 
@@ -52,7 +52,7 @@ TEST(UnityFinanceTest, signsNeitherTheSignatureNorTheTestFlagNorOtherFields)
   fields.insert_or_assign("ik_sign", "anything");
   fields.insert_or_assign("is_test", "true");
   fields.insert_or_assign("platform", "ios");
-  EXPECT_EQ(billing::providers::unityfinance::unityFinanceSignature(fields, testSecretKey),
+  EXPECT_EQ(billing::psps::unityfinance::unityFinanceSignature(fields, testSecretKey),
             std::optional<std::string>("XlDYymtdppUR3WOaaGnq9yo3t+OxLdQAba8XsEytNEc="));
 }
 
@@ -65,7 +65,7 @@ TEST(UnityFinanceTest, acceptsAWebhookSignedOverItsSpacedFields)
   fields.insert_or_assign("is_test", "true");
   fields.insert_or_assign("ik_desc", "Deposit+to+PokerCasta");
   fields.insert_or_assign("ik_sign", billing::percentEncode("eSd2DqRupM8q5miTztrNjVMgkGNJ+ULsPpAwP7yf7Hc="));
-  EXPECT_TRUE(billing::providers::unityfinance::unityFinanceWebhookSigned(fields, testSecretKey));
+  EXPECT_TRUE(billing::psps::unityfinance::unityFinanceWebhookSigned(fields, testSecretKey));
 }
 
 TEST(UnityFinanceTest, refusesAWebhookWithAChangedOrMissingSignature)
@@ -75,14 +75,14 @@ TEST(UnityFinanceTest, refusesAWebhookWithAChangedOrMissingSignature)
   fields.insert_or_assign("ik_desc", "Deposit+to+PokerCasta");
   fields.insert_or_assign("ik_sign", "eSd2DqRupM8q5miTztrNjVMgkGNJ+ULsPpAwP7yf7Hc=");
   fields.insert_or_assign("ik_am", "2000");
-  EXPECT_FALSE(billing::providers::unityfinance::unityFinanceWebhookSigned(fields, testSecretKey));
+  EXPECT_FALSE(billing::psps::unityfinance::unityFinanceWebhookSigned(fields, testSecretKey));
   fields.erase("ik_sign");
-  EXPECT_FALSE(billing::providers::unityfinance::unityFinanceWebhookSigned(fields, testSecretKey));
+  EXPECT_FALSE(billing::psps::unityfinance::unityFinanceWebhookSigned(fields, testSecretKey));
 }
 
 TEST(UnityFinanceTest, mapsStatusesAsToday)
 {
-  using billing::providers::unityfinance::depositRowTypeOf;
+  using billing::psps::unityfinance::depositRowTypeOf;
   EXPECT_EQ(depositRowTypeOf("success").value, std::optional(billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider));
   EXPECT_EQ(depositRowTypeOf("canceled").value, std::optional(billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider));
   EXPECT_EQ(depositRowTypeOf("on_review").value, std::optional(billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider));
@@ -94,7 +94,7 @@ TEST(UnityFinanceTest, mapsStatusesAsToday)
 
 TEST(UnityFinanceTest, refusesTheStatusesTodayRefuses)
 {
-  using billing::providers::unityfinance::depositRowTypeOf;
+  using billing::psps::unityfinance::depositRowTypeOf;
   for (const char* const status :
        {"new", "chargeback", "refunded", "chargebacked", "refund", "partial_refunded", "corrected", "", "Success", "SUCCESS", "Invalid"})
   {
@@ -106,7 +106,7 @@ TEST(UnityFinanceTest, refusesTheStatusesTodayRefuses)
 
 TEST(UnityFinanceTest, paysWithApplePayOnlyFromApplePlatforms)
 {
-  using billing::providers::unityfinance::paymentMethodOf;
+  using billing::psps::unityfinance::paymentMethodOf;
   for (const char* const platform : {"ios", "macos", "osx", "apple computer, inc."})
   {
     EXPECT_EQ(paymentMethodOf(std::string(platform)), billing_api::UnityFinancePaymentMethod::ApplePay) << platform;
@@ -124,7 +124,7 @@ TEST(UnityFinanceTest, buildsTodaysMultipartBodyWithoutAClosingLine)
     {"ik_am", "10.00"},
     {"ik_act", "process"},
   };
-  EXPECT_EQ(billing::providers::unityfinance::processBody(fields, "XyZ"),
+  EXPECT_EQ(billing::psps::unityfinance::processBody(fields, "XyZ"),
             "--XyZ\r\nContent-Disposition: form-data; name=\"ik_act\"\r\n\r\nprocess\r\n"
             "--XyZ\r\nContent-Disposition: form-data; name=\"ik_am\"\r\n\r\n10.00\r\n");
 }

@@ -1,7 +1,7 @@
 #include "billing/crypto/Hashing.hpp"
-#include "billing/providers/payplay/PayplayErrorJson.hpp"
-#include "billing/providers/payplay/PayplaySignature.hpp"
-#include "billing/providers/payplay/PayplayStatuses.hpp"
+#include "billing/psps/payplay/PayplayErrorJson.hpp"
+#include "billing/psps/payplay/PayplaySignature.hpp"
+#include "billing/psps/payplay/PayplayStatuses.hpp"
 
 #include <optional>
 #include <string>
@@ -61,7 +61,7 @@ const std::string vectorSignature = "fd2cce11eda95d22c1ed799082a9e5bec8223d64554
 
 TEST(PayplayTest, SignatureMatchesTodaysVector)
 {
-  const std::optional<std::string> signature = billing::providers::payplay::callbackSignature(vectorBody(), vectorKey);
+  const std::optional<std::string> signature = billing::psps::payplay::callbackSignature(vectorBody(), vectorKey);
   ASSERT_TRUE(signature.has_value());
   EXPECT_EQ(*signature, vectorSignature);
 }
@@ -73,7 +73,7 @@ TEST(PayplayTest, SignatureIsOverTheReserialisedBodyNotItsBytes)
   const std::string raw             = vectorBody().dump(2, ' ', false, nlohmann::ordered_json::error_handler_t::replace);
   const nlohmann::ordered_json body = nlohmann::ordered_json::parse(raw, nullptr, false);
   ASSERT_FALSE(body.is_discarded());
-  EXPECT_EQ(billing::providers::payplay::callbackSignature(body, vectorKey), std::optional<std::string>(vectorSignature));
+  EXPECT_EQ(billing::psps::payplay::callbackSignature(body, vectorKey), std::optional<std::string>(vectorSignature));
 }
 
 TEST(PayplayTest, SignedTextKeepsTheOrderAndEscapesSlashes)
@@ -81,18 +81,18 @@ TEST(PayplayTest, SignedTextKeepsTheOrderAndEscapesSlashes)
   const nlohmann::ordered_json body = nlohmann::ordered_json::parse(R"({"z": "a\/b", "a": "c/d", "n": 1.50})", nullptr, false);
   ASSERT_FALSE(body.is_discarded());
   // Keys as received; every '/' written '\/', whether it came escaped or not; numbers as nlohmann prints them.
-  EXPECT_EQ(billing::providers::payplay::signedText(body), R"({"z":"a\/b","a":"c\/d","n":1.5})");
-  EXPECT_EQ(billing::providers::payplay::callbackSignature(body, "key"), billing::crypto::hmacSha256Hex("key", R"({"z":"a\/b","a":"c\/d","n":1.5})"));
+  EXPECT_EQ(billing::psps::payplay::signedText(body), R"({"z":"a\/b","a":"c\/d","n":1.5})");
+  EXPECT_EQ(billing::psps::payplay::callbackSignature(body, "key"), billing::crypto::hmacSha256Hex("key", R"({"z":"a\/b","a":"c\/d","n":1.5})"));
 }
 
 TEST(PayplayTest, AnEmptyPayloadHasNoSignature)
 {
-  EXPECT_FALSE(billing::providers::payplay::callbackSignature(nlohmann::ordered_json::object(), vectorKey).has_value());
+  EXPECT_FALSE(billing::psps::payplay::callbackSignature(nlohmann::ordered_json::object(), vectorKey).has_value());
 }
 
 TEST(PayplayTest, DepositStatuses)
 {
-  using billing::providers::payplay::depositRowType;
+  using billing::psps::payplay::depositRowType;
   EXPECT_EQ(depositRowType(PayplayStatus::COMPLETE), TransactionType::DepositWebhookApprovedByPaymentProvider);
   EXPECT_EQ(depositRowType(PayplayStatus::INIT), TransactionType::DepositWebhookAwaitFiatSent);
   EXPECT_EQ(depositRowType(PayplayStatus::OPEN), TransactionType::DepositWebhookAwaitFiatReceived);
@@ -102,7 +102,7 @@ TEST(PayplayTest, DepositStatuses)
 
 TEST(PayplayTest, PayoutStatuses)
 {
-  using billing::providers::payplay::withdrawalRowType;
+  using billing::psps::payplay::withdrawalRowType;
   EXPECT_EQ(withdrawalRowType(PayplayStatus::COMPLETE), TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
   EXPECT_EQ(withdrawalRowType(PayplayStatus::DECLINED), TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
   EXPECT_EQ(withdrawalRowType(PayplayStatus::PENDING_WITHDRAWAL), TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
@@ -112,6 +112,5 @@ TEST(PayplayTest, PayoutStatuses)
 
 TEST(PayplayTest, ErrorJsonIsTodaysErrorObject)
 {
-  EXPECT_EQ(billing::providers::payplay::errorJson(2, "to base currency funds: no rate"),
-            R"({"error":{"code":2,"description":"to base currency funds: no rate"}})");
+  EXPECT_EQ(billing::psps::payplay::errorJson(2, "to base currency funds: no rate"), R"({"error":{"code":2,"description":"to base currency funds: no rate"}})");
 }

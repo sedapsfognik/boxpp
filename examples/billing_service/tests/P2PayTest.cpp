@@ -1,7 +1,7 @@
-#include "billing/providers/p2pay/P2PayAmounts.hpp"
-#include "billing/providers/p2pay/P2PaySignature.hpp"
-#include "billing/providers/p2pay/P2PayStatuses.hpp"
-#include "billing/providers/p2pay/P2PayWidget.hpp"
+#include "billing/psps/p2pay/P2PayAmounts.hpp"
+#include "billing/psps/p2pay/P2PaySignature.hpp"
+#include "billing/psps/p2pay/P2PayStatuses.hpp"
+#include "billing/psps/p2pay/P2PayWidget.hpp"
 
 #include <optional>
 #include <string>
@@ -13,12 +13,12 @@
 namespace
 {
 
-using billing::providers::p2pay::depositRowType;
-using billing::providers::p2pay::searchAmount;
-using billing::providers::p2pay::sellCurrencyId;
-using billing::providers::p2pay::signedByP2Pay;
-using billing::providers::p2pay::widgetLanguage;
-using billing::providers::p2pay::widgetUrl;
+using billing::psps::p2pay::depositRowType;
+using billing::psps::p2pay::searchAmount;
+using billing::psps::p2pay::sellCurrencyId;
+using billing::psps::p2pay::signedByP2Pay;
+using billing::psps::p2pay::widgetLanguage;
+using billing::psps::p2pay::widgetUrl;
 using billing_api::Currency;
 using billing_api::TransactionType;
 

@@ -1,0 +1,6 @@
+name: CashierPsps
+type: object
+description: >
+  The cashier's providers for a player.
+properties:
+  psps: array<CashierPsp>

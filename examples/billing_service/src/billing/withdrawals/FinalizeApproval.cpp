@@ -12,18 +12,18 @@ namespace billing::withdrawals
 namespace
 {
 
-bool isPayplacePayout(billing_api::PspId provider) noexcept
+bool isPayplacePayout(billing_api::PspId psp) noexcept
 {
-  return provider == billing_api::PspId::PayplaceIban || provider == billing_api::PspId::PayplaceCard;
+  return psp == billing_api::PspId::PayplaceIban || psp == billing_api::PspId::PayplaceCard;
 }
 
 // The request the provider gets: today's WithdrawalParameters, with its per-provider substitutions.
-Outcome<WithdrawalRequest> payoutRequest(const WithdrawalRequest& request, const BillingPlayerProfile& profile, billing_api::PspId provider) noexcept
+Outcome<WithdrawalRequest> payoutRequest(const WithdrawalRequest& request, const BillingPlayerProfile& profile, billing_api::PspId psp) noexcept
 {
   WithdrawalRequest::Fields fields = request.fields();
   // FourBillPix's document id as its pix (today's dispatch, WithdrawalAPI.cpp:1306) is done by the 4bill
   // payout itself (FourBillPayouts.cpp).
-  if (isPayplacePayout(provider))
+  if (isPayplacePayout(psp))
   {
     if (!profile.kyc())
     {
@@ -45,20 +45,20 @@ Outcome<WithdrawalRequest> payoutRequest(const WithdrawalRequest& request, const
 
 // The notice after a successful payout call: today's notifyBalanceUpdated per provider
 // (WithdrawalAPI.cpp:1276-1677; docs/source-notes/01 §9.12).
-BalanceUpdated::Fields noticeOf(const PaymentTransactionData& original, const WithdrawalRequest& request, billing_api::PspId provider) noexcept
+BalanceUpdated::Fields noticeOf(const PaymentTransactionData& original, const WithdrawalRequest& request, billing_api::PspId psp) noexcept
 {
-  const bool paidAtOnce   = provider == billing_api::PspId::Internal || provider == billing_api::PspId::InternalCrypto;
-  const bool withDelta    = paidAtOnce || provider == billing_api::PspId::Test;
-  const bool withContacts = provider != billing_api::PspId::InterKassa && provider != billing_api::PspId::Internal && provider != billing_api::PspId::Test;
+  const bool paidAtOnce   = psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto;
+  const bool withDelta    = paidAtOnce || psp == billing_api::PspId::Test;
+  const bool withContacts = psp != billing_api::PspId::InterKassa && psp != billing_api::PspId::Internal && psp != billing_api::PspId::Test;
   const billing_api::UpdateBalanceReason reason = paidAtOnce ? billing_api::UpdateBalanceReason::WithdrawalApproveByPrm
-                                                  : provider == billing_api::PspId::InterKassa || provider == billing_api::PspId::Test
+                                                  : psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::Test
                                                     ? billing_api::UpdateBalanceReason::WithdrawalApproveByPp
                                                     : billing_api::UpdateBalanceReason::WithdrawalRequestApproveByPp;
   return BalanceUpdated::Fields{
     .player_id        = original.player_id(),
     .reason           = reason,
     .transaction_uuid = original.uuid(),
-    .psp_id           = provider,
+    .psp_id           = psp,
     .delta            = withDelta ? deltaOf(original) : std::nullopt,
     .card_holder_name = withContacts ? request.card_holder_name() : std::nullopt,
     .phone_number     = withContacts ? request.phone_number() : std::nullopt,
@@ -69,25 +69,24 @@ BalanceUpdated::Fields noticeOf(const PaymentTransactionData& original, const Wi
 
 } // namespace
 
-Outcome<ProviderAnswer> finalizeWithdrawalApproval(BillingTx& tx,
-                                                   const Billing& billing,
-                                                   const PaymentTransactionData& approval,
-                                                   const PaymentTransactionData& original,
-                                                   const WithdrawalRequest& request,
-                                                   const std::optional<bool>& failFundsConversion,
-                                                   const std::optional<bool>& failWithdrawalPreparation) noexcept
+Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
+                                              const Billing& billing,
+                                              const PaymentTransactionData& approval,
+                                              const PaymentTransactionData& original,
+                                              const WithdrawalRequest& request,
+                                              const std::optional<bool>& failFundsConversion,
+                                              const std::optional<bool>& failWithdrawalPreparation) noexcept
 {
-  const billing_api::PspId provider = original.psp_id();
-  const bool dispatched             = provider == billing_api::PspId::InterKassa || provider == billing_api::PspId::FourBillPix ||
-                          provider == billing_api::PspId::FourBillMercadoPago || provider == billing_api::PspId::InsideEx ||
-                          provider == billing_api::PspId::Payplay || isPayplacePayout(provider) || provider == billing_api::PspId::Internal ||
-                          provider == billing_api::PspId::InternalCrypto || provider == billing_api::PspId::Test;
-  ProviderIntegration* const integration = dispatched ? billing.integration(provider) : nullptr;
+  const billing_api::PspId psp = original.psp_id();
+  const bool dispatched = psp == billing_api::PspId::InterKassa || psp == billing_api::PspId::FourBillPix || psp == billing_api::PspId::FourBillMercadoPago ||
+                          psp == billing_api::PspId::InsideEx || psp == billing_api::PspId::Payplay || isPayplacePayout(psp) ||
+                          psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto || psp == billing_api::PspId::Test;
+  PspIntegration* const integration = dispatched ? billing.integration(psp) : nullptr;
   if (!integration)
   {
     // TODO(billing): today a std::logic_error, a 500 after the rollback; here Internal (503).
-    return Outcome<ProviderAnswer>::fail(internal("no such payment provider [" + std::to_string(billing_api::toInt(provider)) +
-                                                  "] available for transaction id: " + std::to_string(original.id().value())));
+    return Outcome<PspAnswer>::fail(internal("no such payment provider [" + std::to_string(billing_api::toInt(psp)) +
+                                             "] available for transaction id: " + std::to_string(original.id().value())));
   }
 
   // TODO(billing): review — changed from today: the player's e-mail and KYC data come from account_service
@@ -96,12 +95,12 @@ Outcome<ProviderAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   const Outcome<BillingPlayerProfile> profile = billing.players().profile(original.player_id());
   if (!profile.ok())
   {
-    return Outcome<ProviderAnswer>::fail(*profile.failure);
+    return Outcome<PspAnswer>::fail(*profile.failure);
   }
-  const Outcome<WithdrawalRequest> payout = payoutRequest(request, *profile.value, provider);
+  const Outcome<WithdrawalRequest> payout = payoutRequest(request, *profile.value, psp);
   if (!payout.ok())
   {
-    return Outcome<ProviderAnswer>::fail(*payout.failure);
+    return Outcome<PspAnswer>::fail(*payout.failure);
   }
   // The customer IP a provider gets is the player's at request time, kept with the request (today's
   // requestToPp["X-Real-Ip"]), not the approver's.
@@ -116,15 +115,14 @@ Outcome<ProviderAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   });
   if (!context.model)
   {
-    return Outcome<ProviderAnswer>::fail(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
+    return Outcome<PspAnswer>::fail(internal("a WithdrawalContext breaks its model: " + context.error.value_or("")));
   }
 
   // TODO(billing): today the provider classes are called inside the database transaction; so are they here,
   // holding the payment's lock for the call. A payout the provider took but answered ambiguously is rolled
   // back with the approval, and the withdrawal can be approved again (bug B10); kept.
-  const bool paidAtOnce = provider == billing_api::PspId::Internal || provider == billing_api::PspId::InternalCrypto;
-  const Outcome<ProviderAnswer> answer =
-    paidAtOnce ? integration->approveWithdrawalByPrm(tx, *context.model) : integration->requestWithdrawal(tx, *context.model);
+  const bool paidAtOnce           = psp == billing_api::PspId::Internal || psp == billing_api::PspId::InternalCrypto;
+  const Outcome<PspAnswer> answer = paidAtOnce ? integration->approveWithdrawalByPrm(tx, *context.model) : integration->requestWithdrawal(tx, *context.model);
   if (!answer.ok())
   {
     return answer;
@@ -134,14 +132,14 @@ Outcome<ProviderAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   // payout had been committed (bug B9). Today: WithdrawalAPI.cpp:1276-1289 and each provider's branch.
   // The 4bill integrations write their own BalanceUpdated in `tx` (docs/requests/fourbill.md §3); the core
   // sends it for the rest.
-  const bool notifiedByProvider = provider == billing_api::PspId::FourBillPix || provider == billing_api::PspId::FourBillMercadoPago;
-  if (notifiedByProvider)
+  const bool notifiedByPsp = psp == billing_api::PspId::FourBillPix || psp == billing_api::PspId::FourBillMercadoPago;
+  if (notifiedByPsp)
   {
     return answer;
   }
-  if (const std::optional<BillingFailure> noticed = notifyBalanceUpdated(tx, billing.settings(), noticeOf(original, *payout.value, provider)))
+  if (const std::optional<BillingFailure> noticed = notifyBalanceUpdated(tx, billing.settings(), noticeOf(original, *payout.value, psp)))
   {
-    return Outcome<ProviderAnswer>::fail(*noticed);
+    return Outcome<PspAnswer>::fail(*noticed);
   }
   return answer;
 }

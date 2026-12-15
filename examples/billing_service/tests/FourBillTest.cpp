@@ -1,13 +1,13 @@
 #include "billing/core/ExpectValid.hpp"
-#include "billing/providers/fourbill/FourBillAmounts.hpp"
-#include "billing/providers/fourbill/FourBillAuthentication.hpp"
-#include "billing/providers/fourbill/FourBillRefusals.hpp"
-#include "billing/providers/fourbill/FourBillRequests.hpp"
-#include "billing/providers/fourbill/FourBillStatusMapping.hpp"
-#include "billing/providers/fourbill/FourBillWireNames.hpp"
-#include "generated/cpp/models/providers/FourBillErrorValidator.hpp"
-#include "generated/cpp/models/providers/FourBillMethodSettingsValidator.hpp"
-#include "generated/cpp/models/storage/PaymentProviderDataValidator.hpp"
+#include "billing/psps/fourbill/FourBillAmounts.hpp"
+#include "billing/psps/fourbill/FourBillAuthentication.hpp"
+#include "billing/psps/fourbill/FourBillRefusals.hpp"
+#include "billing/psps/fourbill/FourBillRequests.hpp"
+#include "billing/psps/fourbill/FourBillStatusMapping.hpp"
+#include "billing/psps/fourbill/FourBillWireNames.hpp"
+#include "generated/cpp/models/psps/FourBillErrorValidator.hpp"
+#include "generated/cpp/models/psps/FourBillMethodSettingsValidator.hpp"
+#include "generated/cpp/models/storage/PspDataValidator.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -23,21 +23,21 @@
 namespace
 {
 
-using billing::providers::fourbill::authHash;
-using billing::providers::fourbill::authOf;
-using billing::providers::fourbill::depositCredit;
-using billing::providers::fourbill::depositFee;
-using billing::providers::fourbill::depositRowType;
-using billing::providers::fourbill::depositTotal;
-using billing::providers::fourbill::isRefusal;
-using billing::providers::fourbill::localeFor;
-using billing::providers::fourbill::payeeName;
-using billing::providers::fourbill::payoutFee;
-using billing::providers::fourbill::payoutFields;
-using billing::providers::fourbill::payoutTotal;
-using billing::providers::fourbill::statusOf;
-using billing::providers::fourbill::withdrawalRowType;
-using billing::providers::fourbill::withUuid;
+using billing::psps::fourbill::authHash;
+using billing::psps::fourbill::authOf;
+using billing::psps::fourbill::depositCredit;
+using billing::psps::fourbill::depositFee;
+using billing::psps::fourbill::depositRowType;
+using billing::psps::fourbill::depositTotal;
+using billing::psps::fourbill::isRefusal;
+using billing::psps::fourbill::localeFor;
+using billing::psps::fourbill::payeeName;
+using billing::psps::fourbill::payoutFee;
+using billing::psps::fourbill::payoutFields;
+using billing::psps::fourbill::payoutTotal;
+using billing::psps::fourbill::statusOf;
+using billing::psps::fourbill::withdrawalRowType;
+using billing::psps::fourbill::withUuid;
 using billing_api::FourBillStatus;
 using billing_api::TransactionType;
 
@@ -57,9 +57,9 @@ Strong strong(Value value)
 }
 
 // A provider row with today's 4bill fees: Pix 0.03 / 0.03, Mercado Pago 0.07 / 0.035, no fixed fee.
-PaymentProviderData provider(billing_api::PspId id, billing_api::Currency currency, double depositRatio, double withdrawalRatio)
+PspData psp(billing_api::PspId id, billing_api::Currency currency, double depositRatio, double withdrawalRatio)
 {
-  return billing::expectValid(PaymentProviderDataValidator::create(PaymentProviderData::Fields{
+  return billing::expectValid(PspDataValidator::create(PspData::Fields{
                                 .id                    = id,
                                 .name                  = strong<billing_api::PspName>(std::string("FourBill")),
                                 .currency_id           = currency,
@@ -74,17 +74,17 @@ PaymentProviderData provider(billing_api::PspId id, billing_api::Currency curren
                                 .updated_at            = std::chrono::system_clock::time_point{},
                                 .archived_at           = std::nullopt,
                               }),
-                              "PaymentProviderData");
+                              "PspData");
 }
 
-PaymentProviderData pix()
+PspData pix()
 {
-  return provider(billing_api::PspId::FourBillPix, billing_api::Currency::BRL, 0.03, 0.03);
+  return psp(billing_api::PspId::FourBillPix, billing_api::Currency::BRL, 0.03, 0.03);
 }
 
-PaymentProviderData mercadoPago()
+PspData mercadoPago()
 {
-  return provider(billing_api::PspId::FourBillMercadoPago, billing_api::Currency::ARS, 0.07, 0.035);
+  return psp(billing_api::PspId::FourBillMercadoPago, billing_api::Currency::ARS, 0.07, 0.035);
 }
 
 // --- the auth object ------------------------------------------------------------------------------------
@@ -278,20 +278,20 @@ TEST(FourBillTest, AnErrorRefusesUnlessItsCodeIsZero)
 
 TEST(FourBillTest, PayerIsFieldsOnTheWire)
 {
-  const nlohmann::json sent = nlohmann::json::parse(billing::providers::fourbill::requestToWire(R"({"amount":100,"payer":{"tax_id":"1"}})"), nullptr, false);
+  const nlohmann::json sent = nlohmann::json::parse(billing::psps::fourbill::requestToWire(R"({"amount":100,"payer":{"tax_id":"1"}})"), nullptr, false);
   ASSERT_TRUE(sent.is_object());
   EXPECT_TRUE(sent.contains("fields"));
   EXPECT_FALSE(sent.contains("payer"));
 
   const nlohmann::json read =
-    nlohmann::json::parse(billing::providers::fourbill::answerFromWire(R"({"response":{"id":7,"status":1,"fields":{"tax_id":"1"}}})"), nullptr, false);
+    nlohmann::json::parse(billing::psps::fourbill::answerFromWire(R"({"response":{"id":7,"status":1,"fields":{"tax_id":"1"}}})"), nullptr, false);
   ASSERT_TRUE(read.is_object());
   const auto response = read.find("response");
   ASSERT_NE(response, read.end());
   EXPECT_TRUE(response->contains("payer"));
   EXPECT_FALSE(response->contains("fields"));
 
-  EXPECT_EQ(billing::providers::fourbill::answerFromWire("not json"), "not json");
+  EXPECT_EQ(billing::psps::fourbill::answerFromWire("not json"), "not json");
 }
 
 } // namespace

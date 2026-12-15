@@ -4,7 +4,7 @@
 #include "billing/core/Failures.hpp"
 #include "billing/storage/PaymentMethods.hpp"
 #include "billing/storage/PaymentRows.hpp"
-#include "billing/storage/ProviderCatalog.hpp"
+#include "billing/storage/PspCatalog.hpp"
 #include "billing/withdrawals/LimitRules.hpp"
 #include "billing/withdrawals/RequisiteMasks.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
@@ -139,9 +139,9 @@ BillingFailure readFailure(const std::optional<BillingFailure>& failure) noexcep
 
 // Today's checkWithdrawalRequisiteMatch (BalanceController.cpp:3046-3140).
 Outcome<std::optional<WithdrawalLimitVerdict>> requisiteVerdict(
-  BillingTx& tx, const billing_api::PlayerId& player, const std::string& account, billing_api::PspId provider, const MoneyConfig& moneyConfig) noexcept
+  BillingTx& tx, const billing_api::PlayerId& player, const std::string& account, billing_api::PspId psp, const MoneyConfig& moneyConfig) noexcept
 {
-  if (provider != billing_api::PspId::PayplaceCard && provider != billing_api::PspId::PayplaceIban)
+  if (psp != billing_api::PspId::PayplaceCard && psp != billing_api::PspId::PayplaceIban)
   {
     return noVerdict();
   }
@@ -160,14 +160,14 @@ Outcome<std::optional<WithdrawalLimitVerdict>> requisiteVerdict(
   if (account.empty())
   {
     // PayplaceCard without a card skips the match; PayplaceIban without an IBAN fails it.
-    return provider == billing_api::PspId::PayplaceCard ? noVerdict() : mismatch;
+    return psp == billing_api::PspId::PayplaceCard ? noVerdict() : mismatch;
   }
   const Outcome<std::vector<KycCardData>> kycCards = storage::kycCards(tx, player);
   if (!kycCards.ok())
   {
     return Outcome<std::optional<WithdrawalLimitVerdict>>::fail(*kycCards.failure);
   }
-  if (provider == billing_api::PspId::PayplaceCard)
+  if (psp == billing_api::PspId::PayplaceCard)
   {
     // TODO(billing): review — changed from today: a card shorter than 4 characters threw out_of_range
     // (a 500, bug B19); here its suffix is what there is. Today: BalanceController.cpp:3062-3063.
@@ -220,11 +220,11 @@ Outcome<std::optional<WithdrawalLimitVerdict>> requisiteVerdict(
   return mismatch;
 }
 
-// Today's getWithdrawalPaymentProviderLimits + calculateMinWithdrawal (BalanceStorageMysqlImpl.cpp:304-327,
+// Today's getWithdrawalPspLimits + calculateMinWithdrawal (BalanceStorageMysqlImpl.cpp:304-327,
 // PlayerData.cpp:1175-1195): the minimum escalates with the player's completed payouts (distinct
 // withdrawals with a WithdrawalWebhookApprovedByPaymentProvider row in real money of the currency).
 Outcome<std::optional<std::int64_t>>
-providerMinimum(BillingTx& tx, const billing_api::PlayerId& player, const std::optional<ProviderHintsData>& hints, billing_api::Currency currency) noexcept
+pspMinimum(BillingTx& tx, const billing_api::PlayerId& player, const std::optional<PspHintsData>& hints, billing_api::Currency currency) noexcept
 {
   if (!hints || hints->withdrawal_steps().empty())
   {
@@ -288,7 +288,7 @@ Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const Billing& billing,
                                                       std::int64_t available,
                                                       const MoneyConfig& moneyConfig,
                                                       std::int64_t delta,
-                                                      billing_api::PspId provider,
+                                                      billing_api::PspId psp,
                                                       const std::string& externalId) noexcept
 {
   const billing_api::PlayerId& player                          = profile.player_id();
@@ -306,7 +306,7 @@ Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const Billing& billing,
     limitVerdict(billing_api::LimitCheckResult::Updated, 0, delta, billing_api::WithdrawalErrorCode::InvalidWithdrawalErrorCode),
   };
 
-  if (provider == billing_api::PspId::PayplaceCard)
+  if (psp == billing_api::PspId::PayplaceCard)
   {
     // TODO(billing): billing reads the BIN rule from its own settings (today regex.mastercard_bin), and
     // searches with Boost.Regex instead of std::regex. Today: BalanceController.cpp:2796-2806.
@@ -322,7 +322,7 @@ Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const Billing& billing,
     }
   }
 
-  const Outcome<std::optional<WithdrawalLimitVerdict>> requisite = requisiteVerdict(tx, player, externalId, provider, moneyConfig);
+  const Outcome<std::optional<WithdrawalLimitVerdict>> requisite = requisiteVerdict(tx, player, externalId, psp, moneyConfig);
   if (!requisite.ok())
   {
     return Outcome<WithdrawalLimitVerdict>::fail(*requisite.failure);
@@ -332,23 +332,23 @@ Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const Billing& billing,
     return Outcome<WithdrawalLimitVerdict>::of(**requisite.value);
   }
 
-  const Outcome<std::optional<ProviderHintsData>> hints = storage::hints(tx, provider, moneyConfig.currency_id());
+  const Outcome<std::optional<PspHintsData>> hints = storage::hints(tx, psp, moneyConfig.currency_id());
   if (!hints.ok())
   {
     return Outcome<WithdrawalLimitVerdict>::fail(*hints.failure);
   }
-  const Outcome<std::optional<std::int64_t>> minimum = providerMinimum(tx, player, *hints.value, moneyConfig.currency_id());
+  const Outcome<std::optional<std::int64_t>> minimum = pspMinimum(tx, player, *hints.value, moneyConfig.currency_id());
   if (!minimum.ok())
   {
     return Outcome<WithdrawalLimitVerdict>::fail(*minimum.failure);
   }
-  const std::int64_t maximum                 = *hints.value ? (*hints.value)->max_withdrawal().value() : 0;
-  const WithdrawalLimitVerdict providerLimit = providerLimitVerdict(delta, *minimum.value, maximum);
-  if (isCriticalFail(providerLimit.result()))
+  const std::int64_t maximum            = *hints.value ? (*hints.value)->max_withdrawal().value() : 0;
+  const WithdrawalLimitVerdict pspLimit = pspLimitVerdict(delta, *minimum.value, maximum);
+  if (isCriticalFail(pspLimit.result()))
   {
-    return Outcome<WithdrawalLimitVerdict>::of(providerLimit);
+    return Outcome<WithdrawalLimitVerdict>::of(pspLimit);
   }
-  verdicts.push_back(providerLimit);
+  verdicts.push_back(pspLimit);
 
   if (profile.is_bonus_player() && available >= delta)
   {

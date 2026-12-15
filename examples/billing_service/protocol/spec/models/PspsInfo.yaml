@@ -1,0 +1,6 @@
+name: PspsInfo
+type: object
+description: >
+  Every provider the exposure rule applies to.
+properties:
+  psps_info: array<PspInfo>

@@ -8,7 +8,7 @@ info:
     JSON:API over HTTPS at payments.payplace.base_url (docs: payplace.ua/docs/integration/payments/payment-page/
     and /payouts/common/). Authentication is HTTP Basic, account id and auth API key, of one of four commerce
     accounts (IBAN or card, payin or payout): billing builds one client per account, each over its own
-    HeaderTransport (billing/providers/payplace/PayplaceClients). Timeout 10 s, no retries, as today.
+    HeaderTransport (billing/psps/payplace/PayplaceClients). Timeout 10 s, no retries, as today.
     Amounts are "%.2f" strings in requests and JSON numbers in answers.
     TODO(billing): today TLS verification is off for these calls (bug B1); boxpp's transport verifies.
     TODO(billing): today the body goes as text/plain (cpprestsdk's default); the client sends application/json.

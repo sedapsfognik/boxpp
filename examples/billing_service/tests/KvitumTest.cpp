@@ -1,10 +1,10 @@
-#include "billing/providers/kvitum/KvitumAmounts.hpp"
-#include "billing/providers/kvitum/KvitumCurrencies.hpp"
-#include "billing/providers/kvitum/KvitumForm.hpp"
-#include "billing/providers/kvitum/KvitumPaymentPage.hpp"
-#include "billing/providers/kvitum/KvitumSignature.hpp"
-#include "billing/providers/kvitum/KvitumStatuses.hpp"
-#include "generated/cpp/models/providers/KvitumPaymentPageQueryValidator.hpp"
+#include "billing/psps/kvitum/KvitumAmounts.hpp"
+#include "billing/psps/kvitum/KvitumCurrencies.hpp"
+#include "billing/psps/kvitum/KvitumForm.hpp"
+#include "billing/psps/kvitum/KvitumPaymentPage.hpp"
+#include "billing/psps/kvitum/KvitumSignature.hpp"
+#include "billing/psps/kvitum/KvitumStatuses.hpp"
+#include "generated/cpp/models/psps/KvitumPaymentPageQueryValidator.hpp"
 
 #include <cstdint>
 #include <map>
@@ -19,17 +19,17 @@
 namespace
 {
 
-using billing::providers::kvitum::callbackFields;
-using billing::providers::kvitum::callbackSignature;
-using billing::providers::kvitum::callbackSigned;
-using billing::providers::kvitum::currencyOfCodeText;
-using billing::providers::kvitum::depositRowType;
-using billing::providers::kvitum::kvitumCodeOf;
-using billing::providers::kvitum::pageAmount;
-using billing::providers::kvitum::pageLanguage;
-using billing::providers::kvitum::pageSignature;
-using billing::providers::kvitum::pageUrl;
-using billing::providers::kvitum::paidCents;
+using billing::psps::kvitum::callbackFields;
+using billing::psps::kvitum::callbackSignature;
+using billing::psps::kvitum::callbackSigned;
+using billing::psps::kvitum::currencyOfCodeText;
+using billing::psps::kvitum::depositRowType;
+using billing::psps::kvitum::kvitumCodeOf;
+using billing::psps::kvitum::pageAmount;
+using billing::psps::kvitum::pageLanguage;
+using billing::psps::kvitum::pageSignature;
+using billing::psps::kvitum::pageUrl;
+using billing::psps::kvitum::paidCents;
 using billing_api::Currency;
 using billing_api::KvitumCurrencyCode;
 using billing_api::TransactionType;

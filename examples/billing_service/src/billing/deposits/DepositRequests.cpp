@@ -66,21 +66,21 @@ Outcome<NewPaymentTransactionData> depositRow(const billing_api::PlayerId& playe
                                               const std::optional<std::string>& response) noexcept
 {
   return payments::newRow(NewPaymentTransactionData::Fields{
-    .uuid                            = uuid,
-    .player_id                       = player,
-    .type_id                         = type,
-    .money_type_id                   = request.funds().money_type_id(),
-    .currency_id                     = request.funds().currency_id(),
-    .amount                          = anyCents(request.funds().amount().value()),
-    .fee                             = nonNegativeCents(0),
-    .country_tax                     = nonNegativeCents(0),
-    .resolution_id                   = std::nullopt,
-    .psp_id                          = request.psp_id(),
-    .player_payment_method_id        = std::nullopt,
-    .payment_provider_transaction_id = std::nullopt,
-    .request_to_payment_provider     = payments::payload(kept),
-    .payment_provider_response       = response ? std::optional<billing_api::ProviderPayload>(payments::payload(*response)) : std::nullopt,
-    .commentary                      = std::nullopt,
+    .uuid                     = uuid,
+    .player_id                = player,
+    .type_id                  = type,
+    .money_type_id            = request.funds().money_type_id(),
+    .currency_id              = request.funds().currency_id(),
+    .amount                   = anyCents(request.funds().amount().value()),
+    .fee                      = nonNegativeCents(0),
+    .country_tax              = nonNegativeCents(0),
+    .resolution_id            = std::nullopt,
+    .psp_id                   = request.psp_id(),
+    .player_payment_method_id = std::nullopt,
+    .psp_transaction_id       = std::nullopt,
+    .request_to_psp           = payments::payload(kept),
+    .psp_response             = response ? std::optional<billing_api::PspPayload>(payments::payload(*response)) : std::nullopt,
+    .commentary               = std::nullopt,
   });
 }
 
@@ -116,16 +116,16 @@ BillingFailure failedAfterRequest(Billing& billing,
 }
 
 // Today's three Payplace providers take the player's KYC data instead of the request (DA:448-486).
-bool needsKyc(billing_api::PspId provider) noexcept
+bool needsKyc(billing_api::PspId psp) noexcept
 {
-  return provider == billing_api::PspId::PayplaceIban || provider == billing_api::PspId::PayplaceCard || provider == billing_api::PspId::PayplaceAppleGooglePay;
+  return psp == billing_api::PspId::PayplaceIban || psp == billing_api::PspId::PayplaceCard || psp == billing_api::PspId::PayplaceAppleGooglePay;
 }
 
 // Today's handler notifies the player's apps only for the external providers (DA:188-232); Test, Internal and
 // InternalCrypto answer without it.
-bool notifiesStart(billing_api::PspId provider) noexcept
+bool notifiesStart(billing_api::PspId psp) noexcept
 {
-  return provider != billing_api::PspId::Test && provider != billing_api::PspId::Internal && provider != billing_api::PspId::InternalCrypto;
+  return psp != billing_api::PspId::Test && psp != billing_api::PspId::Internal && psp != billing_api::PspId::InternalCrypto;
 }
 
 bool isCode(const BillingFailure& failure, billing_api::DepositErrorCode code) noexcept
@@ -263,11 +263,11 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const billing_api::Play
   }
   if (first.value->type_id() == billing_api::TransactionType::DepositRequestedByPlayerFailed)
   {
-    const std::string refusal = first.value->payment_provider_response() ? std::string(first.value->payment_provider_response()->value()) : std::string();
+    const std::string refusal = first.value->psp_response() ? std::string(first.value->psp_response()->value()) : std::string();
     return Outcome<DepositStarted>::fail(badRequest(billing_api::DepositErrorCode::DepositLimitError, refusal));
   }
-  const billing_api::PspId provider = request.psp_id();
-  if (needsKyc(provider) && !profile.value->kyc())
+  const billing_api::PspId psp = request.psp_id();
+  if (needsKyc(psp) && !profile.value->kyc())
   {
     // TODO(billing): today this BadRequestException is caught with every provider exception (bug B8): the row
     // below and a 500 DepositPreparationFailed instead of 400 DepositInsufficientData; kept.
@@ -281,7 +281,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const billing_api::Play
                                                             text,
                                                             internal(billing_api::DepositErrorCode::DepositPreparationFailed, text)));
   }
-  ProviderIntegration* const integration = billing.integration(provider);
+  PspIntegration* const integration = billing.integration(psp);
   if (!integration)
   {
     // TODO(billing): today's branch for providers 1-4 builds its error as a JSON array (bug B5, DA:502-509), so its
@@ -289,7 +289,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const billing_api::Play
     // global limits) and the answer is the outer default's 400; kept.
     return Outcome<DepositStarted>::fail(
       badRequest(billing_api::DepositErrorCode::NotSupportedPaymentProvider,
-                 "incorrect deposit payment provider id: " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(provider)))));
+                 "incorrect deposit payment provider id: " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(psp)))));
   }
   const DepositContext context          = expectValid(DepositContextValidator::create(DepositContext::Fields{
                                                         .request          = request,
@@ -313,7 +313,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const billing_api::Play
     // here every failure but DepositPreparationFailed is the provider's, its row written by it.
     return started;
   }
-  if (notifiesStart(provider))
+  if (notifiesStart(psp))
   {
     notifyStarted(billing, player, request, uuid);
   }

@@ -1,6 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksGetFourbillWithdrawalWebhookTransactionUuid.hpp"
 
-#include "billing/providers/fourbill/FourBillWithdrawalWebhook.hpp"
+#include "billing/psps/fourbill/FourBillWithdrawalWebhook.hpp"
 #include "src/glue/BillingLifetime.hpp"
 #include "src/glue/FailureAnswer.hpp"
 
@@ -11,6 +11,6 @@
 
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request, TransactionPath query)
 {
-  const std::optional<BillingFailure> failed = billing::providers::fourbill::withdrawalWebhook(billing_service::app(), query->transaction_uuid());
+  const std::optional<BillingFailure> failed = billing::psps::fourbill::withdrawalWebhook(billing_service::app(), query->transaction_uuid());
   return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
 }

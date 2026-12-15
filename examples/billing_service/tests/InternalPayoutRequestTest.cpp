@@ -1,16 +1,16 @@
 // What the Internal provider's payout keeps as its request (InternalPp.cpp:33-34, 92-108): whole hryvnias
 // (kopecks cut off), UAH, the card without spaces (masked here), a one-element array.
 
-#include "billing/providers/house/InternalPayoutRequest.hpp"
+#include "billing/psps/house/InternalPayoutRequest.hpp"
 
 #include <gtest/gtest.h>
 
 namespace
 {
 
-using billing::providers::house::cardWithoutSpaces;
-using billing::providers::house::maskedCard;
-using billing::providers::house::payoutRequestText;
+using billing::psps::house::cardWithoutSpaces;
+using billing::psps::house::maskedCard;
+using billing::psps::house::payoutRequestText;
 
 TEST(InternalPayoutRequest, CardWithoutSpaces)
 {

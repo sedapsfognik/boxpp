@@ -1,5 +1,5 @@
 // The cashier's numbers (today's getAdaptedTrafficStrategyHints and getHintsData, PPM:92-144, and the bounds of
-// requestPaymentProvidersInfo, GE:200-262).
+// requestPspsInfo, GE:200-262).
 
 #include "billing/cashier/CashierHints.hpp"
 
@@ -7,8 +7,8 @@
 #include "billing/deposits/CentsValues.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
-#include "generated/cpp/models/storage/PaymentProviderDataValidator.hpp"
-#include "generated/cpp/models/storage/ProviderHintsDataValidator.hpp"
+#include "generated/cpp/models/storage/PspDataValidator.hpp"
+#include "generated/cpp/models/storage/PspHintsDataValidator.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -24,7 +24,7 @@ namespace
 
 using billing::cashier::adaptedDepositHints;
 using billing::cashier::cashierMinDeposit;
-using billing::cashier::cashierProvider;
+using billing::cashier::cashierPsp;
 using billing::cashier::defaultDepositOf;
 using billing::cashier::minWithdrawalOf;
 
@@ -83,10 +83,10 @@ Funds funds(billing_api::Currency currency, std::int64_t amount)
                               "Funds");
 }
 
-ProviderHintsData uahHints()
+PspHintsData uahHints()
 {
   // Today's (18, UAH) row (MIG V1.313, V1.317, V1.318).
-  return billing::expectValid(ProviderHintsDataValidator::create(ProviderHintsData::Fields{
+  return billing::expectValid(PspHintsDataValidator::create(PspHintsData::Fields{
                                 .psp_id             = billing_api::PspId::PayplaceIban,
                                 .currency_id        = billing_api::Currency::UAH,
                                 .min_deposit        = cents(10000),
@@ -98,12 +98,12 @@ ProviderHintsData uahHints()
                                 .default_withdrawal = cents(100000),
                                 .withdrawal_hints   = amounts({20000, 50000}),
                               }),
-                              "ProviderHintsData");
+                              "PspHintsData");
 }
 
-PaymentProviderData iban()
+PspData iban()
 {
-  return billing::expectValid(PaymentProviderDataValidator::create(PaymentProviderData::Fields{
+  return billing::expectValid(PspDataValidator::create(PspData::Fields{
                                 .id                    = billing_api::PspId::PayplaceIban,
                                 .name                  = pspName("PayplaceIban"),
                                 .currency_id           = billing_api::Currency::UAH,
@@ -118,7 +118,7 @@ PaymentProviderData iban()
                                 .updated_at            = std::chrono::system_clock::time_point{},
                                 .archived_at           = std::nullopt,
                               }),
-                              "PaymentProviderData");
+                              "PspData");
 }
 
 FundsOrZero noFee()
@@ -172,8 +172,8 @@ TEST(CashierHints, MinWithdrawalByFinishedWithdrawals)
 
 TEST(CashierHints, EntryBoundsFeesAndPicks)
 {
-  const CashierProvider entry = cashierProvider(iban(), uahHints(), std::nullopt, 5000000, 1, noFee(), 3);
-  EXPECT_EQ(entry.payment_provider(), "PayplaceIban");
+  const CashierPsp entry = cashierPsp(iban(), uahHints(), std::nullopt, 5000000, 1, noFee(), 3);
+  EXPECT_EQ(entry.psp(), "PayplaceIban");
   EXPECT_EQ(entry.currency_id(), billing_api::Currency::UAH);
   EXPECT_EQ(entry.min_deposit().value(), 10000);
   EXPECT_EQ(entry.max_deposit().value(), 2999900);
@@ -189,14 +189,14 @@ TEST(CashierHints, EntryBoundsFeesAndPicks)
 
 TEST(CashierHints, DepositLimitLowersTheMaximum)
 {
-  const CashierProvider entry = cashierProvider(iban(), uahHints(), std::nullopt, 40000, 0, noFee(), 3);
+  const CashierPsp entry = cashierPsp(iban(), uahHints(), std::nullopt, 40000, 0, noFee(), 3);
   EXPECT_EQ(entry.min_deposit().value(), 10000);
   EXPECT_EQ(entry.max_deposit().value(), 40000);
 }
 
 TEST(CashierHints, MaximumBelowMinimumClosesDeposits)
 {
-  const CashierProvider entry = cashierProvider(iban(), uahHints(), std::nullopt, 5000, 0, noFee(), 3);
+  const CashierPsp entry = cashierPsp(iban(), uahHints(), std::nullopt, 5000, 0, noFee(), 3);
   EXPECT_EQ(entry.min_deposit().value(), 0);
   EXPECT_EQ(entry.max_deposit().value(), 0);
   EXPECT_EQ(entry.default_deposit().value(), 0);

@@ -62,13 +62,13 @@ TEST(LimitRulesTest, MinimumEscalatesWithPayouts)
   EXPECT_EQ(billing::withdrawals::minimumWithdrawal({}, 0), std::nullopt);
 }
 
-TEST(LimitRulesTest, ProviderBounds)
+TEST(LimitRulesTest, PspBounds)
 {
   const WithdrawalErrorCode code = WithdrawalErrorCode::WithdrawalPaymentProviderLimitError;
-  expectVerdict(billing::withdrawals::providerLimitVerdict(400, 500, 50000), LimitCheckResult::FailedDueToPaymentProviderLimit, 500, 0, code);
-  expectVerdict(billing::withdrawals::providerLimitVerdict(60000, 500, 50000), LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit, 50000, 50000, code);
-  expectVerdict(billing::withdrawals::providerLimitVerdict(500, 500, 50000), LimitCheckResult::Updated, 0, 500, code);
-  expectVerdict(billing::withdrawals::providerLimitVerdict(500, std::nullopt, 50000), LimitCheckResult::FailedInternally, 0, 0, code);
+  expectVerdict(billing::withdrawals::pspLimitVerdict(400, 500, 50000), LimitCheckResult::FailedDueToPaymentProviderLimit, 500, 0, code);
+  expectVerdict(billing::withdrawals::pspLimitVerdict(60000, 500, 50000), LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit, 50000, 50000, code);
+  expectVerdict(billing::withdrawals::pspLimitVerdict(500, 500, 50000), LimitCheckResult::Updated, 0, 500, code);
+  expectVerdict(billing::withdrawals::pspLimitVerdict(500, std::nullopt, 50000), LimitCheckResult::FailedInternally, 0, 0, code);
   EXPECT_TRUE(billing::withdrawals::isCriticalFail(LimitCheckResult::FailedDueToPaymentProviderLimit));
   EXPECT_FALSE(billing::withdrawals::isCriticalFail(LimitCheckResult::PartiallyUpdatedDueToPaymentProviderLimit));
 }

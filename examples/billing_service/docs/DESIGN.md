@@ -94,8 +94,8 @@ Why not the alternatives:
 
 Every provider's HTTP API is written as a boxpp **service spec of the provider**
 (`protocol/spec/clients/<Provider>Api.yaml`, one HTTP server `api`), with its request and response
-bodies as models (`protocol/spec/models/providers/<provider>/`), its statuses and codes as enums
-(`protocol/spec/enums/providers/`). boxpp's existing `cpp-client` generator turns it into
+bodies as models (`protocol/spec/models/psps/<provider>/`), its statuses and codes as enums
+(`protocol/spec/enums/psps/`). boxpp's existing `cpp-client` generator turns it into
 `<Provider>ApiApiClient`: one typed, `noexcept` method per provider operation, which writes the
 request through the model's validator and validates the provider's answer into a model. A provider
 that answers something we don't expect is a `ClientResult` error, never a half-read JSON.
@@ -123,7 +123,7 @@ What the providers do that a boxpp service doesn't, and where it goes:
 
 | Provider habit | Where it lives |
 | --- | --- |
-| Authentication: a static key header, a bearer token, an HMAC of the body, a signature over chosen fields | **A signing `boxpp::HttpTransport`** per provider (`src/providers/<provider>/<Provider>Transport`), wrapping the shared `CurlTransport`: it sees the final URL and body and adds the headers. The generated client stays provider-agnostic. A signature that is a *field of the body* is computed by business code into the request's `Fields` before the call. |
+| Authentication: a static key header, a bearer token, an HMAC of the body, a signature over chosen fields | **A signing `boxpp::HttpTransport`** per provider (`src/psps/<provider>/<Provider>Transport`), wrapping the shared `CurlTransport`: it sees the final URL and body and adds the headers. The generated client stays provider-agnostic. A signature that is a *field of the body* is computed by business code into the request's `Fields` before the call. |
 | JSON keys that aren't C++ identifiers (`3ds`, `data-id`) | Not supported by the dialect: such a body is read by hand at the one place, marked `TODO(boxpp): wire names`. None of the 14 providers needed it, unless noted at the spec. |
 | `application/x-www-form-urlencoded` or query-string bodies | The client generator writes JSON or protobuf only. A form operation is called through the transport directly from a function beside the client, marked `TODO(boxpp): form:: encoding`. |
 | A 200 with an error inside (`{"status": "error"}`) | The response model has the error fields as `optional<…>`; business code checks them. |
@@ -140,12 +140,12 @@ signing transport wraps it.
 examples/billing_service/
   protocol/spec/
     service/BillingService.yaml   http public|admin|callbacks, postgres billing, rabbitmq events, chron
-    models/{requests,storage,core,providers/<p>}/   enums/   types/
+    models/{requests,storage,core,psps/<p>}/   enums/   types/
     clients/<Provider>Api.yaml    one per provider
   src/
     Http*.cpp, Chron*.cpp         one handler per endpoint (boxpp's rule), each a few lines
     billing/                      the business logic: deposits, withdrawals, state machine, fees
-    billing/providers/<provider>/ one folder per provider: its PspId implementation,
+    billing/psps/<provider>/ one folder per provider: its PspId implementation,
                                   its transport, its status mapping
     billing/ledger/               the ledger port: the generated client + the outbox
     billing/storage/              the hand-written PostgreSQL storage, returning …Data models
@@ -162,8 +162,8 @@ examples/billing_service/
   key (`{transaction_id}:{operation}`) makes a repeat harmless. Today's code books the balance in
   the same MySQL transaction as the state change; this is the one deliberate change of behaviour,
   forced by the split, and it is what keeps it safe.
-- **A provider is an implementation of one interface** (`billing/providers/PspId.hpp`),
-  the same shape as today's `IPaymentProvider`, chosen by the `PspId` enum (the ledger's,
+- **A provider is an implementation of one interface** (`billing/psps/PspId.hpp`),
+  the same shape as today's `IPsp`, chosen by the `PspId` enum (the ledger's,
   same numbers as today's `engine::api::PaymentProvider`).
 
 ## 6. What stays behind, and how billing reaches it

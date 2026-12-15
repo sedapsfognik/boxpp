@@ -1,15 +1,15 @@
 // The Test provider's transition rule (today's isTransitionAllowed, WithdrawalAPI.cpp:2859-2950, for the
 // statuses its callbacks write) and its refusal text.
 
-#include "billing/providers/test/TestTransitions.hpp"
+#include "billing/psps/test/TestTransitions.hpp"
 
 #include <gtest/gtest.h>
 
 namespace
 {
 
-using billing::providers::test::refusedTransitionText;
-using billing::providers::test::transitionAllowed;
+using billing::psps::test::refusedTransitionText;
+using billing::psps::test::transitionAllowed;
 using billing_api::TransactionType;
 
 TEST(TestTransitions, DepositCallbackFollowsLinkOrQueue)
@@ -27,7 +27,7 @@ TEST(TestTransitions, DepositCallbackFollowsLinkOrQueue)
   }
 }
 
-TEST(TestTransitions, WithdrawalCallbackFollowsProviderApprovalOrQueue)
+TEST(TestTransitions, WithdrawalCallbackFollowsPspApprovalOrQueue)
 {
   for (const TransactionType next : {TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
                                      TransactionType::WithdrawalWebhookDeclinedByPaymentProvider,

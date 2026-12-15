@@ -55,41 +55,41 @@ Outcome<PaymentTransactionData> dataOf(const Row& row)
   const std::optional<billing_api::Cents> amount           = strongFromColumn<billing_api::Cents>(static_cast<std::int64_t>(row.amount.value()));
   const std::optional<billing_api::CentsOrZero> fee        = strongFromColumn<billing_api::CentsOrZero>(static_cast<std::int64_t>(row.fee.value()));
   const std::optional<billing_api::CentsOrZero> countryTax = strongFromColumn<billing_api::CentsOrZero>(static_cast<std::int64_t>(row.countryTax.value()));
-  const std::optional<billing_api::PspId> provider         = enumFromColumn<billing_api::PspId>(row.pspId.value());
+  const std::optional<billing_api::PspId> psp              = enumFromColumn<billing_api::PspId>(row.pspId.value());
   const std::optional<billing_api::PaymentResolution> resolution =
     row.resolutionId.is_null() ? std::nullopt : enumFromColumn<billing_api::PaymentResolution>(row.resolutionId.value());
   const std::optional<billing_api::PlayerPaymentMethodId> paymentMethod =
     row.playerPaymentMethodId.is_null() ? std::nullopt
                                         : strongFromColumn<billing_api::PlayerPaymentMethodId>(static_cast<std::int64_t>(row.playerPaymentMethodId.value()));
-  const std::optional<billing_api::PspTxId> providerTx        = optionalText<billing_api::PspTxId>(row.paymentProviderTransactionId, broken);
-  const std::optional<billing_api::ProviderPayload> request   = optionalText<billing_api::ProviderPayload>(row.requestToPaymentProvider, broken);
-  const std::optional<billing_api::ProviderPayload> response  = optionalText<billing_api::ProviderPayload>(row.paymentProviderResponse, broken);
+  const std::optional<billing_api::PspTxId> pspTx             = optionalText<billing_api::PspTxId>(row.pspTransactionId, broken);
+  const std::optional<billing_api::PspPayload> request        = optionalText<billing_api::PspPayload>(row.requestToPsp, broken);
+  const std::optional<billing_api::PspPayload> response       = optionalText<billing_api::PspPayload>(row.pspResponse, broken);
   const std::optional<billing_api::ManagerComment> commentary = optionalText<billing_api::ManagerComment>(row.commentary, broken);
   const std::optional<billing_api::FiscalReceiptId> receipt   = optionalText<billing_api::FiscalReceiptId>(row.fiscalReceiptId, broken);
-  if (broken || !id || !uuid.value || !player || !type || !moneyType || !currency || !amount || !fee || !countryTax || !provider ||
+  if (broken || !id || !uuid.value || !player || !type || !moneyType || !currency || !amount || !fee || !countryTax || !psp ||
       (!row.resolutionId.is_null() && !resolution) || (!row.playerPaymentMethodId.is_null() && !paymentMethod))
   {
     return Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + " breaks its model"));
   }
   const boxpp::CreateResult<PaymentTransactionData> made = PaymentTransactionDataValidator::create(PaymentTransactionData::Fields{
-    .id                              = *id,
-    .uuid                            = *uuid.value,
-    .player_id                       = *player,
-    .type_id                         = *type,
-    .money_type_id                   = *moneyType,
-    .currency_id                     = *currency,
-    .amount                          = *amount,
-    .fee                             = *fee,
-    .country_tax                     = *countryTax,
-    .resolution_id                   = resolution,
-    .psp_id                          = *provider,
-    .player_payment_method_id        = paymentMethod,
-    .payment_provider_transaction_id = providerTx,
-    .request_to_payment_provider     = request,
-    .payment_provider_response       = response,
-    .commentary                      = commentary,
-    .fiscal_receipt_id               = receipt,
-    .created_at                      = row.createdAt.value(),
+    .id                       = *id,
+    .uuid                     = *uuid.value,
+    .player_id                = *player,
+    .type_id                  = *type,
+    .money_type_id            = *moneyType,
+    .currency_id              = *currency,
+    .amount                   = *amount,
+    .fee                      = *fee,
+    .country_tax              = *countryTax,
+    .resolution_id            = resolution,
+    .psp_id                   = *psp,
+    .player_payment_method_id = paymentMethod,
+    .psp_transaction_id       = pspTx,
+    .request_to_psp           = request,
+    .psp_response             = response,
+    .commentary               = commentary,
+    .fiscal_receipt_id        = receipt,
+    .created_at               = row.createdAt.value(),
   });
   if (!made.model)
   {
@@ -157,21 +157,19 @@ Outcome<PaymentTransactionData> appendRow(BillingTx& tx, const NewPaymentTransac
                table.typeId   = enumColumn(row.type_id()),
                table.resolutionId =
                  row.resolution_id() ? sqlpp::value_or_null(enumColumn(*row.resolution_id())) : sqlpp::value_or_null<sqlpp::integer>(sqlpp::null),
-               table.moneyTypeId                  = enumColumn(row.money_type_id()),
-               table.currencyId                   = enumColumn(row.currency_id()),
-               table.amount                       = row.amount().value(),
-               table.fee                          = row.fee().value(),
-               table.countryTax                   = row.country_tax().value(),
-               table.pspId                        = enumColumn(row.psp_id()),
-               table.playerPaymentMethodId        = row.player_payment_method_id() ? sqlpp::value_or_null(row.player_payment_method_id()->value())
-                                                                                   : sqlpp::value_or_null<sqlpp::integer>(sqlpp::null),
-               table.paymentProviderTransactionId = row.payment_provider_transaction_id() ? sqlpp::value_or_null(row.payment_provider_transaction_id()->value())
-                                                                                          : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
-               table.requestToPaymentProvider     = row.request_to_payment_provider() ? sqlpp::value_or_null(row.request_to_payment_provider()->value())
-                                                                                      : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
-               table.paymentProviderResponse      = row.payment_provider_response() ? sqlpp::value_or_null(row.payment_provider_response()->value())
-                                                                                    : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
-               table.commentary = row.commentary() ? sqlpp::value_or_null(row.commentary()->value()) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null))
+               table.moneyTypeId           = enumColumn(row.money_type_id()),
+               table.currencyId            = enumColumn(row.currency_id()),
+               table.amount                = row.amount().value(),
+               table.fee                   = row.fee().value(),
+               table.countryTax            = row.country_tax().value(),
+               table.pspId                 = enumColumn(row.psp_id()),
+               table.playerPaymentMethodId = row.player_payment_method_id() ? sqlpp::value_or_null(row.player_payment_method_id()->value())
+                                                                            : sqlpp::value_or_null<sqlpp::integer>(sqlpp::null),
+               table.pspTransactionId =
+                 row.psp_transaction_id() ? sqlpp::value_or_null(row.psp_transaction_id()->value()) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
+               table.requestToPsp = row.request_to_psp() ? sqlpp::value_or_null(row.request_to_psp()->value()) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
+               table.pspResponse  = row.psp_response() ? sqlpp::value_or_null(row.psp_response()->value()) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null),
+               table.commentary   = row.commentary() ? sqlpp::value_or_null(row.commentary()->value()) : sqlpp::value_or_null<sqlpp::text>(sqlpp::null))
           .returning(sqlpp::all_of(table)));
       const Outcome<std::optional<PaymentTransactionData>> stored = firstOf(inserted);
       if (!stored.ok())
@@ -222,17 +220,15 @@ Outcome<std::optional<PaymentTransactionData>> latestRowLocked(BillingTx& tx, co
 
 Outcome<std::optional<PaymentTransactionData>> latestRowByPspTxId(BillingTx& tx, const billing_api::PspTxId& pspTxId) noexcept
 {
-  return run<std::optional<PaymentTransactionData>>(tx,
-                                                    [&tx, &pspTxId]()
-                                                    {
-                                                      const db::billing::PaymentTransaction table{};
-                                                      auto result = tx.connection()(sqlpp::select(sqlpp::all_of(table))
-                                                                                      .from(table)
-                                                                                      .where(table.paymentProviderTransactionId == std::string(pspTxId.value()))
-                                                                                      .order_by(table.id.desc())
-                                                                                      .limit(1U));
-                                                      return firstOf(result);
-                                                    });
+  return run<std::optional<PaymentTransactionData>>(
+    tx,
+    [&tx, &pspTxId]()
+    {
+      const db::billing::PaymentTransaction table{};
+      auto result = tx.connection()(
+        sqlpp::select(sqlpp::all_of(table)).from(table).where(table.pspTransactionId == std::string(pspTxId.value())).order_by(table.id.desc()).limit(1U));
+      return firstOf(result);
+    });
 }
 
 Outcome<std::vector<PaymentTransactionData>> history(BillingTx& tx, const boxpp::Uuid& uuid) noexcept

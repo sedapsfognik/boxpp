@@ -42,7 +42,7 @@ std::optional<billing_api::ExternalRefId> refOf(const std::string& text) noexcep
 
 std::optional<billing_api::ExternalRefId> pspTxOf(const PaymentTransactionData& row) noexcept
 {
-  return row.payment_provider_transaction_id() ? refOf(std::string(row.payment_provider_transaction_id()->value())) : std::nullopt;
+  return row.psp_transaction_id() ? refOf(std::string(row.psp_transaction_id()->value())) : std::nullopt;
 }
 
 std::optional<billing_api::ExternalRefId> stateRowOf(const PaymentTransactionData& row) noexcept
@@ -52,10 +52,10 @@ std::optional<billing_api::ExternalRefId> stateRowOf(const PaymentTransactionDat
 
 NewLedgerPostingData postingOf(const PaymentTransactionData& row, billing_api::LedgerCall call, const std::string& body) noexcept
 {
-  const std::optional<billing_api::ProviderPayload> payload = billing_api::ProviderPayload::create(body).value;
+  const std::optional<billing_api::PspPayload> payload = billing_api::PspPayload::create(body).value;
   if (!payload)
   {
-    boxpp::fatal("a ledger request doesn't fit a ProviderPayload");
+    boxpp::fatal("a ledger request doesn't fit a PspPayload");
   }
   return expectValid(NewLedgerPostingDataValidator::create(NewLedgerPostingData::Fields{
                        .transaction_uuid = row.uuid(),
@@ -77,7 +77,7 @@ std::optional<NewLedgerPostingData> depositApproved(const PaymentTransactionData
   const DepositApproved request = expectValid(DepositApprovedValidator::create(DepositApproved::Fields{
                                                 .player_id          = row.player_id(),
                                                 .funds              = *funds,
-                                                .provider           = row.psp_id(),
+                                                .psp                = row.psp_id(),
                                                 .transaction_id     = row.uuid(),
                                                 .provider_tx_id     = pspTxOf(row),
                                                 .state_row_id       = stateRowOf(row),
@@ -97,7 +97,7 @@ std::optional<NewLedgerPostingData> withdrawalRequested(const PaymentTransaction
   const WithdrawalRequested request = expectValid(WithdrawalRequestedValidator::create(WithdrawalRequested::Fields{
                                                     .player_id        = row.player_id(),
                                                     .funds            = *funds,
-                                                    .provider         = row.psp_id(),
+                                                    .psp              = row.psp_id(),
                                                     .transaction_id   = row.uuid(),
                                                     .provider_tx_id   = pspTxOf(row),
                                                     .state_row_id     = stateRowOf(row),
@@ -121,7 +121,7 @@ withdrawalPaid(const PaymentTransactionData& row, std::int64_t totalCents, std::
   const WithdrawalPaid request = expectValid(WithdrawalPaidValidator::create(WithdrawalPaid::Fields{
                                                .player_id      = row.player_id(),
                                                .funds          = *funds,
-                                               .provider       = row.psp_id(),
+                                               .psp            = row.psp_id(),
                                                .transaction_id = row.uuid(),
                                                .provider_tx_id = pspTxOf(row),
                                                .state_row_id   = stateRowOf(row),
@@ -144,7 +144,7 @@ withdrawalReturned(const PaymentTransactionData& row, std::int64_t totalCents, b
   const WithdrawalReturned request = expectValid(WithdrawalReturnedValidator::create(WithdrawalReturned::Fields{
                                                    .player_id      = row.player_id(),
                                                    .funds          = *funds,
-                                                   .provider       = row.psp_id(),
+                                                   .psp            = row.psp_id(),
                                                    .transaction_id = row.uuid(),
                                                    .provider_tx_id = pspTxOf(row),
                                                    .state_row_id   = stateRowOf(row),
@@ -164,7 +164,7 @@ std::optional<NewLedgerPostingData> withdrawalWithheld(const PaymentTransactionD
   const WithdrawalWithheld request = expectValid(WithdrawalWithheldValidator::create(WithdrawalWithheld::Fields{
                                                    .player_id      = row.player_id(),
                                                    .funds          = *funds,
-                                                   .provider       = row.psp_id(),
+                                                   .psp            = row.psp_id(),
                                                    .transaction_id = row.uuid(),
                                                    .provider_tx_id = pspTxOf(row),
                                                    .state_row_id   = stateRowOf(row),

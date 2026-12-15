@@ -11,8 +11,8 @@ them until billing replaces it.
 | # | Where today | What | In billing |
 | --- | --- | --- | --- |
 | S1 | `P2PayPp.cpp:283` | P2Pay's webhook signature check is **inverted** (since 2023-11): any unsigned webhook passes, valid ones fail. The `searchRequestId` is in the player's payment URL, so a player can approve their own pending P2Pay deposit without paying. P2Pay is **active**. | Verified properly |
-| S2 | `TestsPaymentProviderAPI.cpp:255-452` | `POST /public/testpp/deposit_webhook` is public and unauthenticated and credits the amount in its body to any pending deposit (any provider); a player can open a Test-provider deposit themselves (no active check). | On the admin server, behind the API key |
-| S3 | `TestsPaymentProviderAPI.cpp:454-611` | `POST /public/testpp/withdrawal_webhook` is public and takes `player_id` and `funds` from the body. | Same |
+| S2 | `TestsPspAPI.cpp:255-452` | `POST /public/testpp/deposit_webhook` is public and unauthenticated and credits the amount in its body to any pending deposit (any provider); a player can open a Test-provider deposit themselves (no active check). | On the admin server, behind the API key |
+| S3 | `TestsPspAPI.cpp:454-611` | `POST /public/testpp/withdrawal_webhook` is public and takes `player_id` and `funds` from the body. | Same |
 | S4 | `DepositAPI.cpp:1042-1109`, `InternalPp.cpp:224-332` | `POST /public/internal/deposit_webhook` is public and approves any link-generated deposit by uuid, of any provider. | Same |
 | S5 | `KvitumPp.cpp:357-358` | A Kvitum callback with `is_test=true` is checked against the hard-coded key `"DummySecretKey"`: anyone can credit a pending Kvitum deposit (Kvitum is archived, but nothing checks that). | `is_test` only with `allow_test_mode`, with the configured key |
 | S6 | `DepositAPI.cpp:344-381` | `is_bot` from the player's own request skips every deposit limit (Ludoman, responsible gambling, provider bounds, global limits). | Only on the admin endpoint |
@@ -38,7 +38,7 @@ ingress.
 | D10 | Today's generic **500s are 503** (Internal/Unavailable) | 500 | boxpp keeps 500 for itself (a handler that throws); a spec can't declare it. |
 | D11 | **PRM decline / Risk reject withhold** the money in the ledger (`WithdrawalWithheld`): it stays the player's, unplayable | Today's confiscation (pending − amount, gone) | The ledger's own decision (COMPATIBILITY.md); the money must go somewhere in a double-entry ledger. |
 | D12 | A **withdrawal request posts to the ledger and waits** for it; a refusal (insufficient funds) writes the failed row | Today's unlocked balance check | The ledger is the balance. When the ledger is down the request stays pending in the outbox (TODO: decide whether to refuse instead). |
-| D13 | **payment_provider updates in place** | Today's archive-and-insert with a new id (bug B12) | The new id breaks the enum mapping. |
+| D13 | **psp updates in place** | Today's archive-and-insert with a new id (bug B12) | The new id breaks the enum mapping. |
 | D14 | **Exchange-rate cache per process** (same TTL) | Redis | Billing has no Redis; add one when several replicas need one rate. |
 | D15 | **Provider settings in config/billing.json**, one optional block per provider (a provider without one refuses) | All required | Archived providers needn't be configured. |
 | D16 | **Pushed to the public boxpp repo** on the owner's word ("push, I want to see the concept", 2026-12-14), on top of `feature/ledger-performance` | Keep it local; a private repo | The owner's choice, as for the ledger. It publishes the providers' integrations (endpoints, field names, signature schemes) and the security findings above; no secret values (scanned before the push). |

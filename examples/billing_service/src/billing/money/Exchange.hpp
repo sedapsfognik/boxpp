@@ -39,7 +39,7 @@ public:
   Outcome<std::int64_t> convert(std::int64_t cents, billing_api::Currency from, billing_api::Currency to) noexcept;
 
   /// convert() from the base currency; refuses an amount in any other currency, as today.
-  Outcome<std::int64_t> fromBaseToProvider(std::int64_t cents, billing_api::Currency from, billing_api::Currency providerCurrency) noexcept;
+  Outcome<std::int64_t> fromBaseToPsp(std::int64_t cents, billing_api::Currency from, billing_api::Currency pspCurrency) noexcept;
 
   /// convert() to the base currency.
   Outcome<std::int64_t> toBase(std::int64_t cents, billing_api::Currency from) noexcept;

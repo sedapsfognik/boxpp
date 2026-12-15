@@ -5,4 +5,4 @@ description: >
 properties:
   transaction_uuid: uuid
   call: LedgerCall
-  body: ProviderPayload
+  body: PspPayload

@@ -1,8 +1,8 @@
 #include "billing/crypto/Hashing.hpp"
-#include "billing/providers/insideex/InsideExCardMask.hpp"
-#include "billing/providers/insideex/InsideExErrorJson.hpp"
-#include "billing/providers/insideex/InsideExSignature.hpp"
-#include "billing/providers/insideex/InsideExStatuses.hpp"
+#include "billing/psps/insideex/InsideExCardMask.hpp"
+#include "billing/psps/insideex/InsideExErrorJson.hpp"
+#include "billing/psps/insideex/InsideExSignature.hpp"
+#include "billing/psps/insideex/InsideExStatuses.hpp"
 
 #include <optional>
 #include <string>
@@ -46,7 +46,7 @@ const std::string vectorSignature = "1f472657fc6f1144ecac49ce1667cd2da5fb5adb0c3
 
 TEST(InsideExTest, SignatureMatchesTodaysVector)
 {
-  const std::optional<std::string> signature = billing::providers::insideex::callbackSignature(vectorData(), vectorKey);
+  const std::optional<std::string> signature = billing::psps::insideex::callbackSignature(vectorData(), vectorKey);
   ASSERT_TRUE(signature.has_value());
   EXPECT_EQ(*signature, vectorSignature);
 }
@@ -62,7 +62,7 @@ TEST(InsideExTest, SignatureSortsKeysAndIgnoresTheBodysLayout)
     "order_id": "1f6b1486-9f70-455d-8c73-304c5ad0a903", "start_date": "2025-04-28T10:13:47.080Z" })";
   const nlohmann::json data = nlohmann::json::parse(text, nullptr, false);
   ASSERT_FALSE(data.is_discarded());
-  const std::optional<std::string> signature = billing::providers::insideex::callbackSignature(data, vectorKey);
+  const std::optional<std::string> signature = billing::psps::insideex::callbackSignature(data, vectorKey);
   ASSERT_TRUE(signature.has_value());
   EXPECT_EQ(*signature, vectorSignature);
 }
@@ -74,15 +74,15 @@ TEST(InsideExTest, SignedTextIsTheCompactSortedArrayWithoutAnyWhitespace)
     {"a", "x/y"},
   };
   // Whitespace inside values and the key goes too; '/' is not escaped.
-  EXPECT_EQ(billing::providers::insideex::signedText(data, "a key"), R"([{"a":"x/y","b":"twowords"},"akey"])");
+  EXPECT_EQ(billing::psps::insideex::signedText(data, "a key"), R"([{"a":"x/y","b":"twowords"},"akey"])");
   const std::optional<std::string> digest = billing::crypto::sha256Hex(R"([{"a":"x/y","b":"twowords"},"akey"])");
   ASSERT_TRUE(digest.has_value());
-  EXPECT_EQ(billing::providers::insideex::callbackSignature(data, "a key"), digest);
+  EXPECT_EQ(billing::psps::insideex::callbackSignature(data, "a key"), digest);
 }
 
 TEST(InsideExTest, DepositStatuses)
 {
-  using billing::providers::insideex::depositRowType;
+  using billing::psps::insideex::depositRowType;
   EXPECT_EQ(depositRowType(InsideExStatus::PAID), TransactionType::DepositWebhookApprovedByPaymentProvider);
   EXPECT_EQ(depositRowType(InsideExStatus::CANCELED), TransactionType::DepositWebhookDeclinedByPaymentProvider);
   EXPECT_EQ(depositRowType(InsideExStatus::PENDING), TransactionType::DepositWebhookAwaitFiatSent);
@@ -94,7 +94,7 @@ TEST(InsideExTest, DepositStatuses)
 
 TEST(InsideExTest, PayoutStatuses)
 {
-  using billing::providers::insideex::withdrawalRowType;
+  using billing::psps::insideex::withdrawalRowType;
   EXPECT_EQ(withdrawalRowType(InsideExStatus::CONFIRMED), TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
   EXPECT_EQ(withdrawalRowType(InsideExStatus::CANCELED), TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
   EXPECT_EQ(withdrawalRowType(InsideExStatus::PENDING), TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
@@ -107,7 +107,7 @@ TEST(InsideExTest, PayoutStatuses)
 
 TEST(InsideExTest, PocketAddressIsStoredMasked)
 {
-  using billing::providers::insideex::maskedPocketAddress;
+  using billing::psps::insideex::maskedPocketAddress;
   EXPECT_EQ(maskedPocketAddress("4111111111111111"), "411111+1111");
   EXPECT_EQ(maskedPocketAddress("0000003100012345678901"), "000000+8901");
   EXPECT_EQ(maskedPocketAddress("12345"), "*****");
@@ -116,6 +116,6 @@ TEST(InsideExTest, PocketAddressIsStoredMasked)
 
 TEST(InsideExTest, ErrorJsonIsTodaysErrorObject)
 {
-  EXPECT_EQ(billing::providers::insideex::errorJson(16, "to payment currency funds: no rate"),
+  EXPECT_EQ(billing::psps::insideex::errorJson(16, "to payment currency funds: no rate"),
             R"({"error":{"code":16,"description":"to payment currency funds: no rate"}})");
 }

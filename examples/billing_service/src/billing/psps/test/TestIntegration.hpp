@@ -1,0 +1,34 @@
+#pragma once
+
+#include "billing/psps/PspIntegration.hpp"
+
+namespace billing
+{
+class Billing;
+} // namespace billing
+
+namespace billing::psps::test
+{
+
+/// The fake provider 6 "Test" (today's TestsPspAPI): no call to anyone; the request's flags
+/// decide what it "answers". Production code: account_service funds bot accounts through it at sign-up.
+/// Its callbacks are TestWebhooks.
+class TestIntegration : public PspIntegration
+{
+public:
+  explicit TestIntegration(Billing& billing) noexcept;
+
+  billing_api::PspId psp() const noexcept override;
+
+  /// Today's prepareTestsPspDeposit (TestsPspAPI.cpp:41-142).
+  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+
+  /// Today's prepareTestsPspWithdrawal (TestsPspAPI.cpp:144-253), as
+  /// finalizeWithdrawalApproval calls it (commitImmediately = false: its rows go with the approval).
+  Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+
+private:
+  Billing& billing_;
+};
+
+} // namespace billing::psps::test

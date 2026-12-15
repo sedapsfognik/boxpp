@@ -66,7 +66,7 @@ std::optional<std::int64_t> minimumWithdrawal(const std::vector<billing_api::Cen
   return step->value();
 }
 
-WithdrawalLimitVerdict providerLimitVerdict(std::int64_t delta, const std::optional<std::int64_t>& minimum, std::int64_t maximum) noexcept
+WithdrawalLimitVerdict pspLimitVerdict(std::int64_t delta, const std::optional<std::int64_t>& minimum, std::int64_t maximum) noexcept
 {
   const billing_api::WithdrawalErrorCode code = billing_api::WithdrawalErrorCode::WithdrawalPaymentProviderLimitError;
   if (!minimum)
@@ -88,7 +88,7 @@ std::optional<WithdrawalLimitVerdict> remainderVerdict(bool isBonusPlayer,
                                                        std::int64_t available,
                                                        std::int64_t delta,
                                                        bool hasDeposited,
-                                                       const std::optional<std::int64_t>& providerMinimum,
+                                                       const std::optional<std::int64_t>& pspMinimum,
                                                        std::int64_t minimumWithBonus,
                                                        std::int64_t remainder) noexcept
 {
@@ -97,11 +97,11 @@ std::optional<WithdrawalLimitVerdict> remainderVerdict(bool isBonusPlayer,
   {
     return std::nullopt;
   }
-  if (!providerMinimum)
+  if (!pspMinimum)
   {
     return limitVerdict(billing_api::LimitCheckResult::FailedInternally, 0, 0, code);
   }
-  const std::int64_t minimum        = hasDeposited ? *providerMinimum : minimumWithBonus;
+  const std::int64_t minimum        = hasDeposited ? *pspMinimum : minimumWithBonus;
   const std::int64_t minimumBalance = minimum + remainder;
   if (available < minimumBalance)
   {

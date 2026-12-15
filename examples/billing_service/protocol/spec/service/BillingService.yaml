@@ -42,12 +42,12 @@ http/public/post/players/{player_id}/deposits:
     503: json::Error # billing's database or the ledger is down
   authorization: api_key
 
-http/public/get/players/{player_id}/payment_providers:
-  summary: "The cashier: providers, bounds, fees and hints (GET /public/payment_providers)"
-  operationId: handlePaymentProviders
+http/public/get/players/{player_id}/psps:
+  summary: "The cashier: providers, bounds, fees and hints (GET /public/psps)"
+  operationId: handlePsps
   query: PlayerPath
   responses:
-    200: json::CashierProviders
+    200: json::CashierPsps
     503: json::Error
   authorization: api_key
 
@@ -214,31 +214,31 @@ http/admin/post/players/{player_id}/deposits:
     503: json::Error
   authorization: api_key
 
-http/admin/post/payment_providers:
-  summary: "Add a payment provider (POST /private/payment_provider)"
-  operationId: handleAddProvider
-  body: json::ProviderCreate
+http/admin/post/psps:
+  summary: "Add a payment provider (POST /private/psp)"
+  operationId: handleAddPsp
+  body: json::PspCreate
   responses:
-    200: json::ProviderRef
+    200: json::PspRef
     400: json::Error
     503: json::Error
   authorization: api_key
 
-http/admin/put/payment_providers:
-  summary: "Change a payment provider (PUT /private/payment_provider)"
-  operationId: handleUpdateProvider
-  body: json::ProviderUpdate
+http/admin/put/psps:
+  summary: "Change a payment provider (PUT /private/psp)"
+  operationId: handleUpdatePsp
+  body: json::PspUpdate
   responses:
-    200: json::ProviderRef
+    200: json::PspRef
     400: json::Error
     503: json::Error
   authorization: api_key
 
-http/admin/get/payment_providers/info:
-  summary: "Every provider the exposure rule applies to (POST /private/payment_providers_info)"
-  operationId: handleProvidersInfo
+http/admin/get/psps/info:
+  summary: "Every provider the exposure rule applies to (POST /private/psps_info)"
+  operationId: handlePspsInfo
   responses:
-    200: json::ProvidersInfo
+    200: json::PspsInfo
     503: json::Error
   authorization: api_key
 
@@ -259,7 +259,7 @@ http/admin/post/withdrawals/risk_review:
   operationId: handleRiskReview
   body: json::WithdrawalRiskReview
   responses:
-    200: json::ProviderAnswer
+    200: json::PspAnswer
     400: json::Error
     502: json::Error # the provider's payout failed: its answer, as today (500 there)
     503: json::Error
@@ -270,7 +270,7 @@ http/admin/post/withdrawals/approve:
   operationId: handleApproveWithdrawal
   body: json::WithdrawalApprove
   responses:
-    200: json::ProviderAnswer
+    200: json::PspAnswer
     400: json::Error
     502: json::Error # the provider's payout failed: its answer
     503: json::Error
@@ -281,7 +281,7 @@ http/admin/post/withdrawals/approve/legacy:
   operationId: handleApproveWithdrawalLegacy
   body: json::WithdrawalApprove
   responses:
-    200: json::ProviderAnswer
+    200: json::PspAnswer
     400: json::Error
     502: json::Error # the provider's payout failed: its answer
     503: json::Error

@@ -81,7 +81,7 @@ Outcome<CardValidated> validateCard(Billing& billing, const billing_api::PlayerI
                  "invalid card mask: " + std::string(boxpp::slice(cardNumber, 0, 6)) + "+" + std::string(boxpp::slice(cardNumber, 12))));
   }
   const Outcome<std::vector<KycCardData>> cards = billing.storage().read<std::vector<KycCardData>>(
-    [&validation](BillingTx& tx)
+    [&player](BillingTx& tx)
     {
       return storage::kycCards(tx, player);
     });

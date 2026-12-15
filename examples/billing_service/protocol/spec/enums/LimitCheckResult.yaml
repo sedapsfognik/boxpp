@@ -12,13 +12,13 @@ values:
   - FailedDueToPlayerDepositLimit: 8
   - FailedDueToGlobalDepositLimit: 9
   - FailedDueToGlobalWithdrawalLimit: 10
-  - FailedDueToPaymentProviderLimit: 11
+  - FailedDueToPaymentProviderLimit: 11  # TODO(billing): today's wire name; Psp once clients move
   - FailedDueToZeroDepositsLimit: 12
   - PartiallyUpdatedDueToLowBalance: 16
   - PartiallyUpdatedDueToPlayerDepositLimit: 17
   - PartiallyUpdatedDueToGlobalDepositLimit: 18
   - PartiallyUpdatedDueToGlobalWithdrawalLimit: 19
-  - PartiallyUpdatedDueToPaymentProviderLimit: 20
+  - PartiallyUpdatedDueToPaymentProviderLimit: 20  # TODO(billing): today's wire name; Psp once clients move
   - FailedDueToMandatoryWithdrawalRemainderLimit: 21
   - MandatoryWithdrawalRemainderLimitCrossed: 22
   - PartiallyUpdatedDueToBalanceRemainder: 23

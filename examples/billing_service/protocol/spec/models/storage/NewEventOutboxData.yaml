@@ -4,4 +4,4 @@ description: >
   An event to add to the outbox.
 properties:
   routing_key: ExternalRefId
-  payload: ProviderPayload
+  payload: PspPayload

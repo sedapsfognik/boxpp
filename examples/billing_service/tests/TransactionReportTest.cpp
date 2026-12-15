@@ -67,35 +67,35 @@ PaymentTransactionData row(std::int64_t id,
                            TransactionType type,
                            std::int64_t amount,
                            std::chrono::system_clock::time_point createdAt,
-                           billing_api::PspId provider                = billing_api::PspId::Payplay,
+                           billing_api::PspId psp                     = billing_api::PspId::Payplay,
                            const std::optional<std::string>& response = std::nullopt)
 {
   const std::optional<billing_api::PaymentTransactionRowId> rowId = billing_api::PaymentTransactionRowId::create(id).value;
   const std::optional<billing_api::PlayerId> player               = billing_api::PlayerId::create(std::uint64_t{7}).value;
-  const std::optional<billing_api::ProviderPayload> stored        = response ? billing_api::ProviderPayload::create(*response).value : std::nullopt;
+  const std::optional<billing_api::PspPayload> stored             = response ? billing_api::PspPayload::create(*response).value : std::nullopt;
   if (!rowId || !player || (response && !stored))
   {
     boxpp::fatal("a test row breaks its types");
   }
   return billing::expectValid(PaymentTransactionDataValidator::create(PaymentTransactionData::Fields{
-                                .id                              = *rowId,
-                                .uuid                            = uuidOf(uuid),
-                                .player_id                       = *player,
-                                .type_id                         = type,
-                                .money_type_id                   = billing_api::MoneyType::RealMoney,
-                                .currency_id                     = billing_api::Currency::USD,
-                                .amount                          = billing::deposits::anyCents(amount),
-                                .fee                             = billing::deposits::nonNegativeCents(0),
-                                .country_tax                     = billing::deposits::nonNegativeCents(0),
-                                .resolution_id                   = std::nullopt,
-                                .psp_id                          = provider,
-                                .player_payment_method_id        = std::nullopt,
-                                .payment_provider_transaction_id = std::nullopt,
-                                .request_to_payment_provider     = std::nullopt,
-                                .payment_provider_response       = stored,
-                                .commentary                      = std::nullopt,
-                                .fiscal_receipt_id               = std::nullopt,
-                                .created_at                      = createdAt,
+                                .id                       = *rowId,
+                                .uuid                     = uuidOf(uuid),
+                                .player_id                = *player,
+                                .type_id                  = type,
+                                .money_type_id            = billing_api::MoneyType::RealMoney,
+                                .currency_id              = billing_api::Currency::USD,
+                                .amount                   = billing::deposits::anyCents(amount),
+                                .fee                      = billing::deposits::nonNegativeCents(0),
+                                .country_tax              = billing::deposits::nonNegativeCents(0),
+                                .resolution_id            = std::nullopt,
+                                .psp_id                   = psp,
+                                .player_payment_method_id = std::nullopt,
+                                .psp_transaction_id       = std::nullopt,
+                                .request_to_psp           = std::nullopt,
+                                .psp_response             = stored,
+                                .commentary               = std::nullopt,
+                                .fiscal_receipt_id        = std::nullopt,
+                                .created_at               = createdAt,
                               }),
                               "PaymentTransactionData");
 }

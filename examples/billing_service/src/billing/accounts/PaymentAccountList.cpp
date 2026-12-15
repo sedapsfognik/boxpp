@@ -2,7 +2,7 @@
 
 #include "billing/app/Billing.hpp"
 #include "billing/core/ExpectValid.hpp"
-#include "billing/providers/payplace/PayplaceCardMasks.hpp"
+#include "billing/psps/payplace/PayplaceCardMasks.hpp"
 #include "billing/storage/PaymentMethods.hpp"
 #include "generated/cpp/models/PaymentAccountViewValidator.hpp"
 #include "generated/cpp/models/PaymentAccountsValidator.hpp"
@@ -26,7 +26,7 @@ PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& me
     const std::string& account    = method.payment_account()->value();
     const PaymentAccountView view = expectValid(PaymentAccountViewValidator::create(PaymentAccountView::Fields{
                                                   .id     = method.id(),
-                                                  .mask   = isIban ? providers::payplace::maskedIban(account) : account,
+                                                  .mask   = isIban ? psps::payplace::maskedIban(account) : account,
                                                   .psp_id = method.psp_id(),
                                                 }),
                                                 "PaymentAccountView");
