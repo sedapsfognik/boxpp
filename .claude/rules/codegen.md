@@ -54,8 +54,8 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
     `service_protocol_validators` and `boxpp::service`)
   - `service_protocol_validators` (STATIC: every model, strong type, enum, header model
     and protobuf source, compiled once)
-  - `service_protocol_client` (STATIC, not in `all`: the C++ clients; a client test links it, with
-    `boxpp::service`, which defines what the at-least-once forms and senders call)
+  - `service_protocol_client` (STATIC, not in `all`: the C++ clients; it links `boxpp::service`,
+    which defines what the at-least-once forms and senders call)
 - `PROTOBUF AUTO` (the default) generates and compiles the models' protobuf
   messages only when an HTTP endpoint of one of the services has a `protobuf::`
   body or response (`boxpp uses-protobuf`, `spec/service.py` `uses_protobuf`);

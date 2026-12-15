@@ -828,12 +828,11 @@ function(boxpp_generate_protocol)
             service_protocol_validators
             nlohmann_json::nlohmann_json
         )
-        # The at-least-once forms and senders (<C>AtLeastOnce, <C>Sender) use boxpp's outbox interfaces and
-        # models (boxpp_service_models); the program that links a client links boxpp::service, which
-        # defines the rest (boxpp::deliveryOf, the Failure builders).
-        if(TARGET boxpp_service_models)
-            target_link_libraries(service_protocol_client PUBLIC boxpp_service_models)
-            target_include_directories(service_protocol_client PUBLIC $<TARGET_PROPERTY:boxpp_service,INTERFACE_INCLUDE_DIRECTORIES>)
+        # The at-least-once forms and senders (<C>AtLeastOnce, <C>Sender) call boxpp's outbox runtime
+        # (boxpp::deliveryOf, the Failure builders): the clients link it, so every program that links a
+        # client gets it.
+        if(TARGET boxpp_service)
+            target_link_libraries(service_protocol_client PUBLIC boxpp_service)
         endif()
         add_dependencies(service_protocol_client service_protocol_codegen)
         set_target_properties(service_protocol_client PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
