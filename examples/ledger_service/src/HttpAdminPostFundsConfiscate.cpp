@@ -16,7 +16,7 @@ Receipt postItem(const FundsConfiscated& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, FundsConfiscated, items)
+BOXPP_HTTP(LedgerService, FundsConfiscated items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

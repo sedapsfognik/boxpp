@@ -1,0 +1,4 @@
+name: CardMask
+type: string
+description: 'A card masked as its first six and last four digits, joined by `+` (`kyc_aml_cards_data.card_mask`).'
+pattern: '^[0-9]{6}\+[0-9]{4}$'

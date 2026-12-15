@@ -1,0 +1,11 @@
+name: PayplayWithdrawalTransaction
+type: object
+description: >
+  The `transaction` of a Payplay payout callback: the fields today's code reads (PayplayPp.cpp:456-548). Each
+  is optional, as today's `value(key, "")` reads it; a null or a non-string one fails to validate, where today's
+  read throws (a 500, bug 16).
+properties:
+  external_id: optional<string> # our transaction uuid
+  order: optional<string> # Payplay's id
+  status: optional<string> # a PayplayStatus
+  value: optional<string> # decimal text, in the currency of the payment's latest row

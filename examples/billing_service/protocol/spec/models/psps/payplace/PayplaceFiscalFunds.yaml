@@ -1,0 +1,12 @@
+name: PayplaceFiscalFunds
+type: object
+description: >
+  An amount on a fiscal receipt, as today's engine Funds JSON. TODO(billing): today's money_type and
+  currency are the engine's numbers (UAH = 6); billing's Currency is ISO 4217 (UAH = 980): the fiscal
+  processor must read the new numbers. TODO(boxpp): a model two folders deep can't name an enum
+  (spec/enums.py find_enum_spec), so the enums' numbers are written as numbers, as today's JSON has them.
+properties:
+  money_type: i32 # a MoneyType's number
+  currency: i32 # a Currency's number
+  currency_symbol: string
+  amount: i64

@@ -1,0 +1,8 @@
+name: LimitCheckRequest
+type: object
+description: >
+  Ask account_service for the player-side limits of a payment (Ludoman, the player's own limits).
+properties:
+  player_id: PlayerId
+  funds: Funds
+  is_withdrawal: bool

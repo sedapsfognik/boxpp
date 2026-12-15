@@ -1,0 +1,8 @@
+name: InterkassaApiStatus
+type: string_enum
+description: >
+  The `status` of an answer of Interkassa's withdraw API: `ok` is the only value today's code checks
+  (InterkassaP2PPp.cpp:565, 573, 1454); `error` is assumed.
+values:
+  Ok: "ok"
+  Error: "error"

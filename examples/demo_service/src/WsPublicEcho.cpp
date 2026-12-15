@@ -10,7 +10,7 @@
 // Echo before this body runs; the EchoResponse goes back with the same
 // type_id and id.
 
-BOXPP_WS(DemoService, Echo, body)
+BOXPP_WS(DemoService, Echo body)
 {
   return boxpp::WsResult<EchoResponse>(EchoResponseValidator::create(body->text()).model);
 }

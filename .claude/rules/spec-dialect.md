@@ -70,7 +70,7 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 | `object` | a model with `properties:` | `boxpp_codegen/spec/models.py`, then `emit/models.py` and the other model emitters |
 | another model's name | a derived model, flattened before generation | `boxpp_codegen/spec/models.py` |
 | a primitive or a type name, no `properties:` (in `spec/types/`) | a derived type | `boxpp_codegen/spec/types.py`, `emit/types.py` |
-| `string_enum` / `integer_enum` | an enum | `boxpp_codegen/spec/enums.py` (its docstring has the grammar) |
+| `string_enum` / `integer_enum` | an enum; a `string_enum` whose wire strings aren't PascalCase maps each name to its string (`values: {AsyncFormResponse: "async-form-response"}`), never lists the names and then aliases them; the string is the value's only spelling (written and read), the name only C++; no `Invalid` value for "didn't parse" (`fromString` answers `std::nullopt`) | `boxpp_codegen/spec/enums.py` (its docstring has the grammar) |
 | `external` | legacy spelling of a derived type with a C++ representation | `boxpp_codegen/spec/external.py` |
 | `service` | a service | `boxpp_codegen/spec/service.py`, read by the service, header and client emitters |
 
@@ -216,7 +216,7 @@ resources:            # every kind is a list of names; each name needs a setting
     which must be fields of this model
   - `body: <encoding>::<Model>`, the encoding one of `json::`, `protobuf::`,
     `multipart::` (multipart/form-data). `json::array<Model>` is a list body:
-    the handler takes it as `items`, `BOXPP_HTTP(Service, Model, items)`, a
+    the handler takes it as `items`, `BOXPP_HTTP(Service, Model items)`, a
     `std::vector<std::shared_ptr<Model>>`, and an element that isn't a valid
     Model fails the request (400, with its index)
 

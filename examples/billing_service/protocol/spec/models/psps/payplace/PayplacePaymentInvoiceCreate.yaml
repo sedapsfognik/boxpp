@@ -1,0 +1,6 @@
+name: PayplacePaymentInvoiceCreate
+type: object
+description: >
+  POST /payment-invoices (today's createDepositTransaction, PayplacePp.cpp:1464-1498).
+properties:
+  data: PayplacePaymentInvoiceCreateData

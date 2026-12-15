@@ -15,7 +15,7 @@ Receipt postItem(const PromoCredited& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, PromoCredited, items)
+BOXPP_HTTP(LedgerService, PromoCredited items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

@@ -1,0 +1,7 @@
+name: WithdrawalDecision
+type: object
+description: >
+  PRM declines (confiscates) or cancels (returns) a withdrawal.
+properties:
+  withdrawal_request_uuid: uuid
+  comment: optional<ManagerComment>

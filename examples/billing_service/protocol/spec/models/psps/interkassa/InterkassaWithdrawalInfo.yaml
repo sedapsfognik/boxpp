@@ -1,0 +1,9 @@
+name: InterkassaWithdrawalInfo
+type: object
+description: >
+  The withdraw API's answer about one withdrawal (today's InterkassaWithdrawalInfo): `code` is what the status
+  poller decides on (InterkassaWithdrawalCode); `data` stays JSON, as in InterkassaWithdrawalList.
+properties:
+  status: optional<string>
+  code: optional<i64>
+  data: optional<json>

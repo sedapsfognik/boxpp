@@ -139,10 +139,10 @@ protected:
           const std::shared_ptr<LedgerServiceAdminClient> admin = client();
           for (std::uint64_t from = next.fetch_add(kBatch); from < first + count; from = next.fetch_add(kBatch))
           {
-            std::vector<BalanceOpened> batch;
+            std::vector<BalanceOpened::Fields> batch;
             for (std::uint64_t player = from; player < std::min(from + kBatch, first + count); ++player)
             {
-              batch.push_back(test::request<BalanceOpenedValidator>(test::fundJson(player)));
+              batch.push_back(test::request<BalanceOpenedValidator>(test::fundJson(player)).fields());
             }
             if (!allInTheLedger(admin->httpAdminPostBalanceOpen(batch), batch.size()))
             {
@@ -165,10 +165,10 @@ protected:
     const std::shared_ptr<LedgerServiceAdminClient> admin = client();
     for (std::uint32_t table = 0; table < tables; ++table)
     {
-      std::vector<PokerBoughtIn> batch;
+      std::vector<PokerBoughtIn::Fields> batch;
       for (std::uint64_t seat = 0; seat < test::kLoadSeats; ++seat)
       {
-        batch.push_back(test::request<PokerBoughtInValidator>(test::buyInJson(table, seat)));
+        batch.push_back(test::request<PokerBoughtInValidator>(test::buyInJson(table, seat)).fields());
       }
       ASSERT_TRUE(allInTheLedger(admin->httpAdminPostPokerBuyIn(batch), batch.size())) << "table " << table << " not seated";
     }
@@ -184,12 +184,12 @@ protected:
       .call =
         [this, perThread, batch](const std::uint32_t thread, std::uint64_t) noexcept
       {
-        std::vector<CasinoBetPlaced> bets;
+        std::vector<CasinoBetPlaced::Fields> bets;
         for (std::uint64_t item = 0; item < batch; ++item)
         {
           const std::uint64_t id     = nextId_++;
           const std::uint64_t player = (id * 2654435761u + thread) % test::kLoadCasinoPlayers + 1;
-          bets.push_back(test::request<CasinoBetPlacedValidator>(test::casinoBetJson(player, "agg", run_ + "-" + std::to_string(id))));
+          bets.push_back(test::request<CasinoBetPlacedValidator>(test::casinoBetJson(player, "agg", run_ + "-" + std::to_string(id))).fields());
         }
         return stepOf(perThread->at(thread)->httpAdminPostCasinoBetPlace(bets), batch);
       },
@@ -207,7 +207,8 @@ protected:
         [this, perThread](const std::uint32_t thread, const std::uint64_t n) noexcept
       {
         const std::string handId = run_ + "-h" + std::to_string(nextId_++);
-        const std::vector<PokerHandNetsSettled> hands{test::request<PokerHandNetsSettledValidator>(test::handJson(thread, handId, n % test::kLoadSeats))};
+        const std::vector<PokerHandNetsSettled::Fields> hands{
+          test::request<PokerHandNetsSettledValidator>(test::handJson(thread, handId, n % test::kLoadSeats)).fields()};
         return stepOf(perThread->at(thread)->httpAdminPostPokerHandNetsSettle(hands), 1);
       },
     };

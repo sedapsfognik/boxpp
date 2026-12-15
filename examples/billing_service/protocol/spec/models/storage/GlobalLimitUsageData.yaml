@@ -1,0 +1,8 @@
+name: GlobalLimitUsageData
+type: object
+description: >
+  How much of a money config players moved in a window, for the global limits: approved deposits (or paid
+  withdrawals) since the window started, and the pending deposits of all time (today's rule, kept).
+properties:
+  approved: Cents
+  pending: Cents

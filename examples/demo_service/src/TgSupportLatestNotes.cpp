@@ -6,7 +6,7 @@
 // validated (1–20) before this body runs; the notes come from the `notes`
 // database, newest first.
 
-BOXPP_TG_MESSAGE(DemoService, LatestNotes, msg)
+BOXPP_TG_MESSAGE(DemoService, boxpp::TgMessage msg, LatestNotes model)
 {
   const boxpp::CreateResult<NoteList> notes = demo::storage::latestNotes(*this, model.limit());
   if (!notes.model)

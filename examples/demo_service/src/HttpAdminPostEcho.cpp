@@ -11,7 +11,7 @@
 // is DemoService*, so every declared resource is available by its typed
 // accessor: notesPostgres(), auditMysql(), cacheRedis(), busRmq(), ….
 
-BOXPP_HTTP(DemoService, EchoRequest, body)
+BOXPP_HTTP(DemoService, EchoRequest body)
 {
   return Result::ok(EchoResponseValidator::create(body->text()));
 }

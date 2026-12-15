@@ -1,0 +1,13 @@
+name: PayplaceService
+type: string_enum
+description: >
+  A Payplace service (today's PayplaceService, Service.cpp:9-33): which commerce account and method an
+  invoice uses; a callback names it in data.relationships.payment-service / payout-service. Read only through
+  billing::psps::payplace::serviceOf, which takes exactly these spellings (std::nullopt for any other).
+values:
+  MtbUahInvoice: "mtb_uah_invoice" # payin, IBAN (PayplaceIban)
+  PaymentCardUah: "payment_card_uah" # payout, card (PayplaceCard)
+  ApplePayUahHpp: "applepay_uah_hpp" # payin, Apple Pay (PayplaceAppleGooglePay)
+  GooglePayUahHpp: "googlepay_uah_hpp" # payin, Google Pay (PayplaceAppleGooglePay)
+  PaymentCardUahHpp: "payment_card_uah_hpp" # payin, card (PayplaceCard)
+  MtbUahPayout: "mtb_uah" # payout, IBAN (PayplaceIban)

@@ -1,0 +1,17 @@
+name: PayplacePaymentCard
+type: object
+description: >
+  The card a payment used, masked by Payplace ("512381******0000").
+properties:
+  mask:
+    type: optional<string>
+    nullable: true
+  network:
+    type: optional<string> # visa, mastercard, any case
+    nullable: true
+  issuer_name:
+    type: optional<string>
+    nullable: true
+  issuer_country:
+    type: optional<string>
+    nullable: true

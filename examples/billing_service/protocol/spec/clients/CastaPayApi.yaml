@@ -1,0 +1,20 @@
+boxpp: "1.0"
+name: CastaPayApi
+type: service
+info:
+  version: 0.1.0
+  title: CastaPay, the intermediary that creates MonoFop's Monobank invoices
+  description: >
+    One form POST, no authentication (MonoFopPp.cpp:439-604). The setting payments.casta_pay.deposit_api_address
+    is the whole URL (its ?is_test=… included), so the call is made by billing/psps/monofop/MonoFopIntegration
+    through the transport, not through this client: the body is a form (MonoFopCastaPayDeposit), which the client
+    generator doesn't write (TODO(boxpp): form:: encoding). The answer is JSON. TODO(billing): today TLS verification
+    is off for this call (MonoFopPp.cpp:526-527); boxpp's transport verifies.
+
+resources:
+  http: [api]
+
+http/api/post/api/MonobankProcessor.php:
+  operationId: createDepositLink
+  responses:
+    200: json::MonoFopCastaPayAnswer

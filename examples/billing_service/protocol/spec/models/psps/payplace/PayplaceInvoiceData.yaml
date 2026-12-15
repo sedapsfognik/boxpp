@@ -1,0 +1,14 @@
+name: PayplaceInvoiceData
+type: object
+description: >
+  The invoice resource. Everything is read leniently, as today (a missing value is its default).
+properties:
+  id:
+    type: optional<string> # Payplace's invoice id, stored as the payment's provider transaction id
+    nullable: true
+  type:
+    type: optional<string> # payment-invoices, payout-invoices
+    nullable: true
+  attributes:
+    type: optional<PayplaceInvoiceAttributes>
+    nullable: true

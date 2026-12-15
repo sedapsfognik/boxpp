@@ -1,0 +1,6 @@
+name: PspAnswer
+type: object
+description: >
+  What a provider's payout answered, as today's approve endpoints pass it on: the provider's own JSON.
+properties:
+  answer: json

@@ -1,0 +1,20 @@
+name: PspUpdate
+type: object
+description: >
+  Change a payment provider (today's PUT /private/psp); every field but the id optional.
+  TODO(billing): today this archives the row and inserts one with a new id, which the enum can't name (bug B12);
+  here it updates in place.
+properties:
+  id: PspId
+  name: optional<PspName>
+  currency_id: optional<Currency>
+  logo_url: optional<Url>
+  exposure_rule_applies: optional<bool>
+  min_deposit: optional<CentsOrZero>
+  max_deposit: optional<CentsOrZero>
+  default_deposit: optional<CentsOrZero>
+  deposit_hints: optional<array<CentsOrZero>>
+  withdrawal_steps: optional<array<CentsOrZero>>
+  max_withdrawal: optional<CentsOrZero>
+  default_withdrawal: optional<CentsOrZero>
+  withdrawal_hints: optional<array<CentsOrZero>>

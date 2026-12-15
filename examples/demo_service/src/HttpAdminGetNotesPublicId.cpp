@@ -10,7 +10,7 @@
 // Here query->public_id() is already a boxpp::Uuid, which is exactly what the
 // storage asks for.
 
-BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders, headers, NoteRef, query)
+BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders headers, NoteRef query)
 {
   const std::optional<boxpp::CreateResult<Note>> found = demo::storage::findNote(*this, query->public_id());
   if (!found)

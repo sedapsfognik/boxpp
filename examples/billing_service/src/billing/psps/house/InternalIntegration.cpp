@@ -1,0 +1,182 @@
+#include "billing/psps/house/InternalIntegration.hpp"
+
+#include "billing/app/Billing.hpp"
+#include "billing/core/ExpectValid.hpp"
+#include "billing/core/Failures.hpp"
+#include "billing/core/ModelJson.hpp"
+#include "billing/ledger/LedgerRequests.hpp"
+#include "billing/payments/Recorder.hpp"
+#include "billing/psps/house/InternalDepositOrder.hpp"
+#include "billing/psps/house/InternalPayoutRequest.hpp"
+#include "billing/psps/house/InternalRows.hpp"
+#include "billing/psps/house/InternalWebhooks.hpp"
+#include "billing/psps/house/ManualPayout.hpp"
+#include "billing/storage/PaymentRows.hpp"
+#include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
+#include "generated/cpp/models/DepositStartedValidator.hpp"
+#include "generated/cpp/models/requests/InternalDepositWebhookValidator.hpp"
+
+#include <cstdint>
+
+#include <nlohmann/json.hpp>
+
+namespace billing::psps::house
+{
+
+namespace
+{
+
+/// The text today's conversion failure carries as its description: the error JSON its lambda built,
+/// {"error":{"code":2,"description":…}} (InternalPp.cpp:65-67, 88).
+std::string conversionFailureText(const std::string& errorText) noexcept
+{
+  const nlohmann::json error = {
+    {"error",
+     {
+       {"code", static_cast<std::uint32_t>(billing_api::toInt(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed))},
+       {"description", errorText},
+     }},
+  };
+  return error.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+}
+
+/// WithdrawalConversionToPaymentProviderCurrencyFailed (reason WithdrawalCurrencyToPpCurrencyConversionFail:
+/// the amount back to available) with `errorText`, inside the approval's transaction.
+std::optional<BillingFailure>
+recordConversionFailed(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& original, const std::string& errorText) noexcept
+{
+  const Outcome<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
+                                                             original.uuid(),
+                                                             original.player_id(),
+                                                             billing_api::TransactionType::WithdrawalConversionToPaymentProviderCurrencyFailed,
+                                                             original.money_type_id(),
+                                                             original.currency_id(),
+                                                             original.amount().value(),
+                                                             std::nullopt,
+                                                             std::nullopt,
+                                                             errorText);
+  if (!row.ok())
+  {
+    return row.failure;
+  }
+  return payments::record(tx,
+                          settings,
+                          *row.value,
+                          [](const PaymentTransactionData& stored)
+                          {
+                            return ledger::withdrawalReturned(
+                              stored, stored.amount().value(), billing_api::UpdateBalanceReason::WithdrawalCurrencyToPpCurrencyConversionFail);
+                          })
+    .failure;
+}
+
+} // namespace
+
+InternalIntegration::InternalIntegration(Billing& billing) noexcept : billing_(billing)
+{
+}
+
+billing_api::PspId InternalIntegration::psp() const noexcept
+{
+  return billing_api::PspId::Internal;
+}
+
+Outcome<DepositStarted> InternalIntegration::requestDeposit(const DepositContext& context) noexcept
+{
+  const boxpp::Uuid& uuid = context.transaction_uuid();
+  return billing_.storage().write<DepositStarted>(
+    [this, &context, &uuid](BillingTx& tx) -> Outcome<DepositStarted>
+    {
+      const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+      if (!latest.ok())
+      {
+        return Outcome<DepositStarted>::fail(*latest.failure);
+      }
+      // TODO(billing): today these refusals are BadRequestExceptions (DepositNoTransactionUuid,
+      // IncorrectPreviousTransactionTypeId) that the core turns into a LinkGenerationFailed row and a 500
+      // DepositPreparationFailed with their text; here they are that answer at once and the core writes the row.
+      // Today: InternalPp.cpp:181-197, DepositAPI.cpp:512-538.
+      if (!latest.value->has_value())
+      {
+        return Outcome<DepositStarted>::fail(
+          billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, "failed to find transaction by uuid: " + uuid.value()));
+      }
+      const billing_api::TransactionType previous = (*latest.value)->type_id();
+      const billing_api::TransactionType next     = billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider;
+      if (!depositOrderAllowed(previous, next))
+      {
+        return Outcome<DepositStarted>::fail(
+          billing::internal(billing_api::DepositErrorCode::DepositPreparationFailed, depositOrderRefusal(previous, next, uuid)));
+      }
+      const Funds& funds                           = context.request().funds();
+      const Outcome<NewPaymentTransactionData> row = internalRow(billing_api::PspId::Internal,
+                                                                 uuid,
+                                                                 context.profile().player_id(),
+                                                                 next,
+                                                                 funds.money_type_id(),
+                                                                 funds.currency_id(),
+                                                                 funds.amount().value(),
+                                                                 std::nullopt,
+                                                                 std::nullopt,
+                                                                 std::nullopt);
+      if (!row.ok())
+      {
+        return Outcome<DepositStarted>::fail(*row.failure);
+      }
+      const Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
+      if (!recorded.ok())
+      {
+        return Outcome<DepositStarted>::fail(*recorded.failure);
+      }
+      return Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+                                                       .transaction_uuid = uuid,
+                                                       .url              = std::nullopt,
+                                                       .transaction_id   = context.requested_row_id(),
+                                                     }),
+                                                     "DepositStarted"));
+    });
+}
+
+Outcome<PspAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept
+{
+  // TODO(billing): the payout currency is UAH, hard-coded, whatever the provider's settings say; kept.
+  // Today: InternalPp.cpp:77-82.
+  if (const std::optional<BillingFailure> refused =
+        checkPspCurrency(tx, billing_api::PspId::Internal, billing_api::Currency::UAH, "no payment provider currency match for player's withdraw currency"))
+  {
+    return Outcome<PspAnswer>::fail(*refused);
+  }
+  const PaymentTransactionData& original = context.original_row();
+  const Outcome<std::int64_t> converted  = billing_.exchange().fromBaseToPsp(original.amount().value(), original.currency_id(), billing_api::Currency::UAH);
+  if (!converted.ok())
+  {
+    // TODO(billing): the reason after "to payment currency funds: " is billing's Exchange's text, not today's
+    // ExchangeCalculator's. Today: InternalPp.cpp:84-90.
+    const std::string errorText = "to payment currency funds: " + converted.failure->description();
+    // TODO(billing): the conversion-failure row (and its return of the money) is written and then rolled back
+    // with the whole approval: it is never stored, as today (its "own" guard is a nested no-op, bug M11).
+    // Today: InternalPp.cpp:36-69, 85-90; TransactionGuard.cpp:4-11.
+    if (const std::optional<BillingFailure> failed = recordConversionFailed(tx, billing_.settings(), original, errorText))
+    {
+      return Outcome<PspAnswer>::fail(*failed);
+    }
+    return Outcome<PspAnswer>::fail(billing::internal(conversionFailureText(errorText)));
+  }
+  // TODO(billing): no card is checked here, as today: the withdrawal request requires one for Internal.
+  // Today: InternalPp.cpp:33-34.
+  const std::string request = payoutRequestText(*converted.value, context.request().card_number().value_or(""), original.uuid().value());
+  return recordManualPayout(tx, billing_.settings(), context, billing_api::PspId::Internal, request);
+}
+
+std::optional<BillingFailure> InternalIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  // The body boxpp validated before the handler took only the request: the same model, the same 400 text.
+  const boxpp::CreateResult<InternalDepositWebhook> body = modelOfJson<InternalDepositWebhook, InternalDepositWebhookValidator>(request.body());
+  if (!body.model)
+  {
+    return badRequest("Body validation error: " + body.error.value_or("not valid"));
+  }
+  return recordDepositApproval(billing_, *body.model);
+}
+
+} // namespace billing::psps::house

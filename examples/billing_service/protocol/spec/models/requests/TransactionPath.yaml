@@ -1,0 +1,6 @@
+name: TransactionPath
+type: object
+description: >
+  The payment transaction an endpoint reads, from its path.
+properties:
+  transaction_uuid: uuid

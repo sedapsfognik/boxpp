@@ -1,0 +1,8 @@
+name: PayplaceAuthType
+type: string_enum
+description: >
+  What billing does with a card hold (today's PayplaceAuthType, AuthType.cpp:9-24): the last path segment
+  of POST /payment-invoices/{id}/capture or /void, one client operation each.
+values:
+  Capture: "capture"
+  Void: "void"

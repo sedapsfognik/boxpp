@@ -1,0 +1,6 @@
+name: WithdrawalCancelByPlayer
+type: object
+description: >
+  The player cancels a withdrawal still waiting for approval.
+properties:
+  withdrawal_request_uuid: uuid

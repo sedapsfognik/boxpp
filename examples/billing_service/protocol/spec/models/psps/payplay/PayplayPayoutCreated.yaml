@@ -1,0 +1,7 @@
+name: PayplayPayoutCreated
+type: object
+description: >
+  Payplay's 200 to a payout; our code requires at least one transaction. TODO(boxpp): today the whole answer is
+  stored on the row; a ClientResult keeps only these fields.
+properties:
+  transactions: optional<array<PayplayPayoutTransaction>>

@@ -1,0 +1,13 @@
+name: PayplayDepositTransaction
+type: object
+description: >
+  The `transaction` of a Payplay deposit callback: the fields today's code reads (PayplayPp.cpp:273-410). Each
+  is optional, as today's `value(key, "")` reads it; a null or a non-string one fails to validate, where today's
+  read throws (a 500). The whole body, unknown fields too, is what the signature covers.
+properties:
+  external_order_id: optional<string> # our transaction uuid
+  order_id: optional<string> # Payplay's order id
+  status: optional<string> # a PayplayStatus
+  external_currencies:
+    type: optional<array<PayplayExternalCurrency>>
+    nullable: true # today a null reads as no entry

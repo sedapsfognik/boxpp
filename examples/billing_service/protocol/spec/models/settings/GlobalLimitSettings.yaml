@@ -1,0 +1,8 @@
+name: GlobalLimitSettings
+type: object
+description: >
+  Global limits over rolling windows (1, 7, 31 days).
+properties:
+  daily: optional<CentsOrZero>
+  weekly: optional<CentsOrZero>
+  monthly: optional<CentsOrZero>

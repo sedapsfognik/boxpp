@@ -1,0 +1,17 @@
+name: FourBillCreatePayoutRequest
+type: object
+description: >
+  POST /transaction/pay (FourBillPp.cpp:124-229).
+properties:
+  auth: FourBillAuth
+  payer: FourBillPayoutFields # `fields` on the wire: TODO(boxpp): wire names (a field can't be named fields); FourBillTransport renames it
+  account_id: u64
+  wallet_id: u64
+  service_id: u64 # the method's payout_service_id
+  locale: string # always en
+  amount: i64 # the converted amount less the fee, in minor units
+  amount_currency: string
+  point: FourBillPoint # callback_url only
+  external_customer_id: u64
+  customer_ip_address: string # the player's X-Real-Ip when they asked to withdraw
+  external_transaction_id: uuid

@@ -15,7 +15,7 @@ Receipt postItem(const CompensationPaid& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, CompensationPaid, items)
+BOXPP_HTTP(LedgerService, CompensationPaid items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

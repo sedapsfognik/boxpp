@@ -1,0 +1,9 @@
+name: PayplaceFiscalRequestType
+type: integer_enum
+description: >
+  The kind of a fiscal receipt request (today's engine::api::fiscal::RequestType, ReceiptRequest.h:22-27),
+  written as its number in the request's `type`.
+values:
+  - Unknown: 0
+  - Deposit: 1
+  - Withdraw: 2

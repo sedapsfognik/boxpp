@@ -15,7 +15,7 @@ Receipt postItem(const BalanceOpened& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, BalanceOpened, items)
+BOXPP_HTTP(LedgerService, BalanceOpened items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

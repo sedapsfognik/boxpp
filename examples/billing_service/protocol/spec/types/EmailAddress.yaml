@@ -1,0 +1,6 @@
+name: EmailAddress
+type: string
+description: 'An e-mail address, as the platform stores it: one @, no spaces, a dot in the domain.'
+minLength: 6
+maxLength: 255
+pattern: '^[^\s@]+@[^\s@]+\.[^\s@]+$'

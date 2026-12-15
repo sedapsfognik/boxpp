@@ -1,0 +1,9 @@
+name: CountryTaxData
+type: object
+description: >
+  A tax a country withholds from withdrawals in a currency (`country_tax`).
+properties:
+  country_id: CountryId
+  currency_id: Currency
+  tax_type_id: TaxType
+  ratio: TaxRatio

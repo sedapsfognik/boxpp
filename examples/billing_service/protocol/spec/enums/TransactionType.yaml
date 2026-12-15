@@ -1,0 +1,49 @@
+name: TransactionType
+type: integer_enum
+description: >
+  The status of a payment: one row of a payment transaction's history (a deposit or a withdrawal is a
+  uuid with an append-only list of rows, its status the latest row's type). account_service's
+  engine::api::TransactionType, the payment values only, same names and numbers; the numbers it uses for
+  other things (20, 23-27, 33-41, 43-54, 59, 69: AdMob, P2P, bonuses, prizes, manual edits) are not payments
+  and stay there. Today's 0 Invalid (no row yet, or a status that didn't parse) is the absence of a value.
+values:
+  - DepositRequestedByPlayer: 1
+  - DepositRequestedByPlayerFailed: 2
+  - DepositLinkGeneratedByPaymentProvider: 3  # TODO(billing): today's wire name; Psp once clients move
+  - DepositLinkGenerationByPaymentProviderFailed: 4  # TODO(billing): today's wire name; Psp once clients move
+  - DepositWebhookApprovedByPaymentProvider: 5  # TODO(billing): today's wire name; Psp once clients move
+  - DepositWebhookQueuedByPaymentProvider: 6  # TODO(billing): today's wire name; Psp once clients move
+  - DepositWebhookDeclinedByPaymentProvider: 7  # TODO(billing): today's wire name; Psp once clients move
+  - DepositCurrencyConversionFailed: 8
+  - WithdrawalRequestedByPlayer: 9
+  - WithdrawalRequestedByPlayerFailed: 10
+  - WithdrawalApprovedByPrm: 11
+  - WithdrawalDeclinedByPrm: 12
+  - WithdrawalCancelledByPlayer: 13
+  - WithdrawalRequestApprovedByPaymentProvider: 14  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalRequestDeclinedByPaymentProvider: 15  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalWebhookApprovedByPaymentProvider: 16  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalWebhookDeclinedByPaymentProvider: 17  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalConversionToPaymentProviderCurrencyFailed: 18  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalConversionFromPaymentProviderCurrencyFailed: 19  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalWebhookQueuedByPaymentProvider: 21  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalRequestApprovalPeriodExpired: 22
+  - DepositLinkExpired: 28
+  - WithdrawalCancelledByPrm: 29
+  - DepositWebhookAwaitFiatSent: 30
+  - DepositWebhookAwaitFiatReceived: 31
+  - DepositWebhookDispute: 32
+  - InstantFixedDepositBonus: 42
+  - WithdrawalWebhookExpiredByPaymentProvider: 55  # TODO(billing): today's wire name; Psp once clients move
+  - DepositRefundedByPrmPersonMismatch: 56
+  - DepositRefundedByPrmNonVerifiedCard: 57
+  - DepositRefundedByPrmNonVerifiedAccount: 58
+  - DepositWebhookAuthPending: 60
+  - DepositWebhookAuthorized: 61
+  - DepositWebhookRefundPending: 62
+  - DepositWebhookRefunded: 63
+  - DepositWebhookRefundedPartially: 64
+  - DepositWebhookRefundFailed: 65
+  - WithdrawalApprovedByRiskManager: 66
+  - WithdrawalRejectedByRiskManager: 67
+  - WithdrawalCancelledByRiskManager: 68

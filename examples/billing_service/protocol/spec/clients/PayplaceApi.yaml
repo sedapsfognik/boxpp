@@ -1,0 +1,61 @@
+boxpp: "1.0"
+name: PayplaceApi
+type: service
+info:
+  version: 0.1.0
+  title: Payplace (MTB Bank) payment invoices and payouts, as today's PayplacePp calls them
+  description: >
+    JSON:API over HTTPS at payments.payplace.base_url (docs: payplace.ua/docs/integration/payments/payment-page/
+    and /payouts/common/). Authentication is HTTP Basic, account id and auth API key, of one of four commerce
+    accounts (IBAN or card, payin or payout): billing builds one client per account, each over its own
+    HeaderTransport (billing/psps/payplace/PayplaceClients). Timeout 10 s, no retries, as today.
+    Amounts are "%.2f" strings in requests and JSON numbers in answers.
+    TODO(billing): today TLS verification is off for these calls (bug B1); boxpp's transport verifies.
+    TODO(billing): today the body goes as text/plain (cpprestsdk's default); the client sends application/json.
+    TODO(boxpp): ClientResult keeps the raw body of an undeclared status: today a refused call's body is
+    stored on the failure row; here only the client's error text is.
+
+resources:
+  http: [api]
+
+http/api/post/payment-invoices:
+  operationId: createPaymentInvoice
+  summary: "Create a payment invoice: a hosted page for the player (PayplacePp.cpp:1464-1536); 201 only"
+  body: json::PayplacePaymentInvoiceCreate
+  responses:
+    201: json::PayplaceInvoice
+
+http/api/get/payment-invoices/{id}:
+  operationId: getPaymentInvoice
+  summary: "An invoice by Payplace's id, for the card pre-auth job (PayplacePp.cpp:1618-1661)"
+  description: >
+    TODO(billing): today a one-element array answer is read as its element (PayplaceCardPp.cpp:118); the client
+    reads an object only, so such an answer is an error (logged, polled again next run).
+  query: PayplaceInvoicePath
+  responses:
+    200: json::PayplaceInvoice
+
+http/api/post/payment-invoices/{id}/capture:
+  operationId: capturePaymentInvoice
+  summary: "Charge a card hold in full (PayplacePp.cpp:1676-1729, PayplaceAuthType capture)"
+  description: >
+    TODO(billing): today the 200's body must be JSON (else the call failed); its body is not read here.
+  query: PayplaceInvoicePath
+  body: json::PayplaceInvoiceRef
+  responses:
+    200: none
+
+http/api/post/payment-invoices/{id}/void:
+  operationId: voidPaymentInvoice
+  summary: "Release a card hold (PayplacePp.cpp:1676-1729, PayplaceAuthType void)"
+  query: PayplaceInvoicePath
+  body: json::PayplaceInvoiceRef
+  responses:
+    200: none
+
+http/api/post/payout-invoices:
+  operationId: createPayoutInvoice
+  summary: "Create a payout to an IBAN or a card (PayplacePp.cpp:1538-1616); 201 only"
+  body: json::PayplacePayoutInvoiceCreate
+  responses:
+    201: json::PayplaceCreatedPayout

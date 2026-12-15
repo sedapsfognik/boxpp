@@ -1,0 +1,6 @@
+name: Url
+type: string
+description: 'An absolute http or https URL.'
+minLength: 8
+maxLength: 4096
+pattern: '^https?://[^\s/?#]+[^\s]*$'

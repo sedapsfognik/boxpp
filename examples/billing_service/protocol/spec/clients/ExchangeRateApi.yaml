@@ -1,0 +1,19 @@
+boxpp: "1.0"
+name: ExchangeRateApi
+type: service
+info:
+  version: 0.1.0
+  title: The exchange-rate API (exchangeratesapi.io-style), as today's ExchangeCalculator calls it
+  description: >
+    GET <payments.general.exchange_rate_api_url>/v1/latest?access_key=…&base=USD&symbols=UAH. Only the
+    rates of a latest-rates answer are read. TODO(billing): today TLS verification is off for this call
+    (bug B15); boxpp's transport verifies.
+
+resources:
+  http: [api]
+
+http/api/get/v1/latest:
+  operationId: latest
+  query: ExchangeRatesQuery
+  responses:
+    200: json::ExchangeRatesAnswer

@@ -1,0 +1,4 @@
+name: PaymentTransactionRowId
+type: i64
+description: "One row of a payment transaction's history (`payment_transaction.id`); the rows of a uuid in this order are its statuses."
+minimum: 1

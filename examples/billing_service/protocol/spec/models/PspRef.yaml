@@ -1,0 +1,6 @@
+name: PspRef
+type: object
+description: >
+  A provider, as an answer names it.
+properties:
+  id: PspId

@@ -15,7 +15,7 @@ Receipt postItem(const TournamentPrizeAwarded& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, TournamentPrizeAwarded, items)
+BOXPP_HTTP(LedgerService, TournamentPrizeAwarded items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

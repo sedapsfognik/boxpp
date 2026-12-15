@@ -1,0 +1,14 @@
+name: FourBillPayoutFields
+type: object
+description: >
+  A payout's `fields` (FourBillPp.cpp:136-176): who receives it. `cbuCvu` is camelCase on the wire, unlike
+  every other key (JsonKeys.cpp:686-690).
+properties:
+  pix_key: optional<string> # when pix is given: Pix
+  tax_id: string # pix when given, else the request's document_id
+  tax_id_country: optional<string> # BRA when pix is given
+  email: optional<string> # the player's e-mail, only when pix is empty (Mercado Pago)
+  phone: optional<string>
+  cbuCvu: optional<string>
+  first_name: optional<string> # card_holder_name up to its first space
+  last_name: optional<string> # the rest

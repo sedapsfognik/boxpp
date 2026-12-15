@@ -1,0 +1,11 @@
+name: P2PayStatus
+type: string_enum
+description: >
+  A P2Pay webhook's `status`, as far as billing tells them apart (P2PayPp.cpp:331-349): DONE approves the
+  deposit, the other three are in-flight states recorded as their own rows; any other value declines it.
+  TODO(billing): the full list of P2Pay's statuses is not in today's code.
+values:
+  Done: "DONE"
+  AwaitFiatSent: "AWAIT_FIAT_SENT"
+  AwaitFiatReceived: "AWAIT_FIAT_RECEIVED"
+  Dispute: "DISPUTE"

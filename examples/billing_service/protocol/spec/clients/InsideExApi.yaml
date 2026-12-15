@@ -1,0 +1,29 @@
+boxpp: "1.0"
+name: InsideExApi
+type: service
+info:
+  version: 0.1.0
+  title: InsideEx's merchant API, as today's InsideExPp calls it
+  description: >
+    Two calls, both POST with a JSON body and the header x-api-key (billing::HeaderTransport), both expecting
+    201 Created (a 200 is a failure, as today). The origin is payments.insideex.base_url; the paths are today's
+    deposit_url and withdrawal_url template values. TODO(billing): today TLS verification is off for these calls
+    (bug B12) and an HTML answer is kept as {"description": body}; boxpp's transport verifies, and a ClientResult
+    keeps no body of a failed call (TODO(boxpp)). Today's timeout is cpprest's default, 30 s.
+
+resources:
+  http: [api]
+
+http/api/post/api/transaction/merchant/createTransaction:
+  summary: "A pay link (InsideExPp.cpp:859-916)"
+  operationId: createTransaction
+  body: json::InsideExDepositRequest
+  responses:
+    201: json::InsideExDepositCreated
+
+http/api/post/api/payout/merchant/create:
+  summary: "A payout (InsideExPp.cpp:919-968)"
+  operationId: createPayout
+  body: json::InsideExPayoutRequest
+  responses:
+    201: json::InsideExPayoutCreated

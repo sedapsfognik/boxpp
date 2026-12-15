@@ -1,0 +1,7 @@
+name: PayplacePaymentInvoiceCreateData
+type: object
+description: >
+  The invoice to create, as a JSON:API resource.
+properties:
+  type: string # PayplaceTrxType payment-invoices
+  attributes: PayplacePaymentInvoiceCreateAttributes

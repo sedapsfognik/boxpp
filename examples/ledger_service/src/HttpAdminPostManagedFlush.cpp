@@ -15,7 +15,7 @@ Receipt postItem(const ManagedFlushed& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, ManagedFlushed, items)
+BOXPP_HTTP(LedgerService, ManagedFlushed items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

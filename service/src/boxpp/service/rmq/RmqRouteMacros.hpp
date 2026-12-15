@@ -25,7 +25,7 @@
 // The handler .cpp:
 //
 //   #include "generated/cpp/service/MyService/endpoints/RmqDemoCommandsStoreNote.hpp"
-//   BOXPP_RMQ(MyService, StoreNote, body)       // body: the validated StoreNote
+//   BOXPP_RMQ(MyService, StoreNote body)        // body: the validated StoreNote
 //   {
 //     return boxpp::RmqResult<NoteStored>(...); // published on the response's exchange / routing key
 //   }
@@ -64,7 +64,7 @@
 // The route helper of the handler on the current line (RouteHelper.hpp).
 #define BOXPP_RMQ_HELPER_ BOXPP_CONCAT(RmqRouteHelper_, __LINE__)
 
-// BOXPP_RMQ(Service, Model, body) expands to, in order:
+// BOXPP_RMQ(Service, Model body) expands to, in order:
 //   1. RmqRouteHelper_<line>: a struct that derives from Service and declares the handler,
 //      `boxpp::RmqResult<Response> handler(std::shared_ptr<Model> body)` (RmqResult<void>, that is
 //      RmqAck, without a `response:`);
@@ -72,9 +72,13 @@
 //      connection, queue, family value, label and response from the endpoint header, and a route
 //      function that runs the handler through boxpp::callRmqHandler;
 //   3. the start of the handler's definition: the braces after the macro are its body.
-#define BOXPP_RMQ(ServiceType, ModelType, paramName)                                                                                                           \
+// The kinds a RabbitMQ handler takes: its message, `body`.
+#define BOXPP_RMQ_TAKES_body true
+
+#define BOXPP_RMQ_PAIR_(ServiceType, ModelType, paramName)                                                                                                     \
   namespace                                                                                                                                                    \
   {                                                                                                                                                            \
+  static_assert(BOXPP_RMQ_TAKES_##paramName, "a RabbitMQ handler takes its message as `body`: BOXPP_RMQ(Service, Model body)");                                \
   struct BOXPP_RMQ_HELPER_ : ServiceType                                                                                                                       \
   {                                                                                                                                                            \
     boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName);                                              \
@@ -103,3 +107,6 @@
   });                                                                                                                                                          \
   }                                                                                                                                                            \
   boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> BOXPP_RMQ_HELPER_::handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName)
+
+// BOXPP_RMQ(Service, Model body): the parameter split into its model and its kind (RouteMacros.hpp).
+#define BOXPP_RMQ(ServiceType, parameter) BOXPP_CALL_(BOXPP_RMQ_PAIR_, (ServiceType, BOXPP_SPLIT_(parameter)))

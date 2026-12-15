@@ -1,0 +1,8 @@
+name: FourBillPoint
+type: object
+description: >
+  The `point` object of a deposit or a payout: where 4bill sends the player back (deposits only) and where it
+  nudges us when the transaction changes (our uuid in the path).
+properties:
+  return_url: optional<string> # deposits: result_url + uuid
+  callback_url: string

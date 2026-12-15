@@ -1,0 +1,8 @@
+name: NewLedgerPostingData
+type: object
+description: >
+  A ledger operation to add to the outbox.
+properties:
+  transaction_uuid: uuid
+  call: LedgerCall
+  body: PspPayload

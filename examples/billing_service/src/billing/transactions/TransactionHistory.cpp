@@ -1,0 +1,150 @@
+#include "billing/transactions/TransactionHistory.hpp"
+
+#include "billing/app/Billing.hpp"
+#include "billing/core/ExpectValid.hpp"
+#include "billing/core/Failures.hpp"
+#include "billing/storage/PaymentRows.hpp"
+#include "billing/transactions/PaymentGroups.hpp"
+#include "billing/transactions/ReportCsv.hpp"
+#include "billing/transactions/ReportDays.hpp"
+#include "billing/transactions/TransactionViews.hpp"
+#include "generated/cpp/models/TransactionPageValidator.hpp"
+#include "generated/cpp/models/TransactionReportValidator.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace billing::transactions
+{
+
+namespace
+{
+
+std::uint64_t searchedLimit(const TransactionSearch& search) noexcept
+{
+  return search.limit() ? search.limit()->value() : 10;
+}
+
+std::uint64_t searchedOffset(const TransactionSearch& search) noexcept
+{
+  return search.offset() ? search.offset()->value() : 0;
+}
+
+// A search's day bound, or the default when it names none; std::nullopt inside when the day isn't a date.
+Outcome<std::optional<std::chrono::system_clock::time_point>>
+bound(const std::optional<billing_api::DateText>& day, bool end, const std::optional<std::chrono::system_clock::time_point>& otherwise) noexcept
+{
+  if (!day)
+  {
+    return Outcome<std::optional<std::chrono::system_clock::time_point>>::of(otherwise);
+  }
+  const std::optional<std::chrono::system_clock::time_point> time = end ? dayEnd(*day) : dayStart(*day);
+  if (!time)
+  {
+    // TODO(billing): today an impossible date is read by std::get_time into whatever mktime makes of it
+    // (UT:59-65); here it is a 400.
+    return Outcome<std::optional<std::chrono::system_clock::time_point>>::fail(badRequest("not a date: " + day->value()));
+  }
+  return Outcome<std::optional<std::chrono::system_clock::time_point>>::of(time);
+}
+
+// The searched payments at their latest rows, newest first, and how many there are; the page from `offset`,
+// at most `limit` (getTransactionsJson, GE:358-493).
+Outcome<std::vector<PaymentTransactionData>> searched(Billing& billing,
+                                                      const billing_api::PlayerId& player,
+                                                      const TransactionSearch& search,
+                                                      const std::optional<std::chrono::system_clock::time_point>& from,
+                                                      const std::optional<std::chrono::system_clock::time_point>& to) noexcept
+{
+  if (from && to && *from > *to)
+  {
+    // TODO(billing): today RequestTransactionsErrorCode::InvalidTimerange, an enum billing doesn't have; the 400
+    // carries no code.
+    return Outcome<std::vector<PaymentTransactionData>>::fail(badRequest("'time_from' is greater than 'time_to'"));
+  }
+  // TODO(billing): today one grouped SQL query pages in the database (GE:401-450); here the player's rows are
+  // read and grouped in memory.
+  const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().read<std::vector<PaymentTransactionData>>(
+    [&player](BillingTx& tx)
+    {
+      return storage::allPlayerRows(tx, player);
+    });
+  if (!rows.ok())
+  {
+    return rows;
+  }
+  return Outcome<std::vector<PaymentTransactionData>>::of(latestOfPayments(*rows.value, from, to, searchedStatuses(search.statuses())));
+}
+
+std::vector<TransactionView> pageOf(const std::vector<PaymentTransactionData>& latest, std::uint64_t offset, std::uint64_t limit) noexcept
+{
+  std::vector<TransactionView> views;
+  const std::uint64_t total = static_cast<std::uint64_t>(latest.size());
+  const std::uint64_t end   = std::min(total, offset + limit);
+  for (std::uint64_t index = offset; index < end; ++index)
+  {
+    views.push_back(transactionView(latest.at(index), false));
+  }
+  return views;
+}
+
+} // namespace
+
+Outcome<TransactionPage> transactionPage(Billing& billing, const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
+{
+  const std::uint32_t limitMax                                             = billing.settings().transactions_history_max_count();
+  const Outcome<std::optional<std::chrono::system_clock::time_point>> from = bound(search.from(), false, std::nullopt);
+  const Outcome<std::optional<std::chrono::system_clock::time_point>> to   = bound(search.to(), true, std::nullopt);
+  if (!from.ok() || !to.ok())
+  {
+    return Outcome<TransactionPage>::fail(from.ok() ? *to.failure : *from.failure);
+  }
+  const Outcome<std::vector<PaymentTransactionData>> latest = searched(billing, player, search, *from.value, *to.value);
+  if (!latest.ok())
+  {
+    return Outcome<TransactionPage>::fail(*latest.failure);
+  }
+  const std::uint64_t limit = std::min<std::uint64_t>(searchedLimit(search), limitMax);
+  return Outcome<TransactionPage>::of(expectValid(TransactionPageValidator::create(TransactionPage::Fields{
+                                                    .data      = pageOf(*latest.value, searchedOffset(search), limit),
+                                                    .total     = static_cast<std::uint64_t>(latest.value->size()),
+                                                    .limit_max = limitMax,
+                                                  }),
+                                                  "TransactionPage"));
+}
+
+Outcome<TransactionReport> transactionReport(Billing& billing, const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
+{
+  const std::uint32_t limitMax = billing.settings().transactions_report_limit();
+  if (searchedLimit(search) > limitMax)
+  {
+    // TODO(billing): today RequestTransactionsErrorCode::MaximumTransactionLimitFailed, an enum billing doesn't have;
+    // the 400 carries no code.
+    return Outcome<TransactionReport>::fail(badRequest("maximum transactions limit is: " + std::to_string(limitMax)));
+  }
+  const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
+  const std::chrono::system_clock::time_point defaultFrom =
+    now - std::chrono::seconds(static_cast<std::int64_t>(billing.settings().default_request_transactions_period_in_days()) * 86400);
+  const Outcome<std::optional<std::chrono::system_clock::time_point>> from = bound(search.from(), false, defaultFrom);
+  const Outcome<std::optional<std::chrono::system_clock::time_point>> to   = bound(search.to(), true, now);
+  if (!from.ok() || !to.ok())
+  {
+    return Outcome<TransactionReport>::fail(from.ok() ? *to.failure : *from.failure);
+  }
+  const Outcome<std::vector<PaymentTransactionData>> latest = searched(billing, player, search, *from.value, *to.value);
+  if (!latest.ok())
+  {
+    return Outcome<TransactionReport>::fail(*latest.failure);
+  }
+  // TODO(billing): review — changed from today: today's formatter iterates the {data, meta} answer instead of its
+  // data array and calls value() on an array, which throws: the formatted report always answers 500 (GE:495-528,
+  // 913-916). Here it formats the page as that code means to.
+  const std::vector<TransactionView> views = pageOf(*latest.value, searchedOffset(search), std::min<std::uint64_t>(searchedLimit(search), limitMax));
+  return Outcome<TransactionReport>::of(
+    expectValid(TransactionReportValidator::create(TransactionReport::Fields{.report = transactionsCsv(views)}), "TransactionReport"));
+}
+
+} // namespace billing::transactions

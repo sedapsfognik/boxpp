@@ -1,0 +1,13 @@
+name: PlayerPaymentMethodData
+type: object
+description: >
+  A payment method a player used (`player_payment_method`): the provider, the provider's data about it, and the
+  account (a card mask or a full IBAN) a withdrawal may go back to.
+properties:
+  id: PlayerPaymentMethodId
+  player_id: PlayerId
+  psp_id: PspId
+  data: PspPayload # provider-specific text (JSON or a raw webhook body)
+  payment_account: optional<PaymentAccount>
+  payment_method_status_id: PaymentMethodStatus
+  created_at: timestamp

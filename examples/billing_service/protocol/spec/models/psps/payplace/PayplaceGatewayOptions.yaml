@@ -1,0 +1,6 @@
+name: PayplaceGatewayOptions
+type: object
+description: >
+  An invoice's gateway options: the card gate's.
+properties:
+  cardgate: PayplaceCardgate

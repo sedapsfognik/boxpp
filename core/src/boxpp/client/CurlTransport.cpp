@@ -1,7 +1,12 @@
+#include <cctype>
 #include <cstdint>
+#include <map>
 #include <utility>
 
+#include <boxpp/CheckedAccess.hpp>
 #include <boxpp/client/CurlTransport.hpp>
+
+#include <string_view>
 
 namespace boxpp
 {
@@ -45,10 +50,16 @@ HttpClientResponse CurlTransport::post(const std::string& url,
   return perform(url, "POST", body, contentType, headers, timeoutMs);
 }
 
-std::size_t CurlTransport::writeCallback(char* ptr, std::size_t size, std::size_t nmemb, std::string* buf) noexcept
+std::size_t CurlTransport::writeCallback(char* data, std::size_t size, std::size_t count, void* userdata) noexcept
 {
-  buf->append(ptr, size * nmemb);
-  return size * nmemb;
+  const std::size_t length = size * count;
+  if (!data || !userdata)
+  {
+    return length;
+  }
+  std::string& body = *static_cast<std::string*>(userdata); // safe: CURLOPT_WRITEDATA is the response's body
+  body.append(data, length);                                // safe: curl hands `length` bytes
+  return length;
 }
 
 HttpClientResponse CurlTransport::perform(const std::string& url,
@@ -62,15 +73,18 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
   CURL* const curl  = handle.get();
   if (!curl)
   {
-    return {0, {}, "curl_easy_init() failed"};
+    return {0, {}, "curl_easy_init() failed", {}};
   }
 
   std::string respBody;
+  std::map<std::string, std::string> respHeaders;
   long statusCode = 0; // curl_easy_getinfo(CURLINFO_RESPONSE_CODE) writes a long
 
   curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
   curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &CurlTransport::writeCallback);
   curl_easy_setopt(curl, CURLOPT_WRITEDATA, &respBody);
+  curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, &CurlTransport::headerCallback);
+  curl_easy_setopt(curl, CURLOPT_HEADERDATA, &respHeaders);
   curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, static_cast<long>(timeoutMs.count()));
 
   curl_slist* slist = nullptr;
@@ -109,7 +123,38 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
     curl_slist_free_all(slist);
   }
 
-  return {static_cast<std::int32_t>(statusCode), "application/json", respBody};
+  return {static_cast<std::int32_t>(statusCode), "application/json", respBody, respHeaders};
+}
+
+std::size_t CurlTransport::headerCallback(char* data, std::size_t size, std::size_t count, void* userdata) noexcept
+{
+  const std::size_t length = size * count;
+  if (!data || !userdata)
+  {
+    return length;
+  }
+  // safe: CURLOPT_HEADERDATA is the response's header map; curl hands `length` bytes
+  addHeaderLine(std::string_view(data, length), *static_cast<std::map<std::string, std::string>*>(userdata));
+  return length;
+}
+
+void CurlTransport::addHeaderLine(const std::string_view line, std::map<std::string, std::string>& headers) noexcept
+{
+  const std::size_t colon = line.find(':');
+  if (colon == std::string_view::npos)
+  {
+    return; // the status line, or the blank line that ends the headers
+  }
+  std::string name(boxpp::slice(line, 0, colon));
+  for (char& character : name)
+  {
+    character = static_cast<char>(std::tolower(static_cast<std::uint8_t>(character)));
+  }
+  const std::string_view rest = boxpp::slice(line, colon + 1);
+  const std::size_t first     = rest.find_first_not_of(" \t");
+  const std::size_t last      = rest.find_last_not_of(" \t\r\n");
+  const std::string value     = first == std::string_view::npos ? std::string() : std::string(boxpp::slice(rest, first, last - first + 1));
+  headers.insert_or_assign(std::move(name), value);
 }
 
 CurlTransport::CurlHandle CurlTransport::takeHandle() noexcept

@@ -1,0 +1,10 @@
+name: KvitumCurrencyCode
+type: integer_enum
+description: >
+  The currencies Kvitum's page and callbacks name, by their ISO 4217 numeric code, sent and received as
+  decimal text (`currency` on the page, `ps_currency` and `shop_currency` in a callback). Today's code
+  knows these three (KvitumPp.cpp:371-404); a deposit is always sent in UAH.
+values:
+  - UAH: 980
+  - USD: 840
+  - EUR: 978

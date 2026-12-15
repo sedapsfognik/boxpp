@@ -4,7 +4,7 @@
 // command, parsed and validated as an EchoText (its one string field takes the
 // whole text) before this body runs.
 
-BOXPP_TG_MESSAGE(DemoService, EchoText, msg)
+BOXPP_TG_MESSAGE(DemoService, boxpp::TgMessage msg, EchoText model)
 {
   bot().sendMessage(msg.chatId, "echo: " + model.text());
 }

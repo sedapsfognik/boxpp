@@ -1,0 +1,14 @@
+name: MonoFopSettings
+type: object
+description: >
+  MonoFop (Monobank acquiring on a FOP account, reached through the CastaPay intermediary): today's
+  payments.casta_pay.* (Settings.cpp:518-525). The CastaPay URL carries its own `?is_test=0|1` query, as
+  today. TODO(billing): mono_fop.create_invoice_url, deposit_description and deposit_item_code served only the
+  never-called direct-to-Monobank flow (MonoFopPp.cpp:277-437) and are not ported.
+properties:
+  deposit_api_address: Url # CastaPay's form endpoint, ?is_test=… included (POKERCASTA_CASTAPAY_DEPOSIT_API_ADDRESS)
+  merchant_api_base_url: Url # Monobank's merchant API, …/api/merchant: the public key is GET <this>/pubkey
+  secret_key: string # Monobank's merchant token, sent as X-Token (a secret)
+  deposit_webhook_url: Url # sent as webhook_url: our callbacks server's /casta_pay/deposit_webhook
+  result_url: Url # the player's page after paying; our uuid is appended (…/depositresult?order_id=)
+  timeout: ms # each call's timeout (today cpprestsdk's default, 30 s)

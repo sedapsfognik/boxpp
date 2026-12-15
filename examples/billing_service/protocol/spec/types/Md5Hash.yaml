@@ -1,0 +1,4 @@
+name: Md5Hash
+type: string
+description: An MD5 digest as 32 lower-case hex digits.
+pattern: '^[0-9a-f]{32}$'

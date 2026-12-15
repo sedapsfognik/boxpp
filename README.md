@@ -909,6 +909,21 @@ values:
   - User
 ```
 
+When the wire strings aren't PascalCase names (another system's API), map each name to its string:
+the name is only the C++ value; the string is its one spelling, written and read everywhere
+(`toString`, `fromString`, a model field), never the name.
+
+```yaml
+name: AnswerType
+type: string_enum
+values:
+  AsyncFormResponse: "async-form-response"
+  Error: "error"
+```
+
+An unknown string is no value at all (`fromString` answers `std::nullopt`, a field fails
+validation), so an enum needs no `Invalid` to stand for "didn't parse".
+
 Reference either one exactly like a primitive:
 
 ```yaml
@@ -1467,7 +1482,7 @@ Generated `<Service><Server>Client.hpp` / `.cpp` (one class per HTTP server, com
 auto transport = std::make_shared<boxpp::CurlTransport>();
 WalletServicePublicClient client(transport, {}, "", "https://api.example.com");
 
-boxpp::ClientResult<Balance> res = client.httpGetBalanceById(params, headers);
+boxpp::ClientResult<Balance> res = client.httpGetBalanceById({.id = walletId}, requestId);
 if (res.ok()) {
     std::cout << res.data->amount() << '\n';
 } else {
@@ -1478,6 +1493,10 @@ if (res.ok()) {
 - `HttpTransport` — inject `CurlTransport` in production (one instance for the process: it keeps
   connections alive and is safe to share across threads) or a mock in tests
 - `ClientResult<T>` / `ClientVoidResult` — result + error + status, `.ok()` helper
+- A method takes each request model as its `Fields` (`{.field = …}`, a `json::array<Model>` body a
+  `std::vector<Model::Fields>`) and builds the model itself, so a caller never builds one: a value
+  the validator refuses is the call's error, with status 0 and nothing sent (`"query: …"`,
+  `"request[2]: …"`). A model the caller already has goes in as `model.fields()`
 - Request models are serialized and responses deserialized with boxpp validators
 
 ### TypeScript client
@@ -1673,7 +1692,7 @@ server, method and path come from the generated endpoint header:
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminGetNotesPublicId.hpp"
 
-BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders, headers, NoteRef, query)   // GET /notes/{public_id}
+BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders headers, NoteRef query)   // GET /notes/{public_id}
 {
   auto found = demo::storage::findNote(*this, query->public_id());
   …
@@ -1744,7 +1763,7 @@ refused at the handshake. The handler:
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/WsPublicGetNote.hpp"
 
-BOXPP_WS(DemoService, GetNote, body)      // body: the validated GetNote
+BOXPP_WS(DemoService, GetNote body)      // body: the validated GetNote
 {
   auto found = demo::storage::findNote(*this, body->public_id());
   if (!found)
@@ -1804,7 +1823,7 @@ and several messages on a queue are one family with their field fixed.
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoCommandsStoreNote.hpp"
 
-BOXPP_RMQ(DemoService, StoreNote, body)    // body: the validated StoreNote
+BOXPP_RMQ(DemoService, StoreNote body)    // body: the validated StoreNote
 {
   auto stored = demo::storage::createNote(*this, *body->note());
   if (!stored.model)
@@ -1884,7 +1903,7 @@ tgbot/main/text:                    # any text that is not a command, on the mai
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/TgSupportLatestNotes.hpp"
 
-BOXPP_TG_MESSAGE(DemoService, LatestNotes, msg)   // model: the validated LatestNotes
+BOXPP_TG_MESSAGE(DemoService, boxpp::TgMessage msg, LatestNotes model)   // model: the validated LatestNotes
 {
   auto notes = demo::storage::latestNotes(*this, model.limit());
   bot().sendMessage(msg.chatId, …);               // bot(): the bot that received it

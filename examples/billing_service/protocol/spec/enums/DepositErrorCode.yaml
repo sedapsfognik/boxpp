@@ -1,0 +1,41 @@
+name: DepositErrorCode
+type: integer_enum
+description: >
+  Why a deposit request or a deposit webhook was refused: account_service's engine::api::DepositErrorCode,
+  same names and numbers (the daily-bonus codes 17-19 are not billing's but keep their numbers). Sent as the
+  `code` of boxpp's Error, by name; today's 0 (InvalidDepositErrorCode) is an Error without a code.
+values:
+  - FundsInvalidAmount: 1
+  - FundsInvalidMoneyType: 2
+  - FundsInvalidCurrency: 3
+  - DepositPreparationFailed: 4
+  - InvalidPaymentProviderId: 5  # TODO(billing): today's wire name; Psp once clients move
+  - ZeroFundsAmount: 6
+  - LackOfRequestedBalance: 7
+  - DepositLimitError: 8
+  - NotSupportedPaymentProvider: 9  # TODO(billing): today's wire name; Psp once clients move
+  - IncorrectPreviousTransactionTypeId: 10
+  - IncorrectNewTransactionTypeId: 11
+  - NoRequestedTransactionsToApproveDepositWebhook: 12
+  - IncorrectDepositWebhookStatus: 13
+  - IncorrectDepositPaymentProvider: 14  # TODO(billing): today's wire name; Psp once clients move
+  - InvalidCardNumber: 15
+  - DepositCurrencyConversionFailed: 16
+  - DailyBonusIsNotAvailable: 17
+  - DailyBonusCooldown: 18
+  - DailyBonusInternalError: 19
+  - DepositEmptyXRealIp: 20
+  - DepositFailToParseStatusResponse: 21
+  - DepositInsufficientData: 22
+  - DepositNoTransactionUuid: 23
+  - DepositPixExtractionFailed: 24
+  - DepositAlreadyFinished: 25
+  - DepositDocumentIdExtractionFailed: 26
+  - DepositDataMismatch: 27
+  - DepositNoRrn: 28
+  - DepositNoApprovalCode: 29
+  - DepositNoAmountOfMoney: 30
+  - DepositNoCurrency: 31
+  - DepositEmailOfPlayerNotFound: 32
+  - DepositAuthorizationFailed: 33
+  - DepositTransactionsPullFailed: 34

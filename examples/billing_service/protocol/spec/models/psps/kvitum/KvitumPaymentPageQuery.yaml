@@ -1,0 +1,20 @@
+name: KvitumPaymentPageQuery
+type: object
+description: >
+  Kvitum's hosted payment page as billing builds it for the player's browser (GET
+  <deposit_base_url>/{lang}/pay?…, KvitumPp.cpp:283-296): no server-to-server call, the URL is the answer
+  of the deposit request. Only amount, currency, shop_id and shop_order_id are signed (`sign`).
+properties:
+  lang: LanguageCode # the page's language, a path segment
+  amount: i64 # whole hryvnias, rounded up: ceil(converted / 100 + fee / 100)
+  currency: KvitumCurrencyCode # always UAH (980)
+  shop_id: u16 # the merchant id
+  sign:
+    type: string
+    pattern: '^[0-9a-f]{64}$' # sha256 hex of "{amount}:{currency}:{shop_id}:{shop_order_id}{secret_key}"
+  shop_order_id: uuid # the deposit's payment transaction
+  failed_url: Url
+  success_url: Url
+  customer_id: PlayerId
+  callback_url: Url
+  callback_rejected_url: Url # the same webhook URL as callback_url

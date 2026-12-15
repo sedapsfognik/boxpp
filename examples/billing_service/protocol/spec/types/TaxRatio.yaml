@@ -1,0 +1,5 @@
+name: TaxRatio
+type: f64
+description: "A country's tax on a withdrawal as a fraction of the amount (`country_tax.ratio`)."
+minimum: 0
+maximum: 1

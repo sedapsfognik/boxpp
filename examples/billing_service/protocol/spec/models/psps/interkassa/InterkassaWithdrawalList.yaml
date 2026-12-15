@@ -1,0 +1,11 @@
+name: InterkassaWithdrawalList
+type: object
+description: >
+  The withdraw API's answer about a payment number (today's InterkassaWithdrawalInfoByPaymentNo,
+  swagger.yaml:14796-14806). `data` is the list of withdrawals; no live code reads an element's fields (the
+  status poller reads data[0].id), and their JSON types are not known from today's code (the swagger said all
+  strings), so it stays JSON.
+properties:
+  status: optional<string>
+  code: optional<i64>
+  data: optional<json>

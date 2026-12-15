@@ -1,0 +1,5 @@
+name: FiscalReceiptId
+type: string
+description: "The fiscal processor's receipt id of a payment."
+minLength: 1
+maxLength: 36

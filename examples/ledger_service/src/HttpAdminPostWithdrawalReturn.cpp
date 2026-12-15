@@ -15,7 +15,7 @@ Receipt postItem(const WithdrawalReturned& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, WithdrawalReturned, items)
+BOXPP_HTTP(LedgerService, WithdrawalReturned items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

@@ -1,0 +1,12 @@
+name: GumBallPayOrderRequest
+type: object
+description: >
+  An order status or create-card-ref request (GumBallPayPp.cpp:302-309, 437-444), sent as multipart/form-data
+  (TODO(boxpp): form:: encoding). control = sha1_hex_lower(login + client_orderid + orderid + control_key).
+properties:
+  client_orderid: uuid # our payment transaction
+  control:
+    type: string
+    pattern: '^[0-9a-f]{40}$'
+  login: string
+  orderid: string # paynet-order-id, as the sale form answered it

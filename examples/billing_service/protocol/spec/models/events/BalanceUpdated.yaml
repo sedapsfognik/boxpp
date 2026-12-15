@@ -1,0 +1,19 @@
+name: BalanceUpdated
+type: BillingEvent
+description: >
+  Tell the player's apps their balance changed and why (today's in-memory BalanceUpdatedNotification, which the
+  game server drained): the reason is the platform's UpdateBalanceReason.
+properties:
+  event:
+    const: BalanceUpdated
+  player_id: PlayerId
+  reason: UpdateBalanceReason
+  transaction_uuid: optional<uuid>
+  psp_id: optional<PspId>
+  delta: optional<FundsOrZero>
+  card_holder_name: optional<string>
+  phone_number: optional<string>
+  crypto_wallet: optional<string>
+  failure_reason_id: optional<u32>
+  resolution_id: optional<PaymentResolution>
+  bonuses_updated: bool # today's BonusesUpdatedNotification after an approved deposit

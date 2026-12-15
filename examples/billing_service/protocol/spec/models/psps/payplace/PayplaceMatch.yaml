@@ -1,0 +1,10 @@
+name: PayplaceMatch
+type: object
+description: >
+  What one of today's ownership checks of a paid Payplace deposit found (PlayerData.cpp:2452-2650): nothing
+  (the payer is the player), or the row that holds the deposit for a PRM and why, for its commentary.
+  TODO(boxpp): a model two folders deep can't name an enum (spec/enums.py find_enum_spec looks one folder up), so
+  the row's type is its number here.
+properties:
+  held_as: optional<u8> # a TransactionType: DepositRefundedByPrmPersonMismatch, …NonVerifiedCard, …NonVerifiedAccount (payplace::heldAs)
+  commentary: optional<string>

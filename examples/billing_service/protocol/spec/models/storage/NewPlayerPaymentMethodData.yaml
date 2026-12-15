@@ -1,0 +1,9 @@
+name: NewPlayerPaymentMethodData
+type: object
+description: >
+  A payment method to save for a player (select-then-insert on player, provider and account).
+properties:
+  player_id: PlayerId
+  psp_id: PspId
+  data: PspPayload
+  payment_account: optional<PaymentAccount>

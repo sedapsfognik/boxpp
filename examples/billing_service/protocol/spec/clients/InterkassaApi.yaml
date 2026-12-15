@@ -1,0 +1,50 @@
+boxpp: "1.0"
+name: InterkassaApi
+type: service
+info:
+  version: 0.1.0
+  title: Interkassa's SCI and withdraw API, as today's InterkassaP2PPp calls them
+  description: >
+    Two products on two base URLs (docs/source-notes/interkassa.md §2), one client built per base URL:
+    SCI (payments.inter_kassa.deposit_api_address) takes the payment form request at the URL itself; the
+    withdraw API (withdrawal_api_address) takes /v1/withdraw. Both POSTs are form-urlencoded, which the client
+    generator can't send (TODO(boxpp): form:: encoding): billing sends them through the transport from one
+    function each (billing::providers::interkassa::InterkassaIntegration) and reads the answers with the models
+    below. The withdraw API authenticates with `Authorization` (the api_key setting, as is) and
+    `Ik-Api-Account-Id` (the checkout's id), which depend on the player's country, so they are headers of the
+    calls. TODO(billing): today TLS verification is off for SCI (InterkassaP2PPp.cpp:614, bug B25); boxpp's
+    transport verifies.
+
+resources:
+  http: [api]
+
+http/api/post/sci:
+  operationId: createPaymentForm
+  summary: "SCI payment form: really POST deposit_api_address itself, form-urlencoded (see the description)"
+  body: multipart::InterkassaPaymentRequest
+  responses:
+    200: json::InterkassaPaymentAnswer
+
+http/api/post/v1/withdraw:
+  operationId: createWithdrawal
+  summary: "A card payout: form-urlencoded (see the description)"
+  headers: [Authorization, Ik-Api-Account-Id]
+  body: multipart::InterkassaWithdrawRequest
+  responses:
+    200: json::InterkassaWithdrawAnswer
+
+http/api/get/v1/withdraw:
+  operationId: withdrawalsByPaymentNo
+  summary: "The withdrawals of one of billing's payment numbers"
+  headers: [Authorization, Ik-Api-Account-Id]
+  query: InterkassaWithdrawalsQuery
+  responses:
+    200: json::InterkassaWithdrawalList
+
+http/api/get/v1/withdraw/{transaction_id}:
+  operationId: withdrawal
+  summary: "One withdrawal by Interkassa's id (the status poller only)"
+  headers: [Authorization, Ik-Api-Account-Id]
+  query: InterkassaWithdrawalPath
+  responses:
+    200: json::InterkassaWithdrawalInfo

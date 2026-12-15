@@ -1,0 +1,8 @@
+name: PayplaceCustomer
+type: object
+description: >
+  The payer or payee as billing sends them: the player and their KYC name and tax id.
+properties:
+  reference_id: string # the player's id in decimal
+  name: string # the KYC full name, "Last First Middle"
+  individual_tax_id: string # the KYC tax id (RNOKPP)

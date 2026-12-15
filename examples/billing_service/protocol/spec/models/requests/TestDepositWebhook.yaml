@@ -1,0 +1,10 @@
+name: TestDepositWebhook
+type: object
+description: >
+  The Test provider's deposit callback (today's POST /public/testpp/deposit_webhook). TODO(billing): today it is
+  public and credits the funds in its body (bug B1); here it is on the admin server, behind the API key.
+properties:
+  internal_transaction_id: PaymentTransactionRowId
+  account: optional<string>
+  funds: Funds
+  status: u8 # 1 approve, 2 decline, 3 queue

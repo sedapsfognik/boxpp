@@ -29,7 +29,7 @@
 // server, its path, the type_id and the response type; the handler .cpp is:
 //
 //   #include "generated/cpp/service/MyService/endpoints/WsPublicJoinTable.hpp"
-//   BOXPP_WS(MyService, JoinTable, body)        // `body`: the validated JoinTable
+//   BOXPP_WS(MyService, JoinTable body)         // `body`: the validated JoinTable
 //   {
 //     return boxpp::WsResult<JoinTableResult>(std::make_shared<JoinTableResult>(...));
 //   }
@@ -64,16 +64,20 @@
 // The route helper of the handler on the current line (RouteHelper.hpp).
 #define BOXPP_WS_HELPER_ BOXPP_CONCAT(WsRouteHelper_, __LINE__)
 
-// BOXPP_WS(Service, Model, body) expands to, in order:
+// BOXPP_WS(Service, Model body) expands to, in order:
 //   1. WsRouteHelper_<line>: a struct that derives from Service and declares the handler,
 //      `boxpp::WsResult<Response> handler(std::shared_ptr<Model> body)`;
 //   2. a constant whose initialiser registers the message type for Service (boxpp::registerRoute):
 //      its server, path, type_id and label from the endpoint header, and a route function that
 //      runs the handler through boxpp::callWsHandler;
 //   3. the start of the handler's definition: the braces after the macro are its body.
-#define BOXPP_WS(ServiceType, ModelType, paramName)                                                                                                            \
+// The kinds a WebSocket handler takes: its message, `body`.
+#define BOXPP_WS_TAKES_body true
+
+#define BOXPP_WS_PAIR_(ServiceType, ModelType, paramName)                                                                                                      \
   namespace                                                                                                                                                    \
   {                                                                                                                                                            \
+  static_assert(BOXPP_WS_TAKES_##paramName, "a WebSocket handler takes its message as `body`: BOXPP_WS(Service, Model body)");                                 \
   struct BOXPP_WS_HELPER_ : ServiceType                                                                                                                        \
   {                                                                                                                                                            \
     boxpp::WsResult<BOXPP_WS_CURRENT_RESPONSE_TYPE> handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName);                                                \
@@ -99,3 +103,6 @@
   });                                                                                                                                                          \
   }                                                                                                                                                            \
   boxpp::WsResult<BOXPP_WS_CURRENT_RESPONSE_TYPE> BOXPP_WS_HELPER_::handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName)
+
+// BOXPP_WS(Service, Model body): the parameter split into its model and its kind (RouteMacros.hpp).
+#define BOXPP_WS(ServiceType, parameter) BOXPP_CALL_(BOXPP_WS_PAIR_, (ServiceType, BOXPP_SPLIT_(parameter)))

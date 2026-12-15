@@ -1,0 +1,6 @@
+name: PlayerPath
+type: object
+description: >
+  The player a public endpoint acts for, from its path (`/players/{player_id}/…`).
+properties:
+  player_id: PlayerId

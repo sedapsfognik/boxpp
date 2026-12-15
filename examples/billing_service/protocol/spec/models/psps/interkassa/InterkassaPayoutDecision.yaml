@@ -1,0 +1,9 @@
+name: InterkassaPayoutDecision
+type: object
+description: >
+  What today's requestWithdrawal decides from its payout POST and the GET by paymentNo that always follows it
+  (InterkassaP2PPp.cpp:563-607): accepted (the GET's answer is kept on the row and answered to the approver) or
+  declined (the text today's code keeps and answers).
+properties:
+  accepted: bool
+  text: string # accepted: the GET's answer as JSON; declined: today's decline text

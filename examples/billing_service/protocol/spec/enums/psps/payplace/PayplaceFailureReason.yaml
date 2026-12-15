@@ -1,0 +1,25 @@
+name: PayplaceFailureReason
+type: integer_enum
+description: >
+  Why Payplace failed a payment (`failure_reason`, today's PayplaceFailureReason, FailureReason.cpp:9-45).
+  The number goes to the player's apps as failure_reason_id. Read leniently (payplace::failureReasonOf):
+  empty or null is Invalid, any other unknown string Unknown ("unknown" itself included, as today).
+values:
+  - Invalid: 0 # kept: no failure_reason from Payplace, sent to the player's apps as failure_reason_id 0
+  - Unknown: 1
+  - LimitCustomerNumberDay: 2
+  - LimitCustomerSumMonth: 3
+  - LimitCardSumMonth: 4
+  - LimitCardNumberDay: 5
+  - CustomerDataEmpty: 6
+  - ForeignCard: 7
+  - VisaBlocked: 8
+string_aliases: # the wire strings (toStringStd gives the first)
+  Invalid: ["invalid"]
+  LimitCustomerNumberDay: ["limit_customer_number_day"]
+  LimitCustomerSumMonth: ["limit_customer_sum_month"]
+  LimitCardSumMonth: ["limit_card_sum_month"]
+  LimitCardNumberDay: ["limit_card_number_day"]
+  CustomerDataEmpty: ["customer_data_empty"]
+  ForeignCard: ["foreign_card"]
+  VisaBlocked: ["visa_blocked"]

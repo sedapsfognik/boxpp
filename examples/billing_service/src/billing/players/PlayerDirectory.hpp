@@ -1,0 +1,39 @@
+#pragma once
+
+#include "billing/core/Outcome.hpp"
+#include "generated/cpp/models/account/BillingPlayerProfile.hpp"
+#include "generated/cpp/models/account/LimitCheckAnswer.hpp"
+#include "generated/cpp/models/account/LimitCheckRequest.hpp"
+#include "generated/cpp/types/PlayerId.hpp"
+
+#include <memory>
+
+namespace billing_api
+{
+class AccountServiceApiPrivateClient; // NOLINT(readability-identifier-naming): generated client
+} // namespace billing_api
+
+namespace billing
+{
+
+/// What billing knows about players: account_service's, through the client generated from
+/// protocol/spec/clients/AccountServiceApi.yaml. Today's code reads these straight from
+/// account_service's tables. TODO(account_service): the endpoints don't exist yet (docs/HANDOVER.md D6).
+class PlayerDirectory
+{
+public:
+  explicit PlayerDirectory(std::shared_ptr<billing_api::AccountServiceApiPrivateClient> client) noexcept;
+
+  /// The player's e-mail, language, traffic country, KYC data and limits. NotFound for an unknown
+  /// player; Unavailable when account_service doesn't answer.
+  Outcome<BillingPlayerProfile> profile(const billing_api::PlayerId& player) const noexcept;
+
+  /// The player-side limits of a payment: Ludoman and the player's own limits (account_service's part
+  /// of today's checkLimits).
+  Outcome<LimitCheckAnswer> checkLimits(const LimitCheckRequest::Fields& request) const noexcept;
+
+private:
+  std::shared_ptr<billing_api::AccountServiceApiPrivateClient> client_;
+};
+
+} // namespace billing

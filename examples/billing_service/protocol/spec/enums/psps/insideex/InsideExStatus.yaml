@@ -1,0 +1,15 @@
+name: InsideExStatus
+type: string_enum
+description: >
+  An InsideEx payment's status as its callbacks send it (case-sensitive, today's InsideExTrxStatus: read only
+  through billing::psps::insideex::statusOf, which takes exactly these spellings). PAID is a deposit's success,
+  CONFIRMED a payout's; note the American CANCELED. Today's "Invalid" (an empty or unknown status) is the absence
+  of a value: statusOf answers std::nullopt.
+values:
+  Pending: "PENDING"
+  Processing: "PROCESSING"
+  Paid: "PAID"
+  Expired: "EXPIRED"
+  Canceled: "CANCELED"
+  Dispute: "DISPUTE"
+  Confirmed: "CONFIRMED"

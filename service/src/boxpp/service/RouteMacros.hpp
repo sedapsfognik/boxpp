@@ -12,7 +12,7 @@
 #define BOXPP_CONCAT(a, b) BOXPP_CONCAT_INNER(a, b)
 
 // BOXPP_PASS_<kind> is the name of a validated parameter inside a handler: the kind itself
-// (BOXPP_HTTP(Service, Note, body) gives the handler a parameter `body`). Only these kinds exist:
+// (BOXPP_HTTP(Service, Note body) gives the handler a parameter `body`). Only these kinds exist:
 // a handler macro with another kind does not compile.
 #define BOXPP_PASS_headers headers
 #define BOXPP_PASS_body body
@@ -20,3 +20,24 @@
 #define BOXPP_PASS_multipart multipart
 #define BOXPP_PASS_query query
 #define BOXPP_PASS_pathParams pathParams
+#define BOXPP_PASS_request request
+
+// Every handler macro takes its parameters written like C++ ones, `Model kind`
+// (BOXPP_HTTP(Service, Note body), BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg, Echo model)).
+// BOXPP_SPLIT_(Model kind) is `Model, kind`: the kind, the parameter's last word, is pasted onto
+// _BOXPP_KIND, which expands to a comma and the kind. Only these kinds have one, so another word
+// leaves the parameter whole and the handler macro gets too few arguments; each transport's macro
+// then checks that the kind is one it takes.
+#define headers_BOXPP_KIND , headers
+#define body_BOXPP_KIND , body
+#define items_BOXPP_KIND , items
+#define multipart_BOXPP_KIND , multipart
+#define query_BOXPP_KIND , query
+#define pathParams_BOXPP_KIND , pathParams
+#define request_BOXPP_KIND , request
+#define msg_BOXPP_KIND , msg
+#define model_BOXPP_KIND , model
+#define BOXPP_SPLIT_(parameter) parameter##_BOXPP_KIND
+// BOXPP_CALL_(macro, (arguments)) calls `macro` once the arguments are expanded, so the commas
+// BOXPP_SPLIT_ made separate them.
+#define BOXPP_CALL_(macro, arguments) macro arguments

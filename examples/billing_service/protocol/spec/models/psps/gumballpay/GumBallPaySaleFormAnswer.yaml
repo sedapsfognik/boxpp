@@ -1,0 +1,14 @@
+name: GumBallPaySaleFormAnswer
+type: object
+description: >
+  The sale form's `key=value&…` answer (GumBallPayPp.cpp:221-242). Paynet's keys are hyphenated
+  (paynet-order-id): they are read with '-' as '_' (TODO(boxpp): wire names). Every field is optional, as today's
+  code reads each with a default of "".
+properties:
+  type: optional<string> # a GumBallPayAnswerType: async-form-response is a link
+  paynet_order_id: optional<string>
+  merchant_order_id: optional<string>
+  serial_number: optional<string>
+  redirect_url: optional<string> # percent-encoded once
+  error_code: optional<string>
+  error_message: optional<string>

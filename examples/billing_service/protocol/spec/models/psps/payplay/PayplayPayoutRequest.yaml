@@ -1,0 +1,11 @@
+name: PayplayPayoutRequest
+type: object
+description: >
+  POST {base_url}/private-api/{slug}/withdrawal: a USDT payout (PayplayPp.cpp:884-893). Fields in alphabetical
+  order, as today's JSON writes them.
+properties:
+  amount: string # "%.2f" of the USDT cents / 100
+  currency: string # "USDT"
+  external_id: string # the withdrawal's transaction uuid
+  network: string # a PayplayNetwork: "TRC20"
+  wallet: string # the withdrawal request's crypto_wallet

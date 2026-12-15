@@ -1,0 +1,6 @@
+name: InterkassaWithdrawalPath
+type: object
+description: >
+  GET /v1/withdraw/{transaction_id}: one withdrawal by Interkassa's own id.
+properties:
+  transaction_id: u64

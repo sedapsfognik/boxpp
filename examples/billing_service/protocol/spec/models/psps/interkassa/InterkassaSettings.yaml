@@ -1,0 +1,25 @@
+name: InterkassaSettings
+type: object
+description: >
+  Interkassa's settings (today's payments.inter_kassa.*, Settings.cpp:450-476). Two products: SCI for deposits
+  (signed with `secret_key`) and the withdraw API (the `api_key` header). Secrets come from the environment;
+  never commit real values.
+properties:
+  api_key: # secret: sent as is as the withdraw API's Authorization header (e.g. "Basic <base64>")
+    type: string
+    minLength: 1
+  secret_key: # secret: SCI's signing key (the deposit form and its webhook)
+    type: string
+    minLength: 1
+  deposit_api_address: Url # SCI: the payment form request goes to this URL itself
+  deposit_description: string # ik_desc
+  deposit_webhook_url: Url # ik_ia_u: billing's callbacks URL of /interkassa/deposit_webhook
+  result_url: Url # ik_result_url's prefix; the transaction uuid is appended
+  withdrawal_api_address: Url # the withdraw API's base: /v1/withdraw is appended (TODO(billing): today's template already ends in /v1/withdraw, bug B4)
+  timeout: ms # each call's timeout (today none was set: cpprest's 30 s)
+  checkouts: array<InterkassaCheckout>
+  withdrawal_poll_count: optional<u32> # the status poller's batch (today's withdrawal_refresh_thread.transactions_count); the poller is not scheduled
+  withdrawal_confirm_window_ms: optional<u64> # the poller's approval window (today's withdrawal_allowed_milliseconds_number_to_confirm_transaction)
+  test_key: optional<string> # TODO(billing): read today, never used (Settings.cpp)
+  user_id: optional<string> # TODO(billing): never read today
+  postpone_url: optional<string> # TODO(billing): read today, never used

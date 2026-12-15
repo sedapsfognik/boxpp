@@ -1,0 +1,13 @@
+name: PayplayStatus
+type: string_enum
+description: >
+  A Payplay transaction's status as its callbacks send it (case-sensitive, today's PayplayTrxStatus: read only
+  through billing::psps::payplay::statusOf, which takes exactly these spellings). DECLINED applies to payouts only
+  ("topup has no declination status"). Today's "Invalid" (an empty or unknown status) is the absence of a value:
+  statusOf answers std::nullopt.
+values:
+  Init: "INIT"
+  Open: "OPEN"
+  Complete: "COMPLETE"
+  Declined: "DECLINED"
+  PendingWithdrawal: "PENDING_WITHDRAWAL"

@@ -1,0 +1,4 @@
+name: CardNumber
+type: string
+description: 'A full card number (PAN). Only ever in a request to a provider; never stored or logged in full.'
+pattern: '^[0-9]{12,19}$'

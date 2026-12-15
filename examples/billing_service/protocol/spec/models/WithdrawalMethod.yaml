@@ -1,0 +1,10 @@
+name: WithdrawalMethod
+type: object
+description: >
+  A method a withdrawal may or must go to.
+properties:
+  deposit_id: optional<PaymentTransactionRowId>
+  player_payment_method_id: PlayerPaymentMethodId
+  psp_id: PspId
+  account: string
+  funds: FundsOrZero

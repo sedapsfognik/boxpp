@@ -1,0 +1,8 @@
+name: UnityFinanceRedirect
+type: object
+description: >
+  What UnityFinance's process call answered (UnityFinancePp.cpp:510-524): the Location to send the player to, and
+  the answer as today's code keeps it on the link row, {"body": <the body>, "headers": {<name>: <value>}}.
+properties:
+  location: string
+  answer: string # JSON text

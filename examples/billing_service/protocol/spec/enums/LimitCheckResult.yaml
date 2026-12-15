@@ -1,0 +1,30 @@
+name: LimitCheckResult
+type: integer_enum
+description: >
+  What a deposit or withdrawal limit check concluded: account_service's UpdateBalanceResultCode, the values
+  the payment checks give, same names and numbers (the game-side ones are left out). Updated allows the
+  whole amount; Partially… less than asked, which a deposit or a withdrawal still refuses; Failed… nothing.
+values:
+  - Updated: 1
+  - FailedInternally: 2
+  - FailedDueToLowBalance: 3
+  - FailedDueToPlayerDepositLimit: 8
+  - FailedDueToGlobalDepositLimit: 9
+  - FailedDueToGlobalWithdrawalLimit: 10
+  - FailedDueToPaymentProviderLimit: 11  # TODO(billing): today's wire name; Psp once clients move
+  - FailedDueToZeroDepositsLimit: 12
+  - PartiallyUpdatedDueToLowBalance: 16
+  - PartiallyUpdatedDueToPlayerDepositLimit: 17
+  - PartiallyUpdatedDueToGlobalDepositLimit: 18
+  - PartiallyUpdatedDueToGlobalWithdrawalLimit: 19
+  - PartiallyUpdatedDueToPaymentProviderLimit: 20  # TODO(billing): today's wire name; Psp once clients move
+  - FailedDueToMandatoryWithdrawalRemainderLimit: 21
+  - MandatoryWithdrawalRemainderLimitCrossed: 22
+  - PartiallyUpdatedDueToBalanceRemainder: 23
+  - FailedDueToInvalidFunds: 24
+  - FailedDueToLudomanDatabase: 30
+  - FailedDueToLudomanDatabaseCheckFailedDueToInternalError: 31
+  - FailedDueToLudomanDatabaseCheckFailedDueToExternalError: 32
+  - FailedDueDepositAndWithdrawalPaymentAccountMismatch: 33
+  - FailedDueToUnacceptableCard: 34
+  - FailedDueToNoDeposits: 35

@@ -8,7 +8,7 @@
 // boxpp::TgMessage (chatId, fromUser, text, command, args). The message is
 // logged when the bot's log flags ask for it.
 
-BOXPP_TG_MESSAGE(DemoService, Start, msg)
+BOXPP_TG_MESSAGE(DemoService, boxpp::TgMessage msg, Start model)
 {
   bot().sendMessage(msg.chatId, "Hello, @" + msg.fromUser + "! '" + getServiceName() + "' is online. Commands:" + boxpp::tgMenuText(bot().menu()));
 }

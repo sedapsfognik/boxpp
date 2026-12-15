@@ -1,0 +1,7 @@
+name: LimitCheckAnswer
+type: object
+description: >
+  What account_service allows: its result and the amount it allows.
+properties:
+  result: LimitCheckResult
+  allowed: CentsOrZero

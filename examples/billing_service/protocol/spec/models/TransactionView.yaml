@@ -1,0 +1,18 @@
+name: TransactionView
+type: object
+description: >
+  A payment transaction as a player sees it: its latest status (today's POST /public/transaction answer).
+properties:
+  uuid: uuid
+  psp_id: PspId
+  psp: string
+  money_type_id: MoneyType
+  currency_id: Currency
+  amount: Cents
+  fee: CentsOrZero
+  type_id: TransactionType
+  resolution_id: optional<PaymentResolution>
+  date: timestamp
+  risk_comment: optional<string>
+  failure_reason_id: optional<u32>
+  bonuses: array<json> # TODO(billing): bonuses are account_service's

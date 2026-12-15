@@ -16,7 +16,7 @@ Receipt postItem(const EntryReversed& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, EntryReversed, items)
+BOXPP_HTTP(LedgerService, EntryReversed items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

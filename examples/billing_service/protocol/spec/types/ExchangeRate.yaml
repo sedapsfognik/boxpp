@@ -1,0 +1,4 @@
+name: ExchangeRate
+type: f64
+description: 'How many units of the target currency one unit of the source currency buys: to_amount = from_amount x rate.'
+minimum: 0.0000001

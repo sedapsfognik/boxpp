@@ -1,0 +1,11 @@
+name: MonoFopInvoiceWebhook
+type: object
+description: >
+  What billing reads of Monobank's invoice-status webhook (MonoFopPp.cpp:63-270); Monobank sends more
+  (amount, ccy, finalAmount, dates, paymentInfo), kept only in the row's response column. Every field is
+  optional, as today's code reads each with a default of "".
+properties:
+  destination: optional<string> # "<description> <our uuid>": the uuid is the text after the last space
+  status: optional<string> # a MonoFopInvoiceStatus; any other value is unknown
+  invoiceId: optional<string> # Monobank's invoice id, stored as the row's provider id
+  reference: optional<string> # our uuid in the direct flow (not used, MonoFopPp.cpp:69-70)

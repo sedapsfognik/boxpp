@@ -1,0 +1,7 @@
+name: PayplaceInvoiceRefData
+type: object
+description: >
+  An invoice by Payplace's id.
+properties:
+  id: string
+  type: string # PayplaceTrxType payment-invoices

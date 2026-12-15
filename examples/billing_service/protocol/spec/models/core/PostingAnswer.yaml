@@ -1,0 +1,8 @@
+name: PostingAnswer
+type: object
+description: >
+  The ledger's answer to one outbox posting: the verdict and, when it was refused or unavailable, why.
+properties:
+  verdict: PostingVerdict
+  result: optional<PostingResult> # the ledger's own result, when it answered
+  error: optional<string>

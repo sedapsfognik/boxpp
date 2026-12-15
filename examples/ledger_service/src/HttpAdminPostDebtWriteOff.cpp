@@ -15,7 +15,7 @@ Receipt postItem(const DebtWrittenOff& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, DebtWrittenOff, items)
+BOXPP_HTTP(LedgerService, DebtWrittenOff items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

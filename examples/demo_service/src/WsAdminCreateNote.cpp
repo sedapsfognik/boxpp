@@ -7,7 +7,7 @@
 // twin of POST /notes (admin HTTP server): the same storage call, another transport.
 // Replies with the stored Note.
 
-BOXPP_WS(DemoService, CreateNote, body)
+BOXPP_WS(DemoService, CreateNote body)
 {
   boxpp::CreateResult<Note> stored = demo::storage::createNote(*this, body->note());
   if (!stored.model)

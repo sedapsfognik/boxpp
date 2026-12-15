@@ -1,0 +1,10 @@
+name: PayplacePayoutInvoiceCreateData
+type: object
+description: >
+  The payout to create, as a JSON:API resource. Its attributes are a PayplacePayoutInvoiceAttributes plus
+  `fields` (the IBAN or the card number), which no model may name: TODO(boxpp): a field named `fields`
+  (spec/models.py refuses it); the attributes are that model's JSON with `fields` added by hand
+  (payplace::payoutInvoice).
+properties:
+  type: string # PayplaceTrxType payout-invoices
+  attributes: json

@@ -1,0 +1,9 @@
+name: TestWithdrawalWebhookStatus
+type: integer_enum
+description: >
+  What the Test provider's withdrawal callback reports (account_service's engine::api::WithdrawalWebhookStatuses,
+  same names and numbers; not the deposit callback's numbers): its `status`.
+values:
+  - WithdrawalWebhookApprove: 0
+  - WithdrawalWebhookDecline: 1
+  - WithdrawalWebhookQueue: 2

@@ -1,0 +1,7 @@
+name: InternalDepositWebhook
+type: object
+description: >
+  Approve or decline an Internal-provider deposit (today's public POST /public/internal/deposit_webhook,
+  bug B2); moved behind the admin API key. The body is the provider's JSON, read by InternalPsp.
+properties:
+  body: json

@@ -1,0 +1,39 @@
+#include "billing/catalog/ExchangeRates.hpp"
+
+#include "billing/app/Billing.hpp"
+#include "billing/core/Failures.hpp"
+#include "generated/cpp/enums/CurrencyConversions.hpp"
+#include "generated/cpp/models/ExchangeRateAnswerValidator.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+namespace billing::catalog
+{
+
+Outcome<ExchangeRateAnswer> exchangeRate(Billing& billing, const ExchangeRateQuery& query) noexcept
+{
+  if (query.from_currency() == query.to_currency())
+  {
+    return Outcome<ExchangeRateAnswer>::fail(badRequest("Similar currency types provided"));
+  }
+  const Outcome<double> rate = billing.exchange().rate(query.from_currency(), query.to_currency());
+  const std::optional<billing_api::ExchangeRate> typed =
+    rate.ok() ? billing_api::ExchangeRate::create(*rate.value).value : std::optional<billing_api::ExchangeRate>();
+  if (!typed)
+  {
+    const std::string error = rate.ok() ? "the rate " + std::to_string(*rate.value) + " is not a rate" : rate.failure->description();
+    return Outcome<ExchangeRateAnswer>::fail(
+      badRequest("No exchange rate found for 'from_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.from_currency()))) +
+                 " and 'to_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.to_currency()))) + ". Error: " + error));
+  }
+  const boxpp::CreateResult<ExchangeRateAnswer> answer = ExchangeRateAnswerValidator::create(ExchangeRateAnswer::Fields{.rate = *typed});
+  if (!answer.model)
+  {
+    return Outcome<ExchangeRateAnswer>::fail(internal("ExchangeRateAnswer: " + answer.error.value_or("")));
+  }
+  return Outcome<ExchangeRateAnswer>::of(*answer.model);
+}
+
+} // namespace billing::catalog

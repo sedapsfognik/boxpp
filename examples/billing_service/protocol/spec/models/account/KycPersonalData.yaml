@@ -1,0 +1,13 @@
+name: KycPersonalData
+type: object
+description: >
+  What KYC (KycAid) knows about a player, as Payplace needs it.
+properties:
+  full_name: optional<string>
+  first_name: optional<string>
+  last_name: optional<string>
+  document_id: optional<string>
+  tax_id: optional<string>
+  birth_date: optional<string>
+  country: optional<string>
+  raw: json # the KycAid answer as today's providers read it

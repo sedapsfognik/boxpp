@@ -15,7 +15,7 @@ Receipt postItem(const PayrollPaid& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, PayrollPaid, items)
+BOXPP_HTTP(LedgerService, PayrollPaid items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

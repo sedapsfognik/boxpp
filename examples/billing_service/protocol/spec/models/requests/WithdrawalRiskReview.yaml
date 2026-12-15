@@ -1,0 +1,15 @@
+name: WithdrawalRiskReview
+type: object
+description: >
+  The Risk Manager's terminal decision (today's POST /private/withdrawal_risk_review, support bot). The comment
+  comes as `comment_object` (structured) or `comment` (text or a legacy object): JSON, parsed by the handler as today.
+properties:
+  action: RiskManagerReviewAction
+  withdrawal_request_uuid: uuid
+  actor_tg_id: optional<string>
+  reviewed_by: optional<json>
+  comment_object: optional<json>
+  comment: optional<json>
+  customer_ip: optional<IpAddress>
+  fail_funds_conversion: optional<bool>
+  fail_withdrawal_preparation: optional<bool>

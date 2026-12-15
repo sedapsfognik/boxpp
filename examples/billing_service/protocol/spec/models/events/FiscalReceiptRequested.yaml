@@ -1,0 +1,8 @@
+name: FiscalReceiptRequested
+type: BillingEvent
+description: >
+  A receipt the fiscal processor should issue (Payplace card deposits): its request as today's JSON.
+properties:
+  event:
+    const: FiscalReceiptRequested
+  request: json

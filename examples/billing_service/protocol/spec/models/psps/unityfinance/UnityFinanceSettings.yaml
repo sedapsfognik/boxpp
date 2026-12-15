@@ -1,0 +1,23 @@
+name: UnityFinanceSettings
+type: object
+description: >
+  UnityFinance's settings (today's payments.unityfinance.*, Settings.cpp:551-560). Secrets come from the
+  environment; never commit real values.
+properties:
+  base_url: Url # the full URL of the "process" call: nothing is appended
+  checkout_id:
+    type: string
+    minLength: 1
+  signature_key: # secret: signs the process call and verifies the webhooks
+    type: string
+    minLength: 1
+  deposit_description: string # ik_desc
+  deposit_webhook_url: Url # ik_ia_u: billing's callbacks URL of /unityfinance/deposit_webhook
+  request_boundary: # the multipart boundary of the process call
+    type: string
+    minLength: 1
+    maxLength: 70
+  result_url: Url # ik_result_url's prefix; the transaction uuid is appended
+  timeout: ms # the process call's timeout (today none was set: cpprest's 30 s)
+  api_key: optional<string> # TODO(billing): read at start today but never used (Settings.cpp:552); kept optional
+  user_id: optional<string> # TODO(billing): never used today (Settings.cpp:560)

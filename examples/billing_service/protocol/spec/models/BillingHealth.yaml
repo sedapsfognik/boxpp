@@ -1,0 +1,6 @@
+name: BillingHealth
+type: object
+description: >
+  The service answers.
+properties:
+  status: string

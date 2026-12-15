@@ -1,0 +1,6 @@
+name: InterkassaWithdrawalsQuery
+type: object
+description: >
+  GET /v1/withdraw?paymentNo=<uuid>: the withdrawals Interkassa has for one of billing's payment numbers.
+properties:
+  paymentNo: uuid

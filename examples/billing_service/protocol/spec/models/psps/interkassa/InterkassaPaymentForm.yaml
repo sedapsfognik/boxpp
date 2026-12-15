@@ -1,0 +1,8 @@
+name: InterkassaPaymentForm
+type: object
+description: >
+  Where SCI sends the player: `action` is the URL billing answers; `method` and `parameters` are ignored, as today.
+properties:
+  action: optional<string>
+  method: optional<string>
+  parameters: optional<json>

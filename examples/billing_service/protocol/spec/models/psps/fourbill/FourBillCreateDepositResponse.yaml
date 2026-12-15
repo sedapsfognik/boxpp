@@ -1,0 +1,8 @@
+name: FourBillCreateDepositResponse
+type: object
+description: >
+  4bill's answer to /transaction/create: `response.result` on success, `error` (code not 0) on a refusal.
+  Both optional, so a refusal still reads as this model.
+properties:
+  response: optional<FourBillDepositAnswer>
+  error: optional<FourBillError>

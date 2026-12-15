@@ -1,0 +1,6 @@
+name: PayplaceCardgate
+type: object
+description: >
+  The card gate's options: tokenize the card (the card invoice's pre-auth).
+properties:
+  tokenize: bool

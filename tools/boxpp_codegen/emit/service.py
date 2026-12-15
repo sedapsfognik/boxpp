@@ -874,7 +874,7 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESULT {result_class_name(operation)}\n"
 
     # Whether the body is a JSON list of the body model: the handler takes it as `items`
-    header_content += f"\n// The body is a JSON list (array<Model>): BOXPP_HTTP(Service, Model, items)\n"
+    header_content += f"\n// The body is a JSON list (array<Model>): BOXPP_HTTP(Service, Model items)\n"
     header_content += f"#define BOXPP_ENDPOINT_{op_name}_REQUEST_ARRAY {'true' if operation.get('bodyArray') else 'false'}\n"
     
     # Add request content type from consumes specification

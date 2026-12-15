@@ -1,0 +1,11 @@
+name: FourBillFoundTransaction
+type: object
+description: >
+  `response` of /transaction/find. Every field optional: today's code reads each with a default
+  (Pix.cpp:428-502), and checks what it needs.
+properties:
+  id: optional<u64> # 4bill's id (default 0)
+  status: optional<i64> # FourBillStatus as a number (default 0, New); a number it doesn't list is "invalid"
+  amount: optional<i64> # what was paid, minor units (default 0)
+  amount_currency: optional<string>
+  payer: optional<FourBillFoundFields> # `fields` on the wire: TODO(boxpp): wire names (a field can't be named fields); FourBillTransport renames it

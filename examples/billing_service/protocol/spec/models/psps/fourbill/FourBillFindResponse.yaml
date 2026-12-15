@@ -1,0 +1,7 @@
+name: FourBillFindResponse
+type: object
+description: >
+  4bill's answer to /transaction/find.
+properties:
+  response: optional<FourBillFoundTransaction>
+  error: optional<FourBillError>

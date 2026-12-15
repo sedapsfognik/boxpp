@@ -1,6 +1,8 @@
 // The generated C++ clients (generated/cpp/client/DemoService<Server>Client.hpp) against a
 // recording transport (tests/RecordingTransport.hpp): it must compile, and each method must send
-// the request the service's spec describes. Run by the Docker build's tester stage.
+// the request the service's spec describes. A method takes the request models' Fields and builds
+// the models itself, so a value their validator refuses is the call's error and nothing is sent.
+// Run by the Docker build's tester stage.
 
 #include "generated/cpp/client/DemoServiceAdminClient.hpp"
 #include "generated/cpp/client/DemoServicePublicClient.hpp"
@@ -9,6 +11,7 @@
 #include "tests/RecordedRequest.hpp"
 #include "tests/RecordingTransport.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <iostream>
 #include <memory>
@@ -51,7 +54,7 @@ int main()
     return 1;
   }
   transport->reply.body = R"({"id": 1, "public_id": "550e8400-e29b-41d4-a716-446655440000", "title": "t", "text": "x", "created_at": 0})";
-  admin.httpDemoGetNote(*ref.model, std::string("6f1c2b1a-0000-4000-8000-000000000001"));
+  admin.httpDemoGetNote(ref.model->fields(), std::string("6f1c2b1a-0000-4000-8000-000000000001"));
   expect(transport->last.method == "GET", "GET note: method");
   expect(transport->last.url == "http://localhost:9081/notes/550e8400-e29b-41d4-a716-446655440000",
          "GET note: uuid path parameter, not in the query string (" + transport->last.url + ")");
@@ -67,15 +70,26 @@ int main()
     return 1;
   }
   transport->reply.body = R"({"id": 1, "public_id": "550e8400-e29b-41d4-a716-446655440000", "text": "a b/c?", "pinned": true, "created_at": 1764800000000})";
-  const boxpp::ClientResult<Note> stored = admin.httpDemoCreateNote(*draft.model);
+  const boxpp::ClientResult<Note> stored = admin.httpDemoCreateNote(draft.model->fields());
   expect(transport->last.method == "POST" && transport->last.url == "http://localhost:9081/notes",
          "POST notes: method and URL (" + transport->last.method + " " + transport->last.url + ")");
   expect(transport->last.contentType == "application/json" && transport->last.body.find("a b/c?") != std::string::npos,
          "POST notes: JSON body (" + transport->last.body + ")");
   expect(stored.ok() && stored.data && stored.data->text().value() == "a b/c?", "POST notes: response parsed (" + stored.error.value_or("") + ")");
 
+  // A value the request model refuses (remind_in under a minute) is an error before anything is sent.
+  transport->last                         = {};
+  const boxpp::ClientResult<Note> refused = admin.httpDemoCreateNote({
+    .text      = draft.model->text(),
+    .pinned    = false,
+    .remind_in = std::chrono::milliseconds{1000},
+  });
+  expect(!refused.ok() && refused.statusCode == 0 && refused.error.value_or("").rfind("request: ", 0) == 0,
+         "a refused request is an error (" + refused.error.value_or("") + ")");
+  expect(transport->last.method.empty(), "a refused request is not sent");
+
   // A non-200 answer is an error result.
-  transport->reply                           = {401, "application/json", R"({"error": "no key"})"};
+  transport->reply                           = {401, "application/json", R"({"error": "no key"})", {}};
   const boxpp::ClientResult<NoteList> denied = admin.httpDemoListNotes();
   expect(!denied.ok() && denied.statusCode == 401, "401 is an error result");
 

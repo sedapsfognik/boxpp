@@ -1,0 +1,38 @@
+name: WithdrawalErrorCode
+type: integer_enum
+description: >
+  Why a withdrawal request, approval, cancel or webhook was refused: account_service's
+  engine::api::WithdrawalErrorCode, same names and numbers. Sent as the `code` of boxpp's Error, by name; today's
+  0 (InvalidWithdrawalErrorCode) is an Error without a code.
+values:
+  - FundsExtractionFailed: 1
+  - WithdrawalPreparationFailed: 2
+  - IncorrectWithdrawalWebhookStatus: 3
+  - WithdrawalNoTransactionUuid: 4
+  - NoPaymentProviderWithdrawalError: 5  # TODO(billing): today's wire name; Psp once clients move
+  - GlobalWithdrawalLimitError: 6
+  - WithdrawalPaymentProviderLimitError: 7  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalLowBalanceLimitError: 8
+  - NoRequestedTransactionsToApproveWithdrawalByPrm: 9
+  - InterKassaWithdrawalApprovalFailed: 10
+  - InterKassaWithdrawalDeclinationFailed: 11
+  - TestPaymentProviderWithdrawalApprovalFailed: 12  # TODO(billing): today's wire name; Psp once clients move
+  - TestPaymentProviderWithdrawalDeclinationFailed: 13  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalMandatoryRemainderLimitError: 14
+  - StatusExtractionFailed: 15
+  - WithdrawalDataExtractionFailed: 16
+  - WithdrawalDocumentIdExtractionFailed: 17
+  - FourBillTransactionFindError: 18
+  - WithdrawalInsufficientData: 19
+  - WithdrawalAlreadyFinished: 20
+  - WithdrawalCurrencyConversionFailed: 21
+  - WithdrawalEmailOfPlayerNotFound: 22
+  - PlayerInLudomanDatabase: 23
+  - PlayerInLudomanDatabaseCheckFailedDueToInternalError: 24
+  - PlayerInLudomanDatabaseCheckFailedDueToExternalError: 25
+  - WithdrawalCardNotMatchingDeposit: 26
+  - WithdrawalZeroFundsAmount: 27
+  - WithdrawalInvalidPaymentProviderId: 28  # TODO(billing): today's wire name; Psp once clients move
+  - WithdrawalInvalidCardNumber: 29
+  - WithdrawalNoDeposits: 30
+  - WithdrawalInvalidPaymentMethodId: 31

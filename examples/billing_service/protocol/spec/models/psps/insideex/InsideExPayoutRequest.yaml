@@ -1,0 +1,15 @@
+name: InsideExPayoutRequest
+type: object
+description: >
+  POST {base_url}/api/payout/merchant/create: a payout, flat (no `data` wrapper, unlike a pay link)
+  (InsideExPp.cpp:919-932). Fields in alphabetical order, as today's JSON writes them.
+properties:
+  amount: string # "%.2f" of (ARS cents − a fee computed in the base currency) / 100 (bug B1)
+  callback_url: string # payments.insideex.withdrawal_webhook_url
+  currency: string # "ARS"
+  customer_id: u64 # the player's id, as a number (a pay link sends text)
+  full_name: string # the withdrawal request's card_holder_name
+  ipn: string # the withdrawal request's document_id
+  order_id: string # the withdrawal's transaction uuid
+  pocket_address: string # the withdrawal request's card_number (not cbu_cvu: bug B24)
+  redirect_url: string # result_url + the transaction uuid (the deposit result page)

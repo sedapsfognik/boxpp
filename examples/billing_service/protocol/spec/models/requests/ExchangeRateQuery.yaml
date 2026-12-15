@@ -1,0 +1,7 @@
+name: ExchangeRateQuery
+type: object
+description: >
+  A rate between two currencies (today's POST /public/exchange_rate).
+properties:
+  from_currency: Currency
+  to_currency: Currency

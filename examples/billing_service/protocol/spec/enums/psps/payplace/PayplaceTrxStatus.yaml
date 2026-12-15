@@ -1,0 +1,28 @@
+name: PayplaceTrxStatus
+type: string_enum
+description: >
+  A Payplace invoice's status (`data.attributes.status` of an invoice, a callback or a GET), today's
+  PayplaceTrxStatus (TrxStatus.cpp:9-57). Read leniently (payplace::statusOf): an unknown or missing string is
+  no status (std::nullopt). TODO(billing): partially_processed and terminated are missing from today's string
+  maps (bug B3), so statusOf still reads them as no status; kept. Today: PayplaceTrxStatus.cpp:9-57.
+values:
+  Created: "created" # invoice created, processing not started
+  Expired: "expired" # the invoice's lifetime passed
+  ProcessPending: "process_pending" # result unknown for now
+  Processed: "processed" # paid; a refund or chargeback is still possible
+  ProcessFailed: "process_failed"
+  RefundPending: "refund_pending"
+  PartiallyRefunded: "partially_refunded"
+  Refunded: "refunded"
+  RefundFailed: "refund_failed"
+  ChargedBack: "charged_back"
+  PartiallyChargedBack: "partially_charged_back"
+  Verified: "verified"
+  VerifyFailed: "verify_failed"
+  AuthorizePending: "authorize_pending"
+  Authorized: "authorized" # funds held
+  AuthorizeFailed: "authorize_failed"
+  VoidPending: "void_pending"
+  Voided: "voided" # hold released
+  PartiallyProcessed: "partially_processed" # a payout paid for less than asked
+  Terminated: "terminated" # a payout cancelled before processing

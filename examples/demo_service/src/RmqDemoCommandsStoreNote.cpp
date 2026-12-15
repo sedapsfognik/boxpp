@@ -8,7 +8,7 @@
 // NoteStored event to demo.events / demo.events.note_stored. A database error
 // nacks the message.
 
-BOXPP_RMQ(DemoService, StoreNote, body)
+BOXPP_RMQ(DemoService, StoreNote body)
 {
   const boxpp::CreateResult<Note> stored = demo::storage::createNote(*this, body->note());
   if (!stored.model)

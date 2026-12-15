@@ -1,0 +1,16 @@
+name: LedgerPostingData
+type: object
+description: >
+  One ledger operation billing owes the ledger (`ledger_posting`, the outbox): written in the same billing
+  transaction as the status row that causes it, posted at once, and re-posted by chron/ledger_outbox until the
+  ledger answers. The ledger's idempotency key makes a repeat harmless (docs/DESIGN.md §5).
+properties:
+  id: OutboxRowId
+  transaction_uuid: uuid
+  call: LedgerCall
+  body: PspPayload # the ledger request, as its JSON
+  status: OutboxStatus
+  attempts: Attempts
+  last_error: optional<ErrorText>
+  created_at: timestamp
+  posted_at: optional<timestamp>

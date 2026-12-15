@@ -1,0 +1,7 @@
+name: PayplayExternalCurrency
+type: object
+description: >
+  One entry of a deposit callback's transaction.external_currencies: a fiat amount the crypto paid for.
+properties:
+  currency: optional<string> # a currency code (USD)
+  amount: optional<string> # decimal text in that currency, fee included

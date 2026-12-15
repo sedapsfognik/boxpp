@@ -79,14 +79,14 @@ UseTab: Never
 # The handler macros read as function definitions, so a handler needs no clang-format off/on.
 Macros:
   - BOXPP_HTTP(s)=void s()
-  - BOXPP_HTTP(s,m,k)=void s(m k)
-  - BOXPP_HTTP(s,m1,k1,m2,k2)=void s(m1 k1, m2 k2)
-  - BOXPP_HTTP(s,m1,k1,m2,k2,m3,k3)=void s(m1 k1, m2 k2, m3 k3)
-  - BOXPP_WS(s,m,k)=void s(m k)
-  - BOXPP_RMQ(s,m,k)=void s(m k)
-  - BOXPP_RMQ(s)=void s()
-  - BOXPP_TG_MESSAGE(s,m,k)=void s(m k)
-  - BOXPP_TG_COMMAND(s,m,k)=void s(m k)
+  - BOXPP_HTTP(s,a)=void s(a)
+  - BOXPP_HTTP(s,a,b)=void s(a, b)
+  - BOXPP_HTTP(s,a,b,c)=void s(a, b, c)
+  - BOXPP_HTTP(s,a,b,c,d)=void s(a, b, c, d)
+  - BOXPP_WS(s,a)=void s(a)
+  - BOXPP_RMQ(s,a)=void s(a)
+  - BOXPP_TG_MESSAGE(s,a)=void s(a)
+  - BOXPP_TG_MESSAGE(s,a,b)=void s(a, b)
   - BOXPP_CHRON(s)=void s()
 
 ---

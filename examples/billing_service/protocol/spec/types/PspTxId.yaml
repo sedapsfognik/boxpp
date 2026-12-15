@@ -1,0 +1,5 @@
+name: PspTxId
+type: string
+description: "The provider's own id of a payment (its order, invoice or transaction id), as it sends it."
+minLength: 1
+maxLength: 255

@@ -1,0 +1,7 @@
+name: GlobalLimits
+type: object
+description: >
+  The global deposit and withdrawal limits: daily, weekly, monthly.
+properties:
+  global_withdrawal_limits: array<GlobalLimit>
+  global_deposit_limits: array<GlobalLimit>

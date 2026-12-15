@@ -1,0 +1,4 @@
+name: CountryId
+type: u32
+description: "A country, as the platform numbers it (account_service's `country.id`; 233 is Ukraine)."
+minimum: 1

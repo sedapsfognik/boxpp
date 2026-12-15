@@ -1,0 +1,8 @@
+name: PayplaceFiscalPayout
+type: object
+description: >
+  One payout part on a fiscal receipt.
+properties:
+  rrn: string
+  approval_code: string
+  funds: PayplaceFiscalFunds

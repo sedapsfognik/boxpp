@@ -1,0 +1,6 @@
+name: InterkassaPaymentResult
+type: object
+description: >
+  The `resultData` of SCI's answer.
+properties:
+  paymentForm: optional<InterkassaPaymentForm>

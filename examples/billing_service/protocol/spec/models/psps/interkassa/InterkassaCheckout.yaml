@@ -1,0 +1,13 @@
+name: InterkassaCheckout
+type: object
+description: >
+  One Interkassa checkout (today's payments.inter_kassa.checkouts[], Settings.cpp:139-142): its id, the
+  players' countries it serves (lower-case ISO 3166-1 alpha-2, as today's `geos`) and its purses. Deposits use
+  the `ua` checkout; a withdrawal the one of the player's traffic country. Where several serve one country,
+  the lowest id wins, as today's std::set ordered by id.
+properties:
+  id:
+    type: string
+    minLength: 1
+  geos: array<string>
+  purse_ids: array<InterkassaPurse>

@@ -1,0 +1,10 @@
+name: FourBillMethodSettings
+type: object
+description: >
+  One 4bill method's credentials and ids (today's payments.fourbill.pix.* and payments.fourbill.mercado_pago.*).
+properties:
+  secret_key: string # secret: the auth hash's key
+  payin_service_id: u64 # service_id of a deposit
+  payout_service_id: u64 # service_id of a payout
+  point_id: u64 # auth.point
+  wallet_id: u64 # wallet_id

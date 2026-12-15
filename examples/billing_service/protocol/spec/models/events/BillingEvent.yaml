@@ -1,0 +1,8 @@
+name: BillingEvent
+type: object
+description: >
+  Everything billing publishes on RabbitMQ `events`; `event` names which.
+properties:
+  event:
+    type: string
+    unique: override

@@ -1,0 +1,8 @@
+name: WithdrawalRequestV1
+type: object
+description: >
+  The legacy request (today's POST /public/withdrawal): the system picks the methods (mandatory first).
+properties:
+  funds: Funds
+  psp_id: PspId
+  withdrawal_method_id: optional<PlayerPaymentMethodId>

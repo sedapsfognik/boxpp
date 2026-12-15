@@ -1,0 +1,9 @@
+name: InterkassaWithdrawalCode
+type: integer_enum
+description: >
+  The `code` of Interkassa's answer about one withdrawal, as today's (never started) status poller reads it
+  (InterkassaP2PPp.cpp:1456-1481): 0 paid, 43101 still pending; any other code is a decline. TODO(billing):
+  unverified against Interkassa's documentation (bug B16).
+values:
+  - Paid: 0
+  - Pending: 43101

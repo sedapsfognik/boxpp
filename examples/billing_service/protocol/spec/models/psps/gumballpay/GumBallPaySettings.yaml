@@ -1,0 +1,19 @@
+name: GumBallPaySettings
+type: object
+description: >
+  GumBallPay (Paynet API v2): today's payments.gum_ball_pay.* (Settings.cpp:478-495). The three operation URLs
+  of today's settings are base_url + /<operation>/group/<group_id>, as config.local.template builds them.
+  TODO(billing): deposit_webhook_url (no route, the callback is commented out) and
+  deposit_refresh_thread.transactions_count (never read) are not ported.
+properties:
+  base_url: Url # https://<POKERCASTA_GUMBALLPAY_URL>/paynet/api/v2
+  group_id: string # the endpoint group (GUMBALLPAY_ENDPOINT_GROUP_ID): in every URL and in the sale form's control
+  login: string # the merchant login, in the status and card-ref controls
+  control_key: string # the merchant control key (a secret): every control checksum
+  currency: string # the currency code sent in the sale form (POKERCASTA_GUMBALLPAY_CURRENCY, EUR by default)
+  success_url: Url # redirect_success_url ($WEBSITE_ADDRESS/depositsuccess)
+  fail_url: Url # redirect_fail_url ($WEBSITE_ADDRESS/depositfail)
+  whitelist_emails: array<string> # who gets a card mask to whitelist (POST validate_card)
+  time_allowed_to_use_deposit_link_ms: u32 # the poller expires a link older than this (600000)
+  check_deposit_frequency_ms: u32 # the poller's period (30000); the poller is not scheduled (see GumBallPayPoller)
+  timeout: ms # each call's timeout (today cpprestsdk's default, 30 s)

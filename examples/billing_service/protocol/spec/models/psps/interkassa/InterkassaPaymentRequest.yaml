@@ -1,0 +1,33 @@
+name: InterkassaPaymentRequest
+type: object
+description: >
+  The SCI "process" request for a card deposit (Interkassa "Nova", JSON interface; InterkassaP2PPp.cpp:150-166):
+  every field a form field, sent form-urlencoded to deposit_api_address. `ik_sign` is the signature over every
+  other `ik_` field (billing::providers::interkassa::interkassaSignature), absent until it is signed.
+properties:
+  ik_act:
+    type: string
+    const: process
+  ik_am: # the total in UAH, whole hryvnias rounded up
+    type: string
+    pattern: '^[0-9]+$'
+  ik_co_id:
+    type: string
+    minLength: 1
+  ik_cur: string # UAH
+  ik_customer_first_name: string # the player's first name, empty when account_service has none
+  ik_customer_last_name: string
+  ik_customer_phone: string # the player's active phone, may be empty
+  ik_desc: string
+  ik_ia_u: Url # the webhook URL
+  ik_int:
+    type: string
+    const: json
+  ik_payment_currency: string # UAH
+  ik_payment_method:
+    type: string
+    const: card
+  ik_pm_no: uuid # billing's transaction uuid
+  ik_result_url: Url
+  ik_sub_acc_no: PlayerId
+  ik_sign: optional<string>

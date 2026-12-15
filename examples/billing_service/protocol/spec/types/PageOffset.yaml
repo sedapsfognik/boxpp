@@ -1,0 +1,3 @@
+name: PageOffset
+type: u32
+description: 'How many items a page skips.'

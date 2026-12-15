@@ -1,0 +1,6 @@
+name: CardMasks
+type: object
+description: >
+  A player's verified card masks, the one of their latest deposit first.
+properties:
+  masks: array<CardMask>

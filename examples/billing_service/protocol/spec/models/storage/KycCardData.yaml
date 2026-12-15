@@ -1,0 +1,11 @@
+name: KycCardData
+type: object
+description: >
+  A card or IBAN of a player that KYC/AML verified (`kyc_aml_card_status` + `kyc_aml_cards_data`): withdrawals go only
+  to verified accounts, and Payplace's card pre-auth checks the card against them.
+properties:
+  verification_id: ExternalRefId
+  player_id: PlayerId
+  card_mask: optional<CardMask>
+  iban_mask: optional<PaymentAccount>
+  created_at: timestamp

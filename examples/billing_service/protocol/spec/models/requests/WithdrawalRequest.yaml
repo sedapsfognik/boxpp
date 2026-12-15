@@ -1,0 +1,19 @@
+name: WithdrawalRequest
+type: object
+description: >
+  A player asks to withdraw (today's POST /public/v2/request_withdrawal). The requisites the provider needs are
+  optional here and checked per provider (a card for Internal, an IBAN for Payplace IBAN); a saved payment
+  method may stand for them. The whole request is kept on the withdrawal's first row.
+properties:
+  funds: Funds
+  psp_id: PspId
+  payment_method_id: optional<PlayerPaymentMethodId>
+  card_number: optional<string>
+  iban: optional<PaymentAccount>
+  card_holder_name: optional<string>
+  phone_number: optional<string>
+  crypto_wallet: optional<string>
+  pix: optional<string>
+  document_id: optional<string>
+  cbu_cvu: optional<string>
+  customer_ip: optional<IpAddress>

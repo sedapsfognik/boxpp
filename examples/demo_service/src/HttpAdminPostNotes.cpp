@@ -8,7 +8,7 @@
 // logic only: it hands the model to the notes storage (PostgreSQL `notes`, plus
 // an audit row in MySQL `audit`) and returns what the database stored.
 
-BOXPP_HTTP(DemoService, CreateNoteRequest, body)
+BOXPP_HTTP(DemoService, CreateNoteRequest body)
 {
   return Result::ok(demo::storage::createNote(*this, *body));
 }

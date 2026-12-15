@@ -1,0 +1,14 @@
+#include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostCastaPayDepositWebhook.hpp"
+
+#include "generated/cpp/enums/PspId.hpp"
+#include "src/glue/ReceiveWebhook.hpp"
+
+// POST /casta_pay/deposit_webhook on `callbacks` (today's POST /public/casta_pay/deposit_webhook): Monobank's
+// invoice status for a MonoFop deposit, signed with X-Sign over the body as received.
+// TODO(billing): today a refusal's body is the bare description string and every other failure a generic 500
+// (DepositAPI.cpp:1373-1384); here a JSON Error, 400 or 503.
+
+BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
+{
+  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::MonoFop, request);
+}

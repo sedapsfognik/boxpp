@@ -1,0 +1,8 @@
+name: PayplaceInvoicePath
+type: object
+description: >
+  An invoice's path: Payplace's id of it (data.id), stored as the payment's provider transaction id.
+properties:
+  id:
+    type: string
+    minLength: 1

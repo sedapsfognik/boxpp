@@ -1,0 +1,13 @@
+name: BillingFailureKind
+type: string_enum
+description: >
+  How a refused or failed operation answers: BadRequest 400 (the caller's request or a provider's webhook is
+  wrong), NotFound 404, Unavailable 503 (billing's database, the ledger or account_service is down: retry),
+  PspFailed 502 (a provider's payout failed: its answer), Internal 503 too (a bug or data that breaks a
+  rule; today's generic 500, which boxpp keeps for itself).
+values:
+  - BadRequest
+  - NotFound
+  - Unavailable
+  - PspFailed
+  - Internal
