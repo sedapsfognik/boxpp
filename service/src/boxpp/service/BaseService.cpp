@@ -206,9 +206,53 @@ bool BaseService::start() noexcept
 
   logSettings();
 
-  // Every resource is brought up first so that onInit() (called last) may use
-  // any of them. Stores first, then the transports that call handlers.
+  // Every connection comes up first, so that onInit() may use any of them; nothing serves until
+  // onInit() said the service can run: a request, a message or a job never reaches a service whose
+  // checks failed (or haven't run yet). Stores first, then the transports' connections.
+  if (!connect())
+  {
+    return false;
+  }
 
+  // Service-specific checks (user hook), with every connection up and nothing served yet.
+  spdlog::info("Calling onInit() for service initialization");
+  if (!onInit())
+  {
+    spdlog::error("Service initialization failed");
+    return false;
+  }
+
+  // Now the transports serve: their routes are bound and each starts taking requests, messages,
+  // commands; then the chron scheduler runs its jobs (`runOnStart` included).
+  if (!serve())
+  {
+    return false;
+  }
+
+  if (settings_->base().chron_enabled().value_or(true))
+  {
+    chronScheduler_.start();
+  }
+  else
+  {
+    spdlog::info("[chron] disabled on this instance (base.chron_enabled = false): no job runs here");
+  }
+
+  spdlog::info("Service '{}' started successfully", serviceName_);
+
+  // Run until a shutdown signal is received. Every resource runs on its own
+  // background threads until then.
+  while (!isShutdownRequested())
+  {
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  }
+
+  stop();
+  return true;
+}
+
+bool BaseService::connect() noexcept
+{
   for (auto& entry : mysql_)
   {
     entry.resource = std::make_unique<MysqlClient>(entry.settings);
@@ -239,8 +283,7 @@ bool BaseService::start() noexcept
     }
   }
 
-  // --- RabbitMQ: connect every connection, register consumers, then start each
-  // connection's event loop (its own thread). ---
+  // RabbitMQ: connected, its event loop not running yet (what onInit() publishes waits for it).
   for (auto& entry : rabbitmq_)
   {
     entry.resource = std::make_unique<RmqClient>(entry.settings);
@@ -250,6 +293,29 @@ bool BaseService::start() noexcept
       return false;
     }
   }
+
+  // The servers and bots exist (their accessors work in onInit()) but don't serve yet.
+  for (auto& entry : websocket_)
+  {
+    entry.resource = std::make_unique<WsServer>(entry.settings);
+  }
+  for (auto& entry : tgbot_)
+  {
+    entry.resource = std::make_unique<TgBotClient>(entry.settings);
+  }
+  for (auto& entry : http_)
+  {
+    entry.resource = std::make_unique<HttpServiceBase>();
+  }
+
+  // The chron jobs are registered now; the scheduler starts after serve().
+  setupChronRoutes();
+  return true;
+}
+
+bool BaseService::serve() noexcept
+{
+  // --- RabbitMQ: register the consumers, then run each connection's event loop (its own thread). ---
   if (!rabbitmq_.empty())
   {
     setupRmqRoutes();
@@ -263,11 +329,7 @@ bool BaseService::start() noexcept
     }
   }
 
-  // --- WebSocket: create every server, register handlers, start serving ---
-  for (auto& entry : websocket_)
-  {
-    entry.resource = std::make_unique<WsServer>(entry.settings);
-  }
+  // --- WebSocket: register the handlers, start serving ---
   if (!websocket_.empty())
   {
     setupWsRoutes();
@@ -278,11 +340,7 @@ bool BaseService::start() noexcept
     }
   }
 
-  // --- Telegram bots: create, register handlers, start long-polling ---
-  for (auto& entry : tgbot_)
-  {
-    entry.resource = std::make_unique<TgBotClient>(entry.settings);
-  }
+  // --- Telegram bots: register the handlers, start long-polling ---
   if (!tgbot_.empty())
   {
     setupTgBotRoutes();
@@ -296,17 +354,7 @@ bool BaseService::start() noexcept
     }
   }
 
-  // --- Chron scheduler: always available; register the jobs now, start it
-  // after onInit() (below), so a job — `runOnStart` included — sees what
-  // onInit() prepared. ---
-  setupChronRoutes();
-
-  // --- HTTP: create every server, register routes, bind and serve on
-  // background worker threads (non-blocking). ---
-  for (auto& entry : http_)
-  {
-    entry.resource = std::make_unique<HttpServiceBase>();
-  }
+  // --- HTTP: register the routes, bind and serve on background worker threads (non-blocking). ---
   if (!http_.empty())
   {
     setupHttpRoutes();
@@ -321,35 +369,6 @@ bool BaseService::start() noexcept
       spdlog::info("[http] '{}' listening on port {}", entry.name, entry.settings->service_port());
     }
   }
-
-  // Service-specific initialization (user hook), called LAST — every resource
-  // is already created, wired and running.
-  spdlog::info("Calling onInit() for service initialization");
-  if (!onInit())
-  {
-    spdlog::error("Service initialization failed");
-    return false;
-  }
-
-  if (settings_->base().chron_enabled().value_or(true))
-  {
-    chronScheduler_.start();
-  }
-  else
-  {
-    spdlog::info("[chron] disabled on this instance (base.chron_enabled = false): no job runs here");
-  }
-
-  spdlog::info("Service '{}' started successfully", serviceName_);
-
-  // Run until a shutdown signal is received. Every resource runs on its own
-  // background threads until then.
-  while (!isShutdownRequested())
-  {
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
-  }
-
-  stop();
   return true;
 }
 

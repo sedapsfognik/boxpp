@@ -61,18 +61,17 @@ class the team writes) and the storage (one class, below).
    a spec with `settings: <Model>` validates the `service` section into the model
    (`serviceSettings()`); without one, a `service` section is refused.
 3. Logs the settings, without secrets.
-4. Connects MySQL, then PostgreSQL, then Redis.
-5. RabbitMQ: connect, `setupRmqRoutes()`, start each loop.
-6. WebSocket: create, `setupWsRoutes()`, start.
-7. Telegram: create, `setupTgBotRoutes()`, start (a failed `getMe` fails).
-8. Chron: `setupChronRoutes()` (the jobs are registered, not started).
-9. HTTP: create, `setupHttpRoutes()`, then `init` and `start` each server
-   (`serveThreaded`, non-blocking).
-10. **`onInit()` last**, when every resource is up.
-11. The chron scheduler starts, so a job (`runOnStart` included) sees what
-    `onInit()` prepared, unless `base.chron_enabled` is false: with several
-    replicas, exactly one instance runs the jobs.
-12. Waits for a signal, then calls `stop()`.
+4. **Connects** (`connect()`): MySQL, then PostgreSQL, then Redis, then RabbitMQ (connected, its
+   event loop not running yet); creates the WebSocket and HTTP servers and the Telegram bots without
+   serving; registers the chron jobs (`setupChronRoutes()`, not started).
+5. **`onInit()`**: the service's checks, with every connection up and **nothing served yet**, so no
+   request, message, command or job reaches a service whose checks failed. False stops it.
+6. **Serves** (`serve()`): RabbitMQ `setupRmqRoutes()` and each loop; WebSocket `setupWsRoutes()` and
+   start; Telegram `setupTgBotRoutes()` and start (a failed `getMe` fails); HTTP `setupHttpRoutes()`,
+   then `init` and `start` each server (`serveThreaded`, non-blocking).
+7. The chron scheduler starts, so a job (`runOnStart` included) sees what `onInit()` prepared,
+   unless `base.chron_enabled` is false: with several replicas, exactly one instance runs the jobs.
+8. Waits for a signal, then calls `stop()`.
 
 Any failure returns `false`. Never add a path that logs an error and carries on.
 
@@ -114,13 +113,18 @@ into `boxpp_service_models` (`service/CMakeLists.txt`). `<boxpp/service/Failures
 builders (`boxpp::notFound(message[, code])`, …), `failureStatus(kind)` (400, 404, 409, 503, 502,
 500) and `failureText`; `<boxpp/service/Outcome.hpp>` the value-or-failure (`of`, `fail`, `ok()`,
 `value`, `failure`; `Outcome<void>` for no value; `of(CreateResult)` makes a refused model an
-Internal failure). Each transport's result answers one: the generated HTTP `Result::of(outcome)` /
+Internal failure, and is a template so that a braced `of({})` is always `of(T)`). Each transport's result answers one: the generated HTTP `Result::of(outcome)` /
 `Result::failed(failure)` answer the status the kind maps to **only when the endpoint declares it**
 (`json::Error`, with the message and code, or `none`), otherwise boxpp's 500 with the failure logged
 (an Internal failure always); `WsResult::of` / `failed` reply with the kind's status as the code (an
 Internal one as "internal error", logged); `RmqResult::of` / `failed` retry an Unavailable failure and
 nack every other; `ChronResult::of` logs it as the job's error. Never add a mapping from a failure to
 a status in a service: it is `failureStatus`'s.
+
+**A batch is answered item by item: `boxpp::eachOf`** (`EachOf.hpp`). A list body (`items`) whose
+2xx is a 207 is `Result::multiStatus(boxpp::eachOf(service, items, &S::operation))`: one answer per
+item, in order, from the service's per-item method; an empty item (never, once validated) answers the
+service's `emptyItemAnswer()`. A service never writes its own loop for it.
 
 **Handler bodies return errors and never try/catch; a guard catches what escapes.** A handler
 returns its transport's error (`Result::of(outcome)`, `Result::<status>(…)`, `WsResult::makeError`,

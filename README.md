@@ -1682,7 +1682,26 @@ status its kind maps to **when the spec declares it** (with the message and code
 and boxpp's 500 otherwise, the failure logged. `boxpp::WsResult<T>::of` / `failed`,
 `boxpp::RmqResult<T>::of` / `failed` (`RmqAck` too) and `boxpp::ChronResult::of` do the same
 for their transports. `boxpp::Outcome<void>` is an operation with no value (an HTTP `none` 2xx,
-an `RmqAck`, a job).
+an `RmqAck`, a job). `Outcome<T>::of({})` is T's empty value (an empty list): only `of(T)` takes a
+braced value, so it never means the `CreateResult` overload.
+
+### Batches: a list body answered item by item (207)
+
+An endpoint whose body is a `json::array<Model>` and whose 2xx is `207: json::array<Answer>`
+answers every item on its own, through one method of the service per item
+(`<boxpp/service/EachOf.hpp>`):
+
+```cpp
+BOXPP_HTTP(LedgerService, LedgerService& service, CasinoBetPlaced items)
+{
+  return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::casinoBetPlaced));
+}
+```
+
+`boxpp::eachOf` calls the method on each item in order and returns the answers. boxpp has already
+validated every element (one that isn't a valid model is a 400 for the whole request), so an item
+is never empty; the service says what one would answer by declaring
+`<Answer> emptyItemAnswer() noexcept` (the ledger's: a `Receipt` refused as `Invalid`).
 
 ### Service Specification
 
@@ -2021,7 +2040,7 @@ needs — each usable from any handler and configured through the generated
 
 | Feature | Provided by | What it does |
 | --- | --- | --- |
-| **Lifecycle hooks** | `BaseService` / `ServiceLifecycle` | `onInit` / `onShutdown`, overridden by the service's written class, for checks at start and graceful teardown. |
+| **Lifecycle hooks** | `BaseService` / `ServiceLifecycle` | `onInit` / `onShutdown`, overridden by the service's written class, for checks at start and graceful teardown. `start()` connects every resource, calls `onInit()`, and only then serves (HTTP, WebSocket, RabbitMQ, Telegram) and runs the chron jobs: nothing reaches a service whose checks failed. |
 | **Structured logging** | `Logger` (spdlog) | Rotating file + console logging; requests, responses and chron jobs (with their timing) logged per the transports' log flags. |
 | **Crash handling** | `CrashHandler` | Signal handlers that write a crash dump/backtrace on fault. |
 | **MySQL** | `MysqlClient` (`mysql` settings) | Pooled MySQL access (sqlpp11) — pairs with the [MySQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11) to read/write validated models. |

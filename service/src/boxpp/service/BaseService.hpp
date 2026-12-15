@@ -135,7 +135,9 @@ protected:
   /**
    * @brief Service-specific initialization hook
    *
-   * Called last in start(), when every resource is created and running.
+   * Called in start() when every connection is up (the databases, Redis, RabbitMQ; the servers
+   * and bots created) and before anything serves: no request, message, command or job reaches the
+   * service before it returns true. False stops the service.
    *
    * @return true if initialization successful, false otherwise
    */
@@ -175,6 +177,14 @@ protected:
   void logSettings() const noexcept;
 
 private:
+  // start()'s first half: connects the databases, Redis and RabbitMQ, creates the WebSocket and
+  // HTTP servers and the bots without serving, registers the chron jobs. False (logged) on a failure.
+  bool connect() noexcept;
+  // start()'s second half, after onInit(): binds every transport's routes and starts serving (the
+  // RabbitMQ loops, the WebSocket servers, the bots' long-polls, the HTTP servers). False (logged)
+  // on a failure.
+  bool serve() noexcept;
+
   // Checks the settings against declared_ and fills the registries with each
   // resource's name and settings; false (errors logged) on any mismatch.
   bool collectResources() noexcept;

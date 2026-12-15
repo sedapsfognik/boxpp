@@ -14,8 +14,8 @@
 // spec declares (`resources:` in DemoService.yaml) — two HTTP servers, the `notes` PostgreSQL and
 // `audit` MySQL databases, the `cache` Redis, the `bus` RabbitMQ connection, the WebSocket
 // servers, the Telegram bots — plus the chron scheduler, and refuses to start when the settings
-// miss one. onInit() runs once LAST, after every resource is up, so it may use any of them;
-// onShutdown() runs once FIRST on shutdown, while every resource is still alive.
+// miss one. onInit() runs once every resource is connected and before anything is served, so it may
+// use any of them; onShutdown() runs once FIRST on shutdown, while every resource is still alive.
 
 DemoService::DemoService(Settings::CPtr settings) noexcept : DemoServiceBase(std::move(settings)), storage_(*this)
 {
