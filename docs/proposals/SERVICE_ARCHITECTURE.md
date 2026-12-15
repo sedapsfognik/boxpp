@@ -1,7 +1,7 @@
 # One shape for every boxpp service (proposal)
 
-Status: **proposal, for the owner's review**. Nothing here is built yet; the storage consolidation
-(part 1 of the same request) is being done separately and fits this design.
+Status: **accepted 2026-12-15** with the owner's answers ("Decisions" at the end); the outbox design
+(section 7) is new and open for review. The storage consolidation (PR #16) fits this design.
 
 ## The goal
 
@@ -156,6 +156,40 @@ Each of these is written today in two services, differently:
 No `glue/` folder: what is in it today is either the service class (lifetime, app object) or boxpp
 (answers, batches).
 
+### 7. The outbox, in boxpp (decided: now; this design is for review)
+
+Billing has two (`ledger_posting`: postings it owes the ledger; `event_outbox`: RabbitMQ events). Both
+are the same pattern: a row written in the transaction that causes it, delivered right after the
+commit, retried by a chron job until delivered, a refusal recorded. boxpp gets it once:
+
+```yaml
+# The service spec: one key per outbox.
+outbox/ledger_postings:
+  database: billing             # the postgres resource that holds it (a table `ledger_postings_outbox`)
+  retry: {every: 5s, batch: 50} # a generated chron job delivers what is pending
+outbox/events:
+  database: billing
+  publish: {connection: events, exchange: billing.events}   # boxpp delivers it: topic = routing key
+  retry: {every: 2s, batch: 100}
+```
+
+- **The table** is boxpp's, the same columns everywhere (id, topic, payload JSON, status, attempts,
+  last_error, created_at, delivered_at): the service's migration creates it from a template
+  (`tools/boxpp db new … --outbox ledger_postings`), so the schema snapshot and sqlpp11 table stay the
+  service's.
+- **Writing** happens inside the storage transaction: `tx.outbox(ledgerPostings).add(topic, model)`, the
+  model written as JSON, through boxpp's `SqlTransaction` (section 5), so it commits with the row that
+  causes it.
+- **Delivering:**
+  - an outbox with `publish:` is delivered by boxpp to RabbitMQ (no service code);
+  - any other outbox calls the service's override
+    `DeliveryVerdict deliverLedgerPostings(const OutboxMessage& message)`
+    (generated as a pure virtual on `<Name>Base`), answering Delivered, Retry or Refused. A refusal
+    calls `onLedgerPostingsRefused(tx, message, reason)` in the transaction that records it, where
+    billing closes the refused withdrawal hold today.
+  - `service.outboxLedgerPostings().deliverNow(ids)` delivers right after the commit; the generated
+    chron job delivers what is still pending, oldest first, `FOR UPDATE SKIP LOCKED`.
+
 ## Order of work
 
 1. boxpp: the explicit `Service& service` handler parameter, `<Name>Base` naming, `Failure` /
@@ -166,15 +200,18 @@ No `glue/` folder: what is in it today is either the service class (lifetime, ap
 
 Each step is its own PR, behaviour unchanged, every build green.
 
-## Questions for the owner
+## Decisions (the owner, 2026-12-15)
 
-1. **"All business logic in one file"**: the entry points certainly (one header, one class). For the
-   ledger's ~40 operations and billing's 14 PSPs, should the implementation also be one `.cpp`, or the
-   class's methods split over a few `.cpp` files by area (e.g. `LedgerService.cpp`,
-   `LedgerServiceCasino.cpp`)? The second breaks today's "a file is named after what it holds" only
-   in the suffix. Domain objects behind the methods (planners, PSP integrations) stay their own classes
-   either way.
-2. **Explicit `service` parameter vs `this`** (section 2): I recommend the parameter.
-3. **The in-memory storage**: keep it only for the ledger's differential tests, or require one per
-   service?
-4. **Outbox in boxpp now or later?** I'd wait for a second user.
+1. **The service class's methods are split over several `.cpp` files by area** (`LedgerService.cpp`,
+   `LedgerServiceCasino.cpp`, …), one header: the class is the one entry point.
+2. **Triggers receive the service as an explicit parameter** (`LedgerService& service`), first.
+3. **An in-memory storage is test code**: it lives in the service's `tests/`, never in its sources (the
+   ledger's moved to `tests/support/MemoryStorage*`).
+4. **The outbox goes into boxpp now** (section 7).
+
+## Stages
+
+1. The shape: the `service` parameter (no more route helpers), `<Name>Base` + the written `<Name>`,
+   `boxpp::Failure` / `Outcome<T>` / `Result::of`; the demo, the ledger and billing moved onto it.
+2. What boxpp takes over: `clients:` resources, `SqlTransaction`, the outbox, the 207 batch answer,
+   billing's settings into its spec.
