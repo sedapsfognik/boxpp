@@ -18,6 +18,8 @@ for tree in (own, led):
     for kind in ("models", "enums", "types"):
         for f in glob.glob(f"{tree}/{kind}/**/*.yaml", recursive=True):
             rel = os.path.relpath(f, tree); name = os.path.basename(f)
+            # An imported service's own settings are its own (as cmake/BillingProtocol.cmake skips them).
+            if tree == led and kind == "models" and rel.startswith(os.path.join("models", "settings") + os.sep): continue
             # Flatten as cmake/BillingProtocol.cmake does: enums to the root, models to their first-level folder.
             parts = rel.split(os.sep)
             if kind == "enums": rel = os.path.join("enums", name)
