@@ -10,7 +10,7 @@
 // Connections come from the caller: in the service, boxpp's pool for the `ledger` database
 // (LedgerService::ledgerPostgres()); in tests, a small pool of their own.
 
-#include "generated/cpp/types/LockTimeout.hpp"
+#include "generated/cpp/types/DbLockTimeout.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/engine/Storage.hpp"
 #include "ledger/storage/Lease.hpp"
@@ -35,8 +35,8 @@ public:
 
   // `source` may connect through sqlpp11, which throws (the tests' pool): the storage calls it inside
   // the boundary that turns sqlpp11's exceptions into failures, so nothing escapes.
-  // `lockTimeout`: how long a transaction it begins waits for a row lock (LedgerSettings).
-  PostgresStorage(ConnectionSource source, ledger_api::LockTimeout lockTimeout) noexcept;
+  // `dbLockTimeout`: how long a transaction it begins waits for a row lock (LedgerSettings).
+  PostgresStorage(ConnectionSource source, ledger_api::DbLockTimeout dbLockTimeout) noexcept;
 
   // A transaction on a borrowed connection, owned by the ledger.
   StorageResult<std::unique_ptr<StorageTx>> begin() noexcept override;
@@ -65,7 +65,7 @@ public:
 
 private:
   ConnectionSource source_;
-  ledger_api::LockTimeout lockTimeout_;
+  ledger_api::DbLockTimeout dbLockTimeout_;
 };
 
 } // namespace ledger::pg

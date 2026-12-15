@@ -69,7 +69,7 @@
     }
   ],
   "service": {
-    "lock_timeout": 500,
+    "db_lock_timeout": 500,
     "max_retries": 10,
     "reconcile_overlap": 10000,
     "reconcile_batch": 1000

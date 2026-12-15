@@ -141,7 +141,7 @@ bool startLedger(LedgerService& service) noexcept
     {
       return leaseConnection(service);
     },
-    settings.lock_timeout());
+    settings.db_lock_timeout());
   if (!databaseMatchesChart(*storage, *catalog))
   {
     return false;
@@ -151,7 +151,7 @@ bool startLedger(LedgerService& service) noexcept
     {
       return leaseReplicaConnection(service);
     },
-    settings.lock_timeout());
+    settings.db_lock_timeout());
   running = std::make_unique<RunningLedger>(RunningLedger{
     .catalog = catalog,
     .storage = storage,

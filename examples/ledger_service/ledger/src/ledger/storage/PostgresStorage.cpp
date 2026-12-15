@@ -209,9 +209,9 @@ void addDifferences(std::vector<std::string>& differences,
 
 } // namespace
 
-PostgresStorage::PostgresStorage(ConnectionSource source, ledger_api::LockTimeout lockTimeout) noexcept
+PostgresStorage::PostgresStorage(ConnectionSource source, ledger_api::DbLockTimeout dbLockTimeout) noexcept
   : source_(std::move(source))
-  , lockTimeout_(std::move(lockTimeout))
+  , dbLockTimeout_(std::move(dbLockTimeout))
 {
 }
 
@@ -224,7 +224,7 @@ StorageResult<std::unique_ptr<StorageTx>> PostgresStorage::begin() noexcept
     return StorageResult<std::unique_ptr<StorageTx>>::fail(failureOf(lease));
   }
   // BEGIN goes with the transaction's first statement (PostgresTx).
-  return StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<PostgresTx>(std::move(*lease.value), *connection, lockTimeout_));
+  return StorageResult<std::unique_ptr<StorageTx>>::of(std::make_unique<PostgresTx>(std::move(*lease.value), *connection, dbLockTimeout_));
 }
 
 std::unique_ptr<StorageTx> PostgresStorage::join(sqlpp::postgresql::connection& callerConnection) noexcept

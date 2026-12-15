@@ -1,6 +1,6 @@
 #include "support/PostgresTestDb.hpp"
 
-#include "generated/cpp/types/LockTimeout.hpp"
+#include "generated/cpp/types/DbLockTimeout.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/storage/RawSql.hpp"
@@ -67,8 +67,8 @@ std::shared_ptr<pg::PostgresStorage> PostgresTestDb::storage() const noexcept
 {
   const auto pool = std::make_shared<TestPool>(postgresConfig(name_));
   // The lock timeout the service runs with (config/settings.example.json).
-  const ledger_api::LockTimeout lockTimeout = expectValid(ledger_api::LockTimeout::create(std::chrono::milliseconds(500)), "a lock timeout of 500 ms");
-  return std::make_shared<pg::PostgresStorage>(pool->source(), lockTimeout);
+  const ledger_api::DbLockTimeout dbLockTimeout = expectValid(ledger_api::DbLockTimeout::create(std::chrono::milliseconds(500)), "a lock timeout of 500 ms");
+  return std::make_shared<pg::PostgresStorage>(pool->source(), dbLockTimeout);
 }
 
 const std::string& PostgresTestDb::name() const noexcept

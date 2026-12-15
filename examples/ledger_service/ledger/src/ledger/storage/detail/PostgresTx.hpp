@@ -1,6 +1,6 @@
 #pragma once
 
-#include "generated/cpp/types/LockTimeout.hpp"
+#include "generated/cpp/types/DbLockTimeout.hpp"
 #include "ledger/engine/StorageTx.hpp"
 #include "ledger/storage/Lease.hpp"
 
@@ -20,9 +20,9 @@ class PostgresTx final : public StorageTx
 {
 public:
   // Owned: a borrowed connection (`connection`, held by `lease`). BEGIN goes with the first statement
-  // (one round trip) with SET LOCAL lock_timeout = `lockTimeout`, and COMMIT with the journal entry's
+  // (one round trip) with SET LOCAL lock_timeout = `dbLockTimeout`, and COMMIT with the journal entry's
   // write.
-  PostgresTx(Lease lease, sqlpp::postgresql::connection& connection, const ledger_api::LockTimeout& lockTimeout) noexcept;
+  PostgresTx(Lease lease, sqlpp::postgresql::connection& connection, const ledger_api::DbLockTimeout& dbLockTimeout) noexcept;
   // Joined: the caller's connection and transaction.
   explicit PostgresTx(sqlpp::postgresql::connection& connection) noexcept;
   ~PostgresTx() noexcept override;

@@ -88,11 +88,11 @@ std::string preparedName(const std::string& sql) noexcept
 }
 
 // What an owned transaction runs first, and how long a posting waits for an account another posting
-// holds (LedgerSettings.lock_timeout; a lock timeout isn't retried). SET LOCAL lasts until the
+// holds (LedgerSettings.db_lock_timeout; a lock timeout isn't retried). SET LOCAL lasts until the
 // transaction ends.
-std::vector<std::string> beginStatements(const ledger_api::LockTimeout& lockTimeout) noexcept
+std::vector<std::string> beginStatements(const ledger_api::DbLockTimeout& dbLockTimeout) noexcept
 {
-  const std::int64_t milliseconds = lockTimeout.value().count();
+  const std::int64_t milliseconds = dbLockTimeout.value().count();
   return {"BEGIN", "SET LOCAL lock_timeout = '" + std::to_string(milliseconds) + "ms'"};
 }
 
@@ -532,10 +532,10 @@ StorageResult<std::optional<PostedEntryData>> postedEntryFrom(const PGresult* co
 
 } // namespace
 
-PostgresTx::PostgresTx(Lease lease, sqlpp::postgresql::connection& connection, const ledger_api::LockTimeout& lockTimeout) noexcept
+PostgresTx::PostgresTx(Lease lease, sqlpp::postgresql::connection& connection, const ledger_api::DbLockTimeout& dbLockTimeout) noexcept
   : lease_(std::move(lease))
   , connection_(connection)
-  , beginStatements_(beginStatements(lockTimeout))
+  , beginStatements_(beginStatements(dbLockTimeout))
   , owned_(true)
 {
 }

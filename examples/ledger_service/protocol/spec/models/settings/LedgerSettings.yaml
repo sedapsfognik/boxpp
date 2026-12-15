@@ -5,7 +5,7 @@ description: >
   (`settings: LedgerSettings` in LedgerService.yaml). Every value the ledger runs by that isn't a
   rule of the ledger itself.
 properties:
-  lock_timeout: LockTimeout # a request over a second is worse than an Unavailable the caller retries
+  db_lock_timeout: DbLockTimeout # a request over a second is worse than an Unavailable the caller retries
   max_retries: u32 # a posting's attempts on a deadlock or serialization failure (a lock timeout isn't retried)
   reconcile_overlap: u64 # journal entries below the last one a clean run verified that the next run checks again (ids are taken before commit)
   reconcile_batch: ReconcileBatch # accounts or journal entries a reconciliation reads at once
