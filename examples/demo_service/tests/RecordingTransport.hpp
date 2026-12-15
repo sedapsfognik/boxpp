@@ -38,7 +38,7 @@ public:
                                   std::chrono::milliseconds timeoutMs) noexcept override;
 
   RecordedRequest last            = {};
-  boxpp::HttpClientResponse reply = {200, "application/json", "{}"};
+  boxpp::HttpClientResponse reply = {200, "application/json", "{}", {}};
 
 private:
   boxpp::HttpClientResponse record(const std::string& method,

@@ -89,7 +89,7 @@ int main()
   expect(transport->last.method.empty(), "a refused request is not sent");
 
   // A non-200 answer is an error result.
-  transport->reply                           = {401, "application/json", R"({"error": "no key"})"};
+  transport->reply                           = {401, "application/json", R"({"error": "no key"})", {}};
   const boxpp::ClientResult<NoteList> denied = admin.httpDemoListNotes();
   expect(!denied.ok() && denied.statusCode == 401, "401 is an error result");
 
