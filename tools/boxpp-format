@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Formats boxpp's hand-written C++ with the repository's .clang-format (clang-format 21).
+# Formats boxpp's hand-written C++ with the repository's .clang-format (clang-format 21), then puts
+# an empty line after every control block and bare scope, which clang-format has no option for
+# (tools/boxpp_blank_lines.py).
 #   tools/boxpp-format          format in place
 #   tools/boxpp-format --check  list unformatted files and fail (the pre-push hook)
 # Generated code (generated/, *.pb.*) is never formatted.
@@ -28,9 +30,22 @@ if [ "${1:-}" = "--check" ]; then
       bad=1
     fi
   done
+  # A file clang-format already flagged is listed once.
+  status=0
+  missing=$(python3 tools/boxpp_blank_lines.py --check $files) || status=$?
+  if [ "$status" -gt 1 ]; then
+    exit "$status"
+  fi
+  for f in $missing; do
+    if "$CLANG_FORMAT" --style=file --dry-run --Werror "$f" >/dev/null 2>&1; then
+      echo "not formatted: $f (an empty line after a control block or scope)"
+      bad=1
+    fi
+  done
   if [ "$bad" = 1 ]; then
     echo "run tools/boxpp-format" >&2
   fi
   exit $bad
 fi
 echo "$files" | xargs "$CLANG_FORMAT" --style=file -i
+python3 tools/boxpp_blank_lines.py $files

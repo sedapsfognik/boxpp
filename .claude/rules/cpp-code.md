@@ -143,6 +143,10 @@ Code is read far more than it is written; a construct the reader has to decode i
   ```
 - Every `if`, `else`, `for` and `while` body is a braced block, one line or not (`InsertBraces`
   adds the braces).
+- **One empty line after a control block or a bare scope** (`if`/`else`, `for`, `while`,
+  `switch`, `do`, `try`/`catch`, a `{ … }` scope) that another statement follows; none before a `}`, an `else`, a `catch`, a
+  `case`/`default:` label or a do-while's `while`. clang-format has no option for it, so
+  `tools/boxpp-format` adds it afterwards (`tools/boxpp_blank_lines.py`) and `--check` checks it.
 - No `// clang-format off/on`: the handler macros (`BOXPP_HTTP`, `BOXPP_RMQ`, …) are declared in
   `.clang-format` (`Macros`), so a handler formats like any function. A new macro goes there too.
 

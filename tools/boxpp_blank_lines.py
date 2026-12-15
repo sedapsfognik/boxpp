@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""An empty line after every control block and bare scope: the step of tools/boxpp-format that clang-format 21
+has no option for (.claude/rules/cpp-code.md, "Formatting is clang-format's").
+
+    tools/boxpp_blank_lines.py <file>...          insert the missing empty lines in place
+    tools/boxpp_blank_lines.py --check <file>...  list the files that would change, exit 1
+                                                  (2: a file can't be read)
+
+It reads clang-format's output (Allman braces, a `{` and a `}` on their own lines), so a block is
+found by indentation: a line holding only `}` closes the block opened by the nearest previous line
+at its indentation, which must hold only `{`; the block's head is the nearest code line before that
+`{` at the same indentation (the first line of a multi-line condition). The block is a control
+block when its head starts with if, else, for, while, switch, do, try or catch. It is a bare scope
+when the code line right before its `{` ends a statement (`;`, `{`, `}`, or the `:` of a label or
+an access specifier), or is the enclosing block's `{` or a `case`/`default:` label the scope sits
+under. A lambda, a braced initialiser, a function, a class, struct, enum or namespace, and a case
+block (`case X:` then `{`) are neither. A do-while closes with `} while (...);`.
+
+After such a block one empty line goes in, unless the next line is already empty, closes a block
+(`}`), continues the statement (`else`, `catch`, the `while` of a do-while), is a `case` or
+`default:` label, or is `#else`/`#elif`/`#endif`. A comment after the block is judged by the code
+line after it. Comments, string and character literals (raw strings included) are masked first;
+preprocessor lines and macro continuation lines are never read as code nor changed.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+SCOPE = "scope"  # a bare `{ ... }` scope
+STATEMENT_END = re.compile(r"(?:[;{}]|^(?!default\b)[A-Za-z_]\w*\s*:)$")
+CASE_LABEL = re.compile(r"(case\b.*|default\s*):$")
+CONTROL_HEAD = re.compile(r"(if|else|for|while|switch|do|try|catch)\b")
+NO_LINE_BEFORE = re.compile(r"(\}|else\b|catch\b|case\b|default\s*:)")
+DO_WHILE_CLOSER = re.compile(r"\}\s*while\b.*;$")
+PREPROCESSOR_CONTINUING = re.compile(r"#\s*(else|elif|elifdef|elifndef|endif)\b")
+RAW_STRING = re.compile(r'(?:u8|u|U|L)?R"([^()\\\s]{0,16})\(')
+
+# What a line is, for this step.
+CODE, BLANK, COMMENT, PREPROCESSOR = "code", "blank", "comment", "preprocessor"
+
+
+class Line:
+    def __init__(self, text: str, kind: str, code: str):
+        self.text = text  # as written, without the newline
+        self.kind = kind
+        self.code = code  # comments and literal contents masked, stripped
+        self.indent = len(text) - len(text.lstrip(" \t"))
+
+
+def _mask(lines: list[str]) -> list[Line]:
+    """Classifies each line and masks its comments and literals, carrying a block comment, a raw
+    string, a line comment or a macro continued with `\\` across lines."""
+    result = []
+    in_block_comment = False
+    raw_end = None  # the `)delim"` that closes the raw string the line starts in
+    continued = None  # PREPROCESSOR or COMMENT when the previous line ended with `\`
+    for text in lines:
+        started_inside = in_block_comment or raw_end is not None
+        if continued is not None:
+            kind = continued
+            continued = None
+            if text.rstrip().endswith("\\"):
+                continued = kind
+            result.append(Line(text, kind, ""))
+            continue
+        out = []
+        i = 0
+        n = len(text)
+        line_comment = False
+        while i < n:
+            if in_block_comment:
+                end = text.find("*/", i)
+                if end < 0:
+                    i = n
+                    break
+                in_block_comment = False
+                i = end + 2
+                out.append(" ")
+                continue
+            if raw_end is not None:
+                end = text.find(raw_end, i)
+                if end < 0:
+                    i = n
+                    break
+                i = end + len(raw_end)
+                raw_end = None
+                out.append('""')
+                continue
+            c = text[i]
+            if text.startswith("//", i):
+                line_comment = True
+                break
+            if text.startswith("/*", i):
+                in_block_comment = True
+                i += 2
+                continue
+            raw = RAW_STRING.match(text, i)
+            if raw and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")):
+                raw_end = ")" + raw.group(1) + '"'
+                i = raw.end()
+                continue
+            if c == '"' or (c == "'" and not _is_digit_separator(text, i)):
+                j = i + 1
+                while j < n and text[j] != c:
+                    j += 2 if text[j] == "\\" else 1
+                out.append(c + c)
+                i = j + 1
+                continue
+            out.append(c)
+            i += 1
+        code = "".join(out).strip()
+        if line_comment and text.rstrip().endswith("\\"):
+            continued = COMMENT
+        if started_inside and not code:
+            kind = COMMENT
+        elif code.startswith("#"):
+            kind = PREPROCESSOR
+            if text.rstrip().endswith("\\"):
+                continued = PREPROCESSOR
+        elif code:
+            kind = CODE
+        elif text.strip():
+            kind = COMMENT
+        else:
+            kind = BLANK
+        result.append(Line(text, kind, code))
+    return result
+
+
+def _is_digit_separator(text: str, i: int) -> bool:
+    """A `'` inside a number (`1'000'000`), not a character literal."""
+    j = i
+    while j > 0 and (text[j - 1].isalnum() or text[j - 1] in "_."):
+        j -= 1
+    return j < i and text[j].isdigit()
+
+
+def _previous_at_indent(lines: list[Line], start: int, indent: int) -> int | None:
+    """The nearest code line before `start` at `indent`, over deeper lines; None past a shallower one."""
+    for k in range(start - 1, -1, -1):
+        line = lines[k]
+        if line.kind != CODE:
+            continue
+        if line.indent == indent:
+            return k
+        if line.indent < indent:
+            return None
+    return None
+
+
+def _block_head(lines: list[Line], close: int) -> str | None:
+    """The keyword heading the block that line `close` ends, SCOPE for a bare scope, or None when
+    the block is neither."""
+    indent = lines[close].indent
+    open_ = _previous_at_indent(lines, close, indent)
+    if open_ is None or lines[open_].code != "{":
+        return None
+    head = _previous_at_indent(lines, open_, indent)
+    if head is not None:
+        match = CONTROL_HEAD.match(lines[head].code)
+        if match:
+            return match.group(1)
+    before = next((k for k in range(open_ - 1, -1, -1) if lines[k].kind == CODE), None)
+    if before is None:
+        return None
+    code = lines[before].code
+    if lines[before].indent < indent:
+        # The scope opens its enclosing block, or a case's statements.
+        return SCOPE if code == "{" or CASE_LABEL.match(code) else None
+    return SCOPE if STATEMENT_END.search(code) else None
+
+
+def _wants_empty_line(lines: list[Line], close: int, head: str) -> bool:
+    following = close + 1
+    if following >= len(lines) or lines[following].kind == BLANK:
+        return False
+    # A comment after the block is judged by the code line it leads to.
+    k = following
+    while k < len(lines) and lines[k].kind in (COMMENT, BLANK):
+        k += 1
+    if k >= len(lines):
+        return lines[following].kind == COMMENT
+    nxt = lines[k]
+    if nxt.kind == PREPROCESSOR:
+        return not PREPROCESSOR_CONTINUING.match(nxt.code)
+    if NO_LINE_BEFORE.match(nxt.code):
+        return False
+    if head == "do" and nxt.code.startswith("while"):
+        return False
+    return True
+
+
+def fix_text(text: str) -> str:
+    """`text` with one empty line after every control block and bare scope that another statement
+    follows."""
+    raw = text.split("\n")
+    lines = _mask(raw)
+    out = []
+    for k, line in enumerate(lines):
+        out.append(line.text)
+        if line.kind != CODE:
+            continue
+        if line.code != "}" and not DO_WHILE_CLOSER.match(line.code):
+            continue
+        head = _block_head(lines, k)
+        if head is None or (line.code != "}" and head != "do"):
+            continue
+        if _wants_empty_line(lines, k, head):
+            out.append("")
+    return "\n".join(out)
+
+
+def main(argv: list[str]) -> int:
+    check = bool(argv) and argv[0] == "--check"
+    paths = argv[1:] if check else argv
+    changed = []
+    for name in paths:
+        path = Path(name)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"boxpp_blank_lines: {name}: {error}", file=sys.stderr)
+            return 2
+        fixed = fix_text(text)
+        if fixed == text:
+            continue
+        changed.append(name)
+        if not check:
+            path.write_text(fixed, encoding="utf-8")
+    if check:
+        for name in changed:
+            print(name)
+        return 1 if changed else 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
