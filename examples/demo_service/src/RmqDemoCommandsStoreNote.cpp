@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoCommandsStoreNote.hpp"
 
-#include "storage/NotesStorage.hpp"
+#include "storage/DemoStorage.hpp"
 
 // Queue demo_commands, message StoreNote — a DemoCommand with
 // `type_id: const 2`: the same queue as EchoCommand, another type_id. The
@@ -10,7 +10,8 @@
 
 BOXPP_RMQ(DemoService, StoreNote body)
 {
-  const boxpp::CreateResult<Note> stored = demo::storage::createNote(*this, body->note());
+  demo::DemoStorage storage(*this);
+  const boxpp::CreateResult<Note> stored = storage.createNote(body->note());
   if (!stored.model)
   {
     return boxpp::RmqResult<NoteStored>::makeError(stored.error.value_or("database error"));

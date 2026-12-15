@@ -106,4 +106,9 @@ StorageStatus FaultyStorage::saveCheckpoints(const std::vector<CheckpointData>& 
   return inner_->saveCheckpoints(checkpoints);
 }
 
+StorageResult<std::vector<std::string>> FaultyStorage::verifyCatalog(const Catalog& catalog) noexcept
+{
+  return inner_->verifyCatalog(catalog);
+}
+
 } // namespace ledger::test

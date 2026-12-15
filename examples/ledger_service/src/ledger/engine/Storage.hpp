@@ -5,9 +5,11 @@
 // committed data (StorageReader) and opens transactions (StorageTx). No call throws: each returns its
 // value or a StorageFailure (core/StorageResult.hpp).
 //
-// Everything that goes in or comes out is a generated model (protocol/spec/models: the storage's
-// own `…Data`, and Account / JournalEntryLink to look rows up) or a strong type (an id, a seq), by
-// value.
+// The ledger's one door to its data: everything the engine, the reconciler and the service read or
+// write goes through StorageReader and StorageTx, and nothing outside storage/ sees SQL, a table or a
+// connection. Everything that goes in or comes out is a generated model (protocol/spec/models: the
+// storage's own `…Data`, and Account / JournalEntryLink to look rows up) or a strong type (an id, a
+// seq), by value; the startup catalog check's differences are the one exception, lines of text.
 
 #include "ledger/core/StorageResult.hpp"
 #include "ledger/engine/StorageReader.hpp"

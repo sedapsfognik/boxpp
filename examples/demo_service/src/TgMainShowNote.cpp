@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/TgMainShowNote.hpp"
 
-#include "storage/NotesStorage.hpp"
+#include "storage/DemoStorage.hpp"
 
 // Bot `main`, /note <public_id> — the ShowNote command. The argument is
 // validated as a uuid before this body runs; the note comes from the `notes`
@@ -8,7 +8,8 @@
 
 BOXPP_TG_MESSAGE(DemoService, boxpp::TgMessage msg, ShowNote model)
 {
-  const std::optional<boxpp::CreateResult<Note>> found = demo::storage::findNote(*this, model.public_id());
+  demo::DemoStorage storage(*this);
+  const std::optional<boxpp::CreateResult<Note>> found = storage.findNote(model.public_id());
   if (!found)
   {
     bot().sendMessage(msg.chatId, "No note with public id " + model.public_id().value());

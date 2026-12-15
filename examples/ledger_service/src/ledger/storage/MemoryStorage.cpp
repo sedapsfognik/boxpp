@@ -222,6 +222,11 @@ StorageStatus MemoryStorage::saveCheckpoints(const std::vector<CheckpointData>& 
   return std::nullopt;
 }
 
+StorageResult<std::vector<std::string>> MemoryStorage::verifyCatalog(const Catalog& /*catalog*/) noexcept
+{
+  return StorageResult<std::vector<std::string>>::of({});
+}
+
 void MemoryStorage::tamperBalance(const AccountId& id, const Cents& balance) noexcept
 {
   const std::lock_guard lock(mutex_);

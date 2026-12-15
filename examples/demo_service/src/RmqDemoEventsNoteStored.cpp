@@ -1,20 +1,21 @@
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoEventsNoteStored.hpp"
 
-#include "storage/CounterStorage.hpp"
+#include "storage/DemoStorage.hpp"
 
 #include <spdlog/spdlog.h>
 
 // Queue demo_events, message NoteStored — a DemoEvent with
 // `event: const note_stored`. Counts the stored notes in the `cache` Redis
-// (the counter storage); a Redis error nacks the message.
+// (through DemoStorage); a Redis error nacks the message.
 
 BOXPP_RMQ(DemoService, NoteStored body)
 {
-  const demo::storage::Counted count = demo::storage::increment(*this, "demo:notes_stored");
-  if (count.error)
+  demo::DemoStorage storage(*this);
+  const boxpp::CreateResult<CounterData> count = storage.countStoredNote();
+  if (!count.model)
   {
-    return boxpp::RmqAck::makeError(*count.error);
+    return boxpp::RmqAck::makeError(count.error.value_or("redis error"));
   }
-  spdlog::info("[demo] note #{} stored — {} so far", body->note().id().value(), count.value);
+  spdlog::info("[demo] note #{} stored — {} so far", body->note().id().value(), count.model->value());
   return boxpp::RmqAck::ok();
 }

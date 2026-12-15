@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/WsAdminNotesPage.hpp"
 
-#include "storage/NotesStorage.hpp"
+#include "storage/DemoStorage.hpp"
 
 // WebSocket server `admin` (ws://host:9003/admin), message NotesPage — an
 // AdminMessage with `type_id: const 1`. The admin family numbers its messages
@@ -9,7 +9,8 @@
 
 BOXPP_WS(DemoService, NotesPage body)
 {
-  boxpp::CreateResult<NoteList> notes = demo::storage::latestNotes(*this, body->limit());
+  demo::DemoStorage storage(*this);
+  boxpp::CreateResult<NoteList> notes = storage.latestNotes(body->limit());
   if (!notes.model)
   {
     return boxpp::WsResult<NoteList>::makeError(notes.error.value_or("database error"), 500);

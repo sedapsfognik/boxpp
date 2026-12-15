@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminPostNotes.hpp"
 
-#include "storage/NotesStorage.hpp"
+#include "storage/DemoStorage.hpp"
 
 // POST /notes on the `admin` HTTP server — SQL storage, write side. Declared in
 // the spec as `http/admin/post/notes` with `authorization: api_key`; the body
@@ -10,5 +10,6 @@
 
 BOXPP_HTTP(DemoService, CreateNoteRequest body)
 {
-  return Result::ok(demo::storage::createNote(*this, *body));
+  demo::DemoStorage storage(*this);
+  return Result::ok(storage.createNote(*body));
 }

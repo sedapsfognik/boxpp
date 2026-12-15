@@ -139,6 +139,10 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   account's builder takes what its shard comes from (the transaction, the round, the hand) and
   picks the shard itself: no caller computes or passes a shard, and no helper wraps a builder; links likewise
   (`gameSessionLink(tableId)`, `paymentTransactionLink(transactionId)`) in `ledger/operations/Links.hpp`.
+- **The storage is the ledger's one door to its data** (`../../.claude/rules/service-runtime.md`,
+  "Storage"): `ledger/engine/Storage.hpp` (`StorageReader` + `begin()`) and `StorageTx.hpp`, implemented
+  by `ledger/storage/PostgresStorage` and `MemoryStorage`. Every read or write, the startup catalog
+  check included, is a member of both; nothing outside `ledger/storage/` touches SQL or a connection.
 - **The storage hands out validated models, never raw values.** `ledger/engine/Storage.hpp` returns
   the protocol's storage models (`protocol/spec/models/storage/`, every one named `…Data`:
   `AccountData`, `JournalEntryData`, `TransferData`, `PostingData`, …) and takes them for what it
