@@ -62,6 +62,8 @@ tx.atLeastOnce(ledgerAdmin_).httpAdminPostDepositApprove({…});
 2. **A call never gives up on its own**: only a refusal (its verdict, or a 4xx) stops it; a call that keeps
    failing is logged loudly (attempts and last error) every time it is retried past a threshold.
 3. **The first delivery runs on the request's thread**, right after the commit, as billing does today.
+4. **401, 403, 408 and 429 are retried, not refused** (decided 2026-12-15, after the implementation): a
+   wrong or rotating key, or a busy receiver, must never refuse a call for good; every other 4xx refuses.
 
 ## Implemented
 
