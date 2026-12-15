@@ -22,8 +22,8 @@ namespace billing::psps::p2pay
 {
 
 /// P2Pay (provider 9, today's P2PayPp): a P2P exchange widget in UAH. A deposit creates a search request
-/// (protocol/spec/clients/P2PayApi.yaml) and sends the player to its widget; P2Pay answers with signed JSON
-/// webhooks (P2PayWebhooks). Deposits only: withdrawals and PRM approvals are the base class's refusals
+/// (protocol/spec/clients/P2PayApi.yaml) and sends the player to its widget; P2Pay answers with JSON webhooks
+/// signed over their `data` (P2PaySignature), recorded by P2PayWebhooks. Deposits only: withdrawals and PRM approvals are the base class's refusals
 /// (today's stubs answer an empty object, P2PayPp.cpp:36-44, 447-457).
 class P2PayIntegration : public PspIntegration
 {
@@ -41,6 +41,15 @@ public:
   Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
+  /// POST /p2pay/deposit_webhook (today's AccountAPI::processP2PayDepositWebhook): the body JSON
+  /// {"data": "<JSON text>", "signature": "<base64 DER ECDSA>"}, the signature verified over `data` exactly as
+  /// received with P2Pay's public key.
+  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+
+  /// Today's P2PayPp::processDepositWebhook: the row the signed `data`'s status records for the payment
+  /// P2Pay's id (searchRequestId) names.
+  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+
   Billing& billing_;
   /// Null when P2Pay has no settings (every deposit is refused).
   std::shared_ptr<billing_api::P2PayApiApiClient> client_;

@@ -17,7 +17,8 @@ namespace billing::psps::unityfinance
 /// UnityFinance (14): deposits only, by Apple Pay or Google Pay in EUR on UnityFinance's hosted page (today's
 /// UnityFinancePp; docs/source-notes/unity-finance.md). Archived in production (V1.287), ported for history
 /// and reactivation. Withdrawals and PRM approvals are not supported (PspIntegration's defaults; today's
-/// stubs return {}, UnityFinancePp.cpp:39-47, 446-456). Its webhook: UnityFinanceWebhooks.
+/// stubs return {}, UnityFinancePp.cpp:39-47, 446-456). Its webhook is a form signed over its `ik_` fields
+/// (UnityFinanceSignature), recorded by UnityFinanceWebhooks.
 class UnityFinanceIntegration : public billing::PspIntegration
 {
 public:
@@ -33,6 +34,14 @@ public:
   Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
+  /// POST /unityfinance/deposit_webhook (DepositAPI.cpp:1482-1553): the form decoded as today
+  /// (decodedBodyForm), `ik_sign` checked over every received `ik_` field with the configured key.
+  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+
+  /// Today's UnityFinancePp::processDepositWebhook (UnityFinancePp.cpp:209-444): the row the notification's
+  /// status records for the deposit its ik_pm_no names.
+  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+
   billing::Billing& billing_;
 };
 

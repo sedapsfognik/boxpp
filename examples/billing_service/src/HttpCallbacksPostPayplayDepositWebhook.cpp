@@ -1,10 +1,7 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostPayplayDepositWebhook.hpp"
 
-#include "billing/psps/payplay/PayplayWebhooks.hpp"
-#include "src/glue/BillingLifetime.hpp"
-#include "src/glue/FailureAnswer.hpp"
-
-#include <optional>
+#include "generated/cpp/enums/PspId.hpp"
+#include "src/glue/ReceiveWebhook.hpp"
 
 // POST /payplay/deposit_webhook on `callbacks` (today's POST /public/payplay/deposit_webhook):
 // Payplay's top-up callback, its Signature header checked over the body as received.
@@ -13,6 +10,5 @@
 // DepositAPI.cpp:1689-1700.
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::psps::payplay::depositWebhook(billing_service::app(), request);
-  return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
+  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::Payplay, request);
 }

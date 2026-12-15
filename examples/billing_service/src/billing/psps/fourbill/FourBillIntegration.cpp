@@ -1,0 +1,59 @@
+#include "billing/psps/fourbill/FourBillIntegration.hpp"
+
+#include "billing/core/Failures.hpp"
+#include "billing/core/Outcome.hpp"
+#include "billing/psps/fourbill/FourBillDepositWebhook.hpp"
+#include "billing/psps/fourbill/FourBillWithdrawalWebhook.hpp"
+#include "generated/cpp/models/requests/TransactionPathValidator.hpp"
+
+#include <string>
+
+#include <boxpp/adapters/http/UrlParamsReader.hpp>
+#include <boxpp/types/Uuid.hpp>
+
+namespace billing::psps::fourbill
+{
+
+namespace
+{
+
+/// The uuid of the request's path, read as boxpp read it before the handler took only the request:
+/// TransactionPath from the path matched against `pathPattern`, its failure the same 400 text.
+Outcome<boxpp::Uuid> transactionUuidOf(const boxpp::HttpRequest& request, const std::string& pathPattern) noexcept
+{
+  boxpp::UrlParamsReader reader(pathPattern, request.path(), request.queryString());
+  const boxpp::CreateResult<TransactionPath> path = TransactionPathValidator::read(reader);
+  if (!path.model)
+  {
+    return Outcome<boxpp::Uuid>::fail(badRequest("Query validation error: " + path.error.value_or("not valid")));
+  }
+  return Outcome<boxpp::Uuid>::of(path.model->transaction_uuid());
+}
+
+} // namespace
+
+FourBillIntegration::FourBillIntegration(billing::Billing& billing) noexcept : billing_(billing)
+{
+}
+
+std::optional<BillingFailure> FourBillIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  const Outcome<boxpp::Uuid> transactionUuid = transactionUuidOf(request, "/fourbill/deposit_webhook/{transaction_uuid}");
+  if (!transactionUuid.ok())
+  {
+    return transactionUuid.failure;
+  }
+  return recordDepositStatus(billing_, *transactionUuid.value);
+}
+
+std::optional<BillingFailure> FourBillIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  const Outcome<boxpp::Uuid> transactionUuid = transactionUuidOf(request, "/fourbill/withdrawal_webhook/{transaction_uuid}");
+  if (!transactionUuid.ok())
+  {
+    return transactionUuid.failure;
+  }
+  return recordPayoutStatus(billing_, *transactionUuid.value);
+}
+
+} // namespace billing::psps::fourbill

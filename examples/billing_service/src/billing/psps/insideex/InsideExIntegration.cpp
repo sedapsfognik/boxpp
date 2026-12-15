@@ -4,12 +4,15 @@
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
+#include "billing/crypto/Hashing.hpp"
 #include "billing/money/Amounts.hpp"
 #include "billing/money/Fees.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/insideex/InsideExCardMask.hpp"
 #include "billing/psps/insideex/InsideExErrorJson.hpp"
+#include "billing/psps/insideex/InsideExSignature.hpp"
+#include "billing/psps/insideex/InsideExWebhooks.hpp"
 #include "billing/storage/PspCatalog.hpp"
 #include "billing/transport/HeaderTransport.hpp"
 #include "generated/cpp/clients/InsideExApiApiClient.hpp"
@@ -31,9 +34,11 @@
 #include <chrono>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::insideex
@@ -252,6 +257,39 @@ payoutFieldsOf(const InsideExSettings& settings, const WithdrawalContext& contex
     .pocket_address = pocketAddress,
     .redirect_url   = settings.result_url().value() + uuidText,
   };
+}
+
+/// Today's checks before anything is read (InsideExPp.cpp:272-293, 485-499).
+std::optional<BillingFailure> checkSignature(const nlohmann::json& callback, const std::string& apiKey) noexcept
+{
+  if (!callback.contains("data"))
+  {
+    return badRequest("missing 'data'");
+  }
+  const nlohmann::json::const_iterator found = callback.find("signature");
+  const bool present                         = found != callback.end();
+  if (present && !found->is_string())
+  {
+    // TODO(billing): today value("signature", "") throws on a non-string (a 500); kept as a failure.
+    // Today: InsideExPp.cpp:277.
+    return internal("InsideEx callback: 'signature' is not a string");
+  }
+  const std::string signature = present ? found->get<std::string>() : std::string();
+  if (signature.empty())
+  {
+    return badRequest("could not extract 'signature'");
+  }
+  const std::optional<std::string> expected = callbackSignature(callback.at("data"), apiKey);
+  if (!expected)
+  {
+    return internal("could not compute InsideEx's signature");
+  }
+  // TODO(billing): today's comparison is `==` (bug B20); this one takes constant time, same verdicts.
+  if (!crypto::sameSignature(signature, *expected))
+  {
+    return badRequest("failed signature check");
+  }
+  return std::nullopt;
 }
 
 } // namespace
@@ -482,6 +520,73 @@ Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, const W
                                               .answer = R"({"withdrawal_info":"withdrawal requested succesfully"})",
                                             }),
                                             "PspAnswer"));
+}
+
+std::optional<BillingFailure> InsideExIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
+{
+  const std::optional<InsideExSettings>& settings = billing_.settings().psps().insideex();
+  if (!settings)
+  {
+    return internal("InsideEx has no settings (psps.insideex)");
+  }
+  const Outcome<nlohmann::json> callback = callbackOf(request.body());
+  if (!callback.ok())
+  {
+    return callback.failure;
+  }
+  // TODO(billing): review — changed from today: builds with __ALLOW_BOTS__ accepted a deposit callback with
+  // "is_test": "true" signed with the literal key "DummySecretKey", which credits money without paying;
+  // here every callback is checked with the real key, whatever allow_test_mode says. Today:
+  // InsideExPp.cpp:283-290.
+  return checkSignature(*callback.value, settings->api_key());
+}
+
+std::optional<BillingFailure> InsideExIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept
+{
+  return checkDepositSignature(request);
+}
+
+std::optional<BillingFailure> InsideExIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  const Outcome<nlohmann::json> callback = callbackOf(request.body());
+  if (!callback.ok())
+  {
+    return callback.failure;
+  }
+  const Outcome<InsideExCallbackData> data = dataOf(*callback.value);
+  if (!data.ok())
+  {
+    return data.failure;
+  }
+  const std::string uuidText            = data.value->order_id().value_or("");
+  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(uuidText).value;
+  if (!uuid)
+  {
+    // Today the lookup by a text that is no uuid finds nothing.
+    return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText);
+  }
+  return recordDepositCallback(billing_, *uuid, *data.value, *callback.value);
+}
+
+std::optional<BillingFailure> InsideExIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  const Outcome<nlohmann::json> callback = callbackOf(request.body());
+  if (!callback.ok())
+  {
+    return callback.failure;
+  }
+  const Outcome<InsideExCallbackData> data = dataOf(*callback.value);
+  if (!data.ok())
+  {
+    return data.failure;
+  }
+  const std::string uuidText            = data.value->order_id().value_or("");
+  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(uuidText).value;
+  if (!uuid)
+  {
+    return badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText);
+  }
+  return recordPayoutCallback(billing_, *uuid, *data.value, *callback.value);
 }
 
 } // namespace billing::psps::insideex

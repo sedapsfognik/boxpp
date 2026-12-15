@@ -254,7 +254,7 @@ Outcome<std::optional<BillingFailure>> recordStatus(BillingTx& tx,
 
 } // namespace
 
-std::optional<BillingFailure> withdrawalWebhook(Billing& billing, const boxpp::Uuid& transactionUuid) noexcept
+std::optional<BillingFailure> recordPayoutStatus(Billing& billing, const boxpp::Uuid& transactionUuid) noexcept
 {
   // The handler's lookup and FourBillFactory (WithdrawalAPI.cpp:1817-1832).
   const Outcome<std::optional<PaymentTransactionData>> latest = latestRowOf(billing, transactionUuid);

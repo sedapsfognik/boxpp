@@ -1,8 +1,7 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostCastaPayDepositWebhook.hpp"
 
-#include "billing/psps/monofop/MonoFopWebhooks.hpp"
-#include "src/glue/BillingLifetime.hpp"
-#include "src/glue/FailureAnswer.hpp"
+#include "generated/cpp/enums/PspId.hpp"
+#include "src/glue/ReceiveWebhook.hpp"
 
 // POST /casta_pay/deposit_webhook on `callbacks` (today's POST /public/casta_pay/deposit_webhook): Monobank's
 // invoice status for a MonoFop deposit, signed with X-Sign over the body as received.
@@ -11,6 +10,5 @@
 
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::psps::monofop::depositWebhook(billing_service::app(), request);
-  return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
+  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::MonoFop, request);
 }

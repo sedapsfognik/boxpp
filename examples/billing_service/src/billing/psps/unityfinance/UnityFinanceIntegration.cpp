@@ -8,9 +8,11 @@
 #include "billing/money/Fees.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
+#include "billing/psps/interkassa/DecodedBodyForm.hpp"
 #include "billing/psps/unityfinance/UnityFinanceProcessCall.hpp"
 #include "billing/psps/unityfinance/UnityFinanceSignature.hpp"
 #include "billing/psps/unityfinance/UnityFinanceStatuses.hpp"
+#include "billing/psps/unityfinance/UnityFinanceWebhooks.hpp"
 #include "billing/storage/PspCatalog.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/UnityFinancePaymentMethodConversions.hpp"
@@ -28,6 +30,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -338,6 +341,45 @@ Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const DepositCon
                                                    .transaction_id   = std::nullopt,
                                                  }),
                                                  "DepositStarted"));
+}
+
+std::optional<BillingFailure> UnityFinanceIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
+{
+  const std::optional<UnityFinanceSettings>& configured = billing_.settings().psps().unity_finance();
+  if (!configured)
+  {
+    return internal("UnityFinance is not configured");
+  }
+  const std::map<std::string, std::string> fields = interkassa::decodedBodyForm(request.body());
+  // TODO(billing): review — changed from today: in test builds (__ALLOW_BOTS__) a webhook with is_test=true was
+  // checked with the key "DummySecretKey" and the checkout "DummyCheckoutId" (UnityFinancePp.cpp:217-224, 280),
+  // so anyone could approve a deposit there; here the configured ones always (HANDOVER S5).
+  if (!unityFinanceWebhookSigned(fields, configured->signature_key()))
+  {
+    return badRequest("failed signature check");
+  }
+  return std::nullopt;
+}
+
+std::optional<BillingFailure> UnityFinanceIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  const std::optional<UnityFinanceSettings>& configured = billing_.settings().psps().unity_finance();
+  if (!configured)
+  {
+    return internal("UnityFinance is not configured");
+  }
+  const std::map<std::string, std::string> fields             = interkassa::decodedBodyForm(request.body());
+  const Outcome<UnityFinanceDepositNotification> notification = notificationOf(fields);
+  if (!notification.ok())
+  {
+    return notification.failure;
+  }
+  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(notification.value->ik_pm_no()).value;
+  if (!uuid)
+  {
+    return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + notification.value->ik_pm_no());
+  }
+  return recordDepositCallback(billing_, *configured, *notification.value, fields, *uuid);
 }
 
 } // namespace billing::psps::unityfinance

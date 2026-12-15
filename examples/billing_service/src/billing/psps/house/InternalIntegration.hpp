@@ -11,7 +11,8 @@ namespace billing::psps::house
 {
 
 /// Provider 7 "Internal" (today's InternalPp): an in-house manual provider with no external call. A deposit
-/// is approved by staff (InternalWebhooks); a withdrawal is recorded as paid when it is approved and paid to
+/// is approved by staff through its webhook on the admin server (behind its API key; nothing is signed,
+/// InternalWebhooks records it); a withdrawal is recorded as paid when it is approved and paid to
 /// the player's card outside billing, in hryvnias.
 class InternalIntegration : public PspIntegration
 {
@@ -28,6 +29,10 @@ public:
   Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
+  /// POST /internal/deposit_webhook: the body as an InternalDepositWebhook, then InternalWebhooks'
+  /// recordDepositApproval.
+  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+
   Billing& billing_;
 };
 

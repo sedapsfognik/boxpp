@@ -9,19 +9,24 @@
 #include "billing/money/Fees.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
+#include "billing/psps/interkassa/DecodedBodyForm.hpp"
 #include "billing/psps/interkassa/InterkassaCalls.hpp"
 #include "billing/psps/interkassa/InterkassaCheckouts.hpp"
 #include "billing/psps/interkassa/InterkassaClients.hpp"
 #include "billing/psps/interkassa/InterkassaPayoutDecision.hpp"
 #include "billing/psps/interkassa/InterkassaSignature.hpp"
+#include "billing/psps/interkassa/InterkassaWebhooks.hpp"
 #include "billing/storage/PspCatalog.hpp"
+#include "billing/transport/FormModel.hpp"
 #include "generated/cpp/clients/InterkassaApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/Funds.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
+#include "generated/cpp/models/psps/InterkassaDepositNotificationValidator.hpp"
 #include "generated/cpp/models/psps/InterkassaPaymentRequestValidator.hpp"
 #include "generated/cpp/models/psps/InterkassaRedirectValidator.hpp"
+#include "generated/cpp/models/psps/InterkassaSettings.hpp"
 #include "generated/cpp/models/psps/InterkassaWithdrawRequestValidator.hpp"
 #include "generated/cpp/models/requests/DepositRequestValidator.hpp"
 #include "generated/cpp/types/Url.hpp"
@@ -35,6 +40,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 
@@ -558,6 +564,48 @@ Outcome<PspAnswer> InterkassaIntegration::requestWithdrawal(BillingTx& tx, const
   }
   const nlohmann::json answer{{"withdrawal_info", decision.text()}};
   return Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{.answer = dumped(answer)}), "PspAnswer"));
+}
+
+std::optional<BillingFailure> InterkassaIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
+{
+  const std::optional<InterkassaSettings>& configured = billing_.settings().psps().interkassa();
+  if (!configured)
+  {
+    return internal("InterKassa is not configured");
+  }
+  const std::map<std::string, std::string> fields = decodedBodyForm(request.body());
+  // TODO(billing): review — changed from today: in test builds (__ALLOW_BOTS__) a webhook with is_test=true was
+  // checked with the key "DummySecretKey" and the checkout "DummyCheckoutId" (InterkassaP2PPp.cpp:230-237,
+  // 279), so anyone could approve a deposit there; here the configured ones always (HANDOVER S5).
+  if (!interkassaWebhookSigned(fields, configured->secret_key()))
+  {
+    return badRequest("failed signature check");
+  }
+  return std::nullopt;
+}
+
+std::optional<BillingFailure> InterkassaIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  const std::optional<InterkassaSettings>& configured = billing_.settings().psps().interkassa();
+  if (!configured)
+  {
+    return internal("InterKassa is not configured");
+  }
+  const std::map<std::string, std::string> fields = decodedBodyForm(request.body());
+  // TODO(billing): today a missing field read as "" and failed later (a missing ik_am was a 500); here a
+  // webhook without one of the required fields answers 400 before the payment is read.
+  const boxpp::CreateResult<InterkassaDepositNotification> notification =
+    formModel<InterkassaDepositNotification, InterkassaDepositNotificationValidator>(fields);
+  if (!notification.model)
+  {
+    return badRequest("Interkassa webhook: " + notification.error.value_or(""));
+  }
+  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(notification.model->ik_pm_no()).value;
+  if (!uuid)
+  {
+    return badRequest("failed to find transaction by uuid: " + notification.model->ik_pm_no());
+  }
+  return recordDepositCallback(billing_, *configured, *notification.model, fields, *uuid);
 }
 
 } // namespace billing::psps::interkassa

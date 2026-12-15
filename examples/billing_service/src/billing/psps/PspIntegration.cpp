@@ -27,4 +27,42 @@ Outcome<PspAnswer> PspIntegration::approveWithdrawalByPrm(BillingTx& /*tx*/, con
   return Outcome<PspAnswer>::fail(internal("no such payment provider [" + billing_api::toStringStd(psp()) + "] available for withdrawals"));
 }
 
+std::optional<BillingFailure> PspIntegration::receiveDepositWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  if (const std::optional<BillingFailure> refused = checkDepositSignature(request))
+  {
+    return refused;
+  }
+  return depositWebhook(request);
+}
+
+std::optional<BillingFailure> PspIntegration::receiveWithdrawalWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  if (const std::optional<BillingFailure> refused = checkWithdrawalSignature(request))
+  {
+    return refused;
+  }
+  return withdrawalWebhook(request);
+}
+
+std::optional<BillingFailure> PspIntegration::checkDepositSignature(const boxpp::HttpRequest& /*request*/) const noexcept
+{
+  return std::nullopt;
+}
+
+std::optional<BillingFailure> PspIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& /*request*/) const noexcept
+{
+  return std::nullopt;
+}
+
+std::optional<BillingFailure> PspIntegration::depositWebhook(const boxpp::HttpRequest& /*request*/) noexcept
+{
+  return notFound(billing_api::toStringStd(psp()) + " has no deposit webhook");
+}
+
+std::optional<BillingFailure> PspIntegration::withdrawalWebhook(const boxpp::HttpRequest& /*request*/) noexcept
+{
+  return notFound(billing_api::toStringStd(psp()) + " has no withdrawal webhook");
+}
+
 } // namespace billing

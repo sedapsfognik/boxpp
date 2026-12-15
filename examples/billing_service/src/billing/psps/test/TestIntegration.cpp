@@ -3,13 +3,17 @@
 #include "billing/app/Billing.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
+#include "billing/core/ModelJson.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/money/Amounts.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/psps/test/TestRows.hpp"
+#include "billing/psps/test/TestWebhooks.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
+#include "generated/cpp/models/requests/TestDepositWebhookValidator.hpp"
+#include "generated/cpp/models/requests/TestWithdrawalWebhookValidator.hpp"
 #include "generated/cpp/types/Url.hpp"
 
 #include <nlohmann/json.hpp>
@@ -187,6 +191,27 @@ Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, const Withd
                                               .answer = answer.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
                                             }),
                                             "PspAnswer"));
+}
+
+std::optional<BillingFailure> TestIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  // The body boxpp validated before the handler took only the request: the same model, the same 400 text.
+  const boxpp::CreateResult<TestDepositWebhook> body = modelOfJson<TestDepositWebhook, TestDepositWebhookValidator>(request.body());
+  if (!body.model)
+  {
+    return badRequest("Body validation error: " + body.error.value_or("not valid"));
+  }
+  return recordDepositCallback(billing_, *body.model);
+}
+
+std::optional<BillingFailure> TestIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  const boxpp::CreateResult<TestWithdrawalWebhook> body = modelOfJson<TestWithdrawalWebhook, TestWithdrawalWebhookValidator>(request.body());
+  if (!body.model)
+  {
+    return badRequest("Body validation error: " + body.error.value_or("not valid"));
+  }
+  return recordWithdrawalCallback(billing_, *body.model);
 }
 
 } // namespace billing::psps::test

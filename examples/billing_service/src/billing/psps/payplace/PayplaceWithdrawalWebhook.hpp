@@ -1,10 +1,13 @@
 #pragma once
 
+#include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/core/BillingFailure.hpp"
+#include "generated/cpp/models/psps/PayplaceInvoice.hpp"
 
 #include <optional>
+#include <string>
 
-#include <boxpp/service/http/HttpRequest.hpp>
+#include <nlohmann/json.hpp>
 
 namespace billing
 {
@@ -14,12 +17,13 @@ class Billing;
 namespace billing::psps::payplace
 {
 
-/// POST /payplace/withdrawal_webhook: a payout's status (today's processPayplaceWithdrawalWebhook,
-/// WithdrawalAPI.cpp:2089-2226, and PayplacePp::processWithdrawalWebhook, PayplacePp.cpp:924-1243). The key is the
-/// payout key of the service the body names (payment_card_uah: the card's, mtb_uah: IBAN's), the signature
-/// base64(SHA1(key + raw body + key)) in x-signature, checked before anything else is read. Then, with the payment
-/// locked: the next row, its balance effect (paid out, or back to the player), the notification and, when paid,
-/// the fiscal receipt (IBAN included); the ledger posting is delivered after the commit.
-std::optional<BillingFailure> withdrawalWebhook(billing::Billing& billing, const boxpp::HttpRequest& request) noexcept;
+/// What POST /payplace/withdrawal_webhook records once PayplaceIntegration has checked its signature and read the
+/// invoice (today's PayplacePp::processWithdrawalWebhook from the uuid lookup on, PayplacePp.cpp:937-1243): with the
+/// payment its reference_id names locked, the next row of provider `psp`, its balance effect (paid out, or back to
+/// the player), the notification and, when paid, the fiscal receipt (IBAN included); `document` is the body as
+/// JSON, `rawBody` stored as the row's response. The ledger posting is delivered after the commit. std::nullopt:
+/// answered 200; a failed conversion is answered after its row is committed.
+std::optional<BillingFailure> recordPayoutCallback(
+  billing::Billing& billing, billing_api::PspId psp, const PayplaceInvoice& invoice, const nlohmann::json& document, const std::string& rawBody) noexcept;
 
 } // namespace billing::psps::payplace

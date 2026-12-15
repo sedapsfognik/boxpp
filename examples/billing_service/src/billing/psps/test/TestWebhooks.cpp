@@ -131,7 +131,7 @@ payments::LedgerEffect withdrawalEffect(billing_api::TestWithdrawalWebhookStatus
 
 } // namespace
 
-std::optional<BillingFailure> depositWebhook(Billing& billing, const TestDepositWebhook& body) noexcept
+std::optional<BillingFailure> recordDepositCallback(Billing& billing, const TestDepositWebhook& body) noexcept
 {
   // TODO(billing): review — changed from today: the stored response is the validated body written again
   // (funds nested under `funds`), not today's body.dump() (amount, money_type, currency at the top).
@@ -226,7 +226,7 @@ std::optional<BillingFailure> depositWebhook(Billing& billing, const TestDeposit
   return std::nullopt;
 }
 
-std::optional<BillingFailure> withdrawalWebhook(Billing& billing, const TestWithdrawalWebhook& body) noexcept
+std::optional<BillingFailure> recordWithdrawalCallback(Billing& billing, const TestWithdrawalWebhook& body) noexcept
 {
   const std::optional<billing_api::TestWithdrawalWebhookStatus> status = boxpp::fromInt<billing_api::TestWithdrawalWebhookStatus>(body.status());
   if (!status)

@@ -9,8 +9,6 @@
 #include "billing/money/Amounts.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
-#include "billing/psps/interkassa/DecodedBodyForm.hpp"
-#include "billing/psps/unityfinance/UnityFinanceSignature.hpp"
 #include "billing/psps/unityfinance/UnityFinanceStatuses.hpp"
 #include "billing/storage/PaymentRows.hpp"
 #include "billing/transport/FormModel.hpp"
@@ -258,45 +256,35 @@ Settled settle(BillingTx& tx,
 
 } // namespace
 
-std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+Outcome<UnityFinanceDepositNotification> notificationOf(const std::map<std::string, std::string>& fields) noexcept
 {
-  const std::optional<UnityFinanceSettings>& configured = billing.settings().psps().unity_finance();
-  if (!configured)
-  {
-    return internal("UnityFinance is not configured");
-  }
-  const UnityFinanceSettings& settings            = *configured;
-  const std::map<std::string, std::string> fields = interkassa::decodedBodyForm(request.body());
-  // TODO(billing): review — changed from today: in test builds (__ALLOW_BOTS__) a webhook with is_test=true was
-  // checked with the key "DummySecretKey" and the checkout "DummyCheckoutId" (UnityFinancePp.cpp:217-224, 280),
-  // so anyone could approve a deposit there; here the configured ones always (HANDOVER S5).
-  if (!unityFinanceWebhookSigned(fields, settings.signature_key()))
-  {
-    return badRequest("failed signature check");
-  }
   // TODO(billing): today a missing field read as "" and failed later (a missing ik_am was a 500); here a
   // webhook without one of the required fields answers 400 before the payment is read.
   const boxpp::CreateResult<UnityFinanceDepositNotification> notification =
     formModel<UnityFinanceDepositNotification, UnityFinanceDepositNotificationValidator>(fields);
   if (!notification.model)
   {
-    return badRequest("UnityFinance webhook: " + notification.error.value_or(""));
+    return Outcome<UnityFinanceDepositNotification>::fail(badRequest("UnityFinance webhook: " + notification.error.value_or("")));
   }
-  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(notification.model->ik_pm_no()).value;
-  if (!uuid)
-  {
-    return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + notification.model->ik_pm_no());
-  }
+  return Outcome<UnityFinanceDepositNotification>::of(*notification.model);
+}
+
+std::optional<BillingFailure> recordDepositCallback(Billing& billing,
+                                                    const UnityFinanceSettings& settings,
+                                                    const UnityFinanceDepositNotification& notification,
+                                                    const std::map<std::string, std::string>& fields,
+                                                    const boxpp::Uuid& uuid) noexcept
+{
   const Settled settled = billing.storage().write<std::optional<BillingFailure>>(
     [&billing, &settings, &notification, &fields, &uuid](BillingTx& tx)
     {
-      return settle(tx, billing, settings, *notification.model, fields, *uuid);
+      return settle(tx, billing, settings, notification, fields, uuid);
     });
   if (!settled.ok())
   {
     return *settled.failure;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), *uuid);
+  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return *settled.value;
 }
 

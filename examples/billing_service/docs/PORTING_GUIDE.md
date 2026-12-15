@@ -76,33 +76,37 @@ boxpp's rules apply in full: read `CLAUDE.md` (root), `.claude/rules/cpp-code.md
 | Its request/response/webhook models | `protocol/spec/models/psps/<dir>/<Name>….yaml` (every model name starts with the provider's name: model names are global) |
 | Its enums (statuses, methods) | `protocol/spec/enums/psps/<dir>/<Name>….yaml` |
 | Its settings | `protocol/spec/models/psps/<dir>/<Name>Settings.yaml` (the exact name `PspSettings.yaml` expects) |
-| Its integration (the flows dispatch to it) | `src/billing/psps/<dir>/<Name>Integration.hpp/.cpp`, class `billing::providers::<dir>::<Name>Integration : public billing::PspIntegration`, constructor `explicit <Name>Integration(billing::Billing& billing) noexcept` |
-| Its webhook logic | functions in `src/billing/psps/<dir>/<Name>Webhooks.hpp/.cpp` (or one file per webhook) |
+| Its integration (the flows dispatch to it) | `src/billing/psps/<dir>/<Name>Integration.hpp/.cpp`, class `billing::psps::<dir>::<Name>Integration : public billing::PspIntegration`, constructor `explicit <Name>Integration(billing::Billing& billing) noexcept` |
+| Its webhooks and their signature checks | members of its integration (see "Webhooks" below); the steps they call (recording the row, parsing) in `src/billing/psps/<dir>/<Name>Webhooks.hpp/.cpp` (or one file per webhook) |
 | Its signing transport | `src/billing/psps/<dir>/<Name>Transport.hpp/.cpp`, deriving `billing::SigningTransport` (or use `billing::HeaderTransport` for static headers) |
 | Its status mapping, signature, amount helpers | one file each under `src/billing/psps/<dir>/` |
-| Its webhook handlers | `src/HttpCallbacks<Method><Path>.cpp` (the names below), a few lines each |
+| Its webhook handlers | `src/HttpCallbacks<Method><Path>.cpp` (the names below), one line each |
 | Its tests | `tests/<Name>Test.cpp` (gtest; pure functions: signatures with the old tests' vectors, status maps, amounts) |
 
-A handler only adapts: it calls the provider's function and answers. Webhook handlers take the request as
-received, so the signature is checked over the exact bytes:
+A handler only adapts: it calls the provider's function and answers. A webhook handler takes only the
+request as received and hands it to the provider's integration, found by its PspId
+(`src/glue/ReceiveWebhook`), which checks the signature over the exact bytes before the webhook reads
+anything:
 
 ```cpp
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostKvitumDepositWebhook.hpp"
 
-#include "billing/psps/kvitum/KvitumWebhooks.hpp"
-#include "src/glue/BillingLifetime.hpp"
-#include "src/glue/FailureAnswer.hpp"
+#include "generated/cpp/enums/PspId.hpp"
+#include "src/glue/ReceiveWebhook.hpp"
 
 // POST /kvitum/deposit_webhook on `callbacks` (today's POST /public/kvitum/deposit_webhook): …
 
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::providers::kvitum::depositWebhook(billing_service::app(), request);
-  return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
+  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::Kvitum, request);
 }
 ```
 
-(4bill's GET webhooks: `BOXPP_HTTP(BillingService, boxpp::HttpRequest request, TransactionPath query)`.)
+Every webhook has this one form, the admin Test and Internal ones and 4bill's GETs included: what used to
+come typed (a JSON body, 4bill's `{transaction_uuid}` path parameter) the integration reads from the
+request with the same validator and the same 400 text boxpp's validation sent. A webhook several
+integrations share (4bill's two methods, Payplace's three providers) belongs to their family base class
+(`FourBillIntegration`, `PayplaceIntegration`); the handler names one of them.
 
 `boxpp::HttpRequest` (`<boxpp/service/http/HttpRequest.hpp>`) gives `body()`, `headers()` (lower-cased
 names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `queryString()`.
@@ -159,9 +163,15 @@ A model's fields: `M::Fields` (designated, spec order), `MValidator::create(Fiel
   behaviour). Its `PspAnswer` is what today's approve endpoint answered. A failed payout is
   `pspFailed(text)` (502).
 - **approveDepositByPrm** (Payplace): inside the core's transaction, which has locked the payment.
-- **Webhooks**: each provider's own functions, called by its handlers. Inside, one
-  `storage().write(...)`: `latestRowLocked`, the checks today's code makes, the new row with
-  `payments::record`, the balance event; then `ledger::deliverFor` after the commit.
+- **Webhooks** are members of the integration. `PspIntegration::receiveDepositWebhook(request)` /
+  `receiveWithdrawalWebhook(request)` (not virtual) run the direction's signature check,
+  `checkDepositSignature` / `checkWithdrawalSignature` (default: nothing to check), and only when it holds
+  the webhook, `depositWebhook` / `withdrawalWebhook` (default: NotFound). An integration overrides only
+  what it has, privately; one key for both directions implements one check through the other. The check
+  does everything today's code did up to and including the signature comparison, in the same order and
+  with the same answers; the webhook reads the request again. Inside, one `storage().write(...)`:
+  `latestRowLocked`, the checks today's code makes, the new row with `payments::record`, the balance
+  event; then `ledger::deliverFor` after the commit.
 - **Notifications** (today's `notifyBalanceUpdated` / `notifyBonusesUpdated`): `events::balanceUpdated` in
   the same transaction as the row, with the reason today's handler used.
 

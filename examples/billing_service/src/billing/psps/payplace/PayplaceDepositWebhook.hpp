@@ -1,10 +1,12 @@
 #pragma once
 
+#include "generated/cpp/enums/PayplaceService.hpp"
+#include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/core/BillingFailure.hpp"
+#include "generated/cpp/models/psps/PayplaceInvoice.hpp"
 
 #include <optional>
-
-#include <boxpp/service/http/HttpRequest.hpp>
+#include <string>
 
 namespace billing
 {
@@ -14,12 +16,13 @@ class Billing;
 namespace billing::psps::payplace
 {
 
-/// POST /payplace/deposit_webhook: an invoice's status (today's processPayplaceDepositWebhook,
-/// DepositAPI.cpp:1703-1920, and PayplacePp::processDepositWebhook, PayplacePp.cpp:388-826). The key is the
-/// payin key of the service the body names (IBAN's, or the card's for card, Apple Pay and Google Pay), the
-/// signature base64(SHA1(key + raw body + key)) in x-signature, checked before anything else is read. Then,
-/// with the payment locked: the next row, its balance effect, the player's notification and, for a card or
-/// wallet deposit, its fiscal receipt; the ledger posting is delivered after the commit.
-std::optional<BillingFailure> depositWebhook(billing::Billing& billing, const boxpp::HttpRequest& request) noexcept;
+/// What POST /payplace/deposit_webhook records once PayplaceIntegration has checked its signature and read the
+/// invoice (today's PayplacePp::processDepositWebhook from the uuid lookup on, PayplacePp.cpp:403-826): with the
+/// payment its reference_id names locked, the next row of provider `psp` (`service` the one the body named), its
+/// balance effect, the player's notification and, for a card or wallet deposit, its fiscal receipt; `rawBody` is
+/// stored as the row's response. The ledger posting is delivered after the commit. std::nullopt: answered 200; a
+/// failed conversion is answered after its row is committed.
+std::optional<BillingFailure> recordDepositCallback(
+  billing::Billing& billing, billing_api::PspId psp, billing_api::PayplaceService service, const PayplaceInvoice& invoice, const std::string& rawBody) noexcept;
 
 } // namespace billing::psps::payplace

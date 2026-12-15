@@ -4,7 +4,8 @@ namespace billing::psps::payplace
 {
 
 PayplaceAppleGooglePayIntegration::PayplaceAppleGooglePayIntegration(billing::Billing& billing) noexcept
-  : gateway_(billing, billing_api::PspId::PayplaceAppleGooglePay)
+  : PayplaceIntegration(billing)
+  , gateway_(billing, billing_api::PspId::PayplaceAppleGooglePay)
 {
 }
 

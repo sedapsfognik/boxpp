@@ -5,22 +5,28 @@
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/PspAnswer.hpp"
+#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/core/DepositContext.hpp"
 #include "generated/cpp/models/core/WithdrawalContext.hpp"
 
+#include <optional>
 #include <string>
 
+#include <boxpp/service/http/HttpRequest.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 namespace billing
 {
 
 /// One payment provider, as the flows dispatch to it by its PspId (today's IPsp,
-/// typed). Its webhooks are not here: each has its own endpoint and calls its provider's functions
-/// directly (src/HttpCallbacksPost…). A provider writes its own status rows through
-/// payments::record() (and with them the ledger postings they owe), as today's providers do.
+/// typed), and as its webhooks reach it: each webhook's handler (src/HttpCallbacks…, the admin
+/// src/HttpAdminPost{Test,Internal}…Webhook) finds the integration by its PspId and calls
+/// receiveDepositWebhook() or receiveWithdrawalWebhook(), which check the provider's signature over the
+/// request as received before the webhook reads anything else. A provider writes its own status rows
+/// through payments::record() (and with them the ledger postings they owe), as today's providers do.
 ///
-/// What a provider doesn't do answers NotSupportedPaymentProvider (the defaults below).
+/// What a provider doesn't do answers NotSupportedPaymentProvider (the defaults below); a webhook it
+/// doesn't have answers NotFound, and a signature it doesn't have is nothing to check.
 class PspIntegration
 {
 public:
@@ -45,6 +51,28 @@ public:
 
   /// The Internal providers' approval: no external call, the payout recorded at once.
   virtual Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept;
+
+  /// A deposit webhook as received: checkDepositSignature(), then, when it holds, depositWebhook().
+  /// std::nullopt: answered 200; otherwise the failure is the answer.
+  std::optional<BillingFailure> receiveDepositWebhook(const boxpp::HttpRequest& request) noexcept;
+
+  /// A withdrawal webhook as received: checkWithdrawalSignature(), then, when it holds, withdrawalWebhook().
+  std::optional<BillingFailure> receiveWithdrawalWebhook(const boxpp::HttpRequest& request) noexcept;
+
+protected:
+  /// The provider's signature of a deposit webhook, over the request as received: std::nullopt when it
+  /// holds, otherwise why the webhook is refused. Default: nothing to check.
+  virtual std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept;
+
+  /// The same for a withdrawal webhook (Payplay signs each direction with its own key).
+  virtual std::optional<BillingFailure> checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept;
+
+  /// A deposit webhook whose signature holds. std::nullopt: answered 200. Default: NotFound, the
+  /// provider has no deposit webhook.
+  virtual std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept;
+
+  /// A withdrawal webhook whose signature holds. Default: NotFound, the provider has no withdrawal webhook.
+  virtual std::optional<BillingFailure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept;
 };
 
 } // namespace billing

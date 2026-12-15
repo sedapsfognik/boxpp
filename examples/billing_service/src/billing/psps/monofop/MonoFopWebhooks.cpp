@@ -9,9 +9,7 @@
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
-#include "billing/psps/monofop/MonoFopDestination.hpp"
 #include "billing/psps/monofop/MonoFopRows.hpp"
-#include "billing/psps/monofop/MonoFopSignature.hpp"
 #include "billing/psps/monofop/MonoFopStatusMap.hpp"
 #include "billing/storage/PaymentMethods.hpp"
 #include "billing/storage/PaymentRows.hpp"
@@ -201,70 +199,25 @@ Outcome<std::optional<std::string>> appendStatus(Billing& billing,
 
 } // namespace
 
-std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+Outcome<MonoFopInvoiceWebhook> invoiceOf(const std::string& body) noexcept
 {
-  const std::optional<MonoFopSettings>& settings = billing.settings().psps().mono_fop();
-  if (!settings)
+  if (nlohmann::json::parse(body, nullptr, false).is_discarded())
   {
-    return internal("MonoFop is not configured");
+    return Outcome<MonoFopInvoiceWebhook>::fail(badRequest("the body is not JSON"));
   }
-  // TODO(billing): review — changed from today: the signature is checked first, before the body is read and
-  // the deposit looked up; today the uuid lookup came first, so an unsigned request learned whether a uuid
-  // exists (bug #7). What passes is the same. Today: MonoFopPp.cpp:72-109.
-  const std::optional<std::string_view> sign = request.header("x-sign");
-  if (!sign)
-  {
-    return badRequest("Invalid header provided, no 'X-Sign' is found");
-  }
-  const Outcome<std::string> publicKey = fetchPublicKey(billing, *settings);
-  if (!publicKey.ok())
-  {
-    return *publicKey.failure;
-  }
-  // TODO(billing): review — changed from today: X-Sign is verified over the body as received; today over the
-  // body parsed and serialised again (insertion order kept, nlohmann's escaping), so a webhook whose bytes
-  // differ from that (escaped Cyrillic in `destination`, "\/", spacing, number formats) failed with 400
-  // although Monobank signed it (bug #1). Today: MonoFopPp.cpp:613-618.
-  if (!verifySignature(*sign, *publicKey.value, request.body()))
-  {
-    return badRequest("Signature check failed");
-  }
-  if (nlohmann::json::parse(request.body(), nullptr, false).is_discarded())
-  {
-    return badRequest("the body is not JSON");
-  }
-  const boxpp::CreateResult<MonoFopInvoiceWebhook> webhook = modelOfJson<MonoFopInvoiceWebhook, MonoFopInvoiceWebhookValidator>(request.body());
+  const boxpp::CreateResult<MonoFopInvoiceWebhook> webhook = modelOfJson<MonoFopInvoiceWebhook, MonoFopInvoiceWebhookValidator>(body);
   if (!webhook.model)
   {
     // Today a JSON body that isn't an object, or a field that isn't a string, threw: 500.
-    return internal("MonoFop webhook: " + webhook.error.value_or("not an invoice"));
+    return Outcome<MonoFopInvoiceWebhook>::fail(internal("MonoFop webhook: " + webhook.error.value_or("not an invoice")));
   }
-  const std::string uuidText                  = transactionUuidText(webhook.model->destination().value_or(""));
-  const std::optional<boxpp::Uuid> parsedUuid = boxpp::Uuid::create(uuidText).value;
-  if (!parsedUuid)
-  {
-    return badRequest("No transaction found by uuid: " + uuidText);
-  }
-  const boxpp::Uuid transactionUuid = *parsedUuid;
-  // TODO(billing): the uuid is looked up without the provider (bug #7): a signed webhook whose destination
-  // names another provider's deposit acts on it; kept. Today: MonoFopPp.cpp:72-97.
-  const Outcome<std::optional<PaymentTransactionData>> requested = billing.storage().read<std::optional<PaymentTransactionData>>(
-    [&transactionUuid](BillingTx& tx)
-    {
-      return storage::firstRowOfType(tx, transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer);
-    });
-  if (!requested.ok())
-  {
-    return *requested.failure;
-  }
-  if (!*requested.value)
-  {
-    return badRequest("No transaction found by uuid: " + uuidText);
-  }
-  const std::int64_t requestedCents                 = (*requested.value)->amount().value();
-  const billing_api::TransactionType newType        = transactionTypeOf(webhook.model->status().value_or(""));
-  const MonoFopInvoiceWebhook& invoice              = *webhook.model;
-  const std::string& body                           = request.body();
+  return Outcome<MonoFopInvoiceWebhook>::of(*webhook.model);
+}
+
+std::optional<BillingFailure> recordDepositCallback(
+  Billing& billing, const boxpp::Uuid& transactionUuid, std::int64_t requestedCents, const MonoFopInvoiceWebhook& invoice, const std::string& body) noexcept
+{
+  const billing_api::TransactionType newType        = transactionTypeOf(invoice.status().value_or(""));
   const Outcome<std::optional<std::string>> written = billing.storage().write<std::optional<std::string>>(
     [&](BillingTx& tx)
     {

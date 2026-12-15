@@ -15,8 +15,8 @@ namespace billing::psps::kvitum
 {
 
 /// Kvitum (provider 10, today's KvitumPp): a hosted payment page in UAH. A deposit is a signed page URL
-/// billing builds for the player's browser (no call to Kvitum); Kvitum answers with a form callback
-/// (KvitumWebhooks). Deposits only: withdrawals and PRM approvals are the base class's refusals (today's
+/// billing builds for the player's browser (no call to Kvitum); Kvitum answers with a signed form callback
+/// (KvitumSignature), recorded by KvitumWebhooks. Deposits only: withdrawals and PRM approvals are the base class's refusals (today's
 /// stubs answer an empty object, KvitumPp.cpp:28-36, 467-477).
 /// TODO(billing): Kvitum is archived (V1.284), yet today's deposit path doesn't check it (bug 13); the
 /// core's check, if any, decides. Today: DepositAPI.cpp:314-511.
@@ -35,6 +35,14 @@ public:
   Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
+  /// POST /kvitum/deposit_webhook (today's AccountAPI::processKvitumDepositWebhook): the form read as
+  /// received (KvitumForm), validated as a KvitumDepositCallback, and its `sign` checked with the secret key
+  /// (today's checkSignatures, KvitumPp.cpp:350-361).
+  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+
+  /// Today's KvitumPp::processDepositWebhook: the row for the deposit the callback's shop_order_id names.
+  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+
   Billing& billing_;
 };
 

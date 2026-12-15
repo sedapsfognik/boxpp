@@ -8,7 +8,10 @@
 #include "billing/money/Fees.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
+#include "billing/psps/monofop/MonoFopDestination.hpp"
 #include "billing/psps/monofop/MonoFopRows.hpp"
+#include "billing/psps/monofop/MonoFopSignature.hpp"
+#include "billing/psps/monofop/MonoFopWebhooks.hpp"
 #include "billing/storage/PaymentRows.hpp"
 #include "billing/storage/PspCatalog.hpp"
 #include "billing/transport/FormEncoding.hpp"
@@ -21,10 +24,14 @@
 #include <chrono>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include <boxpp/client/HttpClientResponse.hpp>
+#include <boxpp/types/Uuid.hpp>
+
+#include <string_view>
 
 namespace billing::psps::monofop
 {
@@ -305,6 +312,69 @@ Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositContext&
                                                    .transaction_id   = std::nullopt,
                                                  }),
                                                  "DepositStarted"));
+}
+
+std::optional<BillingFailure> MonoFopIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
+{
+  const std::optional<MonoFopSettings>& settings = billing_.settings().psps().mono_fop();
+  if (!settings)
+  {
+    return internal("MonoFop is not configured");
+  }
+  // TODO(billing): review — changed from today: the signature is checked first, before the body is read and
+  // the deposit looked up; today the uuid lookup came first, so an unsigned request learned whether a uuid
+  // exists (bug #7). What passes is the same. Today: MonoFopPp.cpp:72-109.
+  const std::optional<std::string_view> sign = request.header("x-sign");
+  if (!sign)
+  {
+    return badRequest("Invalid header provided, no 'X-Sign' is found");
+  }
+  const Outcome<std::string> publicKey = fetchPublicKey(billing_, *settings);
+  if (!publicKey.ok())
+  {
+    return *publicKey.failure;
+  }
+  // TODO(billing): review — changed from today: X-Sign is verified over the body as received; today over the
+  // body parsed and serialised again (insertion order kept, nlohmann's escaping), so a webhook whose bytes
+  // differ from that (escaped Cyrillic in `destination`, "\/", spacing, number formats) failed with 400
+  // although Monobank signed it (bug #1). Today: MonoFopPp.cpp:613-618.
+  if (!verifySignature(*sign, *publicKey.value, request.body()))
+  {
+    return badRequest("Signature check failed");
+  }
+  return std::nullopt;
+}
+
+std::optional<BillingFailure> MonoFopIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  const Outcome<MonoFopInvoiceWebhook> invoice = invoiceOf(request.body());
+  if (!invoice.ok())
+  {
+    return invoice.failure;
+  }
+  const std::string uuidText                  = transactionUuidText(invoice.value->destination().value_or(""));
+  const std::optional<boxpp::Uuid> parsedUuid = boxpp::Uuid::create(uuidText).value;
+  if (!parsedUuid)
+  {
+    return badRequest("No transaction found by uuid: " + uuidText);
+  }
+  const boxpp::Uuid transactionUuid = *parsedUuid;
+  // TODO(billing): the uuid is looked up without the provider (bug #7): a signed webhook whose destination
+  // names another provider's deposit acts on it; kept. Today: MonoFopPp.cpp:72-97.
+  const Outcome<std::optional<PaymentTransactionData>> requested = billing_.storage().read<std::optional<PaymentTransactionData>>(
+    [&transactionUuid](BillingTx& tx)
+    {
+      return storage::firstRowOfType(tx, transactionUuid, billing_api::TransactionType::DepositRequestedByPlayer);
+    });
+  if (!requested.ok())
+  {
+    return *requested.failure;
+  }
+  if (!*requested.value)
+  {
+    return badRequest("No transaction found by uuid: " + uuidText);
+  }
+  return recordDepositCallback(billing_, transactionUuid, (*requested.value)->amount().value(), *invoice.value, request.body());
 }
 
 } // namespace billing::psps::monofop

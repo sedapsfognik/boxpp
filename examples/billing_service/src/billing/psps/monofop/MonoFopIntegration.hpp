@@ -12,7 +12,8 @@ namespace billing::psps::monofop
 
 /// MonoFop (CastaPay): Monobank acquiring on a FOP merchant account, whose invoices CastaPay creates for us
 /// (today's MonoFopPp, docs/source-notes/mono-fop.md). Deposits only; the rest is PspIntegration's
-/// refusal, as today's empty answers. Its webhook is billing/psps/monofop/MonoFopWebhooks.
+/// refusal, as today's empty answers. Its webhook is CastaPay's POST /casta_pay/deposit_webhook: Monobank's
+/// invoice status, signed with X-Sign (MonoFopSignature) and recorded by MonoFopWebhooks.
 ///
 /// TODO(billing): requestDepositDirect (MonoFopPp.cpp:277-437), creating the invoice at Monobank itself
 /// (POST <merchant API>/invoice/create with X-Token: amount in minor units, ccy, redirectUrl, webhookUrl,
@@ -31,6 +32,15 @@ public:
   Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
+  /// POST /casta_pay/deposit_webhook (today's processCastaPayMonoFopDepositWebhook, DepositAPI.cpp:1316-1383):
+  /// X-Sign verified over the body as received with Monobank's public key, fetched from its merchant API.
+  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+
+  /// Today's MonoFopPp::processDepositWebhook (MonoFopPp.cpp:63-270): finds the deposit by the uuid at the end
+  /// of `destination`, checks the status order and appends the status's row; `success` credits the amount the
+  /// player requested.
+  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+
   billing::Billing& billing_;
 };
 

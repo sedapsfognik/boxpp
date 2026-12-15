@@ -9,7 +9,8 @@ namespace billing::psps::fourbill
 {
 
 FourBillMercadoPagoIntegration::FourBillMercadoPagoIntegration(billing::Billing& billing) noexcept
-  : billing_(billing)
+  : FourBillIntegration(billing)
+  , billing_(billing)
   , gateway_(gatewayOf(billing, billing_api::PspId::FourBillMercadoPago))
 {
 }

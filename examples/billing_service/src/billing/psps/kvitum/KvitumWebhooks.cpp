@@ -10,16 +10,11 @@
 #include "billing/psps/kvitum/KvitumAmounts.hpp"
 #include "billing/psps/kvitum/KvitumConversionFailure.hpp"
 #include "billing/psps/kvitum/KvitumCurrencies.hpp"
-#include "billing/psps/kvitum/KvitumForm.hpp"
-#include "billing/psps/kvitum/KvitumSignature.hpp"
 #include "billing/psps/kvitum/KvitumStatuses.hpp"
 #include "billing/storage/PaymentMethods.hpp"
 #include "billing/storage/PaymentRows.hpp"
-#include "billing/transport/FormModel.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
-#include "generated/cpp/models/psps/KvitumDepositCallbackValidator.hpp"
-#include "generated/cpp/models/psps/KvitumSettings.hpp"
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
 
 #include <cstdint>
@@ -238,43 +233,22 @@ Settled settle(BillingTx& tx,
 
 } // namespace
 
-std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> recordDepositCallback(Billing& billing,
+                                                    const KvitumDepositCallback& callback,
+                                                    const std::map<std::string, std::string>& fields,
+                                                    const boxpp::Uuid& uuid) noexcept
 {
-  const std::optional<KvitumSettings>& settings = billing.settings().psps().kvitum();
-  if (!settings)
-  {
-    return internal("Kvitum is not configured");
-  }
-  const std::map<std::string, std::string> fields           = callbackFields(request.body());
-  const boxpp::CreateResult<KvitumDepositCallback> callback = formModel<KvitumDepositCallback, KvitumDepositCallbackValidator>(fields);
-  if (!callback.model)
-  {
-    return badRequest("failed to read the Kvitum callback: " + callback.error.value_or(""));
-  }
-  // TODO(billing): review — changed from today: the payment was looked up before the signature was
-  // checked, so an unsigned callback learned whether a uuid exists (bug 8); here the signature comes first
-  // (billing's webhook rule), so such a callback answers "Signature check failed" whatever its uuid.
-  // Today: KvitumPp.cpp:58-65.
-  if (!callbackSigned(fields, settings->secret_key(), billing.settings().allow_test_mode()))
-  {
-    return badRequest("Signature check failed");
-  }
-  const std::string orderId             = callback.model->shop_order_id().value_or("");
-  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(orderId).value;
-  if (!uuid)
-  {
-    return badRequest("No transaction found by uuid: " + orderId);
-  }
-  const Settled settled = billing.storage().write<std::optional<BillingFailure>>(
+  const std::string orderId = callback.shop_order_id().value_or("");
+  const Settled settled     = billing.storage().write<std::optional<BillingFailure>>(
     [&](BillingTx& tx) -> Settled
     {
-      return settle(tx, billing, *callback.model, fields, *uuid, orderId);
+      return settle(tx, billing, callback, fields, uuid, orderId);
     });
   if (!settled.ok())
   {
     return settled.failure;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), *uuid);
+  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return *settled.value;
 }
 

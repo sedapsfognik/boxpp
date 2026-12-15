@@ -8,7 +8,6 @@
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
-#include "billing/psps/p2pay/P2PaySignature.hpp"
 #include "billing/psps/p2pay/P2PayStatuses.hpp"
 #include "billing/storage/PaymentMethods.hpp"
 #include "billing/storage/PaymentRows.hpp"
@@ -16,7 +15,6 @@
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/psps/P2PayDepositWebhookDataValidator.hpp"
 #include "generated/cpp/models/psps/P2PayDepositWebhookValidator.hpp"
-#include "generated/cpp/models/psps/P2PaySettings.hpp"
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
 
 #include <string>
@@ -186,54 +184,46 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
 
 } // namespace
 
-std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+Outcome<P2PayDepositWebhook> webhookOf(const std::string& body) noexcept
 {
-  const std::optional<P2PaySettings>& settings = billing.settings().psps().p2pay();
-  if (!settings)
-  {
-    return internal("P2Pay is not configured");
-  }
   // TODO(billing): today a body that isn't JSON answered {"error": "body is not a valid json: <body> -> …"}
   // from the route's validator, before P2Pay's code. Today: AccountAPI.cpp:515-528, 1144.
-  const nlohmann::json parsed = nlohmann::json::parse(request.body(), nullptr, false);
-  if (parsed.is_discarded())
+  if (nlohmann::json::parse(body, nullptr, false).is_discarded())
   {
-    return badRequest("body is not a valid json");
+    return Outcome<P2PayDepositWebhook>::fail(badRequest("body is not a valid json"));
   }
-  // What today's rows keep as the answer: the body as nlohmann wrote it back (P2PayPp.cpp:363, 429).
-  const std::string body                                 = parsed.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
-  const boxpp::CreateResult<P2PayDepositWebhook> webhook = modelOfJson<P2PayDepositWebhook, P2PayDepositWebhookValidator>(request.body());
+  const boxpp::CreateResult<P2PayDepositWebhook> webhook = modelOfJson<P2PayDepositWebhook, P2PayDepositWebhookValidator>(body);
   if (!webhook.model)
   {
     // TODO(billing): today a `data` or `signature` that isn't text (or a body that isn't an object) threw
     // nlohmann's type_error, a 500; kept as Internal. Today: P2PayPp.cpp:280-281.
-    return internal("failed to read the P2Pay webhook: " + webhook.error.value_or(""));
+    return Outcome<P2PayDepositWebhook>::fail(internal("failed to read the P2Pay webhook: " + webhook.error.value_or("")));
   }
-  const std::string data = webhook.model->data().value_or("");
-  // TODO(billing): review — changed from today: the check was inverted, so any unsigned webhook credited
-  // its deposit (bug 1); here a webhook must carry P2Pay's signature. Today: P2PayPp.cpp:283-286.
-  if (!signedByP2Pay(data, webhook.model->signature().value_or(""), settings->public_key()))
-  {
-    return badRequest("failed signature check");
-  }
-  const boxpp::CreateResult<P2PayDepositWebhookData> signedData = modelOfJson<P2PayDepositWebhookData, P2PayDepositWebhookDataValidator>(data);
+  return Outcome<P2PayDepositWebhook>::of(*webhook.model);
+}
+
+Outcome<P2PayDepositWebhookData> signedDataOf(const P2PayDepositWebhook& webhook) noexcept
+{
+  const boxpp::CreateResult<P2PayDepositWebhookData> signedData =
+    modelOfJson<P2PayDepositWebhookData, P2PayDepositWebhookDataValidator>(webhook.data().value_or(""));
   if (!signedData.model)
   {
     // TODO(billing): today `data` that isn't JSON threw from json::parse (a 500; the 400 meant for it was
     // dead code, bug 4); kept as Internal. Today: P2PayPp.cpp:288-292.
-    return internal("failed to parse deposit webhook body: " + signedData.error.value_or(""));
+    return Outcome<P2PayDepositWebhookData>::fail(internal("failed to parse deposit webhook body: " + signedData.error.value_or("")));
   }
-  const std::string searchRequestId               = signedData.model->searchRequestId().value_or("");
-  const std::optional<billing_api::PspTxId> pspId = payments::pspTxId(searchRequestId);
-  if (!pspId)
-  {
-    return badRequest("failed to find transaction by uuid: " + searchRequestId);
-  }
-  const std::string status           = signedData.model->status().value_or("");
+  return Outcome<P2PayDepositWebhookData>::of(*signedData.model);
+}
+
+std::optional<BillingFailure>
+recordDepositCallback(Billing& billing, const billing_api::PspTxId& searchRequestId, const std::string& status, const std::string& requestBody) noexcept
+{
+  // What today's rows keep as the answer: the body as nlohmann wrote it back (P2PayPp.cpp:363, 429).
+  const std::string body             = nlohmann::json::parse(requestBody, nullptr, false).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
   const Outcome<boxpp::Uuid> settled = billing.storage().write<boxpp::Uuid>(
     [&](BillingTx& tx) -> Outcome<boxpp::Uuid>
     {
-      return settle(tx, billing.settings(), *pspId, status, body);
+      return settle(tx, billing.settings(), searchRequestId, status, body);
     });
   if (!settled.ok())
   {

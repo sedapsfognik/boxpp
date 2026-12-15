@@ -3,7 +3,9 @@
 namespace billing::psps::payplace
 {
 
-PayplaceIbanIntegration::PayplaceIbanIntegration(billing::Billing& billing) noexcept : gateway_(billing, billing_api::PspId::PayplaceIban)
+PayplaceIbanIntegration::PayplaceIbanIntegration(billing::Billing& billing) noexcept
+  : PayplaceIntegration(billing)
+  , gateway_(billing, billing_api::PspId::PayplaceIban)
 {
 }
 

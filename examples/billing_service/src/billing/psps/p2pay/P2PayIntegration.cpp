@@ -8,6 +8,8 @@
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/p2pay/P2PayAmounts.hpp"
 #include "billing/psps/p2pay/P2PayConversionFailure.hpp"
+#include "billing/psps/p2pay/P2PaySignature.hpp"
+#include "billing/psps/p2pay/P2PayWebhooks.hpp"
 #include "billing/psps/p2pay/P2PayWidget.hpp"
 #include "billing/storage/PaymentRows.hpp"
 #include "billing/storage/PspCatalog.hpp"
@@ -20,6 +22,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -268,6 +271,48 @@ Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositContext& c
     return Outcome<DepositStarted>::fail(internal("DepositStarted: " + started.error.value_or("")));
   }
   return Outcome<DepositStarted>::of(*started.model);
+}
+
+std::optional<BillingFailure> P2PayIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
+{
+  const std::optional<P2PaySettings>& settings = billing_.settings().psps().p2pay();
+  if (!settings)
+  {
+    return internal("P2Pay is not configured");
+  }
+  const Outcome<P2PayDepositWebhook> webhook = webhookOf(request.body());
+  if (!webhook.ok())
+  {
+    return webhook.failure;
+  }
+  // TODO(billing): review — changed from today: the check was inverted, so any unsigned webhook credited
+  // its deposit (bug 1); here a webhook must carry P2Pay's signature. Today: P2PayPp.cpp:283-286.
+  if (!signedByP2Pay(webhook.value->data().value_or(""), webhook.value->signature().value_or(""), settings->public_key()))
+  {
+    return badRequest("failed signature check");
+  }
+  return std::nullopt;
+}
+
+std::optional<BillingFailure> P2PayIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  const Outcome<P2PayDepositWebhook> webhook = webhookOf(request.body());
+  if (!webhook.ok())
+  {
+    return webhook.failure;
+  }
+  const Outcome<P2PayDepositWebhookData> signedData = signedDataOf(*webhook.value);
+  if (!signedData.ok())
+  {
+    return signedData.failure;
+  }
+  const std::string searchRequestId               = signedData.value->searchRequestId().value_or("");
+  const std::optional<billing_api::PspTxId> pspId = payments::pspTxId(searchRequestId);
+  if (!pspId)
+  {
+    return badRequest("failed to find transaction by uuid: " + searchRequestId);
+  }
+  return recordDepositCallback(billing_, *pspId, signedData.value->status().value_or(""), request.body());
 }
 
 } // namespace billing::psps::p2pay

@@ -1,8 +1,7 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostInterkassaDepositWebhook.hpp"
 
-#include "billing/psps/interkassa/InterkassaWebhooks.hpp"
-#include "src/glue/BillingLifetime.hpp"
-#include "src/glue/FailureAnswer.hpp"
+#include "generated/cpp/enums/PspId.hpp"
+#include "src/glue/ReceiveWebhook.hpp"
 
 // POST /interkassa/deposit_webhook on `callbacks` (today's POST /public/interkassa/deposit_webhook): Interkassa SCI's
 // form webhook, read as received so its signature is checked over the values as today's code decodes them.
@@ -11,6 +10,5 @@
 
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::psps::interkassa::depositWebhook(billing_service::app(), request);
-  return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
+  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::InterKassa, request);
 }

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "billing/psps/PspIntegration.hpp"
 #include "billing/psps/payplace/PayplaceGateway.hpp"
+#include "billing/psps/payplace/PayplaceIntegration.hpp"
 
 namespace billing
 {
@@ -12,8 +12,9 @@ namespace billing::psps::payplace
 {
 
 /// Payplace IBAN: an invoice the player pays by bank transfer (service mtb_uah_invoice), payouts to an IBAN (mtb_uah)
-/// (today's PayplaceIbanPp, docs/source-notes/payplace.md). A PRM approves the deposits the webhook held.
-class PayplaceIbanIntegration : public billing::PspIntegration
+/// (today's PayplaceIbanPp, docs/source-notes/payplace.md). A PRM approves the deposits the webhook held. Its webhooks are
+/// PayplaceIntegration's, shared by Payplace's three providers.
+class PayplaceIbanIntegration : public PayplaceIntegration
 {
 public:
   explicit PayplaceIbanIntegration(billing::Billing& billing) noexcept;

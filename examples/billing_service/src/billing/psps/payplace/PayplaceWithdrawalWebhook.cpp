@@ -12,7 +12,6 @@
 #include "billing/psps/payplace/PayplaceCodes.hpp"
 #include "billing/psps/payplace/PayplaceFiscal.hpp"
 #include "billing/psps/payplace/PayplaceRows.hpp"
-#include "billing/psps/payplace/PayplaceSignature.hpp"
 #include "billing/psps/payplace/PayplaceVariants.hpp"
 #include "billing/storage/PaymentRows.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
@@ -22,7 +21,6 @@
 #include "generated/cpp/models/account/BillingPlayerProfile.hpp"
 #include "generated/cpp/models/psps/PayplaceFiscalPayoutValidator.hpp"
 #include "generated/cpp/models/psps/PayplaceFiscalReceiptValidator.hpp"
-#include "generated/cpp/models/psps/PayplaceInvoiceValidator.hpp"
 
 #include <string>
 #include <vector>
@@ -369,55 +367,16 @@ Outcome<PaymentTransactionData> recordPayout(billing::Billing& billing,
 
 } // namespace
 
-std::optional<BillingFailure> withdrawalWebhook(billing::Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure> recordPayoutCallback(
+  billing::Billing& billing, billing_api::PspId psp, const PayplaceInvoice& invoice, const nlohmann::json& document, const std::string& rawBody) noexcept
 {
-  const std::optional<std::string_view> signature = request.header("x-signature");
-  if (!signature)
-  {
-    return badRequest("Invalid Payplace header provided - no 'x-signature' is found");
-  }
-  // The body is read once untrusted, only to pick the key (payplace.md N1).
-  const nlohmann::json document = nlohmann::json::parse(request.body(), nullptr, false);
-  if (document.is_discarded())
-  {
-    // TODO(billing): review — changed from today: a body that isn't JSON threw (500); here it is a 400.
-    return badRequest("Invalid JSON received from Payplace");
-  }
-  const std::optional<std::string> serviceId  = relationshipId(document, "payout-service");
-  const std::optional<billing_api::PspId> psp = withdrawalPspOf(serviceId ? serviceOf(*serviceId) : billing_api::PayplaceService::Invalid);
-  if (!psp)
-  {
-    return badRequest("Unimplemented or unprocessable Payplace service provided: " + serviceId.value_or(""));
-  }
-  const std::optional<PayplaceSettings>& settings = billing.settings().psps().payplace();
-  if (!settings)
-  {
-    return internal("Payplace is not configured (psps.payplace)");
-  }
-  if (!signatureMatches(*signature, accountsOf(*settings, *psp).payout().private_api_key(), request.body()))
-  {
-    return badRequest("Signature check failed");
-  }
-
-  const boxpp::CreateResult<PayplaceInvoice> invoice = modelOfJson<PayplaceInvoice, PayplaceInvoiceValidator>(request.body());
-  if (!invoice.model)
-  {
-    // TODO(billing): today a field of an unexpected type answered 500 or was read as its default; here the callback
-    // is refused with the validator's words.
-    return badRequest("missing 'data': " + invoice.error.value_or(""));
-  }
-  if (!invoice.model->data().attributes())
-  {
-    return badRequest("missing 'attributes' in 'data'");
-  }
-
   // TODO(billing): review — changed from today: the payment is locked (storage::latestRowLocked), so of two concurrent
   // callbacks the second sees the first one's row (bug B7: today both could return the money).
   std::string conversionError;
   const Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> Outcome<PaymentTransactionData>
     {
-      return recordPayout(billing, tx, *psp, *invoice.model, document, request.body(), conversionError);
+      return recordPayout(billing, tx, psp, invoice, document, rawBody, conversionError);
     });
   if (!written.ok())
   {

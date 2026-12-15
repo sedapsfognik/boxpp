@@ -18,7 +18,7 @@ through its generated client.
 - `protocol/spec/` — billing's spec; `clients/` holds the services billing calls as specs (each provider's
   API, account_service's, the exchange-rate API); the ledger's spec is imported at configure time
   (`cmake/BillingProtocol.cmake`).
-- `src/*.cpp` — one handler per endpoint, a few lines each; `src/glue/` the lifetime and answers.
+- `src/*.cpp` — one handler per endpoint, a few lines each; `src/glue/` the lifetime, the answers and the webhooks' dispatch.
 - `src/billing/` — the business logic: `core/`, `storage/` (hand-written PostgreSQL), `payments/`,
   `ledger/`, `events/`, `money/`, `players/`, `deposits/`, `withdrawals/`, `psps/<provider>/`.
 - `db/billing/` — dbmate migrations, `schema.sql` (`tools/boxpp db snapshot examples/billing_service`).
@@ -47,7 +47,10 @@ composed spec).
 - **Every call to another system goes through a generated client** of a spec in `protocol/spec/clients/`;
   a provider's authentication is its transport (`SigningTransport`), never code around the client.
 - **Every webhook checks its provider's signature over the request as received** (the `request`
-  parameter), before it reads anything else.
+  parameter), before it reads anything else. Webhooks and their signature checks are members of the
+  provider's integration (`PspIntegration`'s `checkDepositSignature` / `depositWebhook` and the
+  withdrawal pair); the handler calls `receiveDepositWebhook` / `receiveWithdrawalWebhook` through
+  `src/glue/ReceiveWebhook`, which runs the check first.
 - **`TODO(billing):` marks every known bug and every deliberate change from account_service**, with the
   old code's file:line. Keep the list true: fixing one removes its marker.
 - boxpp's rules apply in full (`../../CLAUDE.md`, `.claude/rules/`): no throw, no crash, models not

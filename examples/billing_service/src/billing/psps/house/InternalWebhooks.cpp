@@ -103,7 +103,7 @@ std::optional<BillingFailure> notifyApproved(BillingTx& tx, const BillingSetting
 
 } // namespace
 
-std::optional<BillingFailure> depositWebhook(Billing& billing, const InternalDepositWebhook& webhook) noexcept
+std::optional<BillingFailure> recordDepositApproval(Billing& billing, const InternalDepositWebhook& webhook) noexcept
 {
   const std::string uuidText                 = transactionUuidOf(webhook.body());
   const std::string notFound                 = "failed to find transaction by uuid: " + uuidText;

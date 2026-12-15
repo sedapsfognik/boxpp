@@ -1,7 +1,7 @@
 #pragma once
 
-#include "billing/psps/PspIntegration.hpp"
 #include "billing/psps/fourbill/FourBillGateway.hpp"
+#include "billing/psps/fourbill/FourBillIntegration.hpp"
 
 #include <memory>
 
@@ -14,8 +14,9 @@ namespace billing::psps::fourbill
 {
 
 /// 4bill's Pix (Brazil) method, provider FourBillPix (today's FourBillPixPp). Both 4bill methods share their flows
-/// (FourBillDeposits, FourBillPayouts, the webhooks); this one is its settings block and its rules.
-class FourBillPixIntegration : public billing::PspIntegration
+/// (FourBillDeposits, FourBillPayouts, and the webhooks of FourBillIntegration); this one is its settings block
+/// and its rules.
+class FourBillPixIntegration : public FourBillIntegration
 {
 public:
   explicit FourBillPixIntegration(billing::Billing& billing) noexcept;

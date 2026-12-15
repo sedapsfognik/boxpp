@@ -28,7 +28,8 @@ namespace billing::psps::interkassa
 /// withdraw API (today's InterkassaP2PPp; docs/source-notes/interkassa.md). Inactive and archived in
 /// production (V1.284), ported for history and reactivation. No withdrawal webhook: the payout is decided at
 /// once (POST, then GET by paymentNo); the status poller that would settle it was never started today
-/// (InterkassaWithdrawalPoller). Its deposit webhook: InterkassaWebhooks.
+/// (InterkassaWithdrawalPoller). Its deposit webhook is a form signed with the secret key over every field
+/// (InterkassaSignature), recorded by InterkassaWebhooks.
 class InterkassaIntegration : public billing::PspIntegration
 {
 public:
@@ -51,6 +52,14 @@ public:
   Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
+  /// POST /interkassa/deposit_webhook (today's DepositAPI.cpp:1243-1314, InterkassaP2PPp.cpp:222-240): the
+  /// form decoded as today (decodedBodyForm), its `ik_sign` checked over every received field.
+  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+
+  /// Today's InterkassaP2PPp::processDepositWebhook: the form's notification, the row for the deposit its
+  /// ik_pm_no names.
+  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+
   billing::Billing& billing_;
   std::shared_ptr<billing_api::InterkassaApiApiClient> withdrawApi_;
 };

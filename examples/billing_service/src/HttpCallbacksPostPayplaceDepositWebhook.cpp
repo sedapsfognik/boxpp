@@ -1,10 +1,7 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostPayplaceDepositWebhook.hpp"
 
-#include "billing/psps/payplace/PayplaceDepositWebhook.hpp"
-#include "src/glue/BillingLifetime.hpp"
-#include "src/glue/FailureAnswer.hpp"
-
-#include <optional>
+#include "generated/cpp/enums/PspId.hpp"
+#include "src/glue/ReceiveWebhook.hpp"
 
 // POST /payplace/deposit_webhook on `callbacks` (today's POST /public/payplace/deposit_webhook): an IBAN, card or
 // Apple/Google Pay invoice's status, its x-signature checked over the body as received.
@@ -13,6 +10,5 @@
 // Today: DepositAPI.cpp:1907-1919.
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::psps::payplace::depositWebhook(billing_service::app(), request);
-  return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
+  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::PayplaceIban, request);
 }

@@ -1,8 +1,7 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostP2payDepositWebhook.hpp"
 
-#include "billing/psps/p2pay/P2PayWebhooks.hpp"
-#include "src/glue/BillingLifetime.hpp"
-#include "src/glue/FailureAnswer.hpp"
+#include "generated/cpp/enums/PspId.hpp"
+#include "src/glue/ReceiveWebhook.hpp"
 
 // POST /p2pay/deposit_webhook on `callbacks` (today's POST /public/p2pay/deposit_webhook): P2Pay's JSON
 // webhook, read as received; its `data` text is what P2Pay signed.
@@ -11,6 +10,5 @@
 
 BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
 {
-  const std::optional<BillingFailure> failed = billing::psps::p2pay::depositWebhook(billing_service::app(), request);
-  return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
+  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::P2Pay, request);
 }

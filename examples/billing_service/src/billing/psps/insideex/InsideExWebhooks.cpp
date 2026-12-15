@@ -5,14 +5,12 @@
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
 #include "billing/core/Outcome.hpp"
-#include "billing/crypto/Hashing.hpp"
 #include "billing/events/Events.hpp"
 #include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/money/Amounts.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
-#include "billing/psps/insideex/InsideExSignature.hpp"
 #include "billing/psps/insideex/InsideExStatuses.hpp"
 #include "billing/storage/PaymentRows.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
@@ -24,7 +22,6 @@
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/psps/InsideExCallbackDataValidator.hpp"
-#include "generated/cpp/models/psps/InsideExSettings.hpp"
 
 #include <cstdint>
 #include <string>
@@ -45,84 +42,6 @@ constexpr billing_api::PspId insideEx = billing_api::PspId::InsideEx;
 std::string compactText(const nlohmann::json& json) noexcept
 {
   return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
-}
-
-/// The callback inside today's envelope {"data": "<JSON text>"} (DepositAPI.cpp:1561-1567,
-/// WithdrawalAPI.cpp:1933-1940).
-Outcome<nlohmann::json> callbackOf(const std::string& body) noexcept
-{
-  const nlohmann::json envelope = nlohmann::json::parse(body, nullptr, false);
-  if (envelope.is_discarded())
-  {
-    // Today's BodyValidator (AccountAPI.cpp:511-532).
-    return Outcome<nlohmann::json>::fail(badRequest("body is not a valid json: " + body));
-  }
-  if (!envelope.contains("data"))
-  {
-    return Outcome<nlohmann::json>::fail(badRequest("missing main 'data' field"));
-  }
-  const std::string* const text = envelope.at("data").get_ptr<const std::string*>();
-  if (text == nullptr)
-  {
-    // TODO(billing): today get<std::string>() throws when `data` isn't a string (a 500); whether InsideEx
-    // really double-encodes its callbacks is not provable from the code (bug B13): if it sends an object,
-    // every callback fails, today as here. Today: DepositAPI.cpp:1566, WithdrawalAPI.cpp:1939.
-    return Outcome<nlohmann::json>::fail(internal("InsideEx callback: 'data' is not a JSON string"));
-  }
-  const nlohmann::json callback = nlohmann::json::parse(*text, nullptr, false);
-  if (callback.is_discarded())
-  {
-    // TODO(billing): today json_t::parse throws (a 500); kept as a failure. Today: DepositAPI.cpp:1566.
-    return Outcome<nlohmann::json>::fail(internal("InsideEx callback: 'data' is not JSON"));
-  }
-  return Outcome<nlohmann::json>::of(callback);
-}
-
-/// Today's checks before anything is read (InsideExPp.cpp:272-293, 485-499).
-std::optional<BillingFailure> checkSignature(const nlohmann::json& callback, const std::string& apiKey) noexcept
-{
-  if (!callback.contains("data"))
-  {
-    return badRequest("missing 'data'");
-  }
-  const nlohmann::json::const_iterator found = callback.find("signature");
-  const bool present                         = found != callback.end();
-  if (present && !found->is_string())
-  {
-    // TODO(billing): today value("signature", "") throws on a non-string (a 500); kept as a failure.
-    // Today: InsideExPp.cpp:277.
-    return internal("InsideEx callback: 'signature' is not a string");
-  }
-  const std::string signature = present ? found->get<std::string>() : std::string();
-  if (signature.empty())
-  {
-    return badRequest("could not extract 'signature'");
-  }
-  const std::optional<std::string> expected = callbackSignature(callback.at("data"), apiKey);
-  if (!expected)
-  {
-    return internal("could not compute InsideEx's signature");
-  }
-  // TODO(billing): today's comparison is `==` (bug B20); this one takes constant time, same verdicts.
-  if (!crypto::sameSignature(signature, *expected))
-  {
-    return badRequest("failed signature check");
-  }
-  return std::nullopt;
-}
-
-/// The fields today's code reads from `data`.
-Outcome<InsideExCallbackData> dataOf(const nlohmann::json& callback) noexcept
-{
-  const boxpp::CreateResult<InsideExCallbackData> data = modelOfJson<InsideExCallbackData, InsideExCallbackDataValidator>(compactText(callback.at("data")));
-  if (!data.model)
-  {
-    // TODO(billing): today a `data` that isn't an object, or a field read with value(key, "") that isn't
-    // a string, throws (a 500); here it fails as Internal before the payment is looked up. Today:
-    // InsideExPp.cpp:295, 336, 378, 436-437, 501, 533, 575-576.
-    return Outcome<InsideExCallbackData>::fail(internal("InsideEx callback data: " + data.error.value_or("not valid")));
-  }
-  return Outcome<InsideExCallbackData>::of(*data.model);
 }
 
 /// The fee of the deposit's DepositLinkGeneratedByPaymentProvider row (today's scalar subquery `a`,
@@ -471,91 +390,80 @@ recordPayout(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const Ins
 
 } // namespace
 
-std::optional<BillingFailure> depositWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+Outcome<nlohmann::json> callbackOf(const std::string& body) noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing.settings().psps().insideex();
-  if (!settings)
+  const nlohmann::json envelope = nlohmann::json::parse(body, nullptr, false);
+  if (envelope.is_discarded())
   {
-    return internal("InsideEx has no settings (psps.insideex)");
+    // Today's BodyValidator (AccountAPI.cpp:511-532).
+    return Outcome<nlohmann::json>::fail(badRequest("body is not a valid json: " + body));
   }
-  const Outcome<nlohmann::json> callback = callbackOf(request.body());
-  if (!callback.ok())
+  if (!envelope.contains("data"))
   {
-    return callback.failure;
+    return Outcome<nlohmann::json>::fail(badRequest("missing main 'data' field"));
   }
-  // TODO(billing): review — changed from today: builds with __ALLOW_BOTS__ accepted a deposit callback with
-  // "is_test": "true" signed with the literal key "DummySecretKey", which credits money without paying;
-  // here every callback is checked with the real key, whatever allow_test_mode says. Today:
-  // InsideExPp.cpp:283-290.
-  if (const std::optional<BillingFailure> refused = checkSignature(*callback.value, settings->api_key()))
+  const std::string* const text = envelope.at("data").get_ptr<const std::string*>();
+  if (text == nullptr)
   {
-    return refused;
+    // TODO(billing): today get<std::string>() throws when `data` isn't a string (a 500); whether InsideEx
+    // really double-encodes its callbacks is not provable from the code (bug B13): if it sends an object,
+    // every callback fails, today as here. Today: DepositAPI.cpp:1566, WithdrawalAPI.cpp:1939.
+    return Outcome<nlohmann::json>::fail(internal("InsideEx callback: 'data' is not a JSON string"));
   }
-  const Outcome<InsideExCallbackData> data = dataOf(*callback.value);
-  if (!data.ok())
+  const nlohmann::json callback = nlohmann::json::parse(*text, nullptr, false);
+  if (callback.is_discarded())
   {
-    return data.failure;
+    // TODO(billing): today json_t::parse throws (a 500); kept as a failure. Today: DepositAPI.cpp:1566.
+    return Outcome<nlohmann::json>::fail(internal("InsideEx callback: 'data' is not JSON"));
   }
-  const std::string uuidText            = data.value->order_id().value_or("");
-  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(uuidText).value;
-  if (!uuid)
+  return Outcome<nlohmann::json>::of(callback);
+}
+
+Outcome<InsideExCallbackData> dataOf(const nlohmann::json& callback) noexcept
+{
+  const boxpp::CreateResult<InsideExCallbackData> data = modelOfJson<InsideExCallbackData, InsideExCallbackDataValidator>(compactText(callback.at("data")));
+  if (!data.model)
   {
-    // Today the lookup by a text that is no uuid finds nothing.
-    return badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText);
+    // TODO(billing): today a `data` that isn't an object, or a field read with value(key, "") that isn't
+    // a string, throws (a 500); here it fails as Internal before the payment is looked up. Today:
+    // InsideExPp.cpp:295, 336, 378, 436-437, 501, 533, 575-576.
+    return Outcome<InsideExCallbackData>::fail(internal("InsideEx callback data: " + data.error.value_or("not valid")));
   }
-  const std::string bodies                   = compactText(*callback.value);
+  return Outcome<InsideExCallbackData>::of(*data.model);
+}
+
+std::optional<BillingFailure>
+recordDepositCallback(Billing& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept
+{
+  const std::string bodies                   = compactText(callback);
   const std::optional<BillingFailure> failed = billing.storage().writeStatus(
     [&](BillingTx& tx) -> std::optional<BillingFailure>
     {
-      return recordDeposit(billing, tx, *uuid, *data.value, bodies);
+      return recordDeposit(billing, tx, uuid, data, bodies);
     });
   if (failed)
   {
     return failed;
   }
   // A posting the ledger doesn't take now stays in the outbox for chron/ledger_outbox.
-  ledger::deliverFor(billing.storage(), billing.ledger(), *uuid);
+  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return std::nullopt;
 }
 
-std::optional<BillingFailure> withdrawalWebhook(Billing& billing, const boxpp::HttpRequest& request) noexcept
+std::optional<BillingFailure>
+recordPayoutCallback(Billing& billing, const boxpp::Uuid& uuid, const InsideExCallbackData& data, const nlohmann::json& callback) noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing.settings().psps().insideex();
-  if (!settings)
-  {
-    return internal("InsideEx has no settings (psps.insideex)");
-  }
-  const Outcome<nlohmann::json> callback = callbackOf(request.body());
-  if (!callback.ok())
-  {
-    return callback.failure;
-  }
-  if (const std::optional<BillingFailure> refused = checkSignature(*callback.value, settings->api_key()))
-  {
-    return refused;
-  }
-  const Outcome<InsideExCallbackData> data = dataOf(*callback.value);
-  if (!data.ok())
-  {
-    return data.failure;
-  }
-  const std::string uuidText            = data.value->order_id().value_or("");
-  const std::optional<boxpp::Uuid> uuid = boxpp::Uuid::create(uuidText).value;
-  if (!uuid)
-  {
-    return badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText);
-  }
-  const std::string bodies                   = compactText(*callback.value);
+  const std::string bodies                   = compactText(callback);
   const std::optional<BillingFailure> failed = billing.storage().writeStatus(
     [&](BillingTx& tx) -> std::optional<BillingFailure>
     {
-      return recordPayout(billing, tx, *uuid, *data.value, bodies);
+      return recordPayout(billing, tx, uuid, data, bodies);
     });
   if (failed)
   {
     return failed;
   }
-  ledger::deliverFor(billing.storage(), billing.ledger(), *uuid);
+  ledger::deliverFor(billing.storage(), billing.ledger(), uuid);
   return std::nullopt;
 }
 

@@ -3,15 +3,18 @@
 #include "billing/app/Billing.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
+#include "billing/core/ModelJson.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/psps/house/InternalDepositOrder.hpp"
 #include "billing/psps/house/InternalPayoutRequest.hpp"
 #include "billing/psps/house/InternalRows.hpp"
+#include "billing/psps/house/InternalWebhooks.hpp"
 #include "billing/psps/house/ManualPayout.hpp"
 #include "billing/storage/PaymentRows.hpp"
 #include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
+#include "generated/cpp/models/requests/InternalDepositWebhookValidator.hpp"
 
 #include <cstdint>
 
@@ -163,6 +166,17 @@ Outcome<PspAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx& tx, co
   // Today: InternalPp.cpp:33-34.
   const std::string request = payoutRequestText(*converted.value, context.request().card_number().value_or(""), original.uuid().value());
   return recordManualPayout(tx, billing_.settings(), context, billing_api::PspId::Internal, request);
+}
+
+std::optional<BillingFailure> InternalIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
+{
+  // The body boxpp validated before the handler took only the request: the same model, the same 400 text.
+  const boxpp::CreateResult<InternalDepositWebhook> body = modelOfJson<InternalDepositWebhook, InternalDepositWebhookValidator>(request.body());
+  if (!body.model)
+  {
+    return badRequest("Body validation error: " + body.error.value_or("not valid"));
+  }
+  return recordDepositApproval(billing_, *body.model);
 }
 
 } // namespace billing::psps::house
