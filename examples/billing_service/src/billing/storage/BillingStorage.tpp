@@ -2,7 +2,10 @@
 
 #include "billing/core/Failures.hpp"
 
+#include <chrono>
 #include <utility>
+
+#include <boxpp/service/databases/SqlTransaction.hpp>
 
 namespace billing
 {
@@ -15,25 +18,20 @@ boxpp::Outcome<T> BillingStorage::write(const std::function<boxpp::Outcome<T>(Bi
   {
     return boxpp::Outcome<T>::fail(unavailable("postgres 'billing' is not connected"));
   }
-  BillingTx tx(**guard);
-  if (const std::optional<boxpp::Failure> begun = tx.execute("BEGIN"))
+  boxpp::SqlTransaction sql(std::move(*guard), "postgres 'billing'");
+  if (const std::optional<boxpp::Failure> begun = sql.begin(std::chrono::seconds(2)))
   {
     return boxpp::Outcome<T>::fail(*begun);
   }
-  if (const std::optional<boxpp::Failure> timeout = tx.execute("SET LOCAL lock_timeout = '2s'"))
-  {
-    tx.execute("ROLLBACK");
-    return boxpp::Outcome<T>::fail(*timeout);
-  }
+  BillingTx tx(sql);
   boxpp::Outcome<T> outcome = work(tx);
   if (!outcome.ok())
   {
-    tx.execute("ROLLBACK");
+    sql.rollback();
     return outcome;
   }
-  if (const std::optional<boxpp::Failure> committed = tx.execute("COMMIT"))
+  if (const std::optional<boxpp::Failure> committed = sql.commit())
   {
-    tx.execute("ROLLBACK");
     return boxpp::Outcome<T>::fail(*committed);
   }
   return outcome;
@@ -47,7 +45,8 @@ boxpp::Outcome<T> BillingStorage::read(const std::function<boxpp::Outcome<T>(Bil
   {
     return boxpp::Outcome<T>::fail(unavailable("postgres 'billing' is not connected"));
   }
-  BillingTx tx(**guard);
+  boxpp::SqlTransaction sql(std::move(*guard), "postgres 'billing'");
+  BillingTx tx(sql);
   return work(tx);
 }
 
