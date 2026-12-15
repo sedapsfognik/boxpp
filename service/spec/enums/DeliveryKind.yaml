@@ -1,0 +1,11 @@
+name: DeliveryKind
+type: string_enum
+description: >
+  What became of one attempt at an at-least-once call (boxpp::Delivery): Delivered (done: never sent
+  again), Retry (no answer, a timeout, a 5xx, a 401 or 403, or a verdict that says so: sent again after a
+  backoff),
+  Refused (another 4xx, or a verdict that says so: never sent again, and the service's onRefused runs).
+values:
+  - Delivered
+  - Retry
+  - Refused

@@ -332,6 +332,7 @@ if(BOXPP_BUILD_TESTS)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/TelegramModelsTest\\.cpp$")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/HandlerGuardTest\\.cpp$")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/FailuresTest\\.cpp$")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/outbox/.*")
     endif()
 
     # CurlTransport's test (tests/client/) needs libcurl and a POSIX socket API.
@@ -454,15 +455,17 @@ if(BOXPP_BUILD_TESTS)
         # HandlerGuard.hpp (the handler boundary) logs through spdlog.
         find_package(spdlog REQUIRED)
         target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_telegram spdlog::spdlog)
-        # boxpp::Failure (boxpp_service_models), its builders and boxpp::Outcome (FailuresTest.cpp).
-        target_sources(boxpp_core_tests PRIVATE
-            ${BOXPP_SERVICE_SRC_DIR}/Failures.cpp
-            ${BOXPP_SERVICE_SRC_DIR}/Outcome.cpp)
-        set_source_files_properties(
+        # boxpp::Failure (boxpp_service_models), its builders and boxpp::Outcome (FailuresTest.cpp);
+        # how at-least-once calls are delivered, over an in-memory boxpp_outbox (outbox/OutboxDeliveryTest.cpp,
+        # OutboxSettings from boxpp_service_settings).
+        set(BOXPP_TESTS_SERVICE_MODEL_SOURCES
             ${BOXPP_SERVICE_SRC_DIR}/Failures.cpp
             ${BOXPP_SERVICE_SRC_DIR}/Outcome.cpp
-            PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
-        target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_models)
+            ${BOXPP_SERVICE_SRC_DIR}/outbox/Deliveries.cpp
+            ${BOXPP_SERVICE_SRC_DIR}/outbox/OutboxDelivery.cpp)
+        target_sources(boxpp_core_tests PRIVATE ${BOXPP_TESTS_SERVICE_MODEL_SOURCES})
+        set_source_files_properties(${BOXPP_TESTS_SERVICE_MODEL_SOURCES} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+        target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_models boxpp_service_settings)
     endif()
     if(BOXPP_TESTS_MYSQL_INTEGRATION)
         target_link_libraries(boxpp_core_tests PRIVATE sqlpp11::sqlpp11 libmysqlclient::libmysqlclient)

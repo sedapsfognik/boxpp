@@ -491,6 +491,11 @@ const ChronScheduler& BaseService::getChronScheduler() const noexcept
   return chronScheduler_;
 }
 
+std::optional<Failure> BaseService::onRefused(SqlTransaction& /*tx*/, const OutboxCallData& /*call*/, const Delivery& /*refusal*/) noexcept
+{
+  return std::nullopt;
+}
+
 // A service without endpoints of a kind binds nothing: the generated service overrides the hooks of
 // the kinds its spec has.
 

@@ -1,3 +1,0 @@
-name: Attempts
-type: u32
-description: 'How many times an outbox row was tried.'

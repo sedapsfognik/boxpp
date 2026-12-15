@@ -1,14 +1,25 @@
 #include <exception>
 #include <utility>
 
+#include <boxpp/Fatal.hpp>
 #include <boxpp/service/Failures.hpp>
 #include <boxpp/service/databases/SqlTransaction.hpp>
+#include <boxpp/service/outbox/Outbox.hpp>
+#include <boxpp/service/outbox/PostgresOutboxStore.hpp>
+#include <boxpp/service/rmq/RmqClient.hpp>
 #include <sqlpp11/postgresql/exception.h>
 
 namespace boxpp
 {
 
 SqlTransaction::SqlTransaction(PostgresConnectionGuard guard, std::string database) noexcept : guard_(std::move(guard)), database_(std::move(database))
+{
+}
+
+SqlTransaction::SqlTransaction(PostgresConnectionGuard guard, std::string database, const Outbox& outbox) noexcept
+  : guard_(std::move(guard))
+  , database_(std::move(database))
+  , outbox_(&outbox)
 {
 }
 
@@ -42,14 +53,41 @@ std::optional<Failure> SqlTransaction::commit() noexcept
     rollback();
     return committed;
   }
-  open_ = false;
+  open_                                   = false;
+  const std::vector<std::int64_t> written = std::exchange(written_, {});
+  if (outbox_ && !written.empty())
+  {
+    outbox_->deliverAfterCommit(*this, written);
+  }
   return std::nullopt;
 }
 
 void SqlTransaction::rollback() noexcept
 {
   open_ = false;
+  written_.clear();
   execute("ROLLBACK");
+}
+
+RmqAtLeastOnce SqlTransaction::atLeastOnce(const RmqClient& rmq, std::optional<std::string> orderingKey) noexcept
+{
+  return RmqAtLeastOnce(*this, rmq.name(), std::move(orderingKey));
+}
+
+std::optional<Failure> SqlTransaction::writeCall(const NewOutboxCallData& call) noexcept
+{
+  if (!outbox_ || !open_)
+  {
+    fatal(database_ + ": an at-least-once call is written inside a transaction begun with the service's Outbox (" + call.client() + " " + call.endpoint() +
+          ")");
+  }
+  const Outcome<std::int64_t> written = PostgresOutboxStore(*this).add(call);
+  if (!written.value)
+  {
+    return written.failure.value_or(internal(database_ + ": an at-least-once call wasn't written"));
+  }
+  written_.push_back(*written.value);
+  return std::nullopt;
 }
 
 std::optional<Failure> SqlTransaction::execute(const std::string& sql) noexcept
@@ -85,6 +123,11 @@ std::optional<Failure> SqlTransaction::guarded(const std::function<std::optional
 sqlpp::postgresql::connection& SqlTransaction::connection() noexcept
 {
   return *guard_;
+}
+
+const std::string& SqlTransaction::database() const noexcept
+{
+  return database_;
 }
 
 bool SqlTransaction::retryable(const std::string& message) noexcept

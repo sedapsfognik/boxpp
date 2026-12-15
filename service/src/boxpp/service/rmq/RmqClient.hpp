@@ -147,6 +147,9 @@ public:
 
   bool isRunning() const noexcept;
 
+  /// The connection's name (its resources.rabbitmq name, from its settings).
+  const std::string& name() const noexcept;
+
 private:
   // The event loop, run by loopThread_ until stop().
   void eventLoop() noexcept;

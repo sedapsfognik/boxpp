@@ -1,5 +1,9 @@
 #pragma once
 
+#include "generated/cpp/boxpp/Delivery.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
+#include "generated/cpp/boxpp/OutboxCallData.hpp"
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -35,6 +39,7 @@ class RmqClient;
 class WsServer;
 class TgBotClient;
 class HttpTransport;
+class SqlTransaction;
 
 /**
  * @brief Abstract base class for all services
@@ -137,6 +142,17 @@ public:
   ChronScheduler& getChronScheduler() noexcept;
 
   const ChronScheduler& getChronScheduler() const noexcept;
+
+  /**
+   * @brief A refused at-least-once call (docs/proposals/OUTBOX.md, boxpp::Outbox)
+   *
+   * The receiver refused `call` (a 4xx, or the service's verdict on its answer): boxpp has logged it as
+   * an error and recorded it, and calls this inside `tx`, the transaction that records the refusal, so
+   * what the service does about it (billing closes a withdrawal whose hold the ledger refused) commits
+   * with it. A failure rolls both back: the call stays pending and is sent again later. Default: nothing
+   * more.
+   */
+  virtual std::optional<Failure> onRefused(SqlTransaction& tx, const OutboxCallData& call, const Delivery& refusal) noexcept;
 
 protected:
   /**

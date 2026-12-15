@@ -1,7 +1,0 @@
-name: NewEventOutboxData
-type: object
-description: >
-  An event to add to the outbox.
-properties:
-  routing_key: ExternalRefId
-  payload: PspPayload

@@ -1,8 +1,0 @@
-name: RecordedRow
-type: object
-description: >
-  A status row just appended, with the ledger posting it owes when it moved money: the caller delivers
-  that posting once the billing transaction is committed (billing/ledger/LedgerOutbox).
-properties:
-  row: PaymentTransactionData
-  ledger_posting_id: optional<OutboxRowId>

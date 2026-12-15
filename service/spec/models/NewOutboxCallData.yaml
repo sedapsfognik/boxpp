@@ -1,0 +1,11 @@
+name: NewOutboxCallData
+type: object
+description: >
+  An at-least-once call to write (boxpp::OutboxWriter): what OutboxCallData holds before the table gives
+  it an id. The generated at-least-once forms (<Service><Server>AtLeastOnce, boxpp::RmqAtLeastOnce) make
+  it.
+properties:
+  client: string
+  endpoint: string
+  request: string
+  ordering_key: optional<string>

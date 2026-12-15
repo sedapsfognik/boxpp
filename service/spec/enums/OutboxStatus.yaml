@@ -1,0 +1,10 @@
+name: OutboxStatus
+type: string_enum
+description: >
+  Where an at-least-once call stands in boxpp_outbox (its `status` column): Pending (written, not yet
+  delivered: the first delivery after the commit or the retry job sends it), Delivered, Refused. A call
+  never gives up on its own: only a refusal ends it undelivered.
+values:
+  - Pending
+  - Delivered
+  - Refused
