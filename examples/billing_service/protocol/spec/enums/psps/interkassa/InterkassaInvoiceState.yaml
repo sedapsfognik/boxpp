@@ -1,20 +1,13 @@
 name: InterkassaInvoiceState
 type: string_enum
 description: >
-  An invoice's state in an Interkassa deposit webhook (`ik_inv_st`), as Interkassa spells it (the aliases). Today's
-  code acts on `success` only: every other state, known or not, is a decline (InterkassaP2PPp.cpp:339-370). The
-  other values are from Interkassa's documentation, not from today's code.
+  An invoice's state in an Interkassa deposit webhook (`ik_inv_st`), as Interkassa spells it. Today's code acts on
+  `success` only: every other state, known or not, is a decline (InterkassaP2PPp.cpp:339-370). The other values are
+  from Interkassa's documentation, not from today's code.
 values:
-  - New
-  - WaitAccept
-  - Process
-  - Success
-  - Canceled
-  - Fail
-string_aliases:
-  New: [new]
-  WaitAccept: [waitAccept]
-  Process: [process]
-  Success: [success]
-  Canceled: [canceled]
-  Fail: [fail]
+  New: "new"
+  WaitAccept: "waitAccept"
+  Process: "process"
+  Success: "success"
+  Canceled: "canceled"
+  Fail: "fail"

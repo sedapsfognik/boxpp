@@ -2,9 +2,9 @@ name: WithdrawalErrorCode
 type: integer_enum
 description: >
   Why a withdrawal request, approval, cancel or webhook was refused: account_service's
-  engine::api::WithdrawalErrorCode, same names and numbers. Sent as the `code` of boxpp's Error, by name.
+  engine::api::WithdrawalErrorCode, same names and numbers. Sent as the `code` of boxpp's Error, by name; today's
+  0 (InvalidWithdrawalErrorCode) is an Error without a code.
 values:
-  - InvalidWithdrawalErrorCode: 0
   - FundsExtractionFailed: 1
   - WithdrawalPreparationFailed: 2
   - IncorrectWithdrawalWebhookStatus: 3

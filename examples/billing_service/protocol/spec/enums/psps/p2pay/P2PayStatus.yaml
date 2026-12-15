@@ -5,7 +5,7 @@ description: >
   deposit, the other three are in-flight states recorded as their own rows; any other value declines it.
   TODO(billing): the full list of P2Pay's statuses is not in today's code.
 values:
-  - DONE
-  - AWAIT_FIAT_SENT
-  - AWAIT_FIAT_RECEIVED
-  - DISPUTE
+  Done: "DONE"
+  AwaitFiatSent: "AWAIT_FIAT_SENT"
+  AwaitFiatReceived: "AWAIT_FIAT_RECEIVED"
+  Dispute: "DISPUTE"

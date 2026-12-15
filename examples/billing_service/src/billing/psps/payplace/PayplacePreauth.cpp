@@ -169,8 +169,8 @@ checkHold(billing::Billing& billing, billing_api::PayplaceApiApiClient& client, 
   const PayplaceInvoiceAttributes& attributes = *found.data->data().attributes();
   // TODO(billing): today the GET's body is stored as received; the client gives its model (TODO(boxpp): a client's raw
   // answer body), which keeps what a PRM's approval reads back (rrn, approval_code).
-  const std::string answer                    = jsonOf<PayplaceInvoice, PayplaceInvoiceValidator>(*found.data);
-  const billing_api::PayplaceTrxStatus status = statusOf(attributes.status());
+  const std::string answer                                   = jsonOf<PayplaceInvoice, PayplaceInvoiceValidator>(*found.data);
+  const std::optional<billing_api::PayplaceTrxStatus> status = statusOf(attributes.status());
 
   if (status == billing_api::PayplaceTrxStatus::Authorized)
   {

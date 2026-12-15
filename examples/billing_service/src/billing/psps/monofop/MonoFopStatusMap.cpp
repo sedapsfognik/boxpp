@@ -26,12 +26,12 @@ std::optional<billing_api::MonoFopInvoiceStatus> statusOf(std::string_view text)
 
 } // namespace
 
-billing_api::TransactionType transactionTypeOf(std::string_view status) noexcept
+std::optional<billing_api::TransactionType> transactionTypeOf(std::string_view status) noexcept
 {
   const std::optional<billing_api::MonoFopInvoiceStatus> known = statusOf(status);
   if (!known)
   {
-    return billing_api::TransactionType::Invalid;
+    return std::nullopt;
   }
   switch (*known)
   {
@@ -51,14 +51,17 @@ billing_api::TransactionType transactionTypeOf(std::string_view status) noexcept
     case billing_api::MonoFopInvoiceStatus::Expired:
       return billing_api::TransactionType::DepositLinkExpired;
   }
-  return billing_api::TransactionType::Invalid;
+  return std::nullopt;
 }
 
-bool isTrueDepositStatusOrder(billing_api::TransactionType previous, billing_api::TransactionType next) noexcept
+bool isTrueDepositStatusOrder(billing_api::TransactionType previous, const std::optional<billing_api::TransactionType>& next) noexcept
 {
-  switch (next)
+  if (!next)
   {
-    case billing_api::TransactionType::Invalid:
+    return true;
+  }
+  switch (*next)
+  {
     case billing_api::TransactionType::DepositRequestedByPlayer:
       return true;
     case billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider:

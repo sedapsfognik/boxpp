@@ -69,7 +69,8 @@ PayplaceMatch verdictOf(std::optional<std::uint8_t> heldAsNumber, std::optional<
 }
 
 /// The row of every status but processed (PayplacePp.cpp:524-750); std::nullopt for a status today refuses.
-std::optional<billing_api::TransactionType> rowTypeOf(billing_api::PayplaceTrxStatus status, billing_api::PayplaceResolution resolution) noexcept
+std::optional<billing_api::TransactionType> rowTypeOf(billing_api::PayplaceTrxStatus status,
+                                                      const std::optional<billing_api::PayplaceResolution>& resolution) noexcept
 {
   switch (status)
   {
@@ -101,7 +102,6 @@ std::optional<billing_api::TransactionType> rowTypeOf(billing_api::PayplaceTrxSt
     // TODO(billing): authorized, authorize_failed, void_pending, voided, charged_back and partially_charged_back answer
     // 400, normal transitions of a card invoice included (bug B13), and a chargeback is never recorded; kept.
     // Today: PayplacePp.cpp:745-749.
-    case billing_api::PayplaceTrxStatus::Invalid:
     case billing_api::PayplaceTrxStatus::Processed:
     case billing_api::PayplaceTrxStatus::ChargedBack:
     case billing_api::PayplaceTrxStatus::PartiallyChargedBack:
@@ -411,16 +411,16 @@ Outcome<PaymentTransactionData> recordDeposit(billing::Billing& billing,
     return Outcome<PaymentTransactionData>::fail(badRequest(billing_api::DepositErrorCode::DepositAlreadyFinished, "transaction is already refunded"));
   }
 
-  const billing_api::PayplaceTrxStatus status      = statusOf(attributes.status());
-  const billing_api::PayplaceResolution resolution = resolutionOf(attributes.resolution());
-  const bool paid                                  = status == billing_api::PayplaceTrxStatus::Processed;
+  const std::optional<billing_api::PayplaceTrxStatus> status      = statusOf(attributes.status());
+  const std::optional<billing_api::PayplaceResolution> resolution = resolutionOf(attributes.resolution());
 
-  if (status == billing_api::PayplaceTrxStatus::Invalid)
+  if (!status)
   {
     return Outcome<PaymentTransactionData>::fail(
       badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus, "Failed to determine payment status - payment status is invalid or empty."));
   }
-  const std::optional<billing_api::TransactionType> plainType = rowTypeOf(status, resolution);
+  const bool paid                                             = *status == billing_api::PayplaceTrxStatus::Processed;
+  const std::optional<billing_api::TransactionType> plainType = rowTypeOf(*status, resolution);
   if (!paid && !plainType)
   {
     return Outcome<PaymentTransactionData>::fail(badRequest(billing_api::DepositErrorCode::IncorrectDepositWebhookStatus,

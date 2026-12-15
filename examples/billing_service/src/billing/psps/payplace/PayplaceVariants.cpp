@@ -35,9 +35,13 @@ bool isApplePlatform(const std::optional<std::string>& platform) noexcept
   return *platform == "ios" || *platform == "macos" || *platform == "osx" || *platform == "apple computer, inc.";
 }
 
-std::optional<billing_api::PspId> depositPspOf(billing_api::PayplaceService service) noexcept
+std::optional<billing_api::PspId> depositPspOf(const std::optional<billing_api::PayplaceService>& service) noexcept
 {
-  switch (service)
+  if (!service)
+  {
+    return std::nullopt;
+  }
+  switch (*service)
   {
     case billing_api::PayplaceService::MtbUahInvoice:
       return billing_api::PspId::PayplaceIban;
@@ -47,7 +51,6 @@ std::optional<billing_api::PspId> depositPspOf(billing_api::PayplaceService serv
     case billing_api::PayplaceService::GooglePayUahHpp:
       // Apple Pay and Google Pay share the card's commerce account, and so its key (DepositAPI.cpp:1745).
       return billing_api::PspId::PayplaceAppleGooglePay;
-    case billing_api::PayplaceService::Invalid:
     case billing_api::PayplaceService::PaymentCardUah:
     case billing_api::PayplaceService::MtbUahPayout:
       return std::nullopt;
@@ -55,7 +58,7 @@ std::optional<billing_api::PspId> depositPspOf(billing_api::PayplaceService serv
   return std::nullopt;
 }
 
-std::optional<billing_api::PspId> withdrawalPspOf(billing_api::PayplaceService service) noexcept
+std::optional<billing_api::PspId> withdrawalPspOf(const std::optional<billing_api::PayplaceService>& service) noexcept
 {
   if (service == billing_api::PayplaceService::PaymentCardUah)
   {

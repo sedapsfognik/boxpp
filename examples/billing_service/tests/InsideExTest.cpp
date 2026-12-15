@@ -3,6 +3,7 @@
 #include "billing/psps/insideex/InsideExErrorJson.hpp"
 #include "billing/psps/insideex/InsideExSignature.hpp"
 #include "billing/psps/insideex/InsideExStatuses.hpp"
+#include "generated/cpp/enums/InsideExStatusConversions.hpp"
 
 #include <optional>
 #include <string>
@@ -80,29 +81,38 @@ TEST(InsideExTest, SignedTextIsTheCompactSortedArrayWithoutAnyWhitespace)
   EXPECT_EQ(billing::psps::insideex::callbackSignature(data, "a key"), digest);
 }
 
+TEST(InsideExTest, StatusesAreReadOnlyAsInsideExSpellsThem)
+{
+  EXPECT_EQ(boxpp::fromString<InsideExStatus>("PAID"), std::optional<InsideExStatus>(InsideExStatus::Paid));
+  EXPECT_EQ(boxpp::fromString<InsideExStatus>("CANCELED"), std::optional<InsideExStatus>(InsideExStatus::Canceled));
+  EXPECT_FALSE(boxpp::fromString<InsideExStatus>("Paid").has_value());
+  EXPECT_FALSE(boxpp::fromString<InsideExStatus>("paid").has_value());
+  EXPECT_FALSE(boxpp::fromString<InsideExStatus>("").has_value());
+}
+
 TEST(InsideExTest, DepositStatuses)
 {
   using billing::psps::insideex::depositRowType;
-  EXPECT_EQ(depositRowType(InsideExStatus::PAID), TransactionType::DepositWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(depositRowType(InsideExStatus::CANCELED), TransactionType::DepositWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(depositRowType(InsideExStatus::PENDING), TransactionType::DepositWebhookAwaitFiatSent);
-  EXPECT_EQ(depositRowType(InsideExStatus::PROCESSING), TransactionType::DepositWebhookAwaitFiatReceived);
-  EXPECT_EQ(depositRowType(InsideExStatus::EXPIRED), TransactionType::DepositLinkExpired);
-  EXPECT_EQ(depositRowType(InsideExStatus::DISPUTE), TransactionType::DepositWebhookDispute);
-  EXPECT_FALSE(depositRowType(InsideExStatus::CONFIRMED).has_value());
+  EXPECT_EQ(depositRowType(InsideExStatus::Paid), TransactionType::DepositWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(depositRowType(InsideExStatus::Canceled), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(depositRowType(InsideExStatus::Pending), TransactionType::DepositWebhookAwaitFiatSent);
+  EXPECT_EQ(depositRowType(InsideExStatus::Processing), TransactionType::DepositWebhookAwaitFiatReceived);
+  EXPECT_EQ(depositRowType(InsideExStatus::Expired), TransactionType::DepositLinkExpired);
+  EXPECT_EQ(depositRowType(InsideExStatus::Dispute), TransactionType::DepositWebhookDispute);
+  EXPECT_FALSE(depositRowType(InsideExStatus::Confirmed).has_value());
 }
 
 TEST(InsideExTest, PayoutStatuses)
 {
   using billing::psps::insideex::withdrawalRowType;
-  EXPECT_EQ(withdrawalRowType(InsideExStatus::CONFIRMED), TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(withdrawalRowType(InsideExStatus::CANCELED), TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(withdrawalRowType(InsideExStatus::PENDING), TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
+  EXPECT_EQ(withdrawalRowType(InsideExStatus::Confirmed), TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(withdrawalRowType(InsideExStatus::Canceled), TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(withdrawalRowType(InsideExStatus::Pending), TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
   // Bug B6, kept: an expired payout is a deposit type.
-  EXPECT_EQ(withdrawalRowType(InsideExStatus::EXPIRED), TransactionType::DepositLinkExpired);
-  EXPECT_FALSE(withdrawalRowType(InsideExStatus::PROCESSING).has_value());
-  EXPECT_FALSE(withdrawalRowType(InsideExStatus::PAID).has_value());
-  EXPECT_FALSE(withdrawalRowType(InsideExStatus::DISPUTE).has_value());
+  EXPECT_EQ(withdrawalRowType(InsideExStatus::Expired), TransactionType::DepositLinkExpired);
+  EXPECT_FALSE(withdrawalRowType(InsideExStatus::Processing).has_value());
+  EXPECT_FALSE(withdrawalRowType(InsideExStatus::Paid).has_value());
+  EXPECT_FALSE(withdrawalRowType(InsideExStatus::Dispute).has_value());
 }
 
 TEST(InsideExTest, PocketAddressIsStoredMasked)

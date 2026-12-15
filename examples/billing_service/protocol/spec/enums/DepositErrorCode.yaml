@@ -3,9 +3,8 @@ type: integer_enum
 description: >
   Why a deposit request or a deposit webhook was refused: account_service's engine::api::DepositErrorCode,
   same names and numbers (the daily-bonus codes 17-19 are not billing's but keep their numbers). Sent as the
-  `code` of boxpp's Error, by name.
+  `code` of boxpp's Error, by name; today's 0 (InvalidDepositErrorCode) is an Error without a code.
 values:
-  - InvalidDepositErrorCode: 0
   - FundsInvalidAmount: 1
   - FundsInvalidMoneyType: 2
   - FundsInvalidCurrency: 3

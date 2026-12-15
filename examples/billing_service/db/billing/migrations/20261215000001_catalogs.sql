@@ -32,7 +32,6 @@ INSERT INTO money_type (id, code) VALUES
   (1007, 'RakePointsToken');
 
 INSERT INTO transaction_type (id, code) VALUES
-  (0, 'Invalid'),
   (1, 'DepositRequestedByPlayer'),
   (2, 'DepositRequestedByPlayerFailed'),
   (3, 'DepositLinkGeneratedByPaymentProvider'),
@@ -75,7 +74,6 @@ INSERT INTO transaction_type (id, code) VALUES
   (68, 'WithdrawalCancelledByRiskManager');
 
 INSERT INTO payment_resolution (id, code) VALUES
-  (0, 'Invalid'),
   (1, 'InsufficientFunds'),
   (2, 'InvalidCvv'),
   (3, 'CardExpired'),
@@ -113,7 +111,6 @@ INSERT INTO payment_resolution (id, code) VALUES
   (35, 'Ok');
 
 INSERT INTO tax_type (id, code) VALUES
-  (0, 'Invalid'),
   (1, 'PersonalIncome'),
   (2, 'MilitaryLevy');
 

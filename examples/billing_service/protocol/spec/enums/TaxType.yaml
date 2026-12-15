@@ -3,6 +3,5 @@ type: integer_enum
 description: >
   A tax withheld from a withdrawal in a country (account_service's engine::api::TaxType).
 values:
-  - Invalid: 0
   - PersonalIncome: 1
   - MilitaryLevy: 2

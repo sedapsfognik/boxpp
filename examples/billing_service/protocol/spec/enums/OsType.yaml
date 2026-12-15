@@ -4,7 +4,6 @@ description: >
   The player's platform, as account_service's engine::api::OsType; a deposit's `platform` picks Apple Pay or
   Google Pay with it (UnityFinance, Payplace Apple/Google Pay).
 values:
-  - Invalid: 0
   - Android: 1
   - IOS: 2
   - MacOS: 3

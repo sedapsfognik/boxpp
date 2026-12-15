@@ -2,9 +2,9 @@ name: PaymentResolution
 type: integer_enum
 description: >
   Why a provider declined a payment, as Payplace reports it (account_service's engine::api::PaymentResolution,
-  same names and numbers; the `payment_resolution` catalog).
+  same names and numbers; the `payment_resolution` catalog). Today's 0 Invalid was never stored: a row or a
+  notification without a resolution has none.
 values:
-  - Invalid: 0
   - InsufficientFunds: 1
   - InvalidCvv: 2
   - CardExpired: 3

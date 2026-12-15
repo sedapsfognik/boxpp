@@ -22,7 +22,7 @@ using billing_api::TransactionType;
 
 const std::string terminalEnvelope = R"({"entries":[],"stage":"risk_manager_review","action":"REJECTED","source":"support_bot","terminal":true})";
 
-bool allowed(TransactionType newType, TransactionType previous)
+bool allowed(TransactionType newType, std::optional<TransactionType> previous)
 {
   const billing::Outcome<bool> answer = isTransitionAllowed(newType, previous, std::nullopt);
   return answer.value.value_or(false);
@@ -77,7 +77,7 @@ TEST(TransitionsTest, LegacyRiskOutcomesUnlessTerminal)
 
 TEST(TransitionsTest, WithdrawalChain)
 {
-  EXPECT_TRUE(allowed(TransactionType::WithdrawalRequestedByPlayer, TransactionType::Invalid));
+  EXPECT_TRUE(allowed(TransactionType::WithdrawalRequestedByPlayer, std::nullopt));
   EXPECT_TRUE(allowed(TransactionType::WithdrawalRequestedByPlayerFailed, TransactionType::WithdrawalRequestedByPlayer));
   EXPECT_TRUE(allowed(TransactionType::WithdrawalApprovedByPrm, TransactionType::WithdrawalRequestedByPlayer));
   EXPECT_TRUE(allowed(TransactionType::WithdrawalDeclinedByPrm, TransactionType::WithdrawalRequestedByPlayer));
@@ -97,7 +97,7 @@ TEST(TransitionsTest, WithdrawalChain)
 
 TEST(TransitionsTest, DepositChain)
 {
-  EXPECT_TRUE(allowed(TransactionType::DepositRequestedByPlayer, TransactionType::Invalid));
+  EXPECT_TRUE(allowed(TransactionType::DepositRequestedByPlayer, std::nullopt));
   EXPECT_TRUE(allowed(TransactionType::DepositLinkGeneratedByPaymentProvider, TransactionType::DepositRequestedByPlayer));
   EXPECT_FALSE(allowed(TransactionType::DepositLinkGeneratedByPaymentProvider, TransactionType::DepositLinkGeneratedByPaymentProvider));
   EXPECT_TRUE(allowed(TransactionType::DepositWebhookApprovedByPaymentProvider, TransactionType::DepositWebhookQueuedByPaymentProvider));

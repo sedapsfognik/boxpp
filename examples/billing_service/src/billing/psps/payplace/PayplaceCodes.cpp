@@ -8,6 +8,7 @@
 #include "generated/cpp/enums/PayplaceTrxStatusConversions.hpp"
 
 #include <boxpp/EnumConversions.hpp>
+#include <boxpp/Fatal.hpp>
 
 namespace billing::psps::payplace
 {
@@ -30,44 +31,42 @@ std::optional<Enum> wireValueOf(std::string_view text) noexcept
 
 } // namespace
 
-billing_api::PayplaceTrxStatus statusOf(const std::optional<std::string>& text) noexcept
+std::optional<billing_api::PayplaceTrxStatus> statusOf(const std::optional<std::string>& text) noexcept
 {
   if (!text)
   {
-    return billing_api::PayplaceTrxStatus::Invalid;
+    return std::nullopt;
   }
   const std::optional<billing_api::PayplaceTrxStatus> status = wireValueOf<billing_api::PayplaceTrxStatus>(*text);
   if (!status)
   {
-    return billing_api::PayplaceTrxStatus::Invalid;
+    return std::nullopt;
   }
   // TODO(billing): partially_processed and terminated are missing from today's string maps (bug B3): a payout
   // callback with them answers 400 and a terminated payout is never returned to the player; kept.
   // Today: PayplaceTrxStatus.cpp:9-57, PayplacePp.cpp:1024,1092.
   if (*status == billing_api::PayplaceTrxStatus::PartiallyProcessed || *status == billing_api::PayplaceTrxStatus::Terminated)
   {
-    return billing_api::PayplaceTrxStatus::Invalid;
+    return std::nullopt;
   }
-  return *status;
+  return status;
 }
 
-billing_api::PayplaceResolution resolutionOf(const std::optional<std::string>& text) noexcept
+std::optional<billing_api::PayplaceResolution> resolutionOf(const std::optional<std::string>& text) noexcept
 {
   // TODO(billing): review — changed from today: a null resolution threw (value() on null, bug B17) and
   // answered 500; here it is no resolution. Today: PayplacePp.cpp:504.
   if (!text)
   {
-    return billing_api::PayplaceResolution::Invalid;
+    return std::nullopt;
   }
-  return wireValueOf<billing_api::PayplaceResolution>(*text).value_or(billing_api::PayplaceResolution::Invalid);
+  return wireValueOf<billing_api::PayplaceResolution>(*text);
 }
 
 billing_api::PaymentResolution paymentResolutionOf(billing_api::PayplaceResolution resolution) noexcept
 {
   switch (resolution)
   {
-    case billing_api::PayplaceResolution::Invalid:
-      return billing_api::PaymentResolution::Invalid;
     case billing_api::PayplaceResolution::Ok:
       return billing_api::PaymentResolution::Ok;
     case billing_api::PayplaceResolution::AntifraudError:
@@ -185,17 +184,18 @@ billing_api::PaymentResolution paymentResolutionOf(billing_api::PayplaceResoluti
     case billing_api::PayplaceResolution::InvalidExpireDate:
       return billing_api::PaymentResolution::InvalidExpireDate;
   }
-  return billing_api::PaymentResolution::Invalid;
+  // Every value is a case above: a resolution comes only from its spec's values.
+  boxpp::fatal("a PayplaceResolution outside its spec");
 }
 
 std::optional<billing_api::PaymentResolution> storedResolutionOf(const std::optional<std::string>& text) noexcept
 {
-  const billing_api::PayplaceResolution resolution = resolutionOf(text);
-  if (resolution == billing_api::PayplaceResolution::Invalid)
+  const std::optional<billing_api::PayplaceResolution> resolution = resolutionOf(text);
+  if (!resolution)
   {
     return std::nullopt;
   }
-  return paymentResolutionOf(resolution);
+  return paymentResolutionOf(*resolution);
 }
 
 billing_api::PayplaceFailureReason failureReasonOf(const std::optional<std::string>& text) noexcept
@@ -208,9 +208,9 @@ billing_api::PayplaceFailureReason failureReasonOf(const std::optional<std::stri
   return wireValueOf<billing_api::PayplaceFailureReason>(*text).value_or(billing_api::PayplaceFailureReason::Unknown);
 }
 
-billing_api::PayplaceService serviceOf(std::string_view text) noexcept
+std::optional<billing_api::PayplaceService> serviceOf(std::string_view text) noexcept
 {
-  return wireValueOf<billing_api::PayplaceService>(text).value_or(billing_api::PayplaceService::Invalid);
+  return wireValueOf<billing_api::PayplaceService>(text);
 }
 
 billing_api::PayplacePaymentNetwork networkOf(const std::optional<std::string>& text) noexcept

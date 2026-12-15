@@ -14,7 +14,7 @@
 #include "billing/storage/PspCatalog.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
-#include "generated/cpp/enums/FourBillTrafficType.hpp"
+#include "generated/cpp/enums/FourBillTrafficTypeConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/psps/FourBillCreateDepositRequestValidator.hpp"
 #include "generated/cpp/models/psps/FourBillCreateDepositResponseValidator.hpp"
@@ -271,7 +271,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& 
   {
     return Outcome<DepositStarted>::fail(*deposited.failure);
   }
-  const billing_api::FourBillTrafficType trafficType = *deposited.value ? billing_api::FourBillTrafficType::std : billing_api::FourBillTrafficType::ftd;
+  const billing_api::FourBillTrafficType trafficType = *deposited.value ? billing_api::FourBillTrafficType::Std : billing_api::FourBillTrafficType::Ftd;
 
   if (const std::optional<std::string> missing = missingClientData(request, mercadoPago))
   {

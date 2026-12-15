@@ -78,6 +78,8 @@ TEST(P2PayTest, statusesMapToTheirRows)
   EXPECT_EQ(depositRowType("DISPUTE"), TransactionType::DepositWebhookDispute);
   EXPECT_EQ(depositRowType("CANCELLED"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
   EXPECT_EQ(depositRowType("done"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  // Only P2Pay's spelling: the enum value's own name is not a status.
+  EXPECT_EQ(depositRowType("Done"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
   EXPECT_EQ(depositRowType(""), TransactionType::DepositWebhookDeclinedByPaymentProvider);
 }
 

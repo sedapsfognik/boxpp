@@ -13,7 +13,7 @@ namespace billing::withdrawals
 
 // The payment state machine's gate (today's AccountAPI::isTransitionAllowed, WithdrawalAPI.cpp:2859-2950,
 // and isPrmFinalApprovalAllowedFromPrevious, WithdrawalAPI.cpp:300-330): may a payment whose latest row
-// has type `previous` (Invalid when it has none) take a row of `newType`. The deposit types are here too:
+// has type `previous` (std::nullopt when it has none, today's Invalid) take a row of `newType`. The deposit types are here too:
 // today's function is one for both.
 
 /// A PRM outcome (approve, decline, cancel; the Risk Manager's terminal decisions write the same types)
@@ -24,12 +24,13 @@ bool isPrmFinalApprovalAllowedFromPrevious(billing_api::TransactionType previous
 
 /// Whether `newType` may follow `previous`; a BadRequest IncorrectNewTransactionTypeId for a type the
 /// gate has no rule for (today's throw).
-Outcome<bool>
-isTransitionAllowed(billing_api::TransactionType newType, billing_api::TransactionType previous, const std::optional<std::string>& latestResponse) noexcept;
+Outcome<bool> isTransitionAllowed(billing_api::TransactionType newType,
+                                  const std::optional<billing_api::TransactionType>& previous,
+                                  const std::optional<std::string>& latestResponse) noexcept;
 
 /// The gate on a payment's latest row (std::nullopt: no row), as every flow answers it: nothing when
 /// allowed, else 400 IncorrectPreviousTransactionTypeId "inappropriate previous transaction type state
-/// id: N" (or the unknown-type failure above).
+/// id: N" (N is 0 without a row, as today; or the unknown-type failure above).
 std::optional<BillingFailure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept;
 
 } // namespace billing::withdrawals

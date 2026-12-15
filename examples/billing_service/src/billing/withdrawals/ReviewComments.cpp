@@ -116,11 +116,11 @@ std::string reviewOperation(billing_api::RiskManagerReviewAction action) noexcep
 {
   switch (action)
   {
-    case billing_api::RiskManagerReviewAction::APPROVED:
+    case billing_api::RiskManagerReviewAction::Approved:
       return "WithdrawalApprovedByRiskManager";
-    case billing_api::RiskManagerReviewAction::REJECTED:
+    case billing_api::RiskManagerReviewAction::Rejected:
       return "WithdrawalRejectedByRiskManager";
-    case billing_api::RiskManagerReviewAction::CANCELLED:
+    case billing_api::RiskManagerReviewAction::Cancelled:
       return "WithdrawalCancelledByRiskManager";
   }
   return "WithdrawalCancelledByRiskManager";
@@ -128,7 +128,7 @@ std::string reviewOperation(billing_api::RiskManagerReviewAction action) noexcep
 
 bool reviewNeedsComment(billing_api::RiskManagerReviewAction action) noexcept
 {
-  return action != billing_api::RiskManagerReviewAction::APPROVED;
+  return action != billing_api::RiskManagerReviewAction::Approved;
 }
 
 std::optional<std::uint64_t> actorTgIdOfText(const std::string& text) noexcept

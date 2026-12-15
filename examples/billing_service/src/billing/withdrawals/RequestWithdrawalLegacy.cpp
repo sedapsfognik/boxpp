@@ -15,6 +15,7 @@
 #include "generated/cpp/models/WithdrawalsStartedValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestV1Validator.hpp"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -172,7 +173,8 @@ Outcome<WithdrawalsStarted> requestWithdrawalLegacy(const Billing& billing, cons
     }
     // TODO(boxpp): today's 400 also carries "withdrawals_info": [{id, uuid}] of the failure row; boxpp's
     // Error has only `error` and `code`. Today: WithdrawalAPI.cpp:562-567.
-    return Outcome<WithdrawalsStarted>::fail(badRequest(verdict.value->error_code(), description));
+    const std::optional<billing_api::WithdrawalErrorCode> code = verdict.value->error_code();
+    return Outcome<WithdrawalsStarted>::fail(code ? badRequest(*code, description) : badRequest(description));
   }
 
   std::vector<WithdrawalStarted> started;

@@ -28,8 +28,10 @@ billing_api::Cents centsOf(std::int64_t value) noexcept
 
 } // namespace
 
-WithdrawalLimitVerdict
-limitVerdict(billing_api::LimitCheckResult result, std::int64_t crossedLimit, std::int64_t corrected, billing_api::WithdrawalErrorCode code) noexcept
+WithdrawalLimitVerdict limitVerdict(billing_api::LimitCheckResult result,
+                                    std::int64_t crossedLimit,
+                                    std::int64_t corrected,
+                                    const std::optional<billing_api::WithdrawalErrorCode>& code) noexcept
 {
   return expectValid(WithdrawalLimitVerdictValidator::create(WithdrawalLimitVerdict::Fields{
                        .result        = result,

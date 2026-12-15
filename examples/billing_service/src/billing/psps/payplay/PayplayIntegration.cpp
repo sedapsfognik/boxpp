@@ -401,7 +401,7 @@ Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, const Wi
     .amount      = money::decimalText(totalUsdt),
     .currency    = billing_api::toStringStd(billing_api::Currency::USDT),
     .external_id = original.uuid().toString(),
-    .network     = billing_api::toStringStd(billing_api::PayplayNetwork::TRC20),
+    .network     = billing_api::toStringStd(billing_api::PayplayNetwork::Trc20),
     .wallet      = context.request().crypto_wallet().value_or(""),
   });
   if (!body.model)

@@ -5,7 +5,7 @@ description: >
   The number goes to the player's apps as failure_reason_id. Read leniently (payplace::failureReasonOf):
   empty or null is Invalid, any other unknown string Unknown ("unknown" itself included, as today).
 values:
-  - Invalid: 0
+  - Invalid: 0 # kept: no failure_reason from Payplace, sent to the player's apps as failure_reason_id 0
   - Unknown: 1
   - LimitCustomerNumberDay: 2
   - LimitCustomerSumMonth: 3

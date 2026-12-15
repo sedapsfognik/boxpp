@@ -2,6 +2,7 @@
 #include "billing/psps/payplay/PayplayErrorJson.hpp"
 #include "billing/psps/payplay/PayplaySignature.hpp"
 #include "billing/psps/payplay/PayplayStatuses.hpp"
+#include "generated/cpp/enums/PayplayStatusConversions.hpp"
 
 #include <optional>
 #include <string>
@@ -90,24 +91,33 @@ TEST(PayplayTest, AnEmptyPayloadHasNoSignature)
   EXPECT_FALSE(billing::psps::payplay::callbackSignature(nlohmann::ordered_json::object(), vectorKey).has_value());
 }
 
+TEST(PayplayTest, StatusesAreReadOnlyAsPayplaySpellsThem)
+{
+  EXPECT_EQ(boxpp::fromString<PayplayStatus>("COMPLETE"), std::optional<PayplayStatus>(PayplayStatus::Complete));
+  EXPECT_EQ(boxpp::fromString<PayplayStatus>("PENDING_WITHDRAWAL"), std::optional<PayplayStatus>(PayplayStatus::PendingWithdrawal));
+  EXPECT_FALSE(boxpp::fromString<PayplayStatus>("Complete").has_value());
+  EXPECT_FALSE(boxpp::fromString<PayplayStatus>("PendingWithdrawal").has_value());
+  EXPECT_FALSE(boxpp::fromString<PayplayStatus>("").has_value());
+}
+
 TEST(PayplayTest, DepositStatuses)
 {
   using billing::psps::payplay::depositRowType;
-  EXPECT_EQ(depositRowType(PayplayStatus::COMPLETE), TransactionType::DepositWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(depositRowType(PayplayStatus::INIT), TransactionType::DepositWebhookAwaitFiatSent);
-  EXPECT_EQ(depositRowType(PayplayStatus::OPEN), TransactionType::DepositWebhookAwaitFiatReceived);
-  EXPECT_FALSE(depositRowType(PayplayStatus::DECLINED).has_value());
-  EXPECT_FALSE(depositRowType(PayplayStatus::PENDING_WITHDRAWAL).has_value());
+  EXPECT_EQ(depositRowType(PayplayStatus::Complete), TransactionType::DepositWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(depositRowType(PayplayStatus::Init), TransactionType::DepositWebhookAwaitFiatSent);
+  EXPECT_EQ(depositRowType(PayplayStatus::Open), TransactionType::DepositWebhookAwaitFiatReceived);
+  EXPECT_FALSE(depositRowType(PayplayStatus::Declined).has_value());
+  EXPECT_FALSE(depositRowType(PayplayStatus::PendingWithdrawal).has_value());
 }
 
 TEST(PayplayTest, PayoutStatuses)
 {
   using billing::psps::payplay::withdrawalRowType;
-  EXPECT_EQ(withdrawalRowType(PayplayStatus::COMPLETE), TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
-  EXPECT_EQ(withdrawalRowType(PayplayStatus::DECLINED), TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
-  EXPECT_EQ(withdrawalRowType(PayplayStatus::PENDING_WITHDRAWAL), TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
-  EXPECT_FALSE(withdrawalRowType(PayplayStatus::INIT).has_value());
-  EXPECT_FALSE(withdrawalRowType(PayplayStatus::OPEN).has_value());
+  EXPECT_EQ(withdrawalRowType(PayplayStatus::Complete), TransactionType::WithdrawalWebhookApprovedByPaymentProvider);
+  EXPECT_EQ(withdrawalRowType(PayplayStatus::Declined), TransactionType::WithdrawalWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(withdrawalRowType(PayplayStatus::PendingWithdrawal), TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
+  EXPECT_FALSE(withdrawalRowType(PayplayStatus::Init).has_value());
+  EXPECT_FALSE(withdrawalRowType(PayplayStatus::Open).has_value());
 }
 
 TEST(PayplayTest, ErrorJsonIsTodaysErrorObject)

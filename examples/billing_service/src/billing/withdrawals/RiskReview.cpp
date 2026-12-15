@@ -180,11 +180,11 @@ Outcome<PspAnswer> reviewWithdrawal(const Billing& billing, const WithdrawalRisk
   // WithdrawalDeclinedByPrm, CANCELLED WithdrawalCancelledByPrm; the *ByRiskManager types are never written.
   switch (action)
   {
-    case billing_api::RiskManagerReviewAction::APPROVED:
+    case billing_api::RiskManagerReviewAction::Approved:
       return approve(billing, request, envelope);
-    case billing_api::RiskManagerReviewAction::REJECTED:
+    case billing_api::RiskManagerReviewAction::Rejected:
       return reject(billing, request.withdrawal_request_uuid(), envelope);
-    case billing_api::RiskManagerReviewAction::CANCELLED:
+    case billing_api::RiskManagerReviewAction::Cancelled:
       return cancel(billing, request.withdrawal_request_uuid(), envelope);
   }
   return Outcome<PspAnswer>::fail(badRequest(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "invalid risk manager action"));

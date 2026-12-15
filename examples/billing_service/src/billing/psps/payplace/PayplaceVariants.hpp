@@ -31,10 +31,11 @@ billing_api::PayplaceService payoutServiceOf(billing_api::PspId psp) noexcept;
 bool isApplePlatform(const std::optional<std::string>& platform) noexcept;
 
 /// The provider of a deposit callback's payment-service and the payin key that signs it
-/// (DepositAPI.cpp:1728-1754): std::nullopt for a service no deposit uses.
-std::optional<billing_api::PspId> depositPspOf(billing_api::PayplaceService service) noexcept;
+/// (DepositAPI.cpp:1728-1754): std::nullopt for a service no deposit uses, or none (an unknown one).
+std::optional<billing_api::PspId> depositPspOf(const std::optional<billing_api::PayplaceService>& service) noexcept;
 
-/// The provider of a payout callback's payout-service (WithdrawalAPI.cpp:2103-2127): std::nullopt for another.
-std::optional<billing_api::PspId> withdrawalPspOf(billing_api::PayplaceService service) noexcept;
+/// The provider of a payout callback's payout-service (WithdrawalAPI.cpp:2103-2127): std::nullopt for another,
+/// or none.
+std::optional<billing_api::PspId> withdrawalPspOf(const std::optional<billing_api::PayplaceService>& service) noexcept;
 
 } // namespace billing::psps::payplace

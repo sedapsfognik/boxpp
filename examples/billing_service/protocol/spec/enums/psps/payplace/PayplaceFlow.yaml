@@ -4,10 +4,5 @@ description: >
   A payment invoice's `flow` (today's PayplaceFlow, Flow.cpp:9-24). Only the card invoice sends one,
   delayed_charge (pre-auth, then billing captures or voids). Verify is unused today.
 values:
-  - Invalid
-  - Verify
-  - DelayedCharge
-string_aliases: # the wire strings (toStringStd gives the first)
-  Invalid: ["invalid"]
-  Verify: ["verify"]
-  DelayedCharge: ["delayed_charge"]
+  Verify: "verify"
+  DelayedCharge: "delayed_charge"

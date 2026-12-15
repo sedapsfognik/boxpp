@@ -11,6 +11,7 @@
 #include "generated/cpp/models/WithdrawalStartedValidator.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestValidator.hpp"
 
+#include <optional>
 #include <string>
 
 #include <boxpp/types/UuidGeneration.hpp>
@@ -155,9 +156,11 @@ Outcome<WithdrawalStarted> requestWithdrawal(const Billing& billing, const billi
   const std::int64_t allowed = verdict.value->corrected().value();
   if (allowed < amount)
   {
-    const billing_api::WithdrawalErrorCode code = verdict.value->error_code();
+    // No code is today's 0, which today's text names "Invalid" as every code its names lack.
+    const std::optional<billing_api::WithdrawalErrorCode> code = verdict.value->error_code();
+    const std::string codeName                                 = code ? billing_api::toStringStd(*code) : std::string("Invalid");
     const std::string description =
-      "request failed due to limit[" + billing_api::toStringStd(code) + "] -> requested: " + std::to_string(amount) + ", allowed: " + std::to_string(allowed);
+      "request failed due to limit[" + codeName + "] -> requested: " + std::to_string(amount) + ", allowed: " + std::to_string(allowed);
     const Outcome<PaymentTransactionData> failed = recordLimitFailure(billing, player, moneyConfig, amount, psp, std::nullopt, storedRequest, description);
     if (!failed.ok())
     {
@@ -165,7 +168,7 @@ Outcome<WithdrawalStarted> requestWithdrawal(const Billing& billing, const billi
     }
     // TODO(boxpp): today's 400 also carries the failure row's `id` and `uuid` beside the error; boxpp's
     // Error has only `error` and `code`. Today: WithdrawalAPI.cpp:767-771.
-    return Outcome<WithdrawalStarted>::fail(badRequest(code, description));
+    return Outcome<WithdrawalStarted>::fail(code ? badRequest(*code, description) : badRequest(description));
   }
 
   const boxpp::Uuid uuid = boxpp::generateUuid();

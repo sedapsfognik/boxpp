@@ -5,12 +5,7 @@ description: >
   OsTypeTools::fromString names of IOS and MacOS (engine/src/OsType.cpp:36-39), case-sensitive. Any other
   platform, or none, is Google Pay (UnityFinancePp.cpp:124-134).
 values:
-  - Ios
-  - MacOs
-  - Osx
-  - AppleComputer
-string_aliases:
-  Ios: [ios]
-  MacOs: [macos]
-  Osx: [osx]
-  AppleComputer: ["apple computer, inc."]
+  Ios: "ios"
+  MacOs: "macos"
+  Osx: "osx"
+  AppleComputer: "apple computer, inc."

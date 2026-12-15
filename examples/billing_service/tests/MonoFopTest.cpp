@@ -36,12 +36,12 @@ TEST(MonoFopTest, statusesMapToTodaysRows)
   EXPECT_EQ(transactionTypeOf("expired"), TransactionType::DepositLinkExpired);
 }
 
-TEST(MonoFopTest, anOtherStatusIsInvalid)
+TEST(MonoFopTest, anOtherStatusIsNone)
 {
-  EXPECT_EQ(transactionTypeOf(""), TransactionType::Invalid);
-  EXPECT_EQ(transactionTypeOf("refunded"), TransactionType::Invalid);
+  EXPECT_FALSE(transactionTypeOf("").has_value());
+  EXPECT_FALSE(transactionTypeOf("refunded").has_value());
   // Only Monobank's spelling: the enum value's own name is not a status.
-  EXPECT_EQ(transactionTypeOf("Success"), TransactionType::Invalid);
+  EXPECT_FALSE(transactionTypeOf("Success").has_value());
 }
 
 TEST(MonoFopTest, theOnlySuccessPathIsLinkCreatedProcessingSuccess)
@@ -71,7 +71,7 @@ TEST(MonoFopTest, declinesAndExpiriesFollowTheirRows)
 TEST(MonoFopTest, anUnknownStatusPassesTheOrderCheck)
 {
   // Bug #4, kept: the webhook fails afterwards.
-  EXPECT_TRUE(isTrueDepositStatusOrder(TransactionType::DepositWebhookApprovedByPaymentProvider, TransactionType::Invalid));
+  EXPECT_TRUE(isTrueDepositStatusOrder(TransactionType::DepositWebhookApprovedByPaymentProvider, std::nullopt));
 }
 
 TEST(MonoFopTest, theUuidIsTheLastWordOfDestination)

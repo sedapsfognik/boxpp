@@ -60,25 +60,25 @@ TEST(PayplaceCodesTest, StatusesByTheirWireStrings)
   EXPECT_EQ(payplace::statusOf(std::string("authorized")), PayplaceTrxStatus::Authorized);
   EXPECT_EQ(payplace::statusOf(std::string("voided")), PayplaceTrxStatus::Voided);
   EXPECT_EQ(payplace::statusOf(std::string("partially_refunded")), PayplaceTrxStatus::PartiallyRefunded);
-  EXPECT_EQ(payplace::statusOf(std::string("Processed")), PayplaceTrxStatus::Invalid);
-  EXPECT_EQ(payplace::statusOf(std::string("")), PayplaceTrxStatus::Invalid);
-  EXPECT_EQ(payplace::statusOf(std::nullopt), PayplaceTrxStatus::Invalid);
+  EXPECT_FALSE(payplace::statusOf(std::string("Processed")).has_value());
+  EXPECT_FALSE(payplace::statusOf(std::string("")).has_value());
+  EXPECT_FALSE(payplace::statusOf(std::nullopt).has_value());
 }
 
 TEST(PayplaceCodesTest, TerminatedAndPartiallyProcessedStayUnknownAsToday)
 {
   // Bug B3, kept: today's string maps don't have them.
-  EXPECT_EQ(payplace::statusOf(std::string("terminated")), PayplaceTrxStatus::Invalid);
-  EXPECT_EQ(payplace::statusOf(std::string("partially_processed")), PayplaceTrxStatus::Invalid);
+  EXPECT_FALSE(payplace::statusOf(std::string("terminated")).has_value());
+  EXPECT_FALSE(payplace::statusOf(std::string("partially_processed")).has_value());
 }
 
 TEST(PayplaceCodesTest, ResolutionsMapAsToday)
 {
   EXPECT_EQ(payplace::resolutionOf(std::string("ok")), PayplaceResolution::Ok);
   EXPECT_EQ(payplace::resolutionOf(std::string("ACCESS_DENIED")), PayplaceResolution::AccessDenied);
-  EXPECT_EQ(payplace::resolutionOf(std::string("access_denied")), PayplaceResolution::Invalid);
+  EXPECT_FALSE(payplace::resolutionOf(std::string("access_denied")).has_value());
   EXPECT_EQ(payplace::resolutionOf(std::string("expired")), PayplaceResolution::Expired);
-  EXPECT_EQ(payplace::resolutionOf(std::nullopt), PayplaceResolution::Invalid);
+  EXPECT_FALSE(payplace::resolutionOf(std::nullopt).has_value());
 
   EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::Ok), PaymentResolution::Ok);
   EXPECT_EQ(payplace::paymentResolutionOf(PayplaceResolution::AntifraudError), PaymentResolution::DeclinedError);
@@ -116,7 +116,7 @@ TEST(PayplaceCodesTest, ServicesAndNetworks)
   EXPECT_EQ(payplace::serviceOf("payment_card_uah_hpp"), PayplaceService::PaymentCardUahHpp);
   EXPECT_EQ(payplace::serviceOf("applepay_uah_hpp"), PayplaceService::ApplePayUahHpp);
   EXPECT_EQ(payplace::serviceOf("mtb_uah"), PayplaceService::MtbUahPayout);
-  EXPECT_EQ(payplace::serviceOf("MtbUahPayout"), PayplaceService::Invalid);
+  EXPECT_FALSE(payplace::serviceOf("MtbUahPayout").has_value());
   EXPECT_EQ(payplace::networkOf(std::string("MasterCard")), PayplacePaymentNetwork::Mastercard);
   EXPECT_EQ(payplace::networkOf(std::string("visa")), PayplacePaymentNetwork::Visa);
   EXPECT_EQ(payplace::networkOf(std::string("prostir")), PayplacePaymentNetwork::Unknown);

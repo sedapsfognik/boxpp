@@ -18,8 +18,11 @@ namespace billing::withdrawals
 // WithdrawalRequestByPlayer, BalanceController.cpp:2782-2866, 3211-3440; PlayerData.cpp:1175-1195), on
 // values the caller read. Amounts are minor units of the withdrawal's money config.
 
-WithdrawalLimitVerdict
-limitVerdict(billing_api::LimitCheckResult result, std::int64_t crossedLimit, std::int64_t corrected, billing_api::WithdrawalErrorCode code) noexcept;
+/// A verdict; `code` is std::nullopt where today's was 0 (InvalidWithdrawalErrorCode: no code).
+WithdrawalLimitVerdict limitVerdict(billing_api::LimitCheckResult result,
+                                    std::int64_t crossedLimit,
+                                    std::int64_t corrected,
+                                    const std::optional<billing_api::WithdrawalErrorCode>& code) noexcept;
 
 /// A result that ends the check at once (today's isCriticalFailCode): anything but Updated and the
 /// Partially…/…Crossed results.

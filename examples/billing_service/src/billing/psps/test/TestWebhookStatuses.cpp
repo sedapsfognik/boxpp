@@ -14,7 +14,7 @@ billing_api::TransactionType depositRowType(billing_api::TestDepositWebhookStatu
     case billing_api::TestDepositWebhookStatus::DepositWebhookQueue:
       return billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider;
   }
-  return billing_api::TransactionType::Invalid;
+  return billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider;
 }
 
 billing_api::UpdateBalanceReason depositReason(billing_api::TestDepositWebhookStatus status) noexcept
@@ -42,7 +42,7 @@ billing_api::TransactionType withdrawalRowType(billing_api::TestWithdrawalWebhoo
     case billing_api::TestWithdrawalWebhookStatus::WithdrawalWebhookQueue:
       return billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider;
   }
-  return billing_api::TransactionType::Invalid;
+  return billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider;
 }
 
 billing_api::UpdateBalanceReason withdrawalReason(billing_api::TestWithdrawalWebhookStatus status) noexcept

@@ -3,10 +3,9 @@ type: integer_enum
 description: >
   How Payplace resolved a payment (`resolution`, today's PayplaceResolutionStatus, Resolution.cpp:9-141, same
   numbers): 58 codes, five of them upper-case on the wire. Read leniently (payplace::resolutionOf): an unknown
-  string is Invalid, which stores no resolution. payplace::paymentResolutionOf maps it to billing's
-  PaymentResolution as today (Resolution.cpp:158-225).
+  or missing string is no resolution (std::nullopt; today's Invalid, 0), which stores none.
+  payplace::paymentResolutionOf maps a resolution to billing's PaymentResolution as today (Resolution.cpp:158-225).
 values:
-  - Invalid: 0
   - Ok: 1
   - AntifraudError: 2
   - CardStatusIsRestrictedForProvider: 3
@@ -66,7 +65,6 @@ values:
   - Error: 57
   - InvalidExpireDate: 58
 string_aliases: # the wire strings (toStringStd gives the first)
-  Invalid: ["invalid"]
   Ok: ["ok"]
   AntifraudError: ["antifraud_error"]
   CardStatusIsRestrictedForProvider: ["card_status_is_restricted_for_provider"]

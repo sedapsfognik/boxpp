@@ -108,7 +108,7 @@ Outcome<std::optional<std::string>> appendStatus(Billing& billing,
                                                  BillingTx& tx,
                                                  const boxpp::Uuid& transactionUuid,
                                                  std::int64_t requestedCents,
-                                                 billing_api::TransactionType newType,
+                                                 const std::optional<billing_api::TransactionType>& newType,
                                                  const MonoFopInvoiceWebhook& webhook,
                                                  const std::string& body) noexcept
 {
@@ -145,7 +145,7 @@ Outcome<std::optional<std::string>> appendStatus(Billing& billing,
     }
     return Outcome<std::optional<std::string>>::of(errorText);
   }
-  if (newType == billing_api::TransactionType::Invalid)
+  if (!newType)
   {
     // TODO(billing): an unknown status passes the order check, then today's updateBalance throws on its
     // Invalid reason: 500 and Monobank retries forever (bug #4); kept (here 503, nothing written).
@@ -165,7 +165,7 @@ Outcome<std::optional<std::string>> appendStatus(Billing& billing,
     return Outcome<std::optional<std::string>>::fail(*method.failure);
   }
   // The row being built: the latest row's fields (its fee included, as today) with what the webhook says.
-  NewPaymentTransactionData::Fields fields = payments::nextRowFields(previous, newType);
+  NewPaymentTransactionData::Fields fields = payments::nextRowFields(previous, *newType);
   fields.currency_id                       = billing.exchange().baseCurrency();
   fields.amount                            = *amount;
   fields.player_payment_method_id          = *method.value;
@@ -217,8 +217,8 @@ Outcome<MonoFopInvoiceWebhook> invoiceOf(const std::string& body) noexcept
 std::optional<BillingFailure> recordDepositCallback(
   Billing& billing, const boxpp::Uuid& transactionUuid, std::int64_t requestedCents, const MonoFopInvoiceWebhook& invoice, const std::string& body) noexcept
 {
-  const billing_api::TransactionType newType        = transactionTypeOf(invoice.status().value_or(""));
-  const Outcome<std::optional<std::string>> written = billing.storage().write<std::optional<std::string>>(
+  const std::optional<billing_api::TransactionType> newType = transactionTypeOf(invoice.status().value_or(""));
+  const Outcome<std::optional<std::string>> written         = billing.storage().write<std::optional<std::string>>(
     [&](BillingTx& tx)
     {
       return appendStatus(billing, tx, transactionUuid, requestedCents, newType, invoice, body);

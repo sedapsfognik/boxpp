@@ -209,6 +209,7 @@ TEST(KvitumTest, onlySuccessApproves)
   EXPECT_EQ(depositRowType("success"), TransactionType::DepositWebhookApprovedByPaymentProvider);
   EXPECT_EQ(depositRowType("fail"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
   EXPECT_EQ(depositRowType("SUCCESS"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
+  EXPECT_EQ(depositRowType("Success"), TransactionType::DepositWebhookDeclinedByPaymentProvider);
   EXPECT_EQ(depositRowType(""), TransactionType::DepositWebhookDeclinedByPaymentProvider);
 }
 

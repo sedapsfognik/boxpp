@@ -143,7 +143,7 @@ TEST(LimitRulesTest, AllowedByGlobalLimits)
 
 TEST(LimitRulesTest, TheSmallestVerdictFirstOfEquals)
 {
-  const WithdrawalLimitVerdict whole = billing::withdrawals::limitVerdict(LimitCheckResult::Updated, 0, 5000, WithdrawalErrorCode::InvalidWithdrawalErrorCode);
+  const WithdrawalLimitVerdict whole = billing::withdrawals::limitVerdict(LimitCheckResult::Updated, 0, 5000, std::nullopt);
   const WithdrawalLimitVerdict low =
     billing::withdrawals::limitVerdict(LimitCheckResult::PartiallyUpdatedDueToLowBalance, 3000, 3000, WithdrawalErrorCode::WithdrawalLowBalanceLimitError);
   const WithdrawalLimitVerdict global = billing::withdrawals::limitVerdict(

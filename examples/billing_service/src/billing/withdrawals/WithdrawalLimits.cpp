@@ -89,13 +89,14 @@ ludomanVerdict(const Billing& billing, const billing_api::PlayerId& player, cons
   // TODO(account_service): today a Ludoman hit (or a failed Ludoman check) logs the player out
   // (LogoutByPrmDueToLudoman…), even from the read-only hints; account_service's limit check must keep
   // doing it. Today: BalanceController.cpp:3149-3170.
-  const billing_api::WithdrawalErrorCode code = result == billing_api::LimitCheckResult::FailedDueToLudomanDatabase
-                                                  ? billing_api::WithdrawalErrorCode::PlayerInLudomanDatabase
-                                                : result == billing_api::LimitCheckResult::FailedDueToLudomanDatabaseCheckFailedDueToInternalError
-                                                  ? billing_api::WithdrawalErrorCode::PlayerInLudomanDatabaseCheckFailedDueToInternalError
-                                                : result == billing_api::LimitCheckResult::FailedDueToLudomanDatabaseCheckFailedDueToExternalError
-                                                  ? billing_api::WithdrawalErrorCode::PlayerInLudomanDatabaseCheckFailedDueToExternalError
-                                                  : billing_api::WithdrawalErrorCode::InvalidWithdrawalErrorCode;
+  // Another result has no code (today's 0, InvalidWithdrawalErrorCode).
+  const std::optional<billing_api::WithdrawalErrorCode> code =
+    result == billing_api::LimitCheckResult::FailedDueToLudomanDatabase ? std::optional(billing_api::WithdrawalErrorCode::PlayerInLudomanDatabase)
+    : result == billing_api::LimitCheckResult::FailedDueToLudomanDatabaseCheckFailedDueToInternalError
+      ? std::optional(billing_api::WithdrawalErrorCode::PlayerInLudomanDatabaseCheckFailedDueToInternalError)
+    : result == billing_api::LimitCheckResult::FailedDueToLudomanDatabaseCheckFailedDueToExternalError
+      ? std::optional(billing_api::WithdrawalErrorCode::PlayerInLudomanDatabaseCheckFailedDueToExternalError)
+      : std::nullopt;
   return Outcome<std::optional<WithdrawalLimitVerdict>>::of(limitVerdict(result, 0, answer.value->allowed().value(), code));
 }
 
@@ -303,7 +304,7 @@ Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const Billing& billing,
   }
   // TODO(billing): the check's limits are for the base currency only (today's "ZP-3422" TODO); kept.
   std::vector<WithdrawalLimitVerdict> verdicts{
-    limitVerdict(billing_api::LimitCheckResult::Updated, 0, delta, billing_api::WithdrawalErrorCode::InvalidWithdrawalErrorCode),
+    limitVerdict(billing_api::LimitCheckResult::Updated, 0, delta, std::nullopt),
   };
 
   if (psp == billing_api::PspId::PayplaceCard)

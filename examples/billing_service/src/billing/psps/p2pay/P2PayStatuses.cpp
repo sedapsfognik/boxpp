@@ -16,13 +16,13 @@ billing_api::TransactionType depositRowType(std::string_view status) noexcept
   }
   switch (*known)
   {
-    case billing_api::P2PayStatus::DONE:
+    case billing_api::P2PayStatus::Done:
       return billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
-    case billing_api::P2PayStatus::AWAIT_FIAT_SENT:
+    case billing_api::P2PayStatus::AwaitFiatSent:
       return billing_api::TransactionType::DepositWebhookAwaitFiatSent;
-    case billing_api::P2PayStatus::AWAIT_FIAT_RECEIVED:
+    case billing_api::P2PayStatus::AwaitFiatReceived:
       return billing_api::TransactionType::DepositWebhookAwaitFiatReceived;
-    case billing_api::P2PayStatus::DISPUTE:
+    case billing_api::P2PayStatus::Dispute:
       return billing_api::TransactionType::DepositWebhookDispute;
   }
   return billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider;

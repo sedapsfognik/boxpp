@@ -5,9 +5,8 @@ description: >
   uuid with an append-only list of rows, its status the latest row's type). account_service's
   engine::api::TransactionType, the payment values only, same names and numbers; the numbers it uses for
   other things (20, 23-27, 33-41, 43-54, 59, 69: AdMob, P2P, bonuses, prizes, manual edits) are not payments
-  and stay there.
+  and stay there. Today's 0 Invalid (no row yet, or a status that didn't parse) is the absence of a value.
 values:
-  - Invalid: 0
   - DepositRequestedByPlayer: 1
   - DepositRequestedByPlayerFailed: 2
   - DepositLinkGeneratedByPaymentProvider: 3  # TODO(billing): today's wire name; Psp once clients move

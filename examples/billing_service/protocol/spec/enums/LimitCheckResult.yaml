@@ -5,7 +5,6 @@ description: >
   the payment checks give, same names and numbers (the game-side ones are left out). Updated allows the
   whole amount; Partially… less than asked, which a deposit or a withdrawal still refuses; Failed… nothing.
 values:
-  - Invalid: 0
   - Updated: 1
   - FailedInternally: 2
   - FailedDueToLowBalance: 3

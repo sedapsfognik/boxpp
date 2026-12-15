@@ -83,7 +83,6 @@ std::optional<billing_api::TransactionType> rowTypeOf(billing_api::PayplaceTrxSt
       return billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider;
     case billing_api::PayplaceTrxStatus::Expired:
       return billing_api::TransactionType::WithdrawalWebhookExpiredByPaymentProvider;
-    case billing_api::PayplaceTrxStatus::Invalid:
     case billing_api::PayplaceTrxStatus::Created:
     case billing_api::PayplaceTrxStatus::RefundPending:
     case billing_api::PayplaceTrxStatus::PartiallyRefunded:
@@ -213,7 +212,7 @@ Outcome<PaymentTransactionData> recordPayout(billing::Billing& billing,
   {
     return Outcome<PaymentTransactionData>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "No initial withdrawal amount found"));
   }
-  const billing_api::PayplaceTrxStatus status = statusOf(attributes.status());
+  const std::optional<billing_api::PayplaceTrxStatus> status = statusOf(attributes.status());
   // The payout's own row (WithdrawalRequestApprovedByPaymentProvider of this provider): the receipt's gross UAH amount.
   const Outcome<std::optional<PaymentTransactionData>> requested =
     storage::latestRowOfType(tx, *uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
@@ -231,12 +230,12 @@ Outcome<PaymentTransactionData> recordPayout(billing::Billing& billing,
     return Outcome<PaymentTransactionData>::fail(
       internal(billing_api::WithdrawalErrorCode::WithdrawalInsufficientData, "Initial withdrawal amount is not in UAH!"));
   }
-  if (status == billing_api::PayplaceTrxStatus::Invalid)
+  if (!status)
   {
     return Outcome<PaymentTransactionData>::fail(badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus,
                                                             "Failed to determine payment status - payment status is invalid or empty."));
   }
-  const std::optional<billing_api::TransactionType> type = rowTypeOf(status);
+  const std::optional<billing_api::TransactionType> type = rowTypeOf(*status);
   if (!type)
   {
     return Outcome<PaymentTransactionData>::fail(badRequest(billing_api::WithdrawalErrorCode::IncorrectWithdrawalWebhookStatus,

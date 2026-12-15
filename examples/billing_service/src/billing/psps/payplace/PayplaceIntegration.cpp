@@ -44,11 +44,11 @@ Outcome<nlohmann::json> documentOf(const boxpp::HttpRequest& request) noexcept
   return Outcome<nlohmann::json>::of(document);
 }
 
-/// The service the body names under `relationship`; Invalid when it names none.
-billing_api::PayplaceService serviceNamed(const nlohmann::json& document, std::string_view relationship) noexcept
+/// The service the body names under `relationship`; std::nullopt when it names none, or an unknown one.
+std::optional<billing_api::PayplaceService> serviceNamed(const nlohmann::json& document, std::string_view relationship) noexcept
 {
   const std::optional<std::string> serviceId = relationshipId(document, relationship);
-  return serviceId ? serviceOf(*serviceId) : billing_api::PayplaceService::Invalid;
+  return serviceId ? serviceOf(*serviceId) : std::nullopt;
 }
 
 /// The refusal of a service no Payplace provider of that direction has.
@@ -147,9 +147,9 @@ std::optional<BillingFailure> PayplaceIntegration::depositWebhook(const boxpp::H
   {
     return document.failure;
   }
-  const billing_api::PayplaceService service  = serviceNamed(*document.value, depositService);
-  const std::optional<billing_api::PspId> psp = depositPspOf(service);
-  if (!psp)
+  const std::optional<billing_api::PayplaceService> service = serviceNamed(*document.value, depositService);
+  const std::optional<billing_api::PspId> psp               = depositPspOf(service);
+  if (!service || !psp)
   {
     return unprocessableService(*document.value, depositService);
   }
@@ -158,7 +158,7 @@ std::optional<BillingFailure> PayplaceIntegration::depositWebhook(const boxpp::H
   {
     return invoice.failure;
   }
-  return recordDepositCallback(billing_, *psp, service, *invoice.value, request.body());
+  return recordDepositCallback(billing_, *psp, *service, *invoice.value, request.body());
 }
 
 std::optional<BillingFailure> PayplaceIntegration::withdrawalWebhook(const boxpp::HttpRequest& request) noexcept

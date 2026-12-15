@@ -16,13 +16,16 @@ namespace billing::psps::payplace
 {
 
 // Payplace's codes as it writes them, read leniently: a string never fails a callback, an unknown one is
-// the enum's Invalid (or Unknown), as today's *Tools::fromString. Only the exact wire string counts.
+// no value (today's *Tools::fromString answered the enum's Invalid), or Unknown where today's had one. Only the
+// exact wire string counts.
 
-/// An invoice's status (today's PayplaceTrxStatusTools::fromString, PayplaceTrxStatus.cpp:9-57).
-billing_api::PayplaceTrxStatus statusOf(const std::optional<std::string>& text) noexcept;
+/// An invoice's status (today's PayplaceTrxStatusTools::fromString, PayplaceTrxStatus.cpp:9-57); std::nullopt
+/// for a missing or unknown one.
+std::optional<billing_api::PayplaceTrxStatus> statusOf(const std::optional<std::string>& text) noexcept;
 
-/// An invoice's resolution (today's PayplaceResolutionStatusTools::fromString, Resolution.cpp:9-141).
-billing_api::PayplaceResolution resolutionOf(const std::optional<std::string>& text) noexcept;
+/// An invoice's resolution (today's PayplaceResolutionStatusTools::fromString, Resolution.cpp:9-141);
+/// std::nullopt for a missing or unknown one.
+std::optional<billing_api::PayplaceResolution> resolutionOf(const std::optional<std::string>& text) noexcept;
 
 /// Billing's PaymentResolution of a Payplace resolution (today's toPaymentResolution, Resolution.cpp:158-225).
 billing_api::PaymentResolution paymentResolutionOf(billing_api::PayplaceResolution resolution) noexcept;
@@ -34,8 +37,8 @@ std::optional<billing_api::PaymentResolution> storedResolutionOf(const std::opti
 /// A failure reason: empty or null is Invalid, an unknown string Unknown (FailureReason.cpp:25-45).
 billing_api::PayplaceFailureReason failureReasonOf(const std::optional<std::string>& text) noexcept;
 
-/// A service id (today's PayplaceServiceTools::fromString, Service.cpp:9-33); Invalid when unknown.
-billing_api::PayplaceService serviceOf(std::string_view text) noexcept;
+/// A service id (today's PayplaceServiceTools::fromString, Service.cpp:9-33); std::nullopt when unknown.
+std::optional<billing_api::PayplaceService> serviceOf(std::string_view text) noexcept;
 
 /// A card network, case-insensitively (visa, mastercard); Unknown otherwise (PlayerData.cpp:2565-2575).
 billing_api::PayplacePaymentNetwork networkOf(const std::optional<std::string>& text) noexcept;

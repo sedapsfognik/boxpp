@@ -112,21 +112,21 @@ TEST(ReviewCommentsTest, TextThatIsNotAStringIsRefused)
 TEST(ReviewCommentsTest, EnvelopeNamesTheActorOnEveryEntry)
 {
   const ReviewComment comment = parsedOrFail(R"({"entries":[{"text":"a"},{"text":"b","tg_manager_id":3}]})");
-  const std::string envelope  = reviewEnvelope(billing_api::RiskManagerReviewAction::REJECTED, comment, 77);
+  const std::string envelope  = reviewEnvelope(billing_api::RiskManagerReviewAction::Rejected, comment, 77);
   EXPECT_EQ(jsonOf(envelope),
             jsonOf(R"({"entries":[{"text":"a","tg_manager_id":77},{"text":"b","tg_manager_id":3,"op":"WithdrawalRejectedByRiskManager"}],)"
                    R"("stage":"risk_manager_review","action":"REJECTED","source":"support_bot","terminal":true,"actor_tg_id":77})"));
   EXPECT_TRUE(billing::withdrawals::isTerminalRiskResponse(envelope));
-  const nlohmann::json anonymous = jsonOf(reviewEnvelope(billing_api::RiskManagerReviewAction::APPROVED, comment, std::nullopt));
+  const nlohmann::json anonymous = jsonOf(reviewEnvelope(billing_api::RiskManagerReviewAction::Approved, comment, std::nullopt));
   EXPECT_FALSE(anonymous.contains("actor_tg_id"));
   EXPECT_EQ(anonymous.at("action"), "APPROVED");
 }
 
 TEST(ReviewCommentsTest, OperationsAndRequiredComments)
 {
-  EXPECT_EQ(billing::withdrawals::reviewOperation(billing_api::RiskManagerReviewAction::APPROVED), "WithdrawalApprovedByRiskManager");
-  EXPECT_EQ(billing::withdrawals::reviewOperation(billing_api::RiskManagerReviewAction::CANCELLED), "WithdrawalCancelledByRiskManager");
-  EXPECT_FALSE(billing::withdrawals::reviewNeedsComment(billing_api::RiskManagerReviewAction::APPROVED));
-  EXPECT_TRUE(billing::withdrawals::reviewNeedsComment(billing_api::RiskManagerReviewAction::REJECTED));
-  EXPECT_TRUE(billing::withdrawals::reviewNeedsComment(billing_api::RiskManagerReviewAction::CANCELLED));
+  EXPECT_EQ(billing::withdrawals::reviewOperation(billing_api::RiskManagerReviewAction::Approved), "WithdrawalApprovedByRiskManager");
+  EXPECT_EQ(billing::withdrawals::reviewOperation(billing_api::RiskManagerReviewAction::Cancelled), "WithdrawalCancelledByRiskManager");
+  EXPECT_FALSE(billing::withdrawals::reviewNeedsComment(billing_api::RiskManagerReviewAction::Approved));
+  EXPECT_TRUE(billing::withdrawals::reviewNeedsComment(billing_api::RiskManagerReviewAction::Rejected));
+  EXPECT_TRUE(billing::withdrawals::reviewNeedsComment(billing_api::RiskManagerReviewAction::Cancelled));
 }

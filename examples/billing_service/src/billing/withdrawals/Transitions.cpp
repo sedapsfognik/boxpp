@@ -15,6 +15,12 @@ std::string typeNumber(billing_api::TransactionType type) noexcept
   return std::to_string(billing_api::toInt(type));
 }
 
+/// The previous row's type as today's text names it: 0 (today's Invalid) when there is none.
+std::string previousNumber(const std::optional<billing_api::TransactionType>& previous) noexcept
+{
+  return previous ? typeNumber(*previous) : std::string("0");
+}
+
 } // namespace
 
 bool isPrmFinalApprovalAllowedFromPrevious(billing_api::TransactionType previous, const std::optional<std::string>& latestResponse) noexcept
@@ -45,8 +51,9 @@ bool isPrmFinalApprovalAllowedFromPrevious(billing_api::TransactionType previous
   return false;
 }
 
-Outcome<bool>
-isTransitionAllowed(billing_api::TransactionType newType, billing_api::TransactionType previous, const std::optional<std::string>& latestResponse) noexcept
+Outcome<bool> isTransitionAllowed(billing_api::TransactionType newType,
+                                  const std::optional<billing_api::TransactionType>& previous,
+                                  const std::optional<std::string>& latestResponse) noexcept
 {
   switch (newType)
   {
@@ -74,7 +81,7 @@ isTransitionAllowed(billing_api::TransactionType newType, billing_api::Transacti
     case billing_api::TransactionType::WithdrawalApprovedByPrm:
     case billing_api::TransactionType::WithdrawalDeclinedByPrm:
     case billing_api::TransactionType::WithdrawalCancelledByPrm:
-      return Outcome<bool>::of(isPrmFinalApprovalAllowedFromPrevious(previous, latestResponse));
+      return Outcome<bool>::of(previous.has_value() && isPrmFinalApprovalAllowedFromPrevious(*previous, latestResponse));
     case billing_api::TransactionType::WithdrawalCancelledByPlayer:
       return Outcome<bool>::of(previous == billing_api::TransactionType::WithdrawalRequestedByPlayer);
     case billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider:
@@ -98,7 +105,7 @@ isTransitionAllowed(billing_api::TransactionType newType, billing_api::Transacti
 
 std::optional<BillingFailure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept
 {
-  const billing_api::TransactionType previous = latest ? latest->type_id() : billing_api::TransactionType::Invalid;
+  const std::optional<billing_api::TransactionType> previous = latest ? std::optional<billing_api::TransactionType>(latest->type_id()) : std::nullopt;
   const std::optional<std::string> response =
     latest && latest->psp_response() ? std::optional<std::string>(std::string(latest->psp_response()->value())) : std::nullopt;
   const Outcome<bool> allowed = isTransitionAllowed(newType, previous, response);
@@ -109,7 +116,7 @@ std::optional<BillingFailure> checkTransition(billing_api::TransactionType newTy
   if (!*allowed.value)
   {
     return badRequest(billing_api::DepositErrorCode::IncorrectPreviousTransactionTypeId,
-                      "inappropriate previous transaction type state id: " + typeNumber(previous));
+                      "inappropriate previous transaction type state id: " + previousNumber(previous));
   }
   return std::nullopt;
 }

@@ -15,7 +15,7 @@ using billing_api::TransactionType;
 TEST(InternalDepositOrder, RequestedAlways)
 {
   EXPECT_TRUE(depositOrderAllowed(TransactionType::DepositWebhookApprovedByPaymentProvider, TransactionType::DepositRequestedByPlayer));
-  EXPECT_TRUE(depositOrderAllowed(TransactionType::Invalid, TransactionType::DepositRequestedByPlayer));
+  EXPECT_TRUE(depositOrderAllowed(TransactionType::DepositWebhookDeclinedByPaymentProvider, TransactionType::DepositRequestedByPlayer));
 }
 
 TEST(InternalDepositOrder, LinkOnlyAfterRequested)

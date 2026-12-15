@@ -7,4 +7,3 @@ values:
   - Unknown: 0
   - Deposit: 1
   - Withdraw: 2
-string_aliases: # the wire strings (toStringStd gives the first)
