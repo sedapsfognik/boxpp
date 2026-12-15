@@ -1,19 +1,10 @@
 name: HttpSettings
 type: object
 description: >
-  HTTP server settings. Present only for services that expose an HTTP API; omit
-  the whole section (http) from the aggregate to run a service with no HTTP
-  server. Authentication/authorization fields live here directly (flat), since
-  auth only applies to HTTP endpoints.
+  HTTP server settings: the settings of one `resources.http` name (`<name>_http` in
+  the settings JSON). The keys its endpoints' `auth:` checks live here too.
 
 properties:
-  name:
-    type: string
-    pattern: "[a-z][a-z0-9_]*"
-    maxLength: 64
-    description: >
-      The resource's name — one of the names the service spec declares for
-      this kind in its `resources:` block (e.g. `notes`, `cache`, `public`).
   service_port:
     type: u16
     description: HTTP service port number

@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <boxpp/adapters/DataReader.hpp>
 #include <nlohmann/json_fwd.hpp>
@@ -44,6 +45,7 @@ public:
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
   std::unique_ptr<DataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
+  std::optional<std::string> unknownField(const std::vector<std::string_view>& known) const noexcept override;
 
 private:
   // The field of the parsed object, or nullptr (not an object, or no such field).

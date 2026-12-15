@@ -11,7 +11,7 @@
 namespace boxpp
 {
 
-/// One kind's resources by name (DeclaredResources.hpp), in declaration order. Each entry holds its
+/// One kind's resources by name, in the order the spec declares them (the generated settings model). Each entry holds its
 /// settings (known from the start) and the resource (created by BaseService::start()).
 template<typename Resource, typename ResourceSettings>
 class NamedResources

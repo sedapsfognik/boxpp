@@ -251,7 +251,7 @@ boxpp::Outcome<bool> hasDepositedInBase(const BillingService& billing, BillingTx
                                                                               player,
                                                                               billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
                                                                               billing_api::MoneyType::RealMoney,
-                                                                              billing.serviceSettings().base_currency(),
+                                                                              billing.settings().base_currency(),
                                                                               std::nullopt);
   if (!deposits.ok())
   {
@@ -310,7 +310,7 @@ boxpp::Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const BillingServic
   {
     // TODO(billing): billing reads the BIN rule from its own settings (today regex.mastercard_bin), and
     // searches with Boost.Regex instead of std::regex. Today: BalanceController.cpp:2796-2806.
-    const std::optional<bool> mastercard = searches(externalId, billing.serviceSettings().mastercard_bin_regex());
+    const std::optional<bool> mastercard = searches(externalId, billing.settings().mastercard_bin_regex());
     if (!mastercard)
     {
       return boxpp::Outcome<WithdrawalLimitVerdict>::fail(internal("the Mastercard BIN pattern doesn't compile"));
@@ -365,8 +365,8 @@ boxpp::Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const BillingServic
                                                                              delta,
                                                                              *deposited.value,
                                                                              *minimum.value,
-                                                                             billing.serviceSettings().withdrawal_minimum_with_bonus().value(),
-                                                                             billing.serviceSettings().withdrawal_remainder().value());
+                                                                             billing.settings().withdrawal_minimum_with_bonus().value(),
+                                                                             billing.settings().withdrawal_remainder().value());
     // TODO(billing): today's early return for a critical remainder result tests the provider's result
     // instead, so a critical remainder never returns early; it is the smallest verdict anyway (corrected
     // 0). Kept. Today: BalanceController.cpp:2831.
@@ -381,7 +381,7 @@ boxpp::Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const BillingServic
     verdicts.push_back(*lowBalance);
   }
 
-  const boxpp::Outcome<std::vector<GlobalWindowUsage>> usages = globalWithdrawalUsage(billing.serviceSettings(), tx, player, moneyConfig);
+  const boxpp::Outcome<std::vector<GlobalWindowUsage>> usages = globalWithdrawalUsage(billing.settings(), tx, player, moneyConfig);
   if (!usages.ok())
   {
     return boxpp::Outcome<WithdrawalLimitVerdict>::fail(*usages.failure);

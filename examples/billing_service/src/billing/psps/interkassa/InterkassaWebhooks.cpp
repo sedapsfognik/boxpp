@@ -119,7 +119,7 @@ Settled conversionFailed(BillingTx& tx,
   {
     return Settled::fail(*row.failure);
   }
-  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.serviceSettings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value);
   if (!recorded.ok())
   {
     return Settled::fail(*recorded.failure);
@@ -228,18 +228,18 @@ Settled settle(BillingTx& tx,
     return Settled::fail(*row.failure);
   }
   const boxpp::Outcome<PaymentTransactionData> recorded = approved ? payments::record(tx,
-                                                                                      billing.serviceSettings(),
+                                                                                      billing.settings(),
                                                                                       *row.value,
                                                                                       [](const PaymentTransactionData& stored)
                                                                                       {
                                                                                         return ledger::depositApproved(stored, stored.amount().value());
                                                                                       })
-                                                                   : payments::record(tx, billing.serviceSettings(), *row.value);
+                                                                   : payments::record(tx, billing.settings(), *row.value);
   if (!recorded.ok())
   {
     return Settled::fail(*recorded.failure);
   }
-  if (const std::optional<boxpp::Failure> notified = notify(tx, billing.serviceSettings(), *recorded.value))
+  if (const std::optional<boxpp::Failure> notified = notify(tx, billing.settings(), *recorded.value))
   {
     return Settled::fail(*notified);
   }

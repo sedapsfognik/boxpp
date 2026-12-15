@@ -185,7 +185,7 @@ boxpp::Outcome<PaymentTransactionData> recordRow(BillingService& billing, const 
   return billing.storage().write<PaymentTransactionData>(
     [&billing, &row](BillingTx& tx)
     {
-      return payments::record(tx, billing.serviceSettings(), *row.value);
+      return payments::record(tx, billing.settings(), *row.value);
     });
 }
 
@@ -292,7 +292,7 @@ billing_api::PspId InterkassaIntegration::psp() const noexcept
 
 boxpp::Outcome<DepositStarted> InterkassaIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<InterkassaSettings>& configured = billing_.serviceSettings().psps().interkassa();
+  const std::optional<InterkassaSettings>& configured = billing_.settings().psps().interkassa();
   if (!configured)
   {
     return boxpp::Outcome<DepositStarted>::fail(preparationFailed("InterKassa is not configured"));
@@ -339,7 +339,7 @@ boxpp::Outcome<DepositStarted> InterkassaIntegration::requestDeposit(const Depos
   form.insert_or_assign("ik_sign", *signature);
 
   // Test builds only (today's __ALLOW_BOTS__): no call, a dummy URL (InterkassaP2PPp.cpp:168-176).
-  const bool isTest                                 = billing_.serviceSettings().allow_test_mode() && context.request().is_test().value_or(false);
+  const bool isTest                                 = billing_.settings().allow_test_mode() && context.request().is_test().value_or(false);
   const boxpp::Outcome<InterkassaRedirect> redirect = isTest ? boxpp::Outcome<InterkassaRedirect>::of(expectValid(InterkassaRedirectValidator::create({
                                                                                                                     .action = "DummyRedirectUrl",
                                                                                                                     .answer = "null",
@@ -415,7 +415,7 @@ boxpp::Outcome<DepositStarted> InterkassaIntegration::requestDeposit(const Depos
 
 boxpp::Outcome<PspAnswer> InterkassaIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
-  const std::optional<InterkassaSettings>& configured = billing_.serviceSettings().psps().interkassa();
+  const std::optional<InterkassaSettings>& configured = billing_.settings().psps().interkassa();
   if (!configured || !withdrawApi_)
   {
     return boxpp::Outcome<PspAnswer>::fail(internal("InterKassa is not configured"));
@@ -554,7 +554,7 @@ boxpp::Outcome<PspAnswer> InterkassaIntegration::requestWithdrawal(BillingTx& tx
   }
   // WithdrawalRequestApproveByPp: state only, the money stays pending. TODO(billing): no webhook and no running
   // poller settles it: an accepted Interkassa payout stays here, pending, until handled by hand (bug B13).
-  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.serviceSettings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
   if (!recorded.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*recorded.failure);
@@ -565,7 +565,7 @@ boxpp::Outcome<PspAnswer> InterkassaIntegration::requestWithdrawal(BillingTx& tx
 
 std::optional<boxpp::Failure> InterkassaIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<InterkassaSettings>& configured = billing_.serviceSettings().psps().interkassa();
+  const std::optional<InterkassaSettings>& configured = billing_.settings().psps().interkassa();
   if (!configured)
   {
     return internal("InterKassa is not configured");
@@ -583,7 +583,7 @@ std::optional<boxpp::Failure> InterkassaIntegration::checkDepositSignature(const
 
 std::optional<boxpp::Failure> InterkassaIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const std::optional<InterkassaSettings>& configured = billing_.serviceSettings().psps().interkassa();
+  const std::optional<InterkassaSettings>& configured = billing_.settings().psps().interkassa();
   if (!configured)
   {
     return internal("InterKassa is not configured");

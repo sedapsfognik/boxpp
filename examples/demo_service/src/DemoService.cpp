@@ -17,7 +17,7 @@
 // miss one. onInit() runs once every resource is connected and before anything is served, so it may
 // use any of them; onShutdown() runs once FIRST on shutdown, while every resource is still alive.
 
-DemoService::DemoService(const ValidSettings& settings) noexcept : DemoServiceBase(settings), storage_(*this)
+DemoService::DemoService(const DemoServiceSettingsBase& settings) noexcept : DemoServiceBase(settings), storage_(*this)
 {
 }
 

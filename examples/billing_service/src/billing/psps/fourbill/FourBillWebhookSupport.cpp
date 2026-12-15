@@ -47,7 +47,7 @@ std::optional<FundsOrZero> baseDelta(const BillingService& billing, std::int64_t
   }
   return expectValid(FundsOrZeroValidator::create({
                        .money_type_id = billing_api::MoneyType::RealMoney,
-                       .currency_id   = billing.serviceSettings().base_currency(),
+                       .currency_id   = billing.settings().base_currency(),
                        .amount        = *amount,
                      }),
                      "FundsOrZero");
@@ -74,7 +74,7 @@ std::optional<boxpp::Failure> notifyPlayer(BillingTx& tx,
                                                     .bonuses_updated   = bonusesUpdated,
                                                   }),
                                                   "BalanceUpdated");
-  return events::balanceUpdated(tx, billing.serviceSettings(), notification);
+  return events::balanceUpdated(tx, billing.settings(), notification);
 }
 
 } // namespace billing::psps::fourbill

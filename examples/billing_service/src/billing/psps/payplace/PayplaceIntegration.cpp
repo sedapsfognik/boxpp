@@ -107,7 +107,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkDepositSignature(const b
   {
     return unprocessableService(*document.value, depositService);
   }
-  const std::optional<PayplaceSettings>& settings = billing_.serviceSettings().psps().payplace();
+  const std::optional<PayplaceSettings>& settings = billing_.settings().psps().payplace();
   if (!settings)
   {
     return internal("Payplace is not configured (psps.payplace)");
@@ -132,7 +132,7 @@ std::optional<boxpp::Failure> PayplaceIntegration::checkWithdrawalSignature(cons
   {
     return unprocessableService(*document.value, withdrawalService);
   }
-  const std::optional<PayplaceSettings>& settings = billing_.serviceSettings().psps().payplace();
+  const std::optional<PayplaceSettings>& settings = billing_.settings().psps().payplace();
   if (!settings)
   {
     return internal("Payplace is not configured (psps.payplace)");

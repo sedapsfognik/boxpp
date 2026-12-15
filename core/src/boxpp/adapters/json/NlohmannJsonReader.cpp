@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <limits>
 
 #include <boxpp/CheckedAccess.hpp>
@@ -825,6 +826,22 @@ std::optional<std::string> NlohmannJsonReader::getRawJsonField(const std::string
   else
   {
     value = node.dump();
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> NlohmannJsonReader::unknownField(const std::vector<std::string_view>& known) const noexcept
+{
+  if (!parsed_ || !parseOk_ || !json_.is_object())
+  {
+    return std::nullopt;
+  }
+  for (const auto& item : json_.items())
+  {
+    if (std::find(known.begin(), known.end(), std::string_view(item.key())) == known.end())
+    {
+      return item.key();
+    }
   }
   return std::nullopt;
 }

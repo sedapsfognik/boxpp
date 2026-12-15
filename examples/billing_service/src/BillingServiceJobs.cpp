@@ -22,7 +22,7 @@ boxpp::Outcome<void> BillingService::deliverLedgerOutbox() noexcept
 {
   // A handler posts its own rows right after it commits; this is for the ones the ledger didn't answer
   // then, 100 rows a run.
-  const BillingSettings& settings = serviceSettings();
+  const BillingSettings& settings = this->settings();
   const boxpp::Outcome<std::uint32_t> delivered =
     billing::ledger::deliverPending(storage_,
                                     ledger_,
@@ -46,7 +46,7 @@ boxpp::Outcome<void> BillingService::publishEventOutbox() noexcept
 {
   // Billing's events on RabbitMQ `events`, 100 a run, oldest first (today's ObserverEventProcessor). An
   // event RabbitMQ refuses stays pending and is tried again.
-  const std::string exchange                    = serviceSettings().events_exchange();
+  const std::string exchange                    = this->settings().events_exchange();
   boxpp::RmqClient& events                      = eventsRmq();
   const boxpp::Outcome<std::uint32_t> published = storage_.write<std::uint32_t>(
     [&events, &exchange](billing::BillingTx& tx) -> boxpp::Outcome<std::uint32_t>

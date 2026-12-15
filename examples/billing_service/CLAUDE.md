@@ -21,9 +21,9 @@ through its generated client.
 - `src/BillingService.hpp` (+ `BillingService*.cpp` by area) — the service class over the generated
   `BillingServiceBase`: the one entry point to the business logic and the owner of everything billing works
   with (the storage, the ledger, account_service, the exchange rates, the providers' integrations), built
-  in its constructor from the settings `main.cpp` checked (`BillingService::validate`). The base holds
-  billing's settings (`settings: BillingSettings`, the settings JSON's `service` section,
-  `serviceSettings()`, with a `ClientSettings` per service billing calls) and the one HTTP transport every
+  in its constructor from the `BillingSettings` `main.cpp` (`boxpp::runService<BillingService>`) read (`settings: BillingSettings`, derived from the
+  generated `BillingServiceSettingsBase`: every resource, a `ClientSettings` per service billing calls,
+  billing's own fields; the settings JSON is that model, flat). The base holds them (`settings()`) and the one HTTP transport every
   client shares (`clientTransport()`, which the providers' signing transports wrap). BillingService holds the
   generated clients of the ledger (admin and public), account_service and the exchange-rate API as `const`
   members built from those settings. One method per operation, answering

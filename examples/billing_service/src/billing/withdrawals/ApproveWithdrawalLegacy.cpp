@@ -119,7 +119,7 @@ boxpp::Outcome<PspAnswer> payOut(BillingTx& tx,
 
 boxpp::Outcome<PspAnswer> approveWithdrawalLegacy(const BillingService& billing, const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<boxpp::Failure> noIp = checkRealIp(billing.serviceSettings(), request.customer_ip()))
+  if (const std::optional<boxpp::Failure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
   {
     return boxpp::Outcome<PspAnswer>::fail(*noIp);
   }
@@ -159,7 +159,7 @@ boxpp::Outcome<PspAnswer> approveWithdrawalLegacy(const BillingService& billing,
       {
         return boxpp::Outcome<PspAnswer>::fail(*row.failure);
       }
-      const boxpp::Outcome<PaymentTransactionData> approval = payments::record(tx, billing.serviceSettings(), *row.value);
+      const boxpp::Outcome<PaymentTransactionData> approval = payments::record(tx, billing.settings(), *row.value);
       if (!approval.ok())
       {
         return boxpp::Outcome<PspAnswer>::fail(*approval.failure);

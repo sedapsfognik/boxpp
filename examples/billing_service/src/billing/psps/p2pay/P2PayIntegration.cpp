@@ -37,7 +37,7 @@ namespace
 /// blocks the request's thread; 30 s here too.
 std::shared_ptr<billing_api::P2PayApiApiClient> clientOf(BillingService& billing) noexcept
 {
-  const std::optional<P2PaySettings>& settings = billing.serviceSettings().psps().p2pay();
+  const std::optional<P2PaySettings>& settings = billing.settings().psps().p2pay();
   if (!settings)
   {
     return nullptr;
@@ -123,7 +123,7 @@ boxpp::Outcome<DepositStarted> conversionFailed(BillingService& billing,
       {
         return previous;
       }
-      return recordConversionFailure(tx, billing.serviceSettings(), *previous.value, currency, cents, requestJson, text);
+      return recordConversionFailure(tx, billing.settings(), *previous.value, currency, cents, requestJson, text);
     });
   if (!recorded.ok())
   {
@@ -145,7 +145,7 @@ billing_api::PspId P2PayIntegration::psp() const noexcept
 
 boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<P2PaySettings>& settings = billing_.serviceSettings().psps().p2pay();
+  const std::optional<P2PaySettings>& settings = billing_.settings().psps().p2pay();
   if (!settings || !client_)
   {
     return thrown("P2Pay is not configured");
@@ -153,7 +153,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
   // TODO(billing): today BadRequestException(DepositEmptyXRealIp) thrown here, which the core records and
   // answers as 500 DepositPreparationFailed like any throw; kept. "Required" is today's ip_data.api_key !=
   // "INVALID_IP_DATA_API_KEY" (require_real_ip). The IP is not sent to P2Pay. Today: P2PayPp.cpp:52-55.
-  if (!context.request().customer_ip() && billing_.serviceSettings().require_real_ip())
+  if (!context.request().customer_ip() && billing_.settings().require_real_ip())
   {
     return thrown("X-Real-Ip is empty");
   }
@@ -249,7 +249,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
       }
-      return payments::record(tx, billing_.serviceSettings(), *row.value);
+      return payments::record(tx, billing_.settings(), *row.value);
     });
   if (!linked.ok())
   {
@@ -271,7 +271,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
 
 std::optional<boxpp::Failure> P2PayIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<P2PaySettings>& settings = billing_.serviceSettings().psps().p2pay();
+  const std::optional<P2PaySettings>& settings = billing_.settings().psps().p2pay();
   if (!settings)
   {
     return internal("P2Pay is not configured");

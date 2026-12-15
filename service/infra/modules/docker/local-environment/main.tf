@@ -84,7 +84,7 @@ variable "database_aliases" {
 }
 
 variable "service_settings" {
-  description = "The service's own settings (the settings JSON's `service` section), as the model its spec names with `settings: <Model>`; required then (the service refuses to start without it), and null for a spec that names none"
+  description = "The service's own settings fields (its `settings: <Model>`'s, beside the resources' in the flat settings JSON); required then (the service refuses to start without them), null for a spec that names none. An example settings file may be passed whole: its `base` and resource keys are replaced by the generated ones"
   type        = any
   default     = null
 }
@@ -204,41 +204,42 @@ locals {
 
   api_keys = { for n in local.resources.http : n => lookup(var.http_api_keys, n, random_password.http_api_key[n].result) }
 
-  # The service's own section is left out when null (the settings refuse a null), merged in as a
-  # list so its numbers stay numbers.
-  settings = merge({
-    base = {
-      service_name       = local.snake
-      crash_dumps_folder = "/app/crashes"
-      logs_folder        = "/app/logs"
-    }
-    http = [for n in local.resources.http : merge(local.http_logging, {
-      name          = n
+  # The settings JSON is the service's settings model, flat: `base`, one key per declared resource
+  # (`<name>_<kind>`, the generated <Name>SettingsBase) and the service's own fields (var.service_settings,
+  # left out when null: the settings refuse a null). The generated keys win over the service's, so an
+  # example settings file may be passed whole.
+  resource_settings = merge(
+    { for n in local.resources.http : "${n}_http" => merge(local.http_logging, {
       service_port  = local.http_ports[n]
       threads_count = 4
       jwt_hs512key  = random_password.jwt.result
       jwt_ttl       = 3600
       api_key       = local.api_keys[n]
-    })]
-    websocket = [for n in local.resources.websocket : {
-      name          = n
+    }) },
+    { for n in local.resources.websocket : "${n}_ws" => {
       host          = "0.0.0.0"
       port          = local.websocket_ports[n]
       tls           = false
       threads_count = 4
-    }]
-    postgres = [for n in local.resources.postgres : merge(module.postgres[lookup(var.database_aliases, n, n)].settings, { name = n })]
-    mysql    = [for n in local.resources.mysql : merge(module.mysql[lookup(var.database_aliases, n, n)].settings, { name = n })]
-    redis    = [for n in local.resources.redis : module.redis[n].settings]
-    rabbitmq = [for n in local.resources.rabbitmq : module.rabbitmq[n].settings]
-    tgbot = [for n in local.resources.tgbot : {
-      name            = n
+    } },
+    { for n in local.resources.postgres : "${n}_postgres" => module.postgres[lookup(var.database_aliases, n, n)].settings },
+    { for n in local.resources.mysql : "${n}_mysql" => module.mysql[lookup(var.database_aliases, n, n)].settings },
+    { for n in local.resources.redis : "${n}_redis" => module.redis[n].settings },
+    { for n in local.resources.rabbitmq : "${n}_rmq" => module.rabbitmq[n].settings },
+    { for n in local.resources.tgbot : "${n}_tg_bot" => {
       token           = var.tgbot_tokens[n]
       polling_timeout = 30
       log_commands    = true
       log_messages    = true
-    } if contains(keys(var.tgbot_tokens), n)]
-  }, [for own in [var.service_settings] : { service = own } if own != null]...)
+    } if contains(keys(var.tgbot_tokens), n) },
+  )
+  settings = merge([for own in [var.service_settings] : own if own != null]..., {
+    base = {
+      service_name       = local.snake
+      crash_dumps_folder = "/app/crashes"
+      logs_folder        = "/app/logs"
+    }
+  }, local.resource_settings)
 
   first_http   = length(local.resources.http) > 0 ? local.http_ports[local.resources.http[0]] : null
   default_ping = local.first_http == null ? null : ["CMD-SHELL", "curl -s -o /dev/null http://localhost:${local.first_http}/"]

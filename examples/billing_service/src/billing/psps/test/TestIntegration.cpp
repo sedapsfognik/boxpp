@@ -55,7 +55,7 @@ appendDepositRow(BillingService& billing, const DepositContext& context, billing
   return billing.storage().writeStatus(
     [&billing, &newRow](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
-      return payments::record(tx, billing.serviceSettings(), newRow).failure;
+      return payments::record(tx, billing.settings(), newRow).failure;
     });
 }
 
@@ -148,7 +148,7 @@ boxpp::Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, cons
     // the whole approval, as today's commitImmediately = false does: it is never stored. The code is a
     // DepositErrorCode in a withdrawal, as today. Today: TestsPspAPI.cpp:155-176.
     const std::string text = "failed to convert funds: " + moneyText(original.currency_id(), original.amount().value());
-    if (const std::optional<boxpp::Failure> failed = recordDeclined(tx, billing_.serviceSettings(), original, text))
+    if (const std::optional<boxpp::Failure> failed = recordDeclined(tx, billing_.settings(), original, text))
     {
       return boxpp::Outcome<PspAnswer>::fail(*failed);
     }
@@ -157,7 +157,7 @@ boxpp::Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, cons
   if (context.fail_withdrawal_preparation().value_or(false))
   {
     // TODO(billing): rolled back with the approval like the one above. Today: TestsPspAPI.cpp:180-202.
-    if (const std::optional<boxpp::Failure> failed = recordDeclined(tx, billing_.serviceSettings(), original, "failed due to fail_withdrawal_preparation flag"))
+    if (const std::optional<boxpp::Failure> failed = recordDeclined(tx, billing_.settings(), original, "failed due to fail_withdrawal_preparation flag"))
     {
       return boxpp::Outcome<PspAnswer>::fail(*failed);
     }
@@ -178,7 +178,7 @@ boxpp::Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, cons
   {
     return boxpp::Outcome<PspAnswer>::fail(*row.failure);
   }
-  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.serviceSettings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
   if (!recorded.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*recorded.failure);

@@ -50,7 +50,7 @@ cancelWithdrawalByPlayer(const BillingService& billing, const billing_api::Playe
                      "inappropriate previous transaction type state id: " + std::to_string(billing_api::toInt(latest->type_id()))));
       }
       return cancelWithdrawal(tx,
-                              billing.serviceSettings(),
+                              billing.settings(),
                               latest->id(),
                               billing_api::TransactionType::WithdrawalCancelledByPlayer,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPlayer,

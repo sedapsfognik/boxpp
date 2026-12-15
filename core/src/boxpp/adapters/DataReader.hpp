@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <string_view>
 
@@ -48,6 +49,11 @@ public:
   virtual std::unique_ptr<DataReader> getNestedObjectField(std::string_view fieldName) const noexcept                      = 0;
 
   virtual std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept = 0;
+
+  /// A key of the object read that is none of `known`, or std::nullopt: what a strict model (boxpp's
+  /// settings, a service's settings model) refuses instead of ignoring. Called after the model's fields
+  /// were read. A reader that can't list its keys (a query string, a database row) finds none.
+  virtual std::optional<std::string> unknownField(const std::vector<std::string_view>& known) const noexcept;
 };
 
 } // namespace boxpp

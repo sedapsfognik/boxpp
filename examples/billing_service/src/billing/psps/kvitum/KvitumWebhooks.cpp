@@ -94,10 +94,10 @@ boxpp::Outcome<PaymentTransactionData> recordCallback(BillingTx& tx,
   }
   if (type != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
-    return payments::record(tx, billing.serviceSettings(), *row.value);
+    return payments::record(tx, billing.settings(), *row.value);
   }
   return payments::record(tx,
-                          billing.serviceSettings(),
+                          billing.settings(),
                           *row.value,
                           [](const PaymentTransactionData& stored)
                           {
@@ -154,9 +154,8 @@ Settled settle(BillingTx& tx,
   {
     // TODO(billing): every retry of this callback records another DepositCurrencyConversionFailed row and
     // answers 500; the deposit stays pending (bug 14); kept. Today: KvitumPp.cpp:118-123.
-    const std::string text = "to base currency funds: " + base.failure->message();
-    const boxpp::Outcome<PaymentTransactionData> recorded =
-      recordConversionFailure(tx, billing.serviceSettings(), previous, *paidCurrency, *paid, stored, text);
+    const std::string text                                = "to base currency funds: " + base.failure->message();
+    const boxpp::Outcome<PaymentTransactionData> recorded = recordConversionFailure(tx, billing.settings(), previous, *paidCurrency, *paid, stored, text);
     if (!recorded.ok())
     {
       return Settled::fail(*recorded.failure);
@@ -176,7 +175,7 @@ Settled settle(BillingTx& tx,
       return Settled::fail(*declined.failure);
     }
     if (const std::optional<boxpp::Failure> notified =
-          balanceUpdated(tx, billing.serviceSettings(), *declined.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, std::nullopt))
+          balanceUpdated(tx, billing.settings(), *declined.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, std::nullopt))
     {
       return Settled::fail(*notified);
     }
@@ -224,7 +223,7 @@ Settled settle(BillingTx& tx,
     return Settled::fail(internal("FundsOrZero: " + funds.error.value_or("")));
   }
   if (const std::optional<boxpp::Failure> notified =
-        balanceUpdated(tx, billing.serviceSettings(), *approved.value, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
+        balanceUpdated(tx, billing.settings(), *approved.value, billing_api::UpdateBalanceReason::DepositApproveByPp, *funds.model))
   {
     return Settled::fail(*notified);
   }

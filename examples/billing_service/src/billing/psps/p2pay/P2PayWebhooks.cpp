@@ -222,7 +222,7 @@ recordDepositCallback(BillingService& billing, const billing_api::PspTxId& searc
   const boxpp::Outcome<boxpp::Uuid> settled = billing.storage().write<boxpp::Uuid>(
     [&](BillingTx& tx) -> boxpp::Outcome<boxpp::Uuid>
     {
-      return settle(tx, billing.serviceSettings(), searchRequestId, status, body);
+      return settle(tx, billing.settings(), searchRequestId, status, body);
     });
   if (!settled.ok())
   {

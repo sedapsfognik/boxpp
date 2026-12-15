@@ -112,7 +112,7 @@ boxpp::Outcome<DepositStarted> conversionFailed(BillingService& billing,
       {
         return previous;
       }
-      return recordConversionFailure(tx, billing.serviceSettings(), *previous.value, currency, cents, requestJson, text);
+      return recordConversionFailure(tx, billing.settings(), *previous.value, currency, cents, requestJson, text);
     });
   if (!recorded.ok())
   {
@@ -134,7 +134,7 @@ billing_api::PspId KvitumIntegration::psp() const noexcept
 
 boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<KvitumSettings>& settings = billing_.serviceSettings().psps().kvitum();
+  const std::optional<KvitumSettings>& settings = billing_.settings().psps().kvitum();
   if (!settings)
   {
     return thrown("Kvitum is not configured");
@@ -142,7 +142,7 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
   // TODO(billing): today BadRequestException(DepositEmptyXRealIp) thrown here, which the core records and
   // answers as 500 DepositPreparationFailed like any throw; kept. "Required" is today's ip_data.api_key !=
   // "INVALID_IP_DATA_API_KEY" (require_real_ip). The IP is not sent to Kvitum. Today: KvitumPp.cpp:216-219.
-  if (!context.request().customer_ip() && billing_.serviceSettings().require_real_ip())
+  if (!context.request().customer_ip() && billing_.settings().require_real_ip())
   {
     return thrown("X-Real-Ip is empty");
   }
@@ -245,7 +245,7 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
       }
-      return payments::record(tx, billing_.serviceSettings(), *row.value);
+      return payments::record(tx, billing_.settings(), *row.value);
     });
   if (!linked.ok())
   {
@@ -265,7 +265,7 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
 
 std::optional<boxpp::Failure> KvitumIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<KvitumSettings>& settings = billing_.serviceSettings().psps().kvitum();
+  const std::optional<KvitumSettings>& settings = billing_.settings().psps().kvitum();
   if (!settings)
   {
     return internal("Kvitum is not configured");
@@ -280,7 +280,7 @@ std::optional<boxpp::Failure> KvitumIntegration::checkDepositSignature(const box
   // checked, so an unsigned callback learned whether a uuid exists (bug 8); here the signature comes first
   // (billing's webhook rule), so such a callback answers "Signature check failed" whatever its uuid.
   // Today: KvitumPp.cpp:58-65.
-  if (!callbackSigned(fields, settings->secret_key(), billing_.serviceSettings().allow_test_mode()))
+  if (!callbackSigned(fields, settings->secret_key(), billing_.settings().allow_test_mode()))
   {
     return badRequest("Signature check failed");
   }

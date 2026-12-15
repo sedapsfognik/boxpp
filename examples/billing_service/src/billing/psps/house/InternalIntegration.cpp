@@ -123,7 +123,7 @@ boxpp::Outcome<DepositStarted> InternalIntegration::requestDeposit(const Deposit
       {
         return boxpp::Outcome<DepositStarted>::fail(*row.failure);
       }
-      const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.serviceSettings(), *row.value);
+      const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
       if (!recorded.ok())
       {
         return boxpp::Outcome<DepositStarted>::fail(*recorded.failure);
@@ -157,7 +157,7 @@ boxpp::Outcome<PspAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx&
     // TODO(billing): the conversion-failure row (and its return of the money) is written and then rolled back
     // with the whole approval: it is never stored, as today (its "own" guard is a nested no-op, bug M11).
     // Today: InternalPp.cpp:36-69, 85-90; TransactionGuard.cpp:4-11.
-    if (const std::optional<boxpp::Failure> failed = recordConversionFailed(tx, billing_.serviceSettings(), original, errorText))
+    if (const std::optional<boxpp::Failure> failed = recordConversionFailed(tx, billing_.settings(), original, errorText))
     {
       return boxpp::Outcome<PspAnswer>::fail(*failed);
     }
@@ -166,7 +166,7 @@ boxpp::Outcome<PspAnswer> InternalIntegration::approveWithdrawalByPrm(BillingTx&
   // TODO(billing): no card is checked here, as today: the withdrawal request requires one for Internal.
   // Today: InternalPp.cpp:33-34.
   const std::string request = payoutRequestText(*converted.value, context.request().card_number().value_or(""), original.uuid().value());
-  return recordManualPayout(tx, billing_.serviceSettings(), context, billing_api::PspId::Internal, request);
+  return recordManualPayout(tx, billing_.settings(), context, billing_api::PspId::Internal, request);
 }
 
 std::optional<boxpp::Failure> InternalIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept

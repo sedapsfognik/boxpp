@@ -1615,7 +1615,7 @@ declared resources and their accessors, the service's own settings, the routes. 
 class DemoService final : public DemoServiceBase
 {
 public:
-  explicit DemoService(const ValidSettings& settings) noexcept;   // checked by DemoService::validate()
+  explicit DemoService(const DemoServiceSettingsBase& settings) noexcept;   // its settings model, valid by construction
 
   boxpp::Outcome<Note> createNote(const CreateNoteRequest& request) noexcept;
   boxpp::Outcome<Note> findNote(const boxpp::Uuid& publicId) noexcept;
@@ -1632,8 +1632,11 @@ private:
 
 - Its methods may be defined in several `.cpp` files by area (`DemoService.cpp`,
   `DemoServiceNotes.cpp`, …); the header is one.
-- `main()` checks the settings (`DemoService::validate`), constructs `DemoService` from them and
-  calls `start()`: that object owns everything.
+- `main()` is boxpp's: `int main(int argc, char** argv) { return boxpp::runService<DemoService>(argc, argv); }`
+  (`<boxpp/service/RunService.hpp>`). `demo_service <settings.json>` reads the settings JSON into the
+  service's settings model, initialises libcurl, constructs `DemoService` from the model and calls
+  `start()` (that object owns everything), and destroys it before libcurl's cleanup: exit code 0 after a
+  clean shutdown, 1 with the reason on stderr (usage, an unreadable file, refused settings, a failed start).
 - Every handler gets it as its **first parameter**, `DemoService& service`, written like the
   others, calls one method and answers its result:
 
@@ -2105,9 +2108,13 @@ http/admin/get/orders:        # every transport names its resource in the key
 ```
 
 ```json
-"redis": [ { "name": "cache", "host": "…", "db": 0, … },
-           { "name": "sessions", "host": "…", "db": 1, … } ]
+"cache_redis":    { "host": "…", "db": 0, … },
+"sessions_redis": { "host": "…", "db": 1, … }
 ```
+
+Each declared resource is a key of the settings JSON, `<name>_<kind>` (`public_http`, `orders_postgres`,
+`bus_rmq`, `live_ws`, `support_tg_bot`: its accessor in snake case), a field of the model boxpp generates
+from `resources:` (`OrdersServiceSettingsBase`, `boxpp service-settings`).
 
 - **Typed accessors.** The generated base (`<Name>Base`) gets one accessor per name: `ordersPostgres()`,
   `cacheRedis()`, `partnersRmq()`, `adminHttp()`. Each endpoint is bound to the resource
@@ -2116,9 +2123,9 @@ http/admin/get/orders:        # every transport names its resource in the key
   The service header only declares the resource types: a file that calls a resource
   includes its client, `<boxpp/service/databases/PostgresClient.hpp>`, `MysqlClient.hpp`,
   `RedisClient.hpp`, `RmqClient.hpp` (a WebSocket or Telegram endpoint already has its own).
-- **Every declared resource is required.** The settings are refused (`<Name>::validate()`,
-  before the service is built) on a resource missing from them, or on a settings entry the spec
-  does not declare. It never runs without its cache.
+- **Every declared resource is required.** Each is a required field of the settings model, which
+  also refuses a key it doesn't know: reading the settings JSON fails, before the service is built, on
+  a missing, misspelt or leftover resource. It never runs without its cache.
 - **The services it calls are settings, not resources.** The service's settings model (below) names
   each as a `ClientSettings` field (`base_url`, optional `api_key`, `timeout` in ms), and the service
   builds that service's generated client (`boxpp cpp-client` from the called spec,
@@ -2134,7 +2141,7 @@ http/admin/get/orders:        # every transport names its resource in the key
   // src/OrdersService.hpp: a const member, built in the constructor
   const orders_api::LedgerServiceAdminClient ledgerAdmin_;
   // src/OrdersService.cpp
-  , ledgerAdmin_(clientTransport(), serviceSettings().ledger_admin())
+  , ledgerAdmin_(clientTransport(), settings.ledger_admin())
   ```
 
   A missing entry fails the settings' validation, so the service never starts without it. The client
@@ -2144,38 +2151,45 @@ http/admin/get/orders:        # every transport names its resource in the key
   transport's threads call the service at once. A client the spec can't express (a provider's signed
   API) is built the same way, over a transport that wraps `clientTransport()`.
 
-### The service's own settings
+### The settings: one model
 
-What a service runs by that isn't a resource (a timeout, a retry count, a batch size) is a
-model of its protocol, named by the spec, and lives in the settings JSON's `service` section,
-not in constants:
+A service's settings JSON is one model, read once by `main()` and valid by construction. boxpp generates
+`<Name>SettingsBase` from the spec's `resources:` (`base`, then a required field per resource); what the
+service runs by that isn't a resource (a timeout, a retry count, a batch size, where the services it
+calls are) is the spec's `settings:` model, which derives from it and adds its fields. A spec without
+one runs on the generated model as it is.
 
 ```yaml
 # spec/service/OrdersService.yaml
-settings: OrdersSettings      # spec/models/…/OrdersSettings.yaml, an ordinary model
+settings: OrdersSettings
+```
+
+```yaml
+# spec/models/settings/OrdersSettings.yaml
+name: OrdersSettings
+type: OrdersServiceSettingsBase   # base, public_http, admin_http, orders_postgres, …
+properties:
+  lock_timeout: ms
+  max_retries: u32
 ```
 
 ```json
-"service": { "lock_timeout": 500, "max_retries": 10 }
+{ "base": { … }, "public_http": { … }, "orders_postgres": { … }, …, "lock_timeout": 500, "max_retries": 10 }
 ```
 
-The generated base's `validate()` checks the section with the resources **before the service
-exists**, and refuses the settings when it is missing or invalid (or present while the spec names no
-model). `main()` builds the service from what it checked:
+Every field is required and a settings model refuses a key it has no field for (boxpp's settings models
+and the generated one are strict; the derived one inherits it). `boxpp::runService<OrdersService>` (the
+service's `main()`) reads it (`OrdersService::readSettings(json)`, the generated base's) and builds the
+service from it, `OrdersService(const OrdersSettings&)`; refused settings stop it with every problem:
 
-```cpp
-const boxpp::ValueResult<OrdersService::ValidSettings> valid = OrdersService::validate(settings.model);
-if (!valid.value)
-{
-  std::cerr << "Error in settings: " << valid.error.value_or("") << std::endl;   // every problem, one per line
-  return 1;
-}
-const auto service = std::make_unique<OrdersService>(*valid.value);
+```
+Error in settings: [orders_postgres] is required; [order_postgres] is not a field of OrdersSettings (…)
 ```
 
-The service's constructor, its members, handlers and `onInit()` read it as `serviceSettings()`, a
+The service's constructor, its members, handlers and `onInit()` read it as `settings()`, a
 `const OrdersSettings&`, so what the service holds is built in its constructor, never "later, in
-onInit()". The Terraform environments take it as `service_settings`.
+onInit()". The Terraform environments write the resources' keys and take the service's own fields as
+`service_settings`.
 
 ### Databases, migrations and infrastructure
 

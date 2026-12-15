@@ -73,7 +73,6 @@ output "settings" {
   depends_on  = [docker_container.this] # usable once the container is healthy
   description = "The service's settings entry for this Redis (RedisSettings)"
   value = {
-    name      = var.name
     host      = local.host
     port      = 6379
     password  = ""

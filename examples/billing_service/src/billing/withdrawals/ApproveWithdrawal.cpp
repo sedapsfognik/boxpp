@@ -49,7 +49,7 @@ boxpp::Outcome<PspAnswer> approveLocked(BillingTx& tx,
     return boxpp::Outcome<PspAnswer>::fail(*row.failure);
   }
   // WithdrawalApproveByPrm (reason 7) moves no money: no posting.
-  const boxpp::Outcome<PaymentTransactionData> approval = payments::record(tx, billing.serviceSettings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> approval = payments::record(tx, billing.settings(), *row.value);
   if (!approval.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*approval.failure);
@@ -59,7 +59,7 @@ boxpp::Outcome<PspAnswer> approveLocked(BillingTx& tx,
 
 boxpp::Outcome<PspAnswer> approveWithdrawal(const BillingService& billing, const WithdrawalApprove& request) noexcept
 {
-  if (const std::optional<boxpp::Failure> noIp = checkRealIp(billing.serviceSettings(), request.customer_ip()))
+  if (const std::optional<boxpp::Failure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
   {
     return boxpp::Outcome<PspAnswer>::fail(*noIp);
   }

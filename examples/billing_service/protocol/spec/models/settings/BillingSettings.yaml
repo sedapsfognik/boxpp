@@ -1,10 +1,12 @@
 name: BillingSettings
-type: object
+type: BillingServiceSettingsBase
 description: >
-  billing's own settings (the settings JSON's `service` section, `settings: BillingSettings` in the service
-  spec): everything today's account_service reads from payments.* and limits.global.*, and where the services
-  billing calls are (boxpp's ClientSettings each: base_url, api_key, timeout; BillingService builds their
-  generated clients from them). Secrets come from the environment in production; never commit real values.
+  billing's settings (`settings: BillingSettings` in the service spec; the settings JSON is this model, flat):
+  its resources' (BillingServiceSettingsBase, generated from the spec's `resources:`: public_http, admin_http,
+  callbacks_http, billing_postgres, events_rmq), everything today's account_service reads from payments.* and
+  limits.global.*, and where the services billing calls are (boxpp's ClientSettings each: base_url, api_key,
+  timeout; BillingService builds their generated clients from them). Secrets come from the environment in
+  production; never commit real values.
 properties:
   ledger_admin: ClientSettings # the ledger's admin server: postings (its key in x-api-key, its spec's auth:)
   ledger_public: ClientSettings # the ledger's public server: balances

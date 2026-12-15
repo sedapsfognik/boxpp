@@ -1,18 +1,10 @@
 name: WsSettings
 type: object
 description: >
-  WebSocket server settings. Present only for services that expose a WebSocket
-  API; omit the whole section (websocket) from the aggregate to run a service
-  with no WebSocket server.
+  WebSocket server settings: the settings of one `resources.websocket` name
+  (`<name>_ws` in the settings JSON).
 
 properties:
-  name:
-    type: string
-    pattern: "[a-z][a-z0-9_]*"
-    maxLength: 64
-    description: >
-      The resource's name — one of the names the service spec declares for
-      this kind in its `resources:` block (e.g. `notes`, `cache`, `public`).
   host:
     type: string
     description: WebSocket bind host

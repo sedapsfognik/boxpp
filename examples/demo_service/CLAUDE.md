@@ -13,7 +13,7 @@ and live-testing it.
   (`boxpp::Outcome<T>` where they may fail), defined by area: `DemoService.cpp` (constructor,
   `onInit`/`onShutdown`, the heartbeat), `DemoServiceNotes.cpp`, `DemoServiceEcho.cpp`,
   `DemoServiceTelegram.cpp` (the bots' answers as text). It holds the storage as a member,
-  `storage_`; nothing is global. `main.cpp` constructs it.
+  `storage_`; nothing is global. `main.cpp` is boxpp's generic main, `boxpp::runService<DemoService>`.
 - `src/<EndpointHeaderName>.cpp`: one handler per endpoint, taking `DemoService& service` first and
   answering one call: `return Result::of(service.findNote(query->public_id()));`. A Telegram
   handler replies through its bot's accessor (`service.mainTgBot()`, `service.supportTgBot()`).

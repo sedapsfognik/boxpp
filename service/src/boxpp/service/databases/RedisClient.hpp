@@ -12,7 +12,7 @@ namespace boxpp
 /**
  * @brief A Redis resource: a redis-plus-plus connection pool
  *
- * One per `resources.redis` name (see DeclaredResources.hpp). connect() creates a pool
+ * One per `resources.redis` name (its field in the service's settings model). connect() creates a pool
  * of `pool_size` connections to the configured server and database and checks
  * it with PING. getClient() is the sw::redis::Redis object, safe to use from
  * any thread (handlers, chron jobs): every command borrows a connection from

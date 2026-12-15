@@ -279,7 +279,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
     {
       return rolledBack(*row.failure);
     }
-    const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.serviceSettings(), *row.value);
+    const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value);
     if (!recorded.ok())
     {
       return rolledBack(*recorded.failure);
@@ -300,8 +300,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   {
     return ledger::depositApproved(stored, stored.amount().value());
   };
-  const boxpp::Outcome<PaymentTransactionData> recorded =
-    payments::record(tx, billing.serviceSettings(), *row.value, approved ? credit : payments::LedgerEffect{});
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, approved ? credit : payments::LedgerEffect{});
   if (!recorded.ok())
   {
     return rolledBack(*recorded.failure);
@@ -309,7 +308,7 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   if (approved)
   {
     if (const std::optional<boxpp::Failure> notified =
-          notifyPlayer(tx, billing.serviceSettings(), *recorded.value, billing_api::UpdateBalanceReason::DepositApproveByPp, true))
+          notifyPlayer(tx, billing.settings(), *recorded.value, billing_api::UpdateBalanceReason::DepositApproveByPp, true))
     {
       return rolledBack(*notified);
     }
@@ -418,7 +417,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
     {
       return ledger::withdrawalReturned(stored, stored.amount().value(), billing_api::UpdateBalanceReason::WithdrawalCurrencyToPpCurrencyConversionFail);
     };
-    const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.serviceSettings(), *row.value, returned);
+    const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, returned);
     if (!recorded.ok())
     {
       return rolledBack(*recorded.failure);
@@ -434,7 +433,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
   {
     return rolledBack(*row.failure);
   }
-  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.serviceSettings(), *row.value, payoutEffect(*type));
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, payoutEffect(*type));
   if (!recorded.ok())
   {
     return rolledBack(*recorded.failure);
@@ -443,7 +442,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordPayout(
     *type == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider   ? billing_api::UpdateBalanceReason::WithdrawalApproveByPp
     : *type == billing_api::TransactionType::WithdrawalWebhookDeclinedByPaymentProvider ? billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp
                                                                                         : billing_api::UpdateBalanceReason::WithdrawalWebhookQueueByPp;
-  if (const std::optional<boxpp::Failure> notified = notifyPlayer(tx, billing.serviceSettings(), *recorded.value, reason, false))
+  if (const std::optional<boxpp::Failure> notified = notifyPlayer(tx, billing.settings(), *recorded.value, reason, false))
   {
     return rolledBack(*notified);
   }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include <boxpp/adapters/DataReader.hpp>
 #include <rapidjson/document.h>
@@ -42,6 +43,7 @@ public:
   std::optional<std::string> isNestedObjectField(std::string_view fieldName) const noexcept override;
   std::unique_ptr<DataReader> getNestedObjectField(std::string_view fieldName) const noexcept override;
   std::optional<std::string> getRawJsonField(std::string_view fieldName, std::optional<std::string>& value) const noexcept override;
+  std::optional<std::string> unknownField(const std::vector<std::string_view>& known) const noexcept override;
 
 private:
   const rapidjson::Value& getDoc() const noexcept;

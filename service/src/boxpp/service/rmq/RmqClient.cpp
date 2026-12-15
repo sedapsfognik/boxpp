@@ -9,7 +9,12 @@
 namespace boxpp
 {
 
-RmqClient::RmqClient(RmqSettings::CPtr settings) noexcept : settings_(std::move(settings)), eventBase_(nullptr), connected_(false), running_(false)
+RmqClient::RmqClient(std::string name, RmqSettings::CPtr settings) noexcept
+  : name_(std::move(name))
+  , settings_(std::move(settings))
+  , eventBase_(nullptr)
+  , connected_(false)
+  , running_(false)
 {
 }
 
@@ -66,7 +71,7 @@ bool RmqClient::connect() noexcept
     // an exchange that doesn't exist, …); consumers on it stop. Never silently.
     channel_ = std::make_unique<AMQP::TcpChannel>(connection_.get());
     channel_->onError(
-      [name = settings_->name()](const char* message)
+      [name = name_](const char* message)
       {
         spdlog::error("[rmq] '{}': channel closed by the broker: {}", name, message);
       });
@@ -392,7 +397,7 @@ bool RmqClient::start() noexcept
 {
   if (!connected_ || !eventBase_)
   {
-    spdlog::error("[rmq] '{}': start() before connect()", settings_->name());
+    spdlog::error("[rmq] '{}': start() before connect()", name_);
     return false;
   }
   if (loopThread_.joinable())
@@ -429,13 +434,13 @@ bool RmqClient::isRunning() const noexcept
 
 void RmqClient::eventLoop() noexcept
 {
-  spdlog::info("[rmq] '{}' event loop started", settings_->name());
+  spdlog::info("[rmq] '{}' event loop started", name_);
   while (running_)
   {
     event_base_loop(eventBase_, EVLOOP_NONBLOCK);
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
-  spdlog::info("[rmq] '{}' event loop stopped", settings_->name());
+  spdlog::info("[rmq] '{}' event loop stopped", name_);
 }
 
 } // namespace boxpp

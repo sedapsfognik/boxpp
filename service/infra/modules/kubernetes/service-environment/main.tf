@@ -86,7 +86,7 @@ variable "http_keep_alive_requests" {
 }
 
 variable "service_settings" {
-  description = "The service's own settings (the settings JSON's `service` section), as the model its spec names with `settings: <Model>`; required then (the service refuses to start without it), and null for a spec that names none"
+  description = "The service's own settings fields (its `settings: <Model>`'s, beside the resources' in the flat settings JSON); required then (the service refuses to start without them), null for a spec that names none. An example settings file may be passed whole: its `base` and resource keys are replaced by the generated ones"
   type        = any
   default     = null
 }
@@ -216,38 +216,37 @@ resource "random_password" "http_api_key" {
 locals {
   api_keys = { for n in local.resources.http : n => lookup(var.http_api_keys, n, random_password.http_api_key[n].result) }
 
-  # The service's own section is left out when null, merged in as a list like keep_alive_requests.
-  settings = merge({
+  # The settings JSON is the service's settings model, flat: `base`, one key per declared resource
+  # (`<name>_<kind>`, the generated <Name>SettingsBase) and the service's own fields (var.service_settings,
+  # left out when null), the generated keys winning. keep_alive_requests is left out when null (the
+  # settings refuse a null), merged in as a list so its number stays a number.
+  http_settings = { for n in local.resources.http : "${n}_http" => merge({
+    service_port  = local.http_ports[n]
+    threads_count = var.http_threads
+    jwt_hs512key  = random_password.jwt.result
+    jwt_ttl       = 3600
+    api_key       = local.api_keys[n]
+    log_request   = var.log_successful_requests
+    log_200       = var.log_successful_requests
+    log_400       = true
+    log_401       = true
+    log_404       = true
+    log_500       = true
+  }, [for requests in [var.http_keep_alive_requests] : { keep_alive_requests = requests } if requests != null]...) }
+  rmq_settings = { for n in local.resources.rabbitmq : "${n}_rmq" => module.rabbitmq[n].settings }
+
+  settings = merge([for own in [var.service_settings] : own if own != null]..., {
     base = {
       service_name       = local.snake
       crash_dumps_folder = "/app/crashes"
       logs_folder        = "/app/logs"
       chron_enabled      = false
     }
-    # keep_alive_requests is left out when null (the settings refuse a null), merged in as a list so
-    # its number stays a number.
-    http = [for n in local.resources.http : merge({
-      name          = n
-      service_port  = local.http_ports[n]
-      threads_count = var.http_threads
-      jwt_hs512key  = random_password.jwt.result
-      jwt_ttl       = 3600
-      api_key       = local.api_keys[n]
-      log_request   = var.log_successful_requests
-      log_200       = var.log_successful_requests
-      log_400       = true
-      log_401       = true
-      log_404       = true
-      log_500       = true
-    }, [for requests in [var.http_keep_alive_requests] : { keep_alive_requests = requests } if requests != null]...)]
-    postgres = [for n in local.resources.postgres : var.postgres[n].settings]
-    rabbitmq = [for n in local.resources.rabbitmq : module.rabbitmq[n].settings]
-  }, [for own in [var.service_settings] : { service = own } if own != null]...)
+  }, local.http_settings, { for n in local.resources.postgres : "${n}_postgres" => var.postgres[n].settings }, local.rmq_settings)
 
   chron_settings = merge(local.settings, {
-    base     = merge(local.settings.base, { chron_enabled = true })
-    postgres = [for n in local.resources.postgres : merge(var.postgres[n].settings, { pool_size = var.chron_pool_size })]
-  })
+    base = merge(local.settings.base, { chron_enabled = true })
+  }, { for n in local.resources.postgres : "${n}_postgres" => merge(var.postgres[n].settings, { pool_size = var.chron_pool_size }) })
 
   # Role → Deployment name. The settings are looked up apart: they hold the
   # database password, and a sensitive value can't drive for_each.

@@ -73,10 +73,10 @@
 #include "generated/cpp/models/rmq/DepositApproved.hpp"
 #include "generated/cpp/models/rmq/EntryPosted.hpp"
 #include "generated/cpp/models/rmq/WithdrawalPaid.hpp"
+#include "generated/cpp/models/settings/LedgerSettings.hpp"
 #include "generated/cpp/models/storage/AccountData.hpp"
 #include "generated/cpp/models/storage/JournalEntryData.hpp"
 #include "generated/cpp/service/LedgerService/LedgerServiceBase.hpp"
-#include "generated/cpp/settings/Settings.hpp"
 #include "ledger/core/Catalog.hpp"
 #include "ledger/core/JournalEntrySpec.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
@@ -100,7 +100,7 @@ class LedgerService final : public LedgerServiceBase
 public:
   // Builds the chart, the storages over the `ledger` and `ledger_replica` pools (a connection is
   // borrowed per call, once start() connected them) and the engine, posting as "ledger_service".
-  explicit LedgerService(const ValidSettings& settings) noexcept;
+  explicit LedgerService(const LedgerSettings& settings) noexcept;
 
   // --- Batches (LedgerService.cpp) ---------------------------------------------------------------
 

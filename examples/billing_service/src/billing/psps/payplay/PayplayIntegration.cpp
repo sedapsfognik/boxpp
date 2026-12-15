@@ -59,7 +59,7 @@ constexpr billing_api::DepositErrorCode preparationFailed = billing_api::Deposit
 
 std::shared_ptr<billing_api::PayplayApiApiClient> clientOf(const BillingService& billing) noexcept
 {
-  const std::optional<PayplaySettings>& settings = billing.serviceSettings().psps().payplay();
+  const std::optional<PayplaySettings>& settings = billing.settings().psps().payplay();
   if (!settings)
   {
     return nullptr;
@@ -137,7 +137,7 @@ std::optional<boxpp::Failure> recordAlone(BillingService& billing, const boxpp::
   return billing.storage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
-      return payments::record(tx, billing.serviceSettings(), *row.value).failure;
+      return payments::record(tx, billing.settings(), *row.value).failure;
     });
 }
 
@@ -223,7 +223,7 @@ billing_api::PspId PayplayIntegration::psp() const noexcept
 
 boxpp::Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<PayplaySettings>& settings = billing_.serviceSettings().psps().payplay();
+  const std::optional<PayplaySettings>& settings = billing_.settings().psps().payplay();
   if (!settings || !api_)
   {
     return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "Payplay has no settings (psps.payplay)"));
@@ -345,7 +345,7 @@ boxpp::Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositC
 
 boxpp::Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
-  const std::optional<PayplaySettings>& settings = billing_.serviceSettings().psps().payplay();
+  const std::optional<PayplaySettings>& settings = billing_.settings().psps().payplay();
   if (!settings || !api_)
   {
     return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "Payplay has no settings (psps.payplay)"));
@@ -446,7 +446,7 @@ boxpp::Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, c
   {
     return boxpp::Outcome<PspAnswer>::fail(*row.failure);
   }
-  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.serviceSettings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
   if (!recorded.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*recorded.failure);
@@ -459,7 +459,7 @@ boxpp::Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, c
 
 std::optional<boxpp::Failure> PayplayIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<PayplaySettings>& settings = billing_.serviceSettings().psps().payplay();
+  const std::optional<PayplaySettings>& settings = billing_.settings().psps().payplay();
   if (!settings)
   {
     return internal("Payplay has no settings (psps.payplay)");
@@ -469,7 +469,7 @@ std::optional<boxpp::Failure> PayplayIntegration::checkDepositSignature(const bo
 
 std::optional<boxpp::Failure> PayplayIntegration::checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<PayplaySettings>& settings = billing_.serviceSettings().psps().payplay();
+  const std::optional<PayplaySettings>& settings = billing_.settings().psps().payplay();
   if (!settings)
   {
     return internal("Payplay has no settings (psps.payplay)");

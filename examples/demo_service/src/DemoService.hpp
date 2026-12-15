@@ -20,7 +20,6 @@
 #include "generated/cpp/models/rmq/Echoed.hpp"
 #include "generated/cpp/models/rmq/NoteStored.hpp"
 #include "generated/cpp/service/DemoService/DemoServiceBase.hpp"
-#include "generated/cpp/settings/Settings.hpp"
 #include "storage/DemoStorage.hpp"
 
 #include <cstdint>
@@ -32,7 +31,7 @@
 class DemoService final : public DemoServiceBase
 {
 public:
-  explicit DemoService(const ValidSettings& settings) noexcept;
+  explicit DemoService(const DemoServiceSettingsBase& settings) noexcept;
 
   // --- Health and echo (DemoServiceEcho.cpp) -----------------------------------------------------
 

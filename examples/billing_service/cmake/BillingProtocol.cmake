@@ -41,6 +41,11 @@ function(billing_compose_spec)
         foreach(_kind models enums types)
             file(GLOB_RECURSE _files RELATIVE "${_tree}/${_kind}" "${_tree}/${_kind}/*.yaml")
             foreach(_file ${_files})
+                # An imported service's own settings (its models/settings/) are its own, never a caller's:
+                # they derive from its generated <Name>SettingsBase, which only its own build has.
+                if(NOT _tree STREQUAL ARG_OWN AND _kind STREQUAL "models" AND _file MATCHES "^settings/")
+                    continue()
+                endif()
                 get_filename_component(_name "${_file}" NAME)
                 # Flatten (see the header): enums to the root, models to their first-level folder.
                 set(_placed "${_file}")

@@ -97,7 +97,7 @@ boxpp::Failure conversionFailed(const BillingService& billing, const DepositCont
       // The player's request, as the core kept it on the first row (today's body.dump()).
       const std::optional<billing_api::PspPayload>& request = requested.value->request_to_psp();
       return recordConversionFailure(tx,
-                                     billing.serviceSettings(),
+                                     billing.settings(),
                                      *requested.value,
                                      funds.money_type_id(),
                                      funds.currency_id(),
@@ -270,12 +270,12 @@ billing_api::PspId GumBallPayIntegration::psp() const noexcept
 
 boxpp::Outcome<DepositStarted> GumBallPayIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<GumBallPaySettings>& settings = billing_.serviceSettings().psps().gumballpay();
+  const std::optional<GumBallPaySettings>& settings = billing_.settings().psps().gumballpay();
   if (!settings)
   {
     return boxpp::Outcome<DepositStarted>::fail(preparationFailed("GumBallPay is not configured"));
   }
-  if (!context.request().customer_ip() && billing_.serviceSettings().require_real_ip())
+  if (!context.request().customer_ip() && billing_.settings().require_real_ip())
   {
     // TODO(billing): today a BadRequestException(DepositEmptyXRealIp) thrown inside the provider, which the
     // generic catch turns into a 500 DepositPreparationFailed; kept. Today: GumBallPayPp.cpp:63-66.
@@ -349,7 +349,7 @@ boxpp::Outcome<DepositStarted> GumBallPayIntegration::requestDeposit(const Depos
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
       }
-      return payments::record(tx, billing_.serviceSettings(), *row.value);
+      return payments::record(tx, billing_.settings(), *row.value);
     });
   if (!linked.ok())
   {

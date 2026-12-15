@@ -18,6 +18,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "to
 from boxpp_codegen.spec.resources import ResourceSpecError, accessor_name, load_resources, resolve  # noqa: E402
 from boxpp_codegen.emit import service as gen  # noqa: E402
 from boxpp_codegen.spec import service as svc  # noqa: E402
+from boxpp_codegen.spec import settings  # noqa: E402
+from boxpp_codegen.spec.models import flatten_model, load_spec  # noqa: E402
+from boxpp_codegen.spec.types import load_registry  # noqa: E402
+import yaml  # noqa: E402
 
 
 def _spec(resources=None, **endpoints):
@@ -134,12 +138,15 @@ class TestGeneratedService(unittest.TestCase):
         cls.models.close()
 
     def test_declared_resources(self):
+        # Each declared resource's settings is its field of the settings model (`<name>_<kind>`), handed
+        # to BaseService by name: no name is matched against the settings.
         impl = gen.generate_impl(self.SPEC)
-        self.assertIn('.http = {"public", "admin"}', impl)
-        self.assertIn('.postgres = {"orders"}', impl)
-        self.assertIn('.mysql = {}', impl)
-        self.assertIn('.rabbitmq = {"bus", "partners"}', impl)
-        self.assertIn("BaseService(settings.settings(), declaredResources())", impl)
+        self.assertIn('.name     = "public",\n              .settings = std::shared_ptr<const HttpSettings>(settings, &settings->public_http()),', impl)
+        self.assertIn('.settings = std::shared_ptr<const DbSettings>(settings, &settings->orders_postgres()),', impl)
+        self.assertIn('.settings = std::shared_ptr<const RmqSettings>(settings, &settings->partners_rmq()),', impl)
+        self.assertIn("      .mysql = {},", impl)
+        self.assertIn("    : BaseService(resourcesOf(settings))", impl)
+        self.assertNotIn("declaredResources", impl)
 
     def test_typed_accessors(self):
         header = gen.generate_header(self.SPEC)
@@ -513,14 +520,23 @@ class _Models:
         spec[svc.SPEC_PATH_KEY] = str(self.service_spec)
         return spec
 
+    def write(self, spec):
+        """The spec on disk too (its generated settings model is read from it), and attached."""
+        self.service_spec.write_text(yaml.safe_dump({k: v for k, v in spec.items() if k != svc.SPEC_PATH_KEY}),
+                                     encoding="utf-8")
+        svc._PROTOCOLS.clear()
+        return self.attach(spec)
+
     def close(self):
         self.tmp.cleanup()
 
 
 class TestServiceSettings(unittest.TestCase):
-    """`settings: <Model>`: the service's own settings, the `service` section of its settings JSON."""
+    """The settings model: generated from `resources:` (<Name>SettingsBase), or the spec's `settings:`
+    derived from it; the settings JSON is that one model, flat."""
 
-    MODELS = {"OrdersSettings.yaml": "name: OrdersSettings\ntype: object\nproperties:\n  batch: u32\n"}
+    MODELS = {"OrdersSettings.yaml": "name: OrdersSettings\ntype: OrdersServiceSettingsBase\nproperties:\n  batch: u32\n",
+              "Loose.yaml": "name: Loose\ntype: object\nproperties:\n  batch: u32\n"}
 
     def setUp(self):
         self.models = _Models(self.MODELS)
@@ -529,16 +545,32 @@ class TestServiceSettings(unittest.TestCase):
         self.models.close()
 
     def spec(self, **keys):
-        return self.models.attach(_spec({"http": ["main"]}, **{"http/main/get/health": _HEALTH}, **keys))
+        return self.models.write(_spec({"http": ["main"], "postgres": ["orders"]}, **{"http/main/get/health": _HEALTH}, **keys))
+
+    def test_the_generated_model(self):
+        data = settings.settings_base_spec(self.spec(), "OrdersService.yaml")
+        self.assertEqual(data["name"], "OrdersServiceSettingsBase")
+        self.assertEqual(data["properties"], {
+            "base": {"type": "BaseSettings", "description": "The service's name, logs and crash dumps"},
+            "main_http": {"type": "HttpSettings", "description": "resources.http 'main'"},
+            "orders_postgres": {"type": "DbSettings", "description": "resources.postgres 'orders'"}})
+        self.assertTrue(data["strict"])
+        self.assertEqual([settings.resource_key(k, "x") for k in ("http", "rabbitmq", "websocket", "tgbot")],
+                         ["x_http", "x_rmq", "x_ws", "x_tg_bot"])
+        # Read from the service spec itself: `<spec>.yaml#settings`.
+        self.assertEqual(load_spec(settings.settings_path(self.models.service_spec))["name"], "OrdersServiceSettingsBase")
 
     def test_none_without_the_key(self):
         spec = self.spec()
         self.assertIsNone(svc.service_settings(spec))
-        self.assertNotIn("serviceSettings", gen.generate_header(spec))
-        impl = gen.generate_impl(spec)
-        # validate() refuses a `service` section the spec doesn't read.
-        self.assertIn("a `service` section, but the service spec names no settings model", impl)
-        self.assertIn("return {.value = ValidSettings(std::move(settings)), .error = std::nullopt};", impl)
+        self.assertEqual(svc.settings_model(spec).model, "OrdersServiceSettingsBase")
+        header, impl = gen.generate_header(spec), gen.generate_impl(spec)
+        self.assertIn('#include "generated/cpp/models/OrdersServiceSettingsBase.hpp"', header)
+        self.assertIn("  using SettingsModel = OrdersServiceSettingsBase;", header)
+        self.assertIn("  const OrdersServiceSettingsBase& settings() const noexcept;", header)
+        self.assertIn(" protected:\n  explicit OrdersServiceBase(const OrdersServiceSettingsBase& settings) noexcept;", header)
+        for gone in ("ValidSettings", "validate(", "serviceSettings", "declaredResources", "settingsProblems"):
+            self.assertNotIn(gone, header + impl)
 
     def test_the_named_model(self):
         spec = self.spec(settings="OrdersSettings")
@@ -546,24 +578,33 @@ class TestServiceSettings(unittest.TestCase):
         header = gen.generate_header(spec)
         impl = gen.generate_impl(spec)
         self.assertIn('#include "generated/cpp/models/OrdersSettings.hpp"', header)
-        self.assertIn("  const OrdersSettings& serviceSettings() const noexcept;", header)
-        self.assertIn("    const OrdersSettings::CPtr& service() const noexcept;", header)
-        self.assertIn("  OrdersSettings::CPtr serviceSettings_;", header)
-        self.assertNotIn("loadServiceSettings", header)
+        self.assertIn("  using SettingsModel = OrdersSettings;", header)
+        self.assertIn("  const OrdersSettings& settings() const noexcept;", header)
+        self.assertIn("  std::shared_ptr<const OrdersSettings> settings_;", header)
         self.assertNotIn("return", header)
+        self.assertIn("    : OrdersServiceBase(std::make_shared<const OrdersSettings>(settings))", impl)
+        # boxpp::runService reads the settings JSON through the generated base.
+        self.assertIn("  static boxpp::CreateResult<OrdersSettings> readSettings(const std::string& json) noexcept;", header)
+        self.assertIn("  return OrdersSettingsValidator::create<boxpp::NlohmannJsonReader>(json);", impl)
         self.assertIn('#include "generated/cpp/models/OrdersSettingsValidator.hpp"', impl)
-        # Validated before the service exists (validate()), so serviceSettings() is never null.
-        self.assertIn("OrdersSettingsValidator::create<boxpp::NlohmannJsonReader>(*settings->service())", impl)
-        self.assertIn("no `service` section; OrdersService reads its OrdersSettings from it", impl)
-        self.assertIn("    , serviceSettings_(settings.service())", impl)
-        self.assertIn("  return *serviceSettings_;", impl)
-        self.assertNotIn("boxpp::fatal", impl)
+        self.assertIn("  return *settings_;", impl)
         self.assertNotIn("throw", impl)
+
+    def test_a_derived_settings_model_is_strict_and_flat(self):
+        spec = self.spec(settings="OrdersSettings")
+        flat = flatten_model(self.models.service_spec.parent.parent / "models" / "OrdersSettings.yaml",
+                             load_registry(str(self.models.service_spec)))
+        self.assertEqual(flat.chain, ["OrdersSettings", "OrdersServiceSettingsBase"])
+        self.assertEqual(list(flat.data["properties"]), ["base", "main_http", "orders_postgres", "batch"])
+        self.assertTrue(flat.data["strict"], "a settings model refuses unknown keys")
+        self.assertIsNotNone(spec)
 
     def test_rejected(self):
         for value, message in (("orders_settings", "names the service's settings model"),
                                (["OrdersSettings"], "names the service's settings model"),
-                               ("Missing", "has no model Missing")):
+                               ("Missing", "has no model Missing"),
+                               ("Loose", r"`settings: Loose`: Loose derives from the settings model generated from the "
+                                         r"spec's resources: `type: OrdersServiceSettingsBase`")):
             with self.subTest(value=value):
                 with self.assertRaisesRegex(svc.ServiceSpecError, message):
                     svc.service_settings(self.spec(settings=value))

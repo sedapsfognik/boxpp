@@ -202,7 +202,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(*row.failure);
       }
-      const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.serviceSettings(), *row.value, depositEffect(*status));
+      const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, depositEffect(*status));
       if (!recorded.ok())
       {
         return boxpp::Outcome<boxpp::Uuid>::fail(*recorded.failure);
@@ -211,7 +211,7 @@ std::optional<boxpp::Failure> recordDepositCallback(BillingService& billing, con
       // notifies no bonus change here, unlike the providers' webhooks). Today: TestsPspAPI.cpp:343-353, 390-400.
       if (const std::optional<BalanceUpdated> notice = depositNotice(*status, requested, funds))
       {
-        if (const std::optional<boxpp::Failure> notified = events::balanceUpdated(tx, billing.serviceSettings(), *notice))
+        if (const std::optional<boxpp::Failure> notified = events::balanceUpdated(tx, billing.settings(), *notice))
         {
           return boxpp::Outcome<boxpp::Uuid>::fail(*notified);
         }
@@ -276,7 +276,7 @@ std::optional<boxpp::Failure> recordWithdrawalCallback(BillingService& billing, 
         return row.failure;
       }
       // Today's withdrawal callback notifies no one (TestsPspAPI.cpp:454-611): no BalanceUpdated.
-      return payments::record(tx, billing.serviceSettings(), *row.value, withdrawalEffect(*status)).failure;
+      return payments::record(tx, billing.settings(), *row.value, withdrawalEffect(*status)).failure;
     });
   if (failed)
   {

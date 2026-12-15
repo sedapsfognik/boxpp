@@ -104,14 +104,8 @@ boxpp::Failure conversionFailed(const BillingService& billing,
       }
       // The player's request, as the core kept it on the first row (today's body.dump()).
       const std::optional<billing_api::PspPayload>& request = requested.value->request_to_psp();
-      return recordConversionFailure(tx,
-                                     billing.serviceSettings(),
-                                     *requested.value,
-                                     moneyType,
-                                     currency,
-                                     cents,
-                                     request ? std::optional<std::string>(request->value()) : std::nullopt,
-                                     errorText);
+      return recordConversionFailure(
+        tx, billing.settings(), *requested.value, moneyType, currency, cents, request ? std::optional<std::string>(request->value()) : std::nullopt, errorText);
     });
   return written.ok() ? internal(billing_api::DepositErrorCode::DepositCurrencyConversionFailed, errorText) : *written.failure;
 }
@@ -190,12 +184,12 @@ billing_api::PspId MonoFopIntegration::psp() const noexcept
 
 boxpp::Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<MonoFopSettings>& settings = billing_.serviceSettings().psps().mono_fop();
+  const std::optional<MonoFopSettings>& settings = billing_.settings().psps().mono_fop();
   if (!settings)
   {
     return boxpp::Outcome<DepositStarted>::fail(preparationFailed("MonoFop is not configured"));
   }
-  if (!context.request().customer_ip() && billing_.serviceSettings().require_real_ip())
+  if (!context.request().customer_ip() && billing_.settings().require_real_ip())
   {
     // TODO(billing): today a BadRequestException(DepositEmptyXRealIp) thrown inside the provider, which the
     // generic catch turns into a 500 DepositPreparationFailed; kept. The IP is not sent. Today: MonoFopPp.cpp:445-448.
@@ -300,7 +294,7 @@ boxpp::Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositC
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
       }
-      return payments::record(tx, billing_.serviceSettings(), *row.value);
+      return payments::record(tx, billing_.settings(), *row.value);
     });
   if (!linked.ok())
   {
@@ -316,7 +310,7 @@ boxpp::Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositC
 
 std::optional<boxpp::Failure> MonoFopIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<MonoFopSettings>& settings = billing_.serviceSettings().psps().mono_fop();
+  const std::optional<MonoFopSettings>& settings = billing_.settings().psps().mono_fop();
   if (!settings)
   {
     return internal("MonoFop is not configured");

@@ -4,7 +4,6 @@
 
 #include <boxpp/client/CurlTransport.hpp>
 #include <boxpp/service/BaseService.hpp>
-#include <boxpp/service/ResourceNames.hpp>
 #include <boxpp/service/databases/MysqlClient.hpp>
 #include <boxpp/service/databases/PostgresClient.hpp>
 #include <boxpp/service/databases/RedisClient.hpp>
@@ -20,35 +19,13 @@ namespace boxpp
 namespace
 {
 
-/// The names of a kind's settings entries.
-template<typename ResourceSettings>
-std::vector<std::string> configuredNames(const std::optional<std::vector<ResourceSettings>>& entries) noexcept
-{
-  std::vector<std::string> names;
-  if (entries)
-  {
-    for (const ResourceSettings& entry : *entries)
-    {
-      names.push_back(entry.name());
-    }
-  }
-  return names;
-}
-
-// Each entry's settings as a CPtr that shares ownership with the whole
-// Settings object (aliasing constructor): no copies, and it lives as long as
-// the service does.
+/// Each named entry into `resources`, in order.
 template<typename Resource, typename ResourceSettings>
-void addEntries(NamedResources<Resource, ResourceSettings>& resources,
-                const Settings::CPtr& owner,
-                const std::optional<std::vector<ResourceSettings>>& entries) noexcept
+void addEntries(NamedResources<Resource, ResourceSettings>& resources, const std::vector<NamedSettings<ResourceSettings>>& entries) noexcept
 {
-  if (entries)
+  for (const NamedSettings<ResourceSettings>& entry : entries)
   {
-    for (const ResourceSettings& entry : *entries)
-    {
-      resources.add(entry.name(), std::shared_ptr<const ResourceSettings>(owner, &entry));
-    }
+    resources.add(entry.name, entry.settings);
   }
 }
 
@@ -56,12 +33,11 @@ void addEntries(NamedResources<Resource, ResourceSettings>& resources,
 
 // Every resource stops its own threads when destroyed, also when start()
 // failed half-way and stop() never ran.
-BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared) noexcept
-  : settings_(std::move(settings))
-  , declared_(std::move(declared))
-  , logger_(settings_->base().logs_folder(), settings_->base().service_name())
-  , lifecycle_(settings_->base().crash_dumps_folder())
-  , serviceName_(settings_->base().service_name())
+BaseService::BaseService(ServiceResources resources) noexcept
+  : base_(std::move(resources.base))
+  , logger_(base_->logs_folder(), base_->service_name())
+  , lifecycle_(base_->crash_dumps_folder())
+  , serviceName_(base_->service_name())
   , http_("http")
   , mysql_("mysql")
   , postgres_("postgres")
@@ -71,43 +47,23 @@ BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared) no
   , tgbot_("tgbot")
   , clientTransport_(std::make_shared<CurlTransport>())
 {
-  collectResources();
+  collectResources(resources);
 }
 
-std::vector<std::string> BaseService::settingsProblems(const Settings& settings, const DeclaredResources& declared) noexcept
+void BaseService::collectResources(const ServiceResources& resources) noexcept
 {
-  std::vector<std::string> problems;
-  const auto check = [&problems](const std::string& kind, const std::vector<std::string>& declaredNames, const std::vector<std::string>& configured)
-  {
-    for (std::string& problem : checkResourceNames(kind, declaredNames, configured))
-    {
-      problems.push_back(std::move(problem));
-    }
-  };
-  check("http", declared.http, configuredNames(settings.http()));
-  check("mysql", declared.mysql, configuredNames(settings.mysql()));
-  check("postgres", declared.postgres, configuredNames(settings.postgres()));
-  check("redis", declared.redis, configuredNames(settings.redis()));
-  check("rabbitmq", declared.rabbitmq, configuredNames(settings.rabbitmq()));
-  check("websocket", declared.websocket, configuredNames(settings.websocket()));
-  check("tgbot", declared.tgbot, configuredNames(settings.tgbot()));
-  return problems;
-}
-
-void BaseService::collectResources() noexcept
-{
-  addEntries(http_, settings_, settings_->http());
-  addEntries(mysql_, settings_, settings_->mysql());
-  addEntries(postgres_, settings_, settings_->postgres());
-  addEntries(redis_, settings_, settings_->redis());
-  addEntries(rabbitmq_, settings_, settings_->rabbitmq());
-  addEntries(websocket_, settings_, settings_->websocket());
-  addEntries(tgbot_, settings_, settings_->tgbot());
+  addEntries(http_, resources.http);
+  addEntries(mysql_, resources.mysql);
+  addEntries(postgres_, resources.postgres);
+  addEntries(redis_, resources.redis);
+  addEntries(rabbitmq_, resources.rabbitmq);
+  addEntries(websocket_, resources.websocket);
+  addEntries(tgbot_, resources.tgbot);
 }
 
 void BaseService::logSettings() const noexcept
 {
-  const BaseSettings& base = settings_->base();
+  const BaseSettings& base = *base_;
   spdlog::info("Settings loaded successfully:");
   spdlog::info("  Service Name: {}", base.service_name());
   spdlog::info("  Crash Dumps:  {}", base.crash_dumps_folder());
@@ -200,7 +156,7 @@ bool BaseService::start() noexcept
     return false;
   }
 
-  if (settings_->base().chron_enabled().value_or(true))
+  if (base_->chron_enabled().value_or(true))
   {
     chronScheduler_.start();
   }
@@ -257,7 +213,7 @@ bool BaseService::connect() noexcept
   // RabbitMQ: connected, its event loop not running yet (what onInit() publishes waits for it).
   for (auto& entry : rabbitmq_)
   {
-    entry.resource = std::make_unique<RmqClient>(entry.settings);
+    entry.resource = std::make_unique<RmqClient>(entry.name, entry.settings);
     if (!entry.resource->connect())
     {
       spdlog::error("Failed to connect to RabbitMQ '{}'", entry.name);
@@ -430,19 +386,14 @@ const std::string& BaseService::getServiceName() const noexcept
   return serviceName_;
 }
 
-const Settings::CPtr& BaseService::getSettings() const noexcept
-{
-  return settings_;
-}
-
 const BaseSettings& BaseService::getBaseSettings() const noexcept
 {
-  return settings_->base();
+  return *base_;
 }
 
-const DeclaredResources& BaseService::getDeclaredResources() const noexcept
+std::vector<std::string> BaseService::httpServerNames() const noexcept
 {
-  return declared_;
+  return http_.names();
 }
 
 Logger& BaseService::getLogger() noexcept

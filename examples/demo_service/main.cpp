@@ -1,72 +1,15 @@
 #include "DemoService.hpp"
-#include "generated/cpp/settings/Settings.hpp"
-#include "generated/cpp/settings/SettingsValidator.hpp"
-#include "settings/BaseSettings.hpp"
 
-#include <cstdint>
-#include <fstream>
-#include <iostream>
-#include <memory>
-#include <span>
-#include <string>
+#include <boxpp/service/RunService.hpp>
 
-#include <boxpp/CheckedAccess.hpp>
-#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
-#include <boxpp/service/BaseService.hpp>
-#include <boxpp/types/ValueResult.hpp>
-
-// Demo service entrypoint. Shows the canonical main() for any service built
-// on the boxpp service runtime: read the settings JSON, validate it into a Settings model,
-// check it against the spec (DemoService::validate: every declared resource configured,
-// nothing else) and build the service the team writes from it (DemoService,
-// src/DemoService.hpp, over the generated DemoServiceBase): the one object that owns
-// everything. BaseService::start() logs the configuration, connects every configured
-// subsystem (HTTP, WebSocket, RabbitMQ, Redis, MySQL, Telegram bot, chron scheduler),
-// calls onInit(), and only then registers the routes and serves until shutdown.
+// The demo's entrypoint, boxpp's generic main (boxpp::runService, RunService.hpp): `demo_service
+// <settings.json>` reads the settings JSON into the service's settings model (DemoServiceSettingsBase,
+// generated from the spec's resources: every declared resource, no unknown key), builds DemoService
+// (src/DemoService.hpp, over the generated DemoServiceBase) from it — the one object that owns
+// everything — and serves until shutdown: BaseService::start() connects every resource, calls onInit()
+// and only then serves.
 
 int main(int argc, char** argv)
 {
-  const std::span<char* const> args(argv, argc > 0 ? static_cast<std::uint64_t>(argc) : 0);
-  char* const* const program = boxpp::firstOf(args);
-  char* const* const path    = boxpp::elementAt(args, 1);
-  if (args.size() != 2 || path == nullptr || *path == nullptr)
-  {
-    std::cerr << "Usage: " << (program != nullptr && *program != nullptr ? *program : "service") << " <settings.json>" << std::endl;
-    return 1;
-  }
-
-  const std::string settingsPath = *path;
-  std::ifstream settingsFile(settingsPath);
-  if (!settingsFile.is_open())
-  {
-    std::cerr << "Error: Could not open settings file: " << settingsPath << std::endl;
-    return 1;
-  }
-
-  const std::string settingsJson((std::istreambuf_iterator<char>(settingsFile)), std::istreambuf_iterator<char>());
-
-  const boxpp::CreateResult<Settings> settings = SettingsValidator::create<boxpp::NlohmannJsonReader>(settingsJson);
-  if (settings.error)
-  {
-    std::cerr << "Error parsing settings: " << *settings.error << std::endl;
-    return 1;
-  }
-
-  // Checked against the spec before the service exists: its resources, and the `service` section.
-  const boxpp::ValueResult<DemoService::ValidSettings> valid = DemoService::validate(settings.model);
-  if (!valid.value)
-  {
-    std::cerr << "Error in settings: " << valid.error.value_or("") << std::endl;
-    return 1;
-  }
-
-  const auto service = std::make_unique<DemoService>(*valid.value);
-
-  if (!service->boxpp::BaseService::start())
-  {
-    std::cerr << "Failed to start service" << std::endl;
-    return 1;
-  }
-
-  return 0;
+  return boxpp::runService<DemoService>(argc, argv);
 }

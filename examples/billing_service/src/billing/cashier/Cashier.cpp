@@ -116,7 +116,7 @@ boxpp::Outcome<CashierPsps> cashierPsps(BillingService& billing, const billing_a
                                  profile.value->deposit_limit_remaining()->value(),
                                  done ? *done : 0,
                                  depositFeeOf(billing, **psp, hints.currency_id()),
-                                 billing.serviceSettings().max_deposit_hints()));
+                                 billing.settings().max_deposit_hints()));
   }
   return boxpp::Outcome<CashierPsps>::of(expectValid(CashierPspsValidator::create({.psps = entries}), "CashierPsps"));
 }

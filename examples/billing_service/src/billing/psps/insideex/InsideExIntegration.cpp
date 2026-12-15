@@ -54,7 +54,7 @@ constexpr billing_api::DepositErrorCode preparationFailed = billing_api::Deposit
 
 std::shared_ptr<billing_api::InsideExApiApiClient> clientOf(const BillingService& billing) noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing.serviceSettings().psps().insideex();
+  const std::optional<InsideExSettings>& settings = billing.settings().psps().insideex();
   if (!settings)
   {
     return nullptr;
@@ -139,7 +139,7 @@ std::optional<boxpp::Failure> recordAlone(BillingService& billing, const boxpp::
   return billing.storage().writeStatus(
     [&](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
-      return payments::record(tx, billing.serviceSettings(), *row.value).failure;
+      return payments::record(tx, billing.settings(), *row.value).failure;
     });
 }
 
@@ -320,7 +320,7 @@ boxpp::Outcome<DepositStarted> InsideExIntegration::requestDeposit(const Deposit
   {
     return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "No last name provided"));
   }
-  const std::optional<InsideExSettings>& settings = billing_.serviceSettings().psps().insideex();
+  const std::optional<InsideExSettings>& settings = billing_.settings().psps().insideex();
   if (!settings || !api_)
   {
     return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, "InsideEx has no settings (psps.insideex)"));
@@ -369,7 +369,7 @@ boxpp::Outcome<DepositStarted> InsideExIntegration::requestDeposit(const Deposit
     // kept: no row of ours. Today: InsideExPp.cpp:165-171, BalanceController.cpp:212-218.
     return boxpp::Outcome<DepositStarted>::fail(internal(preparationFailed, noArsBalanceText(context.profile().player_id())));
   }
-  if (billing_.serviceSettings().allow_test_mode() && request.is_test().value_or(false))
+  if (billing_.settings().allow_test_mode() && request.is_test().value_or(false))
   {
     // Today's __ALLOW_BOTS__ builds: no call, a dummy link (InsideExPp.cpp:209-218).
     return linkGenerated(billing_, context, *baseFunds.value, *baseFee.value, "", "null", R"({"pay_url":"DummyRedirectUrl"})", "DummyRedirectUrl");
@@ -419,7 +419,7 @@ boxpp::Outcome<DepositStarted> InsideExIntegration::requestDeposit(const Deposit
 
 boxpp::Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing_.serviceSettings().psps().insideex();
+  const std::optional<InsideExSettings>& settings = billing_.settings().psps().insideex();
   if (!settings || !api_)
   {
     return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed, "InsideEx has no settings (psps.insideex)"));
@@ -505,7 +505,7 @@ boxpp::Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, 
   {
     return boxpp::Outcome<PspAnswer>::fail(*row.failure);
   }
-  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.serviceSettings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing_.settings(), *row.value);
   if (!recorded.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*recorded.failure);
@@ -518,7 +518,7 @@ boxpp::Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, 
 
 std::optional<boxpp::Failure> InsideExIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<InsideExSettings>& settings = billing_.serviceSettings().psps().insideex();
+  const std::optional<InsideExSettings>& settings = billing_.settings().psps().insideex();
   if (!settings)
   {
     return internal("InsideEx has no settings (psps.insideex)");

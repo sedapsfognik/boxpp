@@ -40,6 +40,10 @@ _GENERATED_NS = "boxpp"
 # project's models, which are global.
 _MODEL_NS = ""
 
+# `--strict`: the models refuse a key they have no field for (boxpp's settings). A service's settings
+# model is strict without it: it derives from the spec's generated settings base, which says so.
+_STRICT = False
+
 # Registry of derived types (spec/types, boxpp's uuid/base64/timestamp/ms,
 # legacy `type: external` specs), loaded in run() for the spec being generated.
 _type_registry: TypeRegistry = TypeRegistry()
@@ -92,6 +96,7 @@ class ModelDef:
     description: str = ""
     fields: List[FieldConstraint] = field(default_factory=list)
     consts: List[FieldConstraint] = field(default_factory=list)  # `const:` fields, kept out of `fields`
+    strict: bool = False  # a key the model has no field for is an error (settings), not ignored
 
 
 def _split_consts(defn: "ModelDef") -> None:
@@ -267,7 +272,8 @@ def _model_from_spec(data: Dict) -> ModelDef:
         raise ModelSpecError("`properties:` is a mapping of field names")
     return ModelDef(object_name=str(data.get("name") or "GeneratedValidator"),
                     description=_text(data.get("description")),
-                    fields=[_field_from_spec(str(name), props) for name, props in properties.items()])
+                    fields=[_field_from_spec(str(name), props) for name, props in properties.items()],
+                    strict=_STRICT or bool(data.get("strict")))
 
 
 def _resolve_field_refs(field: FieldConstraint, schema_path: str) -> None:
@@ -2153,6 +2159,13 @@ def _generate_create_from_reader_impl(defn: ModelDef) -> str:
 
         lines.append("\n")
 
+    if defn.strict:
+        # A settings model: a key it has no field for is a mistake (a misspelt or leftover entry).
+        names = [f.field_name for f in defn.consts] + [f.field_name for f in defn.fields]
+        known = ", ".join(f'"{n}"' for n in names)
+        lines.append(f"    if (const std::optional<std::string> unknown = reader.unknownField({{{known}}}); unknown.has_value()) {{\n")
+        lines.append(f"        errors.add(\"[\" + *unknown + \"] is not a field of {model_name} ({', '.join(names)})\");\n")
+        lines.append("    }\n")
     for v in required_nested:
         # Absent or unreadable: its error is already in `errors`.
         lines.append(f"    if (!{v}.has_value()) {{\n")
@@ -2401,11 +2414,13 @@ def _in_model_namespace(content: str) -> str:
                      + ["", f"}} // namespace {_MODEL_NS}", ""] + lines[end:])
 
 
-def run(spec: str, out_dir: str, namespace: str = "boxpp", model_namespace: str = "") -> None:
-    """Generate one model (or enum) spec into out_dir; the models in `model_namespace` when given."""
-    global _type_registry, _GENERATED_NS, _MODEL_NS
+def run(spec: str, out_dir: str, namespace: str = "boxpp", model_namespace: str = "", strict: bool = False) -> None:
+    """Generate one model (or enum) spec into out_dir; the models in `model_namespace` when given, refusing
+    unknown keys when `strict`."""
+    global _type_registry, _GENERATED_NS, _MODEL_NS, _STRICT
     _GENERATED_NS = namespace
     _MODEL_NS = model_namespace
+    _STRICT = strict
     # Types visible to this spec: boxpp's (spec/types in boxpp), the project's
     # spec/types (found walking up from the schema), legacy `type: external` specs.
     _type_registry = load_registry_or_exit(str(spec))

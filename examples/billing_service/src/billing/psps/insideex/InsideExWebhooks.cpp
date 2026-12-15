@@ -256,19 +256,18 @@ recordDeposit(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, c
   {
     return ledger::depositApproved(stored, stored.amount().value());
   };
-  const boxpp::Outcome<PaymentTransactionData> recorded =
-    payments::record(tx, billing.serviceSettings(), *row.value, approved ? credit : payments::LedgerEffect{});
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, approved ? credit : payments::LedgerEffect{});
   if (!recorded.ok())
   {
     return recorded.failure;
   }
   if (approved)
   {
-    return notifyPlayer(tx, billing.serviceSettings(), *recorded.value, billing_api::UpdateBalanceReason::DepositApproveByPp, true);
+    return notifyPlayer(tx, billing.settings(), *recorded.value, billing_api::UpdateBalanceReason::DepositApproveByPp, true);
   }
   if (*type == billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider)
   {
-    return notifyPlayer(tx, billing.serviceSettings(), *recorded.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, false);
+    return notifyPlayer(tx, billing.settings(), *recorded.value, billing_api::UpdateBalanceReason::DepositDeclineByPp, false);
   }
   return std::nullopt;
 }
@@ -370,7 +369,7 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
   {
     return row.failure;
   }
-  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.serviceSettings(), *row.value, payoutEffect(*type));
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx, billing.settings(), *row.value, payoutEffect(*type));
   if (!recorded.ok())
   {
     return recorded.failure;
@@ -378,11 +377,11 @@ recordPayout(BillingService& billing, BillingTx& tx, const boxpp::Uuid& uuid, co
   switch (*type)
   {
     case billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider:
-      return notifyPlayer(tx, billing.serviceSettings(), *recorded.value, billing_api::UpdateBalanceReason::WithdrawalApproveByPp, false);
+      return notifyPlayer(tx, billing.settings(), *recorded.value, billing_api::UpdateBalanceReason::WithdrawalApproveByPp, false);
     case billing_api::TransactionType::WithdrawalWebhookDeclinedByPaymentProvider:
-      return notifyPlayer(tx, billing.serviceSettings(), *recorded.value, billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp, false);
+      return notifyPlayer(tx, billing.settings(), *recorded.value, billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp, false);
     case billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider:
-      return notifyPlayer(tx, billing.serviceSettings(), *recorded.value, billing_api::UpdateBalanceReason::WithdrawalWebhookQueueByPp, false);
+      return notifyPlayer(tx, billing.settings(), *recorded.value, billing_api::UpdateBalanceReason::WithdrawalWebhookQueueByPp, false);
     default:
       // DepositLinkExpired: no notification, as today (WithdrawalAPI.cpp:1975-1979).
       return std::nullopt;

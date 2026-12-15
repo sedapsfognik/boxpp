@@ -103,7 +103,7 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
   }
 
   const std::string customerIp = context.customer_ip() ? std::string(context.customer_ip()->value()) : std::string();
-  if (customerIp.empty() && billing.serviceSettings().require_real_ip())
+  if (customerIp.empty() && billing.settings().require_real_ip())
   {
     return unknownFailure("X-Real-Ip is empty");
   }
@@ -196,7 +196,7 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
     return boxpp::Outcome<PspAnswer>::fail(*row.failure);
   }
   // WithdrawalRequestApproveByPp: the row alone, no balance effect (BalanceController.cpp:274-297).
-  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.serviceSettings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value);
   if (!stored.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*stored.failure);
@@ -218,7 +218,7 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
                                                     .bonuses_updated   = false,
                                                   }),
                                                   "BalanceUpdated");
-  if (const std::optional<boxpp::Failure> evented = events::balanceUpdated(tx, billing.serviceSettings(), notification))
+  if (const std::optional<boxpp::Failure> evented = events::balanceUpdated(tx, billing.settings(), notification))
   {
     return boxpp::Outcome<PspAnswer>::fail(*evented);
   }

@@ -139,7 +139,7 @@ boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   {
     return answer;
   }
-  if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx, billing.serviceSettings(), noticeOf(original, *payout.value, psp)))
+  if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx, billing.settings(), noticeOf(original, *payout.value, psp)))
   {
     return boxpp::Outcome<PspAnswer>::fail(*noticed);
   }

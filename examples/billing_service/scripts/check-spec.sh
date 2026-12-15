@@ -1,6 +1,6 @@
 #!/bin/bash
 # Composes billing's spec with the ledger's (as cmake/BillingProtocol.cmake does) into a scratch folder
-# and runs boxpp's generators on it: models, enums, types, the service and every client. Prints only
+# and runs boxpp's generators on it: models, enums, types, the settings model, the service and every client. Prints only
 # errors; exit 1 when a generator fails. No Docker, no compiler: a quick check of the YAML.
 #   examples/billing_service/scripts/check-spec.sh [scratch dir]
 set -u
@@ -18,6 +18,8 @@ for tree in (own, led):
     for kind in ("models", "enums", "types"):
         for f in glob.glob(f"{tree}/{kind}/**/*.yaml", recursive=True):
             rel = os.path.relpath(f, tree); name = os.path.basename(f)
+            # An imported service's own settings are its own (as cmake/BillingProtocol.cmake skips them).
+            if tree == led and kind == "models" and rel.startswith(os.path.join("models", "settings") + os.sep): continue
             # Flatten as cmake/BillingProtocol.cmake does: enums to the root, models to their first-level folder.
             parts = rel.split(os.sep)
             if kind == "enums": rel = os.path.join("enums", name)
@@ -40,6 +42,7 @@ run() { local log; log=$("$@" 2>&1); local rc=$?; if [ $rc -ne 0 ]; then echo "F
 run "$BOXPP" types types -o "$OUT/gen/types" --namespace billing_api
 run "$BOXPP" enums $(find enums -name "*.yaml") -o "$OUT/gen/enums" --namespace billing_api
 run "$BOXPP" models $(find models -name "*.yaml" -not -path "*/http_headers/*") -o "$OUT/gen/models" --namespace billing_api
+run "$BOXPP" service-settings service/BillingService.yaml -o "$OUT/gen/models" --namespace billing_api
 run "$BOXPP" service service/BillingService.yaml -o "$OUT/gen/service" --namespace billing_api
 for c in clients/*.yaml; do run "$BOXPP" cpp-client "$c" -o "$OUT/gen/clients" --models models --namespace billing_api; done
 [ $fail -eq 0 ] && echo "spec OK ($OUT/gen)"

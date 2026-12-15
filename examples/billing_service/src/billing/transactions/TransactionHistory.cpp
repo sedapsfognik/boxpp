@@ -91,7 +91,7 @@ std::vector<TransactionView> pageOf(const std::vector<PaymentTransactionData>& l
 
 boxpp::Outcome<TransactionPage> transactionPage(BillingService& billing, const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
-  const std::uint32_t limitMax                                                    = billing.serviceSettings().transactions_history_max_count();
+  const std::uint32_t limitMax                                                    = billing.settings().transactions_history_max_count();
   const boxpp::Outcome<std::optional<std::chrono::system_clock::time_point>> from = bound(search.from(), false, std::nullopt);
   const boxpp::Outcome<std::optional<std::chrono::system_clock::time_point>> to   = bound(search.to(), true, std::nullopt);
   if (!from.ok() || !to.ok())
@@ -114,7 +114,7 @@ boxpp::Outcome<TransactionPage> transactionPage(BillingService& billing, const b
 
 boxpp::Outcome<TransactionReport> transactionReport(BillingService& billing, const billing_api::PlayerId& player, const TransactionSearch& search) noexcept
 {
-  const std::uint32_t limitMax = billing.serviceSettings().transactions_report_limit();
+  const std::uint32_t limitMax = billing.settings().transactions_report_limit();
   if (searchedLimit(search) > limitMax)
   {
     // TODO(billing): today RequestTransactionsErrorCode::MaximumTransactionLimitFailed, an enum billing doesn't have;
@@ -123,7 +123,7 @@ boxpp::Outcome<TransactionReport> transactionReport(BillingService& billing, con
   }
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
   const std::chrono::system_clock::time_point defaultFrom =
-    now - std::chrono::seconds(static_cast<std::int64_t>(billing.serviceSettings().default_request_transactions_period_in_days()) * 86400);
+    now - std::chrono::seconds(static_cast<std::int64_t>(billing.settings().default_request_transactions_period_in_days()) * 86400);
   const boxpp::Outcome<std::optional<std::chrono::system_clock::time_point>> from = bound(search.from(), false, defaultFrom);
   const boxpp::Outcome<std::optional<std::chrono::system_clock::time_point>> to   = bound(search.to(), true, now);
   if (!from.ok() || !to.ok())
