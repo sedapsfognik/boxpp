@@ -18,7 +18,7 @@ info:
 # name: publicHttp(), notesPostgres(), auditMysql(), cacheRedis(), busRmq(),
 # publicWs(), adminWs(), mainTgBot().
 resources:
-  http: [public, admin]   # public: health; admin: everything behind the API key
+  http: [public, admin]   # public: health and the auth showcase; admin: everything behind the API key
   postgres: [notes]       # the notes
   mysql: [audit]          # one audit row per stored note
   redis: [cache]          # the heartbeat counter
@@ -27,7 +27,8 @@ resources:
   tgbot: [main, support]   # main: /start, /say, /note + plain text; support: /start, /notes
 
 # What every HTTP endpoint checks unless it says otherwise: the server's `api_key` setting, in the
-# x-api-key header. An endpoint's own `auth:` replaces it; `auth: none` makes it public.
+# x-api-key header. An endpoint's own `auth:` replaces it (the public server shows the other places:
+# a query parameter, a bearer key, a JWT); `auth: none` makes it public.
 auth: key(header x-api-key)
 
 http/public/get/health:
@@ -37,6 +38,40 @@ http/public/get/health:
   auth: none
   responses:
     200: json::HealthResponse
+
+# The three other places a credential may be, one endpoint each on the public server (with the public
+# server's own `api_key` and `jwt_hs512key`); the admin endpoints below take the root's x-api-key header.
+
+http/public/get/notes/feed:
+  summary: "Every stored note, for a reader that can only put its key in the URL"
+  description: >
+    The same NoteList as GET /notes on the admin server, with the public server's API key as the
+    query parameter access_key (?access_key=…).
+  operationId: handleHttpDemoNotesFeed
+  responses:
+    200: json::NoteList
+  auth: key(query access_key)
+
+http/public/post/echo/bearer:
+  summary: "Echo a text back (API key as a bearer token)"
+  description: >
+    The public server's API key as `authorization: Bearer <key>` (RFC 6750).
+  operationId: handleHttpDemoEchoBearer
+  body: json::EchoRequest
+  responses:
+    200: json::EchoResponse
+  auth: key(bearer)
+
+http/public/post/echo/jwt:
+  summary: "Echo a text back (JWT)"
+  description: >
+    A JWT signed (HMAC-SHA512) with the public server's jwt_hs512key, as `authorization: Bearer <token>`;
+    its `exp`, when it has one, must be in the future.
+  operationId: handleHttpDemoEchoJwt
+  body: json::EchoRequest
+  responses:
+    200: json::EchoResponse
+  auth: jwt(bearer)
 
 http/admin/post/echo:
   summary: "Echo a text back (API-key protected)"

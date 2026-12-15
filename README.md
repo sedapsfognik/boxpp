@@ -1789,6 +1789,9 @@ auth: jwt(bearer)             # a JWT, as `authorization: Bearer <token>`
   (`api_key`), a token from its JWT provider; nothing while it has none.
 - Only these long forms are read: `authorization:` is refused with the `auth:` to write instead, and
   so are the short forms (`api_key` → `key(header x-api-key)`, `jwt` → `jwt(bearer)`).
+- `examples/demo_service` has one endpoint per form (its admin endpoints under the root
+  `key(header x-api-key)`; `/notes/feed`, `/echo/bearer` and `/echo/jwt` on its public server), and
+  `tests/ClientTest.cpp` checks where its generated clients put each credential.
 
 ### One Spec, Every Transport
 

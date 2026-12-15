@@ -46,7 +46,7 @@ and live-testing it.
 
   | Port | What |
   | --- | --- |
-  | 9080 | HTTP `public` (`/health`) |
+  | 9080 | HTTP `public` (`/health`; `/notes/feed?access_key=…`, `/echo/bearer`, `/echo/jwt`: the other `auth:` places) |
   | 9081 | HTTP `admin` (echo, notes; `x-api-key`) |
   | 9002 | WebSocket `ws://localhost:9002/public` |
   | 9003 | WebSocket `ws://localhost:9003/admin` |
