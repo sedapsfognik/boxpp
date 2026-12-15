@@ -3,8 +3,9 @@
 
     boxpp cpp-client <spec.yaml> -o <dir> [--models <models dir>] [--namespace <ns>] [--list]
 
-Each endpoint is a typed method: it takes the request models, writes them with the
-same validators the server uses, reads the response the same way, and returns
+Each endpoint is a typed method: it takes the request models' Fields, builds the models
+with their validators (a value they refuse is the call's error, status 0, nothing sent),
+writes them the way the server reads them, reads the response the same way, and returns
 ClientResult<Response> (or ClientVoidResult). Callers inject an HttpTransport
 (CurlTransport, or a mock).
 """
@@ -119,13 +120,13 @@ def _url_expr(path: str,
 
     Handles:
     - Static paths:        "/admin/buy-in-config"
-    - Path variables:      "/balance/" + std::to_string(queryParams.playerId())
-    - Pure query strings:  "/path" + buildQueryString<M, V>(queryParams)
+    - Path variables:      "/balance/" + std::to_string(queryModel.playerId())
+    - Pure query strings:  "/path" + buildQueryString<M, V>(queryModel)
     - Mixed (path var + query tail): rarely needed here but handled
     """
     path_vars = _extract_path_vars(path)
     model_name = query_model or path_model
-    param_name = "queryParams" if query_model else "pathParams"
+    param_name = "queryModel" if query_model else "pathModel"
 
     # Load field metadata so we can choose the right conversion
     field_map: Dict[str, str] = {}
@@ -141,7 +142,7 @@ def _url_expr(path: str,
         if query_model:
             # All fields go to query string
             return (f'std::string("{path}") + '
-                    f'buildQueryString<{query_model}, {query_model}Validator>(queryParams)')
+                    f'buildQueryString<{query_model}, {query_model}Validator>(queryModel)')
         return f'std::string("{path}")'
 
     # Split path by {varName} placeholders and reconstruct
@@ -165,7 +166,7 @@ def _url_expr(path: str,
     if remaining and query_model:
         in_path = ", ".join(f'"{v}"' for v in sorted(substituted_vars))
         url_expr = (f'({url_expr}) + buildQueryString<{query_model}, {query_model}Validator>'
-                    f'(queryParams, {{{in_path}}})')
+                    f'(queryModel, {{{in_path}}})')
 
     return url_expr
 
@@ -175,7 +176,8 @@ def _url_expr(path: str,
 # ---------------------------------------------------------------------------
 
 def _make_params(op: Dict, with_defaults: bool = True) -> List[str]:
-    """Build the ordered C++ parameter list for a client method.
+    """Build the ordered C++ parameter list for a client method. A request model is taken as its
+    Fields: the client builds the model, so every caller gets the same validation in one place.
 
     Parameters:
         with_defaults: if True (declaration), include ``= std::nullopt`` defaults
@@ -191,13 +193,14 @@ def _make_params(op: Dict, with_defaults: bool = True) -> List[str]:
     header_names: List[str] = op.get("headerNames", [])
 
     if body_model:
-        params.append(f"const std::vector<{body_model}>& request" if op.get("bodyArray") else f"const {body_model}& request")
+        params.append(f"const std::vector<{body_model}::Fields>& request" if op.get("bodyArray")
+                      else f"const {body_model}::Fields& request")
     if query_model:
-        params.append(f"const {query_model}& queryParams")
+        params.append(f"const {query_model}::Fields& query")
     if path_model:
-        params.append(f"const {path_model}& pathParams")
+        params.append(f"const {path_model}::Fields& path")
     if multipart_model:
-        params.append(f"const {multipart_model}& multipartData")
+        params.append(f"const {multipart_model}::Fields& multipart")
     for h in header_names:
         default = " = std::nullopt" if with_defaults else ""
         params.append(f"std::optional<std::string> {_header_to_cpp_param(h)}{default}")
@@ -221,6 +224,40 @@ def _make_error_return(op: Dict, message: str, status: str = "response.statusCod
     if op.get("responseModel"):
         return f"{{ nullptr, {message}, {status} }}"
     return f"{{ {message}, {status} }}"
+
+
+def _gen_model(op: Dict, model: str, fields: str) -> List[str]:
+    """`<fields>Model`, the model built from the parameter `<fields>` (its Fields) by its validator.
+    A value the validator refuses returns the call's error, named after the parameter, with status
+    0: nothing was sent."""
+    error_ret = _make_error_return(op, f'"{fields}: " + {fields}Result.error.value_or("invalid")', "0")
+    return [
+        f"    const boxpp::CreateResult<{model}> {fields}Result = {model}Validator::create({fields});",
+        f"    if (!{fields}Result.ok() || !{fields}Result.model) {{",
+        f"        return {error_ret};",
+        "    }",
+        f"    const {model}& {fields}Model = *{fields}Result.model;",
+    ]
+
+
+def _gen_model_list(op: Dict, model: str) -> List[str]:
+    """`requestModels`, the list body's models built from `request` (their Fields), in order. A
+    refused element returns the call's error with its index, status 0: nothing was sent."""
+    error_ret = _make_error_return(
+        op, '"request[" + std::to_string(index) + "]: " + itemResult.error.value_or("invalid")', "0")
+    return [
+        f"    std::vector<{model}> requestModels;",
+        "    requestModels.reserve(request.size());",
+        "    std::uint64_t index = 0;",
+        "    for (const auto& item : request) {",
+        f"        const boxpp::CreateResult<{model}> itemResult = {model}Validator::create(item);",
+        "        if (!itemResult.ok() || !itemResult.model) {",
+        f"            return {error_ret};",
+        "        }",
+        "        requestModels.push_back(*itemResult.model);",
+        "        ++index;",
+        "    }",
+    ]
 
 
 def _gen_declaration(op: Dict) -> str:
@@ -260,6 +297,17 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     lines: List[str] = []
     lines.append(f"{return_type} {service_name}Client::{method_name}({params_str}) noexcept\n{{")
 
+    # ── The request models, built from their Fields ───────────────────────────
+    if body_model:
+        lines += (_gen_model_list(op, body_model) if op.get("bodyArray")
+                  else _gen_model(op, body_model, "request"))
+    if query_model:
+        lines += _gen_model(op, query_model, "query")
+    if path_model:
+        lines += _gen_model(op, path_model, "path")
+    if multipart_model:
+        lines += _gen_model(op, multipart_model, "multipart")
+
     # ── URL ──────────────────────────────────────────────────────────────────
     url = _url_expr(path, query_model, path_model, models_dir)
     lines.append(f"    const std::string url = baseUrl_ + {url};")
@@ -291,7 +339,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
         if mime == "application/json" and op.get("bodyArray"):
             lines.append("    boxpp::ensureNlohmannJsonWriterRegistered();")
             lines.append("    nlohmann::json list = nlohmann::json::array();")
-            lines.append("    for (const auto& item : request) {")
+            lines.append("    for (const auto& item : requestModels) {")
             lines.append(f'        const boxpp::WriteResult<nlohmann::json> writeResult = {body_model}Validator::write<nlohmann::json>(item, "{mime}");')
             lines.append("        if (!writeResult.ok() || !writeResult.data.has_value()) {")
             error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
@@ -302,14 +350,14 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             lines.append("    const std::string serializedBody = list.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);")
         elif mime == "application/json":
             lines.append("    boxpp::ensureNlohmannJsonWriterRegistered();")
-            lines.append(f'    const boxpp::WriteResult<nlohmann::json> writeResult = {body_model}Validator::write<nlohmann::json>(request, "{mime}");')
+            lines.append(f'    const boxpp::WriteResult<nlohmann::json> writeResult = {body_model}Validator::write<nlohmann::json>(requestModel, "{mime}");')
             lines.append("    if (!writeResult.ok() || !writeResult.data.has_value()) {")
             error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
             lines.append(f"        return {error_ret};")
             lines.append("    }")
             lines.append("    const std::string serializedBody = writeResult.data->dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);")
         else:
-            lines.append(f'    const boxpp::WriteResult<std::string> writeResult = {body_model}Validator::write<std::string>(request, "{mime}");')
+            lines.append(f'    const boxpp::WriteResult<std::string> writeResult = {body_model}Validator::write<std::string>(requestModel, "{mime}");')
             lines.append("    if (!writeResult.ok() || !writeResult.data.has_value()) {")
             error_ret = _make_error_return(op, 'writeResult.error.value_or("serialization error")', "0")
             lines.append(f"        return {error_ret};")
@@ -328,7 +376,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
             # Multipart is complex; emit a placeholder that still compiles
             lines.append(f"    // NOTE: multipart/form-data serialisation is not auto-generated.")
             lines.append(f"    // Build the multipart body manually and call transport_->post() directly.")
-            lines.append(f"    static_cast<void>(multipartData);")
+            lines.append(f"    static_cast<void>(multipartModel);")
             lines.append(f"    const boxpp::HttpClientResponse response = transport_->{method}(url, \"\", \"multipart/form-data\", headers, timeoutMs_);")
         else:
             lines.append(f'    const boxpp::HttpClientResponse response = transport_->{method}(url, "", "application/json", headers, timeoutMs_);')

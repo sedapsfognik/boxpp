@@ -75,7 +75,7 @@ threads in its destructor, so a half-done `start()` needs no cleanup.
 
 | Transport | Handler macro (in `src/<Endpoint>.cpp`) | Returns |
 | --- | --- | --- |
-| HTTP | `BOXPP_HTTP(Service[, Model, kind]…)`, kinds `body`, `items` (a `json::array<Model>` body), `headers`, `query` (query string + path parameters), `multipart` | the endpoint's generated `Result` (`Result::ok(…)`, `Result::notFound("…")`, one constructor per declared status) |
+| HTTP | `BOXPP_HTTP(Service[, Model kind]…)`, up to four, each written like a C++ parameter; kinds `request` (the request as received, first), `body`, `items` (a `json::array<Model>` body), `headers`, `query` (query string + path parameters), `multipart` | the endpoint's generated `Result` (`Result::ok(…)`, `Result::notFound("…")`, one constructor per declared status) |
 | WebSocket | `BOXPP_WS(Service, Model, body)` | `boxpp::WsResult<T>` (`makeError(msg, code)`) |
 | RabbitMQ | `BOXPP_RMQ(Service, Model, body)` | `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:`. `makeError` nacks without requeue; `makeRetry` (a transient failure, idempotent handlers only) nacks and requeues |
 | Telegram | `BOXPP_TG_MESSAGE(Service, Model, msg)`, or `BOXPP_TG_MESSAGE(Service)` | nothing; reply with `bot().sendMessage(msg.chatId, …)` |
@@ -125,8 +125,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   again in a route macro, an auth check or a helper.
 - A handler that needs the request as received (a webhook signed over its raw bytes or over form
   fields a model can't keep) takes it as the parameter kind `request`
-  (`BOXPP_HTTP(Service, Hook, body, boxpp::HttpRequest, request)`): that same `HttpRequest`, not
-  validated, beside the validated models. Everything a model can carry still comes as a model.
+  (`BOXPP_HTTP(Service, boxpp::HttpRequest request, Hook body)`, written first): that same
+  `HttpRequest`, not validated, beside the validated models. Everything a model can carry still comes as a model.
   (Added for examples/billing_service, 2026-12-14; awaiting the owner's review.)
 - Each request runs **auth → validate → time → handle → send**. Keep that order:
   reordering it can bypass auth or drop the timing.

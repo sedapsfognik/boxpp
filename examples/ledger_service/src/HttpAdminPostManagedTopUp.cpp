@@ -15,7 +15,7 @@ Receipt postItem(const ManagedToppedUp& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, ManagedToppedUp, items)
+BOXPP_HTTP(LedgerService, ManagedToppedUp items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

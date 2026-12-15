@@ -18,6 +18,7 @@ from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.common.naming import pascal
 from boxpp_codegen.spec.service import SPEC_PATH_KEY, http_operations, load_service_spec
 from boxpp_codegen.spec.types import TypeRegistry, load_registry_or_exit
+from boxpp_codegen.spec.enums import enum_values
 from boxpp_codegen.spec.models import flatten_model, is_derived_model, load_spec
 
 # Derived types (spec/types, boxpp's uuid/base64/timestamp/ms) travel as their
@@ -219,13 +220,10 @@ def _gen_ts_enum(enum_name: str, spec: Dict) -> str:
                     lines.append(f"  {k} = {v},")
         lines.append("}")
     else:
-        # string_enum — values are string labels; use string literals
+        # string_enum — values are string labels (a mapped value's wire string); use string literals
         lines.append(f"export type {enum_name} =")
-        labels = []
-        for entry in values:
-            if isinstance(entry, dict):
-                for k in entry.keys():
-                    labels.append(f'  | "{k}"')
+        names, mapped = enum_values(spec, enum_name)
+        labels = [f'  | "{mapped.get(value_name, value_name)}"' for value_name, _ in names]
         lines.append("\n".join(labels) + ";")
 
     return "\n".join(lines)

@@ -15,7 +15,7 @@ Receipt postItem(const CurrencyConverted& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, CurrencyConverted, items)
+BOXPP_HTTP(LedgerService, CurrencyConverted items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

@@ -11,6 +11,8 @@
 #include <boxpp/client/HttpTransport.hpp>
 #include <curl/curl.h>
 
+#include <string_view>
+
 namespace boxpp
 {
 
@@ -63,9 +65,12 @@ private:
   /// A curl easy handle the transport owns; it keeps its connections open between calls.
   using CurlHandle = std::unique_ptr<CURL, void (*)(CURL*)>;
 
-  static std::size_t writeCallback(char* ptr, std::size_t size, std::size_t nmemb, std::string* buf) noexcept;
+  /// libcurl's callbacks, in its C signature: `userdata` is what CURLOPT_WRITEDATA / CURLOPT_HEADERDATA
+  /// point at (the response's body, its header map). Each checks it and passes a reference on.
+  static std::size_t writeCallback(char* data, std::size_t size, std::size_t count, void* userdata) noexcept;
+  static std::size_t headerCallback(char* data, std::size_t size, std::size_t count, void* userdata) noexcept;
   /// One header line of the response into `headers` (name lower-cased, value trimmed).
-  static std::size_t headerCallback(char* ptr, std::size_t size, std::size_t nmemb, std::map<std::string, std::string>* headers) noexcept;
+  static void addHeaderLine(std::string_view line, std::map<std::string, std::string>& headers) noexcept;
 
   HttpClientResponse perform(const std::string& url,
                              const std::string& method,

@@ -12,7 +12,7 @@
 #define BOXPP_CONCAT(a, b) BOXPP_CONCAT_INNER(a, b)
 
 // BOXPP_PASS_<kind> is the name of a validated parameter inside a handler: the kind itself
-// (BOXPP_HTTP(Service, Note, body) gives the handler a parameter `body`). Only these kinds exist:
+// (BOXPP_HTTP(Service, Note body) gives the handler a parameter `body`). Only these kinds exist:
 // a handler macro with another kind does not compile.
 #define BOXPP_PASS_headers headers
 #define BOXPP_PASS_body body

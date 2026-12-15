@@ -15,7 +15,7 @@ Receipt postItem(const CasinoDepositReserved& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, CasinoDepositReserved, items)
+BOXPP_HTTP(LedgerService, CasinoDepositReserved items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

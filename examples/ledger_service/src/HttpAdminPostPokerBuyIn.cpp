@@ -15,7 +15,7 @@ Receipt postItem(const PokerBoughtIn& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, PokerBoughtIn, items)
+BOXPP_HTTP(LedgerService, PokerBoughtIn items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

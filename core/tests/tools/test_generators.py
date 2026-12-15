@@ -198,6 +198,38 @@ class TestEnums(unittest.TestCase):
         model = p.write("models/Paint.yaml", "name: Paint\ntype: object\nproperties:\n  color:\n    type: Color\n")
         self.assertEqual(find_enum_spec("Color", str(model)), ("string_enum", ["Red", "Green", "red", "RED"]))
 
+    def test_string_enum_values_map_names_to_wire_strings(self):
+        # `values: {Name: "wire"}`: the name is the C++ value, the string what is written and read.
+        p = _Protocol()
+        self.addCleanup(p.close)
+        spec = p.write("enums/AnswerType.yaml", """
+            name: AnswerType
+            type: string_enum
+            values:
+              AsyncFormResponse: "async-form-response"
+              Error: "error"
+            """)
+        model = p.write("models/Answer.yaml", "name: Answer\ntype: object\nproperties:\n  type:\n    type: AnswerType\n")
+        self.assertEqual(find_enum_spec("AnswerType", str(model)),
+                         ("string_enum", ["AsyncFormResponse", "Error", "async-form-response", "error"]))
+        _run("enums", spec, "-o", p.out)
+        self.assertIn("  AsyncFormResponse = 0,", (p.out / "AnswerType.hpp").read_text())
+        conversions = (p.out / "AnswerTypeConversions.cpp").read_text()
+        self.assertIn('    case AnswerType::AsyncFormResponse:\n      return "async-form-response";', conversions)
+        self.assertIn('  if (text == "async-form-response")', conversions)
+
+    def test_mapped_values_are_refused_where_they_mean_nothing(self):
+        p = _Protocol()
+        self.addCleanup(p.close)
+        numbered = p.write("enums/Level.yaml", "name: Level\ntype: integer_enum\nvalues:\n  Low: 1\n")
+        result = _boxpp("enums", numbered, "-o", p.out)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is for a string_enum", result.stderr)
+        empty = p.write("enums/Mode.yaml", "name: Mode\ntype: string_enum\nvalues:\n  Fast: 1\n")
+        result = _boxpp("enums", empty, "-o", p.out)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("write its wire string", result.stderr)
+
 
 class TestModels(unittest.TestCase):
     def test_string_enum_field_validates_against_its_enum(self):
@@ -836,8 +868,17 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn('#include "generated/cpp/models/ItemRefValidator.hpp"', client)
         # A uuid path parameter is unwrapped and percent-encoded; the query
         # string leaves out what the path already carries.
-        self.assertIn('"/items/" + urlEncode(queryParams.id().value())', client)
-        self.assertIn('buildQueryString<ItemRef, ItemRefValidator>(queryParams, {"id"})', client)
+        self.assertIn('"/items/" + urlEncode(queryModel.id().value())', client)
+        self.assertIn('buildQueryString<ItemRef, ItemRefValidator>(queryModel, {"id"})', client)
+        # A request model is taken as its Fields and built by the client: a value its validator
+        # refuses is the call's error, named after the parameter, with status 0 (nothing sent).
+        self.assertIn("httpMainGetItemsId(const ItemRef::Fields& query, std::optional<std::string> xRequestId = std::nullopt) noexcept;", header)
+        self.assertIn("putItem(const Item::Fields& request) noexcept;", header)
+        self.assertIn("const boxpp::CreateResult<ItemRef> queryResult = ItemRefValidator::create(query);", client)
+        self.assertIn('return { nullptr, "query: " + queryResult.error.value_or("invalid"), 0 };', client)
+        self.assertIn("const ItemRef& queryModel = *queryResult.model;", client)
+        self.assertIn('Validator::write<nlohmann::json>(requestModel, "application/json")', client)
+        self.assertIn('return { "request: " + requestResult.error.value_or("invalid"), 0 };', client)  # no response model
         # Works without the service: the JSON writer is registered before use.
         self.assertIn("boxpp::ensureNlohmannJsonWriterRegistered();", client)
         self.assertIn("transport_->put(url", client)
@@ -846,6 +887,38 @@ class TestServiceAndClients(unittest.TestCase):
         listed = _run("cpp-client", self.spec, "-o", self.p.out, "--list").split()
         self.assertEqual(listed, [str(self.p.out / "ItemServiceMainClient.hpp"),
                                   str(self.p.out / "ItemServiceMainClient.cpp")])
+
+    def test_cpp_client_list_body_and_nested_models(self):
+        # A query model in any folder under models/ is found, so its fields keep their types; a list
+        # body is a list of Fields, each element built in order, a refused one named by its index.
+        self.p.write("models/requests/deep/PageRef.yaml",
+                     "name: PageRef\ntype: object\nproperties:\n  page:\n    type: u32\n")
+        spec = self.p.write("service/ListService.yaml", """
+            name: ListService
+            type: service
+            resources:
+              http: [main]
+
+            http/main/get/pages/{page}:
+              operationId: handleGetPage
+              query: PageRef
+              responses:
+                200: json::Item
+
+            http/main/post/items:
+              operationId: handlePostItems
+              body: json::array<Item>
+              responses:
+                200: json::array<Item>
+            """)
+        _run("cpp-client", spec, "-o", self.p.out, "--models", self.p.spec / "models", "--namespace", "demo")
+        header = (self.p.out / "ListServiceMainClient.hpp").read_text()
+        client = (self.p.out / "ListServiceMainClient.cpp").read_text()
+        self.assertIn('"/pages/" + urlEncode(std::to_string(queryModel.page()))', client)
+        self.assertIn("postItems(const std::vector<Item::Fields>& request) noexcept;", header)
+        self.assertIn("const boxpp::CreateResult<Item> itemResult = ItemValidator::create(item);", client)
+        self.assertIn('"request[" + std::to_string(index) + "]: " + itemResult.error.value_or("invalid")', client)
+        self.assertIn("for (const auto& item : requestModels) {", client)
 
     def test_cpp_client_field_text(self):
         cpp_client._type_registry = load_registry(str(self.spec))

@@ -50,10 +50,16 @@ HttpClientResponse CurlTransport::post(const std::string& url,
   return perform(url, "POST", body, contentType, headers, timeoutMs);
 }
 
-std::size_t CurlTransport::writeCallback(char* ptr, std::size_t size, std::size_t nmemb, std::string* buf) noexcept
+std::size_t CurlTransport::writeCallback(char* data, std::size_t size, std::size_t count, void* userdata) noexcept
 {
-  buf->append(ptr, size * nmemb);
-  return size * nmemb;
+  const std::size_t length = size * count;
+  if (!data || !userdata)
+  {
+    return length;
+  }
+  std::string& body = *static_cast<std::string*>(userdata); // safe: CURLOPT_WRITEDATA is the response's body
+  body.append(data, length);                                // safe: curl hands `length` bytes
+  return length;
 }
 
 HttpClientResponse CurlTransport::perform(const std::string& url,
@@ -120,18 +126,24 @@ HttpClientResponse CurlTransport::perform(const std::string& url,
   return {static_cast<std::int32_t>(statusCode), "application/json", respBody, respHeaders};
 }
 
-std::size_t CurlTransport::headerCallback(char* ptr, std::size_t size, std::size_t nmemb, std::map<std::string, std::string>* headers) noexcept
+std::size_t CurlTransport::headerCallback(char* data, std::size_t size, std::size_t count, void* userdata) noexcept
 {
-  const std::size_t length = size * nmemb;
-  if (!headers || !ptr)
+  const std::size_t length = size * count;
+  if (!data || !userdata)
   {
     return length;
   }
-  const std::string line(ptr, length); // safe: curl hands `length` bytes
+  // safe: CURLOPT_HEADERDATA is the response's header map; curl hands `length` bytes
+  addHeaderLine(std::string_view(data, length), *static_cast<std::map<std::string, std::string>*>(userdata));
+  return length;
+}
+
+void CurlTransport::addHeaderLine(const std::string_view line, std::map<std::string, std::string>& headers) noexcept
+{
   const std::size_t colon = line.find(':');
-  if (colon == std::string::npos)
+  if (colon == std::string_view::npos)
   {
-    return length; // the status line, or the blank line that ends the headers
+    return; // the status line, or the blank line that ends the headers
   }
   std::string name(boxpp::slice(line, 0, colon));
   for (char& character : name)
@@ -142,8 +154,7 @@ std::size_t CurlTransport::headerCallback(char* ptr, std::size_t size, std::size
   const std::size_t first     = rest.find_first_not_of(" \t");
   const std::size_t last      = rest.find_last_not_of(" \t\r\n");
   const std::string value     = first == std::string_view::npos ? std::string() : std::string(boxpp::slice(rest, first, last - first + 1));
-  headers->insert_or_assign(std::move(name), value);
-  return length;
+  headers.insert_or_assign(std::move(name), value);
 }
 
 CurlTransport::CurlHandle CurlTransport::takeHandle() noexcept

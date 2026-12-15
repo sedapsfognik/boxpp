@@ -3,14 +3,16 @@
 // BOXPP_HTTP — the handler of one HTTP endpoint (`http/<server>/<method>/<path>` in the spec).
 //
 // The server, method and path come from the included endpoint header; the macro lists only the
-// validated parameters, each a model and its kind (body | items | headers | query | multipart |
-// pathParams | request); `items` is a list body (`json::array<Model>`), passed as a vector of models;
-// `request` is the request as received (boxpp::HttpRequest: the raw body, every header, the form
-// fields), for what a model can't carry, such as a webhook signed over its exact bytes. Its model is
-// written boxpp::HttpRequest and is not validated: BOXPP_HTTP(MyService, Hook, body, boxpp::HttpRequest, request).
+// handler's parameters, each written like a C++ parameter, its model and its kind:
+// `Model kind`, the kind one of body | items | headers | query | multipart | pathParams | request.
+// `items` is a list body (`json::array<Model>`), passed as a vector of models; `request` is the
+// request as received (boxpp::HttpRequest: the raw body, every header, the form fields), for what a
+// model can't carry, such as a webhook signed over its exact bytes. It is not validated, and goes
+// first: BOXPP_HTTP(MyService, boxpp::HttpRequest request, Hook body). Up to four parameters,
+// validated in the order written; another word for the kind doesn't compile.
 //
 //   #include "generated/cpp/service/MyService/endpoints/HttpAdminGetNotesPublicId.hpp"
-//   BOXPP_HTTP(MyService, NoteHeaders, headers, NoteRef, query)
+//   BOXPP_HTTP(MyService, NoteHeaders headers, NoteRef query)
 //   {
 //     return Result::ok(note);          // Result: the endpoint's declared statuses
 //   }
@@ -73,7 +75,7 @@
   }
 
 #define BOXPP_HTTP_VALIDATE_body(Model)                                                                                                                        \
-  static_assert(!BOXPP_HTTP_CURRENT_REQUEST_ARRAY, "the spec's body is a list (`array<Model>`): take it as `items`, BOXPP_HTTP(Service, Model, items)");       \
+  static_assert(!BOXPP_HTTP_CURRENT_REQUEST_ARRAY, "the spec's body is a list (`array<Model>`): take it as `items`, BOXPP_HTTP(Service, Model items)");        \
   const std::shared_ptr<Model> body = BOXPP_HTTP_CURRENT_PARSE_BODY(Model)(req, res);                                                                          \
   if (!body)                                                                                                                                                   \
   {                                                                                                                                                            \
@@ -112,6 +114,21 @@
 
 // The request as received: nothing to validate; Model is boxpp::HttpRequest.
 #define BOXPP_HTTP_VALIDATE_request(Model) const Model& request = req;
+
+// BOXPP_HTTP_SPLIT_(Model kind) is `Model, kind`: the kind, the parameter's last word, is pasted
+// onto _BOXPP_HTTP_KIND, which expands to a comma and the kind. Only the kinds above have one, so
+// another word leaves the parameter whole and the handler macro gets too few arguments.
+#define headers_BOXPP_HTTP_KIND , headers
+#define body_BOXPP_HTTP_KIND , body
+#define items_BOXPP_HTTP_KIND , items
+#define multipart_BOXPP_HTTP_KIND , multipart
+#define query_BOXPP_HTTP_KIND , query
+#define pathParams_BOXPP_HTTP_KIND , pathParams
+#define request_BOXPP_HTTP_KIND , request
+#define BOXPP_HTTP_SPLIT_(parameter) parameter##_BOXPP_HTTP_KIND
+// BOXPP_HTTP_CALL_(macro, (arguments)) calls `macro` once the arguments are expanded, so the commas
+// BOXPP_HTTP_SPLIT_ made separate them.
+#define BOXPP_HTTP_CALL_(macro, arguments) macro arguments
 
 // The route helper of the handler on the current line (RouteHelper.hpp).
 #define BOXPP_HTTP_HELPER_ BOXPP_CONCAT(HttpRouteHelper_, __LINE__)
@@ -156,23 +173,31 @@
   BOXPP_HTTP_CURRENT_RESULT BOXPP_HTTP_HELPER_::handler PARAMETERS
 
 #define BOXPP_HTTP_0(ServiceType) BOXPP_HTTP_DEFINE_(ServiceType, (), , ())
-#define BOXPP_HTTP_1(ServiceType, m1, k1) BOXPP_HTTP_DEFINE_(ServiceType, (BOXPP_HTTP_PARAM_(m1, k1)), BOXPP_HTTP_VALIDATE_##k1(m1), (BOXPP_PASS_##k1))
-#define BOXPP_HTTP_2(ServiceType, m1, k1, m2, k2)                                                                                                              \
+#define BOXPP_HTTP_PAIRS_1_(ServiceType, m1, k1) BOXPP_HTTP_DEFINE_(ServiceType, (BOXPP_HTTP_PARAM_(m1, k1)), BOXPP_HTTP_VALIDATE_##k1(m1), (BOXPP_PASS_##k1))
+#define BOXPP_HTTP_PAIRS_2_(ServiceType, m1, k1, m2, k2)                                                                                                       \
   BOXPP_HTTP_DEFINE_(ServiceType,                                                                                                                              \
                      (BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2)),                                                                                   \
                      BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2),                                                                                \
                      (BOXPP_PASS_##k1, BOXPP_PASS_##k2))
-#define BOXPP_HTTP_3(ServiceType, m1, k1, m2, k2, m3, k3)                                                                                                      \
+#define BOXPP_HTTP_PAIRS_3_(ServiceType, m1, k1, m2, k2, m3, k3)                                                                                               \
   BOXPP_HTTP_DEFINE_(ServiceType,                                                                                                                              \
                      (BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2), BOXPP_HTTP_PARAM_(m3, k3)),                                                        \
                      BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2) BOXPP_HTTP_VALIDATE_##k3(m3),                                                   \
                      (BOXPP_PASS_##k1, BOXPP_PASS_##k2, BOXPP_PASS_##k3))
+#define BOXPP_HTTP_PAIRS_4_(ServiceType, m1, k1, m2, k2, m3, k3, m4, k4)                                                                                       \
+  BOXPP_HTTP_DEFINE_(ServiceType,                                                                                                                              \
+                     (BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2), BOXPP_HTTP_PARAM_(m3, k3), BOXPP_HTTP_PARAM_(m4, k4)),                             \
+                     BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2) BOXPP_HTTP_VALIDATE_##k3(m3) BOXPP_HTTP_VALIDATE_##k4(m4),                      \
+                     (BOXPP_PASS_##k1, BOXPP_PASS_##k2, BOXPP_PASS_##k3, BOXPP_PASS_##k4))
 
-// BOXPP_HTTP(Service[, Model, kind]...): up to three validated parameters, the form picked by the
-// number of arguments. An even number picks BOXPP_HTTP_ARITY_ERROR_, which does not exist: a
-// compile error.
-#define BOXPP_HTTP_PICK_(_1, _2, _3, _4, _5, _6, _7, NAME, ...) NAME
-#define BOXPP_HTTP(...)                                                                                                                                        \
-  BOXPP_HTTP_PICK_(                                                                                                                                            \
-    __VA_ARGS__, BOXPP_HTTP_3, BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_2, BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_1, BOXPP_HTTP_ARITY_ERROR_, BOXPP_HTTP_0)            \
-  (__VA_ARGS__)
+// Each `Model kind` parameter split into its model and its kind.
+#define BOXPP_HTTP_1(ServiceType, p1) BOXPP_HTTP_CALL_(BOXPP_HTTP_PAIRS_1_, (ServiceType, BOXPP_HTTP_SPLIT_(p1)))
+#define BOXPP_HTTP_2(ServiceType, p1, p2) BOXPP_HTTP_CALL_(BOXPP_HTTP_PAIRS_2_, (ServiceType, BOXPP_HTTP_SPLIT_(p1), BOXPP_HTTP_SPLIT_(p2)))
+#define BOXPP_HTTP_3(ServiceType, p1, p2, p3)                                                                                                                  \
+  BOXPP_HTTP_CALL_(BOXPP_HTTP_PAIRS_3_, (ServiceType, BOXPP_HTTP_SPLIT_(p1), BOXPP_HTTP_SPLIT_(p2), BOXPP_HTTP_SPLIT_(p3)))
+#define BOXPP_HTTP_4(ServiceType, p1, p2, p3, p4)                                                                                                              \
+  BOXPP_HTTP_CALL_(BOXPP_HTTP_PAIRS_4_, (ServiceType, BOXPP_HTTP_SPLIT_(p1), BOXPP_HTTP_SPLIT_(p2), BOXPP_HTTP_SPLIT_(p3), BOXPP_HTTP_SPLIT_(p4)))
+
+// BOXPP_HTTP(Service[, Model kind]...): up to four parameters, the form picked by their number.
+#define BOXPP_HTTP_PICK_(_1, _2, _3, _4, _5, NAME, ...) NAME
+#define BOXPP_HTTP(...) BOXPP_HTTP_PICK_(__VA_ARGS__, BOXPP_HTTP_4, BOXPP_HTTP_3, BOXPP_HTTP_2, BOXPP_HTTP_1, BOXPP_HTTP_0)(__VA_ARGS__)

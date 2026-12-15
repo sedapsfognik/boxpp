@@ -16,7 +16,7 @@ Receipt postItem(const PokerHandNetsSettled& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, PokerHandNetsSettled, items)
+BOXPP_HTTP(LedgerService, PokerHandNetsSettled items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }

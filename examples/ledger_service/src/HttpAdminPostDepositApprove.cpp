@@ -17,7 +17,7 @@ Receipt postItem(const DepositApproved& body) noexcept
 }
 } // namespace
 
-BOXPP_HTTP(LedgerService, DepositApproved, items)
+BOXPP_HTTP(LedgerService, DepositApproved items)
 {
   return Result::multiStatus(ledger_service::postEach(items, postItem));
 }
