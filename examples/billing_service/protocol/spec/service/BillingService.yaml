@@ -11,10 +11,11 @@ info:
     APIs, and books every balance effect in the ledger through the ledger's generated client.
     The old route of each endpoint is in its summary.
 
-# Billing's own settings: the settings JSON's `service` section (where the ledger, account_service and the
-# exchange-rate API are, as ClientSettings fields; rates, limits, routing keys, each provider's credentials),
-# checked before the service is built; serviceSettings(). BillingService builds the generated clients of the
-# services it calls from those fields, over the service's one HTTP transport (clientTransport()).
+# Billing's settings model, the whole settings JSON (flat): it derives from BillingServiceSettingsBase, the
+# resources below as fields (`<name>_<kind>`), and adds billing's own (where the ledger, account_service and the
+# exchange-rate API are, as ClientSettings fields; rates, limits, routing keys, each provider's credentials);
+# settings(). BillingService builds the generated clients of the services it calls from those fields, over
+# the service's one HTTP transport (clientTransport()).
 settings: BillingSettings
 
 # Every resource, by name. The generated BillingServiceBase has a typed accessor per name:

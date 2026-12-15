@@ -108,7 +108,7 @@ PspAnswer answerOf(const nlohmann::json& answer) noexcept
 
 PayplaceGateway::PayplaceGateway(BillingService& billing, billing_api::PspId psp) noexcept : billing_(billing), psp_(psp), payin_(), payout_()
 {
-  const std::optional<PayplaceSettings>& settings = billing.serviceSettings().psps().payplace();
+  const std::optional<PayplaceSettings>& settings = billing.settings().psps().payplace();
   if (settings)
   {
     const PayplaceAccounts& accounts = accountsOf(*settings, psp);
@@ -122,7 +122,7 @@ std::optional<boxpp::Failure> PayplaceGateway::recordDepositFailure(const Deposi
   const boxpp::Outcome<PaymentTransactionData> written = billing_.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      return appendRow(tx, billing_.serviceSettings(), fields, payments::LedgerEffect{});
+      return appendRow(tx, billing_.settings(), fields, payments::LedgerEffect{});
     });
   if (!written.ok())
   {
@@ -136,7 +136,7 @@ boxpp::Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositCont
 {
   // What today's provider throws (the core writes DepositLinkGenerationByPaymentProviderFailed and answers 500
   // DepositPreparationFailed) is internal(DepositPreparationFailed, …) with nothing written (PORTING_GUIDE).
-  const std::optional<PayplaceSettings>& settings = billing_.serviceSettings().psps().payplace();
+  const std::optional<PayplaceSettings>& settings = billing_.settings().psps().payplace();
   if (!settings || !payin_)
   {
     return boxpp::Outcome<DepositStarted>::fail(
@@ -354,7 +354,7 @@ boxpp::Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositCont
   const boxpp::Outcome<PaymentTransactionData> written = billing_.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> boxpp::Outcome<PaymentTransactionData>
     {
-      return appendRow(tx, billing_.serviceSettings(), fields, payments::LedgerEffect{});
+      return appendRow(tx, billing_.settings(), fields, payments::LedgerEffect{});
     });
   if (!written.ok())
   {
@@ -381,7 +381,7 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, cons
   // refund, and the card variant commits them on its own connection whatever the approval does (bug B10).
   // Here every failure rolls the whole approval back (the contract): no row, no refund, the withdrawal stays
   // approvable. Today: PayplacePp.cpp:1280-1421, PayplaceCardPp.cpp:37-40.
-  const std::optional<PayplaceSettings>& settings = billing_.serviceSettings().psps().payplace();
+  const std::optional<PayplaceSettings>& settings = billing_.settings().psps().payplace();
   if (!settings || !payout_)
   {
     return boxpp::Outcome<PspAnswer>::fail(
@@ -587,7 +587,7 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, cons
   fields.psp_transaction_id                            = invoiceIdOf(answered.data->data().id());
   fields.request_to_psp                                = payments::payload(jsonText(storedRequest));
   fields.psp_response                                  = payments::payload(jsonOf<PayplaceCreatedPayout, PayplaceCreatedPayoutValidator>(*answered.data));
-  const boxpp::Outcome<PaymentTransactionData> written = appendRow(tx, billing_.serviceSettings(), fields, payments::LedgerEffect{});
+  const boxpp::Outcome<PaymentTransactionData> written = appendRow(tx, billing_.settings(), fields, payments::LedgerEffect{});
   if (!written.ok())
   {
     return boxpp::Outcome<PspAnswer>::fail(*written.failure);
@@ -662,7 +662,7 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& tx, co
   NewPaymentTransactionData::Fields fields             = payments::nextRowFields(held, billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider);
   fields.commentary                                    = commentOf(comment);
   const boxpp::Outcome<PaymentTransactionData> written = appendRow(tx,
-                                                                   billing_.serviceSettings(),
+                                                                   billing_.settings(),
                                                                    fields,
                                                                    [](const PaymentTransactionData& row)
                                                                    {

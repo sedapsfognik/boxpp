@@ -23,6 +23,7 @@ from boxpp_codegen.common.errors import SpecError
 from boxpp_codegen.common.naming import pascal
 from boxpp_codegen.spec.models import const_kind, find_spec_root, flatten_model, index_models, load_spec, parse_field_type
 from boxpp_codegen.spec.resources import load_resources, resolve
+from boxpp_codegen.spec.settings import settings_base_name
 from boxpp_codegen.spec.types import TypeSpecError, load_registry
 
 
@@ -122,13 +123,9 @@ def model_info(spec: Dict, model: str) -> Optional[ModelInfo]:
 
 
 def service_settings(spec: Dict) -> Optional[ModelInfo]:
-    """`settings: <Model>`: the service's own settings, a model of its protocol.
-
-    The settings JSON carries them in its `service` section; the generated
-    service validates that section into the model when it starts (and refuses
-    to start without it) and hands it out as `serviceSettings()`. None when the
-    spec names no settings model; then a `service` section is refused.
-    """
+    """`settings: <Model>`: the service's own settings, a model of its protocol that derives from the
+    settings model generated from its resources (`type: <Name>SettingsBase`, spec/settings.py) and adds
+    the service's own fields. None when the spec names none (settings_model() is then the generated one)."""
     if "settings" not in spec:
         return None
     name = spec["settings"]
@@ -138,7 +135,23 @@ def service_settings(spec: Dict) -> Optional[ModelInfo]:
     info = model_info(spec, name)
     if info is None:
         raise ServiceSpecError(f"`settings: {name}`: the protocol has no model {name} (spec/models/…/{name}.yaml)")
+    base = settings_base_name(str(spec["name"]))
+    proto = _protocol(spec)
+    if proto is not None and proto[2][name].chain[-1] != base:
+        raise ServiceSpecError(f"`settings: {name}`: {name} derives from the settings model generated from the "
+                               f"spec's resources: `type: {base}` in {Path(info.path).name} (the settings JSON is "
+                               f"one model: the resources and the service's own fields)")
     return info
+
+
+def settings_model(spec: Dict) -> ModelInfo:
+    """The model the service's settings JSON is read into: its `settings: <Model>`, or <Name>SettingsBase
+    (generated from `resources:`, in generated/cpp/models/)."""
+    own = service_settings(spec)
+    if own is not None:
+        return own
+    base = settings_base_name(str(spec["name"]))
+    return model_info(spec, base) or ModelInfo(base, "", "", (), base)
 
 
 def message_types(spec: Dict) -> Dict[str, MessageType]:

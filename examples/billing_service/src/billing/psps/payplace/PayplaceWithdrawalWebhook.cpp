@@ -286,7 +286,7 @@ boxpp::Outcome<PaymentTransactionData> recordPayout(BillingService& billing,
     fields.request_to_psp           = payments::payload(rawBody);
     fields.psp_response             = payments::payload(rawBody);
     return appendRow(tx,
-                     billing.serviceSettings(),
+                     billing.settings(),
                      fields,
                      [](const PaymentTransactionData& row)
                      {
@@ -323,12 +323,12 @@ boxpp::Outcome<PaymentTransactionData> recordPayout(BillingService& billing,
           {
             return ledger::withdrawalReturned(row, row.amount().value() + row.fee().value(), billing_api::UpdateBalanceReason::WithdrawalWebhookDeclineByPp);
           });
-  const boxpp::Outcome<PaymentTransactionData> written = appendRow(tx, billing.serviceSettings(), fields, effect);
+  const boxpp::Outcome<PaymentTransactionData> written = appendRow(tx, billing.settings(), fields, effect);
   if (!written.ok())
   {
     return written;
   }
-  if (const std::optional<boxpp::Failure> notNotified = notifyWithdrawal(tx, billing.serviceSettings(), *written.value))
+  if (const std::optional<boxpp::Failure> notNotified = notifyWithdrawal(tx, billing.settings(), *written.value))
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*notNotified);
   }
@@ -360,7 +360,7 @@ boxpp::Outcome<PaymentTransactionData> recordPayout(BillingService& billing,
                   .payouts       = isCard && attributes.payouts() ? std::optional<std::vector<PayplaceFiscalPayout>>{*payouts.value} : std::nullopt,
                 }),
                 "PayplaceFiscalReceipt");
-  if (const std::optional<boxpp::Failure> notQueued = requestFiscalReceipt(tx, billing.serviceSettings(), receipt))
+  if (const std::optional<boxpp::Failure> notQueued = requestFiscalReceipt(tx, billing.settings(), receipt))
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*notQueued);
   }

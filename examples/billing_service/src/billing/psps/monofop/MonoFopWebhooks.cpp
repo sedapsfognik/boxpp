@@ -135,7 +135,7 @@ boxpp::Outcome<std::optional<std::string>> appendStatus(BillingService& billing,
   {
     const std::string errorText                           = "to base currency funds: " + converted.failure->message();
     const boxpp::Outcome<PaymentTransactionData> recorded = recordConversionFailure(
-      tx, billing.serviceSettings(), previous, previous.money_type_id(), previous.currency_id(), requestedCents, std::optional<std::string>(body), errorText);
+      tx, billing.settings(), previous, previous.money_type_id(), previous.currency_id(), requestedCents, std::optional<std::string>(body), errorText);
     if (!recorded.ok())
     {
       return boxpp::Outcome<std::optional<std::string>>::fail(*recorded.failure);
@@ -176,18 +176,18 @@ boxpp::Outcome<std::optional<std::string>> appendStatus(BillingService& billing,
     return boxpp::Outcome<std::optional<std::string>>::fail(*next.failure);
   }
   const boxpp::Outcome<PaymentTransactionData> recorded = approved ? payments::record(tx,
-                                                                                      billing.serviceSettings(),
+                                                                                      billing.settings(),
                                                                                       *next.value,
                                                                                       [](const PaymentTransactionData& row)
                                                                                       {
                                                                                         return ledger::depositApproved(row, row.amount().value());
                                                                                       })
-                                                                   : payments::record(tx, billing.serviceSettings(), *next.value);
+                                                                   : payments::record(tx, billing.settings(), *next.value);
   if (!recorded.ok())
   {
     return boxpp::Outcome<std::optional<std::string>>::fail(*recorded.failure);
   }
-  if (const std::optional<boxpp::Failure> notified = notifyPlayer(tx, billing.serviceSettings(), *recorded.value))
+  if (const std::optional<boxpp::Failure> notified = notifyPlayer(tx, billing.settings(), *recorded.value))
   {
     return boxpp::Outcome<std::optional<std::string>>::fail(*notified);
   }

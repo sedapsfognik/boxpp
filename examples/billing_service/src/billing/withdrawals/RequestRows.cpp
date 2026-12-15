@@ -83,7 +83,7 @@ boxpp::Outcome<PaymentTransactionData> recordLimitFailure(const BillingService& 
   return billing.storage().write<PaymentTransactionData>(
     [&billing, &row](BillingTx& tx)
     {
-      return payments::record(tx, billing.serviceSettings(), *row.value);
+      return payments::record(tx, billing.settings(), *row.value);
     });
 }
 
@@ -108,7 +108,7 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(const BillingService& billi
     {
       const boxpp::Outcome<PaymentTransactionData> requested =
         payments::record(tx,
-                         billing.serviceSettings(),
+                         billing.settings(),
                          *row.value,
                          [](const PaymentTransactionData& stored)
                          {
@@ -120,7 +120,7 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(const BillingService& billi
       }
       // TODO(billing): the notice goes with the request's row, so a request the ledger then refuses was
       // announced too (today the notice followed the balance move); the apps re-read the balances.
-      if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx, billing.serviceSettings(), *notice))
+      if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx, billing.settings(), *notice))
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*noticed);
       }
@@ -163,7 +163,7 @@ std::optional<boxpp::Failure> settleRequest(const BillingService& billing, const
   const boxpp::Outcome<PaymentTransactionData> closed = billing.storage().write<PaymentTransactionData>(
     [&billing, &row](BillingTx& tx)
     {
-      return payments::record(tx, billing.serviceSettings(), *row.value);
+      return payments::record(tx, billing.settings(), *row.value);
     });
   if (!closed.ok())
   {

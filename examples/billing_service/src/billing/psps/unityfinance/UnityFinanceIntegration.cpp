@@ -134,7 +134,7 @@ boxpp::Outcome<PaymentTransactionData> recordRow(BillingService& billing, const 
   return billing.storage().write<PaymentTransactionData>(
     [&billing, &row](BillingTx& tx)
     {
-      return payments::record(tx, billing.serviceSettings(), *row.value);
+      return payments::record(tx, billing.settings(), *row.value);
     });
 }
 
@@ -217,7 +217,7 @@ billing_api::PspId UnityFinanceIntegration::psp() const noexcept
 
 boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const DepositContext& context) noexcept
 {
-  const std::optional<UnityFinanceSettings>& configured = billing_.serviceSettings().psps().unity_finance();
+  const std::optional<UnityFinanceSettings>& configured = billing_.settings().psps().unity_finance();
   if (!configured)
   {
     return boxpp::Outcome<DepositStarted>::fail(preparationFailed("UnityFinance is not configured"));
@@ -261,7 +261,7 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
   form.insert_or_assign("ik_sign", *signature);
 
   // Test builds only (today's __ALLOW_BOTS__): no call, a dummy URL (UnityFinancePp.cpp:152-160).
-  const bool isTest                                   = billing_.serviceSettings().allow_test_mode() && context.request().is_test().value_or(false);
+  const bool isTest                                   = billing_.settings().allow_test_mode() && context.request().is_test().value_or(false);
   const boxpp::Outcome<UnityFinanceRedirect> redirect = isTest ? boxpp::Outcome<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create({
                                                                                                                         .location = "DummyRedirectUrl",
                                                                                                                         .answer   = "null",
@@ -337,7 +337,7 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
 
 std::optional<boxpp::Failure> UnityFinanceIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept
 {
-  const std::optional<UnityFinanceSettings>& configured = billing_.serviceSettings().psps().unity_finance();
+  const std::optional<UnityFinanceSettings>& configured = billing_.settings().psps().unity_finance();
   if (!configured)
   {
     return internal("UnityFinance is not configured");
@@ -355,7 +355,7 @@ std::optional<boxpp::Failure> UnityFinanceIntegration::checkDepositSignature(con
 
 std::optional<boxpp::Failure> UnityFinanceIntegration::depositWebhook(const boxpp::HttpRequest& request) noexcept
 {
-  const std::optional<UnityFinanceSettings>& configured = billing_.serviceSettings().psps().unity_finance();
+  const std::optional<UnityFinanceSettings>& configured = billing_.settings().psps().unity_finance();
   if (!configured)
   {
     return internal("UnityFinance is not configured");

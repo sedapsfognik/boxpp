@@ -92,7 +92,7 @@ bool chartIsValid(const ledger::Catalog* catalog) noexcept
 
 } // namespace
 
-LedgerService::LedgerService(const ValidSettings& settings) noexcept
+LedgerService::LedgerService(const LedgerSettings& settings) noexcept
   : LedgerServiceBase(settings)
   , catalog_(ledger::chart::standardCatalog())
   , storage_(std::make_shared<ledger::pg::PostgresStorage>(
@@ -100,14 +100,14 @@ LedgerService::LedgerService(const ValidSettings& settings) noexcept
       {
         return leaseConnection(ledgerPostgres());
       },
-      serviceSettings().db_lock_timeout()))
+      settings.db_lock_timeout()))
   , replica_(std::make_shared<ledger::pg::PostgresStorage>(
       [this]() noexcept
       {
         return leaseConnection(ledgerReplicaPostgres());
       },
-      serviceSettings().db_lock_timeout()))
-  , ledger_(catalog_, storage_, ledgerOptions(serviceSettings().max_retries()))
+      settings.db_lock_timeout()))
+  , ledger_(catalog_, storage_, ledgerOptions(settings.max_retries()))
 {
 }
 

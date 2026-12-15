@@ -1,17 +1,10 @@
 name: TgBotSettings
 type: object
 description: >
-  Telegram bot settings. Present only for services that run a Telegram bot; omit
-  the whole section (tgbot) from the aggregate to run a service with no bot.
+  Telegram bot settings: the settings of one `resources.tgbot` name (`<name>_tg_bot`
+  in the settings JSON).
 
 properties:
-  name:
-    type: string
-    pattern: "[a-z][a-z0-9_]*"
-    maxLength: 64
-    description: >
-      The resource's name — one of the names the service spec declares for
-      this kind in its `resources:` block (e.g. `notes`, `cache`, `public`).
   token:
     type: string
     description: Telegram Bot API token (from @BotFather)

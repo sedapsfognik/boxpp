@@ -158,7 +158,7 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
         return row.failure;
       }
       const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx,
-                                                                               billing.serviceSettings(),
+                                                                               billing.settings(),
                                                                                *row.value,
                                                                                [](const PaymentTransactionData& stored)
                                                                                {
@@ -168,7 +168,7 @@ std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, con
       {
         return recorded.failure;
       }
-      return notifyApproved(tx, billing.serviceSettings(), *recorded.value);
+      return notifyApproved(tx, billing.settings(), *recorded.value);
     });
   if (failed)
   {

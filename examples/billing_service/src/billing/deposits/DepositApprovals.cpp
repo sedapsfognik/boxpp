@@ -122,7 +122,7 @@ std::optional<boxpp::Failure> approveDepositByPrm(BillingService& billing, const
       {
         return boxpp::Outcome<PspAnswer>::fail(internal("deposit " + uuid.value() + " has no row after its approval"));
       }
-      if (const std::optional<boxpp::Failure> announced = announce(tx, billing.serviceSettings(), psp, **credited.value, *answer.value))
+      if (const std::optional<boxpp::Failure> announced = announce(tx, billing.settings(), psp, **credited.value, *answer.value))
       {
         return boxpp::Outcome<PspAnswer>::fail(*announced);
       }

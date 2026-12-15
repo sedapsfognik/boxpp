@@ -1,6 +1,5 @@
 #include "BillingService.hpp"
-#include "generated/cpp/settings/Settings.hpp"
-#include "generated/cpp/settings/SettingsValidator.hpp"
+#include "generated/cpp/models/settings/BillingSettingsValidator.hpp"
 #include "settings/BaseSettings.hpp"
 
 #include <cstdint>
@@ -15,14 +14,12 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <boxpp/service/BaseService.hpp>
-#include <boxpp/types/ValueResult.hpp>
 #include <curl/curl.h>
 
 // Billing service entrypoint, the ledger's main(): read the settings JSON (the resources: three HTTP
-// servers, the `billing` PostgreSQL pool, the `events` RabbitMQ connection, the services billing calls;
-// and the `service` section, billing's own BillingSettings: rates, limits, each provider's credentials),
-// validate it into a Settings model, check it against the spec (BillingService::validate) and build the
-// service billing writes from it (BillingService, src/BillingService.hpp, over the generated
+// servers, the `billing` PostgreSQL pool, the `events` RabbitMQ connection, the services billing calls,
+// rates, limits, each PSP's credentials) into billing's settings model, BillingSettings (valid by
+// construction: every resource, no unknown key), and build the service billing writes from it (BillingService, src/BillingService.hpp, over the generated
 // BillingServiceBase): the one object that owns everything.
 
 namespace
@@ -40,7 +37,7 @@ std::optional<std::string> fileText(const std::string& path) noexcept
 
 /// Builds the service and serves until shutdown. The service (and the HTTP transport its clients share) is
 /// gone when this returns, before main() calls curl_global_cleanup().
-bool serve(const BillingService::ValidSettings& settings) noexcept
+bool serve(const BillingSettings& settings) noexcept
 {
   const auto service = std::make_unique<BillingService>(settings);
   return service->boxpp::BaseService::start();
@@ -66,22 +63,16 @@ int main(int argc, char** argv)
     return 1;
   }
 
-  const boxpp::CreateResult<Settings> settings = SettingsValidator::create<boxpp::NlohmannJsonReader>(*settingsJson);
-  if (settings.error || !settings.model)
+  // The settings model, valid by construction: the resources the spec declares, the clients of the services
+  // billing calls and billing's own fields, and no key it doesn't know.
+  const boxpp::CreateResult<BillingSettings> settings = BillingSettingsValidator::create<boxpp::NlohmannJsonReader>(*settingsJson);
+  if (!settings.ok() || !settings.model)
   {
-    std::cerr << "Error parsing settings: " << settings.error.value_or("") << std::endl;
-    return 1;
-  }
-  // Checked against the spec before the service exists: its resources and clients, and the `service`
-  // section a BillingSettings.
-  const boxpp::ValueResult<BillingService::ValidSettings> valid = BillingService::validate(settings.model);
-  if (!valid.value)
-  {
-    std::cerr << "Error in settings: " << valid.error.value_or("") << std::endl;
+    std::cerr << "Error in settings: " << settings.error.value_or("refused") << std::endl;
     return 1;
   }
   curl_global_init(CURL_GLOBAL_ALL);
-  const bool succeeded = serve(*valid.value);
+  const bool succeeded = serve(*settings.model);
   curl_global_cleanup();
   if (!succeeded)
   {

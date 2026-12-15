@@ -230,7 +230,32 @@ function(boxpp_generate_protocol)
                 ${MODEL_SPEC}
                 ${_MODEL_EXTRA_DEPENDS}
                 ${ENUM_SPECS}
+                ${SERVICE_SPECS}  # a service's settings model derives from its spec's <Name>SettingsBase
             COMMENT "[boxpp codegen] Generating validators for ${MODEL_NAME}"
+        )
+    endforeach()
+
+    # Each service's settings model from its spec's resources: (`boxpp service-settings`):
+    # <Name>SettingsBase, in generated/cpp/models/, which the spec's `settings:` model derives from.
+    foreach(SERVICE_SPEC ${SERVICE_SPECS})
+        get_filename_component(SERVICE_NAME "${SERVICE_SPEC}" NAME_WE)
+        set(_SETTINGS_BASE "${SERVICE_NAME}SettingsBase")
+        set(_MODEL_FILES
+            ${MODELS_GENERATED_DIR}/${_SETTINGS_BASE}.hpp
+            ${MODELS_GENERATED_DIR}/${_SETTINGS_BASE}.cpp
+            ${MODELS_GENERATED_DIR}/${_SETTINGS_BASE}Validator.hpp
+            ${MODELS_GENERATED_DIR}/${_SETTINGS_BASE}Validator.tpp
+            ${MODELS_GENERATED_DIR}/${_SETTINGS_BASE}Validator.cpp
+        )
+        list(APPEND MODEL_GENERATED_FILES ${_MODEL_FILES})
+        add_custom_command(
+            OUTPUT ${_MODEL_FILES}
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${MODELS_GENERATED_DIR}
+            COMMAND ${BOXPP_CLI} service-settings ${SERVICE_SPEC} -o ${MODELS_GENERATED_DIR} --namespace ${NAMESPACE}
+            DEPENDS
+                ${BOXPP_CODEGEN_DEPENDS}
+                ${SERVICE_SPEC}
+            COMMENT "[boxpp codegen] Generating the settings model of ${SERVICE_NAME}"
         )
     endforeach()
 

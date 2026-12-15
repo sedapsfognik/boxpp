@@ -17,27 +17,31 @@ A service is three layers: the triggers (one handler file per endpoint), the bus
 class the team writes) and the storage (one class, below).
 
 - The spec `name: <Name>` generates `<Name>Base : public boxpp::BaseService`
-  (`<Name>Base.hpp` / `.cpp`): `ValidSettings` and `validate()`, a typed accessor per declared
-  resource, `serviceSettings()`, the `setup*Routes()` functions and
-  `using GeneratedBase = <Name>Base`. Its constructor is protected and takes a `ValidSettings`, and
+  (`<Name>Base.hpp` / `.cpp`): `using SettingsModel` (the settings model, below), `settings()`, a
+  typed accessor per declared resource, the `setup*Routes()` functions and
+  `using GeneratedBase = <Name>Base`. Its constructor is protected and takes the settings model, and
   it leaves `onInit()` / `onShutdown()` pure, so it is never constructed on its own.
 - The team writes `class <Name> final : public <Name>Base` (`src/<Name>.hpp`, its methods in
   `src/<Name>.cpp` and, by area, `src/<Name><Area>.cpp`): the one entry point to the business
   logic. It holds what the logic needs as members (its storage, its domain objects), built in its
-  constructor, where `serviceSettings()` and every resource's settings are already
+  constructor, where `settings()` and every resource's settings are already
   there (a member keeps the base and takes a resource per call, since the connections exist only
   after `start()`); there is no member that is only valid after `onInit()`. It overrides `onInit()`
   / `onShutdown()`, and has one method
   per operation, taking and returning generated models (`boxpp::Outcome<T>` where it may fail).
   Nothing a handler reaches is global.
-- `main()` reads the settings JSON with `SettingsValidator::create<NlohmannJsonReader>`, checks it
-  against the spec with `<Name>::validate(settings)` (a `boxpp::ValueResult<ValidSettings>`; its
-  error lists every problem), constructs the written class from the `ValidSettings` and calls
-  `start()` (`examples/demo_service/main.cpp`). **The settings are checked before the service
-  exists**: every declared resource has its entry and nothing else does
-  (`BaseService::settingsProblems`), and the `service` section is the spec's `settings:` model (or
-  absent when it names none). Only `validate()` makes a `ValidSettings`, so a service is never built
-  from settings it can't run with, and `serviceSettings()` is never empty.
+- **The settings are one model, valid by construction.** boxpp generates `<Name>SettingsBase` from the
+  spec's `resources:` (`base` and a required field per resource, `<name>_<kind>`: `public_http`,
+  `orders_postgres`, `bus_rmq`; `spec/settings.py`); the spec's `settings: <Model>` derives from it
+  and adds the service's own fields, or the generated one is used as it is. The settings JSON is that
+  model, flat. Settings models refuse a key they have no field for (`unknownField`), so a missing,
+  misspelt or leftover resource fails the read. `main()` reads the JSON with
+  `<SettingsModel>Validator::create<NlohmannJsonReader>`, constructs the written class from the model
+  (`BillingService(const BillingSettings&)`) and calls `start()` (`examples/demo_service/main.cpp`):
+  no second check, no name matching, nothing to build "later".
+- The generated base hands `BaseService` each resource's settings by name from its typed field
+  (`resourcesOf()`, a `boxpp::ServiceResources`: pointers that share the model), and keeps the model:
+  `settings()`.
 - `BaseService` owns every resource: the HTTP servers (`HttpServiceBase`, one per
   `resources.http` name), MySQL, PostgreSQL, Redis, RabbitMQ, the WebSocket
   servers, the Telegram bots and the chron scheduler, and the one HTTP transport
@@ -45,10 +49,10 @@ class the team writes) and the storage (one class, below).
   shares.
 - **Clients of the services it calls are built from their settings, nothing else.** The service's
   settings model names each service it calls as a `ClientSettings` field (`base_url`, optional
-  `api_key`, `timeout`; billing's `ledger_admin: ClientSettings`), so a missing one fails `validate()`
-  like any field. The written class holds each generated client (`<Service><Server>Client`, `boxpp
+  `api_key`, `timeout`; billing's `ledger_admin: ClientSettings`), so a missing one fails the settings'
+  read like any field. The written class holds each generated client (`<Service><Server>Client`, `boxpp
   cpp-client` from the called service's spec) as a `const` member built in its constructor:
-  `ledgerAdmin_(clientTransport(), serviceSettings().ledger_admin())`. The client puts the key where
+  `ledgerAdmin_(clientTransport(), settings.ledger_admin())`. The client puts the key where
   the called spec's `auth:` says; a client of a server with a `jwt(…)` endpoint also takes a JWT
   provider. A client the spec can't express (a provider's API behind a signing transport) is built the
   same way, over a transport that wraps `clientTransport()`, never over one of its own.
@@ -58,13 +62,11 @@ class the team writes) and the storage (one class, below).
   thread-safe `clientTransport()`; the storage; the settings) or guards its own state with a mutex or an
   atomic (a cache). No `thread_local`.
 
-## Resources (`DeclaredResources.hpp`, `NamedResources.hpp`)
+## Resources (`ServiceResources.hpp`, `NamedResources.hpp`)
 
-- Spec `resources:` ↔ settings: one list per kind, entries with `name`.
-  `validate()` refuses the settings, listing every problem, when:
-  - a declared name has no settings entry
-  - a settings entry isn't declared
-  - two entries share a name
+- Spec `resources:` ↔ settings: one required field of the settings model per declared name,
+  `<name>_<kind>` (the accessor in snake case), typed by the kind (`HttpSettings`, `DbSettings`,
+  `RedisSettings`, `RmqSettings`, `WsSettings`, `TgBotSettings`; no `name:` inside).
 - The generated accessors are the base's: `notesPostgres()`, `cacheRedis()`, `adminHttp()`,
   `busRmq()`, `publicWs()`, `mainTgBot()`. The storage and the service class use them; a Telegram
   handler replies through its bot's (`service.mainTgBot()` for `tgbot/main/…`).
@@ -82,8 +84,7 @@ class the team writes) and the storage (one class, below).
 `start()` runs these steps in order:
 
 1. Lifecycle (crash handler, signals).
-2. Logs the settings, without secrets (they were checked before the service was built:
-   `validate()`, above).
+2. Logs the settings, without secrets (the model was valid before the service was built, above).
 3. **Connects** (`connect()`): MySQL, then PostgreSQL, then Redis, then RabbitMQ (connected, its
    event loop not running yet); creates the WebSocket and HTTP servers and the Telegram bots without
    serving; registers the chron jobs (`setupChronRoutes()`, not started).
@@ -257,11 +258,10 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 
 ## Settings contract (`service/settings/*.yaml`)
 
-- `Settings.yaml` holds `base`, one `optional<array<…>>` per resource kind, and `service`
-  (`optional<json>`): the service's own settings, typed by the model its spec names, checked by the
-  generated `validate()`. `ClientSettings.yaml` is what a service's settings model names a called
-  service with (no list, no `name`).
-  The generated headers exist only in the build tree
+- `service/settings/` holds the models a service's settings model is made of: `BaseSettings`, one per
+  resource kind (`HttpSettings`, …, no `name`) and `ClientSettings` (a service it calls). They are
+  generated `--strict` (an unknown key is an error). There is no generic `Settings` aggregate: each
+  service's model is generated from its spec. The generated headers exist only in the build tree
   (`boxpp_service_settings_codegen`).
 - Adding an optional field is compatible. Adding a required field, or renaming,
   removing or retyping one, breaks every service's settings JSON

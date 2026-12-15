@@ -1,7 +1,5 @@
 #include "LedgerService.hpp"
-#include "generated/cpp/settings/Settings.hpp"
-#include "generated/cpp/settings/SettingsValidator.hpp"
-#include "settings/BaseSettings.hpp"
+#include "generated/cpp/models/settings/LedgerSettingsValidator.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -13,12 +11,10 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <boxpp/service/BaseService.hpp>
-#include <boxpp/types/ValueResult.hpp>
 
 // Ledger service entrypoint — the canonical main() of a service built on the boxpp service
-// runtime: read the settings JSON, validate it into a Settings model, check it against the spec
-// (LedgerService::validate: exactly the spec's resources, and the `service` section a LedgerSettings)
-// and build the service from it (LedgerService, src/LedgerService.hpp, over the generated
+// runtime: read the settings JSON into the service's settings model (LedgerSettings: the spec's
+// resources and the ledger's own fields, no unknown key) and build the service from it (LedgerService, src/LedgerService.hpp, over the generated
 // LedgerServiceBase): the one object that owns everything, the ledger built in its constructor.
 // BaseService::start() connects the resources (two HTTP servers, the `ledger` and `ledger_replica`
 // PostgreSQL pools, the `payments` RabbitMQ connection), calls onInit() — which checks the chart
@@ -45,22 +41,16 @@ int main(int argc, char** argv)
 
   const std::string settingsJson((std::istreambuf_iterator<char>(settingsFile)), std::istreambuf_iterator<char>());
 
-  const boxpp::CreateResult<Settings> settings = SettingsValidator::create<boxpp::NlohmannJsonReader>(settingsJson);
-  if (settings.error)
+  // The settings model, valid by construction: every resource the spec declares, the service's own
+  // fields, and no key it doesn't know.
+  const boxpp::CreateResult<LedgerSettings> settings = LedgerSettingsValidator::create<boxpp::NlohmannJsonReader>(settingsJson);
+  if (!settings.ok() || !settings.model)
   {
-    std::cerr << "Error parsing settings: " << *settings.error << std::endl;
+    std::cerr << "Error in settings: " << settings.error.value_or("refused") << std::endl;
     return 1;
   }
 
-  // Checked against the spec before the service exists: its resources, and the `service` section.
-  const boxpp::ValueResult<LedgerService::ValidSettings> valid = LedgerService::validate(settings.model);
-  if (!valid.value)
-  {
-    std::cerr << "Error in settings: " << valid.error.value_or("") << std::endl;
-    return 1;
-  }
-
-  const auto service = std::make_unique<LedgerService>(*valid.value);
+  const auto service = std::make_unique<LedgerService>(*settings.model);
 
   if (!service->boxpp::BaseService::start())
   {

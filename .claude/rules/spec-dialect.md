@@ -196,14 +196,21 @@ A service spec has `name:`, `type: service`, `resources:`, optionally `settings:
 per endpoint. `operationId:` is optional (a name is derived from the key); `summary:`
 and `description:` are documentation.
 
-`settings: <Model>` names the service's own settings, a model of its protocol (`spec/models/…`). The
-settings JSON carries them in its `service` section, required when the spec names a model and
-refused when it doesn't; the generated base's `validate()` checks them, with the resources, before
-the service is built (`main()`), and hands them out as `serviceSettings()` (from the constructor on). A value the service runs by (a timeout, a retry count, a batch size) belongs
-there, not in a constant. `spec/service.py` `service_settings()` reads the key.
+**A service's settings are one model** (decided 2026-12-15). boxpp generates `<Name>SettingsBase` from
+`resources:` (`spec/settings.py`, `boxpp service-settings`): `base: BaseSettings` and one required
+field per declared resource, named `<name>_<kind>` after its accessor (`public_http: HttpSettings`,
+`notes_postgres: DbSettings`, `bus_rmq: RmqSettings`, `public_ws: WsSettings`, `main_tg_bot:
+TgBotSettings`, `cache_redis`, `audit_mysql`). `settings: <Model>` names the service's settings model,
+a model of its protocol that derives from it (`type: <Name>SettingsBase`) and adds the service's own
+fields; without the key the generated model is used. The settings JSON is that model, flat (resources
+are keys, no `service` section), and settings models refuse a key they have no field for. A value the
+service runs by (a timeout, a retry count, a batch size, where a service it calls is) belongs there, not
+in a constant. `spec/service.py` `service_settings()` / `settings_model()` read the key; a `settings:`
+model that doesn't derive from the generated one is refused. The generated model is read from the
+service spec itself, `<Service>.yaml#settings`.
 
 ```yaml
-resources:            # every kind is a list of names; each name needs a settings entry
+resources:            # every kind is a list of names; each name is a required settings field
   http: [public, admin]
   postgres: [notes]
   mysql: [audit]

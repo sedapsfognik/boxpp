@@ -12,7 +12,7 @@ namespace billing::psps::interkassa
 
 std::shared_ptr<billing_api::InterkassaApiApiClient> withdrawApiClient(BillingService& billing) noexcept
 {
-  const std::optional<InterkassaSettings>& settings = billing.serviceSettings().psps().interkassa();
+  const std::optional<InterkassaSettings>& settings = billing.settings().psps().interkassa();
   if (!settings)
   {
     return nullptr;

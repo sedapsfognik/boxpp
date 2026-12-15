@@ -79,7 +79,7 @@ boxpp::Outcome<WithdrawalHints> hintsOf(const BillingService& billing,
                                         std::int64_t amount) noexcept
 {
   const billing_api::PlayerId& player                         = profile.player_id();
-  const boxpp::Outcome<std::vector<GlobalWindowUsage>> usages = globalWithdrawalUsage(billing.serviceSettings(), tx, player, moneyConfig);
+  const boxpp::Outcome<std::vector<GlobalWindowUsage>> usages = globalWithdrawalUsage(billing.settings(), tx, player, moneyConfig);
   if (!usages.ok())
   {
     return boxpp::Outcome<WithdrawalHints>::fail(*usages.failure);

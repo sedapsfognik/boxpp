@@ -21,12 +21,12 @@
 // job runs (the storage takes a connection of the `billing` pool per call). onInit() runs once every
 // resource is connected, before anything is served.
 
-BillingService::BillingService(const ValidSettings& settings) noexcept
+BillingService::BillingService(const BillingSettings& settings) noexcept
   : BillingServiceBase(settings)
-  , ledgerAdmin_(clientTransport(), serviceSettings().ledger_admin())
-  , ledgerPublic_(clientTransport(), serviceSettings().ledger_public())
-  , accountService_(clientTransport(), serviceSettings().account_service())
-  , exchangeRates_(clientTransport(), serviceSettings().exchange_rates())
+  , ledgerAdmin_(clientTransport(), settings.ledger_admin())
+  , ledgerPublic_(clientTransport(), settings.ledger_public())
+  , accountService_(clientTransport(), settings.account_service())
+  , exchangeRates_(clientTransport(), settings.exchange_rates())
   , storage_(
       [this]() noexcept
       {
@@ -34,7 +34,7 @@ BillingService::BillingService(const ValidSettings& settings) noexcept
       })
   , ledger_(ledgerAdmin_, ledgerPublic_)
   , players_(accountService_)
-  , exchange_(serviceSettings(), exchangeRates_, serviceSettings().exchange_rates())
+  , exchange_(settings, exchangeRates_, settings.exchange_rates())
   , integrations_()
 {
   integrations_ = billing::psps::allIntegrations(*this);
@@ -76,7 +76,7 @@ boxpp::Outcome<BillingHealth> BillingService::health() noexcept
 bool BillingService::onInit() noexcept
 {
   spdlog::info(
-    "[billing] started: ledger at {}, account_service at {}", serviceSettings().ledger_admin().base_url(), serviceSettings().account_service().base_url());
+    "[billing] started: ledger at {}, account_service at {}", this->settings().ledger_admin().base_url(), this->settings().account_service().base_url());
   return true;
 }
 

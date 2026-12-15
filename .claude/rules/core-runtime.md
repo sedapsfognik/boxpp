@@ -10,6 +10,9 @@ paths:
 
 Generated validators read through `DataReader` and write through `DataWriter`;
 concrete adapters implement both and register by MIME type in `AdapterRegistry`.
+A strict model (a settings model) asks its reader for a key it has no field for,
+`DataReader::unknownField(known)`: the JSON readers list their object's keys; a reader that can't
+(a query string, a row) finds none (the default, `DataReader.cpp`).
 Headers and sources sit side by side under `core/src/boxpp/` (the include root); include each
 header you use (there is no umbrella header). Headers under `detail/` are
 not public.

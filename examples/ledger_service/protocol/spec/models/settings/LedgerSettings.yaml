@@ -1,9 +1,10 @@
 name: LedgerSettings
-type: object
+type: LedgerServiceSettingsBase
 description: >
-  The ledger service's own settings: the `service` section of its settings JSON
-  (`settings: LedgerSettings` in LedgerService.yaml). Every value the ledger runs by that isn't a
-  rule of the ledger itself.
+  The ledger service's settings (`settings: LedgerSettings` in LedgerService.yaml): its resources'
+  (LedgerServiceSettingsBase, generated from the spec's `resources:`: public_http, admin_http,
+  ledger_postgres, ledger_replica_postgres, payments_rmq) and every value the ledger runs by that
+  isn't a rule of the ledger itself. The settings JSON is this model, flat.
 properties:
   db_lock_timeout: DbLockTimeout # a request over a second is worse than an Unavailable the caller retries
   max_retries: u32 # a posting's attempts on a deadlock or serialization failure (a lock timeout isn't retried)

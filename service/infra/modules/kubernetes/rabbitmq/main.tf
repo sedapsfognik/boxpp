@@ -196,7 +196,6 @@ output "settings" {
   description = "The service's settings entry for this connection (RmqSettings)"
   sensitive   = true
   value = {
-    name      = var.name
     host      = local.host
     port      = 5672
     vhost     = "/"

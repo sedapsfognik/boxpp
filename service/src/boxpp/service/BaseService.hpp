@@ -5,17 +5,16 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/DeclaredResources.hpp>
 #include <boxpp/service/Logger.hpp>
 #include <boxpp/service/NamedResources.hpp>
 #include <boxpp/service/ServiceLifecycle.hpp>
+#include <boxpp/service/ServiceResources.hpp>
 #include <boxpp/service/chron/ChronScheduler.hpp>
 #include <settings/BaseSettings.hpp>
 #include <settings/DbSettings.hpp>
 #include <settings/HttpSettings.hpp>
 #include <settings/RedisSettings.hpp>
 #include <settings/RmqSettings.hpp>
-#include <settings/Settings.hpp>
 #include <settings/TgBotSettings.hpp>
 #include <settings/WsSettings.hpp>
 
@@ -41,11 +40,11 @@ class HttpTransport;
  * @brief Abstract base class for all services
  *
  * Integrates ServiceLifecycle, Logger and the service's named resources (see
- * DeclaredResources.hpp): HTTP servers, MySQL and PostgreSQL databases, Redis
+ * ServiceResources.hpp): HTTP servers, MySQL and PostgreSQL databases, Redis
  * instances, RabbitMQ connections, WebSocket servers and Telegram bots, and the one HTTP
  * transport every client of the services it calls shares (clientTransport()).
- * The generated base (<Name>Base) passes the settings its validate() checked against
- * the names its spec declares (settingsProblems()); start() creates every resource,
+ * The generated base (<Name>Base) passes each declared resource's settings, by name, from
+ * the service's settings model (valid by construction); start() creates every resource,
  * calls onInit(), registers the routes and serves until shutdown.
  *
  * The class a service writes (`class <Name> final : public <Name>Base`, the one
@@ -58,17 +57,12 @@ class HttpTransport;
 class BaseService
 {
 public:
-  /// `settings` match `declared` (settingsProblems() found none: the generated base's validate()
-  /// checked them before the service was built). Each resource's settings are known from here on;
-  /// the resources themselves exist once start() created them.
-  BaseService(Settings::CPtr settings, DeclaredResources declared) noexcept;
+  /// Every declared resource's settings, by name, from the service's settings model (the generated
+  /// base's resourcesOf()). Each resource's settings are known from here on; the resources themselves
+  /// exist once start() created them.
+  explicit BaseService(ServiceResources resources) noexcept;
 
   virtual ~BaseService() noexcept;
-
-  /// What keeps `settings` from running a service that declares `declared`: per kind, a declared
-  /// name with no entry, an entry that isn't declared, a name configured twice. Empty when they
-  /// match. The generated base's validate() calls it before the service is built.
-  static std::vector<std::string> settingsProblems(const Settings& settings, const DeclaredResources& declared) noexcept;
 
   /**
    * @brief Start the service
@@ -91,11 +85,10 @@ public:
 
   const std::string& getServiceName() const noexcept;
 
-  const Settings::CPtr& getSettings() const noexcept;
-
   const BaseSettings& getBaseSettings() const noexcept;
 
-  const DeclaredResources& getDeclaredResources() const noexcept;
+  /// The names of the HTTP servers the spec declares, in its order.
+  std::vector<std::string> httpServerNames() const noexcept;
 
   Logger& getLogger() noexcept;
 
@@ -191,10 +184,9 @@ private:
   bool serve() noexcept;
 
   // Fills the registries with each resource's name and settings (the constructor).
-  void collectResources() noexcept;
+  void collectResources(const ServiceResources& resources) noexcept;
 
-  Settings::CPtr settings_;
-  DeclaredResources declared_;
+  std::shared_ptr<const BaseSettings> base_;
   Logger logger_;
   ServiceLifecycle lifecycle_;
   std::string serviceName_;

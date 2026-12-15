@@ -190,7 +190,6 @@ output "settings" {
   description = "The service's settings entry for this database (DbSettings), through the pool, on the VPC's private network"
   sensitive   = true
   value = {
-    name      = var.name
     host      = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].private_host) : local.host
     port      = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].port) : local.port
     user      = local.user
@@ -202,10 +201,9 @@ output "settings" {
 }
 
 output "replica_settings" {
-  description = "The read replica's settings entry (DbSettings, named `replica_name`), straight to it with the service's user; null without a replica"
+  description = "The read replica's settings entry (DbSettings), straight to it with the service's user; null without a replica"
   sensitive   = true
   value = var.replica_size == null ? null : {
-    name      = var.replica_name
     host      = one(digitalocean_database_replica.this[*].private_host)
     port      = one(digitalocean_database_replica.this[*].port)
     user      = local.user

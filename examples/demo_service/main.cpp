@@ -1,7 +1,5 @@
 #include "DemoService.hpp"
-#include "generated/cpp/settings/Settings.hpp"
-#include "generated/cpp/settings/SettingsValidator.hpp"
-#include "settings/BaseSettings.hpp"
+#include "generated/cpp/models/DemoServiceSettingsBaseValidator.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -13,12 +11,11 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <boxpp/service/BaseService.hpp>
-#include <boxpp/types/ValueResult.hpp>
 
 // Demo service entrypoint. Shows the canonical main() for any service built
-// on the boxpp service runtime: read the settings JSON, validate it into a Settings model,
-// check it against the spec (DemoService::validate: every declared resource configured,
-// nothing else) and build the service the team writes from it (DemoService,
+// on the boxpp service runtime: read the settings JSON into the service's settings model
+// (DemoServiceSettingsBase, generated from the spec's resources: every declared resource,
+// no unknown key) and build the service the team writes from it (DemoService,
 // src/DemoService.hpp, over the generated DemoServiceBase): the one object that owns
 // everything. BaseService::start() logs the configuration, connects every configured
 // subsystem (HTTP, WebSocket, RabbitMQ, Redis, MySQL, Telegram bot, chron scheduler),
@@ -45,22 +42,16 @@ int main(int argc, char** argv)
 
   const std::string settingsJson((std::istreambuf_iterator<char>(settingsFile)), std::istreambuf_iterator<char>());
 
-  const boxpp::CreateResult<Settings> settings = SettingsValidator::create<boxpp::NlohmannJsonReader>(settingsJson);
-  if (settings.error)
+  // The settings model, valid by construction: every resource the spec declares, the service's own
+  // fields, and no key it doesn't know.
+  const boxpp::CreateResult<DemoServiceSettingsBase> settings = DemoServiceSettingsBaseValidator::create<boxpp::NlohmannJsonReader>(settingsJson);
+  if (!settings.ok() || !settings.model)
   {
-    std::cerr << "Error parsing settings: " << *settings.error << std::endl;
+    std::cerr << "Error in settings: " << settings.error.value_or("refused") << std::endl;
     return 1;
   }
 
-  // Checked against the spec before the service exists: its resources, and the `service` section.
-  const boxpp::ValueResult<DemoService::ValidSettings> valid = DemoService::validate(settings.model);
-  if (!valid.value)
-  {
-    std::cerr << "Error in settings: " << valid.error.value_or("") << std::endl;
-    return 1;
-  }
-
-  const auto service = std::make_unique<DemoService>(*valid.value);
+  const auto service = std::make_unique<DemoService>(*settings.model);
 
   if (!service->boxpp::BaseService::start())
   {

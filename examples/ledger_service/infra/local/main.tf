@@ -44,9 +44,9 @@ module "local" {
   }
   health_check = ["CMD", "curl", "-fs", "http://localhost:9180/health"]
 
-  # The ledger's own settings (LedgerSettings): the example settings' section, one place for every
-  # environment.
-  service_settings = jsondecode(file("${path.module}/../../config/settings.example.json")).service
+  # The ledger's own settings fields (LedgerSettings): the example settings, one place for every
+  # environment; the module replaces its `base` and resource keys with the environment's.
+  service_settings = jsondecode(file("${path.module}/../../config/settings.example.json"))
 }
 
 output "endpoints" {

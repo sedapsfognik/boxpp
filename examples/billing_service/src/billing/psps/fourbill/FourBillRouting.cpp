@@ -21,7 +21,7 @@ bool isFourBill(billing_api::PspId psp) noexcept
 
 std::shared_ptr<FourBillGateway> gatewayOf(const BillingService& billing, billing_api::PspId method) noexcept
 {
-  const std::optional<FourBillSettings>& settings = billing.serviceSettings().psps().fourbill();
+  const std::optional<FourBillSettings>& settings = billing.settings().psps().fourbill();
   if (!settings || !isFourBill(method))
   {
     return nullptr;

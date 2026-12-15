@@ -30,7 +30,7 @@ std::optional<boxpp::Failure> cancelWithdrawalByPrm(const BillingService& billin
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
       return cancelWithdrawal(tx,
-                              billing.serviceSettings(),
+                              billing.settings(),
                               (*original.value)->id(),
                               billing_api::TransactionType::WithdrawalCancelledByPrm,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,

@@ -104,7 +104,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> conversionFailed(BillingTx& tx,
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*row.failure);
   }
-  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.serviceSettings(), *row.value);
+  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value);
   if (!stored.ok())
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*stored.failure);
@@ -171,7 +171,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordStatus(BillingTx& tx,
   const boxpp::Outcome<NewPaymentTransactionData> row = nextRow(latest,
                                                                 type,
                                                                 billing_api::MoneyType::RealMoney,
-                                                                billing.serviceSettings().base_currency(),
+                                                                billing.settings().base_currency(),
                                                                 *credit,
                                                                 *feeBase.value,
                                                                 std::nullopt,
@@ -182,7 +182,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordStatus(BillingTx& tx,
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*row.failure);
   }
-  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.serviceSettings(), *row.value, effectOf(type));
+  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value, effectOf(type));
   if (!stored.ok())
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*stored.failure);

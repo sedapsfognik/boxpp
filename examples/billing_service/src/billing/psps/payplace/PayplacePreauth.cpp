@@ -117,13 +117,13 @@ std::optional<PaymentTransactionData> appendHoldRow(BillingService& billing,
       fields.player_payment_method_id                  = std::nullopt;
       fields.psp_transaction_id                        = pending.psp_transaction_id();
       fields.psp_response                              = payments::payload(answer);
-      const boxpp::Outcome<PaymentTransactionData> row = appendRow(tx, billing.serviceSettings(), fields, payments::LedgerEffect{});
+      const boxpp::Outcome<PaymentTransactionData> row = appendRow(tx, billing.settings(), fields, payments::LedgerEffect{});
       if (!row.ok())
       {
         return row;
       }
       if (const std::optional<boxpp::Failure> notNotified = notifyBalance(tx,
-                                                                          billing.serviceSettings(),
+                                                                          billing.settings(),
                                                                           BalanceUpdated::Fields{
                                                                             .player_id        = pending.player_id(),
                                                                             .reason           = reason,
@@ -228,7 +228,7 @@ checkHold(BillingService& billing, billing_api::PayplaceApiApiClient& client, co
 std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
 {
   const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
-  const std::optional<PayplaceSettings>& settings     = billing.serviceSettings().psps().payplace();
+  const std::optional<PayplaceSettings>& settings     = billing.settings().psps().payplace();
   if (!settings)
   {
     return std::nullopt;

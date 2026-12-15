@@ -1,6 +1,14 @@
 # A service's settings are one generated model (proposal)
 
-Status: **proposal, for the owner's review.**
+Status: **implemented** (PR #19). Where the implementation differs from the text below:
+
+- A resource's key is `<name>_<kind>`, its accessor in snake case (`public_http`, `billing_postgres`,
+  `events_rmq`, `live_ws`, `main_tg_bot`), not the bare name: the demo declares `public` and `admin` both as
+  HTTP and WebSocket servers, and `public` is a C++ keyword (the field's getter).
+- The per-kind models keep their names (`HttpSettings`, `DbSettings` for MySQL and PostgreSQL, `RmqSettings`,
+  …), without `name:`.
+- The generated model has no file: it is read from the service spec at `<Service>.yaml#settings`
+  (`tools/boxpp_codegen/spec/settings.py`), and `boxpp service-settings <spec>` writes its C++.
 
 ## The problem
 

@@ -31,7 +31,8 @@ public:
   using MessageCallback = std::function<void(const std::string& message, const std::string& routingKey, uint64_t deliveryTag)>;
   using ErrorCallback   = std::function<void(const std::string& error)>;
 
-  explicit RmqClient(RmqSettings::CPtr settings) noexcept;
+  /// `name` is the connection's in the spec's `resources.rabbitmq` (its logs say it).
+  RmqClient(std::string name, RmqSettings::CPtr settings) noexcept;
   ~RmqClient() noexcept;
 
   RmqClient(const RmqClient&)            = delete;
@@ -150,6 +151,7 @@ private:
   // The event loop, run by loopThread_ until stop().
   void eventLoop() noexcept;
 
+  std::string name_;
   RmqSettings::CPtr settings_;
 
   struct event_base* eventBase_;

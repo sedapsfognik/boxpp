@@ -62,7 +62,7 @@ void serveNotFound(const HttpSettings::CPtr& settings, const HttpRequest& req, P
 void bindHttpRoutes(BaseService& service, const std::vector<HttpRoute>& routes, const std::string& server) noexcept
 {
   const HttpSettings::CPtr settings = service.getHttpSettings(server);
-  const bool onlyServer             = service.getDeclaredResources().http.size() == 1;
+  const bool onlyServer             = service.httpServerNames().size() == 1;
   Pistache::Rest::Router& router    = service.getHttpServer(server).getRouter();
   for (const HttpRoute& route : routes)
   {

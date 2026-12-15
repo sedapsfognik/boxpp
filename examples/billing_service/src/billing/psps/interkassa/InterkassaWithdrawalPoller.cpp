@@ -225,7 +225,7 @@ std::optional<boxpp::Failure> approvePayout(BillingService& billing,
         }
         const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(
           tx,
-          billing.serviceSettings(),
+          billing.settings(),
           *failed.value,
           [](const PaymentTransactionData& row)
           {
@@ -240,7 +240,7 @@ std::optional<boxpp::Failure> approvePayout(BillingService& billing,
         return boxpp::Outcome<bool>::fail(*paid.failure);
       }
       const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx,
-                                                                               billing.serviceSettings(),
+                                                                               billing.settings(),
                                                                                *paid.value,
                                                                                [](const PaymentTransactionData& row)
                                                                                {
@@ -259,7 +259,7 @@ std::optional<boxpp::Failure> approvePayout(BillingService& billing,
                                                                             : boxpp::CreateResult<FundsOrZero>{};
       const std::optional<boxpp::Failure> noticed =
         withdrawals::notifyBalanceUpdated(tx,
-                                          billing.serviceSettings(),
+                                          billing.settings(),
                                           BalanceUpdated::Fields{
                                                       .player_id        = pending.player_id(),
                                                       .reason           = billing_api::UpdateBalanceReason::WithdrawalApproveByPp,
@@ -318,7 +318,7 @@ std::optional<boxpp::Failure> declinePayout(BillingService& billing,
       }
       const boxpp::Outcome<PaymentTransactionData> recorded =
         payments::record(tx,
-                         billing.serviceSettings(),
+                         billing.settings(),
                          *declined.value,
                          [](const PaymentTransactionData& row)
                          {
@@ -330,7 +330,7 @@ std::optional<boxpp::Failure> declinePayout(BillingService& billing,
       }
       const std::optional<boxpp::Failure> noticed =
         withdrawals::notifyBalanceUpdated(tx,
-                                          billing.serviceSettings(),
+                                          billing.settings(),
                                           BalanceUpdated::Fields{
                                             .player_id        = pending.player_id(),
                                             .reason           = billing_api::UpdateBalanceReason::WithdrawalRequestDeclineByPp,
@@ -352,7 +352,7 @@ std::optional<boxpp::Failure> declinePayout(BillingService& billing,
 
 std::optional<boxpp::Failure> checkWithdrawalStatuses(BillingService& billing) noexcept
 {
-  const std::optional<InterkassaSettings>& settings              = billing.serviceSettings().psps().interkassa();
+  const std::optional<InterkassaSettings>& settings              = billing.settings().psps().interkassa();
   const std::shared_ptr<billing_api::InterkassaApiApiClient> api = withdrawApiClient(billing);
   if (!settings || !api)
   {
@@ -413,7 +413,7 @@ std::optional<boxpp::Failure> checkWithdrawalStatuses(BillingService& billing) n
 
 std::optional<boxpp::Failure> declineExpiredWithdrawals(BillingService& billing) noexcept
 {
-  const std::optional<InterkassaSettings>& settings              = billing.serviceSettings().psps().interkassa();
+  const std::optional<InterkassaSettings>& settings              = billing.settings().psps().interkassa();
   const std::shared_ptr<billing_api::InterkassaApiApiClient> api = withdrawApiClient(billing);
   if (!settings || !api)
   {

@@ -95,7 +95,6 @@ output "settings" {
   description = "The service's settings entry for this database (DbSettings)"
   sensitive   = true
   value = {
-    name      = var.name
     host      = local.host
     port      = 3306
     user      = var.name

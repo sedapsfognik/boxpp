@@ -79,7 +79,7 @@ std::optional<boxpp::Failure> expireLink(BillingService& billing, const PaymentT
       {
         return row.failure;
       }
-      return payments::record(tx, billing.serviceSettings(), *row.value).failure;
+      return payments::record(tx, billing.settings(), *row.value).failure;
     });
 }
 
@@ -193,7 +193,7 @@ std::optional<boxpp::Failure> appendStatus(BillingService& billing,
   {
     // Today the conversion failure is written whatever the order's status, and the round goes on.
     return recordConversionFailure(tx,
-                                   billing.serviceSettings(),
+                                   billing.settings(),
                                    previous,
                                    billing_api::MoneyType::RealMoney,
                                    currency,
@@ -236,13 +236,13 @@ std::optional<boxpp::Failure> appendStatus(BillingService& billing,
     return next.failure;
   }
   const boxpp::Outcome<PaymentTransactionData> recorded = approved ? payments::record(tx,
-                                                                                      billing.serviceSettings(),
+                                                                                      billing.settings(),
                                                                                       *next.value,
                                                                                       [](const PaymentTransactionData& row)
                                                                                       {
                                                                                         return ledger::depositApproved(row, row.amount().value());
                                                                                       })
-                                                                   : payments::record(tx, billing.serviceSettings(), *next.value);
+                                                                   : payments::record(tx, billing.settings(), *next.value);
   if (!recorded.ok())
   {
     return recorded.failure;
@@ -251,7 +251,7 @@ std::optional<boxpp::Failure> appendStatus(BillingService& billing,
   {
     logUnknownCard(tx, *recorded.value, status);
   }
-  return notifyPlayer(tx, billing.serviceSettings(), *recorded.value);
+  return notifyPlayer(tx, billing.settings(), *recorded.value);
 }
 
 // A status-response: today's branches of the poller's loop (GumBallPayPp.cpp:550-763).
@@ -304,7 +304,7 @@ std::optional<boxpp::Failure> applyStatus(BillingService& billing, const std::ma
 
 std::optional<boxpp::Failure> checkPendingDeposits(BillingService& billing) noexcept
 {
-  const std::optional<GumBallPaySettings>& settings = billing.serviceSettings().psps().gumballpay();
+  const std::optional<GumBallPaySettings>& settings = billing.settings().psps().gumballpay();
   if (!settings)
   {
     return internal("GumBallPay is not configured");

@@ -91,7 +91,7 @@ std::optional<boxpp::Failure> recordAlone(BillingService& billing, const NewPaym
   return billing.storage().writeStatus(
     [&billing, &row](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
-      return payments::record(tx, billing.serviceSettings(), row).failure;
+      return payments::record(tx, billing.settings(), row).failure;
     });
 }
 
@@ -155,7 +155,7 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(BillingService& billing,
       if (account)
       {
         const boxpp::Outcome<DepositLimitVerdict> verdict =
-          checkDepositLimits(tx, billing.serviceSettings(), player, request, profile, *account, std::chrono::system_clock::now());
+          checkDepositLimits(tx, billing.settings(), player, request, profile, *account, std::chrono::system_clock::now());
         if (!verdict.ok())
         {
           return boxpp::Outcome<PaymentTransactionData>::fail(*verdict.failure);
@@ -169,12 +169,12 @@ boxpp::Outcome<PaymentTransactionData> recordRequest(BillingService& billing,
         {
           const boxpp::Outcome<NewPaymentTransactionData> row =
             depositRow(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayerFailed, kept, **refused.value);
-          return row.ok() ? payments::record(tx, billing.serviceSettings(), *row.value) : boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
+          return row.ok() ? payments::record(tx, billing.settings(), *row.value) : boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
         }
       }
       const boxpp::Outcome<NewPaymentTransactionData> row =
         depositRow(player, request, uuid, billing_api::TransactionType::DepositRequestedByPlayer, kept, std::nullopt);
-      return row.ok() ? payments::record(tx, billing.serviceSettings(), *row.value) : boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
+      return row.ok() ? payments::record(tx, billing.settings(), *row.value) : boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
     });
 }
 
@@ -214,7 +214,7 @@ void notifyStarted(BillingService& billing, const billing_api::PlayerId& player,
   const std::optional<boxpp::Failure> written = billing.storage().writeStatus(
     [&billing, &event](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
-      return events::balanceUpdated(tx, billing.serviceSettings(), event);
+      return events::balanceUpdated(tx, billing.settings(), event);
     });
   if (written)
   {

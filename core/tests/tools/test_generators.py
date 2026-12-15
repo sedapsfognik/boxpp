@@ -62,6 +62,59 @@ class _Protocol:
 
 
 
+class TestSettingsModels(unittest.TestCase):
+    """Settings models refuse unknown keys: `--strict` (boxpp's settings), and a service's settings model,
+    generated from its spec (`boxpp service-settings`) or derived from that one."""
+
+    def setUp(self):
+        self.p = _Protocol()
+        self.addCleanup(self.p.close)
+        self.service = self.p.write("service/OrdersService.yaml", """
+            name: OrdersService
+            type: service
+            resources:
+              http: [main]
+              postgres: [orders]
+            settings: OrdersSettings
+            http/main/get/health:
+              responses:
+                200: json::Health
+            """)
+        self.p.write("models/Health.yaml", "name: Health\ntype: object\nproperties:\n  ok: bool\n")
+        self.own = self.p.write("models/settings/OrdersSettings.yaml",
+                                "name: OrdersSettings\ntype: OrdersServiceSettingsBase\nproperties:\n  batch: u32\n")
+
+    def test_strict_option(self):
+        model = self.p.write("models/Plain.yaml", "name: Plain\ntype: object\nproperties:\n  x: i32\n")
+        _run("models", model, "-o", self.p.out / "loose")
+        self.assertNotIn("unknownField", (self.p.out / "loose" / "PlainValidator.cpp").read_text())
+        _run("models", model, "-o", self.p.out / "strict", "--strict")
+        validator = (self.p.out / "strict" / "PlainValidator.cpp").read_text()
+        self.assertIn('reader.unknownField({"x"}); unknown.has_value()', validator)
+        self.assertIn('errors.add("[" + *unknown + "] is not a field of Plain (x)");', validator)
+
+    def test_the_generated_settings_model(self):
+        _run("service-settings", self.service, "-o", self.p.out, "--namespace", "orders")
+        self.assertEqual(sorted(f.name for f in self.p.out.iterdir()),
+                         ["OrdersServiceSettingsBase.cpp", "OrdersServiceSettingsBase.hpp",
+                          "OrdersServiceSettingsBaseValidator.cpp", "OrdersServiceSettingsBaseValidator.hpp",
+                          "OrdersServiceSettingsBaseValidator.tpp"])
+        header = (self.p.out / "OrdersServiceSettingsBase.hpp").read_text()
+        self.assertIn("        BaseSettings base;\n        HttpSettings main_http;\n        DbSettings orders_postgres;\n", header)
+        self.assertIn('#include "HttpSettings.hpp"', header)   # boxpp's settings models, by file name
+        self.assertIn('{"base", "main_http", "orders_postgres"}',
+                      (self.p.out / "OrdersServiceSettingsBaseValidator.cpp").read_text())
+
+    def test_the_service_settings_model_derives_and_is_strict(self):
+        _run("models", self.own, "-o", self.p.out)
+        header = (self.p.out / "OrdersSettings.hpp").read_text()
+        self.assertIn("        DbSettings orders_postgres;\n        uint32_t batch;\n", header)
+        validator = (self.p.out / "OrdersSettingsValidator.cpp").read_text()
+        self.assertIn('{"base", "main_http", "orders_postgres", "batch"}', validator)
+        self.assertIn('#include "OrdersServiceSettingsBaseValidator.hpp"', (self.p.out / "OrdersSettingsValidator.hpp").read_text()
+                      + validator)
+
+
 class TestCli(unittest.TestCase):
     """tools/boxpp: one command per generator; a bad spec is `ERROR: …` and exit status 1."""
 
@@ -906,18 +959,16 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn("using GeneratedBase = ItemServiceBase;", header)
         # Only the written class can be built: the constructor is protected, onInit()/onShutdown()
         # stay BaseService's pure virtuals.
-        self.assertIn(" protected:\n  explicit ItemServiceBase(const ValidSettings& settings) noexcept;", header)
-        # The settings are checked before the service exists: validate() is the only maker of a
-        # ValidSettings.
-        self.assertIn("  static boxpp::ValueResult<ValidSettings> validate(Settings::CPtr settings) noexcept;", header)
-        self.assertIn("    friend class ItemServiceBase;", header)
+        # Built from its settings model (valid by construction: main() reads the settings JSON into it).
+        self.assertIn(" protected:\n  explicit ItemServiceBase(const ItemServiceSettingsBase& settings) noexcept;", header)
+        self.assertIn("  using SettingsModel = ItemServiceSettingsBase;", header)
         self.assertNotIn("onInit() noexcept", header)
         self.assertNotIn("onShutdown() noexcept", header)
         self.assertNotIn("Pistache::Rest::Request", header)   # no raw handler declarations
         impl = (out / "ItemServiceBase.cpp").read_text()
         self.assertIn('#include "generated/cpp/service/ItemService/ItemServiceBase.hpp"', impl)
-        self.assertIn("ItemServiceBase::ItemServiceBase(const ValidSettings& settings) noexcept", impl)
-        self.assertIn("boxpp::BaseService::settingsProblems(*settings, declaredResources())", impl)
+        self.assertIn("ItemServiceBase::ItemServiceBase(const ItemServiceSettingsBase& settings) noexcept", impl)
+        self.assertIn("    : BaseService(resourcesOf(settings))", impl)
         self.assertIn("boxpp::registeredRoutes<ItemServiceBase, boxpp::HttpRoute>()", impl)
         for endpoint in (out / "endpoints").glob("*.hpp"):
             with self.subTest(endpoint=endpoint.name):

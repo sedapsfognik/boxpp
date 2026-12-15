@@ -20,7 +20,8 @@ resources:
   postgres: [ledger, ledger_replica]  # the ledger's tables (db/ledger/migrations); a read copy of them that reconciliation scans (no db/ folder: the environment says where it is)
   rabbitmq: [payments]    # payment events in, posted entries out
 
-# The ledger's own settings: the `service` section of its settings JSON (models/settings/).
+# The ledger's settings model, the whole settings JSON (flat): LedgerServiceSettingsBase (the resources above,
+# `<name>_<kind>`) and the ledger's own fields (models/settings/).
 settings: LedgerSettings
 
 # Every endpoint but health wants its server's API key (its `api_key` setting) in the x-api-key header:

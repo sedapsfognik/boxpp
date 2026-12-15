@@ -78,7 +78,13 @@ class FlatModel:
 
 
 def load_spec(path: Path) -> Dict:
-    """A spec file as a mapping, with its properties in the long form (see normalize_properties)."""
+    """A spec file as a mapping, with its properties in the long form (see normalize_properties).
+    `<service spec>.yaml#settings` is the service's generated settings model (spec/settings.py)."""
+    from boxpp_codegen.spec.settings import is_settings_path, load_settings_base
+    if is_settings_path(path):
+        data = load_settings_base(path)
+        normalize_properties(data, str(path))
+        return data
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         return {}
@@ -167,6 +173,10 @@ def _index_models(files: List[Path], registry: Optional[TypeRegistry]) -> Dict[s
             continue
         if data.get("type") == "object" or is_derived_model(data, registry):
             index.setdefault(str(name), p)
+        elif data.get("type") == "service" and data.get("resources") is not None:
+            # A service's generated settings model, read from its spec (spec/settings.py).
+            from boxpp_codegen.spec.settings import settings_base_name, settings_path
+            index.setdefault(settings_base_name(str(name)), settings_path(p))
     return index
 
 

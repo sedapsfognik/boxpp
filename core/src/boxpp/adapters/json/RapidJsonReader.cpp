@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <limits>
 
 #include <boxpp/adapters/AdapterRegistry.hpp>
@@ -660,6 +661,24 @@ std::optional<std::string> RapidJsonReader::getRawJsonField(const std::string_vi
     rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
     field.Accept(writer);
     value = buffer.GetString();
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string> RapidJsonReader::unknownField(const std::vector<std::string_view>& known) const noexcept
+{
+  const rapidjson::Value& document = getDoc();
+  if (!parseOk_ || !document.IsObject())
+  {
+    return std::nullopt;
+  }
+  for (auto member = document.MemberBegin(); member != document.MemberEnd(); ++member)
+  {
+    const std::string_view key(member->name.GetString(), member->name.GetStringLength());
+    if (std::find(known.begin(), known.end(), key) == known.end())
+    {
+      return std::string(key);
+    }
   }
   return std::nullopt;
 }

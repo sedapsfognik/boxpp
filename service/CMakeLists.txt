@@ -77,7 +77,7 @@ foreach(SETTINGS_SPEC ${BOXPP_SETTINGS_SPECS})
     add_custom_command(
         OUTPUT ${_outputs}
         COMMAND ${CMAKE_COMMAND} -E make_directory ${BOXPP_SETTINGS_GENERATED_DIR}
-        COMMAND ${BOXPP_CLI} models ${SETTINGS_SPEC} -o ${BOXPP_SETTINGS_GENERATED_DIR}
+        COMMAND ${BOXPP_CLI} models ${SETTINGS_SPEC} -o ${BOXPP_SETTINGS_GENERATED_DIR} --strict
         DEPENDS
             ${BOXPP_CODEGEN_DEPENDS}
             ${SETTINGS_SPEC}

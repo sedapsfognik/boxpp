@@ -160,7 +160,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> conversionFailed(BillingTx& tx,
   // will refuse it: nothing is pending in that currency). Today: Pix.cpp:740-748.
   const boxpp::Outcome<PaymentTransactionData> stored =
     payments::record(tx,
-                     billing.serviceSettings(),
+                     billing.settings(),
                      *row.value,
                      [cents](const PaymentTransactionData& written)
                      {
@@ -224,7 +224,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordStatus(BillingTx& tx,
   const boxpp::Outcome<NewPaymentTransactionData> row = nextRow(latest,
                                                                 type,
                                                                 billing_api::MoneyType::RealMoney,
-                                                                billing.serviceSettings().base_currency(),
+                                                                billing.settings().base_currency(),
                                                                 approvedCents,
                                                                 approvedFee,
                                                                 std::nullopt,
@@ -235,7 +235,7 @@ boxpp::Outcome<std::optional<boxpp::Failure>> recordStatus(BillingTx& tx,
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*row.failure);
   }
-  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.serviceSettings(), *row.value, effectOf(type, approvedCents, approvedFee));
+  const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value, effectOf(type, approvedCents, approvedFee));
   if (!stored.ok())
   {
     return boxpp::Outcome<std::optional<boxpp::Failure>>::fail(*stored.failure);

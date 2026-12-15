@@ -1,15 +1,8 @@
 name: RmqSettings
 type: object
-description: RabbitMQ connection settings
+description: "RabbitMQ connection settings: one `resources.rabbitmq` name (`<name>_rmq` in the settings JSON)"
 
 properties:
-  name:
-    type: string
-    pattern: "[a-z][a-z0-9_]*"
-    maxLength: 64
-    description: >
-      The resource's name — one of the names the service spec declares for
-      this kind in its `resources:` block (e.g. `notes`, `cache`, `public`).
   host:
     type: string
     description: RabbitMQ server host

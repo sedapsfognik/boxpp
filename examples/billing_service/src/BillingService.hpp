@@ -4,7 +4,7 @@
 //
 // The spec generates BillingServiceBase (generated/cpp/service/BillingService/BillingServiceBase.hpp):
 // the declared resources (three HTTP servers, the `billing` PostgreSQL pool, the `events` RabbitMQ
-// connection), billing's settings (BillingSettings, serviceSettings()), the one HTTP transport every client
+// connection), billing's settings (BillingSettings, settings()), the one HTTP transport every client
 // shares (clientTransport()) and the routes. This class derives from it and holds everything billing works
 // with as members, built in its constructor: the generated clients of the services it calls (the ledger's
 // two servers, account_service, the exchange-rate API, each from its ClientSettings in BillingSettings), the
@@ -68,7 +68,6 @@
 #include "generated/cpp/models/requests/WithdrawalRequestV1.hpp"
 #include "generated/cpp/models/requests/WithdrawalRiskReview.hpp"
 #include "generated/cpp/service/BillingService/BillingServiceBase.hpp"
-#include "generated/cpp/settings/Settings.hpp"
 #include "generated/cpp/types/FiscalReceiptId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 
@@ -83,7 +82,7 @@
 class BillingService final : public BillingServiceBase
 {
 public:
-  explicit BillingService(const ValidSettings& settings) noexcept;
+  explicit BillingService(const BillingSettings& settings) noexcept;
   BillingService(const BillingService&)            = delete;
   BillingService& operator=(const BillingService&) = delete;
   ~BillingService() noexcept override;

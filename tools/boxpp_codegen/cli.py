@@ -17,7 +17,13 @@ from boxpp_codegen.common.errors import SpecError
 def _models(a):
     from boxpp_codegen.emit import models
     for spec in a.specs:
-        models.run(spec, a.out, a.namespace, a.model_namespace)
+        models.run(spec, a.out, a.namespace, a.model_namespace, a.strict)
+
+
+def _service_settings(a):
+    from boxpp_codegen.emit import models
+    from boxpp_codegen.spec.settings import settings_path
+    models.run(settings_path(a.spec), a.out, a.namespace)
 
 
 def _enums(a):
@@ -127,6 +133,13 @@ def _parser() -> argparse.ArgumentParser:
     namespace(c)
     c.add_argument("--model-namespace", default="",
                    help="the C++ namespace of the models themselves (boxpp's own: boxpp); a project's models are global")
+    c.add_argument("--strict", action="store_true",
+                   help="a key the model has no field for is an error (boxpp's settings models)")
+
+    c = command("service-settings", _service_settings,
+                "a service's settings model, <Name>SettingsBase, from its spec's resources:", out="output folder")
+    c.add_argument("spec", type=Path)
+    namespace(c)
 
     c = command("enums", _enums, "C++ enums and their conversions from enum specs", out="output folder")
     c.add_argument("specs", nargs="+", type=Path, metavar="spec")

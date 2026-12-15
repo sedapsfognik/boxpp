@@ -71,7 +71,7 @@ recordAfterRequest(BillingService& billing,
       {
         return row.failure;
       }
-      const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.serviceSettings(), *row.value);
+      const boxpp::Outcome<PaymentTransactionData> stored = payments::record(tx, billing.settings(), *row.value);
       return stored.ok() ? std::nullopt : stored.failure;
     });
 }
@@ -178,7 +178,7 @@ boxpp::Outcome<DepositStarted> requestDeposit(BillingService& billing, const Fou
   // TODO(billing): require_real_ip stands for today's ip_data.key != "INVALID_IP_DATA_API_KEY" check, and the
   // code (DepositEmptyXRealIp here, SignUpErrorCode::EmptyXRealIp in the base, bug 11) is lost in the core's
   // 500 DepositPreparationFailed, as today. Today: Pix.cpp:35-38, FourBillPp.cpp:43-46.
-  if (customerIp.empty() && billing.serviceSettings().require_real_ip())
+  if (customerIp.empty() && billing.settings().require_real_ip())
   {
     return thrown("X-Real-Ip is empty");
   }

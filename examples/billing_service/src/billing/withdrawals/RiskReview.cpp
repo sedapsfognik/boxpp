@@ -59,7 +59,7 @@ boxpp::Outcome<PaymentTransactionData> lockedLatest(BillingTx& tx, const boxpp::
 
 boxpp::Outcome<PspAnswer> approve(const BillingService& billing, const WithdrawalRiskReview& request, const std::string& envelope) noexcept
 {
-  if (const std::optional<boxpp::Failure> noIp = checkRealIp(billing.serviceSettings(), request.customer_ip()))
+  if (const std::optional<boxpp::Failure> noIp = checkRealIp(billing.settings(), request.customer_ip()))
   {
     return boxpp::Outcome<PspAnswer>::fail(*noIp);
   }
@@ -98,7 +98,7 @@ boxpp::Outcome<PspAnswer> reject(const BillingService& billing, const boxpp::Uui
       {
         return boxpp::Outcome<PaymentTransactionData>::fail(*refused);
       }
-      return recordDecline(tx, billing.serviceSettings(), *latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, envelope);
+      return recordDecline(tx, billing.settings(), *latest.value, billing_api::UpdateBalanceReason::WithdrawalDeclineByPrm, envelope);
     });
   if (!declined.ok())
   {
@@ -132,7 +132,7 @@ boxpp::Outcome<PspAnswer> cancel(const BillingService& billing, const boxpp::Uui
           badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
       }
       return cancelWithdrawal(tx,
-                              billing.serviceSettings(),
+                              billing.settings(),
                               (*original.value)->id(),
                               billing_api::TransactionType::WithdrawalCancelledByPrm,
                               billing_api::UpdateBalanceReason::WithdrawalCancelByPrm,

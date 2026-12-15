@@ -141,8 +141,7 @@ boxpp::Outcome<PayplaceMatch> paidVerdict(
   }
   // TODO(billing): skip_cardholder_check does nothing: the same check already ran above, unconditionally (bug B5); kept.
   // Today: PayplacePp.cpp:576-613.
-  const bool skipCardholder =
-    isWalletOrCard(service) && billing.serviceSettings().psps().payplace() && billing.serviceSettings().psps().payplace()->skip_cardholder_check();
+  const bool skipCardholder = isWalletOrCard(service) && billing.settings().psps().payplace() && billing.settings().psps().payplace()->skip_cardholder_check();
   if (!skipCardholder)
   {
     const boxpp::Outcome<PayplaceMatch> again = personMatch(profile.kyc(), name, taxId);
@@ -310,7 +309,7 @@ boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
     fields.psp_transaction_id                = invoiceId;
     fields.request_to_psp                    = payments::payload(rawBody);
     fields.psp_response                      = payments::payload(rawBody);
-    return appendRow(tx, billing.serviceSettings(), fields, payments::LedgerEffect{});
+    return appendRow(tx, billing.settings(), fields, payments::LedgerEffect{});
   }
 
   // The row: the callback is stored whole as request and response (payplace.md N19).
@@ -331,13 +330,13 @@ boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
   fields.commentary                                    = commentOf(commentary);
   const bool approved                                  = type == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
   const boxpp::Outcome<PaymentTransactionData> written = approved ? appendRow(tx,
-                                                                              billing.serviceSettings(),
+                                                                              billing.settings(),
                                                                               fields,
                                                                               [](const PaymentTransactionData& row)
                                                                               {
                                                                                 return ledger::depositApproved(row, row.amount().value());
                                                                               })
-                                                                  : appendRow(tx, billing.serviceSettings(), fields, payments::LedgerEffect{});
+                                                                  : appendRow(tx, billing.settings(), fields, payments::LedgerEffect{});
   if (!written.ok())
   {
     return written;
@@ -349,7 +348,7 @@ boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
       return boxpp::Outcome<PaymentTransactionData>::fail(*notSaved);
     }
   }
-  if (const std::optional<boxpp::Failure> notNotified = notifyDeposit(tx, billing.serviceSettings(), *written.value, storedResolution, failureReason))
+  if (const std::optional<boxpp::Failure> notNotified = notifyDeposit(tx, billing.settings(), *written.value, storedResolution, failureReason))
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*notNotified);
   }
@@ -359,7 +358,7 @@ boxpp::Outcome<PaymentTransactionData> appendDepositRow(BillingService& billing,
   if (approved && psp != billing_api::PspId::PayplaceIban)
   {
     const PayplaceFiscalReceipt receipt = depositReceipt(psp, previous.uuid(), attributes, *currency, *paidAmount, profile);
-    if (const std::optional<boxpp::Failure> notQueued = requestFiscalReceipt(tx, billing.serviceSettings(), receipt))
+    if (const std::optional<boxpp::Failure> notQueued = requestFiscalReceipt(tx, billing.settings(), receipt))
     {
       return boxpp::Outcome<PaymentTransactionData>::fail(*notQueued);
     }
