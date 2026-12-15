@@ -39,7 +39,7 @@ bool failed() noexcept
 boxpp::Outcome<std::string> fetchPublicKey(const BillingService& billing, const MonoFopSettings& settings) noexcept
 {
   // TODO(billing): today a Content-Type: application/json header on a GET without a body (bug #19); kept.
-  const auto transport = std::make_shared<HeaderTransport>(billing.transport(),
+  const auto transport = std::make_shared<HeaderTransport>(billing.clientTransport(),
                                                            std::map<std::string, std::string>{
                                                              {"X-Token", settings.secret_key()},
                                                              {"Content-Type", "application/json"},

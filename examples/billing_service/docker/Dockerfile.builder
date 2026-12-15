@@ -125,7 +125,6 @@ COPY --from=tester /root/.conan2/p/b/pista*/p/lib/libpistache*.so* /usr/local/li
 RUN ldconfig
 
 COPY --chown=appuser:appuser examples/billing_service/config/settings.example.json /app/config/settings.json
-COPY --chown=appuser:appuser examples/billing_service/config/billing.example.json /app/config/billing.json
 
 USER appuser
 
@@ -134,4 +133,4 @@ EXPOSE 9280 9281 9282
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
     CMD curl -f http://localhost:9280/health || exit 1
 
-CMD ["/app/billing_service", "/app/config/settings.json", "/app/config/billing.json"]
+CMD ["/app/billing_service", "/app/config/settings.json"]

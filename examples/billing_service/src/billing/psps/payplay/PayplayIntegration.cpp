@@ -37,6 +37,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -62,7 +63,7 @@ std::shared_ptr<billing_api::PayplayApiApiClient> clientOf(const BillingService&
   {
     return nullptr;
   }
-  const auto authenticated = std::make_shared<HeaderTransport>(billing.transport(),
+  const auto authenticated = std::make_shared<HeaderTransport>(billing.clientTransport(),
                                                                std::map<std::string, std::string>{
                                                                  {"Authorization", "Bearer " + settings->api_key()},
                                                                });

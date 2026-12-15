@@ -38,6 +38,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/client/HttpTransport.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -57,7 +58,7 @@ std::shared_ptr<billing_api::InsideExApiApiClient> clientOf(const BillingService
   {
     return nullptr;
   }
-  const auto authenticated = std::make_shared<HeaderTransport>(billing.transport(),
+  const auto authenticated = std::make_shared<HeaderTransport>(billing.clientTransport(),
                                                                std::map<std::string, std::string>{
                                                                  {"x-api-key", settings->api_key()},
                                                                });

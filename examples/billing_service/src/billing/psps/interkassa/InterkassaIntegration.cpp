@@ -40,6 +40,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -345,7 +346,7 @@ boxpp::Outcome<DepositStarted> InterkassaIntegration::requestDeposit(const Depos
                                                                   .answer = "null",
                                                                 }),
                                                                 "InterkassaRedirect"))
-           : requestPaymentForm(billing_.transport(), settings, form);
+           : requestPaymentForm(billing_.clientTransport(), settings, form);
   if (!redirect.ok())
   {
     // TODO(billing): our signed form and SCI's answer are not kept on a failure, only the text (bug B18); kept.
@@ -505,7 +506,7 @@ boxpp::Outcome<PspAnswer> InterkassaIntegration::requestWithdrawal(BillingTx& tx
   // TODO(billing): the calls run inside the approval's transaction, holding the payment's lock; when the
   // provider took the payout but billing rolls back, the PRM can approve again: a second payout with the same
   // paymentNo (bug B26); kept.
-  const boxpp::Outcome<InterkassaWithdrawAnswer> posted = postWithdrawal(billing_.transport(), settings, form, headers);
+  const boxpp::Outcome<InterkassaWithdrawAnswer> posted = postWithdrawal(billing_.clientTransport(), settings, form, headers);
   const std::string postFailure                         = posted.ok() ? "" : "withdrawal request failed: " + posted.failure->message();
   const boxpp::ClientResult<InterkassaWithdrawalList> found =
     withdrawApi_->withdrawalsByPaymentNo({.paymentNo = context.approval_row().uuid()}, settings.api_key(), checkout->id());

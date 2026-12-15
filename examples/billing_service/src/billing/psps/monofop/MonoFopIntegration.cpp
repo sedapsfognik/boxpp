@@ -28,6 +28,7 @@
 #include <vector>
 
 #include <boxpp/client/HttpClientResponse.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 #include <string_view>
@@ -133,7 +134,7 @@ std::map<std::string, std::string> castaPayFields(const MonoFopCastaPayDeposit& 
 // the transport verifies, still without authentication.
 boxpp::Outcome<boxpp::HttpClientResponse> postToCastaPay(const BillingService& billing, const MonoFopSettings& settings, const std::string& form) noexcept
 {
-  const std::shared_ptr<boxpp::HttpTransport>& transport = billing.transport();
+  const std::shared_ptr<boxpp::HttpTransport>& transport = billing.clientTransport();
   if (!transport)
   {
     return boxpp::Outcome<boxpp::HttpClientResponse>::fail(preparationFailed("MonoFop: no HTTP transport"));

@@ -30,6 +30,7 @@
 #include <string>
 #include <vector>
 
+#include <boxpp/client/HttpTransport.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
@@ -267,7 +268,7 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
                                                                     .answer   = "null",
                                                                   }),
                                                                   "UnityFinanceRedirect"))
-           : requestRedirectUrl(billing_.transport(), settings, form);
+           : requestRedirectUrl(billing_.clientTransport(), settings, form);
   if (!redirect.ok())
   {
     return boxpp::Outcome<DepositStarted>::fail(*redirect.failure);

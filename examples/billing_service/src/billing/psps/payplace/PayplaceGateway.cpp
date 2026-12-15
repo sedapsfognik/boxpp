@@ -112,8 +112,8 @@ PayplaceGateway::PayplaceGateway(BillingService& billing, billing_api::PspId psp
   if (settings)
   {
     const PayplaceAccounts& accounts = accountsOf(*settings, psp);
-    payin_                           = clientFor(billing.transport(), *settings, accounts.payin());
-    payout_                          = clientFor(billing.transport(), *settings, accounts.payout());
+    payin_                           = clientFor(billing.clientTransport(), *settings, accounts.payin());
+    payout_                          = clientFor(billing.clientTransport(), *settings, accounts.payout());
   }
 }
 

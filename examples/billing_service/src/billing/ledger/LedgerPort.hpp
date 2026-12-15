@@ -6,8 +6,6 @@
 #include "generated/cpp/types/Cents.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 
-#include <memory>
-
 #include <boxpp/service/Outcome.hpp>
 
 namespace billing_api
@@ -25,7 +23,9 @@ namespace billing::ledger
 class LedgerPort
 {
 public:
-  LedgerPort(std::shared_ptr<billing_api::LedgerServiceAdminClient> admin, std::shared_ptr<billing_api::LedgerServicePublicClient> reads) noexcept;
+  /// The service's clients of the ledger's admin (postings) and public (balances) servers
+  /// (BillingService's `ledger_admin` and `ledger_public` clients), which outlive it.
+  LedgerPort(billing_api::LedgerServiceAdminClient& admin, billing_api::LedgerServicePublicClient& reads) noexcept;
 
   PostingAnswer post(const LedgerPostingData& posting) const noexcept;
 
@@ -33,8 +33,8 @@ public:
   boxpp::Outcome<billing_api::Cents> availableBalance(const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) const noexcept;
 
 private:
-  std::shared_ptr<billing_api::LedgerServiceAdminClient> admin_;
-  std::shared_ptr<billing_api::LedgerServicePublicClient> reads_;
+  billing_api::LedgerServiceAdminClient& admin_;
+  billing_api::LedgerServicePublicClient& reads_;
 };
 
 } // namespace billing::ledger

@@ -10,7 +10,7 @@
 #                      point), one handler per endpoint calling it; src/billing/ what it holds
 #   db/billing/        dbmate migrations → schema.sql → the storage's sqlpp11 tables
 # Spec: protocol/spec/service/BillingService.yaml
-# Run:  ./billing_service config/settings.example.json config/billing.example.json
+# Run:  ./billing_service config/settings.example.json
 # =============================================================================
 cmake_minimum_required(VERSION 3.16)
 

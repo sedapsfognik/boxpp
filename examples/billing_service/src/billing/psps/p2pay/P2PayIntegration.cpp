@@ -41,7 +41,7 @@ std::shared_ptr<billing_api::P2PayApiApiClient> clientOf(BillingService& billing
   {
     return nullptr;
   }
-  return std::make_shared<billing_api::P2PayApiApiClient>(billing.transport(),
+  return std::make_shared<billing_api::P2PayApiApiClient>(billing.clientTransport(),
                                                           billing_api::P2PayApiApiClient::JwtProvider{},
                                                           "",
                                                           std::string(settings->deposit_api_address().value()),

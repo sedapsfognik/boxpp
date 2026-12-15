@@ -4,9 +4,11 @@
 //
 // The spec generates BillingServiceBase (generated/cpp/service/BillingService/BillingServiceBase.hpp):
 // the declared resources (three HTTP servers, the `billing` PostgreSQL pool, the `events` RabbitMQ
-// connection) and the routes. This class derives from it and holds everything billing works with as
-// members: its own settings (config/billing.json), the storage, the ledger, account_service, the exchange
-// rates, the HTTP transport every client shares and the providers' integrations. main() constructs it.
+// connection), billing's settings (BillingSettings, serviceSettings()), the clients of the services it
+// calls (the ledger's two servers, account_service, the exchange-rate API, over the one HTTP transport,
+// clientTransport()) and the routes. This class derives from it and holds everything billing works with
+// as members, built in its constructor: the storage, the ledger, account_service, the exchange rates and
+// the providers' integrations. main() constructs it from the settings it validated.
 //
 // A handler (src/<Endpoint>.cpp) gets it as its first parameter, `BillingService& service`, calls one
 // method and answers the result (`return Result::of(service.requestDeposit(query->player_id(), *body));`).
@@ -59,7 +61,6 @@
 #include "generated/cpp/models/requests/WithdrawalRequest.hpp"
 #include "generated/cpp/models/requests/WithdrawalRequestV1.hpp"
 #include "generated/cpp/models/requests/WithdrawalRiskReview.hpp"
-#include "generated/cpp/models/settings/BillingSettings.hpp"
 #include "generated/cpp/service/BillingService/BillingServiceBase.hpp"
 #include "generated/cpp/settings/Settings.hpp"
 #include "generated/cpp/types/FiscalReceiptId.hpp"
@@ -69,7 +70,6 @@
 #include <memory>
 #include <optional>
 
-#include <boxpp/client/HttpTransport.hpp>
 #include <boxpp/service/Outcome.hpp>
 #include <boxpp/service/http/HttpRequest.hpp>
 #include <boxpp/types/Uuid.hpp>
@@ -77,25 +77,18 @@
 class BillingService final : public BillingServiceBase
 {
 public:
-  /// `billing` is billing's own settings (config/billing.json, read by main()).
-  /// TODO(billing): stage 2 moves them into the spec's `settings:`, and serviceSettings() into the base.
-  BillingService(Settings::CPtr settings, BillingSettings billing) noexcept;
+  explicit BillingService(const ValidSettings& settings) noexcept;
   BillingService(const BillingService&)            = delete;
   BillingService& operator=(const BillingService&) = delete;
   ~BillingService() noexcept override;
 
   // --- What billing's code works with ------------------------------------------------------------
 
-  /// Billing's settings: rates, limits, where the ledger and account_service are, each provider's credentials.
-  const BillingSettings& serviceSettings() const noexcept;
   /// The only door to billing's data (on the `billing` pool).
   const billing::BillingStorage& storage() const noexcept;
   const billing::ledger::LedgerPort& ledger() const noexcept;
   const billing::PlayerDirectory& players() const noexcept;
   billing::money::Exchange& exchange() noexcept;
-  /// The transport every client shares (one pool of kept-alive connections); a provider wraps it in its
-  /// signing transport.
-  const std::shared_ptr<boxpp::HttpTransport>& transport() const noexcept;
   /// The provider's integration; nullptr for a provider billing has none for (1-4, retired before it).
   billing::PspIntegration* integration(billing_api::PspId psp) const noexcept;
 
@@ -185,9 +178,7 @@ private:
   /// An operation with no value (std::nullopt: done) as an Outcome<void>, its failure folded.
   static boxpp::Outcome<void> answered(const std::optional<boxpp::Failure>& failed, Fold fold) noexcept;
 
-  BillingSettings settings_;
   billing::BillingStorage storage_;
-  std::shared_ptr<boxpp::HttpTransport> transport_;
   billing::ledger::LedgerPort ledger_;
   billing::PlayerDirectory players_;
   billing::money::Exchange exchange_;

@@ -30,3 +30,7 @@ billing_generate_clients(
     GENERATED_DIR ${CMAKE_CURRENT_SOURCE_DIR}/generated
     NAMESPACE     billing_api
 )
+
+# BillingService's generated base builds the clients its spec declares (`resources: {clients: …}`, the
+# `client/<name>` keys): it includes their headers and links their code.
+target_link_libraries(BillingService_generated_code PUBLIC billing_clients)

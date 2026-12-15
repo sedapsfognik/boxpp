@@ -22,6 +22,7 @@
 #include <vector>
 
 #include <boxpp/EnumConversions.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 #include <spdlog/spdlog.h>
 
 namespace billing::psps::payplace
@@ -233,7 +234,7 @@ std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
     return std::nullopt;
   }
   // Card payin credentials for every hold, Apple/Google Pay's too (PayplaceCardPp.cpp:48).
-  const std::shared_ptr<billing_api::PayplaceApiApiClient> client = clientFor(billing.transport(), *settings, settings->card().payin());
+  const std::shared_ptr<billing_api::PayplaceApiApiClient> client = clientFor(billing.clientTransport(), *settings, settings->card().payin());
 
   // Every payment whose latest row is DepositWebhookAuthPending, of PayplaceCard or PayplaceAppleGooglePay
   // (PayplaceCardPp.cpp:54-84). NOTE (today): only card deposits wait for a hold (payplace.md N3).
