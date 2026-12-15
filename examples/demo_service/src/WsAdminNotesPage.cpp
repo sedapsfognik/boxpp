@@ -7,7 +7,7 @@
 // on its own, so 1 here is not the public server's Echo. Clients send
 // {"type_id": 1, "data": {"limit": 10}} and get the newest notes back.
 
-BOXPP_WS(DemoService, NotesPage, body)
+BOXPP_WS(DemoService, NotesPage body)
 {
   boxpp::CreateResult<NoteList> notes = demo::storage::latestNotes(*this, body->limit());
   if (!notes.model)

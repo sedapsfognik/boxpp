@@ -6,7 +6,7 @@
 // validated as a uuid before this body runs; the note comes from the `notes`
 // database (the same storage call as GET /notes/{public_id} on the admin HTTP server).
 
-BOXPP_TG_MESSAGE(DemoService, ShowNote, msg)
+BOXPP_TG_MESSAGE(DemoService, boxpp::TgMessage msg, ShowNote model)
 {
   const std::optional<boxpp::CreateResult<Note>> found = demo::storage::findNote(*this, model.public_id());
   if (!found)

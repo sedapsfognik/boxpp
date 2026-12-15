@@ -115,21 +115,6 @@
 // The request as received: nothing to validate; Model is boxpp::HttpRequest.
 #define BOXPP_HTTP_VALIDATE_request(Model) const Model& request = req;
 
-// BOXPP_HTTP_SPLIT_(Model kind) is `Model, kind`: the kind, the parameter's last word, is pasted
-// onto _BOXPP_HTTP_KIND, which expands to a comma and the kind. Only the kinds above have one, so
-// another word leaves the parameter whole and the handler macro gets too few arguments.
-#define headers_BOXPP_HTTP_KIND , headers
-#define body_BOXPP_HTTP_KIND , body
-#define items_BOXPP_HTTP_KIND , items
-#define multipart_BOXPP_HTTP_KIND , multipart
-#define query_BOXPP_HTTP_KIND , query
-#define pathParams_BOXPP_HTTP_KIND , pathParams
-#define request_BOXPP_HTTP_KIND , request
-#define BOXPP_HTTP_SPLIT_(parameter) parameter##_BOXPP_HTTP_KIND
-// BOXPP_HTTP_CALL_(macro, (arguments)) calls `macro` once the arguments are expanded, so the commas
-// BOXPP_HTTP_SPLIT_ made separate them.
-#define BOXPP_HTTP_CALL_(macro, arguments) macro arguments
-
 // The route helper of the handler on the current line (RouteHelper.hpp).
 #define BOXPP_HTTP_HELPER_ BOXPP_CONCAT(HttpRouteHelper_, __LINE__)
 
@@ -190,13 +175,12 @@
                      BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2) BOXPP_HTTP_VALIDATE_##k3(m3) BOXPP_HTTP_VALIDATE_##k4(m4),                      \
                      (BOXPP_PASS_##k1, BOXPP_PASS_##k2, BOXPP_PASS_##k3, BOXPP_PASS_##k4))
 
-// Each `Model kind` parameter split into its model and its kind.
-#define BOXPP_HTTP_1(ServiceType, p1) BOXPP_HTTP_CALL_(BOXPP_HTTP_PAIRS_1_, (ServiceType, BOXPP_HTTP_SPLIT_(p1)))
-#define BOXPP_HTTP_2(ServiceType, p1, p2) BOXPP_HTTP_CALL_(BOXPP_HTTP_PAIRS_2_, (ServiceType, BOXPP_HTTP_SPLIT_(p1), BOXPP_HTTP_SPLIT_(p2)))
-#define BOXPP_HTTP_3(ServiceType, p1, p2, p3)                                                                                                                  \
-  BOXPP_HTTP_CALL_(BOXPP_HTTP_PAIRS_3_, (ServiceType, BOXPP_HTTP_SPLIT_(p1), BOXPP_HTTP_SPLIT_(p2), BOXPP_HTTP_SPLIT_(p3)))
+// Each `Model kind` parameter split into its model and its kind (RouteMacros.hpp, BOXPP_SPLIT_).
+#define BOXPP_HTTP_1(ServiceType, p1) BOXPP_CALL_(BOXPP_HTTP_PAIRS_1_, (ServiceType, BOXPP_SPLIT_(p1)))
+#define BOXPP_HTTP_2(ServiceType, p1, p2) BOXPP_CALL_(BOXPP_HTTP_PAIRS_2_, (ServiceType, BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2)))
+#define BOXPP_HTTP_3(ServiceType, p1, p2, p3) BOXPP_CALL_(BOXPP_HTTP_PAIRS_3_, (ServiceType, BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2), BOXPP_SPLIT_(p3)))
 #define BOXPP_HTTP_4(ServiceType, p1, p2, p3, p4)                                                                                                              \
-  BOXPP_HTTP_CALL_(BOXPP_HTTP_PAIRS_4_, (ServiceType, BOXPP_HTTP_SPLIT_(p1), BOXPP_HTTP_SPLIT_(p2), BOXPP_HTTP_SPLIT_(p3), BOXPP_HTTP_SPLIT_(p4)))
+  BOXPP_CALL_(BOXPP_HTTP_PAIRS_4_, (ServiceType, BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2), BOXPP_SPLIT_(p3), BOXPP_SPLIT_(p4)))
 
 // BOXPP_HTTP(Service[, Model kind]...): up to four parameters, the form picked by their number.
 #define BOXPP_HTTP_PICK_(_1, _2, _3, _4, _5, NAME, ...) NAME

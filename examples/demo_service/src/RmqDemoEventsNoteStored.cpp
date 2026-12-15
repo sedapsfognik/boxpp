@@ -8,7 +8,7 @@
 // `event: const note_stored`. Counts the stored notes in the `cache` Redis
 // (the counter storage); a Redis error nacks the message.
 
-BOXPP_RMQ(DemoService, NoteStored, body)
+BOXPP_RMQ(DemoService, NoteStored body)
 {
   const demo::storage::Counted count = demo::storage::increment(*this, "demo:notes_stored");
   if (count.error)

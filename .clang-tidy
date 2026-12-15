@@ -40,5 +40,5 @@ CheckOptions:
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
   # Macros that paste a parameter kind or an auth type (BOXPP_PASS_body, BOXPP_AUTH_api_key),
   # the internal ones ending in an underscore (BOXPP_HTTP_REGISTER_), and the ones a kind is pasted
-  # in front of (body_BOXPP_HTTP_KIND, which splits BOXPP_HTTP's `Model kind`).
-  readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^(BOXPP_[A-Z0-9_]+_([a-z][A-Za-z_]*)?|[a-z][A-Za-z]*_BOXPP_HTTP_KIND)$'
+  # in front of (body_BOXPP_KIND, which splits a handler macro's `Model kind`).
+  readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^(BOXPP_[A-Z0-9_]+_([a-z][A-Za-z_]*)?|[a-z][A-Za-z]*_BOXPP_KIND)$'

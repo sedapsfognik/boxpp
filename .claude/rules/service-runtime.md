@@ -76,10 +76,14 @@ threads in its destructor, so a half-done `start()` needs no cleanup.
 | Transport | Handler macro (in `src/<Endpoint>.cpp`) | Returns |
 | --- | --- | --- |
 | HTTP | `BOXPP_HTTP(Service[, Model kind]…)`, up to four, each written like a C++ parameter; kinds `request` (the request as received, first), `body`, `items` (a `json::array<Model>` body), `headers`, `query` (query string + path parameters), `multipart` | the endpoint's generated `Result` (`Result::ok(…)`, `Result::notFound("…")`, one constructor per declared status) |
-| WebSocket | `BOXPP_WS(Service, Model, body)` | `boxpp::WsResult<T>` (`makeError(msg, code)`) |
-| RabbitMQ | `BOXPP_RMQ(Service, Model, body)` | `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:`. `makeError` nacks without requeue; `makeRetry` (a transient failure, idempotent handlers only) nacks and requeues |
-| Telegram | `BOXPP_TG_MESSAGE(Service, Model, msg)`, or `BOXPP_TG_MESSAGE(Service)` | nothing; reply with `bot().sendMessage(msg.chatId, …)` |
+| WebSocket | `BOXPP_WS(Service, Model body)` | `boxpp::WsResult<T>` (`makeError(msg, code)`) |
+| RabbitMQ | `BOXPP_RMQ(Service, Model body)` | `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:`. `makeError` nacks without requeue; `makeRetry` (a transient failure, idempotent handlers only) nacks and requeues |
+| Telegram | `BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg, Model model)`, or `BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg)` | nothing; reply with `bot().sendMessage(msg.chatId, …)` |
 | Chron | `BOXPP_CHRON(Service)` | `boxpp::ChronResult::ok()` / `::error(reason)` |
+
+Every handler macro writes its parameters like C++ ones, `Model kind`, the kind being the parameter's
+name from a fixed set per transport (`RouteMacros.hpp`, `BOXPP_SPLIT_`); a word that isn't one doesn't
+compile.
 
 **Handler bodies return errors and never try/catch; a guard catches what escapes.** A handler
 returns its transport's error (`Result::<status>(…)`, `WsResult::makeError`,

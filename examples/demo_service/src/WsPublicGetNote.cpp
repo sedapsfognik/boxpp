@@ -8,7 +8,7 @@
 // {"type_id": 2, "id": …, "data": {"public_id": "…"}} and get the Note back, or
 // error 404 for an unknown public id.
 
-BOXPP_WS(DemoService, GetNote, body)
+BOXPP_WS(DemoService, GetNote body)
 {
   std::optional<boxpp::CreateResult<Note>> found = demo::storage::findNote(*this, body->public_id());
   if (!found)

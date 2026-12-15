@@ -7,7 +7,7 @@
 // Queue payment_events, message WithdrawalPaid (`event: withdrawal_paid`): the RabbitMQ twin of
 // POST /withdrawal/pay. Publishes an EntryPosted to ledger.events.
 
-BOXPP_RMQ(LedgerService, WithdrawalPaid, body)
+BOXPP_RMQ(LedgerService, WithdrawalPaid body)
 {
   if (!body)
   {

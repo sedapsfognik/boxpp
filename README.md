@@ -1763,7 +1763,7 @@ refused at the handshake. The handler:
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/WsPublicGetNote.hpp"
 
-BOXPP_WS(DemoService, GetNote, body)      // body: the validated GetNote
+BOXPP_WS(DemoService, GetNote body)      // body: the validated GetNote
 {
   auto found = demo::storage::findNote(*this, body->public_id());
   if (!found)
@@ -1823,7 +1823,7 @@ and several messages on a queue are one family with their field fixed.
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoCommandsStoreNote.hpp"
 
-BOXPP_RMQ(DemoService, StoreNote, body)    // body: the validated StoreNote
+BOXPP_RMQ(DemoService, StoreNote body)    // body: the validated StoreNote
 {
   auto stored = demo::storage::createNote(*this, *body->note());
   if (!stored.model)
@@ -1903,7 +1903,7 @@ tgbot/main/text:                    # any text that is not a command, on the mai
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/TgSupportLatestNotes.hpp"
 
-BOXPP_TG_MESSAGE(DemoService, LatestNotes, msg)   // model: the validated LatestNotes
+BOXPP_TG_MESSAGE(DemoService, boxpp::TgMessage msg, LatestNotes model)   // model: the validated LatestNotes
 {
   auto notes = demo::storage::latestNotes(*this, model.limit());
   bot().sendMessage(msg.chatId, …);               // bot(): the bot that received it

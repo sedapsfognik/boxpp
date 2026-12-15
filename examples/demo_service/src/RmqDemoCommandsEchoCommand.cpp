@@ -6,7 +6,7 @@
 // validated as an EchoCommand before this body runs. The Echoed event goes to
 // demo.events / demo.events.echoed — and comes back on demo_events.
 
-BOXPP_RMQ(DemoService, EchoCommand, body)
+BOXPP_RMQ(DemoService, EchoCommand body)
 {
   return boxpp::RmqResult<Echoed>(EchoedValidator::create(body->text()).model);
 }
