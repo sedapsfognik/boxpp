@@ -1,4 +1,4 @@
-#include "billing/transport/ProviderClientSettings.hpp"
+#include "billing/transport/PspClientSettings.hpp"
 
 #include <optional>
 #include <string>
@@ -9,7 +9,7 @@
 namespace billing
 {
 
-ClientSettings providerClientSettings(const billing_api::Url& baseUrl, const std::chrono::milliseconds timeout) noexcept
+ClientSettings pspClientSettings(const billing_api::Url& baseUrl, const std::chrono::milliseconds timeout) noexcept
 {
   const boxpp::CreateResult<ClientSettings> settings = ClientSettingsValidator::create({
     .base_url = baseUrl.value(),
@@ -18,7 +18,7 @@ ClientSettings providerClientSettings(const billing_api::Url& baseUrl, const std
   });
   if (!settings.ok() || !settings.model)
   {
-    boxpp::fatal("a provider's client settings: " + settings.error.value_or("refused"));
+    boxpp::fatal("a PSP's client settings: " + settings.error.value_or("refused"));
   }
   return *settings.model;
 }

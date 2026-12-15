@@ -14,7 +14,7 @@
 #include "billing/psps/payplay/PayplayWebhooks.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/transport/HeaderTransport.hpp"
-#include "billing/transport/ProviderClientSettings.hpp"
+#include "billing/transport/PspClientSettings.hpp"
 #include "generated/cpp/clients/PayplayApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
@@ -69,7 +69,7 @@ std::shared_ptr<billing_api::PayplayApiApiClient> clientOf(const BillingService&
                                                                  {"authorization", "Bearer " + settings->api_key()},
                                                                });
   // Today's timeout is cpprest's default, 30 s; no retries, as today.
-  return std::make_shared<billing_api::PayplayApiApiClient>(authenticated, providerClientSettings(settings->base_url(), std::chrono::milliseconds(30000)));
+  return std::make_shared<billing_api::PayplayApiApiClient>(authenticated, pspClientSettings(settings->base_url(), std::chrono::milliseconds(30000)));
 }
 
 /// Today's provider-currency check (getPspCurrencies, ExchangeCalculator.cpp:201-213): the

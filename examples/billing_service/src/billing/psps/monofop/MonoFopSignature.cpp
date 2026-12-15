@@ -4,7 +4,7 @@
 #include "billing/core/Failures.hpp"
 #include "billing/crypto/Hashing.hpp"
 #include "billing/transport/HeaderTransport.hpp"
-#include "billing/transport/ProviderClientSettings.hpp"
+#include "billing/transport/PspClientSettings.hpp"
 #include "generated/cpp/clients/MonobankApiApiClient.hpp"
 #include "generated/cpp/models/psps/MonoFopPublicKey.hpp"
 
@@ -45,7 +45,7 @@ boxpp::Outcome<std::string> fetchPublicKey(const BillingService& billing, const 
                                                              {"x-token", settings.secret_key()},
                                                              {"content-type", "application/json"},
                                                            });
-  const billing_api::MonobankApiApiClient monobank(transport, providerClientSettings(settings.merchant_api_base_url(), settings.timeout()));
+  const billing_api::MonobankApiApiClient monobank(transport, pspClientSettings(settings.merchant_api_base_url(), settings.timeout()));
   const boxpp::ClientResult<MonoFopPublicKey> answer = monobank.publicKey();
   if (!answer.ok() || !answer.data)
   {

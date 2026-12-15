@@ -3,7 +3,7 @@
 #include "billing/psps/fourbill/FourBillAuthentication.hpp"
 #include "billing/psps/fourbill/FourBillRefusals.hpp"
 #include "billing/psps/fourbill/FourBillTransport.hpp"
-#include "billing/transport/ProviderClientSettings.hpp"
+#include "billing/transport/PspClientSettings.hpp"
 #include "generated/cpp/clients/FourBillApiApiClient.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 
@@ -21,7 +21,7 @@ namespace
 std::shared_ptr<billing_api::FourBillApiApiClient> clientOf(const std::shared_ptr<boxpp::HttpTransport>& shared, const FourBillSettings& settings) noexcept
 {
   return std::make_shared<billing_api::FourBillApiApiClient>(std::make_shared<FourBillTransport>(shared),
-                                                             providerClientSettings(settings.base_url(), settings.timeout()));
+                                                             pspClientSettings(settings.base_url(), settings.timeout()));
 }
 
 } // namespace

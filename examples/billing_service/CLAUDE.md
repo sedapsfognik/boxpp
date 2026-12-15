@@ -50,6 +50,9 @@ composed spec).
 
 ## Rules
 
+- **A payment service provider is `psp` in every name** (types `Psp…`, functions and variables `psp…`,
+  folders `psps/`, tables and columns `psp…`); "provider" only as an English word in prose. Kept: the wire
+  enum values marked TODO(billing), Payplace's own resolution names, the ledger's `provider` field.
 - **Billing decides, the ledger books.** No balance lives here. Every balance effect is a ledger posting
   written to the outbox (`ledger_posting`) in the same transaction as the status row that causes it
   (`payments::record`), delivered right after the commit (`ledger::deliverFor`) and retried by
