@@ -67,5 +67,11 @@
       "tls": false,
       "heartbeat": 60
     }
-  ]
+  ],
+  "service": {
+    "lock_timeout": 500,
+    "max_retries": 10,
+    "reconcile_overlap": 10000,
+    "reconcile_batch": 1000
+  }
 }

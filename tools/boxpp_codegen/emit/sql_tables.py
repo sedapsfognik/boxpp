@@ -41,6 +41,7 @@ _EXTRA_TYPES = {
 # A table-level CHECK, which ddl2cpp may fail on (`= ANY ((ARRAY[…])::text[])`) and skip the whole table.
 _PG_CHECK = re.compile(r"^\s+CONSTRAINT \S+ CHECK \(")
 _PG_DEFAULT_NOT_NULL = re.compile(r"^(\s+\S+\s.*?)\s+(DEFAULT\s+.+?)\s+NOT NULL(,?)\s*$")
+_PG_NAMED_NOT_NULL = re.compile(r"\bCONSTRAINT \w+ NOT NULL\b")
 
 
 def normalize(ddl: str, dialect: str) -> str:
@@ -55,6 +56,9 @@ def normalize(ddl: str, dialect: str) -> str:
                 out[-1] = out[-1].rstrip()[:-1]
             continue
         line = re.sub(r"\bCREATE TABLE (?:ONLY )?public\.", "CREATE TABLE ", line)
+        # PostgreSQL 18 names NOT NULL constraints, and pg_dump writes a name that isn't the default
+        # one (`CONSTRAINT ledger_account_type_id_not_null1 NOT NULL`): ddl2cpp knows only NOT NULL.
+        line = _PG_NAMED_NOT_NULL.sub("NOT NULL", line)
         m = _PG_DEFAULT_NOT_NULL.match(line)
         if m:
             line = f"{m.group(1)} NOT NULL {m.group(2)}{m.group(3)}"

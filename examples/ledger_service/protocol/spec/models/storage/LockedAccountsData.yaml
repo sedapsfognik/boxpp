@@ -1,0 +1,6 @@
+name: LockedAccountsData
+type: object
+description: A posting's accounts, resolved and locked, and the journal entry already posted under its idempotency key, read under those locks
+properties:
+  accounts: array<AccountData> # in the order the posting asked for them
+  posted_before: optional<PostedEntryData> # absent: the key is new

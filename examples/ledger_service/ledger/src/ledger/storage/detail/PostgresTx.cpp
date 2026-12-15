@@ -3,10 +3,14 @@
 // Generated at build time from db/ledger/schema.sql: db::ledger::LedgerAccount, …
 #include "AccountDataValidator.hpp"
 #include "JournalEntryHeaderDataValidator.hpp"
+#include "LockedAccountsDataValidator.hpp"
+#include "PostedEntryDataValidator.hpp"
 #include "WrittenJournalEntryDataValidator.hpp"
 #include "db/ledger.h"
 #include "generated/cpp/enums/AccountStatusConversions.hpp"
+#include "generated/cpp/types/RequestHash.hpp"
 #include "ledger/core/AsResult.hpp"
+#include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/JsonText.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
@@ -84,9 +88,13 @@ std::string preparedName(const std::string& sql) noexcept
 }
 
 // What an owned transaction runs first, and how long a posting waits for an account another posting
-// holds: half a second, since a request over a second is worse than an Unavailable the caller
-// retries (a lock timeout isn't retried). SET LOCAL lasts until the transaction ends.
-const std::vector<std::string> kBeginStatements{"BEGIN", "SET LOCAL lock_timeout = '500ms'"};
+// holds (LedgerSettings.lock_timeout; a lock timeout isn't retried). SET LOCAL lasts until the
+// transaction ends.
+std::vector<std::string> beginStatements(const ledger_api::LockTimeout& lockTimeout) noexcept
+{
+  const std::int64_t milliseconds = lockTimeout.value().count();
+  return {"BEGIN", "SET LOCAL lock_timeout = '" + std::to_string(milliseconds) + "ms'"};
+}
 
 // Prepares `sql` on the connection under `name` unless it already is: once per connection (the
 // first time it sees the text; a posting's statements take a few shapes), so PostgreSQL plans it
@@ -127,47 +135,59 @@ PgResult nextPipelineResult(PGconn* const handle) noexcept
   return result;
 }
 
-// Runs `before`, the prepared statement `sql` with `parameters`, then `after`, in one round trip
-// (libpq's pipeline mode): PostgreSQL runs them in order, and once one fails it skips the rest. The
-// answer is the first that failed, else the statement's result; `afterOk` says whether every
-// statement of `after` ran.
-PgResult executePipelined(PGconn* const handle,
-                          const std::vector<std::string>& before,
-                          const std::string& sql,
-                          const Parameters& parameters,
-                          const std::vector<std::string>& after,
-                          bool& afterOk) noexcept
+// Runs `before`, the prepared `statements` (each its SQL and parameters), then `after`, in one round
+// trip (libpq's pipeline mode): PostgreSQL runs them in order, and once one fails it skips the rest.
+// The answers are the statements' results in order up to the first that failed, which may be one of
+// `before`'s (then it is the only answer); none when nothing could be sent. `afterOk` says whether
+// every statement of `after` ran.
+std::vector<PgResult> executePipelinedStatements(PGconn* const handle,
+                                                 const std::vector<std::string>& before,
+                                                 const std::vector<std::pair<std::string, Parameters>>& statements,
+                                                 const std::vector<std::string>& after,
+                                                 bool& afterOk) noexcept
 {
   afterOk = false;
-  // libpq counts parameters in an int: a posting has a few dozen values, far below its limit.
-  const std::uint64_t count = parameters.size();
-  const std::string name    = preparedName(sql);
-  if (count > 65535 || !prepareOnce(handle, name, sql, count))
+  std::vector<std::string> names;
+  std::vector<std::vector<const char*>> values;
+  for (const auto& [sql, parameters] : statements)
   {
-    return PgResult(nullptr, PQclear);
-  }
-  std::vector<const char*> values;
-  values.reserve(parameters.size());
-  for (const std::optional<std::string>& value : parameters)
-  {
-    values.push_back(value ? value->c_str() : nullptr);
+    // libpq counts parameters in an int: a posting has a few dozen values, far below its limit.
+    const std::uint64_t count = parameters.size();
+    const std::string name    = preparedName(sql);
+    if (count > 65535 || !prepareOnce(handle, name, sql, count))
+    {
+      return {};
+    }
+    std::vector<const char*> statementValues;
+    statementValues.reserve(parameters.size());
+    for (const std::optional<std::string>& value : parameters)
+    {
+      statementValues.push_back(value ? value->c_str() : nullptr);
+    }
+    names.push_back(name);
+    values.push_back(std::move(statementValues));
   }
   if (PQenterPipelineMode(handle) != 1)
   {
-    return PgResult(nullptr, PQclear);
+    return {};
   }
   bool sent = true;
   for (const std::string& statement : before)
   {
     sent = sent && PQsendQueryParams(handle, statement.c_str(), 0, nullptr, nullptr, nullptr, nullptr, 0) == 1;
   }
-  sent = sent && PQsendQueryPrepared(handle, name.c_str(), static_cast<int>(count), values.data(), nullptr, nullptr, 0) == 1;
+  for (std::uint64_t index = 0; index < statements.size(); ++index)
+  {
+    const std::vector<const char*>& statementValues = values.at(index);
+    sent =
+      sent && PQsendQueryPrepared(handle, names.at(index).c_str(), static_cast<int>(statementValues.size()), statementValues.data(), nullptr, nullptr, 0) == 1;
+  }
   for (const std::string& statement : after)
   {
     sent = sent && PQsendQueryParams(handle, statement.c_str(), 0, nullptr, nullptr, nullptr, nullptr, 0) == 1;
   }
   sent = sent && PQpipelineSync(handle) == 1;
-  PgResult answer(nullptr, PQclear);
+  std::vector<PgResult> answers;
   bool failed = !sent;
   if (sent)
   {
@@ -177,14 +197,17 @@ PgResult executePipelined(PGconn* const handle,
       if (!failed && (!result || PQresultStatus(result.get()) != PGRES_COMMAND_OK))
       {
         failed = true;
-        answer = std::move(result);
+        answers.push_back(std::move(result));
       }
     }
-    PgResult result = nextPipelineResult(handle);
-    if (!failed)
+    for (std::uint64_t index = 0; index < statements.size(); ++index)
     {
-      failed = !result || PQresultStatus(result.get()) != PGRES_TUPLES_OK;
-      answer = std::move(result);
+      PgResult result = nextPipelineResult(handle);
+      if (!failed)
+      {
+        failed = !result || PQresultStatus(result.get()) != PGRES_TUPLES_OK;
+        answers.push_back(std::move(result));
+      }
     }
     afterOk = !failed;
     for (std::uint64_t index = 0; index < after.size(); ++index)
@@ -195,7 +218,26 @@ PgResult executePipelined(PGconn* const handle,
     const PgResult sync(PQgetResult(handle), PQclear); // PGRES_PIPELINE_SYNC, which no null follows
   }
   PQexitPipelineMode(handle);
-  return answer;
+  return answers;
+}
+
+// The same for one prepared statement: the first failure, else the statement's result; null when
+// nothing could be sent.
+PgResult executePipelined(PGconn* const handle,
+                          const std::vector<std::string>& before,
+                          const std::string& sql,
+                          const Parameters& parameters,
+                          const std::vector<std::string>& after,
+                          bool& afterOk) noexcept
+{
+  std::vector<PgResult> answers = executePipelinedStatements(handle, before, {{sql, parameters}}, after, afterOk);
+  return answers.empty() ? PgResult(nullptr, PQclear) : std::move(answers.at(0));
+}
+
+// The answer at `index` of a pipeline, or null when it never came (an earlier one failed).
+const PGresult* answerAt(const std::vector<PgResult>& answers, const std::uint64_t index) noexcept
+{
+  return index < answers.size() ? answers.at(index).get() : nullptr;
 }
 
 template<typename Text>
@@ -433,9 +475,68 @@ StorageResult<std::optional<AccountData>> accountRow(const PGresult* const resul
                     : StorageResult<std::optional<AccountData>>::fail(StorageFault::Corrupt, data.error);
 }
 
+// The rows of resolveAndLockStatement's answer, in the order of `accounts`; nullopt when one was
+// created by another posting after the statement's snapshot (the caller runs it again).
+StorageResult<std::optional<std::vector<AccountData>>> lockedRowsFrom(const PGresult* const result, const std::vector<Account>& accounts) noexcept
+{
+  if (static_cast<std::uint64_t>(PQntuples(result)) != accounts.size())
+  {
+    return StorageResult<std::optional<std::vector<AccountData>>>::fail(StorageFault::Failed,
+                                                                        "resolving the posting's accounts answered the wrong number of rows");
+  }
+  std::vector<AccountData> rows;
+  for (std::uint64_t index = 0; index < accounts.size(); ++index)
+  {
+    const StorageResult<std::optional<AccountData>> row = accountRow(result, static_cast<std::int32_t>(index), accounts.at(index));
+    const std::optional<AccountData>* const read        = valueOf(row);
+    if (!read)
+    {
+      return StorageResult<std::optional<std::vector<AccountData>>>::fail(failureOf(row));
+    }
+    if (!*read)
+    {
+      return StorageResult<std::optional<std::vector<AccountData>>>::of(std::nullopt);
+    }
+    rows.push_back(**read);
+  }
+  return StorageResult<std::optional<std::vector<AccountData>>>::of(std::move(rows));
+}
+
+// The journal entry posted under a key, locked: its id and request hash ($1, the key).
+std::string postedUnderKeyStatement(const IdempotencyKey& key, Parameters& parameters) noexcept
+{
+  return "SELECT id, request_hash FROM ledger_journal_entry WHERE idempotency_key = " + text(parameters, key.value()) + " FOR UPDATE";
+}
+
+// postedUnderKeyStatement's answer: the entry, or nullopt when the key is new.
+StorageResult<std::optional<PostedEntryData>> postedEntryFrom(const PGresult* const result) noexcept
+{
+  if (PQntuples(result) == 0)
+  {
+    return StorageResult<std::optional<PostedEntryData>>::of(std::nullopt);
+  }
+  const std::optional<std::int64_t> id               = signedIn(PQgetvalue(result, 0, 0));
+  const std::optional<JournalEntryId> journalEntryId = id && *id > 0 ? JournalEntryId::create(static_cast<std::uint64_t>(*id)).value : std::nullopt;
+  const std::optional<ledger_api::RequestHash> hash  = ledger_api::RequestHash::create(std::string(PQgetvalue(result, 0, 1))).value;
+  if (!journalEntryId || !hash)
+  {
+    return StorageResult<std::optional<PostedEntryData>>::fail(StorageFault::Corrupt, "ledger_journal_entry row breaks its model");
+  }
+  const Result<PostedEntryData> data = asResult(PostedEntryDataValidator::create({
+    .id           = *journalEntryId,
+    .request_hash = *hash,
+  }));
+  return data.value ? StorageResult<std::optional<PostedEntryData>>::of(*data.value)
+                    : StorageResult<std::optional<PostedEntryData>>::fail(StorageFault::Corrupt, data.error);
+}
+
 } // namespace
 
-PostgresTx::PostgresTx(Lease lease, sqlpp::postgresql::connection& connection) noexcept : lease_(std::move(lease)), connection_(connection), owned_(true)
+PostgresTx::PostgresTx(Lease lease, sqlpp::postgresql::connection& connection, const ledger_api::LockTimeout& lockTimeout) noexcept
+  : lease_(std::move(lease))
+  , connection_(connection)
+  , beginStatements_(beginStatements(lockTimeout))
+  , owned_(true)
 {
 }
 
@@ -478,39 +579,78 @@ StorageResult<std::vector<AccountData>> PostgresTx::resolveAndLockAccounts(const
     Parameters parameters;
     const std::string sql = resolveAndLockStatement(accounts, parameters);
     bool unused           = false;
-    const PgResult result = executePipelined(handle, begun_ ? std::vector<std::string>{} : kBeginStatements, sql, parameters, {}, unused);
+    const PgResult result = executePipelined(handle, begun_ ? std::vector<std::string>{} : beginStatements_, sql, parameters, {}, unused);
     begun_                = true; // sent: whatever it answered, the connection is in a transaction or the transaction is lost
     if (!result || PQresultStatus(result.get()) != PGRES_TUPLES_OK)
     {
       return StorageResult<std::vector<AccountData>>::fail(failureOfResult(result.get(), handle));
     }
-    if (static_cast<std::uint64_t>(PQntuples(result.get())) != accounts.size())
+    const StorageResult<std::optional<std::vector<AccountData>>> rows = lockedRowsFrom(result.get(), accounts);
+    const std::optional<std::vector<AccountData>>* const read         = valueOf(rows);
+    if (!read)
     {
-      return StorageResult<std::vector<AccountData>>::fail(StorageFault::Failed, "resolving the posting's accounts answered the wrong number of rows");
+      return StorageResult<std::vector<AccountData>>::fail(failureOf(rows));
     }
-    std::vector<AccountData> rows;
-    bool complete = true;
-    for (std::uint64_t index = 0; index < accounts.size(); ++index)
+    if (*read)
     {
-      const StorageResult<std::optional<AccountData>> row = accountRow(result.get(), static_cast<std::int32_t>(index), accounts.at(index));
-      const std::optional<AccountData>* const read        = valueOf(row);
-      if (!read)
-      {
-        return StorageResult<std::vector<AccountData>>::fail(failureOf(row));
-      }
-      if (!*read)
-      {
-        complete = false;
-        break;
-      }
-      rows.push_back(**read);
-    }
-    if (complete)
-    {
-      return StorageResult<std::vector<AccountData>>::of(std::move(rows));
+      return StorageResult<std::vector<AccountData>>::of(**read);
     }
   }
   return StorageResult<std::vector<AccountData>>::fail(StorageFault::Retryable, "a posting's new account was neither created nor found");
+}
+
+StorageResult<LockedAccountsData> PostgresTx::lockAccountsAndFindPosted(const std::vector<Account>& accounts, const IdempotencyKey& key) noexcept
+{
+  if (accounts.empty())
+  {
+    return StorageTx::lockAccountsAndFindPosted(accounts, key);
+  }
+  PGconn* const handle = connection_.native_handle();
+  // As resolveAndLockAccounts, with the key's journal entry read in the same round trip, after the
+  // locks (PostgreSQL runs a pipeline's statements in order).
+  for (std::uint32_t attempt = 0; attempt < 3; ++attempt)
+  {
+    Parameters lockParameters;
+    const std::string lockSql = resolveAndLockStatement(accounts, lockParameters);
+    Parameters keyParameters;
+    const std::string keySql            = postedUnderKeyStatement(key, keyParameters);
+    bool unused                         = false;
+    const std::vector<PgResult> answers = executePipelinedStatements(
+      handle, begun_ ? std::vector<std::string>{} : beginStatements_, {{lockSql, lockParameters}, {keySql, keyParameters}}, {}, unused);
+    begun_                       = true; // sent: whatever it answered, the connection is in a transaction or the transaction is lost
+    const PGresult* const locked = answerAt(answers, 0);
+    if (!locked || PQresultStatus(locked) != PGRES_TUPLES_OK)
+    {
+      return StorageResult<LockedAccountsData>::fail(failureOfResult(locked, handle));
+    }
+    const StorageResult<std::optional<std::vector<AccountData>>> rows = lockedRowsFrom(locked, accounts);
+    const std::optional<std::vector<AccountData>>* const read         = valueOf(rows);
+    if (!read)
+    {
+      return StorageResult<LockedAccountsData>::fail(failureOf(rows));
+    }
+    if (!*read)
+    {
+      continue;
+    }
+    const PGresult* const found = answerAt(answers, 1);
+    if (!found || PQresultStatus(found) != PGRES_TUPLES_OK)
+    {
+      return StorageResult<LockedAccountsData>::fail(failureOfResult(found, handle));
+    }
+    const StorageResult<std::optional<PostedEntryData>> posted = postedEntryFrom(found);
+    const std::optional<PostedEntryData>* const postedBefore   = valueOf(posted);
+    if (!postedBefore)
+    {
+      return StorageResult<LockedAccountsData>::fail(failureOf(posted));
+    }
+    return StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
+                                                               .accounts      = **read,
+                                                               .posted_before = *postedBefore,
+                                                             }),
+                                                             "locked accounts and the entry posted before"));
+  }
+  return StorageResult<LockedAccountsData>::fail(StorageFault::Retryable, "a posting's new account was neither created nor found");
 }
 
 StorageResult<std::vector<AccountData>> PostgresTx::lockAccounts(const std::vector<AccountId>& sortedIds) noexcept
@@ -622,7 +762,7 @@ StorageResult<WrittenJournalEntryData> PostgresTx::writeJournalEntry(const Journ
   const bool commits    = owned_;
   bool committed        = false;
   const PgResult result = executePipelined(handle,
-                                           begun_ ? std::vector<std::string>{} : kBeginStatements,
+                                           begun_ ? std::vector<std::string>{} : beginStatements_,
                                            sql,
                                            parameters,
                                            commits ? std::vector<std::string>{"COMMIT"} : std::vector<std::string>{},
@@ -726,7 +866,7 @@ StorageStatus PostgresTx::beginIfNeeded() noexcept
     return std::nullopt;
   }
   begun_ = true;
-  return execute(connection_, kBeginStatements.at(0) + "; " + kBeginStatements.at(1));
+  return execute(connection_, beginStatements_.at(0) + "; " + beginStatements_.at(1));
 }
 
 } // namespace ledger::pg

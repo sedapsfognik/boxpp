@@ -85,6 +85,12 @@ variable "http_keep_alive_requests" {
   default     = 1000
 }
 
+variable "service_settings" {
+  description = "The service's own settings (the settings JSON's `service` section), as the model its spec names with `settings: <Model>`; required then (the service refuses to start without it), and null for a spec that names none"
+  type        = any
+  default     = null
+}
+
 variable "chron_pool_size" {
   description = "Each database's pool_size on the chron pod: it runs the jobs, not the traffic, so its connections are better spent on the API pods"
   type        = number
@@ -210,7 +216,8 @@ resource "random_password" "http_api_key" {
 locals {
   api_keys = { for n in local.resources.http : n => lookup(var.http_api_keys, n, random_password.http_api_key[n].result) }
 
-  settings = {
+  # The service's own section is left out when null, merged in as a list like keep_alive_requests.
+  settings = merge({
     base = {
       service_name       = local.snake
       crash_dumps_folder = "/app/crashes"
@@ -235,7 +242,7 @@ locals {
     }, [for requests in [var.http_keep_alive_requests] : { keep_alive_requests = requests } if requests != null]...)]
     postgres = [for n in local.resources.postgres : var.postgres[n].settings]
     rabbitmq = [for n in local.resources.rabbitmq : module.rabbitmq[n].settings]
-  }
+  }, [for own in [var.service_settings] : { service = own } if own != null]...)
 
   chron_settings = merge(local.settings, {
     base     = merge(local.settings.base, { chron_enabled = true })

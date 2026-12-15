@@ -183,9 +183,15 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 
 ## Service specs
 
-A service spec has `name:`, `type: service`, `resources:` and then one key per
-endpoint. `operationId:` is optional (a name is derived from the key); `summary:`
+A service spec has `name:`, `type: service`, `resources:`, optionally `settings:`, and then one key
+per endpoint. `operationId:` is optional (a name is derived from the key); `summary:`
 and `description:` are documentation.
+
+`settings: <Model>` names the service's own settings, a model of its protocol (`spec/models/…`). The
+settings JSON carries them in its `service` section, required when the spec names a model and
+refused when it doesn't; the generated service validates them in `start()` and hands them out as
+`serviceSettings()`. A value the service runs by (a timeout, a retry count, a batch size) belongs
+there, not in a constant. `spec/service.py` `service_settings()` reads the key.
 
 ```yaml
 resources:            # every kind is a list of names; each name needs a settings entry

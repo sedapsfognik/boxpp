@@ -1,12 +1,12 @@
 #include "ledger/core/AsCents.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
-#include "ledger/reconcile/DefaultReconcileOptions.hpp"
 #include "ledger/reconcile/IsClean.hpp"
 #include "ledger/reconcile/Reconciler.hpp"
 #include "support/LedgerAnswers.hpp"
 #include "support/MemoryLedger.hpp"
 #include "support/TestAccess.hpp"
 #include "support/TestAccounts.hpp"
+#include "support/TestReconcileOptions.hpp"
 
 #include <cstdint>
 #include <string>
@@ -65,7 +65,7 @@ TEST(Reconcile, ChecksOwnerExistence)
   memoryLedger.fund(1, 100);
   memoryLedger.fund(666, 1);
   Reconciler reconciler(*memoryLedger.catalog, *memoryLedger.storage, *memoryLedger.storage);
-  const Reconciliation reconciliation(defaultReconcileOptions(),
+  const Reconciliation reconciliation(test::testReconcileOptions(),
                                       [](OwnerType, const OwnerId& id) noexcept
                                       {
                                         return id.value() != 666;

@@ -5,6 +5,7 @@
 #include "AccountWriteDataValidator.hpp"
 #include "JournalEntryLinkValidator.hpp"
 #include "JournalEntryWriteDataValidator.hpp"
+#include "LockedAccountsDataValidator.hpp"
 #include "NewJournalEntryDataValidator.hpp"
 #include "PostedTransferValidator.hpp"
 #include "PostingLegDataValidator.hpp"
@@ -35,6 +36,39 @@ namespace ledger
 namespace
 {
 
+// The answer to a request whose key `before` was posted under: AlreadyPosted for the same request,
+// IdempotencyConflict for a different one.
+PostingOutcome answerToKeyUsedBefore(const IdempotencyKey& key,
+                                     const JournalEntryId& before,
+                                     const ledger_api::RequestHash& beforeHash,
+                                     const std::string& requestHash) noexcept
+{
+  return beforeHash.value() != requestHash
+           ? outcome(PostingResult::IdempotencyConflict, "idempotency key " + key.value() + " was used for a different request", before)
+           : outcome(PostingResult::AlreadyPosted, {}, before);
+}
+
+// The posting's accounts resolved and locked, and with a key, the journal entry already posted under
+// it (one round trip where the storage can).
+StorageResult<LockedAccountsData> lockAccounts(StorageTx& tx, const std::vector<Account>& accounts, const std::optional<IdempotencyKey>& key) noexcept
+{
+  if (key)
+  {
+    return tx.lockAccountsAndFindPosted(accounts, *key);
+  }
+  const StorageResult<std::vector<AccountData>> locked = tx.resolveAndLockAccounts(accounts);
+  const std::vector<AccountData>* const lockedRows     = valueOf(locked);
+  if (!lockedRows)
+  {
+    return StorageResult<LockedAccountsData>::fail(failureOf(locked));
+  }
+  return StorageResult<LockedAccountsData>::of(expectValid(LockedAccountsDataValidator::create({
+                                                             .accounts      = *lockedRows,
+                                                             .posted_before = std::nullopt,
+                                                           }),
+                                                           "a posting's locked accounts"));
+}
+
 // AlreadyPosted / IdempotencyConflict for a key used before, nullopt when it's new.
 StorageResult<std::optional<PostingOutcome>> checkIdempotency(StorageTx& tx, const IdempotencyKey& key, const std::string& requestHash) noexcept
 {
@@ -48,11 +82,7 @@ StorageResult<std::optional<PostingOutcome>> checkIdempotency(StorageTx& tx, con
   {
     return StorageResult<std::optional<PostingOutcome>>::of(std::nullopt);
   }
-  const JournalEntryHeaderData& before = **header;
-  return StorageResult<std::optional<PostingOutcome>>::of(
-    before.request_hash().value() != requestHash
-      ? outcome(PostingResult::IdempotencyConflict, "idempotency key " + key.value() + " was used for a different request", before.id())
-      : outcome(PostingResult::AlreadyPosted, {}, before.id()));
+  return StorageResult<std::optional<PostingOutcome>>::of(answerToKeyUsedBefore(key, (*header)->id(), (*header)->request_hash(), requestHash));
 }
 
 // The link from a journal entry to one it acts on (a rollback's target).
@@ -195,14 +225,18 @@ std::optional<PostingOutcome> PostingRun::lockDeclaredAccounts() noexcept
   }
   declared.insert(spec_.close_after().begin(), spec_.close_after().end());
 
-  // One call: every account resolved (created where new) and locked in ascending id order.
+  // One call: every account resolved (created where new) and locked in ascending id order, and with
+  // a key, the journal entry already posted under it, read under those locks (one round trip on
+  // PostgreSQL).
   const std::vector<Account> accounts(declared.begin(), declared.end());
-  const StorageResult<std::vector<AccountData>> locked = tx_.resolveAndLockAccounts(accounts);
-  const std::vector<AccountData>* const lockedRows     = valueOf(locked);
-  if (!lockedRows)
+  const StorageResult<LockedAccountsData> locked = lockAccounts(tx_, accounts, spec_.idempotency_key());
+  const LockedAccountsData* const lockedData     = valueOf(locked);
+  if (!lockedData)
   {
     return storageOutcome(failureOf(locked));
   }
+  postedUnderKey_                                  = lockedData->posted_before();
+  const std::vector<AccountData>* const lockedRows = &lockedData->accounts();
   if (lockedRows->size() != accounts.size())
   {
     return outcome(PostingResult::Unavailable, "resolveAndLockAccounts returned the wrong number of rows");
@@ -227,6 +261,11 @@ StorageResult<std::optional<PostingOutcome>> PostingRun::postedBefore() noexcept
       return idempotent;
     }
   }
+  return reversedBefore();
+}
+
+StorageResult<std::optional<PostingOutcome>> PostingRun::reversedBefore() noexcept
+{
   if (reverses_)
   {
     const StorageResult<std::optional<JournalEntryId>> reversal = tx_.findReversalOf(*reverses_);
@@ -245,7 +284,13 @@ StorageResult<std::optional<PostingOutcome>> PostingRun::postedBefore() noexcept
 
 std::optional<PostingOutcome> PostingRun::answerIfPostedBefore() noexcept
 {
-  const StorageResult<std::optional<PostingOutcome>> before = postedBefore();
+  // The key was looked up with the locks (lockDeclaredAccounts).
+  const std::optional<IdempotencyKey>& key = spec_.idempotency_key();
+  if (key && postedUnderKey_)
+  {
+    return answerToKeyUsedBefore(*key, postedUnderKey_->id(), postedUnderKey_->request_hash(), requestHash_);
+  }
+  const StorageResult<std::optional<PostingOutcome>> before = reversedBefore();
   const std::optional<PostingOutcome>* const answer         = valueOf(before);
   if (!answer)
   {

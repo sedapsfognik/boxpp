@@ -83,6 +83,12 @@ variable "database_aliases" {
   default     = {}
 }
 
+variable "service_settings" {
+  description = "The service's own settings (the settings JSON's `service` section), as the model its spec names with `settings: <Model>`; required then (the service refuses to start without it), and null for a spec that names none"
+  type        = any
+  default     = null
+}
+
 variable "health_check" {
   description = "Docker healthcheck the apply waits on; default: any HTTP answer from the first HTTP server; [] for none"
   type        = list(string)
@@ -198,7 +204,9 @@ locals {
 
   api_keys = { for n in local.resources.http : n => lookup(var.http_api_keys, n, random_password.http_api_key[n].result) }
 
-  settings = {
+  # The service's own section is left out when null (the settings refuse a null), merged in as a
+  # list so its numbers stay numbers.
+  settings = merge({
     base = {
       service_name       = local.snake
       crash_dumps_folder = "/app/crashes"
@@ -230,7 +238,7 @@ locals {
       log_commands    = true
       log_messages    = true
     } if contains(keys(var.tgbot_tokens), n)]
-  }
+  }, [for own in [var.service_settings] : { service = own } if own != null]...)
 
   first_http   = length(local.resources.http) > 0 ? local.http_ports[local.resources.http[0]] : null
   default_ping = local.first_http == null ? null : ["CMD-SHELL", "curl -s -o /dev/null http://localhost:${local.first_http}/"]

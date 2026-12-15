@@ -21,7 +21,7 @@ steps to bring it up for the first time.
  │  metrics-server (the HPA reads pod CPU from it)                  │ │
  └──────────────────────────────────────────────────────────────────┼─┘
                                                                     ▼
-        managed PostgreSQL 16 ── PgBouncer pool `ledger` (transaction mode)
+        managed PostgreSQL 18 ── PgBouncer pool `ledger` (transaction mode)
         firewall: the cluster only
  container registry: registry.digitalocean.com/<registry>/ledger-service:<git sha>
 ```

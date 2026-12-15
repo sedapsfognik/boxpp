@@ -10,6 +10,7 @@
 #include "JournalEntryHeaderData.hpp"
 #include "JournalEntryLink.hpp"
 #include "JournalEntryWriteData.hpp"
+#include "LockedAccountsData.hpp"
 #include "NewJournalEntryData.hpp"
 #include "NewTransferData.hpp"
 #include "PostingData.hpp"
@@ -40,6 +41,9 @@ public:
   virtual StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept = 0;
   // The committed journal entry with this idempotency key (locking read), if any.
   virtual StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept = 0;
+  // resolveAndLockAccounts, then, under those locks, findByIdempotencyKey: a keyed posting's first
+  // step. This default makes the two calls; a storage that can sends them in one round trip.
+  virtual StorageResult<LockedAccountsData> lockAccountsAndFindPosted(const std::vector<Account>& accounts, const IdempotencyKey& key) noexcept;
   // The committed journal entry reversing `id` (locking read), if any.
   virtual StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept = 0;
   // Committed journal entries carrying this link (locking read).

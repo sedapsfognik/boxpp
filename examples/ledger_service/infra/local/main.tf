@@ -43,6 +43,10 @@ module "local" {
     admin  = "secret-api-key-change-in-production"
   }
   health_check = ["CMD", "curl", "-fs", "http://localhost:9180/health"]
+
+  # The ledger's own settings (LedgerSettings): the example settings' section, one place for every
+  # environment.
+  service_settings = jsondecode(file("${path.module}/../../config/settings.example.json")).service
 }
 
 output "endpoints" {

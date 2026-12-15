@@ -14,7 +14,6 @@
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/TextForPeople.hpp"
-#include "ledger/reconcile/DefaultReconcileOptions.hpp"
 
 #include <algorithm>
 #include <set>
@@ -140,11 +139,6 @@ Reconciler::Reconciler(const Catalog& catalog, StorageReader& storage, StorageRe
   , storage_(storage)
   , checkpoints_(checkpoints)
 {
-}
-
-ReconcileReport Reconciler::run() noexcept
-{
-  return run(Reconciliation(defaultReconcileOptions()));
 }
 
 ReconcileReport Reconciler::run(const ReconcileOptions& options) noexcept

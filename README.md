@@ -1951,6 +1951,26 @@ http/admin/get/orders:        # every transport names its resource in the key
   missing from the settings, or on a settings entry the spec does not declare. It
   never runs without its cache.
 
+### The service's own settings
+
+What a service runs by that isn't a resource (a timeout, a retry count, a batch size) is a
+model of its protocol, named by the spec, and lives in the settings JSON's `service` section,
+not in constants:
+
+```yaml
+# spec/service/OrdersService.yaml
+settings: OrdersSettings      # spec/models/…/OrdersSettings.yaml, an ordinary model
+```
+
+```json
+"service": { "lock_timeout": 500, "max_retries": 10 }
+```
+
+`start()` validates the section into the model right after the resource check and refuses
+to start when it is missing or invalid (or present while the spec names no model); handlers
+and `onInit()` read it as `serviceSettings()`, a `const OrdersSettings&`. The Terraform
+environments take it as `service_settings`.
+
 ### Databases, migrations and infrastructure
 
 A service **owns** its databases (database per service): it creates and

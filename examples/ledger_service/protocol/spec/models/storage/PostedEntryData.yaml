@@ -1,0 +1,6 @@
+name: PostedEntryData
+type: object
+description: The journal entry already posted under an idempotency key, as much as a posting needs to answer AlreadyPosted or IdempotencyConflict
+properties:
+  id: JournalEntryId
+  request_hash: RequestHash # a different hash: the key was used for a different request

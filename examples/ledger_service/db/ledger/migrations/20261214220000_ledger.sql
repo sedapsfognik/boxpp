@@ -78,7 +78,11 @@ CREATE TABLE ledger_account (
   CONSTRAINT uq_ledger_account UNIQUE (owner_id, type_id, money_type_id, currency_id, ref)
 );
 
--- The journal: append-only (invariant I6).
+-- The journal: append-only (invariant I6). No foreign keys between the journal's own tables (entry,
+-- link, transfer, posting, account): the engine writes an entry's rows in one statement from ids it
+-- has just locked or inserted, and the reconciler checks the journal. With them, every posting
+-- checked ~19 keys (an index probe and a key-share lock each) and staging's p99 at rate 100 was
+-- 2.1 s; without them 603 ms (HANDOVER, 2026-12-15). The catalog columns keep theirs.
 CREATE TABLE ledger_journal_entry (
   id                        BIGSERIAL      PRIMARY KEY,
   operation_id              INTEGER        NOT NULL REFERENCES ledger_operation (id),
@@ -88,7 +92,7 @@ CREATE TABLE ledger_journal_entry (
   idempotency_key           VARCHAR(128)   NULL UNIQUE,
   request_hash              VARCHAR(16)    NOT NULL,     -- same key + different request = IdempotencyConflict
   metadata                  JSONB          NULL,
-  reverses_journal_entry_id BIGINT         NULL REFERENCES ledger_journal_entry (id),
+  reverses_journal_entry_id BIGINT         NULL,
   actor                     VARCHAR(64)    NULL,
   comment                   VARCHAR(1024)  NULL,
   created_at                TIMESTAMPTZ(6) NOT NULL DEFAULT now()
@@ -99,7 +103,7 @@ CREATE UNIQUE INDEX uq_ledger_journal_entry_reverses ON ledger_journal_entry (re
   WHERE reverses_journal_entry_id IS NOT NULL;
 
 CREATE TABLE ledger_journal_entry_link (
-  journal_entry_id BIGINT       NOT NULL REFERENCES ledger_journal_entry (id),
+  journal_entry_id BIGINT       NOT NULL,
   type_id          INTEGER      NOT NULL REFERENCES ledger_link_type (id),
   ref              VARCHAR(128) NOT NULL,
   PRIMARY KEY (journal_entry_id, type_id, ref)
@@ -108,9 +112,9 @@ CREATE INDEX idx_ledger_link_lookup ON ledger_journal_entry_link (type_id, ref);
 
 CREATE TABLE ledger_transfer (
   id               BIGSERIAL      PRIMARY KEY,
-  journal_entry_id BIGINT         NOT NULL REFERENCES ledger_journal_entry (id),
-  from_account_id  BIGINT         NOT NULL REFERENCES ledger_account (id),
-  to_account_id    BIGINT         NOT NULL REFERENCES ledger_account (id),
+  journal_entry_id BIGINT         NOT NULL,
+  from_account_id  BIGINT         NOT NULL,
+  to_account_id    BIGINT         NOT NULL,
   amount           BIGINT         NOT NULL CHECK (amount > 0),
   group_ref        VARCHAR(32)    NULL,
   created_at       TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
@@ -123,9 +127,9 @@ CREATE INDEX idx_ledger_transfer_entry ON ledger_transfer (journal_entry_id);
 -- and a second unique index would cost every posting an insert.
 CREATE TABLE ledger_posting (
   id               BIGSERIAL      NOT NULL,
-  journal_entry_id BIGINT         NOT NULL REFERENCES ledger_journal_entry (id),
-  transfer_id      BIGINT         NOT NULL REFERENCES ledger_transfer (id),
-  account_id       BIGINT         NOT NULL REFERENCES ledger_account (id),
+  journal_entry_id BIGINT         NOT NULL,
+  transfer_id      BIGINT         NOT NULL,
+  account_id       BIGINT         NOT NULL,
   seq              BIGINT         NOT NULL,
   amount           BIGINT         NOT NULL CHECK (amount <> 0),
   balance_after    BIGINT         NOT NULL,

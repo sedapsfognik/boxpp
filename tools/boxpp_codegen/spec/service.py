@@ -121,6 +121,26 @@ def model_info(spec: Dict, model: str) -> Optional[ModelInfo]:
     return ModelInfo(model, str(path), description, args, include)
 
 
+def service_settings(spec: Dict) -> Optional[ModelInfo]:
+    """`settings: <Model>`: the service's own settings, a model of its protocol.
+
+    The settings JSON carries them in its `service` section; the generated
+    service validates that section into the model when it starts (and refuses
+    to start without it) and hands it out as `serviceSettings()`. None when the
+    spec names no settings model; then a `service` section is refused.
+    """
+    if "settings" not in spec:
+        return None
+    name = spec["settings"]
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Z][A-Za-z0-9]*", name):
+        raise ServiceSpecError(f"`settings:` names the service's settings model, e.g. `settings: LedgerSettings` "
+                               f"(got {name!r})")
+    info = model_info(spec, name)
+    if info is None:
+        raise ServiceSpecError(f"`settings: {name}`: the protocol has no model {name} (spec/models/…/{name}.yaml)")
+    return info
+
+
 def message_types(spec: Dict) -> Dict[str, MessageType]:
     """Every model of the protocol that belongs to a family of messages, by name.
 

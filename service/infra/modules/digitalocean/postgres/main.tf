@@ -63,7 +63,7 @@ variable "node_count" {
 variable "engine_version" {
   description = "PostgreSQL major version; the same as images.json's local image"
   type        = string
-  default     = "16"
+  default     = "18"
 }
 
 variable "pool_size" {

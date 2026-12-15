@@ -18,7 +18,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from boxpp_codegen.common.naming import pascal
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.spec.resources import KINDS, accessor_name, load_resources
-from boxpp_codegen.spec.service import (ERROR_MODEL, uses_protobuf_operation, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info,
+from boxpp_codegen.spec.service import (ERROR_MODEL, uses_protobuf_operation, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info, service_settings,
                                          rmq_operations, rmq_queues, tgbot_operations, ws_operations)
 
 
@@ -383,6 +383,19 @@ def generate_header(spec: Dict) -> str:
 
     accessors_block = _resource_accessors(resources, str(service_name))
 
+    # `settings: <Model>`: the service's own settings, validated by start() (loadServiceSettings).
+    own = service_settings(spec)
+    settings_include = ""
+    settings_accessor = ""
+    settings_hook = ""
+    settings_member = ""
+    if own is not None:
+        settings_include = f'#include "generated/cpp/models/{own.include}.hpp"\n'
+        settings_accessor = (f"  /// The settings JSON's `service` section as {own.model}; read by start() before onInit().\n"
+                             f"  const {own.model}& serviceSettings() const noexcept;\n\n")
+        settings_hook = "  bool loadServiceSettings() noexcept override;\n"
+        settings_member = f"\n private:\n  {own.model}::CPtr serviceSettings_;\n"
+
     return f"""{_banner(spec)}
 #pragma once
 
@@ -390,7 +403,7 @@ def generate_header(spec: Dict) -> str:
 #include <boxpp/service/BaseService.hpp>
 #include <boxpp/service/DeclaredResources.hpp>
 #include \"generated/cpp/settings/Settings.hpp\"
-#include <memory>
+{settings_include}#include <memory>
 
 {forward_decls}class {service_name} : public boxpp::BaseService {{
  public:
@@ -400,14 +413,14 @@ def generate_header(spec: Dict) -> str:
   /// requires a settings entry for each of them, and nothing else.
   static const boxpp::DeclaredResources& declaredResources() noexcept;
 
-{accessors_block}
+{settings_accessor}{accessors_block}
 {extra_setup}
 {methods_block}
 
  protected:
   bool onInit() noexcept override;
   void onShutdown() noexcept override;
-}};
+{settings_hook}{settings_member}}};
 """
 
 
@@ -519,6 +532,14 @@ void {service_name}::setupChronRoutes() noexcept
 }}
 """
 
+    own = service_settings(spec)
+    if own is not None:
+        extra_includes += (f'#include "generated/cpp/models/{own.include}Validator.hpp"\n'
+                           '#include <boxpp/Fatal.hpp>\n'
+                           '#include <boxpp/adapters/json/NlohmannJsonReader.hpp>\n'
+                           '#include <optional>\n'
+                           '#include <spdlog/spdlog.h>\n')
+
     return f"""{_banner(spec)}
 #include "generated/cpp/service/{service_name}/{service_name}.hpp"
 #include "generated/cpp/settings/Settings.hpp"
@@ -542,7 +563,43 @@ const boxpp::DeclaredResources& {service_name}::declaredResources() noexcept
   return declared;
 }}
 {_resource_accessor_definitions(resources, str(service_name))}
-{extra_setup}"""
+{extra_setup}{_service_settings_definitions(spec, str(service_name))}"""
+
+
+def _service_settings_definitions(spec: Dict, service_name: str) -> str:
+    """serviceSettings() and loadServiceSettings() of a spec with `settings: <Model>`; nothing without."""
+    own = service_settings(spec)
+    if own is None:
+        return ""
+    model = own.model
+    return f"""
+const {model}& {service_name}::serviceSettings() const noexcept
+{{
+  if (!serviceSettings_)
+  {{
+    boxpp::fatal("{service_name}::serviceSettings() before start() read them");
+  }}
+  return *serviceSettings_;
+}}
+
+bool {service_name}::loadServiceSettings() noexcept
+{{
+  const std::optional<std::string>& section = serviceSettingsJson();
+  if (!section)
+  {{
+    spdlog::error("settings: no `service` section; {service_name} reads its {model} from it");
+    return false;
+  }}
+  const boxpp::CreateResult<{model}> settings = {model}Validator::create<boxpp::NlohmannJsonReader>(*section);
+  if (settings.error)
+  {{
+    spdlog::error("settings: the `service` section is not a valid {model}: {{}}", *settings.error);
+    return false;
+  }}
+  serviceSettings_ = settings.model;
+  return true;
+}}
+"""
 
 
 def _model_include(spec: Dict, model: str, fallback_dir: str = "") -> str:

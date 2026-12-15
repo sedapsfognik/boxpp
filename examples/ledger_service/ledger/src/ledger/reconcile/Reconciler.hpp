@@ -33,7 +33,6 @@ public:
   Reconciler(const Catalog& catalog, StorageReader& storage, StorageReader& checkpoints) noexcept;
   ReconcileReport run(const Reconciliation& reconciliation) noexcept;
   ReconcileReport run(const ReconcileOptions& options) noexcept;
-  ReconcileReport run() noexcept; // defaultReconcileOptions()
 
 private:
   // The checks of a run, in order. Each adds its findings to `report` and returns why the run

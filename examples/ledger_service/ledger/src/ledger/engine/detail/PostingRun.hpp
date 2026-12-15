@@ -4,6 +4,7 @@
 #include "AccountData.hpp"
 #include "LedgerOperationDef.hpp"
 #include "NewJournalEntryData.hpp"
+#include "PostedEntryData.hpp"
 #include "PostedTransfer.hpp"
 #include "PostingLegData.hpp"
 #include "PostingOutcome.hpp"
@@ -83,8 +84,10 @@ private:
   PostingOutcome posted(const JournalEntryId& journalEntryId) const noexcept;
 
   // The answer to this request if it was posted before (by key, or as the reversal of reverses_),
-  // or nullopt.
+  // or nullopt: read again, for a write that found a concurrent twin.
   StorageResult<std::optional<PostingOutcome>> postedBefore() noexcept;
+  // The reversal part of it: AlreadyPosted when reverses_ was reversed before.
+  StorageResult<std::optional<PostingOutcome>> reversedBefore() noexcept;
 
   StorageTx& tx_;
   const Catalog& catalog_;
@@ -97,6 +100,8 @@ private:
   // Every declared account's id, and its state as locked.
   std::map<Account, AccountId> ids_;
   std::map<Account, AccountData> lockedStates_;
+  // With a key: the journal entry already posted under it, read with the locks (step 1).
+  std::optional<PostedEntryData> postedUnderKey_;
   // The journal entry's transfers and the accounts it closes: the spec's, then the planner's.
   std::vector<TransferLine> transfers_;
   std::vector<Account> closeAfter_;

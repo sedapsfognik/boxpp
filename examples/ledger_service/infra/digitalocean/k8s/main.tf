@@ -129,6 +129,10 @@ module "ledger" {
 
   postgres = local.cloud.postgres
 
+  # The ledger's own settings (LedgerSettings): the example settings' section, one place for every
+  # environment.
+  service_settings = jsondecode(file("${path.module}/../../../config/settings.example.json")).service
+
   http_ports = {
     public = 9180
     admin  = 9181

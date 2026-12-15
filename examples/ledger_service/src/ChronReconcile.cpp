@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/ChronReconcile.hpp"
 
 #include "ReconcileOptionsValidator.hpp"
+#include "generated/cpp/models/settings/LedgerSettings.hpp"
 #include "ledger/core/ExpectValid.hpp"
-#include "ledger/reconcile/DefaultReconcileOptions.hpp"
 #include "ledger/reconcile/IsClean.hpp"
 #include "ledger/reconcile/Reconciler.hpp"
 #include "src/glue/LedgerLifetime.hpp"
@@ -26,11 +26,6 @@
 
 namespace
 {
-
-// Journal entries this far behind the last one a clean run checked are checked again: an entry gets
-// its id when its posting starts, so one with a lower id can commit after a higher one (a posting
-// takes well under a second; 10,000 entries are several seconds at the busiest).
-constexpr std::uint64_t kJournalEntryOverlap = 10000;
 
 // The highest journal entry id a clean run checked; 0 until one has. Only this job touches it, and a
 // chron job never overlaps itself.
@@ -64,9 +59,16 @@ BOXPP_CHRON(LedgerService)
   {
     return boxpp::ChronResult::error("the ledger is not started");
   }
-  const std::uint64_t verified     = verifiedThrough.load();
-  ReconcileOptions::Fields options = ledger::defaultReconcileOptions().fields();
-  options.journal_entries_after    = verified > kJournalEntryOverlap ? verified - kJournalEntryOverlap : 0;
+  // Journal entries reconcile_overlap behind the last one a clean run checked are checked again: an
+  // entry gets its id when its posting starts, so one with a lower id can commit after a higher one.
+  const LedgerSettings& settings = serviceSettings();
+  const std::uint64_t overlap    = settings.reconcile_overlap();
+  const std::uint64_t verified   = verifiedThrough.load();
+  const ReconcileOptions::Fields options{
+    .save_checkpoints      = true,
+    .journal_entries_after = verified > overlap ? verified - overlap : 0,
+    .batch                 = settings.reconcile_batch(),
+  };
   ledger::Reconciler reconciler(*running->catalog, *running->replica, *running->storage);
   const ReconcileReport report = reconciler.run(ledger::expectValid(ReconcileOptionsValidator::create(options), "the run's reconciliation options"));
   if (ledger::isClean(report))

@@ -114,7 +114,7 @@ variable "database_replicas" {
 }
 
 variable "database_version" {
-  description = "PostgreSQL major version. 18, not boxpp's default 16: 18 keeps up to max_locks_per_transaction (64) relation locks per connection in its fast path, 16 only 16, and a posting locks 36 (5 tables, their indexes, the catalogs its foreign keys reference), so on 16 the shared lock manager's LWLocks (LockManager waits) slowed every statement as concurrency grew"
+  description = "PostgreSQL major version (boxpp's default and local image too). 18, not 16: 18 keeps up to max_locks_per_transaction (64) relation locks per connection in its fast path, 16 only 16, and a posting locks 36 (5 tables, their indexes, the catalogs its foreign keys reference), so on 16 the shared lock manager's LWLocks (LockManager waits) slowed every statement as concurrency grew"
   type        = string
   default     = "18"
 }

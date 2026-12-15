@@ -55,6 +55,16 @@ class TestNormalize(unittest.TestCase):
         self.assertIn("updated_at timestamp with time zone NOT NULL DEFAULT now()", out)
         self.assertNotIn("DEFAULT now() NOT NULL", out)
 
+    def test_postgres_named_not_null_is_plain(self):
+        ddl = ("CREATE TABLE public.account (\n"
+               "    type_id integer CONSTRAINT account_type_id_not_null1 NOT NULL,\n"
+               "    status_id integer DEFAULT 1 CONSTRAINT account_status_id_not_null1 NOT NULL\n"
+               ");\n")
+        out = normalize(ddl, "postgres")
+        self.assertIn("    type_id integer NOT NULL,\n", out)
+        self.assertIn("    status_id integer NOT NULL DEFAULT 1\n", out)
+        self.assertNotIn("CONSTRAINT", out)
+
     def test_mysql_is_left_alone(self):
         ddl = "CREATE TABLE `a` (\n  `at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)\n);\n"
         self.assertEqual(normalize(ddl, "mysql"), ddl)

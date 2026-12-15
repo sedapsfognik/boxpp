@@ -151,8 +151,10 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   catalog row is `<what>_id`, named from its own table's point of view: `ledger_account.type_id`
   (not `account_type_id`), `operation_id`, `reason_id`, `status_id`, `money_type_id`, `currency_id`,
   `journal_entry_id`. Every enum the journal stores has a catalog table seeded from its YAML
-  (`ledger_seed_sql`), and its column is a foreign key to it: no value list in SQL. A journal
-  entry is always "journal entry" (`JournalEntryId`, `journal_entry_id`, `JournalEntryHeader`), never
+  (`ledger_seed_sql`), and its column is a foreign key to it: no value list in SQL. The journal's
+  own tables (entry, link, transfer, posting) have no foreign keys to each other or to accounts:
+  the engine writes them from ids it has just locked, and the reconciler checks them (HANDOVER). A
+  journal entry is always "journal entry" (`JournalEntryId`, `journal_entry_id`, `JournalEntryHeader`), never
   a bare "entry", which also names a poker `waitlist_entry_id`. References in requests, events and
   answers follow the same rule: `player_id`, `table_id`, `aggregator_tx_id`, `transaction_id`.
 - **Postings go through operations** (`ledger/src/ledger/operations/`), never ad-hoc `JournalEntrySpec`s in a

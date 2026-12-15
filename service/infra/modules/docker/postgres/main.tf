@@ -51,8 +51,11 @@ resource "docker_image" "this" {
   keep_locally = true
 }
 
+# PostgreSQL 18's image keeps a cluster under /var/lib/postgresql/<major>/docker, so the volume is
+# that whole folder: a later major starts its own cluster beside the old one, which pg_upgrade can
+# read. (Up to 16 the volume was `<host>-data` at /var/lib/postgresql/data; it is left behind.)
 resource "docker_volume" "data" {
-  name = "${local.host}-data"
+  name = "${local.host}-postgresql"
 }
 
 resource "docker_container" "this" {
@@ -72,7 +75,7 @@ resource "docker_container" "this" {
   }
   volumes {
     volume_name    = docker_volume.data.name
-    container_path = "/var/lib/postgresql/data"
+    container_path = "/var/lib/postgresql"
   }
   healthcheck {
     # over TCP: the image's init phase serves only the unix socket

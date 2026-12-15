@@ -47,7 +47,9 @@ Trust `service/src/boxpp/service/BaseService.cpp` over any prose.
 `start()` runs these steps in order:
 
 1. Lifecycle (crash handler, signals).
-2. The settings ↔ declared-resources check.
+2. The settings ↔ declared-resources check, then `loadServiceSettings()`: the generated service of
+   a spec with `settings: <Model>` validates the `service` section into the model
+   (`serviceSettings()`); without one, a `service` section is refused.
 3. Logs the settings, without secrets.
 4. Connects MySQL, then PostgreSQL, then Redis.
 5. RabbitMQ: connect, `setupRmqRoutes()`, start each loop.
@@ -150,7 +152,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 
 ## Settings contract (`service/settings/*.yaml`)
 
-- `Settings.yaml` holds `base` plus one `optional<array<…>>` per resource kind.
+- `Settings.yaml` holds `base`, one `optional<array<…>>` per resource kind, and `service`
+  (`optional<json>`): the service's own settings, typed by the model its spec names.
   The generated headers exist only in the build tree
   (`boxpp_service_settings_codegen`).
 - Adding an optional field is compatible. Adding a required field, or renaming,

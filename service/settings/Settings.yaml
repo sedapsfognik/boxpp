@@ -36,3 +36,9 @@ properties:
   tgbot:
     type: optional<array<TgBotSettings>>
     description: Telegram bots, one per declared `resources.tgbot` name
+  service:
+    type: optional<json>
+    description: >
+      The service's own settings, as the model its spec names (`settings:
+      <Model>`); required when the spec names one, refused when it doesn't.
+      The generated service validates it when it starts.

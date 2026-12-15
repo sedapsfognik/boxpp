@@ -1,8 +1,10 @@
 #pragma once
 
+#include "generated/cpp/types/LockTimeout.hpp"
 #include "ledger/engine/StorageTx.hpp"
 #include "ledger/storage/Lease.hpp"
 
+#include <string>
 #include <vector>
 
 #include <sqlpp11/postgresql/connection.h>
@@ -18,8 +20,9 @@ class PostgresTx final : public StorageTx
 {
 public:
   // Owned: a borrowed connection (`connection`, held by `lease`). BEGIN goes with the first statement
-  // (one round trip), and COMMIT with the journal entry's write.
-  PostgresTx(Lease lease, sqlpp::postgresql::connection& connection) noexcept;
+  // (one round trip) with SET LOCAL lock_timeout = `lockTimeout`, and COMMIT with the journal entry's
+  // write.
+  PostgresTx(Lease lease, sqlpp::postgresql::connection& connection, const ledger_api::LockTimeout& lockTimeout) noexcept;
   // Joined: the caller's connection and transaction.
   explicit PostgresTx(sqlpp::postgresql::connection& connection) noexcept;
   ~PostgresTx() noexcept override;
@@ -28,6 +31,8 @@ public:
   StorageResult<std::vector<AccountData>> resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept override;
   StorageResult<std::vector<AccountData>> lockAccounts(const std::vector<AccountId>& sortedIds) noexcept override;
   StorageResult<std::optional<JournalEntryHeaderData>> findByIdempotencyKey(const IdempotencyKey& key) noexcept override;
+  // The lock statement and the key's lookup in one round trip.
+  StorageResult<LockedAccountsData> lockAccountsAndFindPosted(const std::vector<Account>& accounts, const IdempotencyKey& key) noexcept override;
   StorageResult<std::optional<JournalEntryId>> findReversalOf(const JournalEntryId& id) noexcept override;
   StorageResult<std::vector<JournalEntryId>> journalEntriesWithLink(const JournalEntryLink& link) noexcept override;
   StorageResult<WrittenJournalEntryData> writeJournalEntry(const JournalEntryWriteData& write) noexcept override;
@@ -43,6 +48,8 @@ private:
 
   Lease lease_;
   sqlpp::postgresql::connection& connection_;
+  // BEGIN and the lock timeout: what an owned transaction runs first (none for a joined one).
+  std::vector<std::string> beginStatements_;
   bool owned_;
   bool begun_     = false; // BEGIN was sent
   bool committed_ = false; // COMMIT went with the write and succeeded
