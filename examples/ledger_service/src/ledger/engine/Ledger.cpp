@@ -141,7 +141,7 @@ const LedgerOptions& Ledger::options() const noexcept
   return options_;
 }
 
-Storage* Ledger::storage() const noexcept
+Storage* Ledger::liveStorage() const noexcept
 {
   return ready() ? storage_.get() : nullptr;
 }
@@ -150,7 +150,7 @@ Storage* Ledger::storage() const noexcept
 // through every retry, is Unavailable.
 PostingOutcome Ledger::withRetries(const std::function<PostingOutcome(StorageTx&)>& postOnce) noexcept
 {
-  Storage* const storage = this->storage();
+  Storage* const storage = liveStorage();
   if (!storage)
   {
     return outcome(PostingResult::Invalid, notReady(catalog_));
@@ -331,7 +331,7 @@ PostingOutcome Ledger::postCore(StorageTx& tx, const JournalEntrySpec& spec, con
 
 PostingResult Ledger::closeAccount(const Account& account) noexcept
 {
-  Storage* const storage = this->storage();
+  Storage* const storage = liveStorage();
   if (!storage)
   {
     return PostingResult::Invalid;
@@ -357,7 +357,7 @@ PostingResult Ledger::closeAccount(const Account& account) noexcept
 
 ReadResult<Cents> Ledger::balanceOf(const Account& account) const noexcept
 {
-  Storage* const storage = this->storage();
+  Storage* const storage = liveStorage();
   if (!storage)
   {
     return ReadResult<Cents>::fail(StorageFault::Failed, notReady(catalog_));
@@ -373,7 +373,7 @@ ReadResult<Cents> Ledger::balanceOf(const Account& account) const noexcept
 
 ReadResult<std::optional<AccountData>> Ledger::account(const Account& account) const noexcept
 {
-  Storage* const storage = this->storage();
+  Storage* const storage = liveStorage();
   if (!storage)
   {
     return ReadResult<std::optional<AccountData>>::fail(StorageFault::Failed, notReady(catalog_));
@@ -384,7 +384,7 @@ ReadResult<std::optional<AccountData>> Ledger::account(const Account& account) c
 ReadResult<std::vector<AccountData>>
 Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::optional<MoneyConfig>& moneyConfig) const noexcept
 {
-  Storage* const storage = this->storage();
+  Storage* const storage = liveStorage();
   if (!storage)
   {
     return ReadResult<std::vector<AccountData>>::fail(StorageFault::Failed, notReady(catalog_));
@@ -421,7 +421,7 @@ Ledger::balancesOf(const OwnerType ownerType, const OwnerId& owner, const std::o
 ReadResult<std::optional<JournalEntryId>>
 Ledger::latestJournalEntryOf(const OwnerId& owner, const AccountType type, const LedgerOperation ledgerOperation) const noexcept
 {
-  Storage* const storage = this->storage();
+  Storage* const storage = liveStorage();
   if (!storage)
   {
     return ReadResult<std::optional<JournalEntryId>>::fail(StorageFault::Failed, notReady(catalog_));
@@ -443,7 +443,7 @@ Ledger::latestJournalEntryOf(const OwnerId& owner, const AccountType type, const
 
 ReadResult<std::optional<JournalEntryData>> Ledger::journalEntry(const JournalEntryId& id) const noexcept
 {
-  Storage* const storage = this->storage();
+  Storage* const storage = liveStorage();
   if (!storage)
   {
     return ReadResult<std::optional<JournalEntryData>>::fail(StorageFault::Failed, notReady(catalog_));
@@ -453,7 +453,7 @@ ReadResult<std::optional<JournalEntryData>> Ledger::journalEntry(const JournalEn
 
 ReadResult<std::vector<JournalEntryData>> Ledger::journalEntriesByLink(const JournalEntryLink& link) const noexcept
 {
-  Storage* const storage = this->storage();
+  Storage* const storage = liveStorage();
   if (!storage)
   {
     return ReadResult<std::vector<JournalEntryData>>::fail(StorageFault::Failed, notReady(catalog_));

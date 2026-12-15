@@ -91,7 +91,7 @@ private:
   PostingOutcome postReversal(
     StorageTx& tx, const JournalEntryId& id, UpdateBalanceReason reason, const std::optional<Actor>& actor, const std::optional<Comment>& comment) noexcept;
   // The storage when the ledger is ready(), else nullptr.
-  Storage* storage() const noexcept;
+  Storage* liveStorage() const noexcept;
 
   std::shared_ptr<const Catalog> catalog_;
   std::shared_ptr<Storage> storage_;
