@@ -1,16 +1,10 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpAdminPostDepositsApprove.hpp"
 
-#include "billing/deposits/DepositApprovals.hpp"
-#include "src/glue/BillingLifetime.hpp"
-#include "src/glue/FailureAnswer.hpp"
-
-#include <optional>
-#include <string>
+#include "BillingService.hpp"
 
 // POST /deposits/approve on `admin` (today's POST /private/deposit_approve): PRM approves a held Payplace deposit.
 
-BOXPP_HTTP(BillingService, DepositApproveByPrm body)
+BOXPP_HTTP(BillingService, BillingService& service, DepositApproveByPrm body)
 {
-  const std::optional<BillingFailure> failed = billing::deposits::approveDepositByPrm(billing_service::app(), *body);
-  return failed ? billing_service::answerFailure<Result>(*failed) : Result::ok();
+  return Result::of(service.approveDepositByPrm(*body));
 }

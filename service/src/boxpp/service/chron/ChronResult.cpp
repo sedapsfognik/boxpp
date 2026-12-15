@@ -2,6 +2,7 @@
 #include <string>
 #include <utility>
 
+#include <boxpp/service/Failures.hpp>
 #include <boxpp/service/chron/ChronResult.hpp>
 
 namespace boxpp
@@ -15,6 +16,15 @@ ChronResult ChronResult::ok() noexcept
 ChronResult ChronResult::error(std::string reason) noexcept
 {
   return ChronResult(std::move(reason));
+}
+
+ChronResult ChronResult::of(const Outcome<void>& outcome) noexcept
+{
+  if (outcome.failure)
+  {
+    return error(failureText(*outcome.failure));
+  }
+  return ok();
 }
 
 bool ChronResult::isError() const noexcept

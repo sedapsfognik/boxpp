@@ -2,10 +2,7 @@
 
 #include "billing/psps/PspIntegration.hpp"
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::house
 {
@@ -17,23 +14,23 @@ namespace billing::psps::house
 class InternalIntegration : public PspIntegration
 {
 public:
-  explicit InternalIntegration(Billing& billing) noexcept;
+  explicit InternalIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
   /// Today's InternalPp::requestDeposit (InternalPp.cpp:158-222): the link-generated row, no link.
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's InternalPp::approveWithdrawalByPrm (InternalPp.cpp:23-151), which finalizeWithdrawalApproval
   /// calls for this provider (WithdrawalAPI.cpp:1570-1604).
-  Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
   /// POST /internal/deposit_webhook: the body as an InternalDepositWebhook, then InternalWebhooks'
   /// recordDepositApproval.
-  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
-  Billing& billing_;
+  BillingService& billing_;
 };
 
 } // namespace billing::psps::house

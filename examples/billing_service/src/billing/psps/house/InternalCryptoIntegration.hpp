@@ -2,10 +2,7 @@
 
 #include "billing/psps/PspIntegration.hpp"
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::house
 {
@@ -16,19 +13,19 @@ namespace billing::psps::house
 class InternalCryptoIntegration : public PspIntegration
 {
 public:
-  explicit InternalCryptoIntegration(Billing& billing) noexcept;
+  explicit InternalCryptoIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
   /// Today's InternalCryptoPp::requestDeposit (InternalCryptoPp.cpp:105-112): the ids, nothing written.
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
   /// Today's InternalCryptoPp::approveWithdrawalByPrm (InternalCryptoPp.cpp:21-98), which
   /// finalizeWithdrawalApproval calls for this provider (WithdrawalAPI.cpp:1606-1641).
-  Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
-  Billing& billing_;
+  BillingService& billing_;
 };
 
 } // namespace billing::psps::house

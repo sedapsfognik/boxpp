@@ -15,7 +15,7 @@ bool retryable(const std::string& message) noexcept
          message.find("lock timeout") != std::string::npos || message.find("canceling statement due to lock timeout") != std::string::npos;
 }
 
-std::optional<BillingFailure> guarded(const std::function<std::optional<BillingFailure>()>& work) noexcept
+std::optional<boxpp::Failure> guarded(const std::function<std::optional<boxpp::Failure>()>& work) noexcept
 {
   try // nothrow: sqlpp11
   {

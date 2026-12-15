@@ -1,16 +1,14 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/models/psps/MonoFopSettings.hpp"
 
 #include <string>
 
+#include <boxpp/service/Outcome.hpp>
+
 #include <string_view>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::monofop
 {
@@ -22,7 +20,7 @@ namespace billing::psps::monofop
 /// Monobank's public key (base64 of a PEM public key), fetched with the merchant token in X-Token.
 /// TODO(billing): fetched on every webhook, as today (bug #2): a Monobank outage fails every webhook and each
 /// one waits for the call. Cache it and fetch again only when a signature fails. Kept.
-Outcome<std::string> fetchPublicKey(const Billing& billing, const MonoFopSettings& settings) noexcept;
+boxpp::Outcome<std::string> fetchPublicKey(const BillingService& billing, const MonoFopSettings& settings) noexcept;
 
 /// Whether `base64Signature` signs `body` with `base64PublicKey` (EVP_DigestVerify, SHA-256; the curve is the
 /// key's). False for a key or a signature that doesn't decode, as today.

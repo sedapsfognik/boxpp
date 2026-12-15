@@ -1,6 +1,6 @@
 #include "billing/accounts/PaymentAccountList.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/psps/payplace/PayplaceCardMasks.hpp"
 #include "billing/storage/BillingStorage.hpp"
@@ -39,14 +39,14 @@ PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& me
                      "PaymentAccounts");
 }
 
-Outcome<PaymentAccounts> paymentAccounts(Billing& billing, const billing_api::PlayerId& player) noexcept
+boxpp::Outcome<PaymentAccounts> paymentAccounts(BillingService& billing, const billing_api::PlayerId& player) noexcept
 {
-  const Outcome<std::vector<PlayerPaymentMethodData>> methods = billing.storage().paymentMethods(player);
+  const boxpp::Outcome<std::vector<PlayerPaymentMethodData>> methods = billing.storage().paymentMethods(player);
   if (!methods.ok())
   {
-    return Outcome<PaymentAccounts>::fail(*methods.failure);
+    return boxpp::Outcome<PaymentAccounts>::fail(*methods.failure);
   }
-  return Outcome<PaymentAccounts>::of(paymentAccountsOf(*methods.value));
+  return boxpp::Outcome<PaymentAccounts>::of(paymentAccountsOf(*methods.value));
 }
 
 } // namespace billing::accounts

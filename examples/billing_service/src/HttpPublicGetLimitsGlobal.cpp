@@ -1,12 +1,10 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpPublicGetLimitsGlobal.hpp"
 
-#include "billing/catalog/GlobalLimitList.hpp"
-#include "src/glue/BillingLifetime.hpp"
-#include "src/glue/FailureAnswer.hpp"
+#include "BillingService.hpp"
 
 // GET /limits/global on `public` (today's GET /public/limits/global_withdrawal_deposit_limits).
 
-BOXPP_HTTP(BillingService)
+BOXPP_HTTP(BillingService, BillingService& service)
 {
-  return Result::ok(billing::catalog::globalLimits(billing_service::app().settings()));
+  return Result::of(service.globalLimits());
 }

@@ -1,15 +1,14 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminPostNotes.hpp"
 
-#include "storage/DemoStorage.hpp"
+#include "DemoService.hpp"
 
 // POST /notes on the `admin` HTTP server — SQL storage, write side. Declared in
 // the spec as `http/admin/post/notes` with `authorization: api_key`; the body
-// has already been validated as a CreateNoteRequest. The handler holds business
-// logic only: it hands the model to the notes storage (PostgreSQL `notes`, plus
-// an audit row in MySQL `audit`) and returns what the database stored.
+// has already been validated as a CreateNoteRequest. The service stores it
+// (PostgreSQL `notes`, plus an audit row in MySQL `audit`) and answers the note
+// as the database stored it.
 
-BOXPP_HTTP(DemoService, CreateNoteRequest body)
+BOXPP_HTTP(DemoService, DemoService& service, CreateNoteRequest body)
 {
-  demo::DemoStorage storage(*this);
-  return Result::ok(storage.createNote(*body));
+  return Result::of(service.createNote(*body));
 }

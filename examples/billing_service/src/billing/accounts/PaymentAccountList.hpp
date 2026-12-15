@@ -1,16 +1,14 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/models/PaymentAccounts.hpp"
 #include "generated/cpp/models/storage/PlayerPaymentMethodData.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 
 #include <vector>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing::accounts
 {
@@ -20,6 +18,6 @@ namespace billing::accounts
 PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& methods) noexcept;
 
 /// Today's GET /public/player_payment_accounts.
-Outcome<PaymentAccounts> paymentAccounts(Billing& billing, const billing_api::PlayerId& player) noexcept;
+boxpp::Outcome<PaymentAccounts> paymentAccounts(BillingService& billing, const billing_api::PlayerId& player) noexcept;
 
 } // namespace billing::accounts

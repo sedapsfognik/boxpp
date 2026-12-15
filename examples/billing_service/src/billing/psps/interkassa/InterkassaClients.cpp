@@ -1,6 +1,6 @@
 #include "billing/psps/interkassa/InterkassaClients.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "generated/cpp/clients/InterkassaApiApiClient.hpp"
 
 #include <chrono>
@@ -9,9 +9,9 @@
 namespace billing::psps::interkassa
 {
 
-std::shared_ptr<billing_api::InterkassaApiApiClient> withdrawApiClient(Billing& billing) noexcept
+std::shared_ptr<billing_api::InterkassaApiApiClient> withdrawApiClient(BillingService& billing) noexcept
 {
-  const std::optional<InterkassaSettings>& settings = billing.settings().psps().interkassa();
+  const std::optional<InterkassaSettings>& settings = billing.serviceSettings().psps().interkassa();
   if (!settings)
   {
     return nullptr;

@@ -1,21 +1,11 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentClose.hpp"
 
-#include "glue/Batch.hpp"
-#include "glue/Receipts.hpp"
-#include "ledger/operations/other/OtherOperations.hpp"
+#include "LedgerService.hpp"
 
 // POST /tournament/close on the `admin` server - the tournament is over: what is left in the pool → the house.
 // TournamentPoolClose: the pool's rest → house_fee_income; pool and issuer closed.
 
-namespace
+BOXPP_HTTP(LedgerService, LedgerService& service, TournamentClosed items)
 {
-Receipt postItem(const TournamentClosed& body) noexcept
-{
-  return ledger_service::receiptOfPosting(ledger::operations::tournament::closed(body));
-}
-} // namespace
-
-BOXPP_HTTP(LedgerService, TournamentClosed items)
-{
-  return Result::multiStatus(ledger_service::postEach(items, postItem));
+  return Result::multiStatus(service.postEach(items, &LedgerService::tournamentClosed));
 }

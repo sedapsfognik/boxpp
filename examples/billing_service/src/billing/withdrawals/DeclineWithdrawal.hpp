@@ -1,7 +1,5 @@
 #pragma once
 
-#include "billing/app/Billing.hpp"
-#include "billing/core/Outcome.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
 #include "generated/cpp/models/TerminalDecision.hpp"
@@ -10,6 +8,10 @@
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 
 #include <string>
+
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing::withdrawals
 {
@@ -21,14 +23,14 @@ namespace billing::withdrawals
 /// locked the payment and checked the transition: the WithdrawalDeclinedByPrm row after `latest` (its
 /// amount, no fee, `response` as its response) and the WithdrawalWithheld posting of that amount under
 /// `reason`. No BalanceUpdated notice, as today.
-Outcome<PaymentTransactionData> recordDecline(BillingTx& tx,
-                                              const BillingSettings& settings,
-                                              const PaymentTransactionData& latest,
-                                              billing_api::UpdateBalanceReason reason,
-                                              const std::string& response) noexcept;
+boxpp::Outcome<PaymentTransactionData> recordDecline(BillingTx& tx,
+                                                     const BillingSettings& settings,
+                                                     const PaymentTransactionData& latest,
+                                                     billing_api::UpdateBalanceReason reason,
+                                                     const std::string& response) noexcept;
 
 /// PRM declines a withdrawal (today's declineWithdrawalByPrm, WithdrawalAPI.cpp:2228-2308): locks the
 /// payment, checks the transition, recordDecline with the comment, delivers the posting; {"terminal": true}.
-Outcome<TerminalDecision> declineWithdrawal(const Billing& billing, const WithdrawalDecision& request) noexcept;
+boxpp::Outcome<TerminalDecision> declineWithdrawal(const BillingService& billing, const WithdrawalDecision& request) noexcept;
 
 } // namespace billing::withdrawals

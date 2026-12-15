@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/payments/Recorder.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/events/BalanceUpdated.hpp"
@@ -15,6 +14,8 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing::psps::payplace
 {
@@ -36,10 +37,10 @@ std::optional<billing_api::PspTxId> invoiceIdOf(const std::optional<std::string>
 std::optional<billing_api::ManagerComment> commentOf(const std::optional<std::string>& text) noexcept;
 
 /// Appends the row the fields make, with its balance effect (none when `effect` is empty).
-Outcome<PaymentTransactionData>
+boxpp::Outcome<PaymentTransactionData>
 appendRow(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData::Fields& fields, const payments::LedgerEffect& effect) noexcept;
 
 /// Tells the player's apps their balance changed (events::balanceUpdated).
-std::optional<BillingFailure> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept;
+std::optional<boxpp::Failure> notifyBalance(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& event) noexcept;
 
 } // namespace billing::psps::payplace

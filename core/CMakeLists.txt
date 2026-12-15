@@ -325,11 +325,13 @@ if(BOXPP_BUILD_TESTS)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/adapters/sql/postgres/.*IntegrationTest\\.cpp$")
     endif()
 
-    # The Telegram Bot API models are the service runtime's (service/telegram), and the
-    # handler guard logs through spdlog: their tests are built with the runtime.
+    # The Telegram Bot API models are the service runtime's (service/telegram), the handler guard
+    # logs through spdlog, and boxpp::Failure is generated with the runtime (service/spec): their
+    # tests are built with the runtime.
     if(NOT BOXPP_BUILD_SERVICE)
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/TelegramModelsTest\\.cpp$")
         list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/HandlerGuardTest\\.cpp$")
+        list(FILTER BOXPP_TEST_SOURCES EXCLUDE REGEX ".*/tests/service/FailuresTest\\.cpp$")
     endif()
 
     # CurlTransport's test (tests/client/) needs libcurl and a POSIX socket API.
@@ -452,6 +454,15 @@ if(BOXPP_BUILD_TESTS)
         # HandlerGuard.hpp (the handler boundary) logs through spdlog.
         find_package(spdlog REQUIRED)
         target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_telegram spdlog::spdlog)
+        # boxpp::Failure (boxpp_service_models), its builders and boxpp::Outcome (FailuresTest.cpp).
+        target_sources(boxpp_core_tests PRIVATE
+            ${BOXPP_SERVICE_SRC_DIR}/Failures.cpp
+            ${BOXPP_SERVICE_SRC_DIR}/Outcome.cpp)
+        set_source_files_properties(
+            ${BOXPP_SERVICE_SRC_DIR}/Failures.cpp
+            ${BOXPP_SERVICE_SRC_DIR}/Outcome.cpp
+            PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+        target_link_libraries(boxpp_core_tests PRIVATE boxpp_service_models)
     endif()
     if(BOXPP_TESTS_MYSQL_INTEGRATION)
         target_link_libraries(boxpp_core_tests PRIVATE sqlpp11::sqlpp11 libmysqlclient::libmysqlclient)

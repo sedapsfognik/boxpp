@@ -105,6 +105,74 @@ boxpp_precompile_headers(boxpp_service_settings ${BOXPP_PCH_MODELS})
 set_target_properties(boxpp_service_settings PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
 
 # =============================================================================
+# boxpp's own models (spec/models/*.yaml, spec/enums/*.yaml → generated/cpp/boxpp/, enums/)
+# =============================================================================
+# What every service's code shares: boxpp::Failure and its boxpp::FailureKind, which
+# boxpp::Outcome<T> carries and every transport's result answers (Result::of). The models are
+# generated in namespace boxpp (`--model-namespace`); code includes them as
+# "generated/cpp/boxpp/Failure.hpp". A static library on boxpp::core, like the settings.
+set(BOXPP_MODELS_SPEC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/spec")
+set(BOXPP_MODELS_ROOT "${CMAKE_CURRENT_BINARY_DIR}/models_generated")
+set(BOXPP_MODELS_GENERATED_DIR "${BOXPP_MODELS_ROOT}/generated/cpp/boxpp")
+set(BOXPP_MODELS_ENUMS_DIR "${BOXPP_MODELS_ROOT}/generated/cpp/enums")
+
+file(GLOB BOXPP_MODEL_SPECS "${BOXPP_MODELS_SPEC_DIR}/models/*.yaml")
+file(GLOB BOXPP_MODEL_ENUM_SPECS "${BOXPP_MODELS_SPEC_DIR}/enums/*.yaml")
+# A changed spec configures again (the enums' files come from the generator below).
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${BOXPP_MODEL_SPECS} ${BOXPP_MODEL_ENUM_SPECS})
+set(BOXPP_MODELS_GENERATED_FILES "")
+set(BOXPP_MODELS_SOURCES "")
+foreach(MODEL_SPEC ${BOXPP_MODEL_SPECS})
+    get_filename_component(MODEL_NAME "${MODEL_SPEC}" NAME_WE)
+    list(APPEND BOXPP_MODELS_GENERATED_FILES
+        ${BOXPP_MODELS_GENERATED_DIR}/${MODEL_NAME}.hpp
+        ${BOXPP_MODELS_GENERATED_DIR}/${MODEL_NAME}.cpp
+        ${BOXPP_MODELS_GENERATED_DIR}/${MODEL_NAME}Validator.hpp
+        ${BOXPP_MODELS_GENERATED_DIR}/${MODEL_NAME}Validator.tpp
+        ${BOXPP_MODELS_GENERATED_DIR}/${MODEL_NAME}Validator.cpp)
+    list(APPEND BOXPP_MODELS_SOURCES
+        ${BOXPP_MODELS_GENERATED_DIR}/${MODEL_NAME}.cpp
+        ${BOXPP_MODELS_GENERATED_DIR}/${MODEL_NAME}Validator.cpp)
+endforeach()
+foreach(ENUM_SPEC ${BOXPP_MODEL_ENUM_SPECS})
+    execute_process(
+        COMMAND ${BOXPP_CLI} enums ${ENUM_SPEC} -o ${BOXPP_MODELS_ENUMS_DIR} --namespace boxpp --list
+        OUTPUT_VARIABLE _ENUM_FILES
+        RESULT_VARIABLE _ENUM_LIST_RESULT
+        OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT _ENUM_LIST_RESULT EQUAL 0)
+        message(FATAL_ERROR "[boxpp service] listing the files of ${ENUM_SPEC} failed")
+    endif()
+    string(REPLACE "\n" ";" _ENUM_FILES "${_ENUM_FILES}")
+    list(APPEND BOXPP_MODELS_GENERATED_FILES ${_ENUM_FILES})
+    foreach(_ENUM_FILE ${_ENUM_FILES})
+        if(_ENUM_FILE MATCHES "\\.cpp$")
+            list(APPEND BOXPP_MODELS_SOURCES ${_ENUM_FILE})
+        endif()
+    endforeach()
+endforeach()
+add_custom_command(
+    OUTPUT ${BOXPP_MODELS_GENERATED_FILES}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${BOXPP_MODELS_GENERATED_DIR} ${BOXPP_MODELS_ENUMS_DIR}
+    COMMAND ${BOXPP_CLI} enums ${BOXPP_MODEL_ENUM_SPECS} -o ${BOXPP_MODELS_ENUMS_DIR} --namespace boxpp
+    COMMAND ${BOXPP_CLI} models ${BOXPP_MODEL_SPECS} -o ${BOXPP_MODELS_GENERATED_DIR} --namespace boxpp --model-namespace boxpp
+    DEPENDS ${BOXPP_CODEGEN_DEPENDS} ${BOXPP_MODEL_SPECS} ${BOXPP_MODEL_ENUM_SPECS}
+    COMMENT "[boxpp service] Generating boxpp's own models (Failure)"
+)
+set_source_files_properties(${BOXPP_MODELS_SOURCES} PROPERTIES GENERATED TRUE)
+add_custom_target(boxpp_service_models_codegen DEPENDS ${BOXPP_MODELS_GENERATED_FILES})
+
+add_library(boxpp_service_models STATIC ${BOXPP_MODELS_SOURCES})
+target_include_directories(boxpp_service_models PUBLIC
+    ${BOXPP_MODELS_ROOT}
+    ${BOXPP_MODELS_ROOT}/generated/cpp
+)
+target_link_libraries(boxpp_service_models PUBLIC boxpp::core)
+add_dependencies(boxpp_service_models boxpp_service_models_codegen)
+boxpp_precompile_headers(boxpp_service_models ${BOXPP_PCH_MODELS})
+set_target_properties(boxpp_service_models PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
+
+# =============================================================================
 # Telegram Bot API models (telegram/*.yaml → generated/cpp/telegram/)
 # =============================================================================
 # What the Telegram client sends to and reads from the Bot API, as boxpp models:
@@ -168,6 +236,7 @@ boxpp_precompile_headers(boxpp_service
 target_link_libraries(boxpp_service PRIVATE boxpp_service_telegram)
 target_link_libraries(boxpp_service PUBLIC
     boxpp_service_settings
+    boxpp_service_models
     boxpp::core
     Pistache::Pistache
     spdlog::spdlog

@@ -1,15 +1,13 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/psps/PspIntegration.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/core/DepositContext.hpp"
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing::psps::kvitum
 {
@@ -23,7 +21,7 @@ namespace billing::psps::kvitum
 class KvitumIntegration : public PspIntegration
 {
 public:
-  explicit KvitumIntegration(Billing& billing) noexcept;
+  explicit KvitumIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
@@ -32,18 +30,18 @@ public:
   /// the fee in the base currency. A failed conversion records DepositCurrencyConversionFailed and answers
   /// Internal DepositCurrencyConversionFailed; whatever today's code throws is Internal
   /// DepositPreparationFailed with no row (the core records it).
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
   /// POST /kvitum/deposit_webhook (today's AccountAPI::processKvitumDepositWebhook): the form read as
   /// received (KvitumForm), validated as a KvitumDepositCallback, and its `sign` checked with the secret key
   /// (today's checkSignatures, KvitumPp.cpp:350-361).
-  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's KvitumPp::processDepositWebhook: the row for the deposit the callback's shop_order_id names.
-  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
-  Billing& billing_;
+  BillingService& billing_;
 };
 
 } // namespace billing::psps::kvitum

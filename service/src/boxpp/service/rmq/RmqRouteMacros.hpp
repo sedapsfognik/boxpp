@@ -25,12 +25,14 @@
 // The handler .cpp:
 //
 //   #include "generated/cpp/service/MyService/endpoints/RmqDemoCommandsStoreNote.hpp"
-//   BOXPP_RMQ(MyService, StoreNote body)        // body: the validated StoreNote
+//   #include "MyService.hpp"
+//   BOXPP_RMQ(MyService, MyService& service, StoreNote body)   // body: the validated StoreNote
 //   {
-//     return boxpp::RmqResult<NoteStored>(...); // published on the response's exchange / routing key
-//   }
+//     return Result::of(service.storeNote(*body));   // Result: boxpp::RmqResult<NoteStored>, published
+//   }                                                 // on the response's exchange / routing key
 //
-// Without `response:` the handler returns boxpp::RmqAck::ok() / ::makeError().
+// Without `response:` the handler returns boxpp::RmqAck::ok() / ::makeError() (Result is RmqAck).
+// A failure (RmqResult::of, ::failed) is a retry when Unavailable, an error otherwise.
 // A message that does not parse or validate, has no or an unknown family
 // value, or whose handler returns an error is nacked (not requeued; makeRetry()
 // requeues); otherwise it is acked after the response is published
@@ -41,7 +43,6 @@
 #include <string>
 #include <utility>
 
-#include <boxpp/service/RouteHelper.hpp>
 #include <boxpp/service/RouteMacros.hpp>
 #include <boxpp/service/RouteRegistry.hpp>
 #include <boxpp/service/rmq/RmqAck.hpp>
@@ -61,29 +62,36 @@
 #define BOXPP_RMQ_CURRENT_RESPONSE_EXCHANGE BOXPP_RMQ_CURRENT(_RESPONSE_EXCHANGE)
 #define BOXPP_RMQ_CURRENT_RESPONSE_ROUTING_KEY BOXPP_RMQ_CURRENT(_RESPONSE_ROUTING_KEY)
 
-// The route helper of the handler on the current line (RouteHelper.hpp).
-#define BOXPP_RMQ_HELPER_ BOXPP_CONCAT(RmqRouteHelper_, __LINE__)
+// The handler on the current line: a plain, file-local function named after the line
+// (HttpRouteMacros.hpp says why `static`).
+#define BOXPP_RMQ_HANDLER_ BOXPP_CONCAT(rmqHandler_, __LINE__)
 
-// BOXPP_RMQ(Service, Model body) expands to, in order:
-//   1. RmqRouteHelper_<line>: a struct that derives from Service and declares the handler,
-//      `boxpp::RmqResult<Response> handler(std::shared_ptr<Model> body)` (RmqResult<void>, that is
-//      RmqAck, without a `response:`);
-//   2. a constant whose initialiser registers the message for Service (boxpp::registerRoute): its
-//      connection, queue, family value, label and response from the endpoint header, and a route
-//      function that runs the handler through boxpp::callRmqHandler;
-//   3. the start of the handler's definition: the braces after the macro are its body.
+// BOXPP_RMQ(Service, Service& service, Model body) expands to, in order:
+//   1. the check of the service parameter (RouteMacros.hpp, BOXPP_CHECK_SERVICE_) and of the
+//      message's kind, and `Result`, boxpp::RmqResult<Response> (RmqResult<void>, that is RmqAck,
+//      without a `response:`), which the handler body answers with;
+//   2. the declaration of the handler,
+//      `static Result rmqHandler_<line>(Service& service, std::shared_ptr<Model> body)`;
+//   3. a constant whose initialiser registers the message for the generated base of Service
+//      (boxpp::registerRoute<Service::GeneratedBase>): its connection, queue, family value, label
+//      and response from the endpoint header, and a route function that runs the handler on the
+//      service cast to Service through boxpp::callRmqHandler;
+//   4. the start of the handler's definition: the braces after the macro are its body.
 // The kinds a RabbitMQ handler takes: its message, `body`.
 #define BOXPP_RMQ_TAKES_body true
 
-#define BOXPP_RMQ_PAIR_(ServiceType, ModelType, paramName)                                                                                                     \
+#define BOXPP_RMQ_PAIR_(ServiceType, ServiceParameter, serviceKind, ModelType, paramName)                                                                      \
   namespace                                                                                                                                                    \
   {                                                                                                                                                            \
-  static_assert(BOXPP_RMQ_TAKES_##paramName, "a RabbitMQ handler takes its message as `body`: BOXPP_RMQ(Service, Model body)");                                \
-  struct BOXPP_RMQ_HELPER_ : ServiceType                                                                                                                       \
+  BOXPP_CHECK_SERVICE_(ServiceType, ServiceParameter, serviceKind)                                                                                             \
+  static_assert(BOXPP_RMQ_TAKES_##paramName, "a RabbitMQ handler takes its message as `body`: BOXPP_RMQ(Service, Service& service, Model body)");              \
+  using Result = boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE>; /* the handler body answers Result::of(…) */                                               \
+  }                                                                                                                                                            \
+  static boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> BOXPP_RMQ_HANDLER_([[maybe_unused]] ServiceType& service,                                           \
+                                                                              [[maybe_unused]] std::shared_ptr<ModelType> BOXPP_PASS_##paramName);             \
+  namespace                                                                                                                                                    \
   {                                                                                                                                                            \
-    boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName);                                              \
-  };                                                                                                                                                           \
-  [[maybe_unused]] const bool BOXPP_CONCAT(rmqRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType>(boxpp::RmqRoute{                                 \
+  [[maybe_unused]] const bool BOXPP_CONCAT(rmqRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType::GeneratedBase>(boxpp::RmqRoute{                  \
     .connection         = BOXPP_RMQ_CURRENT_CONNECTION,                                                                                                        \
     .queue              = BOXPP_RMQ_CURRENT_QUEUE,                                                                                                             \
     .discriminator      = BOXPP_RMQ_CURRENT_DISCRIMINATOR,                                                                                                     \
@@ -101,12 +109,14 @@
         deliveryTag,                                                                                                                                           \
         [&service](std::shared_ptr<ModelType> model)                                                                                                           \
         {                                                                                                                                                      \
-          return boxpp::asRouteHelper<BOXPP_RMQ_HELPER_>(static_cast<ServiceType&>(service)).handler(std::move(model));                                        \
+          return BOXPP_RMQ_HANDLER_(static_cast<ServiceType&>(service), std::move(model));                                                                     \
         });                                                                                                                                                    \
     },                                                                                                                                                         \
   });                                                                                                                                                          \
   }                                                                                                                                                            \
-  boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> BOXPP_RMQ_HELPER_::handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName)
+  boxpp::RmqResult<BOXPP_RMQ_CURRENT_RESPONSE_TYPE> BOXPP_RMQ_HANDLER_([[maybe_unused]] ServiceType& service,                                                  \
+                                                                       [[maybe_unused]] std::shared_ptr<ModelType> BOXPP_PASS_##paramName)
 
-// BOXPP_RMQ(Service, Model body): the parameter split into its model and its kind (RouteMacros.hpp).
-#define BOXPP_RMQ(ServiceType, parameter) BOXPP_CALL_(BOXPP_RMQ_PAIR_, (ServiceType, BOXPP_SPLIT_(parameter)))
+// BOXPP_RMQ(Service, Service& service, Model body): each parameter split into its type and its kind
+// (RouteMacros.hpp).
+#define BOXPP_RMQ(ServiceType, serviceParameter, parameter) BOXPP_CALL_(BOXPP_RMQ_PAIR_, (ServiceType, BOXPP_SPLIT_(serviceParameter), BOXPP_SPLIT_(parameter)))

@@ -1,7 +1,7 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksPostKvitumDepositWebhook.hpp"
 
+#include "BillingService.hpp"
 #include "generated/cpp/enums/PspId.hpp"
-#include "src/glue/ReceiveWebhook.hpp"
 
 // POST /kvitum/deposit_webhook on `callbacks` (today's POST /public/kvitum/deposit_webhook): Kvitum's form
 // callback, read as received so its signature is checked over the exact values.
@@ -10,7 +10,7 @@
 // TODO(billing): today a failure answered 400 with the bare message as a JSON string, or 500 with
 // {"error":{"code":0,…}}; here it is boxpp's Error (400, or 503 for what was a 500).
 
-BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
+BOXPP_HTTP(BillingService, BillingService& service, boxpp::HttpRequest request)
 {
-  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::Kvitum, request);
+  return Result::of(service.depositWebhook(billing_api::PspId::Kvitum, request));
 }

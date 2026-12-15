@@ -1,11 +1,12 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/enums/FourBillStatus.hpp"
 #include "generated/cpp/enums/TransactionType.hpp"
 
 #include <cstdint>
 #include <optional>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing::psps::fourbill
 {
@@ -20,11 +21,11 @@ std::optional<billing_api::FourBillStatus> statusOf(std::int64_t code) noexcept;
 /// DepositRequestedByPlayerFailed, Cancelled → DepositWebhookDeclinedByPaymentProvider, Pending →
 /// DepositWebhookAwaitFiatReceived, Expired → DepositLinkExpired. New, Reversed, Authorized and an unknown
 /// number are a 400 IncorrectDepositWebhookStatus, with today's texts.
-Outcome<billing_api::TransactionType> depositRowType(std::int64_t code) noexcept;
+boxpp::Outcome<billing_api::TransactionType> depositRowType(std::int64_t code) noexcept;
 
 /// A payout's next row: Success → WithdrawalWebhookApprovedByPaymentProvider, Failed and Cancelled →
 /// WithdrawalWebhookDeclinedByPaymentProvider, Pending → WithdrawalWebhookQueuedByPaymentProvider, Expired →
 /// DepositLinkExpired (sic, kept). The rest a 400 IncorrectWithdrawalWebhookStatus.
-Outcome<billing_api::TransactionType> withdrawalRowType(std::int64_t code) noexcept;
+boxpp::Outcome<billing_api::TransactionType> withdrawalRowType(std::int64_t code) noexcept;
 
 } // namespace billing::psps::fourbill

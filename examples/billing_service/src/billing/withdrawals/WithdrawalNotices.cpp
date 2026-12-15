@@ -8,7 +8,7 @@
 namespace billing::withdrawals
 {
 
-std::optional<BillingFailure> notifyBalanceUpdated(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& fields) noexcept
+std::optional<boxpp::Failure> notifyBalanceUpdated(BillingTx& tx, const BillingSettings& settings, const BalanceUpdated::Fields& fields) noexcept
 {
   const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create(fields);
   if (!event.model)

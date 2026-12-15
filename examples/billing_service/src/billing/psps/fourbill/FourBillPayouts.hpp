@@ -1,15 +1,13 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/psps/fourbill/FourBillGateway.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/PspAnswer.hpp"
 #include "generated/cpp/models/core/WithdrawalContext.hpp"
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing::psps::fourbill
 {
@@ -20,7 +18,7 @@ namespace billing::psps::fourbill
 /// converts the withdrawn amount to the provider's currency less the fee, asks 4bill for the payout, writes
 /// WithdrawalRequestApprovedByPaymentProvider (amount and fee in the provider's currency) and the player's
 /// WithdrawalRequestApproveByPp notification, and answers today's {"withdrawal_info": …}. Any failure rolls
-/// the approval back; a refused payout is pspFailed.
-Outcome<PspAnswer> requestPayout(Billing& billing, const FourBillGateway& gateway, BillingTx& tx, const WithdrawalContext& context) noexcept;
+/// the approval back; a refused payout is badGateway.
+boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillGateway& gateway, BillingTx& tx, const WithdrawalContext& context) noexcept;
 
 } // namespace billing::psps::fourbill

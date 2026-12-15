@@ -9,21 +9,21 @@ BillingStorage::BillingStorage(Lender lender) noexcept : lender_(std::move(lende
 {
 }
 
-std::optional<BillingFailure> BillingStorage::writeStatus(const std::function<std::optional<BillingFailure>(BillingTx&)>& work) const noexcept
+std::optional<boxpp::Failure> BillingStorage::writeStatus(const std::function<std::optional<boxpp::Failure>(BillingTx&)>& work) const noexcept
 {
-  const Outcome<bool> outcome = write<bool>(
-    [&work](BillingTx& tx) -> Outcome<bool>
+  const boxpp::Outcome<bool> outcome = write<bool>(
+    [&work](BillingTx& tx) -> boxpp::Outcome<bool>
     {
-      if (const std::optional<BillingFailure> failed = work(tx))
+      if (const std::optional<boxpp::Failure> failed = work(tx))
       {
-        return Outcome<bool>::fail(*failed);
+        return boxpp::Outcome<bool>::fail(*failed);
       }
-      return Outcome<bool>::of(true);
+      return boxpp::Outcome<bool>::of(true);
     });
   return outcome.failure;
 }
 
-Outcome<std::optional<PaymentTransactionData>> BillingStorage::latestRow(const boxpp::Uuid& uuid) const noexcept
+boxpp::Outcome<std::optional<PaymentTransactionData>> BillingStorage::latestRow(const boxpp::Uuid& uuid) const noexcept
 {
   return read<std::optional<PaymentTransactionData>>(
     [&uuid](BillingTx& tx)
@@ -32,7 +32,7 @@ Outcome<std::optional<PaymentTransactionData>> BillingStorage::latestRow(const b
     });
 }
 
-Outcome<std::optional<PaymentTransactionData>> BillingStorage::latestRowByPspTxId(const billing_api::PspTxId& pspTxId) const noexcept
+boxpp::Outcome<std::optional<PaymentTransactionData>> BillingStorage::latestRowByPspTxId(const billing_api::PspTxId& pspTxId) const noexcept
 {
   return read<std::optional<PaymentTransactionData>>(
     [&pspTxId](BillingTx& tx)
@@ -41,7 +41,7 @@ Outcome<std::optional<PaymentTransactionData>> BillingStorage::latestRowByPspTxI
     });
 }
 
-Outcome<std::vector<PaymentTransactionData>> BillingStorage::history(const boxpp::Uuid& uuid) const noexcept
+boxpp::Outcome<std::vector<PaymentTransactionData>> BillingStorage::history(const boxpp::Uuid& uuid) const noexcept
 {
   return read<std::vector<PaymentTransactionData>>(
     [&uuid](BillingTx& tx)
@@ -50,7 +50,7 @@ Outcome<std::vector<PaymentTransactionData>> BillingStorage::history(const boxpp
     });
 }
 
-Outcome<std::optional<PaymentTransactionData>> BillingStorage::rowById(const billing_api::PaymentTransactionRowId& id) const noexcept
+boxpp::Outcome<std::optional<PaymentTransactionData>> BillingStorage::rowById(const billing_api::PaymentTransactionRowId& id) const noexcept
 {
   return read<std::optional<PaymentTransactionData>>(
     [&id](BillingTx& tx)
@@ -59,7 +59,7 @@ Outcome<std::optional<PaymentTransactionData>> BillingStorage::rowById(const bil
     });
 }
 
-Outcome<std::optional<PaymentTransactionData>> BillingStorage::firstRowOfType(const boxpp::Uuid& uuid, billing_api::TransactionType type) const noexcept
+boxpp::Outcome<std::optional<PaymentTransactionData>> BillingStorage::firstRowOfType(const boxpp::Uuid& uuid, billing_api::TransactionType type) const noexcept
 {
   return read<std::optional<PaymentTransactionData>>(
     [&uuid, type](BillingTx& tx)
@@ -68,7 +68,7 @@ Outcome<std::optional<PaymentTransactionData>> BillingStorage::firstRowOfType(co
     });
 }
 
-Outcome<std::optional<PaymentTransactionData>> BillingStorage::latestRowOfType(const boxpp::Uuid& uuid, billing_api::TransactionType type) const noexcept
+boxpp::Outcome<std::optional<PaymentTransactionData>> BillingStorage::latestRowOfType(const boxpp::Uuid& uuid, billing_api::TransactionType type) const noexcept
 {
   return read<std::optional<PaymentTransactionData>>(
     [&uuid, type](BillingTx& tx)
@@ -77,9 +77,9 @@ Outcome<std::optional<PaymentTransactionData>> BillingStorage::latestRowOfType(c
     });
 }
 
-Outcome<std::vector<PaymentTransactionData>> BillingStorage::playerRows(const billing_api::PlayerId& player,
-                                                                        const std::vector<billing_api::TransactionType>& types,
-                                                                        std::optional<std::chrono::system_clock::time_point> since) const noexcept
+boxpp::Outcome<std::vector<PaymentTransactionData>> BillingStorage::playerRows(const billing_api::PlayerId& player,
+                                                                               const std::vector<billing_api::TransactionType>& types,
+                                                                               std::optional<std::chrono::system_clock::time_point> since) const noexcept
 {
   return read<std::vector<PaymentTransactionData>>(
     [&player, &types, &since](BillingTx& tx)
@@ -88,7 +88,7 @@ Outcome<std::vector<PaymentTransactionData>> BillingStorage::playerRows(const bi
     });
 }
 
-Outcome<std::vector<PaymentTransactionData>> BillingStorage::allPlayerRows(const billing_api::PlayerId& player) const noexcept
+boxpp::Outcome<std::vector<PaymentTransactionData>> BillingStorage::allPlayerRows(const billing_api::PlayerId& player) const noexcept
 {
   return read<std::vector<PaymentTransactionData>>(
     [&player](BillingTx& tx)
@@ -97,7 +97,7 @@ Outcome<std::vector<PaymentTransactionData>> BillingStorage::allPlayerRows(const
     });
 }
 
-Outcome<std::vector<PaymentTransactionData>> BillingStorage::latestRowsWithTypes(const std::vector<billing_api::TransactionType>& types) const noexcept
+boxpp::Outcome<std::vector<PaymentTransactionData>> BillingStorage::latestRowsWithTypes(const std::vector<billing_api::TransactionType>& types) const noexcept
 {
   return read<std::vector<PaymentTransactionData>>(
     [&types](BillingTx& tx)
@@ -106,7 +106,7 @@ Outcome<std::vector<PaymentTransactionData>> BillingStorage::latestRowsWithTypes
     });
 }
 
-Outcome<std::vector<billing_api::OutboxRowId>> BillingStorage::pendingLedgerPostingIds(const boxpp::Uuid& transactionUuid) const noexcept
+boxpp::Outcome<std::vector<billing_api::OutboxRowId>> BillingStorage::pendingLedgerPostingIds(const boxpp::Uuid& transactionUuid) const noexcept
 {
   return read<std::vector<billing_api::OutboxRowId>>(
     [&transactionUuid](BillingTx& tx)
@@ -115,7 +115,7 @@ Outcome<std::vector<billing_api::OutboxRowId>> BillingStorage::pendingLedgerPost
     });
 }
 
-Outcome<std::optional<PspData>> BillingStorage::psp(billing_api::PspId id) const noexcept
+boxpp::Outcome<std::optional<PspData>> BillingStorage::psp(billing_api::PspId id) const noexcept
 {
   return read<std::optional<PspData>>(
     [id](BillingTx& tx)
@@ -124,7 +124,7 @@ Outcome<std::optional<PspData>> BillingStorage::psp(billing_api::PspId id) const
     });
 }
 
-Outcome<std::vector<PspData>> BillingStorage::psps() const noexcept
+boxpp::Outcome<std::vector<PspData>> BillingStorage::psps() const noexcept
 {
   return read<std::vector<PspData>>(
     [](BillingTx& tx)
@@ -133,7 +133,7 @@ Outcome<std::vector<PspData>> BillingStorage::psps() const noexcept
     });
 }
 
-Outcome<std::optional<PspHintsData>> BillingStorage::hints(billing_api::PspId id, billing_api::Currency currency) const noexcept
+boxpp::Outcome<std::optional<PspHintsData>> BillingStorage::hints(billing_api::PspId id, billing_api::Currency currency) const noexcept
 {
   return read<std::optional<PspHintsData>>(
     [id, currency](BillingTx& tx)
@@ -142,7 +142,7 @@ Outcome<std::optional<PspHintsData>> BillingStorage::hints(billing_api::PspId id
     });
 }
 
-Outcome<std::vector<PspHintsData>> BillingStorage::hintsOf(billing_api::PspId id) const noexcept
+boxpp::Outcome<std::vector<PspHintsData>> BillingStorage::hintsOf(billing_api::PspId id) const noexcept
 {
   return read<std::vector<PspHintsData>>(
     [id](BillingTx& tx)
@@ -151,7 +151,8 @@ Outcome<std::vector<PspHintsData>> BillingStorage::hintsOf(billing_api::PspId id
     });
 }
 
-Outcome<std::vector<PspHintsData>> BillingStorage::visibleHints(const billing_api::CountryId& country, const billing_api::PlayerId& player) const noexcept
+boxpp::Outcome<std::vector<PspHintsData>> BillingStorage::visibleHints(const billing_api::CountryId& country,
+                                                                       const billing_api::PlayerId& player) const noexcept
 {
   return read<std::vector<PspHintsData>>(
     [&country, &player](BillingTx& tx)
@@ -160,7 +161,7 @@ Outcome<std::vector<PspHintsData>> BillingStorage::visibleHints(const billing_ap
     });
 }
 
-Outcome<std::vector<CountryTaxData>> BillingStorage::countryTaxes(billing_api::PspId id, const billing_api::CountryId& country) const noexcept
+boxpp::Outcome<std::vector<CountryTaxData>> BillingStorage::countryTaxes(billing_api::PspId id, const billing_api::CountryId& country) const noexcept
 {
   return read<std::vector<CountryTaxData>>(
     [id, &country](BillingTx& tx)
@@ -169,7 +170,7 @@ Outcome<std::vector<CountryTaxData>> BillingStorage::countryTaxes(billing_api::P
     });
 }
 
-Outcome<std::optional<PlayerPaymentMethodData>> BillingStorage::paymentMethod(const billing_api::PlayerPaymentMethodId& id) const noexcept
+boxpp::Outcome<std::optional<PlayerPaymentMethodData>> BillingStorage::paymentMethod(const billing_api::PlayerPaymentMethodId& id) const noexcept
 {
   return read<std::optional<PlayerPaymentMethodData>>(
     [&id](BillingTx& tx)
@@ -178,7 +179,7 @@ Outcome<std::optional<PlayerPaymentMethodData>> BillingStorage::paymentMethod(co
     });
 }
 
-Outcome<std::vector<PlayerPaymentMethodData>> BillingStorage::paymentMethods(const billing_api::PlayerId& player) const noexcept
+boxpp::Outcome<std::vector<PlayerPaymentMethodData>> BillingStorage::paymentMethods(const billing_api::PlayerId& player) const noexcept
 {
   return read<std::vector<PlayerPaymentMethodData>>(
     [&player](BillingTx& tx)
@@ -187,7 +188,7 @@ Outcome<std::vector<PlayerPaymentMethodData>> BillingStorage::paymentMethods(con
     });
 }
 
-Outcome<std::vector<KycCardData>> BillingStorage::kycCards(const billing_api::PlayerId& player) const noexcept
+boxpp::Outcome<std::vector<KycCardData>> BillingStorage::kycCards(const billing_api::PlayerId& player) const noexcept
 {
   return read<std::vector<KycCardData>>(
     [&player](BillingTx& tx)

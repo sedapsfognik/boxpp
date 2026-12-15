@@ -177,7 +177,8 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
   `spec/service/<name>/<Name>.yaml` (nested, with service-local models and
   `*Settings.yaml` beside it). Don't convert one to the other as a drive-by.
 - Hand-written C++ files are PascalCase (`HttpAdminGetNotes.cpp`). A handler lives
-  in `src/<EndpointHeaderName>.cpp`.
+  in `src/<EndpointHeaderName>.cpp`; the service class the spec's `name: <Name>` leaves to the team
+  (over the generated `<Name>Base`) in `src/<Name>.hpp` / `.cpp`.
 - HTTP header models live in `models/http_headers/<Header-Name>.yaml`, as a type
   (`X-Request-Id: type: uuid`).
 
@@ -216,7 +217,7 @@ resources:            # every kind is a list of names; each name needs a setting
     which must be fields of this model
   - `body: <encoding>::<Model>`, the encoding one of `json::`, `protobuf::`,
     `multipart::` (multipart/form-data). `json::array<Model>` is a list body:
-    the handler takes it as `items`, `BOXPP_HTTP(Service, Model items)`, a
+    the handler takes it as `items`, `BOXPP_HTTP(S, S& service, Model items)`, a
     `std::vector<std::shared_ptr<Model>>`, and an element that isn't a valid
     Model fails the request (400, with its index)
 
@@ -244,7 +245,9 @@ resources:            # every kind is a list of names; each name needs a setting
 - The handler returns its endpoint's generated `Result`, one static
   constructor per declared status (`Result::ok(note)`,
   `Result::notFound("no note 7")`, `Result::noContent()`): a status or body the
-  spec doesn't declare doesn't compile.
+  spec doesn't declare doesn't compile. `Result::of(outcome)` answers a `boxpp::Outcome` of the
+  2xx's body (`Outcome<void>` for `none`): its failure gets the status its kind maps to only when
+  declared here (`json::Error` or `none`), else boxpp's 500 (`service-runtime.md`, "Handlers").
 - `authorization: api_key` or `authorization: jwt`. Leave it out for a public endpoint.
 - **Rejected with an error:**
   - `schema:` / `$ref:` / `type:` in a response

@@ -1,9 +1,6 @@
 #include "generated/cpp/service/BillingService/endpoints/ChronPayplacePreauth.hpp"
 
-#include "billing/psps/payplace/PayplacePreauth.hpp"
-#include "src/glue/BillingLifetime.hpp"
-
-#include <optional>
+#include "BillingService.hpp"
 
 #include <boxpp/service/chron/ChronResult.hpp>
 
@@ -11,8 +8,7 @@
 // thread, every payments.payplace.check_deposit_frequency_ms). A job never overlaps itself.
 // TODO(billing): today the period is a setting; here it is the spec's.
 
-BOXPP_CHRON(BillingService)
+BOXPP_CHRON(BillingService, BillingService& service)
 {
-  const std::optional<BillingFailure> failed = billing::psps::payplace::runPreauth(billing_service::app());
-  return failed ? boxpp::ChronResult::error(failed->description()) : boxpp::ChronResult::ok();
+  return boxpp::ChronResult::of(service.payplacePreauth());
 }

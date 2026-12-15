@@ -29,21 +29,21 @@
 // server, its path, the type_id and the response type; the handler .cpp is:
 //
 //   #include "generated/cpp/service/MyService/endpoints/WsPublicJoinTable.hpp"
-//   BOXPP_WS(MyService, JoinTable body)         // `body`: the validated JoinTable
+//   #include "MyService.hpp"
+//   BOXPP_WS(MyService, MyService& service, JoinTable body)   // `body`: the validated JoinTable
 //   {
-//     return boxpp::WsResult<JoinTableResult>(std::make_shared<JoinTableResult>(...));
+//     return Result::of(service.joinTable(*body));             // Result: boxpp::WsResult<JoinTableResult>
 //   }
 //
 // The body runs with the message's data already validated as the model; the
-// result is sent back with the message's type_id and id, an error result as an
-// error reply. Data that does not validate is answered with a 400 error reply
-// (boxpp::callWsHandler, WsHandlerCall.hpp).
+// result is sent back with the message's type_id and id, an error result (or a
+// failure: WsResult::of, ::failed) as an error reply. Data that does not validate is
+// answered with a 400 error reply (boxpp::callWsHandler, WsHandlerCall.hpp).
 
 #include <cstdint>
 #include <memory>
 #include <utility>
 
-#include <boxpp/service/RouteHelper.hpp>
 #include <boxpp/service/RouteMacros.hpp>
 #include <boxpp/service/RouteRegistry.hpp>
 #include <boxpp/service/ws/WsHandlerCall.hpp>
@@ -61,28 +61,35 @@
 #define BOXPP_WS_CURRENT_RESPONSE_TYPE BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_TYPE))
 #define BOXPP_WS_CURRENT_RESPONSE_VALIDATOR BOXPP_CONCAT(BOXPP_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_WS_ENDPOINT, _RESPONSE_VALIDATOR))
 
-// The route helper of the handler on the current line (RouteHelper.hpp).
-#define BOXPP_WS_HELPER_ BOXPP_CONCAT(WsRouteHelper_, __LINE__)
+// The handler on the current line: a plain, file-local function named after the line
+// (HttpRouteMacros.hpp says why `static`).
+#define BOXPP_WS_HANDLER_ BOXPP_CONCAT(wsHandler_, __LINE__)
 
-// BOXPP_WS(Service, Model body) expands to, in order:
-//   1. WsRouteHelper_<line>: a struct that derives from Service and declares the handler,
-//      `boxpp::WsResult<Response> handler(std::shared_ptr<Model> body)`;
-//   2. a constant whose initialiser registers the message type for Service (boxpp::registerRoute):
-//      its server, path, type_id and label from the endpoint header, and a route function that
-//      runs the handler through boxpp::callWsHandler;
-//   3. the start of the handler's definition: the braces after the macro are its body.
+// BOXPP_WS(Service, Service& service, Model body) expands to, in order:
+//   1. the check of the service parameter (RouteMacros.hpp, BOXPP_CHECK_SERVICE_) and of the
+//      message's kind, and `Result`, boxpp::WsResult<Response>, which the handler body answers with;
+//   2. the declaration of the handler,
+//      `static Result wsHandler_<line>(Service& service, std::shared_ptr<Model> body)`;
+//   3. a constant whose initialiser registers the message type for the generated base of Service
+//      (boxpp::registerRoute<Service::GeneratedBase>): its server, path, type_id and label from the
+//      endpoint header, and a route function that runs the handler on the service cast to Service
+//      through boxpp::callWsHandler;
+//   4. the start of the handler's definition: the braces after the macro are its body.
 // The kinds a WebSocket handler takes: its message, `body`.
 #define BOXPP_WS_TAKES_body true
 
-#define BOXPP_WS_PAIR_(ServiceType, ModelType, paramName)                                                                                                      \
+#define BOXPP_WS_PAIR_(ServiceType, ServiceParameter, serviceKind, ModelType, paramName)                                                                       \
   namespace                                                                                                                                                    \
   {                                                                                                                                                            \
-  static_assert(BOXPP_WS_TAKES_##paramName, "a WebSocket handler takes its message as `body`: BOXPP_WS(Service, Model body)");                                 \
-  struct BOXPP_WS_HELPER_ : ServiceType                                                                                                                        \
+  BOXPP_CHECK_SERVICE_(ServiceType, ServiceParameter, serviceKind)                                                                                             \
+  static_assert(BOXPP_WS_TAKES_##paramName, "a WebSocket handler takes its message as `body`: BOXPP_WS(Service, Service& service, Model body)");               \
+  using Result = boxpp::WsResult<BOXPP_WS_CURRENT_RESPONSE_TYPE>; /* the handler body answers Result::of(…) */                                                 \
+  }                                                                                                                                                            \
+  static boxpp::WsResult<BOXPP_WS_CURRENT_RESPONSE_TYPE> BOXPP_WS_HANDLER_([[maybe_unused]] ServiceType& service,                                              \
+                                                                           [[maybe_unused]] std::shared_ptr<ModelType> BOXPP_PASS_##paramName);                \
+  namespace                                                                                                                                                    \
   {                                                                                                                                                            \
-    boxpp::WsResult<BOXPP_WS_CURRENT_RESPONSE_TYPE> handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName);                                                \
-  };                                                                                                                                                           \
-  [[maybe_unused]] const bool BOXPP_CONCAT(wsRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType>(boxpp::WsRoute{                                   \
+  [[maybe_unused]] const bool BOXPP_CONCAT(wsRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType::GeneratedBase>(boxpp::WsRoute{                    \
     .server = BOXPP_WS_CURRENT_SERVER,                                                                                                                         \
     .path   = BOXPP_WS_CURRENT_PATH,                                                                                                                           \
     .typeId = static_cast<std::uint32_t>(BOXPP_WS_CURRENT_TYPE_ID),                                                                                            \
@@ -97,12 +104,14 @@
         message,                                                                                                                                               \
         [&service](std::shared_ptr<ModelType> model)                                                                                                           \
         {                                                                                                                                                      \
-          return boxpp::asRouteHelper<BOXPP_WS_HELPER_>(static_cast<ServiceType&>(service)).handler(std::move(model));                                         \
+          return BOXPP_WS_HANDLER_(static_cast<ServiceType&>(service), std::move(model));                                                                      \
         });                                                                                                                                                    \
     },                                                                                                                                                         \
   });                                                                                                                                                          \
   }                                                                                                                                                            \
-  boxpp::WsResult<BOXPP_WS_CURRENT_RESPONSE_TYPE> BOXPP_WS_HELPER_::handler(std::shared_ptr<ModelType> BOXPP_PASS_##paramName)
+  boxpp::WsResult<BOXPP_WS_CURRENT_RESPONSE_TYPE> BOXPP_WS_HANDLER_([[maybe_unused]] ServiceType& service,                                                     \
+                                                                    [[maybe_unused]] std::shared_ptr<ModelType> BOXPP_PASS_##paramName)
 
-// BOXPP_WS(Service, Model body): the parameter split into its model and its kind (RouteMacros.hpp).
-#define BOXPP_WS(ServiceType, parameter) BOXPP_CALL_(BOXPP_WS_PAIR_, (ServiceType, BOXPP_SPLIT_(parameter)))
+// BOXPP_WS(Service, Service& service, Model body): each parameter split into its type and its kind
+// (RouteMacros.hpp).
+#define BOXPP_WS(ServiceType, serviceParameter, parameter) BOXPP_CALL_(BOXPP_WS_PAIR_, (ServiceType, BOXPP_SPLIT_(serviceParameter), BOXPP_SPLIT_(parameter)))

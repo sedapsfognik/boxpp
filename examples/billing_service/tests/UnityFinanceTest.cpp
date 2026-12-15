@@ -98,7 +98,7 @@ TEST(UnityFinanceTest, refusesTheStatusesTodayRefuses)
   for (const char* const status :
        {"new", "chargeback", "refunded", "chargebacked", "refund", "partial_refunded", "corrected", "", "Success", "SUCCESS", "Invalid"})
   {
-    const billing::Outcome<billing_api::TransactionType> mapped = depositRowTypeOf(status);
+    const boxpp::Outcome<billing_api::TransactionType> mapped = depositRowTypeOf(status);
     ASSERT_FALSE(mapped.ok()) << status;
     EXPECT_EQ(mapped.failure->code(), std::optional<std::string>("IncorrectDepositWebhookStatus")) << status;
   }

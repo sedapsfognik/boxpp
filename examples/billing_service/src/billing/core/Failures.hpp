@@ -1,29 +1,32 @@
 #pragma once
 
+#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/enums/DepositErrorCode.hpp"
 #include "generated/cpp/enums/WithdrawalErrorCode.hpp"
-#include "generated/cpp/models/core/BillingFailure.hpp"
 
 #include <string>
+
+#include <boxpp/service/Failures.hpp>
 
 namespace billing
 {
 
-// The Failures billing answers, one function per kind (BillingFailureKind). A code is today's error code,
-// by name; the text is what today's code said.
+// The failures billing answers (boxpp::Failure): boxpp's builders, and the ones whose code is today's
+// error code (a DepositErrorCode or a WithdrawalErrorCode, by name). The text is what today's code said.
 
-BillingFailure badRequest(billing_api::DepositErrorCode code, const std::string& description) noexcept;
-BillingFailure badRequest(billing_api::WithdrawalErrorCode code, const std::string& description) noexcept;
-/// A 400 today's code sent without a code (a bare string body, or code 0).
-BillingFailure badRequest(const std::string& description) noexcept;
-BillingFailure notFound(const std::string& description) noexcept;
-/// The database, the ledger or account_service is down or busy: the caller may retry.
-BillingFailure unavailable(const std::string& description) noexcept;
-/// A provider's payout failed: `description` is its answer.
-BillingFailure pspFailed(const std::string& description) noexcept;
-BillingFailure internal(billing_api::DepositErrorCode code, const std::string& description) noexcept;
-BillingFailure internal(billing_api::WithdrawalErrorCode code, const std::string& description) noexcept;
-/// A bug, or stored data that breaks a rule.
-BillingFailure internal(const std::string& description) noexcept;
+using boxpp::badGateway;
+using boxpp::badRequest;
+using boxpp::internal;
+using boxpp::notFound;
+using boxpp::unavailable;
+
+/// BadRequest with today's deposit error code.
+boxpp::Failure badRequest(billing_api::DepositErrorCode code, const std::string& message) noexcept;
+/// BadRequest with today's withdrawal error code.
+boxpp::Failure badRequest(billing_api::WithdrawalErrorCode code, const std::string& message) noexcept;
+/// Internal with today's deposit error code: a bug, or stored data that breaks a rule.
+boxpp::Failure internal(billing_api::DepositErrorCode code, const std::string& message) noexcept;
+/// Internal with today's withdrawal error code.
+boxpp::Failure internal(billing_api::WithdrawalErrorCode code, const std::string& message) noexcept;
 
 } // namespace billing

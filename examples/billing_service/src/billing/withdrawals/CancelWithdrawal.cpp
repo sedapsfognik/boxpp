@@ -11,63 +11,63 @@
 namespace billing::withdrawals
 {
 
-Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
-                                                 const BillingSettings& settings,
-                                                 const billing_api::PaymentTransactionRowId& requestRowId,
-                                                 billing_api::TransactionType type,
-                                                 billing_api::UpdateBalanceReason reason,
-                                                 const std::string& comment) noexcept
+boxpp::Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
+                                                        const BillingSettings& settings,
+                                                        const billing_api::PaymentTransactionRowId& requestRowId,
+                                                        billing_api::TransactionType type,
+                                                        billing_api::UpdateBalanceReason reason,
+                                                        const std::string& comment) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> original = tx.rowById(requestRowId);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> original = tx.rowById(requestRowId);
   if (!original.ok())
   {
-    return Outcome<PaymentTransactionData>::fail(*original.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(*original.failure);
   }
   if (!*original.value)
   {
-    return Outcome<PaymentTransactionData>::fail(
+    return boxpp::Outcome<PaymentTransactionData>::fail(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
   const PaymentTransactionData& request = **original.value;
 
   // Lock the payment before checking the transition, so an approval can't race the cancel into
   // returning money already paid out (today's FOR UPDATE).
-  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(request.uuid());
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(request.uuid());
   if (!latest.ok())
   {
-    return Outcome<PaymentTransactionData>::fail(*latest.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(*latest.failure);
   }
   if (!*latest.value)
   {
-    return Outcome<PaymentTransactionData>::fail(
+    return boxpp::Outcome<PaymentTransactionData>::fail(
       badRequest(billing_api::WithdrawalErrorCode::NoRequestedTransactionsToApproveWithdrawalByPrm, "transaction not found"));
   }
-  if (const std::optional<BillingFailure> refused = checkTransition(type, *latest.value))
+  if (const std::optional<boxpp::Failure> refused = checkTransition(type, *latest.value))
   {
-    return Outcome<PaymentTransactionData>::fail(*refused);
+    return boxpp::Outcome<PaymentTransactionData>::fail(*refused);
   }
 
   // TODO(billing): the cancel row keeps the original's fee but not its country tax (today's
   // TransactionParams passes the fee only), while the money returned includes both; kept. Today:
   // WithdrawalAPI.cpp:2364-2381.
-  const Outcome<NewPaymentTransactionData> row = decisionRow(request, type, request.fee().value(), 0, comment);
+  const boxpp::Outcome<NewPaymentTransactionData> row = decisionRow(request, type, request.fee().value(), 0, comment);
   if (!row.ok())
   {
-    return Outcome<PaymentTransactionData>::fail(*row.failure);
+    return boxpp::Outcome<PaymentTransactionData>::fail(*row.failure);
   }
-  const std::int64_t returned                    = request.amount().value() + request.fee().value() + request.country_tax().value();
-  const Outcome<PaymentTransactionData> recorded = payments::record(tx,
-                                                                    settings,
-                                                                    *row.value,
-                                                                    [returned, reason](const PaymentTransactionData& stored)
-                                                                    {
-                                                                      return ledger::withdrawalReturned(stored, returned, reason);
-                                                                    });
+  const std::int64_t returned                           = request.amount().value() + request.fee().value() + request.country_tax().value();
+  const boxpp::Outcome<PaymentTransactionData> recorded = payments::record(tx,
+                                                                           settings,
+                                                                           *row.value,
+                                                                           [returned, reason](const PaymentTransactionData& stored)
+                                                                           {
+                                                                             return ledger::withdrawalReturned(stored, returned, reason);
+                                                                           });
   if (!recorded.ok())
   {
     return recorded;
   }
-  if (const std::optional<BillingFailure> noticed = notifyBalanceUpdated(tx,
+  if (const std::optional<boxpp::Failure> noticed = notifyBalanceUpdated(tx,
                                                                          settings,
                                                                          BalanceUpdated::Fields{
                                                                            .player_id        = request.player_id(),
@@ -76,7 +76,7 @@ Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
                                                                            .bonuses_updated  = false,
                                                                          }))
   {
-    return Outcome<PaymentTransactionData>::fail(*noticed);
+    return boxpp::Outcome<PaymentTransactionData>::fail(*noticed);
   }
   return recorded;
 }

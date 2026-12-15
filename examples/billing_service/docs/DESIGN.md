@@ -129,7 +129,7 @@ What the providers do that a boxpp service doesn't, and where it goes:
 | `application/x-www-form-urlencoded` or query-string bodies | The client generator writes JSON or protobuf only. A form operation is called through the transport directly from a function beside the client, marked `TODO(boxpp): form:: encoding`. |
 | A 200 with an error inside (`{"status": "error"}`) | The response model has the error fields as `optional<…>`; business code checks them. |
 | Errors with the provider's own body on 4xx/5xx | The generated client keeps only the status and boxpp's `Error.error`; the provider's text is lost. `TODO(boxpp): ClientResult keeps the raw body of an undeclared status.` |
-| Webhooks signed over the **raw body**, or over every form field received (known or not) | **New in boxpp (this change): the `request` parameter kind.** `BOXPP_HTTP(BillingService, boxpp::HttpRequest request)` gives the handler the request as received, so the signature is checked over the exact bytes. Five lines in `HttpRouteMacros.hpp`; no generator or dialect change. The handler passes it to the provider's integration (`PspIntegration::receiveDepositWebhook` / `receiveWithdrawalWebhook`), whose signature check runs before its webhook reads anything. |
+| Webhooks signed over the **raw body**, or over every form field received (known or not) | **New in boxpp (this change): the `request` parameter kind.** `BOXPP_HTTP(BillingService, BillingService& service, boxpp::HttpRequest request)` gives the handler the request as received, so the signature is checked over the exact bytes. Five lines in `HttpRouteMacros.hpp`; no generator or dialect change. The handler passes it to the service (`depositWebhook(psp, request)`), which hands it to the provider's integration (`PspIntegration::receiveDepositWebhook` / `receiveWithdrawalWebhook`), whose signature check runs before its webhook reads anything. |
 | Webhooks as form posts (`x-www-form-urlencoded`) | boxpp's `multipart::` reads `key=value&…` without percent-decoding, so it can't validate them. The endpoint declares no body; the handler decodes the form the way the provider encodes it (each provider differs, see its notes) and validates the fields into the provider's model with boxpp's form reader (`billing/transport/FormModel`). `TODO(boxpp): form:: encoding` would make that generated. |
 
 One transport (one `CurlTransport`, its connection pool) is shared by every client; each provider's
@@ -144,8 +144,13 @@ examples/billing_service/
     models/{requests,storage,core,psps/<p>}/   enums/   types/
     clients/<Provider>Api.yaml    one per provider
   src/
-    Http*.cpp, Chron*.cpp         one handler per endpoint (boxpp's rule), each a few lines
-    billing/                      the business logic: deposits, withdrawals, state machine, fees
+    BillingService.hpp, BillingService*.cpp
+                                  the service class over the generated BillingServiceBase: the one
+                                  entry point to the business logic, owner of everything below
+    Http*.cpp, Chron*.cpp         one handler per endpoint (boxpp's rule): `BillingService& service`,
+                                  one method call, Result::of
+    billing/                      what the service holds and calls: deposits, withdrawals, state
+                                  machine, fees (taking BillingService& for what they need)
     billing/psps/<provider>/ one folder per provider: its PspId implementation,
                                   its transport, its status mapping
     billing/ledger/               the ledger port: the generated client + the outbox

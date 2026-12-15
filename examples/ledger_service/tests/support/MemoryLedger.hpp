@@ -11,8 +11,8 @@
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/engine/Ledger.hpp"
 #include "ledger/operations/chart/StandardCatalog.hpp"
-#include "support/MemoryStorage.hpp"
 #include "support/CheckedReads.hpp"
+#include "support/MemoryStorage.hpp"
 #include "support/TestMoney.hpp"
 #include "support/TestOptions.hpp"
 

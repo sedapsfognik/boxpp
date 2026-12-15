@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/psps/PspIntegration.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/DepositStarted.hpp"
@@ -8,10 +7,9 @@
 
 #include <memory>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+#include <boxpp/service/Outcome.hpp>
+
+class BillingService;
 
 namespace billing_api
 {
@@ -28,7 +26,7 @@ namespace billing::psps::p2pay
 class P2PayIntegration : public PspIntegration
 {
 public:
-  explicit P2PayIntegration(Billing& billing) noexcept;
+  explicit P2PayIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
 
@@ -38,19 +36,19 @@ public:
   /// conversion records DepositCurrencyConversionFailed and answers Internal DepositCurrencyConversionFailed;
   /// whatever today's code throws (a failed call included) is Internal DepositPreparationFailed with no row
   /// (the core records it).
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
 
 private:
   /// POST /p2pay/deposit_webhook (today's AccountAPI::processP2PayDepositWebhook): the body JSON
   /// {"data": "<JSON text>", "signature": "<base64 DER ECDSA>"}, the signature verified over `data` exactly as
   /// received with P2Pay's public key.
-  std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
+  std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept override;
 
   /// Today's P2PayPp::processDepositWebhook: the row the signed `data`'s status records for the payment
   /// P2Pay's id (searchRequestId) names.
-  std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
+  std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept override;
 
-  Billing& billing_;
+  BillingService& billing_;
   /// Null when P2Pay has no settings (every deposit is refused).
   std::shared_ptr<billing_api::P2PayApiApiClient> client_;
 };

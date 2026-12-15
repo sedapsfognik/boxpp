@@ -1,12 +1,13 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/models/account/BillingPlayerProfile.hpp"
 #include "generated/cpp/models/account/LimitCheckAnswer.hpp"
 #include "generated/cpp/models/account/LimitCheckRequest.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 
 #include <memory>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing_api
 {
@@ -26,11 +27,11 @@ public:
 
   /// The player's e-mail, language, traffic country, KYC data and limits. NotFound for an unknown
   /// player; Unavailable when account_service doesn't answer.
-  Outcome<BillingPlayerProfile> profile(const billing_api::PlayerId& player) const noexcept;
+  boxpp::Outcome<BillingPlayerProfile> profile(const billing_api::PlayerId& player) const noexcept;
 
   /// The player-side limits of a payment: Ludoman and the player's own limits (account_service's part
   /// of today's checkLimits).
-  Outcome<LimitCheckAnswer> checkLimits(const LimitCheckRequest::Fields& request) const noexcept;
+  boxpp::Outcome<LimitCheckAnswer> checkLimits(const LimitCheckRequest::Fields& request) const noexcept;
 
 private:
   std::shared_ptr<billing_api::AccountServiceApiPrivateClient> client_;

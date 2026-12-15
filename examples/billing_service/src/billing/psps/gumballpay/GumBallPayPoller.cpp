@@ -1,6 +1,6 @@
 #include "billing/psps/gumballpay/GumBallPayPoller.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/events/Events.hpp"
@@ -49,12 +49,12 @@ std::string fieldOf(const std::map<std::string, std::string>& answer, const std:
 
 // Expires a link older than the window (GumBallPayPp.cpp:385-414): DepositLinkExpired with the link's amount
 // and Paynet's order id; no balance effect, no notification.
-std::optional<BillingFailure> expireLink(Billing& billing, const PaymentTransactionData& link) noexcept
+std::optional<boxpp::Failure> expireLink(BillingService& billing, const PaymentTransactionData& link) noexcept
 {
   return billing.storage().writeStatus(
-    [&](BillingTx& tx) -> std::optional<BillingFailure>
+    [&](BillingTx& tx) -> std::optional<boxpp::Failure>
     {
-      const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(link.uuid());
+      const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(link.uuid());
       if (!latest.ok())
       {
         return latest.failure;
@@ -71,30 +71,30 @@ std::optional<BillingFailure> expireLink(Billing& billing, const PaymentTransact
         return internal("GumBallPay: 0 is not CentsOrZero");
       }
       // The row being built: the link's fields, its provider id kept.
-      NewPaymentTransactionData::Fields fields     = payments::nextRowFields(link, billing_api::TransactionType::DepositLinkExpired);
-      fields.fee                                   = *noFee;
-      fields.psp_transaction_id                    = link.psp_transaction_id();
-      const Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+      NewPaymentTransactionData::Fields fields            = payments::nextRowFields(link, billing_api::TransactionType::DepositLinkExpired);
+      fields.fee                                          = *noFee;
+      fields.psp_transaction_id                           = link.psp_transaction_id();
+      const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
       if (!row.ok())
       {
         return row.failure;
       }
-      return payments::record(tx, billing.settings(), *row.value).failure;
+      return payments::record(tx, billing.serviceSettings(), *row.value).failure;
     });
 }
 
 // The payment method of an approved order: the payer's e-mail as {"account": …} (GumBallPayPp.cpp:626-664).
-Outcome<std::optional<billing_api::PlayerPaymentMethodId>>
+boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>>
 paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool approved, const std::string& email) noexcept
 {
   if (!approved)
   {
-    return Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::of(std::nullopt);
+    return boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::of(std::nullopt);
   }
   const nlohmann::json data{{"account", email}};
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one; here it
   // fails the order.
-  const Outcome<PlayerPaymentMethodData> saved =
+  const boxpp::Outcome<PlayerPaymentMethodData> saved =
     tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
                                              .player_id       = previous.player_id(),
                                              .psp_id          = billing_api::PspId::GumBallPay,
@@ -104,14 +104,14 @@ paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool appr
                                            "NewPlayerPaymentMethodData"));
   if (!saved.ok())
   {
-    return Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::fail(*saved.failure);
+    return boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::fail(*saved.failure);
   }
-  return Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::of(saved.value->id());
+  return boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::of(saved.value->id());
 }
 
 // What the player's apps are told (GumBallPayPp.cpp:709-720, 750-760): an approval with the credited amount
 // and the bonuses, a decline without.
-std::optional<BillingFailure> notifyPlayer(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
+std::optional<boxpp::Failure> notifyPlayer(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
   if (row.type_id() != billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider)
   {
@@ -153,8 +153,8 @@ std::optional<BillingFailure> notifyPlayer(BillingTx& tx, const BillingSettings&
 // Today only logs an approved card KYC doesn't know (GumBallPayPp.cpp:694-707). The mask is no PAN.
 void logUnknownCard(BillingTx& tx, const PaymentTransactionData& row, const GumBallPayStatusAnswer& status) noexcept
 {
-  const std::string mask    = status.bin().value_or("") + "+" + status.last_four_digits().value_or("");
-  const Outcome<bool> known = hasKycCard(tx, row.player_id(), mask);
+  const std::string mask           = status.bin().value_or("") + "+" + status.last_four_digits().value_or("");
+  const boxpp::Outcome<bool> known = hasKycCard(tx, row.player_id(), mask);
   if (known.ok() && !*known.value)
   {
     spdlog::error("[billing] GumBallPay: no KYC card {} for player {}", mask, row.player_id().value());
@@ -162,16 +162,16 @@ void logUnknownCard(BillingTx& tx, const PaymentTransactionData& row, const GumB
 }
 
 // One order's status, in the payment's transaction: the conversion failure's row, or the status's.
-std::optional<BillingFailure> appendStatus(Billing& billing,
+std::optional<boxpp::Failure> appendStatus(BillingService& billing,
                                            BillingTx& tx,
                                            const boxpp::Uuid& transactionUuid,
                                            const GumBallPayStatusAnswer& status,
                                            billing_api::Currency currency,
                                            std::int64_t cents,
-                                           const Outcome<std::int64_t>& converted,
+                                           const boxpp::Outcome<std::int64_t>& converted,
                                            const std::string& response) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(transactionUuid);
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(transactionUuid);
   if (!latest.ok())
   {
     return latest.failure;
@@ -193,7 +193,7 @@ std::optional<BillingFailure> appendStatus(Billing& billing,
   {
     // Today the conversion failure is written whatever the order's status, and the round goes on.
     return recordConversionFailure(tx,
-                                   billing.settings(),
+                                   billing.serviceSettings(),
                                    previous,
                                    billing_api::MoneyType::RealMoney,
                                    currency,
@@ -208,10 +208,10 @@ std::optional<BillingFailure> appendStatus(Billing& billing,
   {
     return std::nullopt;
   }
-  const bool approved                                                     = *newType == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
-  const std::optional<billing_api::Cents> amount                          = payments::cents(*converted.value);
-  const std::optional<billing_api::CentsOrZero> noFee                     = payments::centsOrZero(0);
-  const Outcome<std::optional<billing_api::PlayerPaymentMethodId>> method = paymentMethodOf(tx, previous, approved, status.email().value_or(""));
+  const bool approved                                 = *newType == billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider;
+  const std::optional<billing_api::Cents> amount      = payments::cents(*converted.value);
+  const std::optional<billing_api::CentsOrZero> noFee = payments::centsOrZero(0);
+  const boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>> method = paymentMethodOf(tx, previous, approved, status.email().value_or(""));
   if (!amount || !noFee)
   {
     return internal("GumBallPay: a converted amount breaks its type: " + std::to_string(*converted.value));
@@ -222,27 +222,27 @@ std::optional<BillingFailure> appendStatus(Billing& billing,
   }
   // The row being built: the link's fields with the order's. The credit is Paynet's amount and currency,
   // converted to the base currency (unlike MonoFop).
-  NewPaymentTransactionData::Fields fields      = payments::nextRowFields(previous, *newType);
-  fields.money_type_id                          = billing_api::MoneyType::RealMoney;
-  fields.currency_id                            = billing.exchange().baseCurrency();
-  fields.amount                                 = *amount;
-  fields.fee                                    = *noFee;
-  fields.player_payment_method_id               = *method.value;
-  fields.psp_transaction_id                     = payments::pspTxId(paynetOrderId);
-  fields.psp_response                           = payments::payload(response);
-  const Outcome<NewPaymentTransactionData> next = payments::newRow(fields);
+  NewPaymentTransactionData::Fields fields             = payments::nextRowFields(previous, *newType);
+  fields.money_type_id                                 = billing_api::MoneyType::RealMoney;
+  fields.currency_id                                   = billing.exchange().baseCurrency();
+  fields.amount                                        = *amount;
+  fields.fee                                           = *noFee;
+  fields.player_payment_method_id                      = *method.value;
+  fields.psp_transaction_id                            = payments::pspTxId(paynetOrderId);
+  fields.psp_response                                  = payments::payload(response);
+  const boxpp::Outcome<NewPaymentTransactionData> next = payments::newRow(fields);
   if (!next.ok())
   {
     return next.failure;
   }
-  const Outcome<PaymentTransactionData> recorded = approved ? payments::record(tx,
-                                                                               billing.settings(),
-                                                                               *next.value,
-                                                                               [](const PaymentTransactionData& row)
-                                                                               {
-                                                                                 return ledger::depositApproved(row, row.amount().value());
-                                                                               })
-                                                            : payments::record(tx, billing.settings(), *next.value);
+  const boxpp::Outcome<PaymentTransactionData> recorded = approved ? payments::record(tx,
+                                                                                      billing.serviceSettings(),
+                                                                                      *next.value,
+                                                                                      [](const PaymentTransactionData& row)
+                                                                                      {
+                                                                                        return ledger::depositApproved(row, row.amount().value());
+                                                                                      })
+                                                                   : payments::record(tx, billing.serviceSettings(), *next.value);
   if (!recorded.ok())
   {
     return recorded.failure;
@@ -251,11 +251,11 @@ std::optional<BillingFailure> appendStatus(Billing& billing,
   {
     logUnknownCard(tx, *recorded.value, status);
   }
-  return notifyPlayer(tx, billing.settings(), *recorded.value);
+  return notifyPlayer(tx, billing.serviceSettings(), *recorded.value);
 }
 
 // A status-response: today's branches of the poller's loop (GumBallPayPp.cpp:550-763).
-std::optional<BillingFailure> applyStatus(Billing& billing, const std::map<std::string, std::string>& answer) noexcept
+std::optional<boxpp::Failure> applyStatus(BillingService& billing, const std::map<std::string, std::string>& answer) noexcept
 {
   const boxpp::CreateResult<GumBallPayStatusAnswer> status = formModel<GumBallPayStatusAnswer, GumBallPayStatusAnswerValidator>(modelKeys(answer));
   if (!status.model)
@@ -283,11 +283,11 @@ std::optional<BillingFailure> applyStatus(Billing& billing, const std::map<std::
   {
     return internal("failed to find transaction id: " + merchantOrderId);
   }
-  const boxpp::Uuid transactionUuid          = *parsedUuid;
-  const Outcome<std::int64_t> converted      = billing.exchange().toBase(*cents, *currency);
-  const std::string response                 = answerJson(answer);
-  const GumBallPayStatusAnswer& statusAnswer = *status.model;
-  const std::optional<BillingFailure> failed = billing.storage().writeStatus(
+  const boxpp::Uuid transactionUuid            = *parsedUuid;
+  const boxpp::Outcome<std::int64_t> converted = billing.exchange().toBase(*cents, *currency);
+  const std::string response                   = answerJson(answer);
+  const GumBallPayStatusAnswer& statusAnswer   = *status.model;
+  const std::optional<boxpp::Failure> failed   = billing.storage().writeStatus(
     [&](BillingTx& tx)
     {
       return appendStatus(billing, tx, transactionUuid, statusAnswer, *currency, *cents, converted, response);
@@ -302,9 +302,9 @@ std::optional<BillingFailure> applyStatus(Billing& billing, const std::map<std::
 
 } // namespace
 
-std::optional<BillingFailure> checkPendingDeposits(Billing& billing) noexcept
+std::optional<boxpp::Failure> checkPendingDeposits(BillingService& billing) noexcept
 {
-  const std::optional<GumBallPaySettings>& settings = billing.settings().psps().gumballpay();
+  const std::optional<GumBallPaySettings>& settings = billing.serviceSettings().psps().gumballpay();
   if (!settings)
   {
     return internal("GumBallPay is not configured");
@@ -313,7 +313,7 @@ std::optional<BillingFailure> checkPendingDeposits(Billing& billing) noexcept
   // no limit (bug #16: deposit_refresh_thread.transactions_count is never read); kept. Today's query took the
   // uuids whose highest type id is 3, so after the poller's own conversion-failure row (8) a deposit is never
   // polled again (bug #11); the latest row's type does the same.
-  const Outcome<std::vector<PaymentTransactionData>> pending =
+  const boxpp::Outcome<std::vector<PaymentTransactionData>> pending =
     billing.storage().latestRowsWithTypes({billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider});
   if (!pending.ok())
   {
@@ -332,7 +332,7 @@ std::optional<BillingFailure> checkPendingDeposits(Billing& billing) noexcept
     if (link.created_at() < expiredBefore)
     {
       spdlog::info("[billing] GumBallPay: expiring the deposit link of player {}, uuid {}", link.player_id().value(), link.uuid().value());
-      if (const std::optional<BillingFailure> failed = expireLink(billing, link))
+      if (const std::optional<boxpp::Failure> failed = expireLink(billing, link))
       {
         return failed;
       }
@@ -342,8 +342,8 @@ std::optional<BillingFailure> checkPendingDeposits(Billing& billing) noexcept
   }
   for (const PaymentTransactionData& link : polled)
   {
-    const std::string orderId                                = link.psp_transaction_id() ? std::string(link.psp_transaction_id()->value()) : std::string();
-    const Outcome<std::map<std::string, std::string>> answer = orderStatus(billing, *settings, link.uuid(), orderId);
+    const std::string orderId = link.psp_transaction_id() ? std::string(link.psp_transaction_id()->value()) : std::string();
+    const boxpp::Outcome<std::map<std::string, std::string>> answer = orderStatus(billing, *settings, link.uuid(), orderId);
     if (!answer.ok())
     {
       return answer.failure;
@@ -356,7 +356,7 @@ std::optional<BillingFailure> checkPendingDeposits(Billing& billing) noexcept
                       link.uuid().value() + ", error code: " + fieldOf(*answer.value, "error_code") +
                         ", error message: " + fieldOf(*answer.value, "error_message"));
     }
-    if (const std::optional<BillingFailure> failed = applyStatus(billing, *answer.value))
+    if (const std::optional<boxpp::Failure> failed = applyStatus(billing, *answer.value))
     {
       return failed;
     }

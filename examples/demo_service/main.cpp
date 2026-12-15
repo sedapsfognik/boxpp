@@ -1,4 +1,4 @@
-#include "generated/cpp/service/DemoService/DemoService.hpp"
+#include "DemoService.hpp"
 #include "generated/cpp/settings/Settings.hpp"
 #include "generated/cpp/settings/SettingsValidator.hpp"
 #include "settings/BaseSettings.hpp"
@@ -16,7 +16,8 @@
 
 // Demo service entrypoint. Shows the canonical main() for any service built
 // on the boxpp service runtime: read the settings JSON, validate it into a Settings model
-// and hand it to the service. BaseService::start() logs the configuration,
+// and hand it to the service the team writes (DemoService, src/DemoService.hpp, over the
+// generated DemoServiceBase): the one object that owns everything. BaseService::start() logs the configuration,
 // creates every configured subsystem (HTTP, WebSocket, RabbitMQ, Redis,
 // MySQL, Telegram bot, chron scheduler), registers routes, calls onInit()
 // and serves until shutdown.

@@ -4,6 +4,8 @@
 # Built from the boxpp root (BOXPP_BUILD_EXAMPLES, on by default when boxpp is
 # the top-level project), or standalone:
 #   cmake -S examples/demo_service -B build -DCMAKE_TOOLCHAIN_FILE=<conan_toolchain.cmake>
+# The service class: src/DemoService.hpp (over the generated DemoServiceBase), its methods in
+# src/DemoService*.cpp; main.cpp constructs it. Every handler calls one of its methods.
 # Showcases one endpoint per transport:
 #   HTTP    src/HttpPublicGetHealth.cpp (server `public`), src/HttpAdminPostEcho.cpp (server `admin`)
 #   WS      src/WsPublicEcho.cpp, src/WsPublicGetNote.cpp (server `public`),
@@ -12,11 +14,11 @@
 #           src/RmqDemoEventsEchoed.cpp, src/RmqDemoEventsNoteStored.cpp (queue `demo_events`)
 #   CHRON   src/ChronDemoHeartbeat.cpp
 #   REDIS   src/ChronDemoHeartbeat.cpp, src/RmqDemoEventsNoteStored.cpp
-#           → src/storage/DemoStorage.cpp (Redis `cache`)
+#           → DemoService → src/storage/DemoStorage.cpp (Redis `cache`)
 #   TGBOT   src/TgMainStart.cpp, src/TgMainSay.cpp, src/TgMainShowNote.cpp, src/TgMainText.cpp (bot `main`),
 #           src/TgSupportWelcome.cpp, src/TgSupportLatestNotes.cpp (bot `support`)
 #   SQL     src/HttpAdminPostNotes.cpp, src/HttpAdminGetNotes.cpp, src/HttpAdminGetNotesPublicId.cpp
-#           → src/storage/DemoStorage.cpp (PostgreSQL `notes` + MySQL `audit`)
+#           → DemoService → src/storage/DemoStorage.cpp (PostgreSQL `notes` + MySQL `audit`)
 #   DB      db/<resource>/migrations (dbmate) → db/<resource>/schema.sql → generated sqlpp11 tables
 #   INFRA   infra/local (Terraform: databases, Redis, RabbitMQ, migrations, the service)
 # Spec: protocol/spec/service/DemoService.yaml
@@ -66,7 +68,8 @@ find_package(protobuf CONFIG REQUIRED)
 # =============================================================================
 # Service Endpoints
 # =============================================================================
-# Handlers (src/*.cpp) and the storage (src/storage/DemoStorage.cpp)
+# The service class (src/DemoService*.cpp), the handlers (src/*.cpp) and the storage
+# (src/storage/DemoStorage.cpp)
 file(GLOB_RECURSE DEMO_ENDPOINT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
 add_library(demo_service_endpoints OBJECT ${DEMO_ENDPOINT_SOURCES})

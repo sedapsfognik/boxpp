@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/events/BalanceUpdated.hpp"
 #include "generated/cpp/models/settings/BillingSettings.hpp"
@@ -10,6 +9,8 @@
 
 #include <functional>
 #include <optional>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing::payments
 {
@@ -23,10 +24,10 @@ using LedgerEffect = std::function<std::optional<NewLedgerPostingData>(const Pay
 /// event, and the ledger posting `effect` gives (when it gives one), all or nothing. The caller
 /// delivers the posting once its transaction commits (ledger::deliverFor). The returned row is as
 /// stored.
-Outcome<PaymentTransactionData>
+boxpp::Outcome<PaymentTransactionData>
 record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row, const LedgerEffect& effect) noexcept;
 
 /// The same without a balance effect (today's saveTransaction alone).
-Outcome<PaymentTransactionData> record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row) noexcept;
+boxpp::Outcome<PaymentTransactionData> record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row) noexcept;
 
 } // namespace billing::payments

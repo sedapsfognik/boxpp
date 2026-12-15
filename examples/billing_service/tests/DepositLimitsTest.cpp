@@ -258,14 +258,14 @@ TEST(DepositLimits, EverythingAllows)
     decideDepositLimits(5000, accountLimit(account(LimitCheckResult::Updated, 5000)), std::nullopt, pspLimit(bounds(100, 9000), 5000), std::nullopt);
   EXPECT_EQ(decided.result(), LimitCheckResult::Updated);
   EXPECT_EQ(decided.allowed().value(), 5000);
-  const billing::Outcome<std::optional<std::string>> text = refusalText(decided, usd(5000));
+  const boxpp::Outcome<std::optional<std::string>> text = refusalText(decided, usd(5000));
   ASSERT_TRUE(text.ok());
   EXPECT_FALSE(text.value->has_value());
 }
 
 TEST(DepositLimits, RefusalTextAsToday)
 {
-  const billing::Outcome<std::optional<std::string>> text = refusalText(pspLimit(bounds(1000, 5000), 6000), usd(6000));
+  const boxpp::Outcome<std::optional<std::string>> text = refusalText(pspLimit(bounds(1000, 5000), 6000), usd(6000));
   ASSERT_TRUE(text.ok());
   ASSERT_TRUE(text.value->has_value());
   EXPECT_EQ(**text.value, "request failed due to deposit limit[PartiallyUpdatedDueToPaymentProviderLimit -> $50.00], requested: 6000, allowed: 5000");
@@ -273,7 +273,7 @@ TEST(DepositLimits, RefusalTextAsToday)
 
 TEST(DepositLimits, RefusalWithoutCrossedLimitIsInternal)
 {
-  const billing::Outcome<std::optional<std::string>> text = refusalText(pspLimit(std::nullopt, 6000), usd(6000));
+  const boxpp::Outcome<std::optional<std::string>> text = refusalText(pspLimit(std::nullopt, 6000), usd(6000));
   EXPECT_FALSE(text.ok());
 }
 

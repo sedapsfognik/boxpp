@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/enums/Currency.hpp"
 #include "generated/cpp/enums/MoneyType.hpp"
 #include "generated/cpp/models/settings/BillingSettings.hpp"
@@ -11,6 +10,8 @@
 #include <memory>
 #include <mutex>
 #include <string>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing_api
 {
@@ -31,25 +32,25 @@ public:
   Exchange(const BillingSettings& settings, std::shared_ptr<billing_api::ExchangeRateApiApiClient> api) noexcept;
 
   /// How many `to` one `from` buys.
-  Outcome<double> rate(billing_api::Currency from, billing_api::Currency to) noexcept;
+  boxpp::Outcome<double> rate(billing_api::Currency from, billing_api::Currency to) noexcept;
 
   /// `cents` of `from` in `to`: the same amount for the same currency, relabelled for USD → USDT (no
   /// rate; USDT → USD does take one, as today), through UAH's fixed rate when one side is UAH and the
   /// other the base currency, else through rate().
-  Outcome<std::int64_t> convert(std::int64_t cents, billing_api::Currency from, billing_api::Currency to) noexcept;
+  boxpp::Outcome<std::int64_t> convert(std::int64_t cents, billing_api::Currency from, billing_api::Currency to) noexcept;
 
   /// convert() from the base currency; refuses an amount in any other currency, as today.
-  Outcome<std::int64_t> fromBaseToPsp(std::int64_t cents, billing_api::Currency from, billing_api::Currency pspCurrency) noexcept;
+  boxpp::Outcome<std::int64_t> fromBaseToPsp(std::int64_t cents, billing_api::Currency from, billing_api::Currency pspCurrency) noexcept;
 
   /// convert() to the base currency.
-  Outcome<std::int64_t> toBase(std::int64_t cents, billing_api::Currency from) noexcept;
+  boxpp::Outcome<std::int64_t> toBase(std::int64_t cents, billing_api::Currency from) noexcept;
 
   billing_api::Currency baseCurrency() const noexcept;
 
 private:
   std::optional<double> fixedRate(billing_api::Currency from, billing_api::Currency to) const noexcept;
   std::optional<double> cachedRate(const std::string& key) noexcept;
-  Outcome<double> apiRate(billing_api::Currency from, billing_api::Currency to) noexcept;
+  boxpp::Outcome<double> apiRate(billing_api::Currency from, billing_api::Currency to) noexcept;
 
   const BillingSettings settings_;
   std::shared_ptr<billing_api::ExchangeRateApiApiClient> api_;

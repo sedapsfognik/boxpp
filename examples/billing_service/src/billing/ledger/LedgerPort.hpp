@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "generated/cpp/models/MoneyConfig.hpp"
 #include "generated/cpp/models/core/PostingAnswer.hpp"
 #include "generated/cpp/models/storage/LedgerPostingData.hpp"
@@ -8,6 +7,8 @@
 #include "generated/cpp/types/PlayerId.hpp"
 
 #include <memory>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing_api
 {
@@ -29,7 +30,7 @@ public:
   PostingAnswer post(const LedgerPostingData& posting) const noexcept;
 
   /// The player's available balance in a money config (0 when the player has no such account yet).
-  Outcome<billing_api::Cents> availableBalance(const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) const noexcept;
+  boxpp::Outcome<billing_api::Cents> availableBalance(const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) const noexcept;
 
 private:
   std::shared_ptr<billing_api::LedgerServiceAdminClient> admin_;

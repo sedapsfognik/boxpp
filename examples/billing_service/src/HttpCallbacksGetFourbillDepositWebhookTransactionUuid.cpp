@@ -1,7 +1,7 @@
 #include "generated/cpp/service/BillingService/endpoints/HttpCallbacksGetFourbillDepositWebhookTransactionUuid.hpp"
 
+#include "BillingService.hpp"
 #include "generated/cpp/enums/PspId.hpp"
-#include "src/glue/ReceiveWebhook.hpp"
 
 // GET /fourbill/deposit_webhook/{transaction_uuid} on `callbacks` (today's GET
 // /public/fourbill/deposit_webhook/:external_transaction_id, DepositAPI.cpp:1387-1480): 4bill nudges us with
@@ -9,7 +9,7 @@
 // counts is 4bill's to our authenticated find. TODO(billing): only GET is routed, as today (bug 20).
 // TODO(billing): today a 500 is generic; here an Internal failure answers 503 with its text.
 
-BOXPP_HTTP(BillingService, boxpp::HttpRequest request)
+BOXPP_HTTP(BillingService, BillingService& service, boxpp::HttpRequest request)
 {
-  return billing_service::receiveDepositWebhook<Result>(billing_api::PspId::FourBillPix, request);
+  return Result::of(service.depositWebhook(billing_api::PspId::FourBillPix, request));
 }

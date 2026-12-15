@@ -1,0 +1,81 @@
+#pragma once
+
+// The demo's business logic: every operation the service can do, one entry point.
+//
+// The spec generates DemoServiceBase (generated/cpp/service/DemoService/DemoServiceBase.hpp): the
+// declared resources and their accessors, the routes. This class derives from it and holds what
+// the logic needs as members (here the storage); main() constructs it. A handler (src/<Endpoint>.cpp)
+// gets it as its first parameter, `DemoService& service`, calls one method and answers the result
+// (`return Result::of(service.findNote(query->public_id()));`): no storage, no SQL, no logic there.
+//
+// The methods take and return generated models: a value, or a boxpp::Outcome<T> that may carry the
+// boxpp::Failure saying why there is none. They are defined by area: DemoService.cpp (lifetime, the
+// heartbeat), DemoServiceNotes.cpp, DemoServiceEcho.cpp, DemoServiceTelegram.cpp.
+
+#include "generated/cpp/models/EchoResponse.hpp"
+#include "generated/cpp/models/HealthResponse.hpp"
+#include "generated/cpp/models/Note.hpp"
+#include "generated/cpp/models/NoteList.hpp"
+#include "generated/cpp/models/requests/CreateNoteRequest.hpp"
+#include "generated/cpp/models/rmq/Echoed.hpp"
+#include "generated/cpp/models/rmq/NoteStored.hpp"
+#include "generated/cpp/service/DemoService/DemoServiceBase.hpp"
+#include "generated/cpp/settings/Settings.hpp"
+#include "storage/DemoStorage.hpp"
+
+#include <cstdint>
+#include <string>
+
+#include <boxpp/service/Outcome.hpp>
+#include <boxpp/types/Uuid.hpp>
+
+class DemoService final : public DemoServiceBase
+{
+public:
+  explicit DemoService(Settings::CPtr settings) noexcept;
+
+  // --- Health and echo (DemoServiceEcho.cpp) -----------------------------------------------------
+
+  // The service is up.
+  boxpp::Outcome<HealthResponse> health() noexcept;
+  // The text back, as an EchoResponse (HTTP and WebSocket).
+  boxpp::Outcome<EchoResponse> echo(const std::string& text) noexcept;
+  // The text back, as the Echoed event (RabbitMQ).
+  boxpp::Outcome<Echoed> echoEvent(const std::string& text) noexcept;
+  // An Echoed event came back: logs it.
+  boxpp::Outcome<void> echoed(const Echoed& event) noexcept;
+
+  // --- Notes (DemoServiceNotes.cpp) --------------------------------------------------------------
+
+  // Stores the note (PostgreSQL `notes`, its audit row in MySQL `audit`) and returns it as stored.
+  boxpp::Outcome<Note> createNote(const CreateNoteRequest& request) noexcept;
+  // Stores the note and returns the NoteStored event about it (RabbitMQ).
+  boxpp::Outcome<NoteStored> storeNote(const CreateNoteRequest& request) noexcept;
+  // A NoteStored event came back: counts it (Redis `cache`) and logs the count.
+  boxpp::Outcome<void> noteStored(const NoteStored& event) noexcept;
+  // Every stored note, oldest first.
+  boxpp::Outcome<NoteList> listNotes() noexcept;
+  // The newest `limit` notes, newest first.
+  boxpp::Outcome<NoteList> latestNotes(std::uint32_t limit) noexcept;
+  // The note with this public id; NotFound when there is none.
+  boxpp::Outcome<Note> findNote(const boxpp::Uuid& publicId) noexcept;
+
+  // --- The chron job (DemoService.cpp) -----------------------------------------------------------
+
+  // One more heartbeat: counts it (Redis `cache`) and logs that the service is alive.
+  boxpp::Outcome<void> heartbeat() noexcept;
+
+  // --- The bots' answers (DemoServiceTelegram.cpp) -----------------------------------------------
+
+  // The note with this public id as a line of text, or why there is none.
+  std::string noteText(const boxpp::Uuid& publicId) noexcept;
+  // The newest `limit` notes, one per line, or why there are none.
+  std::string latestNotesText(std::uint32_t limit) noexcept;
+
+protected:
+  bool onInit() noexcept override;
+  void onShutdown() noexcept override;
+
+private:
+  demo::DemoStorage storage_;
+};

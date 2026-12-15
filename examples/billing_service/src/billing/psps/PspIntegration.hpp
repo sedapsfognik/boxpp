@@ -1,17 +1,17 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/storage/BillingTx.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/enums/PspId.hpp"
 #include "generated/cpp/models/DepositStarted.hpp"
 #include "generated/cpp/models/PspAnswer.hpp"
-#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/core/DepositContext.hpp"
 #include "generated/cpp/models/core/WithdrawalContext.hpp"
 
 #include <optional>
 #include <string>
 
+#include <boxpp/service/Outcome.hpp>
 #include <boxpp/service/http/HttpRequest.hpp>
 #include <boxpp/types/Uuid.hpp>
 
@@ -37,42 +37,42 @@ public:
   /// Starts a deposit after its DepositRequestedByPlayer row is committed (today's requestDeposit):
   /// converts and computes the fee, calls the provider, appends the next row (normally
   /// DepositLinkGeneratedByPaymentProvider, or a failure row) in its own transaction, and answers where
-  /// to send the player. A BillingFailure it returns after writing its own failure row is passed on as is.
-  virtual Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept;
+  /// to send the player. A boxpp::Failure it returns after writing its own failure row is passed on as is.
+  virtual boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept;
 
   /// Pays an approved withdrawal out (today's requestWithdrawal from finalizeWithdrawalApproval), inside
   /// the approval's transaction `tx`: what it appends is rolled back with the approval when it fails,
   /// as today. TODO(billing): today's code calls the provider inside the database transaction; so does
   /// this, which holds the payment's lock for the call's duration.
-  virtual Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept;
+  virtual boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept;
 
   /// PRM approves a held deposit (Payplace): credits it, inside `tx`.
-  virtual Outcome<PspAnswer> approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept;
+  virtual boxpp::Outcome<PspAnswer> approveDepositByPrm(BillingTx& tx, const boxpp::Uuid& transactionUuid, const std::string& comment) noexcept;
 
   /// The Internal providers' approval: no external call, the payout recorded at once.
-  virtual Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept;
+  virtual boxpp::Outcome<PspAnswer> approveWithdrawalByPrm(BillingTx& tx, const WithdrawalContext& context) noexcept;
 
   /// A deposit webhook as received: checkDepositSignature(), then, when it holds, depositWebhook().
   /// std::nullopt: answered 200; otherwise the failure is the answer.
-  std::optional<BillingFailure> receiveDepositWebhook(const boxpp::HttpRequest& request) noexcept;
+  std::optional<boxpp::Failure> receiveDepositWebhook(const boxpp::HttpRequest& request) noexcept;
 
   /// A withdrawal webhook as received: checkWithdrawalSignature(), then, when it holds, withdrawalWebhook().
-  std::optional<BillingFailure> receiveWithdrawalWebhook(const boxpp::HttpRequest& request) noexcept;
+  std::optional<boxpp::Failure> receiveWithdrawalWebhook(const boxpp::HttpRequest& request) noexcept;
 
 protected:
   /// The provider's signature of a deposit webhook, over the request as received: std::nullopt when it
   /// holds, otherwise why the webhook is refused. Default: nothing to check.
-  virtual std::optional<BillingFailure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept;
+  virtual std::optional<boxpp::Failure> checkDepositSignature(const boxpp::HttpRequest& request) const noexcept;
 
   /// The same for a withdrawal webhook (Payplay signs each direction with its own key).
-  virtual std::optional<BillingFailure> checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept;
+  virtual std::optional<boxpp::Failure> checkWithdrawalSignature(const boxpp::HttpRequest& request) const noexcept;
 
   /// A deposit webhook whose signature holds. std::nullopt: answered 200. Default: NotFound, the
   /// provider has no deposit webhook.
-  virtual std::optional<BillingFailure> depositWebhook(const boxpp::HttpRequest& request) noexcept;
+  virtual std::optional<boxpp::Failure> depositWebhook(const boxpp::HttpRequest& request) noexcept;
 
   /// A withdrawal webhook whose signature holds. Default: NotFound, the provider has no withdrawal webhook.
-  virtual std::optional<BillingFailure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept;
+  virtual std::optional<boxpp::Failure> withdrawalWebhook(const boxpp::HttpRequest& request) noexcept;
 };
 
 } // namespace billing

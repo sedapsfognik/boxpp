@@ -1,15 +1,12 @@
 #pragma once
 
-#include "generated/cpp/models/core/BillingFailure.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
 
 #include <optional>
 
 #include <boxpp/types/Uuid.hpp>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::fourbill
 {
@@ -21,6 +18,6 @@ namespace billing::psps::fourbill
 /// approved amount and fee (the latest WithdrawalApprovedByPrm or WithdrawalApprovedByRiskManager row): paid
 /// out of pending, returned to the player, queued, or expired. One transaction on the locked payment; the
 /// posting delivered after the commit.
-std::optional<BillingFailure> recordPayoutStatus(Billing& billing, const boxpp::Uuid& transactionUuid) noexcept;
+std::optional<boxpp::Failure> recordPayoutStatus(BillingService& billing, const boxpp::Uuid& transactionUuid) noexcept;
 
 } // namespace billing::psps::fourbill

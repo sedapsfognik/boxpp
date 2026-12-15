@@ -38,7 +38,7 @@ std::optional<WithdrawalMethod> withAccount(const WithdrawalMethod& method, cons
   return made.model ? std::optional<WithdrawalMethod>(*made.model) : std::nullopt;
 }
 
-BillingFailure noAccount(const WithdrawalMethod& method) noexcept
+boxpp::Failure noAccount(const WithdrawalMethod& method) noexcept
 {
   // TODO(billing): a payment method whose data isn't JSON with an `account` (Internal's '' rows, every
   // method since M/V1.351) makes the legacy request and the hints fail for its player (bug B17); kept,
@@ -48,9 +48,9 @@ BillingFailure noAccount(const WithdrawalMethod& method) noexcept
 
 } // namespace
 
-Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector<PaymentTransactionData>& rows,
-                                                        const std::map<std::int64_t, std::string>& dataByMethod,
-                                                        const MoneyConfig& moneyConfig) noexcept
+boxpp::Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector<PaymentTransactionData>& rows,
+                                                               const std::map<std::int64_t, std::string>& dataByMethod,
+                                                               const MoneyConfig& moneyConfig) noexcept
 {
   std::vector<WithdrawalMethod> methods;
   for (const PaymentTransactionData& row : rows)
@@ -70,7 +70,7 @@ Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector<Paymen
       const std::optional<FundsOrZero> funds = fundsOrZero(row.money_type_id(), row.currency_id(), row.amount().value());
       if (!funds)
       {
-        return Outcome<std::vector<WithdrawalMethod>>::fail(internal("deposit row " + std::to_string(row.id().value()) + " has a negative amount"));
+        return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("deposit row " + std::to_string(row.id().value()) + " has a negative amount"));
       }
       const boxpp::CreateResult<WithdrawalMethod> method = WithdrawalMethodValidator::create(WithdrawalMethod::Fields{
         .deposit_id               = row.id(),
@@ -81,7 +81,7 @@ Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector<Paymen
       });
       if (!method.model)
       {
-        return Outcome<std::vector<WithdrawalMethod>>::fail(internal("a withdrawal method breaks its model: " + method.error.value_or("")));
+        return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("a withdrawal method breaks its model: " + method.error.value_or("")));
       }
       methods.push_back(*method.model);
     }
@@ -115,7 +115,7 @@ Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector<Paymen
       }
     }
   }
-  return Outcome<std::vector<WithdrawalMethod>>::of(std::move(methods));
+  return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::move(methods));
 }
 
 std::int64_t remainingAmount(const std::vector<WithdrawalMethod>& methods, std::int64_t amount) noexcept
@@ -186,7 +186,7 @@ std::optional<std::string> accountOfData(const std::string& data) noexcept
   return std::nullopt;
 }
 
-Outcome<std::vector<WithdrawalMethod>> withParsedAccounts(const std::vector<WithdrawalMethod>& methods) noexcept
+boxpp::Outcome<std::vector<WithdrawalMethod>> withParsedAccounts(const std::vector<WithdrawalMethod>& methods) noexcept
 {
   std::vector<WithdrawalMethod> parsed;
   for (const WithdrawalMethod& method : methods)
@@ -195,16 +195,16 @@ Outcome<std::vector<WithdrawalMethod>> withParsedAccounts(const std::vector<With
     const std::optional<WithdrawalMethod> named = account ? withAccount(method, *account) : std::nullopt;
     if (!named)
     {
-      return Outcome<std::vector<WithdrawalMethod>>::fail(noAccount(method));
+      return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(noAccount(method));
     }
     parsed.push_back(*named);
   }
-  return Outcome<std::vector<WithdrawalMethod>>::of(std::move(parsed));
+  return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::move(parsed));
 }
 
-Outcome<std::vector<WithdrawalMethod>> compressByAccount(const std::vector<WithdrawalMethod>& methods) noexcept
+boxpp::Outcome<std::vector<WithdrawalMethod>> compressByAccount(const std::vector<WithdrawalMethod>& methods) noexcept
 {
-  const Outcome<std::vector<WithdrawalMethod>> named = withParsedAccounts(methods);
+  const boxpp::Outcome<std::vector<WithdrawalMethod>> named = withParsedAccounts(methods);
   if (!named.ok())
   {
     return named;
@@ -218,7 +218,7 @@ Outcome<std::vector<WithdrawalMethod>> compressByAccount(const std::vector<Withd
       const std::optional<WithdrawalMethod> merged = withFunds(*last, last->funds().amount().value() + method.funds().amount().value());
       if (!merged)
       {
-        return Outcome<std::vector<WithdrawalMethod>>::fail(internal("merged withdrawal funds overflow"));
+        return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("merged withdrawal funds overflow"));
       }
       compressed.pop_back();
       compressed.push_back(*merged);
@@ -226,7 +226,7 @@ Outcome<std::vector<WithdrawalMethod>> compressByAccount(const std::vector<Withd
     }
     compressed.push_back(method);
   }
-  return Outcome<std::vector<WithdrawalMethod>>::of(std::move(compressed));
+  return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::move(compressed));
 }
 
 } // namespace billing::withdrawals

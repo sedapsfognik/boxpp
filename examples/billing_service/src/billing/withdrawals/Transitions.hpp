@@ -1,12 +1,13 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/enums/TransactionType.hpp"
-#include "generated/cpp/models/core/BillingFailure.hpp"
 #include "generated/cpp/models/storage/PaymentTransactionData.hpp"
 
 #include <optional>
 #include <string>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing::withdrawals
 {
@@ -24,13 +25,13 @@ bool isPrmFinalApprovalAllowedFromPrevious(billing_api::TransactionType previous
 
 /// Whether `newType` may follow `previous`; a BadRequest IncorrectNewTransactionTypeId for a type the
 /// gate has no rule for (today's throw).
-Outcome<bool> isTransitionAllowed(billing_api::TransactionType newType,
-                                  const std::optional<billing_api::TransactionType>& previous,
-                                  const std::optional<std::string>& latestResponse) noexcept;
+boxpp::Outcome<bool> isTransitionAllowed(billing_api::TransactionType newType,
+                                         const std::optional<billing_api::TransactionType>& previous,
+                                         const std::optional<std::string>& latestResponse) noexcept;
 
 /// The gate on a payment's latest row (std::nullopt: no row), as every flow answers it: nothing when
 /// allowed, else 400 IncorrectPreviousTransactionTypeId "inappropriate previous transaction type state
 /// id: N" (N is 0 without a row, as today; or the unknown-type failure above).
-std::optional<BillingFailure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept;
+std::optional<boxpp::Failure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept;
 
 } // namespace billing::withdrawals

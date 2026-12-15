@@ -134,23 +134,23 @@ PostingAnswer LedgerPort::post(const LedgerPostingData& posting) const noexcept
   return answerOf(billing_api::PostingVerdict::Refused, std::nullopt, "unknown ledger call");
 }
 
-Outcome<billing_api::Cents> LedgerPort::availableBalance(const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) const noexcept
+boxpp::Outcome<billing_api::Cents> LedgerPort::availableBalance(const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) const noexcept
 {
   if (!reads_)
   {
-    return Outcome<billing_api::Cents>::fail(unavailable("no ledger client"));
+    return boxpp::Outcome<billing_api::Cents>::fail(unavailable("no ledger client"));
   }
   const boxpp::ClientResult<PlayerBalances> balances = reads_->playerBalances({.player_id = player});
   if (!balances.ok() || !balances.data)
   {
-    return Outcome<billing_api::Cents>::fail(unavailable("the ledger's balances: " + balances.error.value_or("no answer")));
+    return boxpp::Outcome<billing_api::Cents>::fail(unavailable("the ledger's balances: " + balances.error.value_or("no answer")));
   }
   for (const AccountBalance& account : balances.data->accounts())
   {
     if (account.type_id() == billing_api::AccountType::PlayerAvailable && account.money_type_id() == moneyConfig.money_type_id() &&
         account.currency_id() == moneyConfig.currency_id())
     {
-      return Outcome<billing_api::Cents>::of(account.balance());
+      return boxpp::Outcome<billing_api::Cents>::of(account.balance());
     }
   }
   // No such account yet: nothing available.
@@ -159,7 +159,7 @@ Outcome<billing_api::Cents> LedgerPort::availableBalance(const billing_api::Play
   {
     boxpp::fatal("0 is not Cents");
   }
-  return Outcome<billing_api::Cents>::of(*zero);
+  return boxpp::Outcome<billing_api::Cents>::of(*zero);
 }
 
 } // namespace billing::ledger

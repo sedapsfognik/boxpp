@@ -7,13 +7,12 @@
 //
 // Usage in a handler .cpp:
 //   #include "generated/cpp/service/MyService/endpoints/ChronMyJob.hpp"
-//   BOXPP_CHRON(MyService)
+//   #include "MyService.hpp"
+//   BOXPP_CHRON(MyService, MyService& service)
 //   {
-//     // `this` is MyService*: getRedis(), getMysql(), getSettings(), ...
-//     return boxpp::ChronResult::ok();   // or ChronResult::error("reason")
+//     return service.refreshRates();   // a boxpp::ChronResult: ok(), or error("reason")
 //   }
 
-#include <boxpp/service/RouteHelper.hpp>
 #include <boxpp/service/RouteMacros.hpp>
 #include <boxpp/service/RouteRegistry.hpp>
 #include <boxpp/service/chron/ChronHandlerCall.hpp>
@@ -24,24 +23,27 @@
 // What the generated endpoint header says about the current job.
 #define BOXPP_CHRON_CURRENT(suffix) BOXPP_CONCAT(BOXPP_CHRON_ENDPOINT_, BOXPP_CONCAT(BOXPP_CURRENT_CHRON_ENDPOINT, suffix))
 
-// The route helper of the handler on the current line (RouteHelper.hpp).
-#define BOXPP_CHRON_HELPER_ BOXPP_CONCAT(ChronRouteHelper_, __LINE__)
+// The handler on the current line: a plain, file-local function named after the line
+// (HttpRouteMacros.hpp says why `static`).
+#define BOXPP_CHRON_HANDLER_ BOXPP_CONCAT(chronHandler_, __LINE__)
 
-// BOXPP_CHRON(Service) expands to, in order:
-//   1. ChronRouteHelper_<line>: a struct that derives from Service and declares the handler,
-//      `boxpp::ChronResult handler()`;
-//   2. a constant whose initialiser registers the job for Service (boxpp::registerRoute): its name
-//      and schedule from the endpoint header, and a route function that runs the handler through
+// BOXPP_CHRON(Service, Service& service) expands to, in order:
+//   1. the check of the service parameter (RouteMacros.hpp, BOXPP_CHECK_SERVICE_);
+//   2. the declaration of the handler, `static boxpp::ChronResult chronHandler_<line>(Service& service)`;
+//   3. a constant whose initialiser registers the job for the generated base of Service
+//      (boxpp::registerRoute<Service::GeneratedBase>): its name and schedule from the endpoint
+//      header, and a route function that runs the handler on the service cast to Service through
 //      boxpp::runChronHandler;
-//   3. the start of the handler's definition: the braces after the macro are its body.
-#define BOXPP_CHRON(ServiceType)                                                                                                                               \
+//   4. the start of the handler's definition: the braces after the macro are its body.
+#define BOXPP_CHRON_PAIR_(ServiceType, ServiceParameter, serviceKind)                                                                                          \
   namespace                                                                                                                                                    \
   {                                                                                                                                                            \
-  struct BOXPP_CHRON_HELPER_ : ServiceType                                                                                                                     \
+  BOXPP_CHECK_SERVICE_(ServiceType, ServiceParameter, serviceKind)                                                                                             \
+  }                                                                                                                                                            \
+  static boxpp::ChronResult BOXPP_CHRON_HANDLER_([[maybe_unused]] ServiceType& service);                                                                       \
+  namespace                                                                                                                                                    \
   {                                                                                                                                                            \
-    boxpp::ChronResult handler();                                                                                                                              \
-  };                                                                                                                                                           \
-  [[maybe_unused]] const bool BOXPP_CONCAT(chronRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType>(boxpp::ChronRoute{                             \
+  [[maybe_unused]] const bool BOXPP_CONCAT(chronRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType::GeneratedBase>(boxpp::ChronRoute{              \
     .name     = BOXPP_CHRON_CURRENT(_NAME),                                                                                                                    \
     .schedule = boxpp::ChronSchedule::fromEndpoint(BOXPP_CHRON_CURRENT(_EVERY_MS), BOXPP_CHRON_CURRENT(_CRON), BOXPP_CHRON_CURRENT(_RUN_ON_START)),            \
     .handler =                                                                                                                                                 \
@@ -50,9 +52,13 @@
       return boxpp::runChronHandler(route,                                                                                                                     \
                                     [&service]()                                                                                                               \
                                     {                                                                                                                          \
-                                      return boxpp::asRouteHelper<BOXPP_CHRON_HELPER_>(static_cast<ServiceType&>(service)).handler();                          \
+                                      return BOXPP_CHRON_HANDLER_(static_cast<ServiceType&>(service));                                                         \
                                     });                                                                                                                        \
     },                                                                                                                                                         \
   });                                                                                                                                                          \
   }                                                                                                                                                            \
-  boxpp::ChronResult BOXPP_CHRON_HELPER_::handler()
+  boxpp::ChronResult BOXPP_CHRON_HANDLER_([[maybe_unused]] ServiceType& service)
+
+// BOXPP_CHRON(Service, Service& service): the service parameter split into its type and its kind
+// (RouteMacros.hpp).
+#define BOXPP_CHRON(ServiceType, serviceParameter) BOXPP_CALL_(BOXPP_CHRON_PAIR_, (ServiceType, BOXPP_SPLIT_(serviceParameter)))

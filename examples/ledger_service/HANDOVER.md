@@ -39,7 +39,7 @@ Then read one path end to end, top to bottom:
 
 ## What each part brings
 
-**boxpp** (the framework) — the service is one handler file per endpoint and the wiring in `src/glue/`:
+**boxpp** (the framework) — the service is one handler file per endpoint and one class, `LedgerService` (`src/LedgerService.hpp`), that holds the engine and answers every operation:
 
 - One YAML spec is the contract. Models, validation, routing, API-key auth, JSON, the C++ and
   TypeScript clients and the service skeleton are generated from it; the handler body holds

@@ -1,6 +1,6 @@
 #include "billing/accounts/CardValidations.hpp"
 
-#include "billing/app/Billing.hpp"
+#include "BillingService.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/storage/BillingStorage.hpp"
@@ -60,43 +60,43 @@ std::optional<std::string> cardMaskOf(const std::string& cardNumber) noexcept
   return std::string(first) + "+" + std::string(last);
 }
 
-Outcome<CardValidated> validateCard(Billing& billing, const billing_api::PlayerId& player, const CardValidation& validation) noexcept
+boxpp::Outcome<CardValidated> validateCard(BillingService& billing, const billing_api::PlayerId& player, const CardValidation& validation) noexcept
 {
   if (validation.psp_id() != billing_api::PspId::GumBallPay)
   {
-    return Outcome<CardValidated>::fail(badRequest(billing_api::DepositErrorCode::InvalidPaymentProviderId,
-                                                   "invalid psp_id: " + std::to_string(static_cast<std::uint32_t>(validation.psp_id()))));
+    return boxpp::Outcome<CardValidated>::fail(badRequest(billing_api::DepositErrorCode::InvalidPaymentProviderId,
+                                                          "invalid psp_id: " + std::to_string(static_cast<std::uint32_t>(validation.psp_id()))));
   }
   const std::string& cardNumber = validation.card_number();
   if (cardNumber.size() != 16)
   {
     // TODO(billing): today's text quotes the card number in full (DA:913-916); kept in the answer, never logged.
-    return Outcome<CardValidated>::fail(badRequest(billing_api::DepositErrorCode::InvalidCardNumber, "invalid card_number: " + cardNumber));
+    return boxpp::Outcome<CardValidated>::fail(badRequest(billing_api::DepositErrorCode::InvalidCardNumber, "invalid card_number: " + cardNumber));
   }
   const std::optional<std::string> mask = cardMaskOf(cardNumber);
   if (!mask)
   {
-    return Outcome<CardValidated>::fail(
+    return boxpp::Outcome<CardValidated>::fail(
       badRequest(billing_api::DepositErrorCode::InvalidCardNumber,
                  "invalid card mask: " + std::string(boxpp::slice(cardNumber, 0, 6)) + "+" + std::string(boxpp::slice(cardNumber, 12))));
   }
-  const Outcome<std::vector<KycCardData>> cards = billing.storage().kycCards(player);
+  const boxpp::Outcome<std::vector<KycCardData>> cards = billing.storage().kycCards(player);
   if (!cards.ok())
   {
-    return Outcome<CardValidated>::fail(*cards.failure);
+    return boxpp::Outcome<CardValidated>::fail(*cards.failure);
   }
   // The cards come oldest first: the first with this mask (DA:925-933).
   for (const KycCardData& card : *cards.value)
   {
     if (card.card_mask() && card.card_mask()->value() == *mask)
     {
-      return Outcome<CardValidated>::of(validatedAt(microsecondsSinceEpoch(card.created_at())));
+      return boxpp::Outcome<CardValidated>::of(validatedAt(microsecondsSinceEpoch(card.created_at())));
     }
   }
   // TODO(account_service): today the mask goes by e-mail (CardMask.csv, subject "Whitelist") to
   // payments.gum_ball_pay.whitelist_emails from a detached thread (DA:935-960); billing sends no e-mail. It should
   // be an event account_service mails; nothing is sent, the answer is today's.
-  return Outcome<CardValidated>::of(validatedAt(microsecondsSinceEpoch(std::chrono::system_clock::now())));
+  return boxpp::Outcome<CardValidated>::of(validatedAt(microsecondsSinceEpoch(std::chrono::system_clock::now())));
 }
 
 } // namespace billing::accounts

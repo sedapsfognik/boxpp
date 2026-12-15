@@ -51,64 +51,64 @@ bool isPrmFinalApprovalAllowedFromPrevious(billing_api::TransactionType previous
   return false;
 }
 
-Outcome<bool> isTransitionAllowed(billing_api::TransactionType newType,
-                                  const std::optional<billing_api::TransactionType>& previous,
-                                  const std::optional<std::string>& latestResponse) noexcept
+boxpp::Outcome<bool> isTransitionAllowed(billing_api::TransactionType newType,
+                                         const std::optional<billing_api::TransactionType>& previous,
+                                         const std::optional<std::string>& latestResponse) noexcept
 {
   switch (newType)
   {
     // deposit
     case billing_api::TransactionType::DepositRequestedByPlayer:
     case billing_api::TransactionType::DepositRequestedByPlayerFailed:
-      return Outcome<bool>::of(true);
+      return boxpp::Outcome<bool>::of(true);
     case billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider:
     case billing_api::TransactionType::DepositLinkGenerationByPaymentProviderFailed:
-      return Outcome<bool>::of(previous == billing_api::TransactionType::DepositRequestedByPlayer);
+      return boxpp::Outcome<bool>::of(previous == billing_api::TransactionType::DepositRequestedByPlayer);
     case billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider:
     case billing_api::TransactionType::DepositWebhookDeclinedByPaymentProvider:
     case billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider:
-      return Outcome<bool>::of(previous == billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider ||
-                               previous == billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider);
+      return boxpp::Outcome<bool>::of(previous == billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider ||
+                                      previous == billing_api::TransactionType::DepositWebhookQueuedByPaymentProvider);
 
     // withdrawal
     case billing_api::TransactionType::WithdrawalRequestedByPlayer:
     case billing_api::TransactionType::WithdrawalRequestedByPlayerFailed:
-      return Outcome<bool>::of(true);
+      return boxpp::Outcome<bool>::of(true);
     case billing_api::TransactionType::WithdrawalApprovedByRiskManager:
     case billing_api::TransactionType::WithdrawalRejectedByRiskManager:
     case billing_api::TransactionType::WithdrawalCancelledByRiskManager:
-      return Outcome<bool>::of(previous == billing_api::TransactionType::WithdrawalRequestedByPlayer);
+      return boxpp::Outcome<bool>::of(previous == billing_api::TransactionType::WithdrawalRequestedByPlayer);
     case billing_api::TransactionType::WithdrawalApprovedByPrm:
     case billing_api::TransactionType::WithdrawalDeclinedByPrm:
     case billing_api::TransactionType::WithdrawalCancelledByPrm:
-      return Outcome<bool>::of(previous.has_value() && isPrmFinalApprovalAllowedFromPrevious(*previous, latestResponse));
+      return boxpp::Outcome<bool>::of(previous.has_value() && isPrmFinalApprovalAllowedFromPrevious(*previous, latestResponse));
     case billing_api::TransactionType::WithdrawalCancelledByPlayer:
-      return Outcome<bool>::of(previous == billing_api::TransactionType::WithdrawalRequestedByPlayer);
+      return boxpp::Outcome<bool>::of(previous == billing_api::TransactionType::WithdrawalRequestedByPlayer);
     case billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider:
     case billing_api::TransactionType::WithdrawalRequestDeclinedByPaymentProvider:
-      return Outcome<bool>::of(previous == billing_api::TransactionType::WithdrawalApprovedByPrm ||
-                               previous == billing_api::TransactionType::WithdrawalApprovedByRiskManager);
+      return boxpp::Outcome<bool>::of(previous == billing_api::TransactionType::WithdrawalApprovedByPrm ||
+                                      previous == billing_api::TransactionType::WithdrawalApprovedByRiskManager);
     case billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider:
     case billing_api::TransactionType::WithdrawalWebhookDeclinedByPaymentProvider:
     case billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider:
     case billing_api::TransactionType::WithdrawalRequestApprovalPeriodExpired:
-      return Outcome<bool>::of(previous == billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider ||
-                               previous == billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
+      return boxpp::Outcome<bool>::of(previous == billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider ||
+                                      previous == billing_api::TransactionType::WithdrawalWebhookQueuedByPaymentProvider);
 
     default:
       // TODO(billing): WithdrawalWebhookExpiredByPaymentProvider (55) and the conversion failures (18/19)
       // have no rule, so asking for them refuses (bug B24); kept. Today: WithdrawalAPI.cpp:2943-2948.
-      return Outcome<bool>::fail(
+      return boxpp::Outcome<bool>::fail(
         badRequest(billing_api::DepositErrorCode::IncorrectNewTransactionTypeId, "incorrect new transaction type id: " + typeNumber(newType)));
   }
 }
 
-std::optional<BillingFailure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept
+std::optional<boxpp::Failure> checkTransition(billing_api::TransactionType newType, const std::optional<PaymentTransactionData>& latest) noexcept
 {
   const std::optional<billing_api::TransactionType> previous = latest ? std::optional<billing_api::TransactionType>(latest->type_id()) : std::nullopt;
   const std::optional<std::string> response =
     latest && latest->psp_response() ? std::optional<std::string>(std::string(latest->psp_response()->value())) : std::nullopt;
-  const Outcome<bool> allowed = isTransitionAllowed(newType, previous, response);
+  const boxpp::Outcome<bool> allowed = isTransitionAllowed(newType, previous, response);
   if (!allowed.ok())
   {
     return allowed.failure;

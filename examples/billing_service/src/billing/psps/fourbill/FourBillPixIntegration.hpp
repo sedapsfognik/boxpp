@@ -5,10 +5,7 @@
 
 #include <memory>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::fourbill
 {
@@ -19,14 +16,14 @@ namespace billing::psps::fourbill
 class FourBillPixIntegration : public FourBillIntegration
 {
 public:
-  explicit FourBillPixIntegration(billing::Billing& billing) noexcept;
+  explicit FourBillPixIntegration(BillingService& billing) noexcept;
 
   billing_api::PspId psp() const noexcept override;
-  Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
-  Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
+  boxpp::Outcome<DepositStarted> requestDeposit(const DepositContext& context) noexcept override;
+  boxpp::Outcome<PspAnswer> requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept override;
 
 private:
-  billing::Billing& billing_;
+  BillingService& billing_;
   /// nullptr when billing has no 4bill settings: every payment is refused.
   std::shared_ptr<FourBillGateway> gateway_;
 };

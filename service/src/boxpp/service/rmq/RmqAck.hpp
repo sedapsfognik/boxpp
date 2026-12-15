@@ -3,6 +3,8 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/Outcome.hpp>
+
 namespace boxpp
 {
 
@@ -12,8 +14,9 @@ class RmqResult;
 /**
  * @brief What a RabbitMQ handler without a `response:` (BOXPP_RMQ) returns, spelled boxpp::RmqAck:
  * the message is acked (ok()), nacked (makeError()) or nacked and requeued (makeRetry(), for a
- * transient failure of an idempotent handler). RmqResult<void>, so a handler macro names the
- * result of either kind of handler as RmqResult<Response>.
+ * transient failure of an idempotent handler); of(outcome) / failed(failure) answer a
+ * boxpp::Outcome<void> / boxpp::Failure (Unavailable a retry, the rest an error). RmqResult<void>, so
+ * a handler macro names the result of either kind of handler as RmqResult<Response>.
  */
 template<>
 class RmqResult<void>
@@ -24,6 +27,12 @@ public:
   static RmqResult<void> makeError(std::string error) noexcept;
 
   static RmqResult<void> makeRetry(std::string error) noexcept;
+
+  /// Done: ok(); its failure: failed().
+  static RmqResult<void> of(const Outcome<void>& outcome) noexcept;
+
+  /// Unavailable is a retry (makeRetry), every other kind an error (makeError).
+  static RmqResult<void> failed(const Failure& failure) noexcept;
 
   bool isError() const noexcept;
 

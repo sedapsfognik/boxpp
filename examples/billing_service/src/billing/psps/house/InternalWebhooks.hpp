@@ -1,14 +1,11 @@
 #pragma once
 
-#include "generated/cpp/models/core/BillingFailure.hpp"
+#include "generated/cpp/boxpp/Failure.hpp"
 #include "generated/cpp/models/requests/InternalDepositWebhook.hpp"
 
 #include <optional>
 
-namespace billing
-{
-class Billing;
-} // namespace billing
+class BillingService;
 
 namespace billing::psps::house
 {
@@ -19,6 +16,6 @@ namespace billing::psps::house
 
 /// Approves the deposit the body's `transaction_uuid` names: locks it, checks its order, credits the
 /// requested amount, notifies the player.
-std::optional<BillingFailure> recordDepositApproval(Billing& billing, const InternalDepositWebhook& webhook) noexcept;
+std::optional<boxpp::Failure> recordDepositApproval(BillingService& billing, const InternalDepositWebhook& webhook) noexcept;
 
 } // namespace billing::psps::house

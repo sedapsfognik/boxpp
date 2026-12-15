@@ -1,6 +1,5 @@
 #pragma once
 
-#include "billing/core/Outcome.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/TransactionType.hpp"
 #include "generated/cpp/enums/UpdateBalanceReason.hpp"
@@ -9,6 +8,8 @@
 #include "generated/cpp/types/PaymentTransactionRowId.hpp"
 
 #include <string>
+
+#include <boxpp/service/Outcome.hpp>
 
 namespace billing::withdrawals
 {
@@ -20,11 +21,11 @@ namespace billing::withdrawals
 /// of the original's amount + fee + country tax, under `reason`) and the BalanceUpdated notice. The
 /// caller delivers the posting after its commit. BadRequest NoRequestedTransactionsToApproveWithdrawalByPrm
 /// when there is no such row; IncorrectPreviousTransactionTypeId when the payment has moved on.
-Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
-                                                 const BillingSettings& settings,
-                                                 const billing_api::PaymentTransactionRowId& requestRowId,
-                                                 billing_api::TransactionType type,
-                                                 billing_api::UpdateBalanceReason reason,
-                                                 const std::string& comment) noexcept;
+boxpp::Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
+                                                        const BillingSettings& settings,
+                                                        const billing_api::PaymentTransactionRowId& requestRowId,
+                                                        billing_api::TransactionType type,
+                                                        billing_api::UpdateBalanceReason reason,
+                                                        const std::string& comment) noexcept;
 
 } // namespace billing::withdrawals

@@ -9,7 +9,10 @@
 
 An enum spec is handed to emit/enums.py.
 
-    boxpp models <spec.yaml>... -o <dir> [--namespace <ns>]
+    boxpp models <spec.yaml>... -o <dir> [--namespace <ns>] [--model-namespace <ns>]
+
+A project's models are global; `--model-namespace` puts them in a C++ namespace (boxpp's own
+models: `boxpp::Failure`, service/spec/).
 """
 
 from __future__ import annotations
@@ -32,6 +35,10 @@ from boxpp_codegen.emit.enums import write_enum
 # C++ namespace of the project's enums (and their helpers): set by run().
 # boxpp's own specs use the default.
 _GENERATED_NS = "boxpp"
+
+# C++ namespace the models themselves go in (`--model-namespace`): set by run(). Empty for a
+# project's models, which are global.
+_MODEL_NS = ""
 
 # Registry of derived types (spec/types, boxpp's uuid/base64/timestamp/ms,
 # legacy `type: external` specs), loaded in run() for the spec being generated.
@@ -1612,8 +1619,9 @@ def _generate_object_header(defn: ModelDef) -> Tuple[str, str]:
     for ext_inc in _collect_external_type_includes(defn):
         out.append(f"#include {ext_inc}\n")
 
-    # The enum types by their own name, as the members below spell them
-    if enum_deps:
+    # The enum types by their own name, as the members below spell them (already so in their own
+    # namespace)
+    if enum_deps and _MODEL_NS != _GENERATED_NS:
         out.append("\n")
         for enum_dep in enum_deps:
             out.append(f"using {_GENERATED_NS}::{enum_dep};\n")
@@ -2372,14 +2380,32 @@ def _generate_from_file(schema_path: str, out_dir: str) -> None:
                                (f"{name}Validator.tpp", validator_templates),
                                (f"{name}Validator.cpp", validator_impl)):
         path = os.path.join(out_dir, file_name)
-        write_file(path, content)
+        write_file(path, _in_model_namespace(content))
         print(f"  ✓ Generated: {path}")
 
 
-def run(spec: str, out_dir: str, namespace: str = "boxpp") -> None:
-    """Generate one model (or enum) spec into out_dir."""
-    global _type_registry, _GENERATED_NS
+def _in_model_namespace(content: str) -> str:
+    """A generated file's code inside `namespace <_MODEL_NS>`: everything after its leading banner,
+    pragma and includes, and before a trailing include (the validator's .tpp), which stay outside.
+    Unchanged without a model namespace."""
+    if not _MODEL_NS:
+        return content
+    lines = content.split("\n")
+    start = 0
+    while start < len(lines) and (lines[start].startswith(("//", "#")) or not lines[start].strip()):
+        start += 1
+    end = len(lines)
+    while end > start and (lines[end - 1].startswith("#include") or not lines[end - 1].strip()):
+        end -= 1
+    return "\n".join(lines[:start] + [f"namespace {_MODEL_NS}", "{", ""] + lines[start:end]
+                     + ["", f"}} // namespace {_MODEL_NS}", ""] + lines[end:])
+
+
+def run(spec: str, out_dir: str, namespace: str = "boxpp", model_namespace: str = "") -> None:
+    """Generate one model (or enum) spec into out_dir; the models in `model_namespace` when given."""
+    global _type_registry, _GENERATED_NS, _MODEL_NS
     _GENERATED_NS = namespace
+    _MODEL_NS = model_namespace
     # Types visible to this spec: boxpp's (spec/types in boxpp), the project's
     # spec/types (found walking up from the schema), legacy `type: external` specs.
     _type_registry = load_registry_or_exit(str(spec))

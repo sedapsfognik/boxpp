@@ -38,7 +38,7 @@ One pull request carries all of it, words first.
 | --- | --- | --- | --- |
 | **A new reason** | [reasons](2-catalogue.md#reasons) | `UpdateBalanceReason.yaml` | a migration seeding `ledger_reason` |
 | **A new account type** | [account types](2-catalogue.md#account-types), the operations that use it | `AccountType.yaml`; its owner, ref, sign and notes in the chart; an account builder in `operations/Accounts.cpp` | a migration seeding `ledger_account_type` |
-| **A new operation** | a section on its area's page, [the index](3-operations/README.md#all-operations), a story step | `LedgerOperation.yaml`, its request model, its endpoint, its flows in the chart, its operation, its handler `src/HttpAdminPost….cpp`, its test, `COMPATIBILITY.md` | a migration seeding `ledger_operation` |
+| **A new operation** | a section on its area's page, [the index](3-operations/README.md#all-operations), a story step | `LedgerOperation.yaml`, its request model, its endpoint, its flows in the chart, its operation, its method on `LedgerService` (`src/LedgerService<Area>.cpp`), its handler `src/HttpAdminPost….cpp`, its test, `COMPATIBILITY.md` | a migration seeding `ledger_operation` |
 | **A rule of an operation** (who pays, how much, in which order) | its Rules and Refused when; the story step that shows it | the operation; its test; a new [version](#operation-versions) if history must tell the two apart | — |
 | **An allowed flow** | the operation's card | the chart | — |
 | **Whether an account type may go negative** | the catalogue | the chart | a migration (`ledger_account_type.allow_negative`) — and a look at existing balances: the reconciliation checks history against the current chart |

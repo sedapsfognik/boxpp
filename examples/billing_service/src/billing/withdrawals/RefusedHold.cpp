@@ -7,14 +7,14 @@
 namespace billing::withdrawals
 {
 
-std::optional<BillingFailure>
+std::optional<boxpp::Failure>
 closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPostingData& posting, const PostingAnswer& answer) noexcept
 {
   if (posting.call() != billing_api::LedgerCall::WithdrawalRequest)
   {
     return std::nullopt;
   }
-  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(posting.transaction_uuid());
+  const boxpp::Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(posting.transaction_uuid());
   if (!latest.ok())
   {
     return latest.failure;
@@ -25,9 +25,9 @@ closeRefusedHold(BillingTx& tx, const BillingSettings& settings, const LedgerPos
   {
     return std::nullopt;
   }
-  NewPaymentTransactionData::Fields fields     = payments::nextRowFields(**latest.value, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
-  fields.psp_response                          = payments::payload("the ledger refused the hold: " + answer.error().value_or("no reason"));
-  const Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
+  NewPaymentTransactionData::Fields fields = payments::nextRowFields(**latest.value, billing_api::TransactionType::WithdrawalRequestedByPlayerFailed);
+  fields.psp_response                      = payments::payload("the ledger refused the hold: " + answer.error().value_or("no reason"));
+  const boxpp::Outcome<NewPaymentTransactionData> row = payments::newRow(fields);
   if (!row.ok())
   {
     return row.failure;

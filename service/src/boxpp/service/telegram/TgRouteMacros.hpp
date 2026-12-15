@@ -23,15 +23,16 @@
 // The handler .cpp (one per file):
 //
 //   #include "generated/cpp/service/MyService/endpoints/TgMainEcho.hpp"
-//   BOXPP_TG_MESSAGE(MyService, boxpp::TgMessage msg, Echo model)
+//   #include "MyService.hpp"
+//   BOXPP_TG_MESSAGE(MyService, MyService& service, boxpp::TgMessage msg, Echo model)
 //   {
 //     // `model` is the Echo parsed from the command's arguments and validated;
 //     // `msg` is the boxpp::TgMessage (chatId, fromUser, text, command, args);
-//     // bot() is the bot that received it.
-//     bot().sendMessage(msg.chatId, model.text());
+//     // the bot that received it is the service's accessor of the key's bot (tgbot/main/… → mainTgBot()).
+//     service.mainTgBot().sendMessage(msg.chatId, service.echo(model));
 //   }
 //
-//   BOXPP_TG_MESSAGE(MyService, boxpp::TgMessage msg)   // plain text, unparsed: msg.text
+//   BOXPP_TG_MESSAGE(MyService, MyService& service, boxpp::TgMessage msg)   // plain text, unparsed: msg.text
 //   { ... }
 //
 // The arguments are space-separated, one per field in order; when the last field
@@ -39,7 +40,6 @@
 // validate are answered with the error and the usage ("/echo <text…>"), and the
 // body does not run (boxpp::callTgHandler, TgHandlerCall.hpp).
 
-#include <boxpp/service/RouteHelper.hpp>
 #include <boxpp/service/RouteMacros.hpp>
 #include <boxpp/service/RouteRegistry.hpp>
 #include <boxpp/service/telegram/TgBotClient.hpp>
@@ -65,73 +65,73 @@
 #define BOXPP_TG_TAKES_model true
 #define BOXPP_TG_CHECK_MESSAGE_(MessageType, messageName)                                                                                                      \
   static_assert(std::is_same_v<MessageType, boxpp::TgMessage> && BOXPP_TG_TAKES_##messageName,                                                                 \
-                "a Telegram handler takes the message first, as `boxpp::TgMessage msg`");
+                "a Telegram handler takes the message after the service, as `boxpp::TgMessage msg`");
 
-// The route helper of the handler on the current line (RouteHelper.hpp).
-#define BOXPP_TG_HELPER_ BOXPP_CONCAT(TgRouteHelper_, __LINE__)
+// The handler on the current line: a plain, file-local function named after the line
+// (HttpRouteMacros.hpp says why `static`).
+#define BOXPP_TG_HANDLER_ BOXPP_CONCAT(tgHandler_, __LINE__)
 
 // The fields of the current endpoint's route but its handler (both forms below).
 #define BOXPP_TG_ROUTE_FIELDS_                                                                                                                                 \
   .bot = BOXPP_TG_CURRENT_BOT, .command = BOXPP_TG_CURRENT_COMMAND, .description = BOXPP_TG_CURRENT_DESCRIPTION, .usage = BOXPP_TG_CURRENT_USAGE,              \
   .restOfLine = BOXPP_TG_CURRENT_REST_OF_LINE, .label = BOXPP_TG_CURRENT_LABEL
 
-// BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg, Model model): a command (tgbot/<bot>/<Model>), or the plain-text handler
-// with a model (tgbot/<bot>/text + application/sss). Expands to, in order:
-//   1. TgRouteHelper_<line>: a struct that derives from Service and declares the handler,
-//      `void handler(const Model& model, const boxpp::TgMessage& msg)`, and bot(), the bot of the
-//      endpoint;
-//   2. a constant whose initialiser registers the message for Service (boxpp::registerRoute): the
-//      bot, command, menu text, usage and label from the endpoint header, and a route function
-//      that reads the model and runs the handler through boxpp::callTgHandler;
-//   3. the start of the handler's definition: the braces after the macro are its body.
-#define BOXPP_TG_MESSAGE_WITH_MODEL_(ServiceType, MessageType, messageName, ModelType, modelName)                                                              \
+// BOXPP_TG_MESSAGE(Service, Service& service, boxpp::TgMessage msg, Model model): a command
+// (tgbot/<bot>/<Model>), or the plain-text handler with a model (tgbot/<bot>/text + application/sss).
+// Expands to, in order:
+//   1. the checks of the parameters (the service: RouteMacros.hpp, BOXPP_CHECK_SERVICE_);
+//   2. the declaration of the handler,
+//      `static void tgHandler_<line>(Service& service, const boxpp::TgMessage& msg, const Model& model)`;
+//   3. a constant whose initialiser registers the message for the generated base of Service
+//      (boxpp::registerRoute<Service::GeneratedBase>): the bot, command, menu text, usage and
+//      label from the endpoint header, and a route function that reads the model and runs the
+//      handler on the service cast to Service through boxpp::callTgHandler;
+//   4. the start of the handler's definition: the braces after the macro are its body.
+// The handler replies through the service's accessor of its bot (`service.mainTgBot()`).
+#define BOXPP_TG_MESSAGE_WITH_MODEL_(ServiceType, ServiceParameter, serviceKind, MessageType, messageName, ModelType, modelName)                               \
   namespace                                                                                                                                                    \
   {                                                                                                                                                            \
+  BOXPP_CHECK_SERVICE_(ServiceType, ServiceParameter, serviceKind)                                                                                             \
   BOXPP_TG_CHECK_MESSAGE_(MessageType, messageName)                                                                                                            \
   static_assert(BOXPP_TG_TAKES_##modelName,                                                                                                                    \
-                "a Telegram handler takes the message's model as `model`: BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg, Model model)");                      \
-  struct BOXPP_TG_HELPER_ : ServiceType                                                                                                                        \
+                "a Telegram handler takes the message's model as `model`: BOXPP_TG_MESSAGE(Service, Service& service, boxpp::TgMessage msg, Model model)");    \
+  }                                                                                                                                                            \
+  static void BOXPP_TG_HANDLER_(                                                                                                                               \
+    [[maybe_unused]] ServiceType& service, [[maybe_unused]] const boxpp::TgMessage& messageName, [[maybe_unused]] const ModelType& modelName);                 \
+  namespace                                                                                                                                                    \
   {                                                                                                                                                            \
-    boxpp::TgBotClient& bot()                                                                                                                                  \
-    {                                                                                                                                                          \
-      return this->getTgBot(BOXPP_TG_CURRENT_BOT);                                                                                                             \
-    }                                                                                                                                                          \
-    void handler([[maybe_unused]] const ModelType& modelName, [[maybe_unused]] const boxpp::TgMessage& messageName);                                           \
-  };                                                                                                                                                           \
-  [[maybe_unused]] const bool BOXPP_CONCAT(tgRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType>(boxpp::TgRoute{                                   \
+  [[maybe_unused]] const bool BOXPP_CONCAT(tgRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType::GeneratedBase>(boxpp::TgRoute{                    \
     BOXPP_TG_ROUTE_FIELDS_,                                                                                                                                    \
     .handler = [](boxpp::BaseService& service, const boxpp::TgRoute& route, const boxpp::TgMessage& message)                                                   \
     {                                                                                                                                                          \
-      boxpp::callTgHandler<ModelType, ModelType##Validator>(                                                                                                   \
-        service,                                                                                                                                               \
-        route,                                                                                                                                                 \
-        message,                                                                                                                                               \
-        [&service, &message](const ModelType& model)                                                                                                           \
-        {                                                                                                                                                      \
-          boxpp::asRouteHelper<BOXPP_TG_HELPER_>(static_cast<ServiceType&>(service)).handler(model, message);                                                  \
-        });                                                                                                                                                    \
+      boxpp::callTgHandler<ModelType, ModelType##Validator>(service,                                                                                           \
+                                                            route,                                                                                             \
+                                                            message,                                                                                           \
+                                                            [&service, &message](const ModelType& model)                                                       \
+                                                            {                                                                                                  \
+                                                              BOXPP_TG_HANDLER_(static_cast<ServiceType&>(service), message, model);                           \
+                                                            });                                                                                                \
     }});                                                                                                                                                       \
   }                                                                                                                                                            \
-  void BOXPP_TG_HELPER_::handler([[maybe_unused]] const ModelType& modelName, [[maybe_unused]] const boxpp::TgMessage& messageName)
+  void BOXPP_TG_HANDLER_(                                                                                                                                      \
+    [[maybe_unused]] ServiceType& service, [[maybe_unused]] const boxpp::TgMessage& messageName, [[maybe_unused]] const ModelType& modelName)
 
-// BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg): the plain-text handler without a model (tgbot/<bot>/text); the body
-// gets `msg` and reads msg.text itself. Expands like the form above, with
-// `void handler(const boxpp::TgMessage& msg)` run through boxpp::runTgHandler.
-#define BOXPP_TG_MESSAGE_TEXT_(ServiceType, MessageType, messageName)                                                                                          \
+// BOXPP_TG_MESSAGE(Service, Service& service, boxpp::TgMessage msg): the plain-text handler without
+// a model (tgbot/<bot>/text); the body gets `msg` and reads msg.text itself. Expands like the form
+// above, with `static void tgHandler_<line>(Service& service, const boxpp::TgMessage& msg)` run
+// through boxpp::runTgHandler.
+#define BOXPP_TG_MESSAGE_TEXT_(ServiceType, ServiceParameter, serviceKind, MessageType, messageName)                                                           \
   namespace                                                                                                                                                    \
   {                                                                                                                                                            \
+  BOXPP_CHECK_SERVICE_(ServiceType, ServiceParameter, serviceKind)                                                                                             \
   BOXPP_TG_CHECK_MESSAGE_(MessageType, messageName)                                                                                                            \
   static_assert(std::string_view(BOXPP_TG_CURRENT_COMMAND).empty(),                                                                                            \
-                "a command takes its message model: BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg, Model model)");                                            \
-  struct BOXPP_TG_HELPER_ : ServiceType                                                                                                                        \
+                "a command takes its message model: BOXPP_TG_MESSAGE(Service, Service& service, boxpp::TgMessage msg, Model model)");                          \
+  }                                                                                                                                                            \
+  static void BOXPP_TG_HANDLER_([[maybe_unused]] ServiceType& service, [[maybe_unused]] const boxpp::TgMessage& messageName);                                  \
+  namespace                                                                                                                                                    \
   {                                                                                                                                                            \
-    boxpp::TgBotClient& bot()                                                                                                                                  \
-    {                                                                                                                                                          \
-      return this->getTgBot(BOXPP_TG_CURRENT_BOT);                                                                                                             \
-    }                                                                                                                                                          \
-    void handler(const boxpp::TgMessage& messageName);                                                                                                         \
-  };                                                                                                                                                           \
-  [[maybe_unused]] const bool BOXPP_CONCAT(tgRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType>(boxpp::TgRoute{                                   \
+  [[maybe_unused]] const bool BOXPP_CONCAT(tgRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType::GeneratedBase>(boxpp::TgRoute{                    \
     BOXPP_TG_ROUTE_FIELDS_,                                                                                                                                    \
     .handler = [](boxpp::BaseService& service, const boxpp::TgRoute& route, const boxpp::TgMessage& message)                                                   \
     {                                                                                                                                                          \
@@ -140,17 +140,19 @@
                           message,                                                                                                                             \
                           [&service, &message]()                                                                                                               \
                           {                                                                                                                                    \
-                            boxpp::asRouteHelper<BOXPP_TG_HELPER_>(static_cast<ServiceType&>(service)).handler(message);                                       \
+                            BOXPP_TG_HANDLER_(static_cast<ServiceType&>(service), message);                                                                    \
                           });                                                                                                                                  \
     }});                                                                                                                                                       \
   }                                                                                                                                                            \
-  void BOXPP_TG_HELPER_::handler(const boxpp::TgMessage& messageName)
+  void BOXPP_TG_HANDLER_([[maybe_unused]] ServiceType& service, [[maybe_unused]] const boxpp::TgMessage& messageName)
 
 // The handler's parameters, written like C++ ones and split into type and kind (RouteMacros.hpp):
-//   BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg)               → plain text, unparsed
-//   BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg, Model model)  → a command, or plain text read into Model
-// The service alone picks BOXPP_TG_MESSAGE_ARITY_ERROR_, which does not exist: a compile error.
-#define BOXPP_TG_MESSAGE_1_(ServiceType, p1) BOXPP_CALL_(BOXPP_TG_MESSAGE_TEXT_, (ServiceType, BOXPP_SPLIT_(p1)))
-#define BOXPP_TG_MESSAGE_2_(ServiceType, p1, p2) BOXPP_CALL_(BOXPP_TG_MESSAGE_WITH_MODEL_, (ServiceType, BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2)))
-#define BOXPP_TG_MESSAGE_PICK_(_1, _2, _3, NAME, ...) NAME
-#define BOXPP_TG_MESSAGE(...) BOXPP_TG_MESSAGE_PICK_(__VA_ARGS__, BOXPP_TG_MESSAGE_2_, BOXPP_TG_MESSAGE_1_, BOXPP_TG_MESSAGE_ARITY_ERROR_)(__VA_ARGS__)
+//   BOXPP_TG_MESSAGE(Service, Service& service, boxpp::TgMessage msg)               → plain text, unparsed
+//   BOXPP_TG_MESSAGE(Service, Service& service, boxpp::TgMessage msg, Model model)  → a command, or plain text read into Model
+// Fewer parameters pick BOXPP_TG_MESSAGE_ARITY_ERROR_, which does not exist: a compile error.
+#define BOXPP_TG_MESSAGE_2_(ServiceType, s, p1) BOXPP_CALL_(BOXPP_TG_MESSAGE_TEXT_, (ServiceType, BOXPP_SPLIT_(s), BOXPP_SPLIT_(p1)))
+#define BOXPP_TG_MESSAGE_3_(ServiceType, s, p1, p2)                                                                                                            \
+  BOXPP_CALL_(BOXPP_TG_MESSAGE_WITH_MODEL_, (ServiceType, BOXPP_SPLIT_(s), BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2)))
+#define BOXPP_TG_MESSAGE_PICK_(_1, _2, _3, _4, NAME, ...) NAME
+#define BOXPP_TG_MESSAGE(...)                                                                                                                                  \
+  BOXPP_TG_MESSAGE_PICK_(__VA_ARGS__, BOXPP_TG_MESSAGE_3_, BOXPP_TG_MESSAGE_2_, BOXPP_TG_MESSAGE_ARITY_ERROR_, BOXPP_TG_MESSAGE_ARITY_ERROR_)(__VA_ARGS__)

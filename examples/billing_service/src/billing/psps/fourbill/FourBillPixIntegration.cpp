@@ -8,7 +8,7 @@
 namespace billing::psps::fourbill
 {
 
-FourBillPixIntegration::FourBillPixIntegration(billing::Billing& billing) noexcept
+FourBillPixIntegration::FourBillPixIntegration(BillingService& billing) noexcept
   : FourBillIntegration(billing)
   , billing_(billing)
   , gateway_(gatewayOf(billing, billing_api::PspId::FourBillPix))
@@ -20,20 +20,20 @@ billing_api::PspId FourBillPixIntegration::psp() const noexcept
   return billing_api::PspId::FourBillPix;
 }
 
-Outcome<DepositStarted> FourBillPixIntegration::requestDeposit(const DepositContext& context) noexcept
+boxpp::Outcome<DepositStarted> FourBillPixIntegration::requestDeposit(const DepositContext& context) noexcept
 {
   if (!gateway_)
   {
-    return Outcome<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "4bill has no settings (psps.fourbill)"));
+    return boxpp::Outcome<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed, "4bill has no settings (psps.fourbill)"));
   }
   return fourbill::requestDeposit(billing_, *gateway_, context);
 }
 
-Outcome<PspAnswer> FourBillPixIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
+boxpp::Outcome<PspAnswer> FourBillPixIntegration::requestWithdrawal(BillingTx& tx, const WithdrawalContext& context) noexcept
 {
   if (!gateway_)
   {
-    return Outcome<PspAnswer>::fail(internal("4bill has no settings (psps.fourbill)"));
+    return boxpp::Outcome<PspAnswer>::fail(internal("4bill has no settings (psps.fourbill)"));
   }
   return requestPayout(billing_, *gateway_, tx, context);
 }
