@@ -43,7 +43,7 @@ template<typename Service>
 bool serveService(const typename Service::SettingsModel& settings) noexcept
 {
   const std::unique_ptr<Service> service = std::make_unique<Service>(settings);
-  return service->BaseService::start();
+  return service->start();
 }
 
 } // namespace detail
