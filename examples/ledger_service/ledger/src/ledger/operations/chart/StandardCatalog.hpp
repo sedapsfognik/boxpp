@@ -3,7 +3,7 @@
 // The standard chart of ledger accounts (proposal §5) and the operation registry (§4): what each
 // value of the spec's enums (protocol/spec/enums: OwnerType, AccountRefType, LinkType, AccountType,
 // LedgerOperation) means to the engine, as the chart models (protocol/spec/models/chart). Seeded
-// into the DB (…_standard_chart.sql, chart/ChartSql.hpp).
+// into the DB (the migration's catalog rows, chart/ChartSql.hpp).
 
 #include "ledger/core/Catalog.hpp"
 

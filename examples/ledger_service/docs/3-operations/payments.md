@@ -218,14 +218,14 @@ become links.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 6 | #12 house_psp_fee_expense · Skrill | #13 psp_clearing · Skrill:63 | 200 |
+| 6 | #12 house_psp_fee_expense · Skrill:63 | #13 psp_clearing · Skrill:63 | 200 |
 | 7 | #13 psp_clearing · Skrill:63 | #10 player_available · p103 | 10000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 11 | 6 | #12 house_psp_fee_expense · Skrill | 1 | -200 | -200 |
+| 11 | 6 | #12 house_psp_fee_expense · Skrill:63 | 1 | -200 | -200 |
 | 12 | 6 | #13 psp_clearing · Skrill:63 | 1 | +200 | 200 |
 | 13 | 7 | #13 psp_clearing · Skrill:63 | 2 | -10000 | -9800 |
 | 14 | 7 | #10 player_available · p103 | 1 | +10000 | 10000 |
@@ -236,7 +236,7 @@ become links.
 |---|---|---|---|---|
 | #10 player_available · p103 | EUR | new → 10000 | 1 | Open |
 | #11 player_debt · p103 | EUR | new, 0 | 0 | Open |
-| #12 house_psp_fee_expense · Skrill | EUR | new → -200 | 1 | Open |
+| #12 house_psp_fee_expense · Skrill:63 | EUR | new → -200 | 1 | Open |
 | #13 psp_clearing · Skrill:63 | EUR | new → -9800 | 2 | Open |
 
 <details><summary>The full response</summary>
@@ -259,7 +259,7 @@ become links.
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "Skrill",
+        "ref": "Skrill:63",
         "status_id": 1,
         "type_id": 55
       },
@@ -979,8 +979,8 @@ tax: Skrill gets €37.50.
 | id | from | to | amount |
 |---|---|---|---|
 | 9 | #14 player_pending_withdrawal · p101 | #16 psp_clearing · Skrill:12 | 3750 |
-| 10 | #14 player_pending_withdrawal · p101 | #15 house_fee_income · shard 0 | 150 |
-| 11 | #14 player_pending_withdrawal · p101 | #17 tax_payable · BR | 100 |
+| 10 | #14 player_pending_withdrawal · p101 | #15 house_fee_income · shard 25 | 150 |
+| 11 | #14 player_pending_withdrawal · p101 | #17 tax_payable · BR:25 | 100 |
 
 `ledger_posting`
 
@@ -989,18 +989,18 @@ tax: Skrill gets €37.50.
 | 17 | 9 | #14 player_pending_withdrawal · p101 | 2 | -3750 | 250 |
 | 18 | 9 | #16 psp_clearing · Skrill:12 | 1 | +3750 | 3750 |
 | 19 | 10 | #14 player_pending_withdrawal · p101 | 3 | -150 | 100 |
-| 20 | 10 | #15 house_fee_income · shard 0 | 1 | +150 | 150 |
+| 20 | 10 | #15 house_fee_income · shard 25 | 1 | +150 | 150 |
 | 21 | 11 | #14 player_pending_withdrawal · p101 | 4 | -100 | 0 |
-| 22 | 11 | #17 tax_payable · BR | 1 | +100 | 100 |
+| 22 | 11 | #17 tax_payable · BR:25 | 1 | +100 | 100 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #14 player_pending_withdrawal · p101 | EUR | 4000 → 0 | 1 → 4 | Open |
-| #15 house_fee_income · shard 0 | EUR | new → 150 | 1 | Open |
+| #15 house_fee_income · shard 25 | EUR | new → 150 | 1 | Open |
 | #16 psp_clearing · Skrill:12 | EUR | new → 3750 | 1 | Open |
-| #17 tax_payable · BR | EUR | new → 100 | 1 | Open |
+| #17 tax_payable · BR:25 | EUR | new → 100 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -1022,7 +1022,7 @@ tax: Skrill gets €37.50.
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "0",
+        "ref": "25",
         "status_id": 1,
         "type_id": 41
       },
@@ -1040,7 +1040,7 @@ tax: Skrill gets €37.50.
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "BR",
+        "ref": "BR:25",
         "status_id": 1,
         "type_id": 72
       }
@@ -1308,21 +1308,21 @@ the amount (`InsufficientFunds`).
 
 | id | from | to | amount |
 |---|---|---|---|
-| 16 | #18 player_withheld · p101 · 00000000-0000-4000-8000-000000000007 | #19 house_confiscation | 500 |
+| 16 | #18 player_withheld · p101 · 00000000-0000-4000-8000-000000000007 | #19 house_confiscation · shard 25 | 500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 31 | 16 | #18 player_withheld · p101 · 00000000-0000-4000-8000-000000000007 | 2 | -500 | 0 |
-| 32 | 16 | #19 house_confiscation | 1 | +500 | 500 |
+| 32 | 16 | #19 house_confiscation · shard 25 | 1 | +500 | 500 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #18 player_withheld · p101 · 00000000-0000-4000-8000-000000000007 | EUR | 500 → 0 | 1 → 2 | Open |
-| #19 house_confiscation | EUR | new → 500 | 1 | Open |
+| #19 house_confiscation · shard 25 | EUR | new → 500 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -1344,7 +1344,7 @@ the amount (`InsufficientFunds`).
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "",
+        "ref": "25",
         "status_id": 1,
         "type_id": 42
       }
@@ -1408,21 +1408,21 @@ staff writes it off.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 73 | #53 house_bad_debt_expense | #48 player_debt · p107 | 3500 |
+| 73 | #57 house_bad_debt_expense · shard 63 | #52 player_debt · p107 | 3500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 145 | 73 | #53 house_bad_debt_expense | 1 | -3500 | -3500 |
-| 146 | 73 | #48 player_debt · p107 | 2 | +3500 | 0 |
+| 145 | 73 | #57 house_bad_debt_expense · shard 63 | 1 | -3500 | -3500 |
+| 146 | 73 | #52 player_debt · p107 | 2 | +3500 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #48 player_debt · p107 | EUR | -3500 → 0 | 1 → 2 | Open |
-| #53 house_bad_debt_expense | EUR | new → -3500 | 1 | Open |
+| #52 player_debt · p107 | EUR | -3500 → 0 | 1 → 2 | Open |
+| #57 house_bad_debt_expense · shard 63 | EUR | new → -3500 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -1444,7 +1444,7 @@ staff writes it off.
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "",
+        "ref": "63",
         "status_id": 1,
         "type_id": 56
       }

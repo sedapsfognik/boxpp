@@ -164,6 +164,21 @@ void BaseService::logSettings() const noexcept
   }
 }
 
+bool BaseService::loadServiceSettings() noexcept
+{
+  if (settings_->service())
+  {
+    spdlog::error("settings: a `service` section, but the service spec names no settings model (`settings: <Model>`)");
+    return false;
+  }
+  return true;
+}
+
+const std::optional<std::string>& BaseService::serviceSettingsJson() const noexcept
+{
+  return settings_->service();
+}
+
 bool BaseService::start() noexcept
 {
   // Logger is already initialised in the constructor.
@@ -179,6 +194,12 @@ bool BaseService::start() noexcept
   // a missing or misspelled resource stops the service here, before anything
   // connects.
   if (!collectResources())
+  {
+    return false;
+  }
+
+  // The service's own settings section, validated into its model (or refused when it has none).
+  if (!loadServiceSettings())
   {
     return false;
   }

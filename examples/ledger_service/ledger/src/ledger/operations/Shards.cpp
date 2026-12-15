@@ -50,4 +50,14 @@ std::uint32_t shardOf(const boxpp::Uuid& transactionId, const std::uint32_t shar
   return shardOfText(lowerCaseUuid(transactionId.value()), shards);
 }
 
+std::uint32_t shardOf(const PlayerId& playerId, const std::uint32_t shards) noexcept
+{
+  return shardOfText(playerId.toString(), shards);
+}
+
+std::uint32_t shardOf(const OwnerId& ownerId, const std::uint32_t shards) noexcept
+{
+  return shardOfText(ownerId.toString(), shards);
+}
+
 } // namespace ledger::operations

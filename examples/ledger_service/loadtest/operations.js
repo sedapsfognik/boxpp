@@ -18,7 +18,8 @@ const PUBLIC_URL = __ENV.PUBLIC_URL || 'http://ledger-service.ledger.svc.cluster
 const RATE = Number(__ENV.RATE || 50);
 const DURATION = __ENV.DURATION || '3m';
 const RAMP = __ENV.RAMP || '30s';
-const P95_MS = Number(__ENV.P95_MS || 5000);
+// A request over a second is critically bad: a run passes only while every operation's p99 stays under it.
+const P99_MS = Number(__ENV.P99_MS || 1000);
 const LOG_FAILURES = Number(__ENV.LOG_FAILURES || 20); // per VU: request and answer of a failed check
 
 const adminHeaders = { 'Content-Type': 'application/json', 'X-API-Key': __ENV.ADMIN_KEY };
@@ -66,9 +67,9 @@ const POSTINGS = [
 // Reads are tagged without the path's parameters (a tag value with braces or colons breaks a threshold).
 const READS = ['/health', '/players/balances', '/players/withdrawal_revision', '/entries'];
 
-const thresholds = { checks: ['rate>0.99'] };
+const thresholds = { checks: ['rate>0.99'], http_req_duration: [`p(99)<${P99_MS}`] };
 for (const op of POSTINGS.concat(READS)) {
-  thresholds[`http_req_duration{op:${op}}`] = [`p(95)<${P95_MS}`];
+  thresholds[`http_req_duration{op:${op}}`] = [`p(99)<${P99_MS}`];
   thresholds[`http_reqs{op:${op}}`] = ['count>0'];
 }
 
@@ -106,7 +107,7 @@ const pick = list => list[Math.floor(Math.random() * list.length)];
 const between = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 // Players from a range of a trillion ids, so two iterations never share one.
 const newPlayer = () => 1000000000000 + Math.floor(Math.random() * 1000000000000);
-const provider = () => between(1, 20); // PaymentProvider: each one is its own clearing account
+const provider = () => between(1, 20); // PspId: each one is its own clearing account
 const aggregator = () => pick(['evo', 'pragmatic', 'slotegrator']);
 const campaign = () => `lt-campaign-${between(1, 8)}`;
 const funds = (amount, config = EUR) => Object.assign({}, config, { amount });
@@ -302,7 +303,7 @@ function pokerCashFlow() {
   post('/poker/waitlist/reserve', { player_id: p2, idempotency_key: ref(), waitlist_entry_id: seat, funds: funds(2500) });
   post('/poker/buy_in', { player_id: p2, idempotency_key: ref(), reason_id: R.BUY_IN, table_id: table, funds: funds(2000), waitlist_entry_id: seat });
   const hand = (id, players, reason) => post('/poker/hand_nets/settle',
-    { idempotency_key: `hand:${table}:${id}`, table_id: table, hand_id: id, rake: funds(50), reason_id: reason, players });
+    { idempotency_key: `hand:${table}:${id}`, table_id: table, hand_id: `${table}:${id}`, rake: funds(50), reason_id: reason, players });
   hand('1', [
     { player_id: p1, net: funds(-500), participation: 300000, left_table: false },
     { player_id: p2, net: funds(450), participation: 200000, left_table: false },
@@ -344,7 +345,7 @@ function tournamentFlow() {
   post('/tournament/refund', seat(c, { buy_in: funds(1000), fee: funds(100), reason_id: R.TOURNAMENT_LOGIC_ERROR_RESTORE, chip_config: CHIPS }));
   post('/tournament/buy_in', seat(a, { buy_in: funds(1000), fee: funds(100), chips: funds(5000, CHIPS), reason_id: R.REBUY }));
   post('/poker/hand_nets/settle', {
-    idempotency_key: `hand:${session}:1`, table_id: session, hand_id: '1', rake: funds(0, CHIPS), reason_id: R.WIN_LOSS,
+    idempotency_key: `hand:${session}:1`, table_id: session, hand_id: `${session}:1`, rake: funds(0, CHIPS), reason_id: R.WIN_LOSS,
     players: [
       { player_id: a, net: funds(10000, CHIPS), participation: 0, left_table: false },
       { player_id: b, net: funds(-10000, CHIPS), participation: 0, left_table: true },

@@ -219,7 +219,7 @@ void addAccountTypes(Catalog& catalog) noexcept
                       BonusControlSource,
                       "bonus_control_source",
                       OwnerType::House,
-                      std::nullopt,
+                      AccountRefType::Shard,
                       true,
                       "Counterpart of bonus allowances and live-bonus slots (money types Allowance and BonusSlot).");
   describeAccountType(catalog,
@@ -284,45 +284,46 @@ void addAccountTypes(Catalog& catalog) noexcept
                       true,
                       "Fees the house charges and keeps, other than rake (tournament fee, withdrawal fee, a closed pool's rest). Negative only after refunds.");
   describeAccountType(
-    catalog, HouseConfiscation, "house_confiscation", OwnerType::House, std::nullopt, false, "Money taken from players for good (FundsConfiscated).");
+    catalog, HouseConfiscation, "house_confiscation", OwnerType::House, AccountRefType::Shard, false, "Money taken from players for good (FundsConfiscated).");
   describeAccountType(catalog,
                       HouseBonusForfeit,
                       "house_bonus_forfeit",
                       OwnerType::House,
-                      std::nullopt,
+                      AccountRefType::Shard,
                       false,
                       "Bonus money the player loses: cancel, expiry, above the max-cashout cap, wins on a dead bonus.");
 
   // House expenses
   describeAccountType(
     catalog, HouseBonusExpense, "house_bonus_expense", OwnerType::House, AccountRefType::Campaign, true, "Every promotional credit, per campaign.");
-  describeAccountType(catalog, HouseRakebackExpense, "house_rakeback_expense", OwnerType::House, std::nullopt, true, "Rakeback returned to players.");
+  describeAccountType(catalog, HouseRakebackExpense, "house_rakeback_expense", OwnerType::House, AccountRefType::Shard, true, "Rakeback returned to players.");
   describeAccountType(catalog,
                       HousePayrollExpense,
                       "house_payroll_expense",
                       OwnerType::House,
-                      std::nullopt,
+                      AccountRefType::Shard,
                       true,
                       "Money paid to people for work, credited to their game balance.");
   describeAccountType(catalog,
                       HouseCompensationExpense,
                       "house_compensation_expense",
                       OwnerType::House,
-                      std::nullopt,
+                      AccountRefType::Shard,
                       true,
                       "Money paid to make good a problem the house caused.");
   describeAccountType(catalog,
                       HouseOverlayExpense,
                       "house_overlay_expense",
                       OwnerType::House,
-                      std::nullopt,
+                      AccountRefType::Shard,
                       true,
                       "Tournament overlay: the house tops up a guaranteed prize pool.");
   describeAccountType(
     catalog, HousePspFeeExpense, "house_psp_fee_expense", OwnerType::House, AccountRefType::Counterparty, true, "Payment-provider fees the house absorbs.");
-  describeAccountType(catalog, HouseBadDebtExpense, "house_bad_debt_expense", OwnerType::House, std::nullopt, true, "Player debt the house writes off.");
   describeAccountType(
-    catalog, HouseManagedFloat, "house_managed_float", OwnerType::House, std::nullopt, true, "Source and sink of money for house-managed players.");
+    catalog, HouseBadDebtExpense, "house_bad_debt_expense", OwnerType::House, AccountRefType::Shard, true, "Player debt the house writes off.");
+  describeAccountType(
+    catalog, HouseManagedFloat, "house_managed_float", OwnerType::House, AccountRefType::Shard, true, "Source and sink of money for house-managed players.");
 
   // Counterparties and operations
   describeAccountType(catalog,
@@ -350,21 +351,21 @@ void addAccountTypes(Catalog& catalog) noexcept
                       HouseFxPosition,
                       "house_fx_position",
                       OwnerType::House,
-                      std::nullopt,
+                      AccountRefType::Shard,
                       true,
                       "Open currency exposure from conversions, one per currency (its money config).");
   describeAccountType(catalog,
                       HouseManualAdjustment,
                       "house_manual_adjustment",
                       OwnerType::House,
-                      std::nullopt,
+                      AccountRefType::Shard,
                       true,
                       "Counterpart of manual balance edits by staff (actor and comment mandatory).");
   describeAccountType(catalog,
                       HouseOpeningBalance,
                       "house_opening_balance",
                       OwnerType::House,
-                      std::nullopt,
+                      AccountRefType::Shard,
                       true,
                       "Counterpart of balances that come from outside the ledger's history: cut-over openings, presaved balances, starting grants.");
 }

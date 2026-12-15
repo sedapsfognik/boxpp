@@ -48,14 +48,14 @@ variable "image_pull_secret" {
 }
 
 variable "postgres" {
-  description = "Each spec postgres resource, by name: its settings entry (DbSettings, the service's user), the owner user's dbmate URL, an admin URL that may let the owner create tables, and the two users' names (digitalocean/postgres's outputs)"
+  description = "Each spec postgres resource, by name: its settings entry (DbSettings, the service's user), and for one the service owns (db/<name>/migrations) the owner user's dbmate URL, an admin URL that may let the owner create tables, and the two users' names (digitalocean/postgres's outputs); a resource it doesn't own needs only `settings`"
   type = map(object({
     settings       = any
-    migrations_url = string
-    admin_url      = string
-    database       = string
-    owner          = string
-    user           = string
+    migrations_url = optional(string)
+    admin_url      = optional(string)
+    database       = optional(string)
+    owner          = optional(string)
+    user           = optional(string)
   }))
   sensitive = true
 }
@@ -75,6 +75,24 @@ variable "http_api_keys" {
 
 variable "http_threads" {
   description = "Threads of each HTTP server in a pod"
+  type        = number
+  default     = 4
+}
+
+variable "http_keep_alive_requests" {
+  description = "About how many requests a kept-alive HTTP connection serves before the pod closes it (keep_alive_requests), so clients reconnect and the Service spreads them over every pod, the ones the HPA adds included; null keeps connections open"
+  type        = number
+  default     = 1000
+}
+
+variable "service_settings" {
+  description = "The service's own settings (the settings JSON's `service` section), as the model its spec names with `settings: <Model>`; required then (the service refuses to start without it), and null for a spec that names none"
+  type        = any
+  default     = null
+}
+
+variable "chron_pool_size" {
+  description = "Each database's pool_size on the chron pod: it runs the jobs, not the traffic, so its connections are better spent on the API pods"
   type        = number
   default     = 4
 }
@@ -167,9 +185,11 @@ module "rabbitmq" {
   namespace = var.namespace
 }
 
+# Only the databases the service owns (db/<name>/migrations); another resource (a read replica) is
+# just a settings entry.
 module "migrations" {
   source         = "../migrations"
-  for_each       = toset(local.resources.postgres)
+  for_each       = toset(module.spec.owned_databases.postgres)
   name           = each.key
   prefix         = local.prefix
   namespace      = var.namespace
@@ -196,14 +216,17 @@ resource "random_password" "http_api_key" {
 locals {
   api_keys = { for n in local.resources.http : n => lookup(var.http_api_keys, n, random_password.http_api_key[n].result) }
 
-  settings = {
+  # The service's own section is left out when null, merged in as a list like keep_alive_requests.
+  settings = merge({
     base = {
       service_name       = local.snake
       crash_dumps_folder = "/app/crashes"
       logs_folder        = "/app/logs"
       chron_enabled      = false
     }
-    http = [for n in local.resources.http : {
+    # keep_alive_requests is left out when null (the settings refuse a null), merged in as a list so
+    # its number stays a number.
+    http = [for n in local.resources.http : merge({
       name          = n
       service_port  = local.http_ports[n]
       threads_count = var.http_threads
@@ -216,12 +239,15 @@ locals {
       log_401       = true
       log_404       = true
       log_500       = true
-    }]
+    }, [for requests in [var.http_keep_alive_requests] : { keep_alive_requests = requests } if requests != null]...)]
     postgres = [for n in local.resources.postgres : var.postgres[n].settings]
     rabbitmq = [for n in local.resources.rabbitmq : module.rabbitmq[n].settings]
-  }
+  }, [for own in [var.service_settings] : { service = own } if own != null]...)
 
-  chron_settings = merge(local.settings, { base = merge(local.settings.base, { chron_enabled = true }) })
+  chron_settings = merge(local.settings, {
+    base     = merge(local.settings.base, { chron_enabled = true })
+    postgres = [for n in local.resources.postgres : merge(var.postgres[n].settings, { pool_size = var.chron_pool_size })]
+  })
 
   # Role → Deployment name. The settings are looked up apart: they hold the
   # database password, and a sensitive value can't drive for_each.

@@ -63,7 +63,7 @@ variable "node_count" {
 variable "engine_version" {
   description = "PostgreSQL major version; the same as images.json's local image"
   type        = string
-  default     = "16"
+  default     = "18"
 }
 
 variable "pool_size" {
@@ -76,6 +76,30 @@ variable "pool_mode" {
   description = "transaction: a server connection per transaction (the service uses no session state: no prepared statements, SET or advisory locks)"
   type        = string
   default     = "transaction"
+}
+
+variable "connect_through_pool" {
+  description = "The service connects through PgBouncer (true) or straight to PostgreSQL (false: every instance's pool_size connections count against the plan's limit)"
+  type        = bool
+  default     = true
+}
+
+variable "replica_name" {
+  description = "The spec's name for the replica (a postgres resource with no db/<name>/ folder), e.g. ledger_replica"
+  type        = string
+  default     = null
+}
+
+variable "replica_pool_size" {
+  description = "Each service instance's connections to the replica"
+  type        = number
+  default     = 2
+}
+
+variable "replica_size" {
+  description = "A read-only replica for long read-only scans (a ledger's reconciliation), this size; null for none"
+  type        = string
+  default     = null
 }
 
 variable "client_pool_size" {
@@ -126,6 +150,7 @@ resource "digitalocean_database_user" "owner" {
 }
 
 resource "digitalocean_database_connection_pool" "this" {
+  count      = var.connect_through_pool ? 1 : 0
   cluster_id = digitalocean_database_cluster.this.id
   name       = var.name
   mode       = var.pool_mode
@@ -143,6 +168,17 @@ resource "digitalocean_database_firewall" "this" {
   }
 }
 
+# A read-only copy, kept up to date by PostgreSQL's replication (asynchronous: it lags the primary by
+# milliseconds to seconds). The service reaches it directly, not through PgBouncer, with the same user.
+resource "digitalocean_database_replica" "this" {
+  count                = var.replica_size == null ? 0 : 1
+  cluster_id           = digitalocean_database_cluster.this.id
+  name                 = "${var.cluster_name}-replica"
+  size                 = var.replica_size
+  region               = var.region
+  private_network_uuid = var.vpc_id
+}
+
 locals {
   user     = digitalocean_database_user.this.name
   password = digitalocean_database_user.this.password
@@ -155,13 +191,28 @@ output "settings" {
   sensitive   = true
   value = {
     name      = var.name
-    host      = digitalocean_database_connection_pool.this.private_host
-    port      = digitalocean_database_connection_pool.this.port
+    host      = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].private_host) : local.host
+    port      = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].port) : local.port
     user      = local.user
     password  = local.password
-    database  = digitalocean_database_connection_pool.this.name # through PgBouncer, the database is the pool
+    database  = var.connect_through_pool ? one(digitalocean_database_connection_pool.this[*].name) : digitalocean_database_db.this.name # through PgBouncer, the database is the pool
     debug_on  = false
     pool_size = var.client_pool_size
+  }
+}
+
+output "replica_settings" {
+  description = "The read replica's settings entry (DbSettings, named `replica_name`), straight to it with the service's user; null without a replica"
+  sensitive   = true
+  value = var.replica_size == null ? null : {
+    name      = var.replica_name
+    host      = one(digitalocean_database_replica.this[*].private_host)
+    port      = one(digitalocean_database_replica.this[*].port)
+    user      = local.user
+    password  = local.password
+    database  = digitalocean_database_db.this.name
+    debug_on  = false
+    pool_size = var.replica_pool_size
   }
 }
 

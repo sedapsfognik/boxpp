@@ -3,7 +3,7 @@
 // Every ledger account an operation names, one builder per AccountType (protocol/spec/enums/AccountType.yaml),
 // named after the type: `playerAvailableAccount(playerId, moneyConfig)`. An operation names its accounts
 // only through these. Each takes the parts that identify the account, already typed (a PlayerId, a
-// ExternalRefId, a PaymentProvider, a uuid), so the account is always valid and the builder returns it, never
+// ExternalRefId, a PspId, a uuid), so the account is always valid and the builder returns it, never
 // a Result. The owner is the player for a player's account and 0 for the others (OwnerType.yaml);
 // the ref is what the type's AccountRefType names, written by the builder (chart/StandardCatalog.cpp describes each type).
 //
@@ -58,8 +58,8 @@ Account playerBonusWinningsAccount(const PlayerId& playerId, const MoneyConfig& 
 // Allowance money type in the bonus's currency. Ref: the bonus.
 Account bonusAllowanceAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig, const ExternalRefId& bonusId) noexcept;
 // BonusControlSource (owner: the house): the counterpart of allowances and live-bonus slots, one per
-// money config (Allowance or BonusSlot). No ref.
-Account bonusControlSourceAccount(const MoneyConfig& moneyConfig) noexcept;
+// money config (Allowance or BonusSlot). Ref: the shard of the player the posting is for.
+Account bonusControlSourceAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
 // BonusLiveSlot (owner: the player): 1 while the player has a live bonus in the currency; moneyConfig
 // is the BonusSlot money type. No ref.
 Account bonusLiveSlotAccount(const PlayerId& playerId, const MoneyConfig& moneyConfig) noexcept;
@@ -86,52 +86,57 @@ Account tournamentChipIssuerAccount(const ExternalRefId& tournamentId, const Mon
 
 // HouseRake: rake from player-vs-player games. Ref: the hand's shard (shardOf over its id).
 Account houseRakeAccount(const MoneyConfig& moneyConfig, const ExternalRefId& handId) noexcept;
-// HouseFeeIncome: fees the house keeps other than rake. Ref: "0" (one shard: chart::shardCount).
-Account houseFeeIncomeAccount(const MoneyConfig& moneyConfig) noexcept;
-// HouseConfiscation: money taken from players for good. No ref.
-Account houseConfiscationAccount(const MoneyConfig& moneyConfig) noexcept;
-// HouseBonusForfeit: bonus money players lose. No ref.
-Account houseBonusForfeitAccount(const MoneyConfig& moneyConfig) noexcept;
+// HouseFeeIncome: fees the house keeps other than rake. Ref: the shard of the player who paid the
+// fee (a withdrawal's, a tournament seat's, its refund's), or of the tournament whose pool's rest it is.
+Account houseFeeIncomeAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
+Account houseFeeIncomeAccount(const MoneyConfig& moneyConfig, const ExternalRefId& tournamentId) noexcept;
+// HouseConfiscation: money taken from players for good. Ref: the shard of the player the posting is for.
+Account houseConfiscationAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
+// HouseBonusForfeit: bonus money players lose. Ref: the shard of the player the posting is for.
+Account houseBonusForfeitAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
 
 // --- House expenses (owner: the house) -----------------------------------------------------------
 
 // HouseBonusExpense: every promotional credit. Ref: the campaign.
 Account houseBonusExpenseAccount(const MoneyConfig& moneyConfig, const ExternalRefId& campaignId) noexcept;
-// HouseRakebackExpense: rakeback returned to players. No ref.
-Account houseRakebackExpenseAccount(const MoneyConfig& moneyConfig) noexcept;
-// HousePayrollExpense: money paid to people for work. No ref.
-Account housePayrollExpenseAccount(const MoneyConfig& moneyConfig) noexcept;
-// HouseCompensationExpense: making good a problem the house caused. No ref.
-Account houseCompensationExpenseAccount(const MoneyConfig& moneyConfig) noexcept;
-// HouseOverlayExpense: topping up a guaranteed tournament prize pool. No ref.
-Account houseOverlayExpenseAccount(const MoneyConfig& moneyConfig) noexcept;
-// HousePspFeeExpense: payment-provider fees the house absorbs. Ref: the provider (counterparty), by name.
-Account housePspFeeExpenseAccount(const MoneyConfig& moneyConfig, PaymentProvider provider) noexcept;
-// HouseBadDebtExpense: player debt the house writes off. No ref.
-Account houseBadDebtExpenseAccount(const MoneyConfig& moneyConfig) noexcept;
-// HouseManagedFloat: source and sink of money for house-managed players. No ref.
-Account houseManagedFloatAccount(const MoneyConfig& moneyConfig) noexcept;
+// HouseRakebackExpense: rakeback returned to players. Ref: the shard of the player the posting is for.
+Account houseRakebackExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
+// HousePayrollExpense: money paid to people for work. Ref: the shard of the player the posting is for.
+Account housePayrollExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
+// HouseCompensationExpense: making good a problem the house caused. Ref: the shard of the player the posting is for.
+Account houseCompensationExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
+// HouseOverlayExpense: topping up a guaranteed tournament prize pool. Ref: the tournament's shard.
+Account houseOverlayExpenseAccount(const MoneyConfig& moneyConfig, const ExternalRefId& tournamentId) noexcept;
+// HousePspFeeExpense: payment-provider fees the house absorbs. Ref: "<provider>:<shard>", the
+// payment's transaction's shard, as its psp_clearing.
+Account housePspFeeExpenseAccount(const MoneyConfig& moneyConfig, PspId provider, const boxpp::Uuid& transactionId) noexcept;
+// HouseBadDebtExpense: player debt the house writes off. Ref: the shard of the player the posting is for.
+Account houseBadDebtExpenseAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
+// HouseManagedFloat: source and sink of money for house-managed players. Ref: the shard of the player the posting is for.
+Account houseManagedFloatAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
 
 // --- Counterparties (owner: external) ------------------------------------------------------------
 
 // PspClearing: money in transit with a payment provider, one account per shard (chart::shardCount).
 // Ref: "<provider>:<shard>", the shard of the payment's transaction, so everything that happens to
 // one transaction meets on one account.
-Account pspClearingAccount(PaymentProvider provider, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept;
+Account pspClearingAccount(PspId provider, const MoneyConfig& moneyConfig, const boxpp::Uuid& transactionId) noexcept;
 // CasinoAggregatorClearing: money in transit with a casino aggregator, one account per shard.
 // Ref: "<aggregator_id>:<shard>", the shard of the round, so a round's bet, win and rollback meet
 // on one account.
 Account casinoAggregatorClearingAccount(const AggregatorId& aggregatorId, const MoneyConfig& moneyConfig, const ExternalRefId& roundId) noexcept;
-// TaxPayable: tax withheld from players, owed to a tax authority. Ref: the country.
-Account taxPayableAccount(const CountryCode& country, const MoneyConfig& moneyConfig) noexcept;
+// TaxPayable: tax withheld from players, owed to a tax authority. Ref: "<country>:<shard>", the
+// shard of the player it was withheld from.
+Account taxPayableAccount(const CountryCode& country, const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
 
 // --- House operations (owner: the house) ---------------------------------------------------------
 
-// HouseFxPosition: open currency exposure from conversions, one per money config. No ref.
-Account houseFxPositionAccount(const MoneyConfig& moneyConfig) noexcept;
-// HouseManualAdjustment: the counterpart of staff balance edits. No ref.
-Account houseManualAdjustmentAccount(const MoneyConfig& moneyConfig) noexcept;
-// HouseOpeningBalance: the counterpart of balances from outside the ledger's history. No ref.
-Account houseOpeningBalanceAccount(const MoneyConfig& moneyConfig) noexcept;
+// HouseFxPosition: open currency exposure from conversions, one per money config. Ref: the shard of the player the posting is for.
+Account houseFxPositionAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
+// HouseManualAdjustment: the counterpart of staff balance edits. Ref: the shard of the player the posting is for.
+Account houseManualAdjustmentAccount(const MoneyConfig& moneyConfig, const PlayerId& playerId) noexcept;
+// HouseOpeningBalance: the counterpart of balances from outside the ledger's history. Ref: the shard
+// of the opened account's owner.
+Account houseOpeningBalanceAccount(const MoneyConfig& moneyConfig, const OwnerId& ownerId) noexcept;
 
 } // namespace ledger::operations

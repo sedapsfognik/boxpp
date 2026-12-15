@@ -1,6 +1,6 @@
 #include "support/TestAccounts.hpp"
 
-#include "generated/cpp/enums/PaymentProviderConversions.hpp"
+#include "generated/cpp/enums/PspIdConversions.hpp"
 #include "ledger/operations/Accounts.hpp"
 #include "ledger/operations/chart/ShardCount.hpp"
 #include "support/TestValues.hpp"
@@ -30,7 +30,7 @@ std::vector<Account> aggregatorClearingAccounts(const std::string& aggregatorId,
   return shards;
 }
 
-std::vector<Account> pspClearingAccounts(const PaymentProvider provider, const MoneyConfig& moneyConfig) noexcept
+std::vector<Account> pspClearingAccounts(const PspId provider, const MoneyConfig& moneyConfig) noexcept
 {
   std::vector<Account> shards;
   for (std::uint32_t shard = 0; shard < chart::shardCount(AccountType::PspClearing); ++shard)

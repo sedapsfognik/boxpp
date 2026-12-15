@@ -123,12 +123,12 @@ none. (A journal entry's links have refs too; what those name is their [link typ
 | 1 | `GameSession` | a poker table or a tournament table (session) | `player_in_play` | `table-7`, `T-100-table-1` |
 | 2 | `QueueEntry` | a waitlist entry, for a cash table or a tournament | `player_in_waitlist` | `wl-1`, `wl-T-100-102` |
 | 3 | `Competition` | a tournament | `tournament_pool`, `tournament_chip_issuer` | `T-100` |
-| 4 | `Counterparty` | a payment provider's name (`house_psp_fee_expense`), with the shard for its clearing account, `<provider>:<shard>`; for a casino aggregator, its id and the shard, `<aggregator_id>:<shard>` (shards `0`…`63`) | `psp_clearing`, `casino_aggregator_clearing`, `house_psp_fee_expense` | `Skrill:12`, `Skrill`, `evo:7` |
+| 4 | `Counterparty` | a payment provider's name and the shard, `<provider>:<shard>`; for a casino aggregator, its id and the shard, `<aggregator_id>:<shard>` (shards `0`…`63`) | `psp_clearing`, `casino_aggregator_clearing`, `house_psp_fee_expense` | `Skrill:12`, `evo:7` |
 | 5 | `Campaign` | a promotional campaign | `house_bonus_expense` | `welcome-2026`, `welcome-v2` |
 | 6 | `Bonus` | one casino bonus (before activation, the qualifying deposit's uuid) | `player_bonus_deposit`, `player_bonus_winnings`, `bonus_allowance`, `bonus_live` | `bonus-e1`, `00000000-0000-4000-8000-000000000011` |
-| 7 | `Shard` | a slice of a busy house account, `0`…`15` | `house_rake`, `house_rake_points_issuer`, `house_fee_income` | `5`, `12`, `0` |
+| 7 | `Shard` | a slice of a busy house account: `0`…`15` for the rake, `0`…`63` for the rest | `house_rake`, `house_rake_points_issuer`, `house_fee_income`, `bonus_control_source`, `house_confiscation`, `house_bonus_forfeit`, the expense accounts without a campaign or provider (51–54, 56, 57), `house_fx_position`, `house_manual_adjustment`, `house_opening_balance` | `5`, `12`, `41` |
 | 8 | `PaymentTransaction` | a payment transaction's uuid | `player_deposit_hold`, `player_withheld` | `00000000-0000-4000-8000-000000000002`, `00000000-0000-4000-8000-000000000007` |
-| 9 | `Country` | a tax country | `tax_payable` | `BR` |
+| 9 | `Country` | a tax country and the shard, `<country>:<shard>` | `tax_payable` | `BR:17` |
 
 **Shards.** Every poker hand posts its rake to one of 16 `house_rake` accounts (and its rake points
 to the matching `house_rake_points_issuer`), chosen from the hand's id, so that thousands of hands a
@@ -141,6 +141,19 @@ the round's id, so the round's bet, win and rollback meet on one account and cal
 one row. Measured on one PostgreSQL with 8 cores, one row took about 900 bets a second whatever the
 load; 64 took about 6700, where the database's CPU became the limit.
 
+Every other house account a player's posting books to is sharded the same way, 64 per money config,
+by **the player**: the fee a player pays (`house_fee_income`), the bonus counters' counterpart
+(`bonus_control_source`), what is confiscated or forfeited, tax withheld (`tax_payable`, ref
+`<country>:<shard>`), and the house's expenses, corrections, FX position and opening balances. A
+player's postings and their reversals meet on the player's shard, so a shard only goes where its
+type may go (a refund takes back from the shard the fee went to). What no player posts takes
+another key: a closed tournament's rest and its overlay go to the tournament's shard, a provider's
+fee the house absorbs to its transaction's (as its clearing account), an opening balance to the
+opened account's owner's. On DigitalOcean's managed PostgreSQL a posting holds its accounts' locks
+for a dozen network round trips, so any one row takes a few dozen postings a second: every
+single-row house account a common operation touched was the next limit once the clearing accounts
+were sharded.
+
 Payments do the same with the provider's clearing account: each payment books to one of 64
 `psp_clearing` accounts of its provider (ref `<provider>:<shard>`), chosen from the payment's
 transaction uuid, so everything that happens to one transaction (a deposit and its chargeback, a
@@ -150,7 +163,7 @@ PostgreSQL, where a posting holds its locks for a dozen network round trips, dep
 
 **The counts are rules of the chart, not settings**: 16 for `house_rake` and
 `house_rake_points_issuer` (always the same, a hand's rake and its points share a shard), 64 for
-`casino_aggregator_clearing` and `psp_clearing`, 1 for every other type (`chart::shardCount`). A count decides which
+the clearing accounts and every house account sharded by player, 1 for every other type (`chart::shardCount`). A count decides which
 account a request books to, so it is part of the rule: changed at runtime, a retried request would
 book to another shard and be refused as a conflict (its request differs from the first), a round's
 win could miss its bet's shard, and two instances could disagree. A count changes only with the
@@ -194,7 +207,7 @@ zero; for the others the ledger refuses any operation that would take them there
 | 9 | `player_debt` | Player | — | **yes** |
 | 10 | `player_bonus_winnings` | Player | Bonus | no |
 | 23 | `bonus_allowance` | Player | Bonus | no |
-| 24 | `bonus_control_source` | House | — | **yes** |
+| 24 | `bonus_control_source` | House | Shard | **yes** |
 | 25 | `bonus_live_slot` | Player | — | no |
 | 26 | `bonus_live` | Player | Bonus | no |
 | 27 | `player_rake_points` | Player | — | no |
@@ -203,22 +216,22 @@ zero; for the others the ledger refuses any operation that would take them there
 | 31 | `tournament_chip_issuer` | Pool | Competition | **yes** |
 | 40 | `house_rake` | House | Shard | no |
 | 41 | `house_fee_income` | House | Shard | **yes** |
-| 42 | `house_confiscation` | House | — | no |
-| 43 | `house_bonus_forfeit` | House | — | no |
+| 42 | `house_confiscation` | House | Shard | no |
+| 43 | `house_bonus_forfeit` | House | Shard | no |
 | 50 | `house_bonus_expense` | House | Campaign | **yes** |
-| 51 | `house_rakeback_expense` | House | — | **yes** |
-| 52 | `house_payroll_expense` | House | — | **yes** |
-| 53 | `house_compensation_expense` | House | — | **yes** |
-| 54 | `house_overlay_expense` | House | — | **yes** |
+| 51 | `house_rakeback_expense` | House | Shard | **yes** |
+| 52 | `house_payroll_expense` | House | Shard | **yes** |
+| 53 | `house_compensation_expense` | House | Shard | **yes** |
+| 54 | `house_overlay_expense` | House | Shard | **yes** |
 | 55 | `house_psp_fee_expense` | House | Counterparty | **yes** |
-| 56 | `house_bad_debt_expense` | House | — | **yes** |
-| 57 | `house_managed_float` | House | — | **yes** |
+| 56 | `house_bad_debt_expense` | House | Shard | **yes** |
+| 57 | `house_managed_float` | House | Shard | **yes** |
 | 70 | `psp_clearing` | External | Counterparty | **yes** |
 | 71 | `casino_aggregator_clearing` | External | Counterparty | **yes** |
 | 72 | `tax_payable` | External | Country | no |
-| 73 | `house_fx_position` | House | — | **yes** |
-| 74 | `house_manual_adjustment` | House | — | **yes** |
-| 75 | `house_opening_balance` | House | — | **yes** |
+| 73 | `house_fx_position` | House | Shard | **yes** |
+| 74 | `house_manual_adjustment` | House | Shard | **yes** |
+| 75 | `house_opening_balance` | House | Shard | **yes** |
 
 Retired: 7 `PlayerBonusLocked`, 20–22 `BonusWagerRequired`, `BonusWagered`, `BonusWagerSource`
 (the first casino bonus design).
@@ -306,9 +319,10 @@ payout within the cap takes from it. Closed when the bonus is cancelled. *Exampl
 
 #### 24 `bonus_control_source`
 
-The house-side counterpart of every allowance and live flag, one per counter money type and
-currency: minus the open allowances, minus the live flags. *Example:* `bonus_control_source`
-(allowance EUR), `bonus_control_source` (slot EUR).
+The house-side counterpart of every allowance and live flag, per counter money type and currency,
+sharded by player (64): minus the open allowances, minus the live flags. A player's bonus books to
+the player's shard, so every casino bonus bet doesn't queue on one row. *Example:*
+`bonus_control_source · shard 41` (allowance EUR), `bonus_control_source · shard 41` (slot EUR).
 
 #### 25 `bonus_live_slot`
 
@@ -363,33 +377,36 @@ transfer. Never negative.
 #### 41 `house_fee_income`
 
 Fees the house charges and keeps, other than rake: the tournament fee, the withdrawal fee, a closed
-tournament pool's rest. May go negative (a tournament fee refunded on a shard before the fee
-arrived on it). Shard `0` today.
+tournament pool's rest. Sharded (64): a fee to the shard of the player who paid it, a pool's rest to
+the tournament's. A refund takes back from the player's shard, where the fee went. An account
+booked before the sharding (shard `0`) keeps its balance and counts in the sum.
 
 #### 42 `house_confiscation`
 
-Money taken from players for good (`FundsConfiscated`).
+Money taken from players for good (`FundsConfiscated`), sharded by player (64).
 
 #### 43 `house_bonus_forfeit`
 
 Bonus money players lose: winnings of a cancelled bonus, wins on a dead bonus, winnings above the
-cash-out cap, an old bonus's winnings given up to withdraw.
+cash-out cap, an old bonus's winnings given up to withdraw. Sharded by player (64).
 
 ### House expenses
 
 Every expense account starts at 0 and goes negative as the house spends: the balance, read with
-the opposite sign, is the cost.
+the opposite sign, is the cost. Each is sharded (64): by the player paid, by the tournament for an
+overlay, by the transaction for a provider's fee (`<provider>:<shard>`, as its clearing account);
+the cost is the sum of the shards.
 
 | # | Account type | Ref | The house pays | Operation |
 | --- | --- | --- | --- | --- |
 | 50 | `house_bonus_expense` | the campaign | every promotional credit; the bonus money a casino bonus turns real | `PromoCredited`, `CasinoBonusSettled` |
-| 51 | `house_rakeback_expense` | — | rakeback | `PokerRakebackPaid` |
-| 52 | `house_payroll_expense` | — | pay for work (volunteers, employees) | `PayrollPaid` |
-| 53 | `house_compensation_expense` | — | making good a problem the house caused | `CompensationPaid` |
-| 54 | `house_overlay_expense` | — | what a guaranteed tournament prize lacks in the pool | `TournamentPrizeAwarded` |
-| 55 | `house_psp_fee_expense` | the provider | payment-provider fees the house absorbs on deposits | `DepositApproved` with `house_absorbed_fee` |
-| 56 | `house_bad_debt_expense` | — | player debt written off | `DebtWrittenOff` |
-| 57 | `house_managed_float` | — | the source and sink of house-managed players' money | `ManagedToppedUp`, `ManagedFlushed` |
+| 51 | `house_rakeback_expense` | the player's shard | rakeback | `PokerRakebackPaid` |
+| 52 | `house_payroll_expense` | the player's shard | pay for work (volunteers, employees) | `PayrollPaid` |
+| 53 | `house_compensation_expense` | the player's shard | making good a problem the house caused | `CompensationPaid` |
+| 54 | `house_overlay_expense` | the tournament's shard | what a guaranteed tournament prize lacks in the pool | `TournamentPrizeAwarded` |
+| 55 | `house_psp_fee_expense` | the provider and the transaction's shard | payment-provider fees the house absorbs on deposits | `DepositApproved` with `house_absorbed_fee` |
+| 56 | `house_bad_debt_expense` | the player's shard | player debt written off | `DebtWrittenOff` |
+| 57 | `house_managed_float` | the player's shard | the source and sink of house-managed players' money | `ManagedToppedUp`, `ManagedFlushed` |
 
 ### Counterparties and operations
 
@@ -417,23 +434,25 @@ rollback of a round booked there goes to the round's shard.
 
 #### 72 `tax_payable`
 
-Tax withheld from players' withdrawals, owed to a tax authority, one per country. Never negative.
+Tax withheld from players' withdrawals, owed to a tax authority, per country, sharded by player
+(ref `<country>:<shard>`, 64): what is owed to a country is the sum of its shards. Never negative.
 Booked by `WithdrawalPaid` with `tax` and `tax_country`.
 
 #### 73 `house_fx_position`
 
-The house's open currency exposure from conversions, one per currency: a conversion of €10 into
-$10.80 puts +1000 on the euro position and −1080 on the dollar one.
+The house's open currency exposure from conversions, per currency, sharded by player (64; the
+exposure is the sum): a conversion of €10 into $10.80 puts +1000 on the euro position and −1080 on
+the dollar one, both on the player's shard.
 
 #### 74 `house_manual_adjustment`
 
 The counterpart of staff corrections (`BalanceAdjusted`): every manual credit comes from it, every
-manual debit goes to it, with the actor and comment on the entry.
+manual debit goes to it, with the actor and comment on the entry. Sharded by player (64).
 
 #### 75 `house_opening_balance`
 
 The counterpart of balances that come from outside the ledger's history: starting grants,
-presaved balances, the cut-over from the old system.
+presaved balances, the cut-over from the old system. Sharded by the opened account's owner (64).
 
 ## Account status
 
@@ -550,7 +569,7 @@ the caller's reason accepts any of them. The table below is the intended mapping
 
 ## Smaller enums
 
-**Payment providers** (`PaymentProvider`, the platform's numbers; the provider's name is the ref of
+**Payment providers** (`PspId`, the platform's numbers; the provider's name is the ref of
 its clearing account): 1 Skrill, 2 MuchBetter, 3 Neteller, 4 Paysoft, 5 InterKassa, 6 Test,
 7 Internal, 8 GumBallPay, 9 P2Pay, 10 Kvitum, 11 MonoFop, 12 InternalCrypto, 13 FourBillPix,
 14 UnityFinance, 15 InsideEx, 16 Payplay, 17 FourBillMercadoPago, 18 PayplaceIban,

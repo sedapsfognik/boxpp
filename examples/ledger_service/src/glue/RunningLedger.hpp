@@ -16,6 +16,8 @@ struct RunningLedger
   std::shared_ptr<const ledger::Catalog> catalog = nullptr;
   // The `ledger` PostgreSQL database, behind the engine's storage interface.
   std::shared_ptr<ledger::Storage> storage = nullptr;
+  // The `ledger_replica` database: what reconciliation reads.
+  std::shared_ptr<ledger::Storage> replica = nullptr;
   std::unique_ptr<ledger::Ledger> ledger   = nullptr;
 };
 

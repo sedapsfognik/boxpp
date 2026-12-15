@@ -37,6 +37,7 @@
 #include "support/TestAccounts.hpp"
 #include "support/TestMoney.hpp"
 #include "support/TestOptions.hpp"
+#include "support/TestReconcileOptions.hpp"
 #include "support/TestValues.hpp"
 
 #include <atomic>
@@ -470,8 +471,8 @@ TEST(Engine, WorksOnAnyCatalog)
                       {operations::gameRoundLink(strong<ledger_api::ExternalRefId>("bj-round-1"))}));
   ASSERT_EQ(settled.result(), PostingResult::Posted) << test::refusalWords(settled);
   EXPECT_EQ(test::CheckedReads{ledger}.balance(seatAccount), 60);
-  Reconciler reconciler(*catalog, *storage);
-  EXPECT_TRUE(isClean(reconciler.run()));
+  Reconciler reconciler(*catalog, *storage, *storage);
+  EXPECT_TRUE(isClean(reconciler.run(test::testReconcileOptions())));
 }
 
 TEST(Engine, ConcurrentTransfersConserveMoney)

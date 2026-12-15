@@ -49,8 +49,10 @@ Result<JournalEntrySpec> converted(const CurrencyConverted& request) noexcept
     .reason_id         = UpdateBalanceReason::CurrencyConverted,
     .idempotency_key   = request.idempotency_key(),
     .metadata          = rateMetadata(request.rate()),
-    .transfers = {transfer(playerAvailableAccount(request.player_id(), fromMoneyConfig), houseFxPositionAccount(fromMoneyConfig), request.from().amount()),
-                  transfer(houseFxPositionAccount(toMoneyConfig), playerAvailableAccount(request.player_id(), toMoneyConfig), request.to().amount())},
+    .transfers =
+      {transfer(
+         playerAvailableAccount(request.player_id(), fromMoneyConfig), houseFxPositionAccount(fromMoneyConfig, request.player_id()), request.from().amount()),
+       transfer(houseFxPositionAccount(toMoneyConfig, request.player_id()), playerAvailableAccount(request.player_id(), toMoneyConfig), request.to().amount())},
   });
 }
 

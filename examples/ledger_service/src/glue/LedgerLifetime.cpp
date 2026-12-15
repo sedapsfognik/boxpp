@@ -1,6 +1,7 @@
 #include "src/glue/LedgerLifetime.hpp"
 
 #include "generated/cpp/models/core/LedgerOptionsValidator.hpp"
+#include "generated/cpp/models/settings/LedgerSettings.hpp"
 #include "generated/cpp/types/ServiceName.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
@@ -9,6 +10,7 @@
 #include "src/glue/RunningLedger.hpp"
 #include "src/glue/StorageFailureText.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -29,8 +31,8 @@ namespace
 std::unique_ptr<RunningLedger> running;
 
 // How the engine runs here: "ledger_service" on every journal entry it posts, and a database that
-// stays busy retried 10 times.
-LedgerOptions ledgerOptions() noexcept
+// stays busy retried `maxRetries` times (LedgerSettings).
+LedgerOptions ledgerOptions(const std::uint32_t maxRetries) noexcept
 {
   const std::optional<ledger_api::ServiceName> service = ledger_api::ServiceName::create("ledger_service").value;
   if (!service)
@@ -39,15 +41,16 @@ LedgerOptions ledgerOptions() noexcept
   }
   return ledger::expectValid(LedgerOptionsValidator::create({
                                .service     = *service,
-                               .max_retries = 10,
+                               .max_retries = maxRetries,
                              }),
                              "the ledger's options");
 }
 
-// Before startLedger(): a ledger with nothing to run on refuses everything, as values.
+// Before startLedger(): a ledger with nothing to run on refuses everything, as values (so it never
+// gets to retry).
 ledger::Ledger& inertLedger() noexcept
 {
-  static ledger::Ledger ledger{nullptr, nullptr, ledgerOptions()};
+  static ledger::Ledger ledger{nullptr, nullptr, ledgerOptions(0)};
   return ledger;
 }
 
@@ -58,6 +61,22 @@ ledger::Ledger& inertLedger() noexcept
 ledger::pg::Lease leaseConnection(LedgerService& service) noexcept
 {
   std::optional<boxpp::PostgresConnectionGuard> guard = service.ledgerPostgres().acquireConnection();
+  if (!guard)
+  {
+    return ledger::pg::Lease{};
+  }
+  const auto held                           = std::make_shared<boxpp::PostgresConnectionGuard>(std::move(*guard));
+  sqlpp::postgresql::connection& connection = **held;
+  return ledger::pg::Lease{
+    .connection = &connection,
+    .poolGuard  = held,
+  };
+}
+
+// The same from the `ledger_replica` database's pool.
+ledger::pg::Lease leaseReplicaConnection(LedgerService& service) noexcept
+{
+  std::optional<boxpp::PostgresConnectionGuard> guard = service.ledgerReplicaPostgres().acquireConnection();
   if (!guard)
   {
     return ledger::pg::Lease{};
@@ -111,6 +130,7 @@ bool databaseMatchesChart(ledger::pg::PostgresStorage& storage, const ledger::Ca
 
 bool startLedger(LedgerService& service) noexcept
 {
+  const LedgerSettings& settings                 = service.serviceSettings();
   const std::shared_ptr<ledger::Catalog> catalog = ledger::chart::standardCatalog();
   if (!chartIsValid(catalog))
   {
@@ -120,15 +140,23 @@ bool startLedger(LedgerService& service) noexcept
     [&service]() noexcept
     {
       return leaseConnection(service);
-    });
+    },
+    settings.db_lock_timeout());
   if (!databaseMatchesChart(*storage, *catalog))
   {
     return false;
   }
+  const auto replica = std::make_shared<ledger::pg::PostgresStorage>(
+    [&service]() noexcept
+    {
+      return leaseReplicaConnection(service);
+    },
+    settings.db_lock_timeout());
   running = std::make_unique<RunningLedger>(RunningLedger{
     .catalog = catalog,
     .storage = storage,
-    .ledger  = std::make_unique<ledger::Ledger>(catalog, storage, ledgerOptions()),
+    .replica = replica,
+    .ledger  = std::make_unique<ledger::Ledger>(catalog, storage, ledgerOptions(settings.max_retries())),
   });
   spdlog::info("[ledger] chart in sync with postgres 'ledger': {} account types, {} operations", catalog->accountTypes().size(), catalog->operations().size());
   return true;

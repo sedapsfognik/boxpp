@@ -1,0 +1,6 @@
+name: DbLockTimeout
+type: ms
+description: >
+  How long a posting waits for an account another posting holds before it gives up as Unavailable
+  (PostgreSQL's lock_timeout for the transaction). Zero would mean no limit, so at least 1 ms.
+minimum: 1

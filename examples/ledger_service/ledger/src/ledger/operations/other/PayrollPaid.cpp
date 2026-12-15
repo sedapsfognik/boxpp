@@ -10,9 +10,9 @@ namespace ledger::operations::payroll
 
 Result<JournalEntrySpec> paid(const PayrollPaid& request) noexcept
 {
-  const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
-  const Result<TransferLine> payment =
-    other::signedTransfer(housePayrollExpenseAccount(moneyConfig), playerAvailableAccount(request.player_id(), moneyConfig), request.funds());
+  const MoneyConfig moneyConfig      = moneyConfigOf(request.funds());
+  const Result<TransferLine> payment = other::signedTransfer(
+    housePayrollExpenseAccount(moneyConfig, request.player_id()), playerAvailableAccount(request.player_id(), moneyConfig), request.funds());
   if (!payment.value)
   {
     return Result<JournalEntrySpec>::fail(payment.error);

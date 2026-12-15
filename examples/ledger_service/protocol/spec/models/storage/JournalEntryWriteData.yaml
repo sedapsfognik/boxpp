@@ -1,0 +1,11 @@
+name: JournalEntryWriteData
+type: object
+description: >
+  Everything one posting writes, handed to the storage at once so it can write it in one round trip
+  while the accounts are locked: the journal entry, its links, its transfers with their postings,
+  and the accounts it changes or closes
+properties:
+  journal_entry: NewJournalEntryData
+  links: array<JournalEntryLink>
+  transfers: array<TransferWriteData>
+  accounts: array<AccountWriteData>

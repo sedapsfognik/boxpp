@@ -55,7 +55,7 @@ kubectl -n ledger delete job ledger-load-ops                    # when done
 `ramping-arrival-rate`: 30 s up to `RATE`, `DURATION` at it, 30 s down. A flow is 1–25 requests,
 so the request rate is several times `RATE` (about 7× with the default mix).
 
-Other knobs (`-e` to k6, or `env` in `job.yaml`): `RAMP` (30s), `P95_MS` (5000, the per-operation
+Other knobs (`-e` to k6, or `env` in `job.yaml`): `RAMP` (30s), `P99_MS` (1000: a request over a second is critically bad; the per-operation
 latency threshold), `VUS` / `MAX_VUS` (2×/10× `RATE`), `LOG_FAILURES` (20 per VU),
 `ADMIN_URL` / `PUBLIC_URL` (the in-cluster service). Locally:
 `k6 run -e ADMIN_URL=http://localhost:9181 -e PUBLIC_URL=http://localhost:9180 -e ADMIN_KEY=... -e PUBLIC_KEY=... -e RATE=2 -e DURATION=1m operations.js`.
@@ -68,7 +68,7 @@ latency threshold), `VUS` / `MAX_VUS` (2×/10× `RATE`), `LOG_FAILURES` (20 per 
   request body and the answer (up to `LOG_FAILURES` per VU); the flow stops there, since its next
   steps depend on that posting. `checks` must stay above 99 %.
 - **`http_req_duration{op:...}`**: the latency of each operation (avg, median, p95, p99, max),
-  with a ✓/✗ against `p(95)<P95_MS`. Reads are tagged `/players/balances`,
+  with a ✓/✗ against `p(99)<P99_MS`. Reads are tagged `/players/balances`,
   `/players/withdrawal_revision`, `/entries` and `/health`.
 - **`http_reqs{op:...}`**: how many requests each operation got; its threshold `count>0` fails
   the run when an operation was never posted, so a missing ✓ there is a coverage gap.

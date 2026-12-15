@@ -19,7 +19,7 @@ schema snapshot).
 | `src/ledger/operations` | What every operation builds with (`Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp`, `JournalEntries.hpp`), the standard chart (`chart/`), and the operation modules: `payments` (namespaces `deposit`, `withdrawal`, `funds`, `debt`), `poker`, `casino`, `other` (`tournament`, `promo`, `compensation`, `payroll`, `p2p`, `managed`, `balance`, `currency`), each a `<Module>Operations.hpp` and one `<LedgerOperation>.cpp` per operation beside the module's helpers. Each function takes only the validated request of the operation it is named after and builds its journal entry: `deposit::approved(const DepositApproved&)`. The only code that knows about tables, hands, rounds or providers. |
 | `src/ledger/reconcile` | Incremental invariant checks I1–I11 with checkpoints (I11: the catalog's balance links, e.g. rake points = rake × 10⁶). |
 | `tests` | GTest: unit, operation, property, differential (PostgreSQL vs in-memory) and concurrency tests; `CompatTest.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). `tests/support/` holds the helpers: values and models from JSON or fields (`TestValues.hpp`), the in-memory ledger (`MemoryLedger.hpp`), the PostgreSQL test database (`PostgresTestDb.hpp`, `PostgresLedgerTest.hpp`), and `Scenario.hpp`, the random operation stream over every operation. |
-| `tools/SeedSql.cpp` | Prints the chart's seed migration. |
+| `tools/SeedSql.cpp` | Writes the catalog rows (the chart, the enum catalogs) into the migration. |
 
 The schema is the service's: `../db/ledger/migrations` (dbmate) and its snapshot `../db/ledger/schema.sql`.
 
@@ -38,10 +38,11 @@ and drops a database `ledger_test_<pid>_<n>` with the migrations applied, so its
 turns an unreachable database into a failure (the image sets it), and `LEDGER_TEST_KEEP_DB=1` keeps
 the databases for inspection.
 
-After changing the chart, regenerate the seed (a test fails until you do):
+After changing the chart or a YAML enum, rewrite the migration's catalog rows (a test fails until
+you do):
 
 ```sh
-./ledger_seed_sql > ../db/ledger/migrations/20261205100001_standard_chart.sql
+./ledger_seed_sql ../db/ledger/migrations/20261214220000_ledger.sql
 ```
 
 The ids themselves are the service's spec enums (`../protocol/spec/enums`: `AccountType`,
@@ -105,8 +106,11 @@ The storage was first written for MySQL (the MySQL C API); this copy runs on Pos
   can be posted to.
 - Reconciliation reads and saves checkpoints a batch of accounts at a time and reads postings only
   for the accounts that moved since their checkpoint: a few round trips per batch.
-- Deadlocks (`40P01`), serialization failures (`40001`) and lock timeouts become a `Retryable`
-  failure, a unique violation a `Duplicate` one (`StorageFault`).
+- Deadlocks (`40P01`) and serialization failures (`40001`) become a `Retryable` failure, a unique
+  violation a `Duplicate` one (`StorageFault`).
+- A posting waits at most 500 ms for an account another posting holds (`SET LOCAL lock_timeout`
+  in the `BEGIN`, one round trip): a request over a second is critically bad, so a lock timeout
+  answers `Unavailable` for the item at once instead of retrying and queueing again.
 - Text compares byte-wise, so refs and idempotency keys that differ in case or trailing spaces are
   different (what `utf8mb4_0900_bin` did in MySQL).
 

@@ -21,7 +21,7 @@ steps to bring it up for the first time.
  │  metrics-server (the HPA reads pod CPU from it)                  │ │
  └──────────────────────────────────────────────────────────────────┼─┘
                                                                     ▼
-        managed PostgreSQL 16 ── PgBouncer pool `ledger` (transaction mode)
+        managed PostgreSQL 18 ── PgBouncer pool `ledger` (transaction mode)
         firewall: the cluster only
  container registry: registry.digitalocean.com/<registry>/ledger-service:<git sha>
 ```
@@ -51,12 +51,23 @@ Two autoscalers work together:
 DigitalOcean resizes it by hand (minutes, online) and grows only its disk by itself. More pods past
 the database's limit only add connections, so:
 
+- **A resize up is one-way for the disk.** Moving to a larger plan grows the primary's and the
+  replica's disks to that plan's size, and DigitalOcean never shrinks a disk: back on the smaller
+  plan the primary keeps the larger disk, and a replica can't return to a plan whose disk limit is
+  below it. Staging's 4-vCPU test (2026-12-15) left both at 140 GiB, so the database was recreated
+  afterwards (`terraform apply -replace='module.postgres["ledger"].digitalocean_database_cluster.this'`,
+  which replaces the replica too). Measured there: ~640 req/s under 1 s on 2 vCPU, ~945–1,000 on 4
+  (HANDOVER).
+- **A recreated database isn't migrated by itself**: the migration Job's name hashes only the
+  migration files, so it doesn't run again. Apply `-target=module.ledger.module.migrations` (the new
+  URLs), rerun the Job, then apply the rest.
+
 - `max_replicas` is set from the database, not from the nodes. Measured locally (Postgres on 8
   CPUs): ~6k sharded casino bets/s at the limit, ~900/s for one unsharded clearing account. A
   2 vCPU managed database should take roughly a quarter of that; measure it (below) and raise
   `max_replicas` together with `database_size`.
-- PgBouncer sits in front: each pod keeps 16 connections to it (and has 16 HTTP threads per
-  server), and it keeps 40 to PostgreSQL. In the cloud a posting is a dozen round trips over the
+- PgBouncer sits in front: each pod keeps 24 connections to it (and has 24 HTTP threads per
+  server), and it keeps 75 to PostgreSQL. In the cloud a posting is a dozen round trips over the
   network, so the postings in flight, not the database's CPU, set the throughput: the first
   staging run, with 8 and 4 threads, posted 162 deposits/s at 10% database CPU and never woke the
   autoscaler (pods waiting use no CPU). Locally, with no network, more than ~32 connections on 8

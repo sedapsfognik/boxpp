@@ -7,8 +7,7 @@ namespace ledger::pg
 
 bool retryable(const std::string& message) noexcept
 {
-  return message.find("deadlock detected") != std::string::npos || message.find("could not serialize access") != std::string::npos ||
-         message.find("lock timeout") != std::string::npos;
+  return message.find("deadlock detected") != std::string::npos || message.find("could not serialize access") != std::string::npos;
 }
 
 StorageStatus guardedStatus(const std::function<StorageStatus()>& work) noexcept

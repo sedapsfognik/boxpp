@@ -1,7 +1,7 @@
-name: PaymentProvider
+name: PspId
 type: integer_enum
 description: >
-  The payment providers (account_service's engine::api::PaymentProvider), same names and numbers. The provider's name is the ref of its clearing account in the ledger.
+  The payment service providers (PSPs): account_service's engine::api::PaymentProvider, same names and numbers. The provider's name is the ref of its clearing account in the ledger.
 values:
   - Skrill: 1
   - MuchBetter: 2

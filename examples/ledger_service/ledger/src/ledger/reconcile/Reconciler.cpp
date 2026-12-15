@@ -14,8 +14,8 @@
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/core/TextForPeople.hpp"
-#include "ledger/reconcile/DefaultReconcileOptions.hpp"
 
+#include <algorithm>
 #include <set>
 #include <vector>
 
@@ -134,13 +134,11 @@ void checkJournalEntry(const JournalEntryData& journalEntry, const std::map<Acco
 
 } // namespace
 
-Reconciler::Reconciler(const Catalog& catalog, StorageReader& storage) noexcept : catalog_(catalog), storage_(storage)
+Reconciler::Reconciler(const Catalog& catalog, StorageReader& storage, StorageReader& checkpoints) noexcept
+  : catalog_(catalog)
+  , storage_(storage)
+  , checkpoints_(checkpoints)
 {
-}
-
-ReconcileReport Reconciler::run() noexcept
-{
-  return run(Reconciliation(defaultReconcileOptions()));
 }
 
 ReconcileReport Reconciler::run(const ReconcileOptions& options) noexcept
@@ -262,7 +260,7 @@ Reconciler::checkAccountBatch(const Reconciliation& reconciliation, const std::v
       return stopped;
     }
   }
-  if (const StorageStatus failure = storage_.saveCheckpoints(verifiedNow))
+  if (const StorageStatus failure = checkpoints_.saveCheckpoints(verifiedNow))
   {
     return storageFailedWhile("saving checkpoints", *failure);
   }
@@ -376,6 +374,7 @@ std::optional<std::string> Reconciler::checkJournalEntries(const Reconciliation&
     {
       after = journalEntry.id();
       ++report.journal_entries_checked;
+      report.last_journal_entry_id = std::max(report.last_journal_entry_id, journalEntry.id().value());
       checkJournalEntry(journalEntry, moneyConfigs, report);
     }
   }

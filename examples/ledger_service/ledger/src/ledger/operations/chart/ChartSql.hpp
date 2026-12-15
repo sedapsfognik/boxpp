@@ -1,23 +1,24 @@
 #pragma once
 
-// The chart's migrations, generated from the catalog and the YAML enums (ledger_seed_sql prints
-// them); a test keeps each migration file in sync with its text.
+// The catalog rows of the ledger's migration, generated from the chart and the YAML enums
+// (ledger_seed_sql writes them into the migration); a test keeps the migration in step with them.
 
 #include "ledger/core/Catalog.hpp"
 
+#include <optional>
 #include <string>
 
 namespace ledger::chart
 {
 
-// The seed migration (db/ledger/migrations/…_standard_chart.sql) generated from the catalog.
-std::string seedSql(const Catalog& catalog) noexcept;
-// The rows of the journal's enum catalogs (ledger_account_status, ledger_operation,
-// ledger_reason, ledger_money_type, ledger_currency): every value of each YAML enum, its number and
-// its name. The migration 20261212120001_enum_catalog_values.sql is this text.
-std::string enumCatalogSql() noexcept;
-// Every account type's notes set to the chart's words, for a database seeded with older ones. The
-// migration 20261213120000_chart_notes.sql is this text.
-std::string chartNotesSql(const Catalog& catalog) noexcept;
+// The catalog rows every database starts with: the journal's enum catalogs (ledger_account_status,
+// ledger_operation, ledger_reason, ledger_money_type, ledger_currency: every value of each YAML enum)
+// and the chart (owner types, account ref types, link types, account types with their notes).
+std::string catalogRowsSql(const Catalog& catalog) noexcept;
+
+// `migration` with the text between its catalog-rows markers ("-- BEGIN catalog rows…" and
+// "-- END catalog rows") replaced by catalogRowsSql(); nullopt when it has no markers. The ledger's
+// one migration (db/ledger/migrations) holds that block, and a test keeps it equal to this.
+std::optional<std::string> withCatalogRows(const std::string& migration, const Catalog& catalog) noexcept;
 
 } // namespace ledger::chart

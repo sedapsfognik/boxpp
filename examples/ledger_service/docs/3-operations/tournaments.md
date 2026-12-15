@@ -94,7 +94,7 @@ are 0 (`Invalid`: nothing to post); the waitlist entry is closed (`PreconditionF
 |---|---|---|---|
 | 41 | #35 tournament_chip_issuer · T-100 | #34 player_in_play · p101 · T-100-table-1 | 10000 |
 | 42 | #1 player_available · p101 | #33 tournament_pool · T-100 | 1000 |
-| 43 | #1 player_available · p101 | #15 house_fee_income · shard 0 | 100 |
+| 43 | #1 player_available · p101 | #15 house_fee_income · shard 25 | 100 |
 
 `ledger_posting`
 
@@ -105,14 +105,14 @@ are 0 (`Invalid`: nothing to post); the waitlist entry is closed (`PreconditionF
 | 83 | 42 | #1 player_available · p101 | 10 | -1000 | 1530 |
 | 84 | 42 | #33 tournament_pool · T-100 | 1 | +1000 | 1000 |
 | 85 | 43 | #1 player_available · p101 | 11 | -100 | 1430 |
-| 86 | 43 | #15 house_fee_income · shard 0 | 2 | +100 | 250 |
+| 86 | 43 | #15 house_fee_income · shard 25 | 2 | +100 | 250 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 2530 → 1430 | 9 → 11 | Open |
-| #15 house_fee_income · shard 0 | EUR | 150 → 250 | 1 → 2 | Open |
+| #15 house_fee_income · shard 25 | EUR | 150 → 250 | 1 → 2 | Open |
 | #33 tournament_pool · T-100 | EUR | new → 1000 | 1 | Open |
 | #34 player_in_play · p101 · T-100-table-1 | chips | new → 10000 | 1 | Open |
 | #35 tournament_chip_issuer · T-100 | chips | new → -10000 | 1 | Open |
@@ -146,7 +146,7 @@ are 0 (`Invalid`: nothing to post); the waitlist entry is closed (`PreconditionF
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "0",
+        "ref": "25",
         "status_id": 1,
         "type_id": 41
       },
@@ -212,9 +212,9 @@ are 0 (`Invalid`: nothing to post); the waitlist entry is closed (`PreconditionF
 
 | id | from | to | amount |
 |---|---|---|---|
-| 45 | #35 tournament_chip_issuer · T-100 | #37 player_in_play · p102 · T-100-table-1 | 10000 |
+| 45 | #35 tournament_chip_issuer · T-100 | #38 player_in_play · p102 · T-100-table-1 | 10000 |
 | 46 | #36 player_in_waitlist · p102 · wl-T-100-102 | #33 tournament_pool · T-100 | 1000 |
-| 47 | #36 player_in_waitlist · p102 · wl-T-100-102 | #15 house_fee_income · shard 0 | 100 |
+| 47 | #36 player_in_waitlist · p102 · wl-T-100-102 | #37 house_fee_income · shard 0 | 100 |
 | 48 | #36 player_in_waitlist · p102 · wl-T-100-102 | #6 player_available · p102 | 100 |
 
 `ledger_posting`
@@ -222,11 +222,11 @@ are 0 (`Invalid`: nothing to post); the waitlist entry is closed (`PreconditionF
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 89 | 45 | #35 tournament_chip_issuer · T-100 | 2 | -10000 | -20000 |
-| 90 | 45 | #37 player_in_play · p102 · T-100-table-1 | 1 | +10000 | 10000 |
+| 90 | 45 | #38 player_in_play · p102 · T-100-table-1 | 1 | +10000 | 10000 |
 | 91 | 46 | #36 player_in_waitlist · p102 · wl-T-100-102 | 2 | -1000 | 200 |
 | 92 | 46 | #33 tournament_pool · T-100 | 2 | +1000 | 2000 |
 | 93 | 47 | #36 player_in_waitlist · p102 · wl-T-100-102 | 3 | -100 | 100 |
-| 94 | 47 | #15 house_fee_income · shard 0 | 3 | +100 | 350 |
+| 94 | 47 | #37 house_fee_income · shard 0 | 1 | +100 | 100 |
 | 95 | 48 | #36 player_in_waitlist · p102 · wl-T-100-102 | 4 | -100 | 0 |
 | 96 | 48 | #6 player_available · p102 | 10 | +100 | 4800 |
 
@@ -235,11 +235,11 @@ are 0 (`Invalid`: nothing to post); the waitlist entry is closed (`PreconditionF
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #6 player_available · p102 | EUR | 4700 → 4800 | 9 → 10 | Open |
-| #15 house_fee_income · shard 0 | EUR | 250 → 350 | 2 → 3 | Open |
 | #33 tournament_pool · T-100 | EUR | 1000 → 2000 | 1 → 2 | Open |
 | #35 tournament_chip_issuer · T-100 | chips | -10000 → -20000 | 1 → 2 | Open |
 | #36 player_in_waitlist · p102 · wl-T-100-102 | EUR | 1200 → 0 | 1 → 4 | Open → **Closed** |
-| #37 player_in_play · p102 · T-100-table-1 | chips | new → 10000 | 1 | Open |
+| #37 house_fee_income · shard 0 | EUR | new → 100 | 1 | Open |
+| #38 player_in_play · p102 · T-100-table-1 | chips | new → 10000 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -275,7 +275,7 @@ are 0 (`Invalid`: nothing to post); the waitlist entry is closed (`PreconditionF
         "type_id": 30
       },
       {
-        "balance": 350,
+        "balance": 100,
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
@@ -369,8 +369,8 @@ pool, the fee from the house, and the player's chips are burned.
 | id | from | to | amount |
 |---|---|---|---|
 | 52 | #33 tournament_pool · T-100 | #10 player_available · p103 | 1000 |
-| 53 | #15 house_fee_income · shard 0 | #10 player_available · p103 | 100 |
-| 54 | #38 player_in_play · p103 · T-100-table-1 | #35 tournament_chip_issuer · T-100 | 10000 |
+| 53 | #39 house_fee_income · shard 51 | #10 player_available · p103 | 100 |
+| 54 | #40 player_in_play · p103 · T-100-table-1 | #35 tournament_chip_issuer · T-100 | 10000 |
 
 `ledger_posting`
 
@@ -378,9 +378,9 @@ pool, the fee from the house, and the player's chips are burned.
 |---|---|---|---|---|---|
 | 103 | 52 | #33 tournament_pool · T-100 | 4 | -1000 | 2000 |
 | 104 | 52 | #10 player_available · p103 | 7 | +1000 | 16900 |
-| 105 | 53 | #15 house_fee_income · shard 0 | 5 | -100 | 350 |
+| 105 | 53 | #39 house_fee_income · shard 51 | 2 | -100 | 0 |
 | 106 | 53 | #10 player_available · p103 | 8 | +100 | 17000 |
-| 107 | 54 | #38 player_in_play · p103 · T-100-table-1 | 2 | -10000 | 0 |
+| 107 | 54 | #40 player_in_play · p103 · T-100-table-1 | 2 | -10000 | 0 |
 | 108 | 54 | #35 tournament_chip_issuer · T-100 | 4 | +10000 | -20000 |
 
 `ledger_account` (new or changed rows)
@@ -388,10 +388,10 @@ pool, the fee from the house, and the player's chips are burned.
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #10 player_available · p103 | EUR | 15900 → 17000 | 6 → 8 | Open |
-| #15 house_fee_income · shard 0 | EUR | 450 → 350 | 4 → 5 | Open |
 | #33 tournament_pool · T-100 | EUR | 3000 → 2000 | 3 → 4 | Open |
 | #35 tournament_chip_issuer · T-100 | chips | -30000 → -20000 | 3 → 4 | Open |
-| #38 player_in_play · p103 · T-100-table-1 | chips | 10000 → 0 | 1 → 2 | Open → **Closed** |
+| #39 house_fee_income · shard 51 | EUR | 100 → 0 | 1 → 2 | Open |
+| #40 player_in_play · p103 · T-100-table-1 | chips | 10000 → 0 | 1 → 2 | Open → **Closed** |
 
 <details><summary>The full response</summary>
 
@@ -418,11 +418,11 @@ pool, the fee from the house, and the player's chips are burned.
         "type_id": 30
       },
       {
-        "balance": 350,
+        "balance": 0,
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "0",
+        "ref": "51",
         "status_id": 1,
         "type_id": 41
       },
@@ -497,13 +497,13 @@ chips left) has the chip account closed by the hand.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 55 | #37 player_in_play · p102 · T-100-table-1 | #34 player_in_play · p101 · T-100-table-1 | 10000 |
+| 55 | #38 player_in_play · p102 · T-100-table-1 | #34 player_in_play · p101 · T-100-table-1 | 10000 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 109 | 55 | #37 player_in_play · p102 · T-100-table-1 | 2 | -10000 | 0 |
+| 109 | 55 | #38 player_in_play · p102 · T-100-table-1 | 2 | -10000 | 0 |
 | 110 | 55 | #34 player_in_play · p101 · T-100-table-1 | 2 | +10000 | 20000 |
 
 `ledger_account` (new or changed rows)
@@ -511,7 +511,7 @@ chips left) has the chip account closed by the hand.
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #34 player_in_play · p101 · T-100-table-1 | chips | 10000 → 20000 | 1 → 2 | Open |
-| #37 player_in_play · p102 · T-100-table-1 | chips | 10000 → 0 | 1 → 2 | Open → **Closed** |
+| #38 player_in_play · p102 · T-100-table-1 | chips | 10000 → 0 | 1 → 2 | Open → **Closed** |
 
 <details><summary>The full response</summary>
 
@@ -721,7 +721,7 @@ created, with 0.)
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 1430 → 2930 | 11 → 12 | Open |
 | #33 tournament_pool · T-100 | EUR | 2000 → 500 | 4 → 5 | Open |
-| #39 house_overlay_expense | EUR | new, 0 | 0 | Open |
+| #41 house_overlay_expense · shard 51 | EUR | new, 0 | 0 | Open |
 
 <details><summary>The full response</summary>
 
@@ -791,16 +791,16 @@ created, with 0.)
 
 | id | from | to | amount |
 |---|---|---|---|
-| 60 | #39 house_overlay_expense | #40 tournament_pool · T-200 | 300 |
-| 61 | #40 tournament_pool · T-200 | #10 player_available · p103 | 800 |
+| 60 | #43 house_overlay_expense · shard 62 | #42 tournament_pool · T-200 | 300 |
+| 61 | #42 tournament_pool · T-200 | #10 player_available · p103 | 800 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 119 | 60 | #39 house_overlay_expense | 1 | -300 | -300 |
-| 120 | 60 | #40 tournament_pool · T-200 | 2 | +300 | 800 |
-| 121 | 61 | #40 tournament_pool · T-200 | 3 | -800 | 0 |
+| 119 | 60 | #43 house_overlay_expense · shard 62 | 1 | -300 | -300 |
+| 120 | 60 | #42 tournament_pool · T-200 | 2 | +300 | 800 |
+| 121 | 61 | #42 tournament_pool · T-200 | 3 | -800 | 0 |
 | 122 | 61 | #10 player_available · p103 | 10 | +800 | 17300 |
 
 `ledger_account` (new or changed rows)
@@ -808,8 +808,8 @@ created, with 0.)
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #10 player_available · p103 | EUR | 16500 → 17300 | 9 → 10 | Open |
-| #39 house_overlay_expense | EUR | 0 → -300 | 0 → 1 | Open |
-| #40 tournament_pool · T-200 | EUR | 500 → 0 | 1 → 3 | Open |
+| #42 tournament_pool · T-200 | EUR | 500 → 0 | 1 → 3 | Open |
+| #43 house_overlay_expense · shard 62 | EUR | new → -300 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -840,7 +840,7 @@ created, with 0.)
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "",
+        "ref": "62",
         "status_id": 1,
         "type_id": 54
       }
@@ -912,22 +912,22 @@ close would keep a balance").
 
 | id | from | to | amount |
 |---|---|---|---|
-| 58 | #33 tournament_pool · T-100 | #15 house_fee_income · shard 0 | 500 |
+| 58 | #33 tournament_pool · T-100 | #39 house_fee_income · shard 51 | 500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 115 | 58 | #33 tournament_pool · T-100 | 6 | -500 | 0 |
-| 116 | 58 | #15 house_fee_income · shard 0 | 6 | +500 | 850 |
+| 116 | 58 | #39 house_fee_income · shard 51 | 3 | +500 | 500 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #15 house_fee_income · shard 0 | EUR | 350 → 850 | 5 → 6 | Open |
 | #33 tournament_pool · T-100 | EUR | 500 → 0 | 5 → 6 | Open → **Closed** |
 | #35 tournament_chip_issuer · T-100 | chips | 0 | 5 | Open → **Closed** |
+| #39 house_fee_income · shard 51 | EUR | 0 → 500 | 2 → 3 | Open |
 
 <details><summary>The full response</summary>
 
@@ -945,11 +945,11 @@ close would keep a balance").
         "type_id": 30
       },
       {
-        "balance": 850,
+        "balance": 500,
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "0",
+        "ref": "51",
         "status_id": 1,
         "type_id": 41
       }
@@ -986,8 +986,9 @@ just to be closed.
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #40 tournament_pool · T-200 | EUR | 0 | 3 | Open → **Closed** |
-| #41 tournament_chip_issuer · T-200 | chips | new, 0 | 0 | Closed |
+| #42 tournament_pool · T-200 | EUR | 0 | 3 | Open → **Closed** |
+| #44 house_fee_income · shard 62 | EUR | new, 0 | 0 | Open |
+| #45 tournament_chip_issuer · T-200 | chips | new, 0 | 0 | Closed |
 
 <details><summary>The full response</summary>
 

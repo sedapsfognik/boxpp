@@ -47,7 +47,9 @@ Trust `service/src/boxpp/service/BaseService.cpp` over any prose.
 `start()` runs these steps in order:
 
 1. Lifecycle (crash handler, signals).
-2. The settings ↔ declared-resources check.
+2. The settings ↔ declared-resources check, then `loadServiceSettings()`: the generated service of
+   a spec with `settings: <Model>` validates the `service` section into the model
+   (`serviceSettings()`); without one, a `service` section is refused.
 3. Logs the settings, without secrets.
 4. Connects MySQL, then PostgreSQL, then Redis.
 5. RabbitMQ: connect, `setupRmqRoutes()`, start each loop.
@@ -138,6 +140,10 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   binding before anything else): Pistache 0.4.25 answers `Connection: Close` to every request that
   sends no Connection header, which made every HTTP/1.1 client open a TCP connection per call. An
   HTTP/1.1 request without the header gets `Connection: keep-alive`; one that asks keeps its answer.
+  With the server's optional `keep_alive_requests`, every that-many-th answer of a worker thread is
+  `Connection: close`, so a connection lasts about that many requests and its client reconnects
+  through the load balancer: otherwise a kept-alive client stays on the instance it first reached,
+  and instances an autoscaler adds get none of its load.
 - Requests are capped at 1 MiB (`maxRequestSize`). Changing that is a runtime
   decision, not a per-service tweak.
 - JWT (`JwtAuthorization.hpp`) checks only the HMAC-SHA512 signature and `exp`.
@@ -146,7 +152,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 
 ## Settings contract (`service/settings/*.yaml`)
 
-- `Settings.yaml` holds `base` plus one `optional<array<…>>` per resource kind.
+- `Settings.yaml` holds `base`, one `optional<array<…>>` per resource kind, and `service`
+  (`optional<json>`): the service's own settings, typed by the model its spec names.
   The generated headers exist only in the build tree
   (`boxpp_service_settings_codegen`).
 - Adding an optional field is compatible. Adding a required field, or renaming,

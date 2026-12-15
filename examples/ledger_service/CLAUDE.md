@@ -151,8 +151,10 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   catalog row is `<what>_id`, named from its own table's point of view: `ledger_account.type_id`
   (not `account_type_id`), `operation_id`, `reason_id`, `status_id`, `money_type_id`, `currency_id`,
   `journal_entry_id`. Every enum the journal stores has a catalog table seeded from its YAML
-  (`ledger_seed_sql --enums`), and its column is a foreign key to it: no value list in SQL. A journal
-  entry is always "journal entry" (`JournalEntryId`, `journal_entry_id`, `JournalEntryHeader`), never
+  (`ledger_seed_sql`), and its column is a foreign key to it: no value list in SQL. The journal's
+  own tables (entry, link, transfer, posting) have no foreign keys to each other or to accounts:
+  the engine writes them from ids it has just locked, and the reconciler checks them (HANDOVER). A
+  journal entry is always "journal entry" (`JournalEntryId`, `journal_entry_id`, `JournalEntryHeader`), never
   a bare "entry", which also names a poker `waitlist_entry_id`. References in requests, events and
   answers follow the same rule: `player_id`, `table_id`, `aggregator_tx_id`, `transaction_id`.
 - **Postings go through operations** (`ledger/src/ledger/operations/`), never ad-hoc `JournalEntrySpec`s in a
@@ -160,12 +162,15 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   reports anything that writes around the engine.
 - **Every posting has an idempotency key**, from the caller or the operation (payments: transaction
   + state).
-- **A schema change is a new migration**, then `tools/boxpp db snapshot examples/ledger_service`;
+- **One migration until production**: `db/ledger/migrations` holds one file, the whole schema
+  (collapsed 2026-12-14; nothing is in production). After the first production deployment, **a
+  schema change is a new migration**, then `tools/boxpp db snapshot examples/ledger_service`;
   commit `schema.sql` with it. The storage's table classes come from that snapshot. In the cluster
   the previous release runs on the new schema during a rollout, so a migration expands first and
   contracts a release later (`infra/digitalocean/README.md`).
-- **The seed migration is generated** from the chart (`ledger_seed_sql`); `ledger_tests` fails when
-  they differ (`CoreTest.cpp`, `Chart.*`).
+- **The catalog rows are generated** into the migration, between its markers, from the chart and
+  the YAML enums (`ledger_seed_sql <migration>`); `ledger_tests` fails when they differ
+  (`CoreTest.cpp`, `Chart.MigrationCatalogRowsMatchTheChartAndEnums`).
 - Every posting endpoint takes a list (`array<Model>`) and answers 207 Multi-Status with a list of
   Receipts, each its item's status (refusals and `Unavailable` included; never a 5xx for one item):
   the handler is `return Result::multiStatus(ledger_service::postEach(items, postItem));` (`src/glue/Batch.hpp`) over a per-item `postItem`

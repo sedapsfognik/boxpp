@@ -57,7 +57,7 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
   }
   const Account poolAccount = tournamentPoolAccount(test::strong<ExternalRefId>("T1"), kEur);
   EXPECT_EQ(memoryLedger.balance(poolAccount), 30);
-  EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur)), 3);
+  EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseFeeIncome), 3);
 
   // Player 3 is refunded: buy-in and fee back, chips burned.
   const TournamentRefunded refund = test::request<TournamentRefundedValidator>(
@@ -85,7 +85,7 @@ TEST(Tournaments, PoolIsHeldForPlayersAndEndsAtZero)
   }
   ASSERT_EQ(memoryLedger.ledger.post(tournament::closed(close)).result(), PostingResult::Posted);
   EXPECT_EQ(test::statusOf(memoryLedger.account(poolAccount)), AccountStatus::Closed);
-  EXPECT_EQ(memoryLedger.balance(houseFeeIncomeAccount(kEur)), 2 + 5);
+  EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseFeeIncome), 2 + 5);
   EXPECT_EQ(memoryLedger.available(1), 15); // paid 11 to register, won 15
   EXPECT_TRUE(ledger::isClean(memoryLedger.reconcile()));
 }
@@ -127,7 +127,7 @@ TEST(Promo, CreditsCompensationPayrollP2PAndManagedFloat)
   EXPECT_EQ(transferred.transfers().size(), 1u);
   EXPECT_EQ(memoryLedger.available(2), 15);
   EXPECT_EQ(memoryLedger.balance(houseBonusExpenseAccount(kEur, test::strong<ExternalRefId>("daily"))), -10);
-  EXPECT_EQ(memoryLedger.balance(housePayrollExpenseAccount(kEur)), -17);
+  EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HousePayrollExpense), -17);
 }
 
 TEST(Ops, ManualAdjustmentNeedsActorAndComment)
@@ -165,12 +165,12 @@ TEST(Ops, OpeningBalancesForEveryBucket)
   ASSERT_EQ(open(test::availableAccount(1), 100), PostingResult::Posted);
   ASSERT_EQ(open(playerInPlayAccount(test::strong<PlayerId>(1), kEur, test::strong<ExternalRefId>("t1")), 40), PostingResult::Posted);
   EXPECT_EQ(open(test::availableAccount(1), 100), PostingResult::AlreadyPosted) << "one opening balance per account";
-  EXPECT_EQ(memoryLedger.balance(houseOpeningBalanceAccount(kEur)), -140);
+  EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseOpeningBalance), -140);
 
   // The endpoint's form: the player's available balance, with the caller's key.
   const BalanceOpened request = test::request<BalanceOpenedValidator>(
     R"({"player_id":2,"idempotency_key":"open-2","reason_id":83,"funds":{"money_type_id":1,"currency_id":978,"amount":25}})");
   ASSERT_EQ(memoryLedger.ledger.post(balance::opened(request)).result(), PostingResult::Posted);
   EXPECT_EQ(memoryLedger.available(2), 25);
-  EXPECT_EQ(memoryLedger.balance(houseOpeningBalanceAccount(kEur)), -165);
+  EXPECT_EQ(memoryLedger.shardsBalance(AccountType::HouseOpeningBalance), -165);
 }

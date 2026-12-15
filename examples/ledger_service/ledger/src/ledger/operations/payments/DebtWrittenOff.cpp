@@ -15,7 +15,7 @@ Result<JournalEntrySpec> writtenOff(const DebtWrittenOff& request) noexcept
 {
   const MoneyConfig& moneyConfig = request.money_config();
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
-  const Account badDebtAccount   = houseBadDebtExpenseAccount(moneyConfig);
+  const Account badDebtAccount   = houseBadDebtExpenseAccount(moneyConfig, request.player_id());
   return journalEntrySpec(
     {
       .operation_id      = LedgerOperation::DebtWrittenOff,

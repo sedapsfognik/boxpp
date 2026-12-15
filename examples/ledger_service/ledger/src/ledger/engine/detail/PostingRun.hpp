@@ -4,6 +4,7 @@
 #include "AccountData.hpp"
 #include "LedgerOperationDef.hpp"
 #include "NewJournalEntryData.hpp"
+#include "PostedEntryData.hpp"
 #include "PostedTransfer.hpp"
 #include "PostingLegData.hpp"
 #include "PostingOutcome.hpp"
@@ -46,8 +47,8 @@ private:
   // Each step returns the posting's answer when the posting ends there (a refusal, a storage
   // failure, the answer given to the same request before), or nullopt to go on.
 
-  // 1. Resolves (or lazily creates) every declared account, then locks them in ascending id order:
-  // fills ids_ and lockedStates_.
+  // 1. Resolves (or lazily creates) every declared account and locks them in ascending id order, in
+  // one storage call: fills ids_ and lockedStates_.
   std::optional<PostingOutcome> lockDeclaredAccounts() noexcept;
   // 2. Idempotency, checked under the locks with a locking read so a concurrent twin is seen.
   std::optional<PostingOutcome> answerIfPostedBefore() noexcept;
@@ -69,20 +70,24 @@ private:
   // 4b. No account ends below zero where its type forbids it, and every account to close ends at 0.
   std::optional<PostingOutcome> checkFinalBalances() const noexcept;
   // 5. Writes the journal entry, its links, transfers and postings, the account balances and the
-  // closes, and answers Posted.
+  // closes, in one storage call (one round trip on PostgreSQL), and answers Posted.
   PostingOutcome write() noexcept;
   Result<NewJournalEntryData> newJournalEntry() const noexcept;
-  // The answer when the journal entry couldn't be inserted: a concurrent twin's, or the failure's.
+  // The answer when the journal entry couldn't be written: a concurrent twin's, or the failure's.
   PostingOutcome answerToFailedInsert(const StorageFailure& failure) noexcept;
-  std::optional<PostingOutcome> insertLinks(const JournalEntryId& journalEntryId) noexcept;
-  std::optional<PostingOutcome> insertTransfersAndPostings(const JournalEntryId& journalEntryId) noexcept;
-  std::optional<PostingOutcome> updateBalances() noexcept;
-  std::optional<PostingOutcome> closeAccounts() noexcept;
+  // Everything the posting writes, for the storage's one call: the journal entry, its links (the
+  // spec's and one per journal entry it acts on), its transfers with their postings, the accounts.
+  Result<JournalEntryWriteData> journalEntryWrite() const noexcept;
+  Result<std::vector<AccountWriteData>> accountWrites() const noexcept;
+  // postedTransfers_ from the transfers and the ids the storage gave them, in order.
+  std::optional<PostingOutcome> recordPostedTransfers(const std::vector<TransferId>& transferIds) noexcept;
   PostingOutcome posted(const JournalEntryId& journalEntryId) const noexcept;
 
   // The answer to this request if it was posted before (by key, or as the reversal of reverses_),
-  // or nullopt.
+  // or nullopt: read again, for a write that found a concurrent twin.
   StorageResult<std::optional<PostingOutcome>> postedBefore() noexcept;
+  // The reversal part of it: AlreadyPosted when reverses_ was reversed before.
+  StorageResult<std::optional<PostingOutcome>> reversedBefore() noexcept;
 
   StorageTx& tx_;
   const Catalog& catalog_;
@@ -95,6 +100,8 @@ private:
   // Every declared account's id, and its state as locked.
   std::map<Account, AccountId> ids_;
   std::map<Account, AccountData> lockedStates_;
+  // With a key: the journal entry already posted under it, read with the locks (step 1).
+  std::optional<PostedEntryData> postedUnderKey_;
   // The journal entry's transfers and the accounts it closes: the spec's, then the planner's.
   std::vector<TransferLine> transfers_;
   std::vector<Account> closeAfter_;

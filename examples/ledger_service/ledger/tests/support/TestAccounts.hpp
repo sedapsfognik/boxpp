@@ -27,6 +27,6 @@ Account anyAccount(AccountType type, std::uint64_t ownerId, const MoneyConfig& m
 std::vector<Account> aggregatorClearingAccounts(const std::string& aggregatorId, const MoneyConfig& moneyConfig = kEur) noexcept;
 
 // Every clearing account of payment provider `provider`, one per shard (chart::shardCount): its balance is their sum.
-std::vector<Account> pspClearingAccounts(PaymentProvider provider, const MoneyConfig& moneyConfig = kEur) noexcept;
+std::vector<Account> pspClearingAccounts(PspId provider, const MoneyConfig& moneyConfig = kEur) noexcept;
 
 } // namespace ledger::test

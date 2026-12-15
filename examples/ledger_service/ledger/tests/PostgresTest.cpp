@@ -42,6 +42,7 @@
 #include "support/TestAccounts.hpp"
 #include "support/TestMoney.hpp"
 #include "support/TestOptions.hpp"
+#include "support/TestReconcileOptions.hpp"
 #include "support/TestValues.hpp"
 
 #include <algorithm>
@@ -309,8 +310,8 @@ TEST_F(PostgresLedgerTest, SameOperationsSameBalancesAsInMemoryOracle)
     EXPECT_EQ(onPostgresStats.results, oracleStats.results) << "seed " << seed;
     // Accounts created by rolled-back entries exist in neither; the rest must match exactly.
     EXPECT_EQ(snapshot(*storage), snapshot(*oracle.storage)) << "seed " << seed;
-    Reconciler reconciler(*catalog_, *storage);
-    const ReconcileReport report = reconciler.run();
+    Reconciler reconciler(*catalog_, *storage, *storage);
+    const ReconcileReport report = reconciler.run(test::testReconcileOptions());
     EXPECT_TRUE(isClean(report)) << test::findingsText(report);
   }
 }

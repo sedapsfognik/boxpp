@@ -511,6 +511,50 @@ class _Models:
         self.tmp.cleanup()
 
 
+class TestServiceSettings(unittest.TestCase):
+    """`settings: <Model>`: the service's own settings, the `service` section of its settings JSON."""
+
+    MODELS = {"OrdersSettings.yaml": "name: OrdersSettings\ntype: object\nproperties:\n  batch: u32\n"}
+
+    def setUp(self):
+        self.models = _Models(self.MODELS)
+
+    def tearDown(self):
+        self.models.close()
+
+    def spec(self, **keys):
+        return self.models.attach(_spec({"http": ["main"]}, **{"http/main/get/health": _HEALTH}, **keys))
+
+    def test_none_without_the_key(self):
+        spec = self.spec()
+        self.assertIsNone(svc.service_settings(spec))
+        self.assertNotIn("serviceSettings", gen.generate_header(spec))
+        self.assertNotIn("loadServiceSettings", gen.generate_impl(spec))
+
+    def test_the_named_model(self):
+        spec = self.spec(settings="OrdersSettings")
+        self.assertEqual(svc.service_settings(spec).model, "OrdersSettings")
+        header = gen.generate_header(spec)
+        impl = gen.generate_impl(spec)
+        self.assertIn('#include "generated/cpp/models/OrdersSettings.hpp"', header)
+        self.assertIn("  const OrdersSettings& serviceSettings() const noexcept;", header)
+        self.assertIn("  bool loadServiceSettings() noexcept override;", header)
+        self.assertIn("  OrdersSettings::CPtr serviceSettings_;", header)
+        self.assertNotIn("return", header)
+        self.assertIn('#include "generated/cpp/models/OrdersSettingsValidator.hpp"', impl)
+        self.assertIn("OrdersSettingsValidator::create<boxpp::NlohmannJsonReader>(*section)", impl)
+        self.assertIn("bool OrdersService::loadServiceSettings() noexcept", impl)
+        self.assertNotIn("throw", impl)
+
+    def test_rejected(self):
+        for value, message in (("orders_settings", "names the service's settings model"),
+                               (["OrdersSettings"], "names the service's settings model"),
+                               ("Missing", "has no model Missing")):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(svc.ServiceSpecError, message):
+                    svc.service_settings(self.spec(settings=value))
+
+
 class TestMessageTypes(unittest.TestCase):
     """Families: a base with a `unique: override` field; each message fixes it with `const:`."""
 

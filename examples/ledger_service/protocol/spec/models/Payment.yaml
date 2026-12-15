@@ -7,7 +7,7 @@ description: >
 properties:
   player_id: PlayerId
   funds: Funds
-  provider: PaymentProvider # Whose clearing account the money comes from or goes to
+  provider: PspId # Whose clearing account the money comes from or goes to
   transaction_id: uuid # The payment's transaction uuid
   provider_tx_id: optional<ExternalRefId> # The provider's own transaction id, when known; linked to the entry (ProviderTx)
   state_row_id: optional<ExternalRefId> # The platform's payment state row, when the caller has one; linked to the entry (PaymentTransactionState)

@@ -26,7 +26,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | --- | --- |
 | `spec/types.py` | **The** type registry. Every generator resolves field types through it (`primitives.py` holds the root primitives, `external.py` reads legacy `type: external` specs into it) |
 | `spec/models.py` | Reads model specs (`load_spec`) and flattens derived models; checks narrowing, `const:` and `unique: override` (`flatten_model`, `const_kind`), that no model nests itself (`check_nesting`), and that no field is named `fields` (every model has `fields()`) |
-| `spec/service.py` | **The** service reader: `load_service_spec`, one function per transport key (`http_operations`, `ws_operations`, `tgbot_operations`, `rmq_queues`/`rmq_operations`, `chron_operations`), `message_types()`. Raises `ServiceSpecError` |
+| `spec/service.py` | **The** service reader: `load_service_spec`, one function per transport key (`http_operations`, `ws_operations`, `tgbot_operations`, `rmq_queues`/`rmq_operations`, `chron_operations`), `message_types()`, `service_settings()` (`settings: <Model>`). Raises `ServiceSpecError` |
 | `spec/resources.py` | `resources:` of a service spec, and resolving names (`load_resources`, `resolve`, `accessor_name`). `sql_databases()` lists the SQL databases (`boxpp sql-databases`, for CMake) |
 | `spec/enums.py` | The one enum reader: `parse_enum_yaml`, `find_enum_spec` |
 | `common/` | `naming.py` (`pascal`, `camel`), `output.py` (`write_file`: atomic, only when changed; `banner`), `errors.py` (`SpecError`, the base of every spec error) |
@@ -34,7 +34,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` / `.cpp` and its `std::hash`, `<Name>Hash.hpp` / `.cpp` (`run`; `--list` names them for CMake); a number derives from `boxpp::StrongNumber` and lists its `lineage` (`core/src/boxpp/types/StrongNumberArithmetic.hpp` holds the operators); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
 | `emit/enums.py`, `emit/js_enums.py` | Enums: `<Name>.hpp` (the `enum class` alone), `<Name>Conversions.hpp` / `.cpp` (`toString`, `toStringStd`, `toInt`, and the specializations of boxpp's `fromString`, `fromInt`, `allValues` from `<boxpp/EnumConversions.hpp>`; every value in the spec's order), `<Name>Groups.hpp` / `.cpp` when the spec has `groups:`, `set_groups:` or `pot_type:`; `--list` names them for CMake. And `BoxppEnums.js` |
 | `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message, imported from the same folder or, for `requests/`, from the models root (shared models such as a `Funds`; `protoc` gets the root as a second `--proto_path`); an `integer_enum` `int32`, a `string_enum` `string` |
-| `emit/service.py` | The service class (`<Service>.hpp` / `.cpp`), one endpoint header per key (`endpoints/`: its macros), and per HTTP endpoint its `Result` (`results/<Name>Result.hpp` / `.cpp`); `--list` names the files for CMake |
+| `emit/service.py` | The service class (`<Service>.hpp` / `.cpp`; with `settings: <Model>`, `serviceSettings()` and the `loadServiceSettings()` that validates the settings' `service` section), one endpoint header per key (`endpoints/`: its macros), and per HTTP endpoint its `Result` (`results/<Name>Result.hpp` / `.cpp`); `--list` names the files for CMake |
 | `emit/service_headers.py` | HTTP `headers:` → header validators (`.hpp` / `.cpp`); `list_models` names them for CMake |
 | `emit/cpp_client.py`, `emit/js_client.py` | Clients: one class per HTTP server, C++ (`<Service><Server>Client.hpp` / `.cpp`; `--list`) and TypeScript |
 | `emit/qml_models.py` | QML models (`<Model>.qml`, `qmldir`, `BoxppModels.js`). There is no QML client |
@@ -79,7 +79,9 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   include directory of the generated code, so a model includes the models it nests by file name
   wherever they live.
 - `boxpp_generate_sql_tables()` generates sqlpp11 tables from a committed
-  `db/<resource>/schema.sql`.
+  `db/<resource>/schema.sql`. A SQL resource with no `db/<resource>/` folder is a database the
+  service uses but doesn't own (a read replica, another service's): no tables, no migrations, no
+  snapshot (`boxpp db` skips it), and the environments say where it is (`database_aliases` locally).
 - Every command is `COMMAND ${BOXPP_CLI} <command> …` and depends on
   `${BOXPP_CODEGEN_DEPENDS}` (`tools/boxpp` plus every `.py` of the package, globbed),
   so a new module needs no `DEPENDS` edit. Both are cache variables, so a project that

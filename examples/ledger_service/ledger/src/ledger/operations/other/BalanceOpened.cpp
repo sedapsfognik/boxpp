@@ -29,7 +29,7 @@ opened(const Account& openedAccount, const PositiveCents& amount, const UpdateBa
     .operation_version = chart::version1(),
     .reason_id         = reason,
     .idempotency_key   = *idempotencyKey.value,
-    .transfers         = {transfer(houseOpeningBalanceAccount(moneyConfigOf(openedAccount)), openedAccount, amount)},
+    .transfers         = {transfer(houseOpeningBalanceAccount(moneyConfigOf(openedAccount), openedAccount.owner_id()), openedAccount, amount)},
   });
 }
 

@@ -807,13 +807,13 @@ games) or to the player's chips at a table.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 32 | #29 house_rakeback_expense | #1 player_available · p101 | 30 |
+| 32 | #29 house_rakeback_expense · shard 25 | #1 player_available · p101 | 30 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 63 | 32 | #29 house_rakeback_expense | 1 | -30 | -30 |
+| 63 | 32 | #29 house_rakeback_expense · shard 25 | 1 | -30 | -30 |
 | 64 | 32 | #1 player_available · p101 | 9 | +30 | 2530 |
 
 `ledger_account` (new or changed rows)
@@ -821,7 +821,7 @@ games) or to the player's chips at a table.
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 2500 → 2530 | 8 → 9 | Open |
-| #29 house_rakeback_expense | EUR | new → -30 | 1 | Open |
+| #29 house_rakeback_expense · shard 25 | EUR | new → -30 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -843,7 +843,7 @@ games) or to the player's chips at a table.
         "currency_id": 978,
         "money_type_id": 1,
         "owner_id": 0,
-        "ref": "",
+        "ref": "25",
         "status_id": 1,
         "type_id": 51
       }

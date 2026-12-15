@@ -18,4 +18,13 @@ std::uint32_t shardOf(const ExternalRefId& id, std::uint32_t shards) noexcept;
 // lower case, so a transaction's later events land on its shard whatever case they spell it in.
 std::uint32_t shardOf(const boxpp::Uuid& transactionId, std::uint32_t shards) noexcept;
 
+// The shard of a house account a player's posting books to (house_fee_income, bonus_control_source,
+// tax_payable, …): the same rule over the player id in decimal, so a player's postings and their
+// reversals meet on one shard.
+std::uint32_t shardOf(const PlayerId& playerId, std::uint32_t shards) noexcept;
+
+// The shard of an opening balance's counterpart (house_opening_balance): by the opened account's
+// owner, a player or 0 for the house.
+std::uint32_t shardOf(const OwnerId& ownerId, std::uint32_t shards) noexcept;
+
 } // namespace ledger::operations

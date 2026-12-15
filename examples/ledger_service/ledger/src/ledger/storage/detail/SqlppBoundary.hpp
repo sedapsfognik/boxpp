@@ -14,10 +14,11 @@
 namespace ledger::pg
 {
 
-// A deadlock, a serialization failure or a lock timeout: the transaction is dead and has to be
-// retried as a whole. sqlpp11 reports them (SQLSTATEs 40P01, 40001, 55P03) as plain sql_errors
-// without their SQLSTATE, so they are recognised by PostgreSQL's message text: "deadlock
-// detected", "could not serialize access", "lock timeout".
+// A deadlock or a serialization failure: the transaction is dead and has to be retried as a whole.
+// sqlpp11 reports them (SQLSTATEs 40P01, 40001) as plain sql_errors without their SQLSTATE, so they
+// are recognised by PostgreSQL's message text: "deadlock detected", "could not serialize access".
+// A lock timeout (55P03, after PostgresStorage's 500 ms) is not: the account stayed busy, and the
+// posting answers Unavailable at once instead of queueing again past a second.
 bool retryable(const std::string& message) noexcept;
 
 // `work`'s result, or the failure for what it threw: Duplicate for a unique violation, Retryable

@@ -30,7 +30,7 @@ Result<JournalEntrySpec> approved(const DepositApproved& request) noexcept
   const Account debtAccount      = playerDebtAccount(request.player_id(), moneyConfig);
   const Account availableAccount = playerAvailableAccount(request.player_id(), moneyConfig);
   // The fee the house absorbs, when there is one: the house pays it to the provider.
-  const Account pspFeeAccount = housePspFeeExpenseAccount(moneyConfig, request.provider());
+  const Account pspFeeAccount = housePspFeeExpenseAccount(moneyConfig, request.provider(), request.transaction_id());
   const std::vector<TransferLine> feeTransfers =
     houseAbsorbedFee ? std::vector<TransferLine>{transfer(pspFeeAccount, clearingAccount, houseAbsorbedFee->amount())} : std::vector<TransferLine>{};
   return journalEntrySpec(

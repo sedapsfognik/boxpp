@@ -1,8 +1,10 @@
 #include "support/MemoryLedger.hpp"
 
+#include "ledger/operations/chart/ShardCount.hpp"
 #include "ledger/reconcile/Reconciler.hpp"
 #include "support/Fund.hpp"
 #include "support/TestAccounts.hpp"
+#include "support/TestReconcileOptions.hpp"
 
 #include <string>
 
@@ -50,6 +52,16 @@ MemoryLedger::balancesOf(const OwnerType ownerType, const std::uint64_t owner, c
   return reads().balancesOf(ownerType, owner, moneyConfig);
 }
 
+std::int64_t MemoryLedger::shardsBalance(const AccountType type, const MoneyConfig& moneyConfig, const std::string& refPrefix) const noexcept
+{
+  std::int64_t sum = 0;
+  for (std::uint32_t shard = 0; shard < chart::shardCount(type); ++shard)
+  {
+    sum += balance(anyAccount(type, 0, moneyConfig, refPrefix + std::to_string(shard))).value();
+  }
+  return sum;
+}
+
 std::optional<JournalEntryId>
 MemoryLedger::latestJournalEntryOf(const std::uint64_t owner, const AccountType type, const LedgerOperation ledgerOperation) const noexcept
 {
@@ -63,8 +75,8 @@ void MemoryLedger::fund(const std::uint64_t player, const std::int64_t amount, c
 
 ReconcileReport MemoryLedger::reconcile() noexcept
 {
-  Reconciler reconciler(*catalog, *storage);
-  return reconciler.run();
+  Reconciler reconciler(*catalog, *storage, *storage);
+  return reconciler.run(testReconcileOptions());
 }
 
 } // namespace ledger::test

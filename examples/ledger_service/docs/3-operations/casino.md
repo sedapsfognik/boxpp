@@ -79,21 +79,21 @@ nothing (`PreconditionFailed`, "no money for the stake").
 
 | id | from | to | amount |
 |---|---|---|---|
-| 62 | #1 player_available · p101 | #42 casino_aggregator_clearing · evo:7 | 500 |
+| 62 | #1 player_available · p101 | #46 casino_aggregator_clearing · evo:7 | 500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
 | 123 | 62 | #1 player_available · p101 | 13 | -500 | 2430 |
-| 124 | 62 | #42 casino_aggregator_clearing · evo:7 | 1 | +500 | 500 |
+| 124 | 62 | #46 casino_aggregator_clearing · evo:7 | 1 | +500 | 500 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 2930 → 2430 | 12 → 13 | Open |
-| #42 casino_aggregator_clearing · evo:7 | EUR | new → 500 | 1 | Open |
+| #46 casino_aggregator_clearing · evo:7 | EUR | new → 500 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -164,21 +164,21 @@ the ledger takes his €3.
 
 | id | from | to | amount |
 |---|---|---|---|
-| 66 | #44 player_available · p106 | #46 casino_aggregator_clearing · evo:45 | 300 |
+| 66 | #48 player_available · p106 | #50 casino_aggregator_clearing · evo:45 | 300 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 131 | 66 | #44 player_available · p106 | 2 | -300 | 0 |
-| 132 | 66 | #46 casino_aggregator_clearing · evo:45 | 1 | +300 | 300 |
+| 131 | 66 | #48 player_available · p106 | 2 | -300 | 0 |
+| 132 | 66 | #50 casino_aggregator_clearing · evo:45 | 1 | +300 | 300 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #44 player_available · p106 | EUR | 300 → 0 | 1 → 2 | Open |
-| #46 casino_aggregator_clearing · evo:45 | EUR | new → 300 | 1 | Open |
+| #48 player_available · p106 | EUR | 300 → 0 | 1 → 2 | Open |
+| #50 casino_aggregator_clearing · evo:45 | EUR | new → 300 | 1 | Open |
 
 <details><summary>The full response</summary>
 
@@ -267,13 +267,13 @@ With a `bonus_id`: [a win on a bonus](casino-bonus.md#bets-and-wins-on-a-bonus).
 
 | id | from | to | amount |
 |---|---|---|---|
-| 63 | #42 casino_aggregator_clearing · evo:7 | #1 player_available · p101 | 1200 |
+| 63 | #46 casino_aggregator_clearing · evo:7 | #1 player_available · p101 | 1200 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 125 | 63 | #42 casino_aggregator_clearing · evo:7 | 2 | -1200 | -700 |
+| 125 | 63 | #46 casino_aggregator_clearing · evo:7 | 2 | -1200 | -700 |
 | 126 | 63 | #1 player_available · p101 | 14 | +1200 | 3630 |
 
 `ledger_account` (new or changed rows)
@@ -281,7 +281,7 @@ With a `bonus_id`: [a win on a bonus](casino-bonus.md#bets-and-wins-on-a-bonus).
 | account | money | balance | seq | status |
 |---|---|---|---|---|
 | #1 player_available · p101 | EUR | 2430 → 3630 | 13 → 14 | Open |
-| #42 casino_aggregator_clearing · evo:7 | EUR | 500 → -700 | 1 → 2 | Open |
+| #46 casino_aggregator_clearing · evo:7 | EUR | 500 → -700 | 1 → 2 | Open |
 
 <details><summary>The full response</summary>
 
@@ -433,26 +433,26 @@ the win goes back (−€50): net −€40. Her €5 pays part; €35 becomes de
 
 | id | from | to | amount |
 |---|---|---|---|
-| 71 | #47 player_available · p107 | #50 casino_aggregator_clearing · evo:8 | 500 |
-| 72 | #48 player_debt · p107 | #50 casino_aggregator_clearing · evo:8 | 3500 |
+| 71 | #51 player_available · p107 | #54 casino_aggregator_clearing · evo:8 | 500 |
+| 72 | #52 player_debt · p107 | #54 casino_aggregator_clearing · evo:8 | 3500 |
 
 `ledger_posting`
 
 | id | transfer | account | seq | amount | balance_after |
 |---|---|---|---|---|---|
-| 141 | 71 | #47 player_available · p107 | 5 | -500 | 0 |
-| 142 | 71 | #50 casino_aggregator_clearing · evo:8 | 3 | +500 | -3500 |
-| 143 | 72 | #48 player_debt · p107 | 1 | -3500 | -3500 |
-| 144 | 72 | #50 casino_aggregator_clearing · evo:8 | 4 | +3500 | 0 |
+| 141 | 71 | #51 player_available · p107 | 5 | -500 | 0 |
+| 142 | 71 | #54 casino_aggregator_clearing · evo:8 | 3 | +500 | -3500 |
+| 143 | 72 | #52 player_debt · p107 | 1 | -3500 | -3500 |
+| 144 | 72 | #54 casino_aggregator_clearing · evo:8 | 4 | +3500 | 0 |
 
 `ledger_account` (new or changed rows)
 
 | account | money | balance | seq | status |
 |---|---|---|---|---|
-| #47 player_available · p107 | EUR | 500 → 0 | 4 → 5 | Open |
-| #48 player_debt · p107 | EUR | 0 → -3500 | 0 → 1 | Open |
-| #50 casino_aggregator_clearing · evo:8 | EUR | -4000 → 0 | 2 → 4 | Open |
-| #52 house_bonus_forfeit | EUR | new, 0 | 0 | Open |
+| #51 player_available · p107 | EUR | 500 → 0 | 4 → 5 | Open |
+| #52 player_debt · p107 | EUR | 0 → -3500 | 0 → 1 | Open |
+| #54 casino_aggregator_clearing · evo:8 | EUR | -4000 → 0 | 2 → 4 | Open |
+| #56 house_bonus_forfeit · shard 63 | EUR | new, 0 | 0 | Open |
 
 <details><summary>The full response</summary>
 

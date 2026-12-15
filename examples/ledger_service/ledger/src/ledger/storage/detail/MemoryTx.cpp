@@ -2,12 +2,18 @@
 
 #include "AccountDataValidator.hpp"
 #include "JournalEntryDataValidator.hpp"
+#include "NewTransferDataValidator.hpp"
+#include "PostingDataValidator.hpp"
 #include "TransferDataValidator.hpp"
+#include "WrittenJournalEntryDataValidator.hpp"
 #include "ledger/core/AsCents.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageFailures.hpp"
+#include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/storage/detail/MemoryRows.hpp"
 
+#include <algorithm>
+#include <map>
 #include <set>
 #include <string>
 
@@ -18,6 +24,20 @@ namespace ledger
 
 namespace
 {
+
+// A posting leg with the ids of its journal entry and transfer: always a valid PostingData.
+PostingData postingOf(const PostingLegData& leg, const JournalEntryId& journalEntryId, const TransferId& transferId) noexcept
+{
+  const PostingData::Fields fields{
+    .account_id       = leg.account_id(),
+    .seq              = leg.seq(),
+    .amount           = leg.amount(),
+    .balance_after    = leg.balance_after(),
+    .journal_entry_id = journalEntryId,
+    .transfer_id      = transferId,
+  };
+  return expectValid(PostingDataValidator::create(fields), "a posting");
+}
 
 // A journal entry as stored, before its links, transfers and postings: the one the engine writes
 // (NewJournalEntryData) with its id.
@@ -85,6 +105,46 @@ StorageResult<AccountId> MemoryTx::resolveAccount(const Account& account) noexce
   return StorageResult<AccountId>::of(id);
 }
 
+StorageResult<std::vector<AccountData>> MemoryTx::resolveAndLockAccounts(const std::vector<Account>& accounts) noexcept
+{
+  std::vector<AccountId> ids;
+  for (const Account& account : accounts)
+  {
+    const StorageResult<AccountId> resolved = resolveAccount(account);
+    const AccountId* const id               = valueOf(resolved);
+    if (!id)
+    {
+      return StorageResult<std::vector<AccountData>>::fail(failureOf(resolved));
+    }
+    ids.push_back(*id);
+  }
+  // Locked like any posting's accounts (lockAccounts, ascending ids), so injected failures apply.
+  std::vector<AccountId> sortedIds = ids;
+  std::sort(sortedIds.begin(), sortedIds.end());
+  const StorageResult<std::vector<AccountData>> locked = lockAccounts(sortedIds);
+  const std::vector<AccountData>* const lockedRows     = valueOf(locked);
+  if (!lockedRows)
+  {
+    return StorageResult<std::vector<AccountData>>::fail(failureOf(locked));
+  }
+  std::map<AccountId, AccountData> byId;
+  for (const AccountData& row : *lockedRows)
+  {
+    byId.insert_or_assign(row.id(), row);
+  }
+  std::vector<AccountData> rows;
+  for (const AccountId& id : ids)
+  {
+    const AccountData* const row = boxpp::valueAt(byId, id);
+    if (!row)
+    {
+      return StorageResult<std::vector<AccountData>>::fail(missingRow("account", id.value()));
+    }
+    rows.push_back(*row);
+  }
+  return StorageResult<std::vector<AccountData>>::of(std::move(rows));
+}
+
 StorageResult<std::vector<AccountData>> MemoryTx::lockAccounts(const std::vector<AccountId>& sortedIds) noexcept
 {
   if (tables_.injectedFailures > 0)
@@ -128,6 +188,89 @@ StorageResult<std::optional<JournalEntryId>> MemoryTx::findReversalOf(const Jour
 StorageResult<std::vector<JournalEntryId>> MemoryTx::journalEntriesWithLink(const JournalEntryLink& link) noexcept
 {
   return StorageResult<std::vector<JournalEntryId>>::of(linkedTo(tables_.journalEntriesByLink, link));
+}
+
+StorageResult<WrittenJournalEntryData> MemoryTx::writeJournalEntry(const JournalEntryWriteData& write) noexcept
+{
+  // The steps PostgreSQL runs in one statement, one after the other.
+  const StorageResult<JournalEntryId> inserted = insertJournalEntry(write.journal_entry());
+  const JournalEntryId* const journalEntryId   = valueOf(inserted);
+  if (!journalEntryId)
+  {
+    return StorageResult<WrittenJournalEntryData>::fail(failureOf(inserted));
+  }
+  if (!write.links().empty())
+  {
+    if (const StorageStatus failure = insertLinks(*journalEntryId, write.links()))
+    {
+      return StorageResult<WrittenJournalEntryData>::fail(*failure);
+    }
+  }
+  std::vector<TransferId> transferIds;
+  std::vector<PostingData> postings;
+  for (const TransferWriteData& transfer : write.transfers())
+  {
+    const StorageResult<TransferId> insertedTransfer = insertTransfer(expectValid(NewTransferDataValidator::create({
+                                                                                    .journal_entry_id = *journalEntryId,
+                                                                                    .from_account_id  = transfer.from_account_id(),
+                                                                                    .to_account_id    = transfer.to_account_id(),
+                                                                                    .amount           = transfer.amount(),
+                                                                                    .group_ref        = transfer.group_ref(),
+                                                                                  }),
+                                                                                  "a new transfer"));
+    const TransferId* const transferId               = valueOf(insertedTransfer);
+    if (!transferId)
+    {
+      return StorageResult<WrittenJournalEntryData>::fail(failureOf(insertedTransfer));
+    }
+    transferIds.push_back(*transferId);
+    postings.push_back(postingOf(transfer.debit(), *journalEntryId, *transferId));
+    postings.push_back(postingOf(transfer.credit(), *journalEntryId, *transferId));
+  }
+  if (const StorageStatus failure = insertPostings(postings))
+  {
+    return StorageResult<WrittenJournalEntryData>::fail(*failure);
+  }
+  std::vector<AccountData> updated;
+  std::vector<Seq> expectedSeqs;
+  for (const AccountWriteData& account : write.accounts())
+  {
+    const AccountData* const stored = boxpp::valueAt(tables_.accounts, account.account_id());
+    if (!stored)
+    {
+      return StorageResult<WrittenJournalEntryData>::fail(missingRow("account", account.account_id().value()));
+    }
+    AccountData::Fields fields = stored->fields();
+    fields.balance             = account.balance();
+    fields.seq                 = account.seq();
+    updated.push_back(expectValid(AccountDataValidator::create(fields), "an account's write"));
+    expectedSeqs.push_back(account.expected_seq());
+  }
+  const StorageResult<bool> wrote = updateAccounts(updated, expectedSeqs);
+  const bool* const guarded       = valueOf(wrote);
+  if (!guarded)
+  {
+    return StorageResult<WrittenJournalEntryData>::fail(failureOf(wrote));
+  }
+  if (!*guarded)
+  {
+    return StorageResult<WrittenJournalEntryData>::fail(StorageFault::ConcurrencyViolation, "seq guard failed on one of the posting's ledger accounts");
+  }
+  for (const AccountWriteData& account : write.accounts())
+  {
+    if (account.close())
+    {
+      if (const StorageStatus failure = closeAccount(account.account_id()))
+      {
+        return StorageResult<WrittenJournalEntryData>::fail(*failure);
+      }
+    }
+  }
+  return StorageResult<WrittenJournalEntryData>::of(expectValid(WrittenJournalEntryDataValidator::create({
+                                                                  .journal_entry_id = *journalEntryId,
+                                                                  .transfer_ids     = std::move(transferIds),
+                                                                }),
+                                                                "a written journal entry"));
 }
 
 StorageResult<JournalEntryId> MemoryTx::insertJournalEntry(const NewJournalEntryData& journalEntry) noexcept

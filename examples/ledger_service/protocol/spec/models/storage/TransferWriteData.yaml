@@ -1,0 +1,12 @@
+name: TransferWriteData
+type: object
+description: >
+  One transfer of a journal entry as the engine hands it to the storage in one write: accounts by
+  row id, and its two postings (the storage adds the transfer's and the journal entry's ids)
+properties:
+  from_account_id: AccountId
+  to_account_id: AccountId
+  amount: PositiveCents
+  group_ref: optional<GroupRef>
+  debit: PostingLegData # on from_account_id
+  credit: PostingLegData # on to_account_id

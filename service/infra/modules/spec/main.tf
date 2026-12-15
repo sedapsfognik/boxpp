@@ -43,6 +43,15 @@ output "resources" {
   value       = local.resources
 }
 
+output "owned_databases" {
+  description = "The postgres and mysql resources the service owns: those with db/<name>/migrations (the rest, a read replica or another service's database, the environment points somewhere)"
+  value = {
+    for kind in ["postgres", "mysql"] : kind => [
+      for name in local.resources[kind] : name if length(fileset(var.service_dir, "db/${name}/migrations/*.sql")) > 0
+    ]
+  }
+}
+
 output "has_chron" {
   description = "Whether the spec declares chron jobs (chron/<name> keys)"
   value       = length([for key in keys(local.spec) : key if startswith(key, "chron/")]) > 0

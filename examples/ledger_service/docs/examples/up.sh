@@ -32,7 +32,8 @@ settings="$(mktemp -d)/settings.json"
 docker exec ledger-service-service cat /app/config/settings.json | python3 -c '
 import json, sys
 settings = json.load(sys.stdin)
-settings["postgres"][0]["database"] = "ledger_docs"
+for database in settings["postgres"]:  # ledger and ledger_replica, the same database here
+    database["database"] = "ledger_docs"
 settings["rabbitmq"][0]["host"] = "no-such-rabbit.invalid"
 json.dump(settings, sys.stdout)' >"$settings"
 

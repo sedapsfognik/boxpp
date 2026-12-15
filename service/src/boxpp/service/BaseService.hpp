@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -159,6 +160,15 @@ protected:
   virtual void setupTgBotRoutes() noexcept;
 
   virtual void setupChronRoutes() noexcept;
+
+  // The service's own settings (`settings: <Model>` in the spec): the generated service overrides
+  // this to validate the settings JSON's `service` section into the model, false (logged) when it
+  // is missing or invalid. The default, for a spec that names no settings model, refuses a
+  // `service` section. start() calls it right after the resource check, before anything connects.
+  virtual bool loadServiceSettings() noexcept;
+
+  // The settings JSON's `service` section, as JSON text; empty when the settings have none.
+  const std::optional<std::string>& serviceSettingsJson() const noexcept;
 
   // Log every configured resource at startup (passwords and tokens left out).
   void logSettings() const noexcept;

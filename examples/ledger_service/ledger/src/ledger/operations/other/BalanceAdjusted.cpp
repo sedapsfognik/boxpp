@@ -10,9 +10,9 @@ namespace ledger::operations::balance
 
 Result<JournalEntrySpec> adjusted(const BalanceAdjusted& request) noexcept
 {
-  const MoneyConfig moneyConfig = moneyConfigOf(request.funds());
-  const Result<TransferLine> adjustment =
-    other::signedTransfer(houseManualAdjustmentAccount(moneyConfig), playerAvailableAccount(request.player_id(), moneyConfig), request.funds());
+  const MoneyConfig moneyConfig         = moneyConfigOf(request.funds());
+  const Result<TransferLine> adjustment = other::signedTransfer(
+    houseManualAdjustmentAccount(moneyConfig, request.player_id()), playerAvailableAccount(request.player_id(), moneyConfig), request.funds());
   if (!adjustment.value)
   {
     return Result<JournalEntrySpec>::fail(adjustment.error);

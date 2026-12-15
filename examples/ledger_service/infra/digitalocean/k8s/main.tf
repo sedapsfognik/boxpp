@@ -129,6 +129,10 @@ module "ledger" {
 
   postgres = local.cloud.postgres
 
+  # The ledger's own settings (LedgerSettings): the example settings' section, one place for every
+  # environment.
+  service_settings = jsondecode(file("${path.module}/../../../config/settings.example.json")).service
+
   http_ports = {
     public = 9180
     admin  = 9181
@@ -137,7 +141,7 @@ module "ledger" {
   # A thread waits on the database for most of a posting (network round trips), so a
   # pod needs as many threads as its database connections (the cloud stack's
   # instance_pool_size) for CPU, not waiting, to be what fills it.
-  http_threads = 16
+  http_threads = 14
 
   # Measured locally: ~10 MiB of memory, ~0.45 CPU at ~700 postings/s with every
   # request logged. 500m per pod, scaled out at 70% of it.

@@ -6,6 +6,7 @@
 #include "support/PostgresSettings.hpp"
 #include "support/TestAccounts.hpp"
 #include "support/TestOptions.hpp"
+#include "support/TestReconcileOptions.hpp"
 
 #include <string>
 #include <utility>
@@ -48,8 +49,8 @@ void PostgresLedgerTest::fund(const std::uint64_t player, const std::int64_t amo
 
 ReconcileReport PostgresLedgerTest::reconcile() noexcept
 {
-  Reconciler reconciler(*catalog_, *storage_);
-  return reconciler.run();
+  Reconciler reconciler(*catalog_, *storage_, *storage_);
+  return reconciler.run(testReconcileOptions());
 }
 
 } // namespace ledger::test
