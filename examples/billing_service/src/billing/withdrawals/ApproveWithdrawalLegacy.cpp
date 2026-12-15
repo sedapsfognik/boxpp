@@ -34,13 +34,13 @@ boxpp::Outcome<WithdrawalRequest> requestOfRowAlone(const PaymentTransactionData
   {
     return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its amount is not positive"));
   }
-  const Funds funds                                 = expectValid(FundsValidator::create(Funds::Fields{
+  const Funds funds                                 = expectValid(FundsValidator::create({
                                                                     .money_type_id = original.money_type_id(),
                                                                     .currency_id   = original.currency_id(),
                                                                     .amount        = *amount,
                                   }),
                                   "Funds");
-  const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(WithdrawalRequest::Fields{
+  const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create({
     .funds             = funds,
     .psp_id            = original.psp_id(),
     .payment_method_id = original.player_payment_method_id(),
@@ -94,7 +94,7 @@ boxpp::Outcome<PspAnswer> payOut(BillingTx& tx,
   {
     return boxpp::Outcome<PspAnswer>::fail(*profile.failure);
   }
-  const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create(WithdrawalContext::Fields{
+  const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create({
     .request                     = *payout.value,
     .original_row                = original,
     .approval_row                = approval,

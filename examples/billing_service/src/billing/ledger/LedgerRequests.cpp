@@ -27,7 +27,7 @@ std::optional<Funds> fundsOf(const PaymentTransactionData& row, std::int64_t cen
   {
     return std::nullopt;
   }
-  return expectValid(FundsValidator::create(Funds::Fields{
+  return expectValid(FundsValidator::create({
                        .money_type_id = row.money_type_id(),
                        .currency_id   = row.currency_id(),
                        .amount        = *amount,
@@ -57,7 +57,7 @@ NewLedgerPostingData postingOf(const PaymentTransactionData& row, billing_api::L
   {
     boxpp::fatal("a ledger request doesn't fit a PspPayload");
   }
-  return expectValid(NewLedgerPostingDataValidator::create(NewLedgerPostingData::Fields{
+  return expectValid(NewLedgerPostingDataValidator::create({
                        .transaction_uuid = row.uuid(),
                        .call             = call,
                        .body             = *payload,
@@ -74,7 +74,7 @@ std::optional<NewLedgerPostingData> depositApproved(const PaymentTransactionData
   {
     return std::nullopt;
   }
-  const DepositApproved request = expectValid(DepositApprovedValidator::create(DepositApproved::Fields{
+  const DepositApproved request = expectValid(DepositApprovedValidator::create({
                                                 .player_id          = row.player_id(),
                                                 .funds              = *funds,
                                                 .provider           = row.psp_id(),
@@ -94,7 +94,7 @@ std::optional<NewLedgerPostingData> withdrawalRequested(const PaymentTransaction
   {
     return std::nullopt;
   }
-  const WithdrawalRequested request = expectValid(WithdrawalRequestedValidator::create(WithdrawalRequested::Fields{
+  const WithdrawalRequested request = expectValid(WithdrawalRequestedValidator::create({
                                                     .player_id        = row.player_id(),
                                                     .funds            = *funds,
                                                     .provider         = row.psp_id(),
@@ -118,7 +118,7 @@ withdrawalPaid(const PaymentTransactionData& row, std::int64_t totalCents, std::
   // TODO(billing): the tax needs its country (tax_country) in the ledger; today's code keeps it in the
   // pending amount and the payout. Until the country travels with the row, the tax stays in the payout.
   static_cast<void>(taxCents);
-  const WithdrawalPaid request = expectValid(WithdrawalPaidValidator::create(WithdrawalPaid::Fields{
+  const WithdrawalPaid request = expectValid(WithdrawalPaidValidator::create({
                                                .player_id      = row.player_id(),
                                                .funds          = *funds,
                                                .provider       = row.psp_id(),
@@ -141,7 +141,7 @@ withdrawalReturned(const PaymentTransactionData& row, std::int64_t totalCents, b
   {
     return std::nullopt;
   }
-  const WithdrawalReturned request = expectValid(WithdrawalReturnedValidator::create(WithdrawalReturned::Fields{
+  const WithdrawalReturned request = expectValid(WithdrawalReturnedValidator::create({
                                                    .player_id      = row.player_id(),
                                                    .funds          = *funds,
                                                    .provider       = row.psp_id(),
@@ -161,7 +161,7 @@ std::optional<NewLedgerPostingData> withdrawalWithheld(const PaymentTransactionD
   {
     return std::nullopt;
   }
-  const WithdrawalWithheld request = expectValid(WithdrawalWithheldValidator::create(WithdrawalWithheld::Fields{
+  const WithdrawalWithheld request = expectValid(WithdrawalWithheldValidator::create({
                                                    .player_id      = row.player_id(),
                                                    .funds          = *funds,
                                                    .provider       = row.psp_id(),

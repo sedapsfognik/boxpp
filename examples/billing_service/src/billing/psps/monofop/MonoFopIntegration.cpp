@@ -236,7 +236,7 @@ boxpp::Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositC
     return boxpp::Outcome<DepositStarted>::fail(
       preparationFailed("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().player_id().value())));
   }
-  const boxpp::CreateResult<MonoFopCastaPayDeposit> form = MonoFopCastaPayDepositValidator::create(MonoFopCastaPayDeposit::Fields{
+  const boxpp::CreateResult<MonoFopCastaPayDeposit> form = MonoFopCastaPayDepositValidator::create({
     .amount       = money::decimalText(*converted.value + fee),
     .email        = std::string(context.profile().email()->value()),
     .order_id     = context.transaction_uuid(),
@@ -306,7 +306,7 @@ boxpp::Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositC
   {
     return boxpp::Outcome<DepositStarted>::fail(*linked.failure);
   }
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = *page.value,
                                                           .transaction_id   = std::nullopt,

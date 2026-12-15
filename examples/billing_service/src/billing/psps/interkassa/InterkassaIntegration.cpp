@@ -244,7 +244,7 @@ formRequestOf(const InterkassaSettings& settings, const DepositContext& context,
     };
   }
   const BillingPlayerProfile& profile = context.profile();
-  return InterkassaPaymentRequestValidator::create(InterkassaPaymentRequest::Fields{
+  return InterkassaPaymentRequestValidator::create({
     .ik_am                  = std::to_string(wholeHryvnias),
     .ik_co_id               = checkout.id(),
     .ik_cur                 = billing_api::toStringStd(depositCurrency),
@@ -339,14 +339,13 @@ boxpp::Outcome<DepositStarted> InterkassaIntegration::requestDeposit(const Depos
   form.insert_or_assign("ik_sign", *signature);
 
   // Test builds only (today's __ALLOW_BOTS__): no call, a dummy URL (InterkassaP2PPp.cpp:168-176).
-  const bool isTest = billing_.serviceSettings().allow_test_mode() && context.request().is_test().value_or(false);
-  const boxpp::Outcome<InterkassaRedirect> redirect =
-    isTest ? boxpp::Outcome<InterkassaRedirect>::of(expectValid(InterkassaRedirectValidator::create(InterkassaRedirect::Fields{
-                                                                  .action = "DummyRedirectUrl",
-                                                                  .answer = "null",
-                                                                }),
-                                                                "InterkassaRedirect"))
-           : requestPaymentForm(billing_.clientTransport(), settings, form);
+  const bool isTest                                 = billing_.serviceSettings().allow_test_mode() && context.request().is_test().value_or(false);
+  const boxpp::Outcome<InterkassaRedirect> redirect = isTest ? boxpp::Outcome<InterkassaRedirect>::of(expectValid(InterkassaRedirectValidator::create({
+                                                                                                                    .action = "DummyRedirectUrl",
+                                                                                                                    .answer = "null",
+                                                                                                                  }),
+                                                                                                                  "InterkassaRedirect"))
+                                                             : requestPaymentForm(billing_.clientTransport(), settings, form);
   if (!redirect.ok())
   {
     // TODO(billing): our signed form and SCI's answer are not kept on a failure, only the text (bug B18); kept.
@@ -406,7 +405,7 @@ boxpp::Outcome<DepositStarted> InterkassaIntegration::requestDeposit(const Depos
   {
     spdlog::error("[billing] Interkassa's payment form action for {} is not a URL", std::string(context.transaction_uuid().value()));
   }
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = url,
                                                           .transaction_id   = std::nullopt,
@@ -482,7 +481,7 @@ boxpp::Outcome<PspAnswer> InterkassaIntegration::requestWithdrawal(BillingTx& tx
   }
   // TODO(billing): whole units by integer division: the cents of every payout are dropped (bug B7), and the
   // configured withdrawal fee (0.02) is never applied (bug B8); kept.
-  const boxpp::CreateResult<InterkassaWithdrawRequest> payout = InterkassaWithdrawRequestValidator::create(InterkassaWithdrawRequest::Fields{
+  const boxpp::CreateResult<InterkassaWithdrawRequest> payout = InterkassaWithdrawRequestValidator::create({
     .amount              = std::to_string(*converted.value / 100),
     .currency            = billing_api::toStringStd(base),
     .paymentNo           = context.approval_row().uuid(),
@@ -561,7 +560,7 @@ boxpp::Outcome<PspAnswer> InterkassaIntegration::requestWithdrawal(BillingTx& tx
     return boxpp::Outcome<PspAnswer>::fail(*recorded.failure);
   }
   const nlohmann::json answer{{"withdrawal_info", decision.text()}};
-  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{.answer = dumped(answer)}), "PspAnswer"));
+  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create({.answer = dumped(answer)}), "PspAnswer"));
 }
 
 std::optional<boxpp::Failure> InterkassaIntegration::checkDepositSignature(const boxpp::HttpRequest& request) const noexcept

@@ -60,7 +60,7 @@ bool isWalletOrCard(billing_api::PayplaceService service) noexcept
 
 PayplaceMatch verdictOf(std::optional<std::uint8_t> heldAsNumber, std::optional<std::string> commentary) noexcept
 {
-  return expectValid(PayplaceMatchValidator::create(PayplaceMatch::Fields{
+  return expectValid(PayplaceMatchValidator::create({
                        .held_as    = heldAsNumber,
                        .commentary = std::move(commentary),
                      }),
@@ -183,7 +183,7 @@ PayplaceFiscalReceipt depositReceipt(billing_api::PspId psp,
 {
   const std::optional<PayplacePaymentCard>& card = attributes.payload() ? attributes.payload()->payment_card() : std::nullopt;
   return expectValid(
-    PayplaceFiscalReceiptValidator::create(PayplaceFiscalReceipt::Fields{
+    PayplaceFiscalReceiptValidator::create({
       .type             = static_cast<std::int32_t>(billing_api::toInt(billing_api::PayplaceFiscalRequestType::Deposit)),
       .transaction_uuid = uuid,
       .psp              = static_cast<std::int32_t>(billing_api::toInt(psp)),
@@ -205,7 +205,7 @@ std::optional<boxpp::Failure> notifyDeposit(BillingTx& tx,
                                             const std::optional<billing_api::PaymentResolution>& resolution,
                                             billing_api::PayplaceFailureReason failureReason) noexcept
 {
-  const FundsOrZero delta = expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+  const FundsOrZero delta = expectValid(FundsOrZeroValidator::create({
                                           .money_type_id = row.money_type_id(),
                                           .currency_id   = row.currency_id(),
                                           .amount        = zeroOrMore(row.amount().value()),

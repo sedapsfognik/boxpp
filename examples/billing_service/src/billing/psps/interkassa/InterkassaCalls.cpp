@@ -89,7 +89,7 @@ boxpp::Outcome<InterkassaRedirect> requestPaymentForm(const std::shared_ptr<boxp
     // with nlohmann's text).
     return boxpp::Outcome<InterkassaRedirect>::fail(preparationFailed("Interkassa deposit preparation error: no resultData.paymentForm.action"));
   }
-  return boxpp::Outcome<InterkassaRedirect>::of(expectValid(InterkassaRedirectValidator::create(InterkassaRedirect::Fields{
+  return boxpp::Outcome<InterkassaRedirect>::of(expectValid(InterkassaRedirectValidator::create({
                                                               .action = *action,
                                                               .answer = body.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
                                                             }),

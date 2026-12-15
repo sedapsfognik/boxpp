@@ -20,7 +20,7 @@ namespace
 
 PayplaceMatch matched(std::optional<std::string> commentary) noexcept
 {
-  return expectValid(PayplaceMatchValidator::create(PayplaceMatch::Fields{
+  return expectValid(PayplaceMatchValidator::create({
                        .held_as    = std::nullopt,
                        .commentary = std::move(commentary),
                      }),
@@ -29,7 +29,7 @@ PayplaceMatch matched(std::optional<std::string> commentary) noexcept
 
 PayplaceMatch held(billing_api::TransactionType type, std::string commentary) noexcept
 {
-  return expectValid(PayplaceMatchValidator::create(PayplaceMatch::Fields{
+  return expectValid(PayplaceMatchValidator::create({
                        .held_as    = billing_api::toInt(type),
                        .commentary = std::move(commentary),
                      }),

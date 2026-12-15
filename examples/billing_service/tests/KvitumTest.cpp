@@ -260,7 +260,7 @@ TEST(KvitumTest, thePageLanguageFallsBackToUkrainian)
 
 TEST(KvitumTest, thePageUrlKeepsTodaysOrderUnencoded)
 {
-  const boxpp::CreateResult<KvitumPaymentPageQuery> query = KvitumPaymentPageQueryValidator::create(KvitumPaymentPageQuery::Fields{
+  const boxpp::CreateResult<KvitumPaymentPageQuery> query = KvitumPaymentPageQueryValidator::create({
     .lang                  = language("uk"),
     .amount                = 457,
     .currency              = KvitumCurrencyCode::UAH,

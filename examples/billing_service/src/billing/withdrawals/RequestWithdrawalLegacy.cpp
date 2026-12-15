@@ -59,13 +59,13 @@ boxpp::Outcome<WithdrawalMethod> chosenMethod(const BillingService& billing,
   {
     return boxpp::Outcome<WithdrawalMethod>::fail(internal("the remaining amount is negative"));
   }
-  const FundsOrZero funds                          = expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+  const FundsOrZero funds                          = expectValid(FundsOrZeroValidator::create({
                                                                    .money_type_id = moneyConfig.money_type_id(),
                                                                    .currency_id   = moneyConfig.currency_id(),
                                                                    .amount        = *amount,
                                         }),
                                         "FundsOrZero");
-  const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create(WithdrawalMethod::Fields{
+  const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create({
     .deposit_id               = std::nullopt,
     .player_payment_method_id = (*method.value)->id(),
     .psp_id                   = (*method.value)->psp_id(),
@@ -121,7 +121,7 @@ requestWithdrawalLegacy(const BillingService& billing, const billing_api::Player
   // InvalidPaymentProviderId); here boxpp refuses such a body (400, no code). psp_id is
   // validated and not used, as today. Today: WithdrawalAPI.cpp:427-443.
   const std::int64_t amount                          = request.funds().amount().value();
-  const MoneyConfig moneyConfig                      = expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
+  const MoneyConfig moneyConfig                      = expectValid(MoneyConfigValidator::create({
                                                                      .money_type_id = request.funds().money_type_id(),
                                                                      .currency_id   = request.funds().currency_id(),
                                               }),
@@ -211,14 +211,13 @@ requestWithdrawalLegacy(const BillingService& billing, const billing_api::Player
       // and the rest never written (bug B5); kept. Today: WithdrawalAPI.cpp:573-606.
       return boxpp::Outcome<WithdrawalsStarted>::fail(internal("MySQL: Cannot commit a finished or failed transaction"));
     }
-    started.push_back(expectValid(WithdrawalStartedValidator::create(WithdrawalStarted::Fields{
+    started.push_back(expectValid(WithdrawalStartedValidator::create({
                                     .id   = requested.value->id(),
                                     .uuid = uuid,
                                   }),
                                   "WithdrawalStarted"));
   }
-  return boxpp::Outcome<WithdrawalsStarted>::of(
-    expectValid(WithdrawalsStartedValidator::create(WithdrawalsStarted::Fields{.withdrawals_info = started}), "WithdrawalsStarted"));
+  return boxpp::Outcome<WithdrawalsStarted>::of(expectValid(WithdrawalsStartedValidator::create({.withdrawals_info = started}), "WithdrawalsStarted"));
 }
 
 } // namespace billing::withdrawals

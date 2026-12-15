@@ -105,7 +105,7 @@ boxpp::Outcome<PspAnswer> finalizeWithdrawalApproval(BillingTx& tx,
   }
   // The customer IP a provider gets is the player's at request time, kept with the request (today's
   // requestToPp["X-Real-Ip"]), not the approver's.
-  const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create(WithdrawalContext::Fields{
+  const boxpp::CreateResult<WithdrawalContext> context = WithdrawalContextValidator::create({
     .request                     = *payout.value,
     .original_row                = original,
     .approval_row                = approval,

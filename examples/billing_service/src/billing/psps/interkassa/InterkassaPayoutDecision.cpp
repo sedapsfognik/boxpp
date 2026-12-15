@@ -21,7 +21,7 @@ bool isOk(const std::optional<std::string>& status) noexcept
 
 InterkassaPayoutDecision decided(bool accepted, const std::string& text) noexcept
 {
-  return expectValid(InterkassaPayoutDecisionValidator::create(InterkassaPayoutDecision::Fields{
+  return expectValid(InterkassaPayoutDecisionValidator::create({
                        .accepted = accepted,
                        .text     = text,
                      }),

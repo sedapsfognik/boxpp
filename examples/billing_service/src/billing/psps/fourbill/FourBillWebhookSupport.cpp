@@ -23,7 +23,7 @@ boxpp::Outcome<std::optional<PaymentTransactionData>> latestRowOf(const BillingS
 
 std::string nudgeText(const boxpp::Uuid& transactionUuid) noexcept
 {
-  return jsonOf<TransactionPath, TransactionPathValidator>(expectValid(TransactionPathValidator::create(TransactionPath::Fields{
+  return jsonOf<TransactionPath, TransactionPathValidator>(expectValid(TransactionPathValidator::create({
                                                                          .transaction_uuid = transactionUuid,
                                                                        }),
                                                                        "TransactionPath"));
@@ -45,7 +45,7 @@ std::optional<FundsOrZero> baseDelta(const BillingService& billing, std::int64_t
   {
     return std::nullopt;
   }
-  return expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+  return expectValid(FundsOrZeroValidator::create({
                        .money_type_id = billing_api::MoneyType::RealMoney,
                        .currency_id   = billing.serviceSettings().base_currency(),
                        .amount        = *amount,
@@ -60,7 +60,7 @@ std::optional<boxpp::Failure> notifyPlayer(BillingTx& tx,
                                            const std::optional<FundsOrZero>& delta,
                                            bool bonusesUpdated) noexcept
 {
-  const BalanceUpdated notification = expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+  const BalanceUpdated notification = expectValid(BalanceUpdatedValidator::create({
                                                     .player_id         = row.player_id(),
                                                     .reason            = reason,
                                                     .transaction_uuid  = row.uuid(),

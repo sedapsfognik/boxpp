@@ -104,7 +104,7 @@ boxpp::Outcome<TransactionPage> transactionPage(BillingService& billing, const b
     return boxpp::Outcome<TransactionPage>::fail(*latest.failure);
   }
   const std::uint64_t limit = std::min<std::uint64_t>(searchedLimit(search), limitMax);
-  return boxpp::Outcome<TransactionPage>::of(expectValid(TransactionPageValidator::create(TransactionPage::Fields{
+  return boxpp::Outcome<TransactionPage>::of(expectValid(TransactionPageValidator::create({
                                                            .data      = pageOf(*latest.value, searchedOffset(search), limit),
                                                            .total     = static_cast<std::uint64_t>(latest.value->size()),
                                                            .limit_max = limitMax,
@@ -139,8 +139,7 @@ boxpp::Outcome<TransactionReport> transactionReport(BillingService& billing, con
   // data array and calls value() on an array, which throws: the formatted report always answers 500 (GE:495-528,
   // 913-916). Here it formats the page as that code means to.
   const std::vector<TransactionView> views = pageOf(*latest.value, searchedOffset(search), std::min<std::uint64_t>(searchedLimit(search), limitMax));
-  return boxpp::Outcome<TransactionReport>::of(
-    expectValid(TransactionReportValidator::create(TransactionReport::Fields{.report = transactionsCsv(views)}), "TransactionReport"));
+  return boxpp::Outcome<TransactionReport>::of(expectValid(TransactionReportValidator::create({.report = transactionsCsv(views)}), "TransactionReport"));
 }
 
 } // namespace billing::transactions

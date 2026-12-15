@@ -59,7 +59,7 @@ Strong strong(Value value)
 // A provider row with today's 4bill fees: Pix 0.03 / 0.03, Mercado Pago 0.07 / 0.035, no fixed fee.
 PspData psp(billing_api::PspId id, billing_api::Currency currency, double depositRatio, double withdrawalRatio)
 {
-  return billing::expectValid(PspDataValidator::create(PspData::Fields{
+  return billing::expectValid(PspDataValidator::create({
                                 .id                    = id,
                                 .name                  = strong<billing_api::PspName>(std::string("FourBill")),
                                 .currency_id           = currency,
@@ -97,7 +97,7 @@ TEST(FourBillTest, AuthHashIsLowerHexMd5OfPointSecretAndKey)
 
 TEST(FourBillTest, AuthObjectCarriesTheKeyThePointAndTheHash)
 {
-  const FourBillMethodSettings method    = billing::expectValid(FourBillMethodSettingsValidator::create(FourBillMethodSettings::Fields{
+  const FourBillMethodSettings method    = billing::expectValid(FourBillMethodSettingsValidator::create({
                                                                   .secret_key        = "s3cr3t",
                                                                   .payin_service_id  = 1,
                                                                   .payout_service_id = 2,
@@ -271,9 +271,9 @@ TEST(FourBillTest, PayoutNameWithoutSpaceIsRefused)
 TEST(FourBillTest, AnErrorRefusesUnlessItsCodeIsZero)
 {
   EXPECT_FALSE(isRefusal(std::nullopt));
-  EXPECT_FALSE(isRefusal(billing::expectValid(FourBillErrorValidator::create(FourBillError::Fields{.code = 0}), "FourBillError")));
-  EXPECT_TRUE(isRefusal(billing::expectValid(FourBillErrorValidator::create(FourBillError::Fields{.code = 12}), "FourBillError")));
-  EXPECT_TRUE(isRefusal(billing::expectValid(FourBillErrorValidator::create(FourBillError::Fields{.code = std::nullopt}), "FourBillError")));
+  EXPECT_FALSE(isRefusal(billing::expectValid(FourBillErrorValidator::create({.code = 0}), "FourBillError")));
+  EXPECT_TRUE(isRefusal(billing::expectValid(FourBillErrorValidator::create({.code = 12}), "FourBillError")));
+  EXPECT_TRUE(isRefusal(billing::expectValid(FourBillErrorValidator::create({.code = std::nullopt}), "FourBillError")));
 }
 
 TEST(FourBillTest, PayerIsFieldsOnTheWire)

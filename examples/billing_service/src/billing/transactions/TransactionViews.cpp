@@ -56,7 +56,7 @@ std::optional<std::uint32_t> payplaceFailureReasonId(const PaymentTransactionDat
 TransactionView transactionView(const PaymentTransactionData& row, bool withFailureReason) noexcept
 {
   const std::optional<std::string> riskComment = row.psp_response() ? riskReviewComment(std::string(row.psp_response()->value())) : std::nullopt;
-  return expectValid(TransactionViewValidator::create(TransactionView::Fields{
+  return expectValid(TransactionViewValidator::create({
                        .uuid              = row.uuid(),
                        .psp_id            = row.psp_id(),
                        .psp               = billing_api::toStringStd(row.psp_id()),

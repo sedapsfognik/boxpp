@@ -50,7 +50,7 @@ std::vector<std::string> texts(const std::vector<billing_api::CardMask>& masks)
 PlayerPaymentMethodData method(std::int64_t id, billing_api::PspId psp, const std::optional<std::string>& account)
 {
   return billing::expectValid(
-    PlayerPaymentMethodDataValidator::create(PlayerPaymentMethodData::Fields{
+    PlayerPaymentMethodDataValidator::create({
       .id                       = typed<billing_api::PlayerPaymentMethodId>(id),
       .player_id                = typed<billing_api::PlayerId>(std::uint64_t{7}),
       .psp_id                   = psp,
@@ -64,7 +64,7 @@ PlayerPaymentMethodData method(std::int64_t id, billing_api::PspId psp, const st
 
 PaymentTransactionData approvedRow(std::int64_t id, billing_api::TransactionType type, billing_api::Currency currency, std::int64_t amount, std::int64_t second)
 {
-  return billing::expectValid(PaymentTransactionDataValidator::create(PaymentTransactionData::Fields{
+  return billing::expectValid(PaymentTransactionDataValidator::create({
                                 .id                       = typed<billing_api::PaymentTransactionRowId>(id),
                                 .uuid                     = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
                                 .player_id                = typed<billing_api::PlayerId>(std::uint64_t{7}),
@@ -125,14 +125,14 @@ TEST(CardValidations, Mask)
 
 TEST(DepositApprovals, Comment)
 {
-  const DepositApproveByPrm byTelegram = billing::expectValid(DepositApproveByPrmValidator::create(DepositApproveByPrm::Fields{
+  const DepositApproveByPrm byTelegram = billing::expectValid(DepositApproveByPrmValidator::create({
                                                                 .transaction_uuid = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
                                                                 .telegram_user_id = typed<billing_api::TelegramUserId>(std::uint64_t{42}),
                                                                 .comment          = typed<billing_api::ManagerComment>(std::string("ignored")),
                                                               }),
                                                               "DepositApproveByPrm");
   EXPECT_EQ(billing::deposits::approvalComment(byTelegram), "Deposit approved by Telegram user id: 42");
-  const DepositApproveByPrm byText = billing::expectValid(DepositApproveByPrmValidator::create(DepositApproveByPrm::Fields{
+  const DepositApproveByPrm byText = billing::expectValid(DepositApproveByPrmValidator::create({
                                                             .transaction_uuid = typed<boxpp::Uuid>(std::string("cccccccc-3333-4333-8333-333333333333")),
                                                             .telegram_user_id = std::nullopt,
                                                             .comment          = typed<billing_api::ManagerComment>(std::string("paid by hand")),
@@ -143,7 +143,7 @@ TEST(DepositApprovals, Comment)
 
 TEST(NetDeposits, DepositsPlusWithdrawals)
 {
-  const NetDepositQuery query = billing::expectValid(NetDepositQueryValidator::create(NetDepositQuery::Fields{
+  const NetDepositQuery query = billing::expectValid(NetDepositQueryValidator::create({
                                                        .player_id     = typed<billing_api::PlayerId>(std::uint64_t{7}),
                                                        .money_type_id = billing_api::MoneyType::RealMoney,
                                                        .currency_id   = billing_api::Currency::USD,

@@ -28,7 +28,7 @@ boxpp::Outcome<ExchangeRateAnswer> exchangeRate(BillingService& billing, const E
       badRequest("No exchange rate found for 'from_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.from_currency()))) +
                  " and 'to_currency': " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(query.to_currency()))) + ". Error: " + error));
   }
-  const boxpp::CreateResult<ExchangeRateAnswer> answer = ExchangeRateAnswerValidator::create(ExchangeRateAnswer::Fields{.rate = *typed});
+  const boxpp::CreateResult<ExchangeRateAnswer> answer = ExchangeRateAnswerValidator::create({.rate = *typed});
   if (!answer.model)
   {
     return boxpp::Outcome<ExchangeRateAnswer>::fail(internal("ExchangeRateAnswer: " + answer.error.value_or("")));

@@ -192,7 +192,7 @@ saleForm(const GumBallPaySettings& settings, const DepositContext& context, std:
     return boxpp::Outcome<GumBallPaySaleForm>::fail(preparationFailed("GumBallPay: SHA-1 failed"));
   }
   const std::optional<billing_api::IpAddress>& ip    = context.request().customer_ip();
-  const boxpp::CreateResult<GumBallPaySaleForm> form = GumBallPaySaleFormValidator::create(GumBallPaySaleForm::Fields{
+  const boxpp::CreateResult<GumBallPaySaleForm> form = GumBallPaySaleFormValidator::create({
     .address1       = profile.address1().value_or(""),
     .amount         = money::decimalText(convertedCents),
     .birthday       = birthdayOf(profile.date_of_birth()->value()),
@@ -355,7 +355,7 @@ boxpp::Outcome<DepositStarted> GumBallPayIntegration::requestDeposit(const Depos
   {
     return boxpp::Outcome<DepositStarted>::fail(*linked.failure);
   }
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = *page,
                                                           .transaction_id   = std::nullopt,

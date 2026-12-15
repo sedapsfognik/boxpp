@@ -65,7 +65,7 @@ baseCentsOf(BillingService& billing, const std::optional<std::int64_t>& cents, c
 bool settleHold(billing_api::PayplaceApiApiClient& client, const PayplaceInvoicePath::Fields& path, bool capture, const std::string& uuid) noexcept
 {
   const PayplaceInvoiceRef::Fields reference{
-    .data = expectValid(PayplaceInvoiceRefDataValidator::create(PayplaceInvoiceRefData::Fields{
+    .data = expectValid(PayplaceInvoiceRefDataValidator::create({
                           .id   = path.id,
                           .type = billing_api::toStringStd(billing_api::PayplaceTrxType::PaymentInvoices),
                         }),

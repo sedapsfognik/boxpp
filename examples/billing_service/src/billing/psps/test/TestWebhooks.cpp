@@ -38,7 +38,7 @@ std::optional<billing_api::TransactionType> typeOf(const std::optional<PaymentTr
 /// The Test payment method of a player (today's PspMysqlImpl::savePaymentMethod with no account).
 boxpp::Outcome<PlayerPaymentMethodData> testPaymentMethod(BillingTx& tx, const billing_api::PlayerId& player, const std::string& data) noexcept
 {
-  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
+  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = player,
     .psp_id          = billing_api::PspId::Test,
     .data            = payments::payload(data),
@@ -59,7 +59,7 @@ std::optional<FundsOrZero> deltaOf(const Funds& funds) noexcept
   {
     return std::nullopt;
   }
-  return expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+  return expectValid(FundsOrZeroValidator::create({
                        .money_type_id = funds.money_type_id(),
                        .currency_id   = funds.currency_id(),
                        .amount        = *amount,
@@ -77,7 +77,7 @@ std::optional<BalanceUpdated> depositNotice(billing_api::TestDepositWebhookStatu
   }
   const bool approved                    = status == billing_api::TestDepositWebhookStatus::DepositWebhookApprove;
   const std::optional<FundsOrZero> delta = approved ? deltaOf(funds) : std::nullopt;
-  return expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+  return expectValid(BalanceUpdatedValidator::create({
                        .player_id         = requested.player_id(),
                        .reason            = depositReason(status),
                        .transaction_uuid  = requested.uuid(),

@@ -20,12 +20,12 @@ namespace
 
 PspRef refOf(billing_api::PspId id) noexcept
 {
-  return expectValid(PspRefValidator::create(PspRef::Fields{.id = id}), "PspRef");
+  return expectValid(PspRefValidator::create({.id = id}), "PspRef");
 }
 
 PspInfo infoOf(const PspData& psp, const PspHintsData& hints) noexcept
 {
-  return expectValid(PspInfoValidator::create(PspInfo::Fields{
+  return expectValid(PspInfoValidator::create({
                        .id                    = psp.id(),
                        .name                  = psp.name(),
                        .currency_id           = hints.currency_id(),
@@ -129,7 +129,7 @@ boxpp::Outcome<PspsInfo> pspsInfo(BillingService& billing) noexcept
           items.push_back(infoOf(psp, row));
         }
       }
-      return boxpp::Outcome<PspsInfo>::of(expectValid(PspsInfoValidator::create(PspsInfo::Fields{.psps_info = items}), "PspsInfo"));
+      return boxpp::Outcome<PspsInfo>::of(expectValid(PspsInfoValidator::create({.psps_info = items}), "PspsInfo"));
     });
 }
 

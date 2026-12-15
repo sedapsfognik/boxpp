@@ -180,7 +180,7 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
   {
     return thrown("Kvitum redirectUrl preparation error: Failed to create request sign");
   }
-  const boxpp::CreateResult<KvitumPaymentPageQuery> query = KvitumPaymentPageQueryValidator::create(KvitumPaymentPageQuery::Fields{
+  const boxpp::CreateResult<KvitumPaymentPageQuery> query = KvitumPaymentPageQueryValidator::create({
     .lang                  = pageLanguage(settings->deposit_page_languages(), context.profile().language()),
     .amount                = amount,
     .currency              = *currencyCode,
@@ -251,7 +251,7 @@ boxpp::Outcome<DepositStarted> KvitumIntegration::requestDeposit(const DepositCo
   {
     return boxpp::Outcome<DepositStarted>::fail(*linked.failure);
   }
-  const boxpp::CreateResult<DepositStarted> started = DepositStartedValidator::create(DepositStarted::Fields{
+  const boxpp::CreateResult<DepositStarted> started = DepositStartedValidator::create({
     .transaction_uuid = uuid,
     .url              = *url.value,
     .transaction_id   = std::nullopt,

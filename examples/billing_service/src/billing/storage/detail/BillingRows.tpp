@@ -80,7 +80,7 @@ boxpp::Outcome<PaymentTransactionData> paymentTransactionOf(const Row& row)
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(internal("payment_transaction row " + std::to_string(row.id.value()) + " breaks its model"));
   }
-  const boxpp::CreateResult<PaymentTransactionData> made = PaymentTransactionDataValidator::create(PaymentTransactionData::Fields{
+  const boxpp::CreateResult<PaymentTransactionData> made = PaymentTransactionDataValidator::create({
     .id                       = *id,
     .uuid                     = *uuid.value,
     .player_id                = *player,
@@ -123,7 +123,7 @@ boxpp::Outcome<LedgerPostingData> ledgerPostingOf(const Row& row)
   {
     return boxpp::Outcome<LedgerPostingData>::fail(internal("ledger_posting row " + std::to_string(row.id.value()) + " breaks its model"));
   }
-  const boxpp::CreateResult<LedgerPostingData> made = LedgerPostingDataValidator::create(LedgerPostingData::Fields{
+  const boxpp::CreateResult<LedgerPostingData> made = LedgerPostingDataValidator::create({
     .id               = *id,
     .transaction_uuid = *uuid.value,
     .call             = *call,
@@ -153,7 +153,7 @@ boxpp::Outcome<EventOutboxData> eventOutboxOf(const Row& row)
   {
     return boxpp::Outcome<EventOutboxData>::fail(internal("event_outbox row " + std::to_string(row.id.value()) + " breaks its model"));
   }
-  const boxpp::CreateResult<EventOutboxData> made = EventOutboxDataValidator::create(EventOutboxData::Fields{
+  const boxpp::CreateResult<EventOutboxData> made = EventOutboxDataValidator::create({
     .id          = *id,
     .routing_key = *key,
     .payload     = *body,
@@ -191,7 +191,7 @@ boxpp::Outcome<PspData> pspOf(const Row& row)
   {
     return boxpp::Outcome<PspData>::fail(internal("psp row " + std::to_string(row.id.value()) + " breaks its model"));
   }
-  const boxpp::CreateResult<PspData> made = PspDataValidator::create(PspData::Fields{
+  const boxpp::CreateResult<PspData> made = PspDataValidator::create({
     .id                    = *id,
     .name                  = *name,
     .currency_id           = *currency,
@@ -234,7 +234,7 @@ boxpp::Outcome<PspHintsData> pspHintsOf(const Row& row)
   {
     return boxpp::Outcome<PspHintsData>::fail(internal(which + " breaks its model"));
   }
-  const boxpp::CreateResult<PspHintsData> made = PspHintsDataValidator::create(PspHintsData::Fields{
+  const boxpp::CreateResult<PspHintsData> made = PspHintsDataValidator::create({
     .psp_id             = *psp,
     .currency_id        = *currency,
     .min_deposit        = *minDeposit,
@@ -265,7 +265,7 @@ boxpp::Outcome<CountryTaxData> countryTaxOf(const Row& row)
     return boxpp::Outcome<CountryTaxData>::fail(
       internal("country_tax row (" + std::to_string(row.countryId.value()) + ", " + std::to_string(row.taxTypeId.value()) + ") breaks its model"));
   }
-  const boxpp::CreateResult<CountryTaxData> made = CountryTaxDataValidator::create(CountryTaxData::Fields{
+  const boxpp::CreateResult<CountryTaxData> made = CountryTaxDataValidator::create({
     .country_id  = *country,
     .currency_id = *currency,
     .tax_type_id = *type,
@@ -294,7 +294,7 @@ boxpp::Outcome<PlayerPaymentMethodData> paymentMethodOf(const Row& row)
   {
     return boxpp::Outcome<PlayerPaymentMethodData>::fail(internal("player_payment_method row " + std::to_string(row.id.value()) + " breaks its model"));
   }
-  const boxpp::CreateResult<PlayerPaymentMethodData> made = PlayerPaymentMethodDataValidator::create(PlayerPaymentMethodData::Fields{
+  const boxpp::CreateResult<PlayerPaymentMethodData> made = PlayerPaymentMethodDataValidator::create({
     .id                       = *id,
     .player_id                = *player,
     .psp_id                   = *psp,
@@ -326,7 +326,7 @@ boxpp::Outcome<KycCardData> kycCardOf(const Row& row)
   {
     return boxpp::Outcome<KycCardData>::fail(internal("kyc_aml_card row '" + verification + "' breaks its model"));
   }
-  const boxpp::CreateResult<KycCardData> made = KycCardDataValidator::create(KycCardData::Fields{
+  const boxpp::CreateResult<KycCardData> made = KycCardDataValidator::create({
     .verification_id = *id,
     .player_id       = *player,
     .card_mask       = cardMask,

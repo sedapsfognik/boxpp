@@ -189,7 +189,7 @@ invoiceOf(const UnityFinanceSettings& settings, const DepositContext& context, c
       .error = "the result URL with the uuid is not a URL",
     };
   }
-  return UnityFinanceProcessRequestValidator::create(UnityFinanceProcessRequest::Fields{
+  return UnityFinanceProcessRequestValidator::create({
     .ik_am               = money::decimalText(totalCents),
     .ik_co_id            = settings.checkout_id(),
     .ik_cur              = billing_api::toStringStd(depositCurrency),
@@ -261,14 +261,13 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
   form.insert_or_assign("ik_sign", *signature);
 
   // Test builds only (today's __ALLOW_BOTS__): no call, a dummy URL (UnityFinancePp.cpp:152-160).
-  const bool isTest = billing_.serviceSettings().allow_test_mode() && context.request().is_test().value_or(false);
-  const boxpp::Outcome<UnityFinanceRedirect> redirect =
-    isTest ? boxpp::Outcome<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create(UnityFinanceRedirect::Fields{
-                                                                    .location = "DummyRedirectUrl",
-                                                                    .answer   = "null",
-                                                                  }),
-                                                                  "UnityFinanceRedirect"))
-           : requestRedirectUrl(billing_.clientTransport(), settings, form);
+  const bool isTest                                   = billing_.serviceSettings().allow_test_mode() && context.request().is_test().value_or(false);
+  const boxpp::Outcome<UnityFinanceRedirect> redirect = isTest ? boxpp::Outcome<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create({
+                                                                                                                        .location = "DummyRedirectUrl",
+                                                                                                                        .answer   = "null",
+                                                                                                                      }),
+                                                                                                                      "UnityFinanceRedirect"))
+                                                               : requestRedirectUrl(billing_.clientTransport(), settings, form);
   if (!redirect.ok())
   {
     return boxpp::Outcome<DepositStarted>::fail(*redirect.failure);
@@ -328,7 +327,7 @@ boxpp::Outcome<DepositStarted> UnityFinanceIntegration::requestDeposit(const Dep
   {
     spdlog::error("[billing] UnityFinance's Location for {} is not a URL", std::string(context.transaction_uuid().value()));
   }
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = url,
                                                           .transaction_id   = std::nullopt,

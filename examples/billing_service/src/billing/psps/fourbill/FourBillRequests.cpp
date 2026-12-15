@@ -50,7 +50,7 @@ std::optional<FourBillPayeeName> payeeName(std::string_view cardHolderName) noex
   {
     return std::nullopt;
   }
-  return expectValid(FourBillPayeeNameValidator::create(FourBillPayeeName::Fields{
+  return expectValid(FourBillPayeeNameValidator::create({
                        .first_name = std::string(boxpp::slice(cardHolderName, 0, space)),
                        .last_name  = std::string(boxpp::slice(cardHolderName, space + 1)),
                      }),
@@ -71,7 +71,7 @@ boxpp::Outcome<FourBillPayoutFields> payoutFields(const std::string& pix,
     return boxpp::Outcome<FourBillPayoutFields>::fail(badRequest(billing_api::DepositErrorCode::DepositInsufficientData, "Invalid full name provided"));
   }
   // Today's "TODO: make better": the e-mail only for a payout without a pix key.
-  return boxpp::Outcome<FourBillPayoutFields>::of(expectValid(FourBillPayoutFieldsValidator::create(FourBillPayoutFields::Fields{
+  return boxpp::Outcome<FourBillPayoutFields>::of(expectValid(FourBillPayoutFieldsValidator::create({
                                                                 .pix_key        = isPix ? givenOrNone(pix) : std::nullopt,
                                                                 .tax_id         = isPix ? pix : documentId,
                                                                 .tax_id_country = isPix ? std::optional<std::string>("BRA") : std::nullopt,

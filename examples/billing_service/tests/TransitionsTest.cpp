@@ -38,7 +38,7 @@ PaymentTransactionData rowOf(TransactionType type)
   {
     boxpp::fatal("test values refused");
   }
-  return billing::expectValid(PaymentTransactionDataValidator::create(PaymentTransactionData::Fields{
+  return billing::expectValid(PaymentTransactionDataValidator::create({
                                 .id            = *id,
                                 .uuid          = boxpp::generateUuid(),
                                 .player_id     = *player,

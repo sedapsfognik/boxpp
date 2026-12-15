@@ -280,14 +280,14 @@ boxpp::Outcome<DepositStarted> requestDeposit(BillingService& billing, const Fou
   const FourBillSettings& settings                       = gateway.settings();
   const FourBillMethodSettings& method                   = gateway.methodSettings();
   const std::string uuid                                 = context.transaction_uuid().value();
-  const boxpp::CreateResult<FourBillDepositFields> payer = FourBillDepositFieldsValidator::create(FourBillDepositFields::Fields{
+  const boxpp::CreateResult<FourBillDepositFields> payer = FourBillDepositFieldsValidator::create({
     .traffic_type = trafficType,
     .first_name   = mercadoPago ? request.first_name() : std::nullopt,
     .last_name    = mercadoPago ? request.last_name() : std::nullopt,
     .email        = email->value(),
     .tax_id       = *request.document_id(),
   });
-  const boxpp::CreateResult<FourBillPoint> point         = FourBillPointValidator::create(FourBillPoint::Fields{
+  const boxpp::CreateResult<FourBillPoint> point         = FourBillPointValidator::create({
             .return_url   = std::string(settings.result_url().value()) + uuid,
             .callback_url = withUuid(settings.deposit_webhook_url().value(), uuid),
   });
@@ -295,7 +295,7 @@ boxpp::Outcome<DepositStarted> requestDeposit(BillingService& billing, const Fou
   {
     return thrown("FourBill deposit preparation error: " + payer.error.value_or("") + point.error.value_or(""));
   }
-  const boxpp::CreateResult<FourBillCreateDepositRequest> made = FourBillCreateDepositRequestValidator::create(FourBillCreateDepositRequest::Fields{
+  const boxpp::CreateResult<FourBillCreateDepositRequest> made = FourBillCreateDepositRequestValidator::create({
     .auth                    = *auth,
     .payer                   = *payer.model,
     .account_id              = settings.account_id(),
@@ -377,7 +377,7 @@ boxpp::Outcome<DepositStarted> requestDeposit(BillingService& billing, const Fou
   {
     return boxpp::Outcome<DepositStarted>::fail(*failed);
   }
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = *url,
                                                           .transaction_id   = std::nullopt,

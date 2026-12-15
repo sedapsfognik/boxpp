@@ -29,7 +29,7 @@ namespace
 
 PostingAnswer answerOf(billing_api::PostingVerdict verdict, std::optional<billing_api::PostingResult> result, std::optional<std::string> error) noexcept
 {
-  return expectValid(PostingAnswerValidator::create(PostingAnswer::Fields{
+  return expectValid(PostingAnswerValidator::create({
                        .verdict = verdict,
                        .result  = result,
                        .error   = std::move(error),

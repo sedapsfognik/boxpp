@@ -82,7 +82,7 @@ boxpp::Outcome<UnityFinanceRedirect> requestRedirectUrl(const std::shared_ptr<bo
                                                                         std::to_string(response.statusCode) + "', reason: '', response body: '" +
                                                                         response.body + "', headers: '" + dumped(nlohmann::json(headers)) + "'"));
   }
-  return boxpp::Outcome<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create(UnityFinanceRedirect::Fields{
+  return boxpp::Outcome<UnityFinanceRedirect>::of(expectValid(UnityFinanceRedirectValidator::create({
                                                                 .location = *location,
                                                                 .answer   = dumped(answer),
                                                               }),

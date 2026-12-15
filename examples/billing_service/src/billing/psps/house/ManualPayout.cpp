@@ -103,7 +103,7 @@ boxpp::Outcome<PspAnswer> recordManualPayout(
     {"id", paidRow.value->id().value()},
     {"uuid", paidRow.value->uuid().value()},
   };
-  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{
+  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create({
                                                      .answer = answer.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
                                                    }),
                                                    "PspAnswer"));

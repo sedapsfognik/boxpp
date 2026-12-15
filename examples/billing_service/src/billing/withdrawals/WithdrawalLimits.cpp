@@ -65,7 +65,7 @@ ludomanVerdict(const BillingService& billing, const billing_api::PlayerId& playe
   {
     return noVerdict();
   }
-  const Funds funds                             = expectValid(FundsValidator::create(Funds::Fields{
+  const Funds funds                             = expectValid(FundsValidator::create({
                                                                 .money_type_id = moneyConfig.money_type_id(),
                                                                 .currency_id   = moneyConfig.currency_id(),
                                                                 .amount        = *amount,
@@ -272,7 +272,7 @@ std::optional<GlobalWindowUsage> usageOf(billing_api::GlobalLimitWindow window, 
   {
     return std::nullopt;
   }
-  return expectValid(GlobalWindowUsageValidator::create(GlobalWindowUsage::Fields{
+  return expectValid(GlobalWindowUsageValidator::create({
                        .window = window,
                        .limit  = limit,
                        .total  = *cents,

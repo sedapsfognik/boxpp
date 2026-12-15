@@ -39,7 +39,7 @@ std::int64_t microsecondsSinceEpoch(std::chrono::system_clock::time_point time) 
 
 CardValidated validatedAt(std::int64_t microseconds) noexcept
 {
-  return expectValid(CardValidatedValidator::create(CardValidated::Fields{.requested_at = microseconds}), "CardValidated");
+  return expectValid(CardValidatedValidator::create({.requested_at = microseconds}), "CardValidated");
 }
 
 } // namespace

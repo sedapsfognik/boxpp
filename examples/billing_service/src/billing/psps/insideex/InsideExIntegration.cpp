@@ -173,7 +173,7 @@ boxpp::Outcome<InsideExDepositRequest>
 depositRequestOf(const InsideExSettings& settings, const DepositContext& context, const std::string& uuidText, std::int64_t totalArs) noexcept
 {
   const DepositRequest& request                        = context.request();
-  const boxpp::CreateResult<InsideExDepositData> data  = InsideExDepositDataValidator::create(InsideExDepositData::Fields{
+  const boxpp::CreateResult<InsideExDepositData> data  = InsideExDepositDataValidator::create({
      .amount       = money::decimalText(totalArs),
      .callback_url = settings.deposit_webhook_url().value(),
      .currency     = billing_api::toStringStd(billing_api::Currency::ARS),
@@ -181,7 +181,7 @@ depositRequestOf(const InsideExSettings& settings, const DepositContext& context
      .order_id     = uuidText,
      .redirect_url = settings.result_url().value() + uuidText,
   });
-  const boxpp::CreateResult<InsideExPayerFields> payer = InsideExPayerFieldsValidator::create(InsideExPayerFields::Fields{
+  const boxpp::CreateResult<InsideExPayerFields> payer = InsideExPayerFieldsValidator::create({
     .first_name = request.first_name().value_or(""),
     .last_name  = request.last_name().value_or(""),
     .notation   = settings.deposit_description(),
@@ -200,7 +200,7 @@ depositRequestOf(const InsideExSettings& settings, const DepositContext& context
   // TODO(boxpp): the dialect reserves the field name `fields` (every model has fields()), so the wire's
   // data.fields is added to the model's JSON here. nlohmann::json keeps keys sorted, today's wire order.
   joined["fields"]                                       = fields; // safe: `joined` is an object (checked above)
-  const boxpp::CreateResult<InsideExDepositRequest> made = InsideExDepositRequestValidator::create(InsideExDepositRequest::Fields{
+  const boxpp::CreateResult<InsideExDepositRequest> made = InsideExDepositRequestValidator::create({
     .data = joined.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
   });
   if (!made.model)
@@ -235,7 +235,7 @@ boxpp::Outcome<DepositStarted> linkGenerated(BillingService& billing,
   }
   // TODO(billing): today any pay_url text goes back to the player (an empty one too); here one that isn't an
   // http(s) URL is left out of the answer (DepositStarted.url is a Url). Today: InsideExPp.cpp:267.
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = billing_api::Url::create(payUrl).value,
                                                           .transaction_id   = std::nullopt,
@@ -510,7 +510,7 @@ boxpp::Outcome<PspAnswer> InsideExIntegration::requestWithdrawal(BillingTx& tx, 
   {
     return boxpp::Outcome<PspAnswer>::fail(*recorded.failure);
   }
-  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{
+  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create({
                                                      .answer = R"({"withdrawal_info":"withdrawal requested succesfully"})",
                                                    }),
                                                    "PspAnswer"));

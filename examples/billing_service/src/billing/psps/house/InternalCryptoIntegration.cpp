@@ -21,7 +21,7 @@ boxpp::Outcome<DepositStarted> InternalCryptoIntegration::requestDeposit(const D
 {
   // TODO(billing): nothing is written and nothing ever approves it: the deposit stays Requested for good
   // (bug B40); kept. Today: InternalCryptoPp.cpp:105-112.
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = std::nullopt,
                                                           .transaction_id   = context.requested_row_id(),

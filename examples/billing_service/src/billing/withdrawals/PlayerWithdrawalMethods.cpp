@@ -74,7 +74,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
   {
     return boxpp::Outcome<std::vector<WithdrawalMethod>>::of({});
   }
-  const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create(FundsOrZero::Fields{
+  const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
     .money_type_id = moneyConfig.money_type_id(),
     .currency_id   = moneyConfig.currency_id(),
     .amount        = *amount,
@@ -104,7 +104,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
     {
       continue;
     }
-    const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create(WithdrawalMethod::Fields{
+    const boxpp::CreateResult<WithdrawalMethod> made = WithdrawalMethodValidator::create({
       .deposit_id               = deposit.id(),
       .player_payment_method_id = method->id(),
       .psp_id                   = deposit.psp_id(),

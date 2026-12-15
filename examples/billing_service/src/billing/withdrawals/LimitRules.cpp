@@ -33,7 +33,7 @@ WithdrawalLimitVerdict limitVerdict(billing_api::LimitCheckResult result,
                                     std::int64_t corrected,
                                     const std::optional<billing_api::WithdrawalErrorCode>& code) noexcept
 {
-  return expectValid(WithdrawalLimitVerdictValidator::create(WithdrawalLimitVerdict::Fields{
+  return expectValid(WithdrawalLimitVerdictValidator::create({
                        .result        = result,
                        .crossed_limit = centsOf(crossedLimit),
                        .corrected     = centsOf(corrected),
@@ -173,7 +173,7 @@ GlobalAllowance allowedByGlobalLimits(const std::vector<GlobalWindowUsage>& usag
       allowed = left;
     }
   }
-  return expectValid(GlobalAllowanceValidator::create(GlobalAllowance::Fields{
+  return expectValid(GlobalAllowanceValidator::create({
                        .window  = window,
                        .allowed = centsOf(allowed),
                      }),

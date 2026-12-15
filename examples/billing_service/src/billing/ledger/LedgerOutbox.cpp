@@ -26,7 +26,7 @@ billing_api::OutboxStatus statusOf(billing_api::PostingVerdict verdict) noexcept
 
 PostingAnswer unavailableAnswer(const std::string& why) noexcept
 {
-  return expectValid(PostingAnswerValidator::create(PostingAnswer::Fields{
+  return expectValid(PostingAnswerValidator::create({
                        .verdict = billing_api::PostingVerdict::Unavailable,
                        .result  = std::nullopt,
                        .error   = why,
@@ -66,7 +66,7 @@ PostingAnswer deliver(const BillingStorage& storage, const LedgerPort& ledger, c
       if (!*posting.value || (*posting.value)->status() != billing_api::OutboxStatus::Pending)
       {
         // Delivered by another worker meanwhile.
-        return boxpp::Outcome<PostingAnswer>::of(expectValid(PostingAnswerValidator::create(PostingAnswer::Fields{
+        return boxpp::Outcome<PostingAnswer>::of(expectValid(PostingAnswerValidator::create({
                                                                .verdict = billing_api::PostingVerdict::Posted,
                                                                .result  = std::nullopt,
                                                                .error   = std::nullopt,
@@ -97,7 +97,7 @@ PostingAnswer deliverFor(const BillingStorage& storage, const LedgerPort& ledger
       return answer;
     }
   }
-  return expectValid(PostingAnswerValidator::create(PostingAnswer::Fields{
+  return expectValid(PostingAnswerValidator::create({
                        .verdict = billing_api::PostingVerdict::Posted,
                        .result  = std::nullopt,
                        .error   = std::nullopt,

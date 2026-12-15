@@ -33,7 +33,7 @@ std::optional<boxpp::Failure> balanceUpdated(BillingTx& tx,
                                              billing_api::UpdateBalanceReason reason,
                                              const std::optional<FundsOrZero>& delta) noexcept
 {
-  const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+  const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create({
     .player_id        = row.player_id(),
     .reason           = reason,
     .transaction_uuid = row.uuid(),
@@ -139,7 +139,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
     return boxpp::Outcome<boxpp::Uuid>::of(uuid);
   }
 
-  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
+  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = previous.player_id(),
     .psp_id          = billing_api::PspId::P2Pay,
     .data            = payments::payload(""),
@@ -164,7 +164,7 @@ settle(BillingTx& tx, const BillingSettings& settings, const billing_api::PspTxI
   {
     return boxpp::Outcome<boxpp::Uuid>::fail(internal("a P2Pay deposit's amount is negative: " + std::to_string(approved.value->amount().value())));
   }
-  const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create(FundsOrZero::Fields{
+  const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
     .money_type_id = approved.value->money_type_id(),
     .currency_id   = approved.value->currency_id(),
     .amount        = *credited,

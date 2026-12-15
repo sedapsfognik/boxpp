@@ -166,7 +166,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept
   {
     return std::nullopt;
   }
-  return expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+  return expectValid(FundsOrZeroValidator::create({
                        .money_type_id = row.money_type_id(),
                        .currency_id   = row.currency_id(),
                        .amount        = *amount,
@@ -178,7 +178,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept
 std::optional<boxpp::Failure> notifyPlayer(
   BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row, billing_api::UpdateBalanceReason reason, bool approvedDeposit) noexcept
 {
-  const BalanceUpdated event = expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+  const BalanceUpdated event = expectValid(BalanceUpdatedValidator::create({
                                              .player_id         = row.player_id(),
                                              .reason            = reason,
                                              .transaction_uuid  = row.uuid(),

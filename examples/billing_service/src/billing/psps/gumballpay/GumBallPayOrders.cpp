@@ -31,7 +31,7 @@ orderFields(const GumBallPaySettings& settings, const boxpp::Uuid& clientOrderId
   {
     return boxpp::Outcome<std::map<std::string, std::string>>::fail(preparationFailed("GumBallPay: SHA-1 failed"));
   }
-  const boxpp::CreateResult<GumBallPayOrderRequest> request = GumBallPayOrderRequestValidator::create(GumBallPayOrderRequest::Fields{
+  const boxpp::CreateResult<GumBallPayOrderRequest> request = GumBallPayOrderRequestValidator::create({
     .client_orderid = clientOrderId,
     .control        = *control,
     .login          = settings.login(),

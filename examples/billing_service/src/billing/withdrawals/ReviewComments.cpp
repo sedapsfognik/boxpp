@@ -60,7 +60,7 @@ std::optional<std::string> textField(const nlohmann::json& node) noexcept
 boxpp::Outcome<std::optional<ReviewComment>>
 commentOf(const std::optional<std::uint64_t>& tgManagerId, const std::string& text, const nlohmann::json& canonical) noexcept
 {
-  return boxpp::Outcome<std::optional<ReviewComment>>::of(expectValid(ReviewCommentValidator::create(ReviewComment::Fields{
+  return boxpp::Outcome<std::optional<ReviewComment>>::of(expectValid(ReviewCommentValidator::create({
                                                                         .tg_manager_id = tgManagerId,
                                                                         .text          = text,
                                                                         .canonical     = textOf(canonical),

@@ -26,7 +26,7 @@ ReviewComment parsedOrFail(const std::string& json)
   EXPECT_TRUE(parsed.ok());
   EXPECT_TRUE(parsed.value && parsed.value->has_value());
   return parsed.value && *parsed.value ? **parsed.value
-                                       : billing::expectValid(ReviewCommentValidator::create(ReviewComment::Fields{
+                                       : billing::expectValid(ReviewCommentValidator::create({
                                                                 .tg_manager_id = std::nullopt,
                                                                 .text          = "parse failed",
                                                                 .canonical     = "{}",
