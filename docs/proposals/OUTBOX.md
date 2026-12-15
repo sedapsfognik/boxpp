@@ -1,6 +1,6 @@
 # At-least-once delivery: a way to call, not a service feature (proposal)
 
-Status: **proposal, for the owner's review.** It replaces section 7 of SERVICE_ARCHITECTURE.md (outboxes
+Status: **accepted 2026-12-15**, with the open points decided as recommended ("Decided" below). It replaces section 7 of SERVICE_ARCHITECTURE.md (outboxes
 declared in the spec, each with a `deliver…` override).
 
 ## The idea (the owner's)
@@ -54,12 +54,10 @@ tx.atLeastOnce(ledgerAdmin_).httpAdminPostDepositApprove({…});
 | `event_outbox` table, `chron/event_outbox`, the publisher loop | `tx.atLeastOnce(events).publish(…)` |
 | Section 7's `outbox/<name>` spec keys and generated `deliver<Name>` overrides | nothing: no declarations, no delivery code per outbox |
 
-## Open points
+## Decided (the owner, 2026-12-15)
 
-1. **The retry job's settings** (interval, batch, backoff, give-up after N attempts → Refused?) live in the
-   service's settings model (`outbox: OutboxSettings`, a boxpp model) once SETTINGS.md is in.
-2. **Giving up.** At least once never gives up by default; a call refused by its verdict or a 4xx stops.
-   Should a call that keeps failing (the receiver down for days) stop after a limit and be reported?
-3. **Delivery right after the commit** runs on the request's thread (as billing does today) or on a boxpp
-   worker: the worker keeps the request fast, the thread keeps the first delivery's latency predictable.
-   I'd start on the request's thread, as today.
+1. **The retry job's settings** (interval, batch, backoff) are an `outbox: OutboxSettings` field (a boxpp
+   model) of the service's settings model (SETTINGS.md).
+2. **A call never gives up on its own**: only a refusal (its verdict, or a 4xx) stops it; a call that keeps
+   failing is logged loudly (attempts and last error) every time it is retried past a threshold.
+3. **The first delivery runs on the request's thread**, right after the commit, as billing does today.
