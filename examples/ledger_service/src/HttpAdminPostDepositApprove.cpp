@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostDepositApprove.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/payments/PaymentsOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /deposit/approve on the `admin` server: DepositApproved. The provider approved a deposit; the
 // money comes from the provider's clearing account to the player, repaying any debt first. The

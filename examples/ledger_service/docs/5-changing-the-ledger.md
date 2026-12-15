@@ -20,10 +20,10 @@ the words and the change to the rows — not the C++.
 2. **Spec.** The YAML follows the words: enums (`protocol/spec/enums`), request models
    (`protocol/spec/models`), the endpoint (`protocol/spec/service/LedgerService.yaml`). The code that
    is generated from it (models, validation, routing, clients) needs no writing.
-3. **Rule.** The operation (`ledger/src/ledger/operations/<area>/<Operation>.cpp`) and, if the flows
-   or an account type change, the chart (`ledger/src/ledger/operations/chart/StandardCatalog.cpp`).
-4. **Tests.** The operation's test (`ledger/tests/<Area>Test.cpp`); a new operation also joins the
-   random operation stream (`ledger/tests/support/Scenario.cpp`), so the property and differential
+3. **Rule.** The operation (`src/ledger/operations/<area>/<Operation>.cpp`) and, if the flows
+   or an account type change, the chart (`src/ledger/operations/chart/StandardCatalog.cpp`).
+4. **Tests.** The operation's test (`tests/<Area>Test.cpp`); a new operation also joins the
+   random operation stream (`tests/support/Scenario.cpp`), so the property and differential
    tests run it.
 5. **Database.** A catalogue change (a new account type, operation, reason) is a new migration
    (`tools/boxpp db new …`, then `tools/boxpp db snapshot examples/ledger_service`).

@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoDepositReserve.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/casino/CasinoOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /casino/deposit/reserve on the `admin` server - reserve a qualifying deposit for a casino bonus.
 // CasinoDepositReserved: available → player_bonus_deposit(deposit).

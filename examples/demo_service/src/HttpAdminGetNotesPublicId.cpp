@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminGetNotesPublicId.hpp"
 
-#include "src/storage/NotesStorage.hpp"
+#include "storage/NotesStorage.hpp"
 
 // GET /notes/{public_id} on the `admin` HTTP server: derived types in a path
 // and a header. Declared in the spec as `http/admin/get/notes/{public_id}`: the

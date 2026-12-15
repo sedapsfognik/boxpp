@@ -14,7 +14,7 @@
 // Each function builds the entry of the operation it is named after from that operation's validated
 // request (casino::betPlaced takes CasinoBetPlaced, the endpoint /casino/bet/place). The reason is
 // the request's when it has one, else the operation's own. Each is in its own file,
-// ledger/src/ledger/operations/casino/<LedgerOperation>.cpp (CasinoBetPlaced.cpp).
+// src/ledger/operations/casino/<LedgerOperation>.cpp (CasinoBetPlaced.cpp).
 
 #include "CasinoBetPlaced.hpp"
 #include "CasinoBonusActivated.hpp"

@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpPublicGetPlayersPlayerIdWithdrawalRevision.hpp"
 
-#include "src/glue/LedgerReads.hpp"
+#include "glue/LedgerReads.hpp"
 
 // GET /players/{player}/withdrawal_revision on the `public` server: the entry of the player's
 // latest withdrawal request, absent if none (HANDOVER, D-R4).

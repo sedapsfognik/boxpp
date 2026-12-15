@@ -19,4 +19,4 @@ std::vector<Receipt> postEach(const std::vector<std::shared_ptr<Model>>& items, 
 
 } // namespace ledger_service
 
-#include "src/glue/Batch.tpp"
+#include "glue/Batch.tpp"

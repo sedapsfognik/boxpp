@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/WsPublicGetNote.hpp"
 
-#include "src/storage/NotesStorage.hpp"
+#include "storage/NotesStorage.hpp"
 
 // WebSocket server `public`, message GetNote — a PublicMessage with
 // `type_id: const 2`: the same connection as Echo, another type_id. Declared in

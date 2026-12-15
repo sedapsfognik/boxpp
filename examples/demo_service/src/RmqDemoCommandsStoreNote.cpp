@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoCommandsStoreNote.hpp"
 
-#include "src/storage/NotesStorage.hpp"
+#include "storage/NotesStorage.hpp"
 
 // Queue demo_commands, message StoreNote — a DemoCommand with
 // `type_id: const 2`: the same queue as EchoCommand, another type_id. The

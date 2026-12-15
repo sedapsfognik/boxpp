@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerCashOut.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/poker/PokerOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /poker/cash_out on the `admin` server - chips off a table: the table → available.
 // Cashout and LogicErrorRestore: player_in_play(table) → available.

@@ -1,5 +1,5 @@
 #include "generated/cpp/service/LedgerService/LedgerService.hpp"
-#include "src/glue/LedgerLifetime.hpp"
+#include "glue/LedgerLifetime.hpp"
 
 // LedgerService lifecycle hooks. boxpp creates and wires every resource the spec declares — the two
 // HTTP servers, the `ledger` PostgreSQL pool, the `payments` RabbitMQ connection — and the

@@ -32,7 +32,9 @@ domain — money — carried by boxpp end to end.
 | `protocol/spec/{models,types,enums}` | Requests, responses, payment events; `PlayerId`, `Cents`, `IdempotencyKey`; `Currency` |
 | `src/*.cpp` | One handler per endpoint: the business call only (auth, validation, JSON, logging are boxpp's) |
 | `src/glue/` | The ledger inside the service: built over boxpp's PostgreSQL pool (`LedgerLifetime.cpp`), outcomes → HTTP/RabbitMQ answers (`Receipts.cpp`, `RmqAnswers.cpp`), reads as the API's models (`LedgerReads.cpp`) |
-| `ledger/` | The ledger library: engine, chart, operations, reconciliation, PostgreSQL storage — [its README](ledger/README.md) |
+| `src/ledger/` | The ledger library: engine, chart, operations, reconciliation, PostgreSQL storage — [its README](src/ledger/README.md) |
+| `tests/` | The ledger's tests (`ledger_tests`), their helpers in `tests/support/` |
+| `tools/SeedSql.cpp` | `ledger_seed_sql`: writes the catalog rows into the migration |
 | `db/ledger/` | dbmate migrations and the committed schema snapshot the storage's sqlpp11 tables are generated from |
 | `infra/local/main.tf` | Terraform: PostgreSQL, RabbitMQ, migrations and the service, from the spec's `resources:` |
 | `scripts/story.sh` | A walk through the ledger against the running service |
@@ -132,6 +134,6 @@ the operation posted and answered (`receiptOfPosting(deposit::approved(body))`).
 
 - **A new endpoint**: add its key to `LedgerService.yaml`, its models under `protocol/spec`, and
   `src/<EndpointHeader>.cpp` with the handler macro. The build generates the rest.
-- **A new posting rule**: an operation in `ledger/src/ledger/operations/<module>/<LedgerOperation>.cpp`, with its test in `ledger/tests/`.
+- **A new posting rule**: an operation in `src/ledger/operations/<module>/<LedgerOperation>.cpp`, with its test in `tests/`.
 - **A schema change**: a new file in `db/ledger/migrations` (`tools/boxpp db new examples/ledger_service ledger <name>`),
   then `tools/boxpp db snapshot examples/ledger_service` and commit `schema.sql` with it.

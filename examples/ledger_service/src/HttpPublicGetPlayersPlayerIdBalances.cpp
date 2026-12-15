@@ -1,6 +1,6 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpPublicGetPlayersPlayerIdBalances.hpp"
 
-#include "src/glue/LedgerReads.hpp"
+#include "glue/LedgerReads.hpp"
 
 // GET /players/{player}/balances on the `public` server. The path's player has already been
 // validated as a PlayerId (a positive integer) — anything else was answered with 400.

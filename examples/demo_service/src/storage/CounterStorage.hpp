@@ -4,7 +4,7 @@
 // handlers call increment() and get the count or the error as a value.
 
 #include "generated/cpp/service/DemoService/DemoService.hpp"
-#include "src/storage/Counted.hpp"
+#include "storage/Counted.hpp"
 
 #include <string>
 

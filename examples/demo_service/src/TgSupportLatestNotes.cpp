@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/TgSupportLatestNotes.hpp"
 
-#include "src/storage/NotesStorage.hpp"
+#include "storage/NotesStorage.hpp"
 
 // Bot `support`, /notes <limit> — the LatestNotes command. The limit is
 // validated (1–20) before this body runs; the notes come from the `notes`

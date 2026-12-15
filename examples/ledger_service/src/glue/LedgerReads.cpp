@@ -1,4 +1,4 @@
-#include "src/glue/LedgerReads.hpp"
+#include "glue/LedgerReads.hpp"
 
 #include "generated/cpp/models/JournalEntryValidator.hpp"
 #include "generated/cpp/models/PlayerBalancesValidator.hpp"
@@ -7,14 +7,14 @@
 #include "generated/cpp/models/WithdrawalRevisionValidator.hpp"
 #include "generated/cpp/models/storage/AccountDataValidator.hpp"
 #include "generated/cpp/types/OwnerId.hpp"
+#include "glue/LedgerLifetime.hpp"
+#include "glue/RunningLedger.hpp"
+#include "glue/StorageFailureText.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/ReadResult.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
 #include "ledger/operations/Links.hpp"
 #include "ledger/operations/casino/RollbackLegs.hpp"
-#include "src/glue/LedgerLifetime.hpp"
-#include "src/glue/RunningLedger.hpp"
-#include "src/glue/StorageFailureText.hpp"
 
 #include <map>
 #include <optional>

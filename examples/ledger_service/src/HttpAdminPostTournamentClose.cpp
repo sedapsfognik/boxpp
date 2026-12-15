@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentClose.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/other/OtherOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /tournament/close on the `admin` server - the tournament is over: what is left in the pool → the house.
 // TournamentPoolClose: the pool's rest → house_fee_income; pool and issuer closed.

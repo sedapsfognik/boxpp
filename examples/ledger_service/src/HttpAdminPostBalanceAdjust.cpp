@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostBalanceAdjust.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/other/OtherOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /balance/adjust on the `admin` server: a manual correction by staff, against the house's
 // house_manual_adjustment account. The model guarantees a signed, non-zero amount; the actor, the

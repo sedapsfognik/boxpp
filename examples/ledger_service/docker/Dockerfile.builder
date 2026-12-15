@@ -152,7 +152,7 @@ RUN redis-server --daemonize yes --loglevel warning && \
     /app/build/boxpp/core/boxpp_core_tests --gtest_color=yes && \
     LEDGER_TEST_POSTGRES_HOST=127.0.0.1 LEDGER_TEST_POSTGRES_USER=ledger LEDGER_TEST_POSTGRES_PASSWORD=ledger \
     LEDGER_TEST_POSTGRES_REQUIRED=1 GTEST_COLOR=1 CLICOLOR_FORCE=1 TERM=xterm-256color \
-    /app/build/ledger/ledger_tests --gtest_color=yes
+    /app/build/ledger_tests --gtest_color=yes
 
 # -----------------------------------------------------------------------------
 # Runtime

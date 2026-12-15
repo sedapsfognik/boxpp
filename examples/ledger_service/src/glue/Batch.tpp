@@ -1,6 +1,6 @@
 #pragma once
 
-#include "src/glue/Receipts.hpp"
+#include "glue/Receipts.hpp"
 
 namespace ledger_service
 {
