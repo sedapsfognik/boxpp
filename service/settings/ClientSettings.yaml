@@ -1,0 +1,28 @@
+name: ClientSettings
+type: object
+description: >
+  Where a service this one calls is: one entry per name the service spec declares in
+  `resources.clients` (its `client/<name>` key says which service and server). The generated
+  base builds the client from it over the service's one HTTP transport.
+
+properties:
+  name:
+    type: string
+    pattern: "[a-z][a-z0-9_]*"
+    maxLength: 64
+    description: >
+      The client's name — one of the names the service spec declares in
+      `resources.clients` (e.g. `ledger_admin`).
+  base_url:
+    type: string
+    minLength: 1
+    description: The server's address, e.g. http://ledger-admin:9181 (no trailing slash)
+  api_key:
+    type: optional<string>
+    description: >
+      Sent on the endpoints the called spec marks `authorization: api_key`, in the header the
+      `client/<name>` key names (X-Api-Key unless it says otherwise). A secret: never commit a
+      real one.
+  timeout:
+    type: ms
+    description: How long one call may take, in milliseconds

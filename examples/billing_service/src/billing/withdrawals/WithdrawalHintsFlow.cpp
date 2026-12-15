@@ -26,7 +26,7 @@ namespace
 
 InadmissibleMethod inadmissibleOf(const WithdrawalMethod& method, const WithdrawalLimitVerdict& verdict) noexcept
 {
-  return expectValid(InadmissibleMethodValidator::create(InadmissibleMethod::Fields{
+  return expectValid(InadmissibleMethodValidator::create({
                        .id      = method.player_payment_method_id(),
                        .account = method.account(),
                        .limit   = verdict.crossed_limit(),
@@ -128,7 +128,7 @@ boxpp::Outcome<WithdrawalHints> hintsOf(const BillingService& billing,
     }
     for (const WithdrawalMethod& method : *allowed.value)
     {
-      cleared.push_back(expectValid(ClearedMethodValidator::create(ClearedMethod::Fields{
+      cleared.push_back(expectValid(ClearedMethodValidator::create({
                                       .id      = method.player_payment_method_id(),
                                       .account = method.account(),
                                     }),
@@ -150,7 +150,7 @@ boxpp::Outcome<WithdrawalHints> hintsOf(const BillingService& billing,
   // TODO(billing): today `cleared_withdrawal_methods` is in the answer only when optional methods were
   // looked for; here it is always there (empty otherwise). Swagger describes it as an object keyed by
   // provider; the code returns a list (bug B18). Today: WithdrawalAPI.cpp:2775-2777.
-  return boxpp::Outcome<WithdrawalHints>::of(expectValid(WithdrawalHintsValidator::create(WithdrawalHints::Fields{
+  return boxpp::Outcome<WithdrawalHints>::of(expectValid(WithdrawalHintsValidator::create({
                                                            .mandatory_withdrawal_methods   = offered,
                                                            .allowed_withdrawal_amount      = allowance.allowed(),
                                                            .inadmissible_mandatory_methods = inadmissibleMandatory,
@@ -167,7 +167,7 @@ boxpp::Outcome<WithdrawalHints>
 withdrawalHints(const BillingService& billing, const billing_api::PlayerId& player, const WithdrawalHintsRequest& request) noexcept
 {
   // TODO(billing): review — changed from today: the player comes from the path (today the JWT).
-  const MoneyConfig moneyConfig                      = expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
+  const MoneyConfig moneyConfig                      = expectValid(MoneyConfigValidator::create({
                                                                      .money_type_id = request.money_type_id(),
                                                                      .currency_id   = request.currency_id(),
                                               }),

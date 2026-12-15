@@ -23,7 +23,7 @@ std::optional<boxpp::Failure> enqueue(BillingTx& tx, const std::string& routingK
   {
     return internal("an event doesn't fit the outbox (routing key '" + routingKey + "')");
   }
-  const boxpp::Outcome<billing_api::OutboxRowId> added = tx.addEvent(expectValid(NewEventOutboxDataValidator::create(NewEventOutboxData::Fields{
+  const boxpp::Outcome<billing_api::OutboxRowId> added = tx.addEvent(expectValid(NewEventOutboxDataValidator::create({
                                                                                    .routing_key = *key,
                                                                                    .payload     = *contents,
                                                                                  }),
@@ -35,8 +35,7 @@ std::optional<boxpp::Failure> enqueue(BillingTx& tx, const std::string& routingK
 
 std::optional<boxpp::Failure> rowRecorded(BillingTx& tx, const BillingSettings& settings, const PaymentTransactionData& row) noexcept
 {
-  const PaymentTransactionRecorded event =
-    expectValid(PaymentTransactionRecordedValidator::create(PaymentTransactionRecorded::Fields{.row = row}), "PaymentTransactionRecorded");
+  const PaymentTransactionRecorded event = expectValid(PaymentTransactionRecordedValidator::create({.row = row}), "PaymentTransactionRecorded");
   return enqueue(tx, settings.transaction_events_routing_key(), jsonOf<PaymentTransactionRecorded, PaymentTransactionRecordedValidator>(event));
 }
 
@@ -47,7 +46,7 @@ std::optional<boxpp::Failure> balanceUpdated(BillingTx& tx, const BillingSetting
 
 std::optional<boxpp::Failure> fiscalReceiptRequested(BillingTx& tx, const BillingSettings& settings, const std::string& requestJson) noexcept
 {
-  const boxpp::CreateResult<FiscalReceiptRequested> event = FiscalReceiptRequestedValidator::create(FiscalReceiptRequested::Fields{.request = requestJson});
+  const boxpp::CreateResult<FiscalReceiptRequested> event = FiscalReceiptRequestedValidator::create({.request = requestJson});
   if (!event.model)
   {
     return internal("a fiscal receipt request isn't JSON: " + event.error.value_or(""));

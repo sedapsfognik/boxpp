@@ -32,7 +32,7 @@ FundsOrZero depositFeeOf(BillingService& billing, const PspData& psp, billing_ap
   const boxpp::Outcome<std::int64_t> converted =
     entryCurrency == base ? billing.exchange().toBase(cents, psp.currency_id()) : boxpp::Outcome<std::int64_t>::of(cents);
   const bool inBase = entryCurrency == base && converted.ok();
-  return expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+  return expectValid(FundsOrZeroValidator::create({
                        .money_type_id = billing_api::MoneyType::RealMoney,
                        .currency_id   = inBase ? base : psp.currency_id(),
                        .amount        = deposits::nonNegativeCents(inBase ? *converted.value : cents),
@@ -118,7 +118,7 @@ boxpp::Outcome<CashierPsps> cashierPsps(BillingService& billing, const billing_a
                                  depositFeeOf(billing, **psp, hints.currency_id()),
                                  billing.serviceSettings().max_deposit_hints()));
   }
-  return boxpp::Outcome<CashierPsps>::of(expectValid(CashierPspsValidator::create(CashierPsps::Fields{.psps = entries}), "CashierPsps"));
+  return boxpp::Outcome<CashierPsps>::of(expectValid(CashierPspsValidator::create({.psps = entries}), "CashierPsps"));
 }
 
 } // namespace billing::cashier

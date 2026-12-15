@@ -29,7 +29,7 @@ namespace
 
 PostingAnswer answerOf(billing_api::PostingVerdict verdict, std::optional<billing_api::PostingResult> result, std::optional<std::string> error) noexcept
 {
-  return expectValid(PostingAnswerValidator::create(PostingAnswer::Fields{
+  return expectValid(PostingAnswerValidator::create({
                        .verdict = verdict,
                        .result  = result,
                        .error   = std::move(error),
@@ -78,19 +78,13 @@ PostingAnswer sendAs(const LedgerPostingData& posting, const Send& send) noexcep
 
 } // namespace
 
-LedgerPort::LedgerPort(std::shared_ptr<billing_api::LedgerServiceAdminClient> admin, std::shared_ptr<billing_api::LedgerServicePublicClient> reads) noexcept
-  : admin_(std::move(admin))
-  , reads_(std::move(reads))
+LedgerPort::LedgerPort(billing_api::LedgerServiceAdminClient& admin, billing_api::LedgerServicePublicClient& reads) noexcept : admin_(admin), reads_(reads)
 {
 }
 
 PostingAnswer LedgerPort::post(const LedgerPostingData& posting) const noexcept
 {
-  if (!admin_)
-  {
-    return answerOf(billing_api::PostingVerdict::Unavailable, std::nullopt, "no ledger client");
-  }
-  billing_api::LedgerServiceAdminClient& admin = *admin_;
+  billing_api::LedgerServiceAdminClient& admin = admin_;
   switch (posting.call())
   {
     case billing_api::LedgerCall::DepositApprove:
@@ -136,11 +130,7 @@ PostingAnswer LedgerPort::post(const LedgerPostingData& posting) const noexcept
 
 boxpp::Outcome<billing_api::Cents> LedgerPort::availableBalance(const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) const noexcept
 {
-  if (!reads_)
-  {
-    return boxpp::Outcome<billing_api::Cents>::fail(unavailable("no ledger client"));
-  }
-  const boxpp::ClientResult<PlayerBalances> balances = reads_->playerBalances({.player_id = player});
+  const boxpp::ClientResult<PlayerBalances> balances = reads_.playerBalances({.player_id = player});
   if (!balances.ok() || !balances.data)
   {
     return boxpp::Outcome<billing_api::Cents>::fail(unavailable("the ledger's balances: " + balances.error.value_or("no answer")));

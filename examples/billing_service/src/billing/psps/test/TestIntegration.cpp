@@ -129,7 +129,7 @@ boxpp::Outcome<DepositStarted> TestIntegration::requestDeposit(const DepositCont
   // TODO(billing): the Test provider's "payment page" is the platform's site, hard-coded as today.
   // Today: TestsPspAPI.cpp:141.
   const std::optional<billing_api::Url> url = billing_api::Url::create(std::string("https://pokercasta.com")).value;
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = url,
                                                           .transaction_id   = context.requested_row_id(),
@@ -187,7 +187,7 @@ boxpp::Outcome<PspAnswer> TestIntegration::requestWithdrawal(BillingTx& tx, cons
     {"id", recorded.value->id().value()},
     {"uuid", recorded.value->uuid().value()},
   };
-  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{
+  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create({
                                                      .answer = answer.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
                                                    }),
                                                    "PspAnswer"));

@@ -4,7 +4,8 @@ A double-entry ledger as a boxpp service: HTTP `public` (reads) and `admin` (pos
 `payments` (payment events in, `EntryPosted` out), `chron/reconcile`, PostgreSQL `ledger`. The spec
 is `protocol/spec/service/LedgerService.yaml`; handlers are `src/<EndpointHeaderName>.cpp`;
 `src/LedgerService.hpp` is the service class over the generated `LedgerServiceBase`, the one entry
-point to the business logic: it holds the engine as members (built in `onInit()`, no globals), has
+point to the business logic: it holds the engine as members (built in its constructor from the settings `main()` checked with
+`LedgerService::validate()`; `onInit()` only checks the chart against the database; no globals), has
 one method per operation (defined by area in `src/LedgerService<Area>.cpp`) and turns outcomes into
 Receipts and `boxpp::Outcome`s. The engine is the library in `src/ledger/` (its own README), its tests in `tests/`.
 `README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the
@@ -179,8 +180,9 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   (`CoreTest.cpp`, `Chart.MigrationCatalogRowsMatchTheChartAndEnums`).
 - Every posting endpoint takes a list (`array<Model>`) and answers 207 Multi-Status with a list of
   Receipts, each its item's status (refusals and `Unavailable` included; never a 5xx for one item):
-  the handler is `return Result::multiStatus(service.postEach(items, &LedgerService::<operation>));`
-  (`src/LedgerService.tpp`) over the operation's method, which is one line,
+  the handler is `return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::<operation>));`
+  (boxpp's `EachOf.hpp`; an empty item answers `emptyItemAnswer()`, a Receipt refused as Invalid)
+  over the operation's method, which is one line,
   `return receiptOfPosting(ledger::operations::<area>::<fn>(request));`, so every outcome becomes
   the same Receipt (`refusedReceipt()` for what the service refuses itself, a rollback's missing
   target). Every other handler is `return Result::of(service.<method>(…));` (reads:

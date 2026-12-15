@@ -22,6 +22,7 @@
 #include <vector>
 
 #include <boxpp/EnumConversions.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 #include <spdlog/spdlog.h>
 
 namespace billing::psps::payplace
@@ -64,7 +65,7 @@ baseCentsOf(BillingService& billing, const std::optional<std::int64_t>& cents, c
 bool settleHold(billing_api::PayplaceApiApiClient& client, const PayplaceInvoicePath::Fields& path, bool capture, const std::string& uuid) noexcept
 {
   const PayplaceInvoiceRef::Fields reference{
-    .data = expectValid(PayplaceInvoiceRefDataValidator::create(PayplaceInvoiceRefData::Fields{
+    .data = expectValid(PayplaceInvoiceRefDataValidator::create({
                           .id   = path.id,
                           .type = billing_api::toStringStd(billing_api::PayplaceTrxType::PaymentInvoices),
                         }),
@@ -233,7 +234,7 @@ std::optional<boxpp::Failure> runPreauth(BillingService& billing) noexcept
     return std::nullopt;
   }
   // Card payin credentials for every hold, Apple/Google Pay's too (PayplaceCardPp.cpp:48).
-  const std::shared_ptr<billing_api::PayplaceApiApiClient> client = clientFor(billing.transport(), *settings, settings->card().payin());
+  const std::shared_ptr<billing_api::PayplaceApiApiClient> client = clientFor(billing.clientTransport(), *settings, settings->card().payin());
 
   // Every payment whose latest row is DepositWebhookAuthPending, of PayplaceCard or PayplaceAppleGooglePay
   // (PayplaceCardPp.cpp:54-84). NOTE (today): only card deposits wait for a hold (payplace.md N3).

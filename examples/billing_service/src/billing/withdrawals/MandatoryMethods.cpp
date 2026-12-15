@@ -22,7 +22,7 @@ std::optional<FundsOrZero> fundsOrZero(billing_api::MoneyType moneyType, billing
   {
     return std::nullopt;
   }
-  const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create(FundsOrZero::Fields{
+  const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
     .money_type_id = moneyType,
     .currency_id   = currency,
     .amount        = *cents,
@@ -72,7 +72,7 @@ boxpp::Outcome<std::vector<WithdrawalMethod>> mandatoryMethods(const std::vector
       {
         return boxpp::Outcome<std::vector<WithdrawalMethod>>::fail(internal("deposit row " + std::to_string(row.id().value()) + " has a negative amount"));
       }
-      const boxpp::CreateResult<WithdrawalMethod> method = WithdrawalMethodValidator::create(WithdrawalMethod::Fields{
+      const boxpp::CreateResult<WithdrawalMethod> method = WithdrawalMethodValidator::create({
         .deposit_id               = row.id(),
         .player_payment_method_id = *row.player_payment_method_id(),
         .psp_id                   = row.psp_id(),

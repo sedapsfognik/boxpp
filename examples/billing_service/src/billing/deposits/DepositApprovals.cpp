@@ -30,13 +30,13 @@ using json = nlohmann::json;
 std::optional<boxpp::Failure>
 announce(BillingTx& tx, const BillingSettings& settings, billing_api::PspId psp, const PaymentTransactionData& approved, const PspAnswer& answer) noexcept
 {
-  const FundsOrZero delta    = expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+  const FundsOrZero delta    = expectValid(FundsOrZeroValidator::create({
                                              .money_type_id = approved.money_type_id(),
                                              .currency_id   = approved.currency_id(),
                                              .amount        = nonNegativeCents(approved.amount().value()),
                                         }),
                                         "FundsOrZero");
-  const BalanceUpdated event = expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+  const BalanceUpdated event = expectValid(BalanceUpdatedValidator::create({
                                              .player_id        = approved.player_id(),
                                              .reason           = billing_api::UpdateBalanceReason::DepositApproveByPp,
                                              .transaction_uuid = approved.uuid(),

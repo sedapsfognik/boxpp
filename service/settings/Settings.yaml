@@ -3,7 +3,7 @@ type: object
 description: >
   Service settings. `base` is always required. Every other section is a list of
   named resources of one kind (`http`, `mysql`, `postgres`, `redis`,
-  `rabbitmq`, `websocket`, `tgbot`); each entry's `name` is one of the names the
+  `rabbitmq`, `websocket`, `tgbot`, `clients`); each entry's `name` is one of the names the
   service spec declares for that kind in its `resources:` block.
 
   The spec decides what must be configured: every declared resource needs an
@@ -36,9 +36,12 @@ properties:
   tgbot:
     type: optional<array<TgBotSettings>>
     description: Telegram bots, one per declared `resources.tgbot` name
+  clients:
+    type: optional<array<ClientSettings>>
+    description: The services it calls, one per declared `resources.clients` name
   service:
     type: optional<json>
     description: >
       The service's own settings, as the model its spec names (`settings:
       <Model>`); required when the spec names one, refused when it doesn't.
-      The generated service validates it when it starts.
+      The generated base's validate() checks it before the service is built.

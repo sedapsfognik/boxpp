@@ -5,8 +5,6 @@
 #include "generated/cpp/models/account/LimitCheckRequest.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
 
-#include <memory>
-
 #include <boxpp/service/Outcome.hpp>
 
 namespace billing_api
@@ -23,7 +21,8 @@ namespace billing
 class PlayerDirectory
 {
 public:
-  explicit PlayerDirectory(std::shared_ptr<billing_api::AccountServiceApiPrivateClient> client) noexcept;
+  /// The service's `account_service` client, which outlives it.
+  explicit PlayerDirectory(billing_api::AccountServiceApiPrivateClient& client) noexcept;
 
   /// The player's e-mail, language, traffic country, KYC data and limits. NotFound for an unknown
   /// player; Unavailable when account_service doesn't answer.
@@ -34,7 +33,7 @@ public:
   boxpp::Outcome<LimitCheckAnswer> checkLimits(const LimitCheckRequest::Fields& request) const noexcept;
 
 private:
-  std::shared_ptr<billing_api::AccountServiceApiPrivateClient> client_;
+  billing_api::AccountServiceApiPrivateClient& client_;
 };
 
 } // namespace billing

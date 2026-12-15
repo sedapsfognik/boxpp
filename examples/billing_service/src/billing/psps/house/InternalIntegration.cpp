@@ -128,7 +128,7 @@ boxpp::Outcome<DepositStarted> InternalIntegration::requestDeposit(const Deposit
       {
         return boxpp::Outcome<DepositStarted>::fail(*recorded.failure);
       }
-      return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+      return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                               .transaction_uuid = uuid,
                                                               .url              = std::nullopt,
                                                               .transaction_id   = context.requested_row_id(),

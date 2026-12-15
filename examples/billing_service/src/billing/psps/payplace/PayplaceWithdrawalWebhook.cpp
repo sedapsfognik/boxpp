@@ -136,7 +136,7 @@ boxpp::Outcome<std::vector<PayplaceFiscalPayout>> fiscalPayoutsOf(const Payplace
     {
       return boxpp::Outcome<std::vector<PayplaceFiscalPayout>>::fail(internal("Payout currency is unknown: '" + item.currency().value_or("") + "'"));
     }
-    payouts.push_back(expectValid(PayplaceFiscalPayoutValidator::create(PayplaceFiscalPayout::Fields{
+    payouts.push_back(expectValid(PayplaceFiscalPayoutValidator::create({
                                     .rrn           = *item.rrn(),
                                     .approval_code = *item.approval_code(),
                                     .funds         = fiscalFunds(billing_api::MoneyType::RealMoney, *currency, *cents),
@@ -247,7 +247,7 @@ boxpp::Outcome<PaymentTransactionData> recordPayout(BillingService& billing,
   const bool paid   = *type == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider;
   const bool isCard = psp == billing_api::PspId::PayplaceCard;
   const boxpp::Outcome<std::vector<PayplaceFiscalPayout>> payouts =
-    paid && isCard ? fiscalPayoutsOf(attributes) : boxpp::Outcome<std::vector<PayplaceFiscalPayout>>::of(std::vector<PayplaceFiscalPayout>{});
+    paid && isCard ? fiscalPayoutsOf(attributes) : boxpp::Outcome<std::vector<PayplaceFiscalPayout>>::of({});
   if (!payouts.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*payouts.failure);
@@ -345,7 +345,7 @@ boxpp::Outcome<PaymentTransactionData> recordPayout(BillingService& billing,
   }
   const std::optional<PayplacePaymentCard>& card = attributes.payload() ? attributes.payload()->payment_card() : std::nullopt;
   const PayplaceFiscalReceipt receipt =
-    expectValid(PayplaceFiscalReceiptValidator::create(PayplaceFiscalReceipt::Fields{
+    expectValid(PayplaceFiscalReceiptValidator::create({
                   .type             = static_cast<std::int32_t>(billing_api::toInt(billing_api::PayplaceFiscalRequestType::Withdraw)),
                   .transaction_uuid = *uuid,
                   .psp              = static_cast<std::int32_t>(billing_api::toInt(psp)),

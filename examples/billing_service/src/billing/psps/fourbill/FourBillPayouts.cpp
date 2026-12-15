@@ -130,7 +130,7 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
   const FourBillSettings& settings               = gateway.settings();
   const FourBillMethodSettings& method           = gateway.methodSettings();
   const std::string uuid                         = original.uuid().value();
-  const boxpp::CreateResult<FourBillPoint> point = FourBillPointValidator::create(FourBillPoint::Fields{
+  const boxpp::CreateResult<FourBillPoint> point = FourBillPointValidator::create({
     .return_url   = std::nullopt,
     .callback_url = withUuid(settings.withdrawal_webhook_url().value(), uuid),
   });
@@ -138,7 +138,7 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
   {
     return unknownFailure(point.error.value_or("the point is refused"));
   }
-  const boxpp::CreateResult<FourBillCreatePayoutRequest> made = FourBillCreatePayoutRequestValidator::create(FourBillCreatePayoutRequest::Fields{
+  const boxpp::CreateResult<FourBillCreatePayoutRequest> made = FourBillCreatePayoutRequestValidator::create({
     .auth                    = *auth,
     .payer                   = *payer.value,
     .account_id              = settings.account_id(),
@@ -204,7 +204,7 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
   // Today the dispatch notifies after its commit (WithdrawalAPI.cpp:1318-1328); here in the same transaction.
   // TODO(billing): today's notification also carries pix and documentId, which notifyBalanceUpdated drops
   // (BalanceController.cpp:3487-3488); BalanceUpdated has no field for them.
-  const BalanceUpdated notification = expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+  const BalanceUpdated notification = expectValid(BalanceUpdatedValidator::create({
                                                     .player_id         = original.player_id(),
                                                     .reason            = billing_api::UpdateBalanceReason::WithdrawalRequestApproveByPp,
                                                     .transaction_uuid  = original.uuid(),
@@ -222,7 +222,7 @@ boxpp::Outcome<PspAnswer> requestPayout(BillingService& billing, const FourBillG
   {
     return boxpp::Outcome<PspAnswer>::fail(*evented);
   }
-  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{
+  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create({
                                                      .answer = jsonText(nlohmann::json{{"withdrawal_info", "withdrawal requested succesfully"}}),
                                                    }),
                                                    "PspAnswer"));

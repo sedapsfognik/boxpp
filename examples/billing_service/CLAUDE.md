@@ -20,8 +20,12 @@ through its generated client.
   (`cmake/BillingProtocol.cmake`).
 - `src/BillingService.hpp` (+ `BillingService*.cpp` by area) — the service class over the generated
   `BillingServiceBase`: the one entry point to the business logic and the owner of everything billing works
-  with (its settings, the storage, the ledger, account_service, the exchange rates, the providers'
-  integrations), built in its constructor; `main.cpp` constructs it. One method per operation, answering
+  with (the storage, the ledger, account_service, the exchange rates, the providers' integrations), built
+  in its constructor from the settings `main.cpp` checked (`BillingService::validate`). The base holds
+  billing's settings (`settings: BillingSettings`, the settings JSON's `service` section,
+  `serviceSettings()`), the clients of the services billing calls (`resources.clients`: `ledgerAdminClient()`,
+  `ledgerPublicClient()`, `accountServiceClient()`, `exchangeRatesClient()`) and the one HTTP transport
+  every client shares (`clientTransport()`, which the providers' signing transports wrap). One method per operation, answering
   a `boxpp::Outcome` whose failure kind is the status the endpoint answers today (`answered()` and the
   `as400Or503`… folds). No globals.
 - `src/Http*.cpp`, `src/Chron*.cpp` — one handler per endpoint: `BillingService& service` first, one call,

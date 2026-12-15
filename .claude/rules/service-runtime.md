@@ -17,26 +17,45 @@ A service is three layers: the triggers (one handler file per endpoint), the bus
 class the team writes) and the storage (one class, below).
 
 - The spec `name: <Name>` generates `<Name>Base : public boxpp::BaseService`
-  (`<Name>Base.hpp` / `.cpp`): a typed accessor per declared resource, `serviceSettings()`, the
-  `setup*Routes()` functions and `using GeneratedBase = <Name>Base`. Its constructor is protected and
+  (`<Name>Base.hpp` / `.cpp`): `ValidSettings` and `validate()`, a typed accessor per declared
+  resource and client, `serviceSettings()`, the `setup*Routes()` functions and
+  `using GeneratedBase = <Name>Base`. Its constructor is protected and takes a `ValidSettings`, and
   it leaves `onInit()` / `onShutdown()` pure, so it is never constructed on its own.
 - The team writes `class <Name> final : public <Name>Base` (`src/<Name>.hpp`, its methods in
   `src/<Name>.cpp` and, by area, `src/<Name><Area>.cpp`): the one entry point to the business
-  logic. It holds what the logic needs as members (its storage, its clients, its domain objects),
-  built in its constructor (a member keeps the base and takes a resource per call, since the
-  resources exist only after `start()`), overrides `onInit()` / `onShutdown()`, and has one method
+  logic. It holds what the logic needs as members (its storage, its domain objects), built in its
+  constructor, where `serviceSettings()`, the clients and every resource's settings are already
+  there (a member keeps the base and takes a resource per call, since the connections exist only
+  after `start()`); there is no member that is only valid after `onInit()`. It overrides `onInit()`
+  / `onShutdown()`, and has one method
   per operation, taking and returning generated models (`boxpp::Outcome<T>` where it may fail).
   Nothing a handler reaches is global.
-- `main()` reads the settings JSON with `SettingsValidator::create<NlohmannJsonReader>`,
-  constructs the written class and calls `start()` (`examples/demo_service/main.cpp`).
+- `main()` reads the settings JSON with `SettingsValidator::create<NlohmannJsonReader>`, checks it
+  against the spec with `<Name>::validate(settings)` (a `boxpp::ValueResult<ValidSettings>`; its
+  error lists every problem), constructs the written class from the `ValidSettings` and calls
+  `start()` (`examples/demo_service/main.cpp`). **The settings are checked before the service
+  exists**: every declared resource and client has its entry and nothing else does
+  (`BaseService::settingsProblems`), and the `service` section is the spec's `settings:` model (or
+  absent when it names none). Only `validate()` makes a `ValidSettings`, so a service is never built
+  from settings it can't run with, and `serviceSettings()` is never empty.
 - `BaseService` owns every resource: the HTTP servers (`HttpServiceBase`, one per
   `resources.http` name), MySQL, PostgreSQL, Redis, RabbitMQ, the WebSocket
-  servers, the Telegram bots and the chron scheduler.
+  servers, the Telegram bots and the chron scheduler, and the one HTTP transport
+  (`clientTransport()`, a `CurlTransport`: kept-alive connections) every client of the service
+  shares.
+- **Clients** (`resources.clients`, `spec-dialect.md`): the generated base builds each declared
+  client in its constructor (`<name>Client()`, its settings entry `<name>ClientSettings()`) over
+  `clientTransport()`, from the settings entry's `base_url`, `api_key` (in the header the
+  `client/<name>` key names) and `timeout`. A client the spec can't express (a provider's API
+  behind a signing transport, optional per settings) is built by the service over
+  `clientTransport()` too, never over a transport of its own. The client classes come from the
+  called service's spec (`boxpp cpp-client`, in `generated/cpp/clients/`); the generated base only
+  declares them in its header and links the library that holds them (`<Name>_generated_code`).
 
 ## Resources (`DeclaredResources.hpp`, `NamedResources.hpp`)
 
-- Spec `resources:` ↔ settings: one list per kind, entries with `name`.
-  `start()` refuses to start, logging every problem, when:
+- Spec `resources:` ↔ settings: one list per kind (`clients` too), entries with `name`.
+  `validate()` refuses the settings, listing every problem, when:
   - a declared name has no settings entry
   - a settings entry isn't declared
   - two entries share a name
@@ -57,22 +76,19 @@ class the team writes) and the storage (one class, below).
 `start()` runs these steps in order:
 
 1. Lifecycle (crash handler, signals).
-2. The settings ↔ declared-resources check, then `loadServiceSettings()`: the generated service of
-   a spec with `settings: <Model>` validates the `service` section into the model
-   (`serviceSettings()`); without one, a `service` section is refused.
-3. Logs the settings, without secrets.
-4. Connects MySQL, then PostgreSQL, then Redis.
-5. RabbitMQ: connect, `setupRmqRoutes()`, start each loop.
-6. WebSocket: create, `setupWsRoutes()`, start.
-7. Telegram: create, `setupTgBotRoutes()`, start (a failed `getMe` fails).
-8. Chron: `setupChronRoutes()` (the jobs are registered, not started).
-9. HTTP: create, `setupHttpRoutes()`, then `init` and `start` each server
-   (`serveThreaded`, non-blocking).
-10. **`onInit()` last**, when every resource is up.
-11. The chron scheduler starts, so a job (`runOnStart` included) sees what
-    `onInit()` prepared, unless `base.chron_enabled` is false: with several
-    replicas, exactly one instance runs the jobs.
-12. Waits for a signal, then calls `stop()`.
+2. Logs the settings, without secrets (they were checked before the service was built:
+   `validate()`, above).
+3. **Connects** (`connect()`): MySQL, then PostgreSQL, then Redis, then RabbitMQ (connected, its
+   event loop not running yet); creates the WebSocket and HTTP servers and the Telegram bots without
+   serving; registers the chron jobs (`setupChronRoutes()`, not started).
+4. **`onInit()`**: the service's checks, with every connection up and **nothing served yet**, so no
+   request, message, command or job reaches a service whose checks failed. False stops it.
+5. **Serves** (`serve()`): RabbitMQ `setupRmqRoutes()` and each loop; WebSocket `setupWsRoutes()` and
+   start; Telegram `setupTgBotRoutes()` and start (a failed `getMe` fails); HTTP `setupHttpRoutes()`,
+   then `init` and `start` each server (`serveThreaded`, non-blocking).
+6. The chron scheduler starts, so a job (`runOnStart` included) sees what `onInit()` prepared,
+   unless `base.chron_enabled` is false: with several replicas, exactly one instance runs the jobs.
+7. Waits for a signal, then calls `stop()`.
 
 Any failure returns `false`. Never add a path that logs an error and carries on.
 
@@ -114,13 +130,18 @@ into `boxpp_service_models` (`service/CMakeLists.txt`). `<boxpp/service/Failures
 builders (`boxpp::notFound(message[, code])`, …), `failureStatus(kind)` (400, 404, 409, 503, 502,
 500) and `failureText`; `<boxpp/service/Outcome.hpp>` the value-or-failure (`of`, `fail`, `ok()`,
 `value`, `failure`; `Outcome<void>` for no value; `of(CreateResult)` makes a refused model an
-Internal failure). Each transport's result answers one: the generated HTTP `Result::of(outcome)` /
+Internal failure, and is a template so that a braced `of({})` is always `of(T)`). Each transport's result answers one: the generated HTTP `Result::of(outcome)` /
 `Result::failed(failure)` answer the status the kind maps to **only when the endpoint declares it**
 (`json::Error`, with the message and code, or `none`), otherwise boxpp's 500 with the failure logged
 (an Internal failure always); `WsResult::of` / `failed` reply with the kind's status as the code (an
 Internal one as "internal error", logged); `RmqResult::of` / `failed` retry an Unavailable failure and
 nack every other; `ChronResult::of` logs it as the job's error. Never add a mapping from a failure to
 a status in a service: it is `failureStatus`'s.
+
+**A batch is answered item by item: `boxpp::eachOf`** (`EachOf.hpp`). A list body (`items`) whose
+2xx is a 207 is `Result::multiStatus(boxpp::eachOf(service, items, &S::operation))`: one answer per
+item, in order, from the service's per-item method; an empty item (never, once validated) answers the
+service's `emptyItemAnswer()`. A service never writes its own loop for it.
 
 **Handler bodies return errors and never try/catch; a guard catches what escapes.** A handler
 returns its transport's error (`Result::of(outcome)`, `Result::<status>(…)`, `WsResult::makeError`,
@@ -172,6 +193,14 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - **The storage is written by AI and performance-tested**, so its size is not a concern: one
   header and one `.cpp` (with `detail/` helpers) may grow as large as the data needs. There is no
   storage spec or generator; the tables it uses are generated from the committed `schema.sql`.
+- **A PostgreSQL transaction is `boxpp::SqlTransaction`** (`databases/SqlTransaction.hpp`): a borrowed
+  connection, `begin(lockTimeout)`, the statements through `run<T>()` / `guarded()` (the one catch
+  of sqlpp11, its exceptions a `Failure` naming the database: Unavailable for a broken connection or a
+  dead transaction, Internal otherwise), `commit()` / `rollback()`, rolled back if dropped open. A
+  storage never writes its own BEGIN/COMMIT runner or sqlpp11 catch around it (billing's
+  `BillingStorage` uses it). The ledger's `PostgresTx` is the exception, on purpose: it sends BEGIN
+  with its first statement and COMMIT with its last (libpq pipeline, one round trip each), and its
+  failures are the engine's `StorageFault`s (Duplicate, Retryable), which its retry loop needs.
 - Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the generated
   base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
   plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the
@@ -217,8 +246,9 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 
 ## Settings contract (`service/settings/*.yaml`)
 
-- `Settings.yaml` holds `base`, one `optional<array<…>>` per resource kind, and `service`
-  (`optional<json>`): the service's own settings, typed by the model its spec names.
+- `Settings.yaml` holds `base`, one `optional<array<…>>` per resource kind (`clients`:
+  `ClientSettings`, the services it calls), and `service` (`optional<json>`): the service's own
+  settings, typed by the model its spec names, checked by the generated `validate()`.
   The generated headers exist only in the build tree
   (`boxpp_service_settings_codegen`).
 - Adding an optional field is compatible. Adding a required field, or renaming,

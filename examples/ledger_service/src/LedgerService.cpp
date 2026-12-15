@@ -32,9 +32,11 @@
 //
 // The base (LedgerServiceBase, over boxpp::BaseService) creates, wires and runs every resource the
 // spec declares — the two HTTP servers, the `ledger` and `ledger_replica` PostgreSQL pools, the
-// `payments` RabbitMQ connection — plus the chron scheduler. onInit() runs LAST, when the pools are
-// up and the settings read, and builds the engine over them; until it has (the servers already
-// serve), and once onShutdown() ran, the ledger refuses everything as values.
+// `payments` RabbitMQ connection — plus the chron scheduler. The constructor builds the ledger from
+// the settings main() validated: the chart, the storages over the two pools (a connection is
+// borrowed per transaction, once start() connected them) and the engine. onInit() runs when the pools
+// are up and before anything is served: it checks the chart against the database and refuses to start
+// when they differ.
 
 namespace
 {
@@ -90,11 +92,28 @@ bool chartIsValid(const ledger::Catalog* catalog) noexcept
 
 } // namespace
 
-LedgerService::LedgerService(Settings::CPtr settings) noexcept
-  : LedgerServiceBase(std::move(settings))
+LedgerService::LedgerService(const ValidSettings& settings) noexcept
+  : LedgerServiceBase(settings)
   , catalog_(ledger::chart::standardCatalog())
-  , inertLedger_(nullptr, nullptr, ledgerOptions(0))
+  , storage_(std::make_shared<ledger::pg::PostgresStorage>(
+      [this]() noexcept
+      {
+        return leaseConnection(ledgerPostgres());
+      },
+      serviceSettings().db_lock_timeout()))
+  , replica_(std::make_shared<ledger::pg::PostgresStorage>(
+      [this]() noexcept
+      {
+        return leaseConnection(ledgerReplicaPostgres());
+      },
+      serviceSettings().db_lock_timeout()))
+  , ledger_(catalog_, storage_, ledgerOptions(serviceSettings().max_retries()))
 {
+}
+
+Receipt LedgerService::emptyItemAnswer() noexcept
+{
+  return refusedReceipt(ledger::PostingResult::Invalid, "an empty item");
 }
 
 boxpp::Outcome<HealthResponse> LedgerService::health() noexcept
@@ -108,14 +127,7 @@ bool LedgerService::onInit() noexcept
   {
     return false;
   }
-  const LedgerSettings& settings = serviceSettings();
-  const auto storage             = std::make_shared<ledger::pg::PostgresStorage>(
-    [this]() noexcept
-    {
-      return leaseConnection(ledgerPostgres());
-    },
-    settings.db_lock_timeout());
-  const ledger::StorageResult<std::vector<std::string>> verified = storage->verifyCatalog(*catalog_);
+  const ledger::StorageResult<std::vector<std::string>> verified = storage_->verifyCatalog(*catalog_);
   const std::vector<std::string>* const differences              = ledger::valueOf(verified);
   if (!differences)
   {
@@ -131,15 +143,6 @@ bool LedgerService::onInit() noexcept
     spdlog::error("[ledger] refusing to start: run the migrations (db/ledger/migrations) that match this build");
     return false;
   }
-  storage_ = storage;
-  replica_ = std::make_shared<ledger::pg::PostgresStorage>(
-    [this]() noexcept
-    {
-      return leaseConnection(ledgerReplicaPostgres());
-    },
-    settings.db_lock_timeout());
-  ledger_ = std::make_unique<ledger::Ledger>(catalog_, storage_, ledgerOptions(settings.max_retries()));
-  started_.store(true, std::memory_order_release);
   spdlog::info(
     "[ledger] chart in sync with postgres 'ledger': {} account types, {} operations", catalog_->accountTypes().size(), catalog_->operations().size());
   return true;
@@ -147,21 +150,16 @@ bool LedgerService::onInit() noexcept
 
 void LedgerService::onShutdown() noexcept
 {
-  // The engine stays alive until the service is destroyed (a request still running may be using
-  // it); from now on engine() answers the inert ledger.
-  started_.store(false, std::memory_order_release);
 }
 
 ledger::Ledger& LedgerService::engine() noexcept
 {
-  return started_.load(std::memory_order_acquire) && ledger_ ? *ledger_ : inertLedger_;
+  return ledger_;
 }
 
 ledger::ReadResult<std::optional<AccountData>> LedgerService::storedAccount(const ledger::AccountId& id) noexcept
 {
-  return started_.load(std::memory_order_acquire) && storage_
-           ? storage_->account(id)
-           : ledger::ReadResult<std::optional<AccountData>>::fail(ledger::StorageFault::Failed, "the ledger is not started");
+  return storage_->account(id);
 }
 
 Receipt LedgerService::receiptOfPosting(const ledger::Result<ledger::JournalEntrySpec>& spec) noexcept

@@ -41,7 +41,7 @@ std::shared_ptr<billing_api::P2PayApiApiClient> clientOf(BillingService& billing
   {
     return nullptr;
   }
-  return std::make_shared<billing_api::P2PayApiApiClient>(billing.transport(),
+  return std::make_shared<billing_api::P2PayApiApiClient>(billing.clientTransport(),
                                                           billing_api::P2PayApiApiClient::JwtProvider{},
                                                           "",
                                                           std::string(settings->deposit_api_address().value()),
@@ -182,7 +182,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
   }
   const std::int64_t fee = money::pspFee(*catalogRow.value, *converted.value, true, true);
 
-  const boxpp::CreateResult<P2PaySearchRequest> search = P2PaySearchRequestValidator::create(P2PaySearchRequest::Fields{
+  const boxpp::CreateResult<P2PaySearchRequest> search = P2PaySearchRequestValidator::create({
     .merchantId        = settings->merchant_id(),
     .internalClientId  = std::to_string(context.profile().player_id().value()),
     .countryId         = settings->country_id(),
@@ -259,7 +259,7 @@ boxpp::Outcome<DepositStarted> P2PayIntegration::requestDeposit(const DepositCon
   }
   // TODO(billing): a widget URL that isn't a Url (no paymentUrl in the answer gives "&lang=…") is answered
   // without one; today the text was answered as it was. Today: P2PayPp.cpp:144, 156, 198.
-  const boxpp::CreateResult<DepositStarted> started = DepositStartedValidator::create(DepositStarted::Fields{
+  const boxpp::CreateResult<DepositStarted> started = DepositStartedValidator::create({
     .transaction_uuid = uuid,
     .url              = billing_api::Url::create(redirectUrl).value,
     .transaction_id   = std::nullopt,

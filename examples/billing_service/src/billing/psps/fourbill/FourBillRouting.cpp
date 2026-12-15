@@ -26,7 +26,7 @@ std::shared_ptr<FourBillGateway> gatewayOf(const BillingService& billing, billin
   {
     return nullptr;
   }
-  return std::make_shared<FourBillGateway>(billing.transport(), *settings, method);
+  return std::make_shared<FourBillGateway>(billing.clientTransport(), *settings, method);
 }
 
 boxpp::Outcome<std::shared_ptr<FourBillGateway>> gatewayForPayment(const BillingService& billing, billing_api::PspId psp) noexcept

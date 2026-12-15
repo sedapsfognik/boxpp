@@ -101,7 +101,7 @@ NewPaymentTransactionData::Fields rowIn(const PaymentTransactionData& previous,
 
 PspAnswer answerOf(const nlohmann::json& answer) noexcept
 {
-  return expectValid(PspAnswerValidator::create(PspAnswer::Fields{.answer = jsonText(answer)}), "PspAnswer");
+  return expectValid(PspAnswerValidator::create({.answer = jsonText(answer)}), "PspAnswer");
 }
 
 } // namespace
@@ -112,8 +112,8 @@ PayplaceGateway::PayplaceGateway(BillingService& billing, billing_api::PspId psp
   if (settings)
   {
     const PayplaceAccounts& accounts = accountsOf(*settings, psp);
-    payin_                           = clientFor(billing.transport(), *settings, accounts.payin());
-    payout_                          = clientFor(billing.transport(), *settings, accounts.payout());
+    payin_                           = clientFor(billing.clientTransport(), *settings, accounts.payin());
+    payout_                          = clientFor(billing.clientTransport(), *settings, accounts.payout());
   }
 }
 
@@ -252,51 +252,50 @@ boxpp::Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositCont
   const billing_api::PayplaceService service           = payinServiceOf(psp_, context.request().platform());
   const bool isCard                                    = psp_ == billing_api::PspId::PayplaceCard;
   const std::string uuidText                           = std::string(context.transaction_uuid().value());
-  const boxpp::CreateResult<PayplaceCustomer> customer = PayplaceCustomerValidator::create(PayplaceCustomer::Fields{
+  const boxpp::CreateResult<PayplaceCustomer> customer = PayplaceCustomerValidator::create({
     .reference_id      = std::to_string(playerId),
     .name              = fullName,
     .individual_tax_id = taxId,
   });
-  const boxpp::CreateResult<PayplaceMetadata> metadata = PayplaceMetadataValidator::create(PayplaceMetadata::Fields{
+  const boxpp::CreateResult<PayplaceMetadata> metadata = PayplaceMetadataValidator::create({
     .purpose = settings->payin_purpose(),
     .tax     = std::nullopt,
   });
   const std::optional<PayplaceGatewayOptions> gatewayOptions =
-    isCard ? std::optional<PayplaceGatewayOptions>{expectValid(
-               PayplaceGatewayOptionsValidator::create(PayplaceGatewayOptions::Fields{
-                 .cardgate = expectValid(PayplaceCardgateValidator::create(PayplaceCardgate::Fields{.tokenize = true}), "PayplaceCardgate"),
-               }),
-               "PayplaceGatewayOptions")}
-           : std::nullopt;
+    isCard
+      ? std::optional<PayplaceGatewayOptions>{expectValid(PayplaceGatewayOptionsValidator::create({
+                                                            .cardgate = expectValid(PayplaceCardgateValidator::create({.tokenize = true}), "PayplaceCardgate"),
+                                                          }),
+                                                          "PayplaceGatewayOptions")}
+      : std::nullopt;
   if (!customer.model || !metadata.model)
   {
     return boxpp::Outcome<DepositStarted>::fail(internal(billing_api::DepositErrorCode::DepositPreparationFailed,
                                                          "the Payplace invoice breaks its model: " + customer.error.value_or(metadata.error.value_or(""))));
   }
-  const boxpp::CreateResult<PayplacePaymentInvoiceCreateAttributes> attributes =
-    PayplacePaymentInvoiceCreateAttributesValidator::create(PayplacePaymentInvoiceCreateAttributes::Fields{
-      .amount          = amountText(totalCents),
-      .return_url      = std::string(settings->result_url().value()) + uuidText,
-      .callback_url    = std::string(settings->deposit_webhook_url().value()),
-      .currency        = billing_api::toStringStd(depositCurrency),
-      .service         = billing_api::toStringStd(service),
-      .reference_id    = uuidText,
-      .gateway_options = gatewayOptions,
-      // NOTE (today): only the card invoice holds the money first (pre-auth), captured or voided by chron/payplace_preauth.
-      .flow = isCard ? std::optional<std::string>{billing_api::toStringStd(billing_api::PayplaceFlow::DelayedCharge)} : std::nullopt,
-      // NOTE (today): IBAN invoices don't work in test mode, so they are always live (PayplacePp.cpp:1489-1491).
-      .test_mode = service == billing_api::PayplaceService::MtbUahInvoice ? false : settings->test_mode(),
-      .customer  = *customer.model,
-      .metadata  = *metadata.model,
-    });
+  const boxpp::CreateResult<PayplacePaymentInvoiceCreateAttributes> attributes = PayplacePaymentInvoiceCreateAttributesValidator::create({
+    .amount          = amountText(totalCents),
+    .return_url      = std::string(settings->result_url().value()) + uuidText,
+    .callback_url    = std::string(settings->deposit_webhook_url().value()),
+    .currency        = billing_api::toStringStd(depositCurrency),
+    .service         = billing_api::toStringStd(service),
+    .reference_id    = uuidText,
+    .gateway_options = gatewayOptions,
+    // NOTE (today): only the card invoice holds the money first (pre-auth), captured or voided by chron/payplace_preauth.
+    .flow = isCard ? std::optional<std::string>{billing_api::toStringStd(billing_api::PayplaceFlow::DelayedCharge)} : std::nullopt,
+    // NOTE (today): IBAN invoices don't work in test mode, so they are always live (PayplacePp.cpp:1489-1491).
+    .test_mode = service == billing_api::PayplaceService::MtbUahInvoice ? false : settings->test_mode(),
+    .customer  = *customer.model,
+    .metadata  = *metadata.model,
+  });
   if (!attributes.model)
   {
     return boxpp::Outcome<DepositStarted>::fail(
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "the Payplace invoice breaks its model: " + attributes.error.value_or("")));
   }
   const PayplacePaymentInvoiceCreate invoice =
-    expectValid(PayplacePaymentInvoiceCreateValidator::create(PayplacePaymentInvoiceCreate::Fields{
-                  .data = expectValid(PayplacePaymentInvoiceCreateDataValidator::create(PayplacePaymentInvoiceCreateData::Fields{
+    expectValid(PayplacePaymentInvoiceCreateValidator::create({
+                  .data = expectValid(PayplacePaymentInvoiceCreateDataValidator::create({
                                         .type       = billing_api::toStringStd(billing_api::PayplaceTrxType::PaymentInvoices),
                                         .attributes = *attributes.model,
                                       }),
@@ -367,7 +366,7 @@ boxpp::Outcome<DepositStarted> PayplaceGateway::requestDeposit(const DepositCont
   {
     spdlog::warn("[payplace] deposit {}: hpp_url is not a URL", uuidText);
   }
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = url,
                                                           .transaction_id   = std::nullopt,
@@ -482,12 +481,12 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, cons
   const std::int64_t netCents = *converted.value - *convertedFee.value - *convertedTax.value;
 
   // The payout (createWithdrawalTransaction, PayplacePp.cpp:1538-1577).
-  const boxpp::CreateResult<PayplaceCustomer> customer = PayplaceCustomerValidator::create(PayplaceCustomer::Fields{
+  const boxpp::CreateResult<PayplaceCustomer> customer = PayplaceCustomerValidator::create({
     .reference_id      = std::to_string(playerId),
     .name              = cardHolderName,
     .individual_tax_id = documentId,
   });
-  const boxpp::CreateResult<PayplaceMetadata> metadata = PayplaceMetadataValidator::create(PayplaceMetadata::Fields{
+  const boxpp::CreateResult<PayplaceMetadata> metadata = PayplaceMetadataValidator::create({
     .purpose = settings->payout_purpose(),
     .tax     = isCard ? std::nullopt : std::optional<std::string>{"0"},
   });
@@ -496,27 +495,25 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, cons
     return boxpp::Outcome<PspAnswer>::fail(internal(billing_api::WithdrawalErrorCode::WithdrawalPreparationFailed,
                                                     "the Payplace payout breaks its model: " + customer.error.value_or(metadata.error.value_or(""))));
   }
-  const std::optional<PayplacePayoutOptions> options =
-    isCard ? std::nullopt
-           : std::optional<PayplacePayoutOptions>{expectValid(PayplacePayoutOptionsValidator::create(PayplacePayoutOptions::Fields{
-                                                                .allow_partially = false,
-                                                                .auto_process    = true,
-                                                              }),
-                                                              "PayplacePayoutOptions")};
-  const boxpp::CreateResult<PayplacePayoutInvoiceAttributes> attributes =
-    PayplacePayoutInvoiceAttributesValidator::create(PayplacePayoutInvoiceAttributes::Fields{
-      .service      = billing_api::toStringStd(payoutServiceOf(psp_)),
-      .amount       = amountText(netCents),
-      .callback_url = std::string(settings->withdrawal_webhook_url().value()),
-      .currency     = billing_api::toStringStd(withdrawalCurrency),
-      .reference_id = std::string(original.uuid().value()),
-      // NOTE (today): unlike an IBAN invoice, an IBAN payout follows the environment (payplace.md N8).
-      .test_mode   = settings->test_mode(),
-      .customer    = *customer.model,
-      .metadata    = *metadata.model,
-      .description = isCard ? std::nullopt : std::optional<std::string>{settings->payout_purpose()},
-      .options     = options,
-    });
+  const std::optional<PayplacePayoutOptions> options                    = isCard ? std::nullopt
+                                                                                 : std::optional<PayplacePayoutOptions>{expectValid(PayplacePayoutOptionsValidator::create({
+                                                                                                                                      .allow_partially = false,
+                                                                                                                                      .auto_process    = true,
+                                                                                                                 }),
+                                                                                                                 "PayplacePayoutOptions")};
+  const boxpp::CreateResult<PayplacePayoutInvoiceAttributes> attributes = PayplacePayoutInvoiceAttributesValidator::create({
+    .service      = billing_api::toStringStd(payoutServiceOf(psp_)),
+    .amount       = amountText(netCents),
+    .callback_url = std::string(settings->withdrawal_webhook_url().value()),
+    .currency     = billing_api::toStringStd(withdrawalCurrency),
+    .reference_id = std::string(original.uuid().value()),
+    // NOTE (today): unlike an IBAN invoice, an IBAN payout follows the environment (payplace.md N8).
+    .test_mode   = settings->test_mode(),
+    .customer    = *customer.model,
+    .metadata    = *metadata.model,
+    .description = isCard ? std::nullopt : std::optional<std::string>{settings->payout_purpose()},
+    .options     = options,
+  });
   if (!attributes.model)
   {
     // A negative net amount (fee and tax above the gross) breaks the amount's pattern; today it went out as "-1.00".
@@ -542,7 +539,7 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::requestWithdrawal(BillingTx& tx, cons
   attributesJson["fields"] = payee; // safe: checked to be an object above
 
   const boxpp::ClientResult<PayplaceCreatedPayout> answered = payout_->createPayoutInvoice({
-    .data = expectValid(PayplacePayoutInvoiceCreateDataValidator::create(PayplacePayoutInvoiceCreateData::Fields{
+    .data = expectValid(PayplacePayoutInvoiceCreateDataValidator::create({
                           .type       = billing_api::toStringStd(billing_api::PayplaceTrxType::PayoutInvoices),
                           .attributes = jsonText(attributesJson),
                         }),
@@ -679,7 +676,7 @@ boxpp::Outcome<PspAnswer> PayplaceGateway::approveDepositByPrm(BillingTx& tx, co
   // `fiscal_request`, after this (DepositAPI.cpp:1974-1996): the answer is today's {transaction_type, player_id,
   // transaction_uuid, delta, fiscal_request} (PayplacePp.cpp:168-173).
   const PayplaceFiscalReceipt receipt =
-    expectValid(PayplaceFiscalReceiptValidator::create(PayplaceFiscalReceipt::Fields{
+    expectValid(PayplaceFiscalReceiptValidator::create({
                   .type             = static_cast<std::int32_t>(billing_api::toInt(billing_api::PayplaceFiscalRequestType::Deposit)),
                   .transaction_uuid = transactionUuid,
                   .psp              = static_cast<std::int32_t>(billing_api::toInt(psp_)),

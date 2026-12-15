@@ -10,6 +10,7 @@
 #include <memory>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 #include <nlohmann/json.hpp>
 
 namespace billing::psps::gumballpay
@@ -30,7 +31,7 @@ boxpp::Outcome<boxpp::HttpClientResponse> postForm(const BillingService& billing
                                                    std::string_view operation,
                                                    const std::map<std::string, std::string>& fields) noexcept
 {
-  const std::shared_ptr<boxpp::HttpTransport>& transport = billing.transport();
+  const std::shared_ptr<boxpp::HttpTransport>& transport = billing.clientTransport();
   if (!transport)
   {
     return boxpp::Outcome<boxpp::HttpClientResponse>::fail(internal("GumBallPay: no HTTP transport"));

@@ -1,8 +1,0 @@
-name: ServiceEndpoint
-type: object
-description: >
-  Where another service is and its key.
-properties:
-  base_url: Url
-  api_key: string
-  timeout: ms

@@ -46,7 +46,7 @@ std::string transactionUuidOf(const std::string& bodyText) noexcept
 /// The Internal method a deposit is approved with: today's find-or-insert keyed on the data, "" here.
 boxpp::Outcome<PlayerPaymentMethodData> internalPaymentMethod(BillingTx& tx, const billing_api::PlayerId& player) noexcept
 {
-  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
+  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = player,
     .psp_id          = billing_api::PspId::Internal,
     .data            = payments::payload(""),
@@ -67,7 +67,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& approved) noexc
   {
     return std::nullopt;
   }
-  return expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+  return expectValid(FundsOrZeroValidator::create({
                        .money_type_id = approved.money_type_id(),
                        .currency_id   = approved.currency_id(),
                        .amount        = *amount,
@@ -83,7 +83,7 @@ std::optional<boxpp::Failure> notifyApproved(BillingTx& tx, const BillingSetting
   // deposit_bonus_delta. The promo is account_service's now (it reacts to the deposit's events), so the delta is
   // the amount alone and BalanceUpdated has no deposit_bonus_delta. Today: InternalPp.cpp:298, 324-331;
   // DepositAPI.cpp:1075-1086.
-  const BalanceUpdated notice = expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+  const BalanceUpdated notice = expectValid(BalanceUpdatedValidator::create({
                                               .player_id         = approved.player_id(),
                                               .reason            = billing_api::UpdateBalanceReason::DepositApproveByPp,
                                               .transaction_uuid  = approved.uuid(),

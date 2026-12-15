@@ -31,7 +31,7 @@ NetDeposit netDepositOf(const std::vector<PaymentTransactionData>& rows, const N
     from = !from || row.created_at() < *from ? row.created_at() : *from;
     to   = !to || row.created_at() > *to ? row.created_at() : *to;
   }
-  return expectValid(NetDepositValidator::create(NetDeposit::Fields{
+  return expectValid(NetDepositValidator::create({
                        .value = deposits::anyCents(sum),
                        .from  = from,
                        .to    = to,

@@ -70,7 +70,7 @@ globalLimitUsage(const std::vector<PaymentTransactionData>& depositRows, const M
       pendingTotal += row->amount().value();
     }
   }
-  return expectValid(GlobalLimitUsageDataValidator::create(GlobalLimitUsageData::Fields{
+  return expectValid(GlobalLimitUsageDataValidator::create({
                        .approved = anyCents(approved),
                        .pending  = anyCents(pendingTotal),
                      }),

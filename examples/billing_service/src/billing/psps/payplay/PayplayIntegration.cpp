@@ -37,6 +37,7 @@
 #include <vector>
 
 #include <boxpp/CheckedAccess.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <nlohmann/json.hpp>
 
@@ -62,7 +63,7 @@ std::shared_ptr<billing_api::PayplayApiApiClient> clientOf(const BillingService&
   {
     return nullptr;
   }
-  const auto authenticated = std::make_shared<HeaderTransport>(billing.transport(),
+  const auto authenticated = std::make_shared<HeaderTransport>(billing.clientTransport(),
                                                                std::map<std::string, std::string>{
                                                                  {"Authorization", "Bearer " + settings->api_key()},
                                                                });
@@ -272,7 +273,7 @@ boxpp::Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositC
     return conversionFailed(billing_, context, billing_api::Currency::USD, feeUsd, "to base currency fee funds: " + baseFee.failure->message());
   }
   const std::string uuidText                          = context.transaction_uuid().toString();
-  const boxpp::CreateResult<PayplayTopupRequest> body = PayplayTopupRequestValidator::create(PayplayTopupRequest::Fields{
+  const boxpp::CreateResult<PayplayTopupRequest> body = PayplayTopupRequestValidator::create({
     .amount            = money::decimalText(totalUsd),
     .currency          = billing_api::toStringStd(billing_api::Currency::USD),
     .external_order_id = uuidText,
@@ -334,7 +335,7 @@ boxpp::Outcome<DepositStarted> PayplayIntegration::requestDeposit(const DepositC
   }
   // TODO(billing): today any acquiring_url text goes back to the player; here one that isn't an http(s) URL
   // is left out of the answer (DepositStarted.url is a Url). Today: PayplayPp.cpp:250.
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = billing_api::Url::create(*order.acquiring_url()).value,
                                                           .transaction_id   = std::nullopt,
@@ -389,7 +390,7 @@ boxpp::Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, c
   const std::int64_t fee       = money::pspFee(**pspRow.value, *convertedUsdt.value, false, true);
   const std::int64_t totalUsdt = *convertedUsdt.value - fee;
   // TODO(billing): the wallet isn't checked and the network is always TRC20; kept. Today: PayplayPp.cpp:888-892.
-  const boxpp::CreateResult<PayplayPayoutRequest> body = PayplayPayoutRequestValidator::create(PayplayPayoutRequest::Fields{
+  const boxpp::CreateResult<PayplayPayoutRequest> body = PayplayPayoutRequestValidator::create({
     .amount      = money::decimalText(totalUsdt),
     .currency    = billing_api::toStringStd(billing_api::Currency::USDT),
     .external_id = original.uuid().toString(),
@@ -450,7 +451,7 @@ boxpp::Outcome<PspAnswer> PayplayIntegration::requestWithdrawal(BillingTx& tx, c
   {
     return boxpp::Outcome<PspAnswer>::fail(*recorded.failure);
   }
-  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create(PspAnswer::Fields{
+  return boxpp::Outcome<PspAnswer>::of(expectValid(PspAnswerValidator::create({
                                                      .answer = R"({"withdrawal_info":"withdrawal requested succesfully"})",
                                                    }),
                                                    "PspAnswer"));

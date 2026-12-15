@@ -33,7 +33,7 @@ PspAnswer terminalAnswer() noexcept
 
 ReviewComment noComment() noexcept
 {
-  return expectValid(ReviewCommentValidator::create(ReviewComment::Fields{
+  return expectValid(ReviewCommentValidator::create({
                        .tg_manager_id = std::nullopt,
                        .text          = std::string(),
                        .canonical     = std::string(R"({"entries":[]})"),

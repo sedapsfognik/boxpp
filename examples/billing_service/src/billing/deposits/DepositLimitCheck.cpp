@@ -34,7 +34,7 @@ boxpp::Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
   {
     return boxpp::Outcome<DepositLimitVerdict>::fail(*rows.failure);
   }
-  const MoneyConfig moneyConfig      = expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
+  const MoneyConfig moneyConfig      = expectValid(MoneyConfigValidator::create({
                                                      .money_type_id = requested.money_type_id(),
                                                      .currency_id   = requested.currency_id(),
                                               }),

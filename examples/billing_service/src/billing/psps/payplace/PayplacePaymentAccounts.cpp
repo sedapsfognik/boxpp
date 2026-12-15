@@ -39,7 +39,7 @@ std::optional<boxpp::Failure> saveAccount(BillingTx& tx, billing_api::PspId psp,
     spdlog::error("[payplace] player {}: an account of {} characters isn't a payment account; not saved", player.value(), account.size());
     return std::nullopt;
   }
-  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
+  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = player,
     .psp_id          = psp,
     .data            = payments::payload(""),

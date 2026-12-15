@@ -56,10 +56,10 @@ billing_api::Url url(const std::string& text)
 
 InterkassaCheckout checkout(const std::string& id, const std::vector<std::string>& geos, billing_api::Currency currency)
 {
-  return billing::expectValid(InterkassaCheckoutValidator::create(InterkassaCheckout::Fields{
+  return billing::expectValid(InterkassaCheckoutValidator::create({
                                 .id        = id,
                                 .geos      = geos,
-                                .purse_ids = {billing::expectValid(InterkassaPurseValidator::create(InterkassaPurse::Fields{
+                                .purse_ids = {billing::expectValid(InterkassaPurseValidator::create({
                                                                      .currency = billing_api::toStringStd(currency),
                                                                      .id       = "purse-" + id,
                                                                    }),
@@ -70,7 +70,7 @@ InterkassaCheckout checkout(const std::string& id, const std::vector<std::string
 
 InterkassaSettings settingsWith(const std::vector<InterkassaCheckout>& checkouts)
 {
-  return billing::expectValid(InterkassaSettingsValidator::create(InterkassaSettings::Fields{
+  return billing::expectValid(InterkassaSettingsValidator::create({
                                 .api_key                = "Basic test",
                                 .secret_key             = "test",
                                 .deposit_api_address    = url("https://sci.example.test"),
@@ -86,7 +86,7 @@ InterkassaSettings settingsWith(const std::vector<InterkassaCheckout>& checkouts
 
 InterkassaWithdrawAnswer posted(const std::string& status)
 {
-  return billing::expectValid(InterkassaWithdrawAnswerValidator::create(InterkassaWithdrawAnswer::Fields{
+  return billing::expectValid(InterkassaWithdrawAnswerValidator::create({
                                 .status  = status,
                                 .code    = 0,
                                 .message = "m",
@@ -96,7 +96,7 @@ InterkassaWithdrawAnswer posted(const std::string& status)
 
 InterkassaWithdrawalList found(const std::string& status)
 {
-  return billing::expectValid(InterkassaWithdrawalListValidator::create(InterkassaWithdrawalList::Fields{
+  return billing::expectValid(InterkassaWithdrawalListValidator::create({
                                 .status = status,
                                 .code   = 0,
                                 .data   = std::nullopt,

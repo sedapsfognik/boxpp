@@ -33,6 +33,7 @@
 #include <vector>
 
 #include <boxpp/service/Outcome.hpp>
+#include <boxpp/service/databases/SqlTransaction.hpp>
 #include <boxpp/types/Uuid.hpp>
 #include <sqlpp11/postgresql/connection.h>
 
@@ -44,7 +45,7 @@ namespace billing
 /// every query billing makes (BillingStorage's reads run them too): the locks, the appends, the
 /// outbox writes and the reads that must see the transaction. Each takes and returns generated models
 /// (`…Data`, the requests), strong types and enums; no row, SQL or sqlpp11 type leaves it, and nothing
-/// throws: sqlpp11 is caught inside (storage/detail/SqlppBoundary), its failure a boxpp::Failure.
+/// throws: sqlpp11 is caught inside (boxpp::SqlTransaction's run() and guarded()), its failure a boxpp::Failure.
 class BillingTx
 {
 public:
@@ -180,14 +181,16 @@ public:
   std::optional<boxpp::Failure> saveKycCard(const KycCardData& card) noexcept;
 
 private:
-  // Only BillingStorage borrows a connection, makes a BillingTx of it and runs BEGIN / COMMIT / ROLLBACK.
+  // Only BillingStorage borrows a connection and makes a BillingTx of it.
   friend class BillingStorage;
 
-  explicit BillingTx(sqlpp::postgresql::connection& connection) noexcept;
+  // On the borrowed connection of `sql` (BillingStorage begins, commits and rolls back the transaction).
+  explicit BillingTx(boxpp::SqlTransaction& sql) noexcept;
 
-  /// Raw SQL with no result (BEGIN, COMMIT, a lock timeout, an advisory lock).
+  /// Raw SQL with no result (an advisory lock).
   std::optional<boxpp::Failure> execute(const std::string& sql) noexcept;
 
+  boxpp::SqlTransaction& sql_;
   sqlpp::postgresql::connection& connection_;
 };
 

@@ -24,7 +24,7 @@ PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& me
     }
     const bool isIban             = method.psp_id() == billing_api::PspId::PayplaceIban;
     const std::string& account    = method.payment_account()->value();
-    const PaymentAccountView view = expectValid(PaymentAccountViewValidator::create(PaymentAccountView::Fields{
+    const PaymentAccountView view = expectValid(PaymentAccountViewValidator::create({
                                                   .id     = method.id(),
                                                   .mask   = isIban ? psps::payplace::maskedIban(account) : account,
                                                   .psp_id = method.psp_id(),
@@ -32,7 +32,7 @@ PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& me
                                                 "PaymentAccountView");
     (isIban ? ibans : cards).push_back(view);
   }
-  return expectValid(PaymentAccountsValidator::create(PaymentAccounts::Fields{
+  return expectValid(PaymentAccountsValidator::create({
                        .cards = cards,
                        .ibans = ibans,
                      }),

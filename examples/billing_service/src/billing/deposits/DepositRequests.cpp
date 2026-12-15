@@ -201,7 +201,7 @@ accountLimits(BillingService& billing, const billing_api::PlayerId& player, cons
 
 void notifyStarted(BillingService& billing, const billing_api::PlayerId& player, const DepositRequest& request, const boxpp::Uuid& uuid) noexcept
 {
-  const BalanceUpdated event = expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+  const BalanceUpdated event = expectValid(BalanceUpdatedValidator::create({
                                              .player_id        = player,
                                              .reason           = billing_api::UpdateBalanceReason::DepositLinkGenerationByPp,
                                              .transaction_uuid = uuid,
@@ -284,7 +284,7 @@ requestDeposit(BillingService& billing, const billing_api::PlayerId& player, con
       badRequest(billing_api::DepositErrorCode::NotSupportedPaymentProvider,
                  "incorrect deposit payment provider id: " + std::to_string(static_cast<std::uint32_t>(billing_api::toInt(psp)))));
   }
-  const DepositContext context                 = expectValid(DepositContextValidator::create(DepositContext::Fields{
+  const DepositContext context                 = expectValid(DepositContextValidator::create({
                                                                .request          = request,
                                                                .profile          = *profile.value,
                                                                .transaction_uuid = uuid,

@@ -32,7 +32,7 @@ boxpp::Outcome<ReceiptRef> receiptId(BillingService& billing, const boxpp::Uuid&
   {
     return boxpp::Outcome<ReceiptRef>::fail(notFound("Receipt not found"));
   }
-  return boxpp::Outcome<ReceiptRef>::of(expectValid(ReceiptRefValidator::create(ReceiptRef::Fields{.uuid = *first->fiscal_receipt_id()}), "ReceiptRef"));
+  return boxpp::Outcome<ReceiptRef>::of(expectValid(ReceiptRefValidator::create({.uuid = *first->fiscal_receipt_id()}), "ReceiptRef"));
 }
 
 std::optional<boxpp::Failure> setReceipt(BillingService& billing, const boxpp::Uuid& uuid, const billing_api::FiscalReceiptId& receipt) noexcept

@@ -44,7 +44,7 @@ Funds usd(std::int64_t amount)
   {
     boxpp::fatal("a test amount isn't positive");
   }
-  return billing::expectValid(FundsValidator::create(Funds::Fields{
+  return billing::expectValid(FundsValidator::create({
                                 .money_type_id = billing_api::MoneyType::RealMoney,
                                 .currency_id   = billing_api::Currency::USD,
                                 .amount        = *positive,
@@ -54,7 +54,7 @@ Funds usd(std::int64_t amount)
 
 PspHintsData bounds(std::int64_t minimum, std::int64_t maximum)
 {
-  return billing::expectValid(PspHintsDataValidator::create(PspHintsData::Fields{
+  return billing::expectValid(PspHintsDataValidator::create({
                                 .psp_id             = billing_api::PspId::Payplay,
                                 .currency_id        = billing_api::Currency::USD,
                                 .min_deposit        = billing::deposits::nonNegativeCents(minimum),
@@ -71,7 +71,7 @@ PspHintsData bounds(std::int64_t minimum, std::int64_t maximum)
 
 LimitCheckAnswer account(LimitCheckResult result, std::int64_t allowed)
 {
-  return billing::expectValid(LimitCheckAnswerValidator::create(LimitCheckAnswer::Fields{
+  return billing::expectValid(LimitCheckAnswerValidator::create({
                                 .result  = result,
                                 .allowed = billing::deposits::nonNegativeCents(allowed),
                               }),
@@ -80,7 +80,7 @@ LimitCheckAnswer account(LimitCheckResult result, std::int64_t allowed)
 
 GlobalLimitSettings limits(std::optional<std::int64_t> daily, std::optional<std::int64_t> weekly, std::optional<std::int64_t> monthly)
 {
-  return billing::expectValid(GlobalLimitSettingsValidator::create(GlobalLimitSettings::Fields{
+  return billing::expectValid(GlobalLimitSettingsValidator::create({
                                 .daily   = daily ? std::optional<billing_api::CentsOrZero>(billing::deposits::nonNegativeCents(*daily)) : std::nullopt,
                                 .weekly  = weekly ? std::optional<billing_api::CentsOrZero>(billing::deposits::nonNegativeCents(*weekly)) : std::nullopt,
                                 .monthly = monthly ? std::optional<billing_api::CentsOrZero>(billing::deposits::nonNegativeCents(*monthly)) : std::nullopt,
@@ -90,7 +90,7 @@ GlobalLimitSettings limits(std::optional<std::int64_t> daily, std::optional<std:
 
 GlobalLimitUsageData usage(std::int64_t approved, std::int64_t pending)
 {
-  return billing::expectValid(GlobalLimitUsageDataValidator::create(GlobalLimitUsageData::Fields{
+  return billing::expectValid(GlobalLimitUsageDataValidator::create({
                                 .approved = billing::deposits::anyCents(approved),
                                 .pending  = billing::deposits::anyCents(pending),
                               }),
@@ -120,7 +120,7 @@ PaymentTransactionData row(std::int64_t id,
   {
     boxpp::fatal("a test row id isn't one");
   }
-  return billing::expectValid(PaymentTransactionDataValidator::create(PaymentTransactionData::Fields{
+  return billing::expectValid(PaymentTransactionDataValidator::create({
                                 .id                       = *rowId,
                                 .uuid                     = uuidOf(uuid),
                                 .player_id                = *player,
@@ -281,7 +281,7 @@ TEST(GlobalLimitUsage, ApprovedInTheWindowAndPendingForever)
 {
   const std::chrono::system_clock::time_point now = std::chrono::system_clock::now();
   const std::chrono::system_clock::time_point old = now - std::chrono::hours(24 * 40);
-  const MoneyConfig usdConfig                     = billing::expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
+  const MoneyConfig usdConfig                     = billing::expectValid(MoneyConfigValidator::create({
                                                                            .money_type_id = billing_api::MoneyType::RealMoney,
                                                                            .currency_id   = billing_api::Currency::USD,
                                                      }),

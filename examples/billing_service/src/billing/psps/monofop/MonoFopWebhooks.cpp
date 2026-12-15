@@ -39,14 +39,13 @@ boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>> paymentMethodO
   }
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one
   // (MonoFopPp.cpp:233-238); here it fails the webhook.
-  const boxpp::Outcome<PlayerPaymentMethodData> saved =
-    tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
-                                             .player_id       = previous.player_id(),
-                                             .psp_id          = billing_api::PspId::MonoFop,
-                                             .data            = payments::payload(""),
-                                             .payment_account = std::nullopt,
-                                           }),
-                                           "NewPlayerPaymentMethodData"));
+  const boxpp::Outcome<PlayerPaymentMethodData> saved = tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create({
+                                                                                                 .player_id       = previous.player_id(),
+                                                                                                 .psp_id          = billing_api::PspId::MonoFop,
+                                                                                                 .data            = payments::payload(""),
+                                                                                                 .payment_account = std::nullopt,
+                                                                                               }),
+                                                                                               "NewPlayerPaymentMethodData"));
   if (!saved.ok())
   {
     return boxpp::Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::fail(*saved.failure);
@@ -62,7 +61,7 @@ std::optional<boxpp::Failure> notifyPlayer(BillingTx& tx, const BillingSettings&
   {
     return events::balanceUpdated(tx,
                                   settings,
-                                  expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+                                  expectValid(BalanceUpdatedValidator::create({
                                                 .player_id        = row.player_id(),
                                                 .reason           = billing_api::UpdateBalanceReason::DepositDeclineByPp,
                                                 .transaction_uuid = row.uuid(),
@@ -80,7 +79,7 @@ std::optional<boxpp::Failure> notifyPlayer(BillingTx& tx, const BillingSettings&
   {
     return internal("MonoFop: an approved amount is negative: " + std::to_string(row.amount().value()));
   }
-  const FundsOrZero delta = expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+  const FundsOrZero delta = expectValid(FundsOrZeroValidator::create({
                                           .money_type_id = row.money_type_id(),
                                           .currency_id   = row.currency_id(),
                                           .amount        = *credited,
@@ -88,7 +87,7 @@ std::optional<boxpp::Failure> notifyPlayer(BillingTx& tx, const BillingSettings&
                                         "FundsOrZero");
   return events::balanceUpdated(tx,
                                 settings,
-                                expectValid(BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+                                expectValid(BalanceUpdatedValidator::create({
                                               .player_id        = row.player_id(),
                                               .reason           = billing_api::UpdateBalanceReason::DepositApproveByPp,
                                               .transaction_uuid = row.uuid(),

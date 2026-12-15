@@ -28,6 +28,7 @@
 #include <vector>
 
 #include <boxpp/client/HttpClientResponse.hpp>
+#include <boxpp/client/HttpTransport.hpp>
 #include <boxpp/types/Uuid.hpp>
 
 #include <string_view>
@@ -133,7 +134,7 @@ std::map<std::string, std::string> castaPayFields(const MonoFopCastaPayDeposit& 
 // the transport verifies, still without authentication.
 boxpp::Outcome<boxpp::HttpClientResponse> postToCastaPay(const BillingService& billing, const MonoFopSettings& settings, const std::string& form) noexcept
 {
-  const std::shared_ptr<boxpp::HttpTransport>& transport = billing.transport();
+  const std::shared_ptr<boxpp::HttpTransport>& transport = billing.clientTransport();
   if (!transport)
   {
     return boxpp::Outcome<boxpp::HttpClientResponse>::fail(preparationFailed("MonoFop: no HTTP transport"));
@@ -235,7 +236,7 @@ boxpp::Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositC
     return boxpp::Outcome<DepositStarted>::fail(
       preparationFailed("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().player_id().value())));
   }
-  const boxpp::CreateResult<MonoFopCastaPayDeposit> form = MonoFopCastaPayDepositValidator::create(MonoFopCastaPayDeposit::Fields{
+  const boxpp::CreateResult<MonoFopCastaPayDeposit> form = MonoFopCastaPayDepositValidator::create({
     .amount       = money::decimalText(*converted.value + fee),
     .email        = std::string(context.profile().email()->value()),
     .order_id     = context.transaction_uuid(),
@@ -305,7 +306,7 @@ boxpp::Outcome<DepositStarted> MonoFopIntegration::requestDeposit(const DepositC
   {
     return boxpp::Outcome<DepositStarted>::fail(*linked.failure);
   }
-  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create(DepositStarted::Fields{
+  return boxpp::Outcome<DepositStarted>::of(expectValid(DepositStartedValidator::create({
                                                           .transaction_uuid = context.transaction_uuid(),
                                                           .url              = *page.value,
                                                           .transaction_id   = std::nullopt,

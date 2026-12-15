@@ -75,7 +75,7 @@ billing_api::PspName pspName(const std::string& name)
 
 Funds funds(billing_api::Currency currency, std::int64_t amount)
 {
-  return billing::expectValid(FundsValidator::create(Funds::Fields{
+  return billing::expectValid(FundsValidator::create({
                                 .money_type_id = billing_api::MoneyType::RealMoney,
                                 .currency_id   = currency,
                                 .amount        = positive(amount),
@@ -86,7 +86,7 @@ Funds funds(billing_api::Currency currency, std::int64_t amount)
 PspHintsData uahHints()
 {
   // Today's (18, UAH) row (MIG V1.313, V1.317, V1.318).
-  return billing::expectValid(PspHintsDataValidator::create(PspHintsData::Fields{
+  return billing::expectValid(PspHintsDataValidator::create({
                                 .psp_id             = billing_api::PspId::PayplaceIban,
                                 .currency_id        = billing_api::Currency::UAH,
                                 .min_deposit        = cents(10000),
@@ -103,7 +103,7 @@ PspHintsData uahHints()
 
 PspData iban()
 {
-  return billing::expectValid(PspDataValidator::create(PspData::Fields{
+  return billing::expectValid(PspDataValidator::create({
                                 .id                    = billing_api::PspId::PayplaceIban,
                                 .name                  = pspName("PayplaceIban"),
                                 .currency_id           = billing_api::Currency::UAH,
@@ -123,7 +123,7 @@ PspData iban()
 
 FundsOrZero noFee()
 {
-  return billing::expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+  return billing::expectValid(FundsOrZeroValidator::create({
                                 .money_type_id = billing_api::MoneyType::RealMoney,
                                 .currency_id   = billing_api::Currency::UAH,
                                 .amount        = cents(0),

@@ -22,7 +22,7 @@ namespace
 
 DepositLimitVerdict verdict(billing_api::LimitCheckResult result, std::optional<std::int64_t> crossed, std::int64_t allowed) noexcept
 {
-  return expectValid(DepositLimitVerdictValidator::create(DepositLimitVerdict::Fields{
+  return expectValid(DepositLimitVerdictValidator::create({
                        .result        = result,
                        .crossed_limit = crossed ? std::optional<billing_api::CentsOrZero>(nonNegativeCents(*crossed)) : std::nullopt,
                        .allowed       = nonNegativeCents(allowed),

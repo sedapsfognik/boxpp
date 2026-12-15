@@ -126,7 +126,7 @@ boxpp::Outcome<std::string> withdrawalAnswer(billing_api::InterkassaApiApiClient
 /// it. TODO(billing): a provider's answer stored as a payment method (bug B21); kept.
 boxpp::Outcome<PlayerPaymentMethodData> answerAsMethod(BillingTx& tx, const PaymentTransactionData& row, const std::string& answer) noexcept
 {
-  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
+  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = row.player_id(),
     .psp_id          = billing_api::PspId::InterKassa,
     .data            = payments::payload(answer),
@@ -251,7 +251,7 @@ std::optional<boxpp::Failure> approvePayout(BillingService& billing,
         return boxpp::Outcome<bool>::fail(*recorded.failure);
       }
       const std::optional<billing_api::CentsOrZero> delta = payments::centsOrZero(recorded.value->amount().value());
-      const boxpp::CreateResult<FundsOrZero> funds        = delta ? FundsOrZeroValidator::create(FundsOrZero::Fields{
+      const boxpp::CreateResult<FundsOrZero> funds        = delta ? FundsOrZeroValidator::create({
                                                                                 .money_type_id = recorded.value->money_type_id(),
                                                                                 .currency_id   = recorded.value->currency_id(),
                                                                                 .amount        = *delta,

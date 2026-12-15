@@ -19,7 +19,7 @@ namespace billing::storage
 
 // sqlpp11 rows of the `billing` tables as their generated models, through the models' validators. A
 // row its model refuses (a bug, or a write around billing) is an Internal failure. Called only from
-// inside BillingTx's queries (storage::run), which catch what sqlpp11 throws.
+// inside BillingTx's queries (boxpp::SqlTransaction::run), which catch what sqlpp11 throws.
 
 /// A text column that may be NULL, as an optional strong type (NULL or a value the type refuses).
 template<typename Strong, typename Field>

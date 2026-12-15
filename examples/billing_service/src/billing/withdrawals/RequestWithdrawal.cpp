@@ -116,7 +116,7 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
     return boxpp::Outcome<WithdrawalStarted>::fail(badRequest(billing_api::DepositErrorCode::InvalidCardNumber, "invalid \"iban\" field"));
   }
 
-  const MoneyConfig moneyConfig = expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
+  const MoneyConfig moneyConfig = expectValid(MoneyConfigValidator::create({
                                                 .money_type_id = request.funds().money_type_id(),
                                                 .currency_id   = request.funds().currency_id(),
                                               }),
@@ -192,7 +192,7 @@ requestWithdrawal(const BillingService& billing, const billing_api::PlayerId& pl
   {
     return boxpp::Outcome<WithdrawalStarted>::fail(*refused);
   }
-  return boxpp::Outcome<WithdrawalStarted>::of(expectValid(WithdrawalStartedValidator::create(WithdrawalStarted::Fields{
+  return boxpp::Outcome<WithdrawalStarted>::of(expectValid(WithdrawalStartedValidator::create({
                                                              .id   = requested.value->id(),
                                                              .uuid = uuid,
                                                            }),

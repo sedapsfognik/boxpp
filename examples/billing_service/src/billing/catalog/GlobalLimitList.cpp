@@ -22,7 +22,7 @@ std::vector<GlobalLimit> limitsOf(const GlobalLimitSettings& limits) noexcept
   {
     if (limit)
     {
-      listed.push_back(expectValid(GlobalLimitValidator::create(GlobalLimit::Fields{.limit = *limit}), "GlobalLimit"));
+      listed.push_back(expectValid(GlobalLimitValidator::create({.limit = *limit}), "GlobalLimit"));
     }
   }
   return listed;
@@ -32,7 +32,7 @@ std::vector<GlobalLimit> limitsOf(const GlobalLimitSettings& limits) noexcept
 
 GlobalLimits globalLimits(const BillingSettings& settings) noexcept
 {
-  return expectValid(GlobalLimitsValidator::create(GlobalLimits::Fields{
+  return expectValid(GlobalLimitsValidator::create({
                        .global_withdrawal_limits = limitsOf(settings.global_withdrawal_limits()),
                        .global_deposit_limits    = limitsOf(settings.global_deposit_limits()),
                      }),

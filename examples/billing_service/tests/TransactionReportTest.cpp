@@ -77,7 +77,7 @@ PaymentTransactionData row(std::int64_t id,
   {
     boxpp::fatal("a test row breaks its types");
   }
-  return billing::expectValid(PaymentTransactionDataValidator::create(PaymentTransactionData::Fields{
+  return billing::expectValid(PaymentTransactionDataValidator::create({
                                 .id                       = *rowId,
                                 .uuid                     = uuidOf(uuid),
                                 .player_id                = *player,

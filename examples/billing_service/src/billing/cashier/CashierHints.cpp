@@ -68,7 +68,7 @@ CashierPsp cashierPsp(const PspData& psp,
   const std::int64_t minWithdrawal                         = minWithdrawalOf(hints.withdrawal_steps(), finishedWithdrawals);
   const std::int64_t maxWithdrawal                         = hints.max_withdrawal().value();
   const bool withdrawalClosed                              = maxWithdrawal < minWithdrawal;
-  return expectValid(CashierPspValidator::create(CashierPsp::Fields{
+  return expectValid(CashierPspValidator::create({
                        .psp_id               = hints.psp_id(),
                        .psp                  = billing_api::toStringStd(hints.psp_id()),
                        .currency_id          = hints.currency_id(),

@@ -35,7 +35,7 @@ std::optional<FourBillAuth> authOf(const FourBillMethodSettings& method, std::ui
   {
     return std::nullopt;
   }
-  return expectValid(FourBillAuthValidator::create(FourBillAuth::Fields{
+  return expectValid(FourBillAuthValidator::create({
                        .key   = key,
                        .point = method.point_id(),
                        .hash  = *hash,

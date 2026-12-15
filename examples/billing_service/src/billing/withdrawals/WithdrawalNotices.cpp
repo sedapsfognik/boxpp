@@ -25,7 +25,7 @@ std::optional<FundsOrZero> deltaOf(const PaymentTransactionData& row) noexcept
   {
     return std::nullopt;
   }
-  const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create(FundsOrZero::Fields{
+  const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
     .money_type_id = row.money_type_id(),
     .currency_id   = row.currency_id(),
     .amount        = *amount,

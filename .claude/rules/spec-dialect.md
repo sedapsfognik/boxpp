@@ -190,8 +190,8 @@ and `description:` are documentation.
 
 `settings: <Model>` names the service's own settings, a model of its protocol (`spec/models/…`). The
 settings JSON carries them in its `service` section, required when the spec names a model and
-refused when it doesn't; the generated service validates them in `start()` and hands them out as
-`serviceSettings()`. A value the service runs by (a timeout, a retry count, a batch size) belongs
+refused when it doesn't; the generated base's `validate()` checks them, with the resources, before
+the service is built (`main()`), and hands them out as `serviceSettings()` (from the constructor on). A value the service runs by (a timeout, a retry count, a batch size) belongs
 there, not in a constant. `spec/service.py` `service_settings()` reads the key.
 
 ```yaml
@@ -203,7 +203,33 @@ resources:            # every kind is a list of names; each name needs a setting
   rabbitmq: [bus]
   websocket: [public, admin]
   tgbot: [main, support]
+  clients: [ledger_admin]   # the services it calls: a `client/<name>` key each
 ```
+
+### Clients: `resources.clients` and `client/<name>`
+
+The services a service calls are resources like the rest, declared by name and always required
+(a settings entry each in `clients`: `base_url`, optional `api_key`, `timeout` in ms). Each declared
+name has one `client/<name>` key saying which server of which service it calls:
+
+```yaml
+resources:
+  clients: [ledger_admin, account_service]
+client/ledger_admin: {service: LedgerService, server: admin}
+client/account_service: {service: AccountServiceApi, server: private, api_key_header: X-Auth-Token}
+```
+
+- `service:` is a service spec of the protocol, `spec/clients/…/<Service>.yaml` (another service's
+  spec, or a third party's API written as one) or `spec/service/…/<Service>.yaml`; `server:` one of its
+  `resources.http`. The client is its generated `<Service><Server>Client` (`boxpp cpp-client`).
+- `api_key_header:` is the header the entry's `api_key` goes in, on the endpoints the called spec
+  marks `authorization: api_key` (X-Api-Key when left out).
+- Where the service is, its key and its timeout are settings, never spec keys.
+- The generated base builds every client in its constructor over the service's one HTTP transport and
+  hands it out as `<name>Client()` (`ledgerAdminClient()`), its settings as `<name>ClientSettings()`.
+- **Rejected:** a declared name without its key, a key whose name isn't declared, a key that isn't a
+  mapping or has another key (`base_url:`…), a service spec that can't be found, a server it doesn't
+  declare.
 
 ### HTTP: `http/<server>/<method>/<path>`
 

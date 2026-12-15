@@ -21,7 +21,7 @@ namespace
 
 using billing_api::TransactionType;
 
-const MoneyConfig usd = billing::expectValid(MoneyConfigValidator::create(MoneyConfig::Fields{
+const MoneyConfig usd = billing::expectValid(MoneyConfigValidator::create({
                                                .money_type_id = billing_api::MoneyType::RealMoney,
                                                .currency_id   = billing_api::Currency::USD,
                                              }),
@@ -44,12 +44,12 @@ WithdrawalMethod method(std::int64_t id, const std::string& data, std::int64_t a
   {
     boxpp::fatal("test value refused");
   }
-  return billing::expectValid(WithdrawalMethodValidator::create(WithdrawalMethod::Fields{
+  return billing::expectValid(WithdrawalMethodValidator::create({
                                 .deposit_id               = std::nullopt,
                                 .player_payment_method_id = methodId(id),
                                 .psp_id                   = billing_api::PspId::Payplay,
                                 .account                  = data,
-                                .funds                    = billing::expectValid(FundsOrZeroValidator::create(FundsOrZero::Fields{
+                                .funds                    = billing::expectValid(FundsOrZeroValidator::create({
                                                                                    .money_type_id = billing_api::MoneyType::RealMoney,
                                                                                    .currency_id   = billing_api::Currency::USD,
                                                                                    .amount        = *cents,
@@ -69,7 +69,7 @@ PaymentTransactionData row(std::int64_t id, TransactionType type, std::int64_t m
   {
     boxpp::fatal("test values refused");
   }
-  return billing::expectValid(PaymentTransactionDataValidator::create(PaymentTransactionData::Fields{
+  return billing::expectValid(PaymentTransactionDataValidator::create({
                                 .id                       = *rowId,
                                 .uuid                     = boxpp::generateUuid(),
                                 .player_id                = *player,

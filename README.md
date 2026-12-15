@@ -1615,7 +1615,7 @@ declared resources and their accessors, the service's own settings, the routes. 
 class DemoService final : public DemoServiceBase
 {
 public:
-  explicit DemoService(Settings::CPtr settings) noexcept;
+  explicit DemoService(const ValidSettings& settings) noexcept;   // checked by DemoService::validate()
 
   boxpp::Outcome<Note> createNote(const CreateNoteRequest& request) noexcept;
   boxpp::Outcome<Note> findNote(const boxpp::Uuid& publicId) noexcept;
@@ -1632,7 +1632,8 @@ private:
 
 - Its methods may be defined in several `.cpp` files by area (`DemoService.cpp`,
   `DemoServiceNotes.cpp`, …); the header is one.
-- `main()` constructs `DemoService` and calls `start()`: that object owns everything.
+- `main()` checks the settings (`DemoService::validate`), constructs `DemoService` from them and
+  calls `start()`: that object owns everything.
 - Every handler gets it as its **first parameter**, `DemoService& service`, written like the
   others, calls one method and answers its result:
 
@@ -1682,7 +1683,26 @@ status its kind maps to **when the spec declares it** (with the message and code
 and boxpp's 500 otherwise, the failure logged. `boxpp::WsResult<T>::of` / `failed`,
 `boxpp::RmqResult<T>::of` / `failed` (`RmqAck` too) and `boxpp::ChronResult::of` do the same
 for their transports. `boxpp::Outcome<void>` is an operation with no value (an HTTP `none` 2xx,
-an `RmqAck`, a job).
+an `RmqAck`, a job). `Outcome<T>::of({})` is T's empty value (an empty list): only `of(T)` takes a
+braced value, so it never means the `CreateResult` overload.
+
+### Batches: a list body answered item by item (207)
+
+An endpoint whose body is a `json::array<Model>` and whose 2xx is `207: json::array<Answer>`
+answers every item on its own, through one method of the service per item
+(`<boxpp/service/EachOf.hpp>`):
+
+```cpp
+BOXPP_HTTP(LedgerService, LedgerService& service, CasinoBetPlaced items)
+{
+  return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::casinoBetPlaced));
+}
+```
+
+`boxpp::eachOf` calls the method on each item in order and returns the answers. boxpp has already
+validated every element (one that isn't a valid model is a 400 for the whole request), so an item
+is never empty; the service says what one would answer by declaring
+`<Answer> emptyItemAnswer() noexcept` (the ledger's: a `Receipt` refused as `Invalid`).
 
 ### Service Specification
 
@@ -2021,7 +2041,7 @@ needs — each usable from any handler and configured through the generated
 
 | Feature | Provided by | What it does |
 | --- | --- | --- |
-| **Lifecycle hooks** | `BaseService` / `ServiceLifecycle` | `onInit` / `onShutdown`, overridden by the service's written class, for checks at start and graceful teardown. |
+| **Lifecycle hooks** | `BaseService` / `ServiceLifecycle` | `onInit` / `onShutdown`, overridden by the service's written class, for checks at start and graceful teardown. `start()` connects every resource, calls `onInit()`, and only then serves (HTTP, WebSocket, RabbitMQ, Telegram) and runs the chron jobs: nothing reaches a service whose checks failed. |
 | **Structured logging** | `Logger` (spdlog) | Rotating file + console logging; requests, responses and chron jobs (with their timing) logged per the transports' log flags. |
 | **Crash handling** | `CrashHandler` | Signal handlers that write a crash dump/backtrace on fault. |
 | **MySQL** | `MysqlClient` (`mysql` settings) | Pooled MySQL access (sqlpp11) — pairs with the [MySQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11) to read/write validated models. |
@@ -2052,9 +2072,12 @@ resources:
   rabbitmq: [bus, partners]
   websocket: [live]
   tgbot: [support]
+  clients: [ledger_admin]     # services it calls, a `client/<name>` key each
 
 http/admin/get/orders:        # every transport names its resource in the key
   ...
+
+client/ledger_admin: {service: LedgerService, server: admin}   # spec/clients/LedgerService.yaml
 ```
 
 ```json
@@ -2069,9 +2092,17 @@ http/admin/get/orders:        # every transport names its resource in the key
   The service header only declares the resource types: a file that calls a resource
   includes its client, `<boxpp/service/databases/PostgresClient.hpp>`, `MysqlClient.hpp`,
   `RedisClient.hpp`, `RmqClient.hpp` (a WebSocket or Telegram endpoint already has its own).
-- **Every declared resource is required.** The service refuses to start on a resource
-  missing from the settings, or on a settings entry the spec does not declare. It
-  never runs without its cache.
+- **Every declared resource is required.** The settings are refused (`<Name>::validate()`,
+  before the service is built) on a resource missing from them, or on a settings entry the spec
+  does not declare. It never runs without its cache.
+- **Clients of other services are resources too.** `resources.clients` names them and a
+  `client/<name>` key says which server of which service spec each calls (`api_key_header:` when its
+  key goes in another header than X-Api-Key). The settings have an entry per name
+  (`"clients": [{"name": "ledger_admin", "base_url": "http://ledger:9181", "api_key": "…", "timeout": 5000}]`);
+  the generated base builds each generated client (`boxpp cpp-client`, `generated/cpp/clients/`) over
+  the service's one kept-alive HTTP transport (`clientTransport()`) and hands it out as
+  `ledgerAdminClient()`. A client the spec can't express (a provider's signed API) is built by the
+  service, over `clientTransport()` too.
 
 ### The service's own settings
 
@@ -2088,10 +2119,23 @@ settings: OrdersSettings      # spec/models/…/OrdersSettings.yaml, an ordinary
 "service": { "lock_timeout": 500, "max_retries": 10 }
 ```
 
-`start()` validates the section into the model right after the resource check and refuses
-to start when it is missing or invalid (or present while the spec names no model); handlers
-and `onInit()` read it as `serviceSettings()`, a `const OrdersSettings&`. The Terraform
-environments take it as `service_settings`.
+The generated base's `validate()` checks the section with the resources **before the service
+exists**, and refuses the settings when it is missing or invalid (or present while the spec names no
+model). `main()` builds the service from what it checked:
+
+```cpp
+const boxpp::ValueResult<OrdersService::ValidSettings> valid = OrdersService::validate(settings.model);
+if (!valid.value)
+{
+  std::cerr << "Error in settings: " << valid.error.value_or("") << std::endl;   // every problem, one per line
+  return 1;
+}
+const auto service = std::make_unique<OrdersService>(*valid.value);
+```
+
+The service's constructor, its members, handlers and `onInit()` read it as `serviceSettings()`, a
+`const OrdersSettings&`, so what the service holds is built in its constructor, never "later, in
+onInit()". The Terraform environments take it as `service_settings`.
 
 ### Databases, migrations and infrastructure
 
@@ -2125,6 +2169,14 @@ my_service/
   The storage is written by AI and goes through performance tests. Examples:
   `examples/demo_service/src/storage/DemoStorage.hpp`, and the ledger's
   `examples/ledger_service/src/ledger/engine/Storage.hpp` (`StorageReader` + `StorageTx`).
+- **A PostgreSQL unit of work is a `boxpp::SqlTransaction`**
+  (`<boxpp/service/databases/SqlTransaction.hpp>`): a connection borrowed from the pool,
+  `begin(lockTimeout)` (BEGIN and `SET LOCAL lock_timeout`), the storage's sqlpp11 statements run
+  through `run<T>(…)` / `guarded(…)`, which turn what sqlpp11 throws into a `boxpp::Failure`
+  (Unavailable for a broken connection or a deadlock / serialization failure / lock timeout,
+  Internal otherwise), then `commit()` or `rollback()` (and a rollback when it goes out of scope
+  still open). Without `begin()` it is several reads on one connection. Billing's
+  `BillingStorage` runs every transaction on it.
 - **The sqlpp11 tables** are generated at build time from the snapshot by
   sqlpp11's own `ddl2cpp` — `boxpp_generate_sql_tables()` in CMake,
   `#include "db/orders.h"` → `db::orders::Orders`. Nothing generated is

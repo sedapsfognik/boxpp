@@ -31,7 +31,7 @@ domain — money — carried by boxpp end to end.
 | `protocol/spec/service/LedgerService.yaml` | The service: resources and every endpoint — the contract, read top to bottom |
 | `protocol/spec/{models,types,enums}` | Requests, responses, payment events; `PlayerId`, `Cents`, `IdempotencyKey`; `Currency` |
 | `src/<Endpoint>.cpp` | One handler per endpoint: one call of the service, its answer (auth, validation, JSON, logging are boxpp's) |
-| `src/LedgerService.hpp` | The service class (over the generated `LedgerServiceBase`), the one entry point to the business logic: one method per operation, the engine built over boxpp's PostgreSQL pools in `onInit()`, outcomes as Receipts / `boxpp::Outcome`s; its methods by area in `src/LedgerService<Area>.cpp` |
+| `src/LedgerService.hpp` | The service class (over the generated `LedgerServiceBase`), the one entry point to the business logic: one method per operation, the engine built over boxpp's PostgreSQL pools in its constructor (`onInit()` checks the chart against the database before anything is served), outcomes as Receipts / `boxpp::Outcome`s; its methods by area in `src/LedgerService<Area>.cpp` |
 | `src/ledger/` | The ledger library: engine, chart, operations, reconciliation, PostgreSQL storage — [its README](src/ledger/README.md) |
 | `tests/` | The ledger's tests (`ledger_tests`), their helpers in `tests/support/` |
 | `tools/SeedSql.cpp` | `ledger_seed_sql`: writes the catalog rows into the migration |
@@ -128,7 +128,7 @@ posted on its own, and its `Receipt` says what happened — `Posted`, `AlreadyPo
 `Unavailable`: nothing posted for that item; retrying it is safe) with its `error`. A body that
 isn't a list of valid operations is a 400 for the whole request, and nothing is posted. Handlers hold no try/catch and no validation: the body is already a
 valid model, nothing in the ledger throws (every outcome is a value), and each handler is one line,
-`return Result::multiStatus(service.postEach(items, &LedgerService::depositApproved));`: the
+`return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::depositApproved));`: the
 service posts each item's operation (`deposit::approved(request)`) and answers its Receipt.
 
 ## Changing it

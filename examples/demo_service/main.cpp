@@ -13,14 +13,16 @@
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
 #include <boxpp/service/BaseService.hpp>
+#include <boxpp/types/ValueResult.hpp>
 
 // Demo service entrypoint. Shows the canonical main() for any service built
-// on the boxpp service runtime: read the settings JSON, validate it into a Settings model
-// and hand it to the service the team writes (DemoService, src/DemoService.hpp, over the
-// generated DemoServiceBase): the one object that owns everything. BaseService::start() logs the configuration,
-// creates every configured subsystem (HTTP, WebSocket, RabbitMQ, Redis,
-// MySQL, Telegram bot, chron scheduler), registers routes, calls onInit()
-// and serves until shutdown.
+// on the boxpp service runtime: read the settings JSON, validate it into a Settings model,
+// check it against the spec (DemoService::validate: every declared resource configured,
+// nothing else) and build the service the team writes from it (DemoService,
+// src/DemoService.hpp, over the generated DemoServiceBase): the one object that owns
+// everything. BaseService::start() logs the configuration, connects every configured
+// subsystem (HTTP, WebSocket, RabbitMQ, Redis, MySQL, Telegram bot, chron scheduler),
+// calls onInit(), and only then registers the routes and serves until shutdown.
 
 int main(int argc, char** argv)
 {
@@ -50,7 +52,15 @@ int main(int argc, char** argv)
     return 1;
   }
 
-  const auto service = std::make_unique<DemoService>(settings.model);
+  // Checked against the spec before the service exists: its resources, and the `service` section.
+  const boxpp::ValueResult<DemoService::ValidSettings> valid = DemoService::validate(settings.model);
+  if (!valid.value)
+  {
+    std::cerr << "Error in settings: " << valid.error.value_or("") << std::endl;
+    return 1;
+  }
+
+  const auto service = std::make_unique<DemoService>(*valid.value);
 
   if (!service->boxpp::BaseService::start())
   {

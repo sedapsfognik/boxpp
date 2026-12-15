@@ -60,13 +60,13 @@ std::optional<boxpp::Failure> notify(BillingTx& tx, const BillingSettings& setti
     return std::nullopt;
   }
   const std::optional<billing_api::CentsOrZero> credited = payments::centsOrZero(row.amount().value());
-  const boxpp::CreateResult<FundsOrZero> delta           = approved && credited ? FundsOrZeroValidator::create(FundsOrZero::Fields{
+  const boxpp::CreateResult<FundsOrZero> delta           = approved && credited ? FundsOrZeroValidator::create({
                                                                                     .money_type_id = row.money_type_id(),
                                                                                     .currency_id   = row.currency_id(),
                                                                                     .amount        = *credited,
                                                                         })
                                                                                 : boxpp::CreateResult<FundsOrZero>{};
-  const boxpp::CreateResult<BalanceUpdated> event        = BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+  const boxpp::CreateResult<BalanceUpdated> event        = BalanceUpdatedValidator::create({
            .player_id        = row.player_id(),
            .reason           = approved ? billing_api::UpdateBalanceReason::DepositApproveByPp : billing_api::UpdateBalanceReason::DepositDeclineByPp,
            .transaction_uuid = row.uuid(),

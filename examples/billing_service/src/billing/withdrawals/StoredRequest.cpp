@@ -47,7 +47,7 @@ boxpp::Outcome<WithdrawalRequest> requestOfTodaysForm(const PaymentTransactionDa
   {
     return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal " + original.uuid().value() + ": its amount is not positive"));
   }
-  const boxpp::CreateResult<Funds> funds = FundsValidator::create(Funds::Fields{
+  const boxpp::CreateResult<Funds> funds = FundsValidator::create({
     .money_type_id = original.money_type_id(),
     .currency_id   = original.currency_id(),
     .amount        = *amount,
@@ -56,7 +56,7 @@ boxpp::Outcome<WithdrawalRequest> requestOfTodaysForm(const PaymentTransactionDa
   {
     return boxpp::Outcome<WithdrawalRequest>::fail(internal("withdrawal funds: " + funds.error.value_or("")));
   }
-  const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create(WithdrawalRequest::Fields{
+  const boxpp::CreateResult<WithdrawalRequest> made = WithdrawalRequestValidator::create({
     .funds             = *funds.model,
     .psp_id            = original.psp_id(),
     .payment_method_id = original.player_payment_method_id(),

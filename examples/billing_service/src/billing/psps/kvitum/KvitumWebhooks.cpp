@@ -47,7 +47,7 @@ std::optional<boxpp::Failure> balanceUpdated(BillingTx& tx,
                                              billing_api::UpdateBalanceReason reason,
                                              const std::optional<FundsOrZero>& delta) noexcept
 {
-  const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create(BalanceUpdated::Fields{
+  const boxpp::CreateResult<BalanceUpdated> event = BalanceUpdatedValidator::create({
     .player_id        = row.player_id(),
     .reason           = reason,
     .transaction_uuid = row.uuid(),
@@ -189,7 +189,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("negative deposit delta: " + std::to_string(delta)));
   }
-  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
+  const boxpp::CreateResult<NewPlayerPaymentMethodData> method = NewPlayerPaymentMethodDataValidator::create({
     .player_id       = previous.player_id(),
     .psp_id          = billing_api::PspId::Kvitum,
     .data            = payments::payload(""),
@@ -214,7 +214,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("a Kvitum delta is not CentsOrZero: " + std::to_string(delta)));
   }
-  const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create(FundsOrZero::Fields{
+  const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create({
     .money_type_id = approved.value->money_type_id(),
     .currency_id   = approved.value->currency_id(),
     .amount        = *credited,
