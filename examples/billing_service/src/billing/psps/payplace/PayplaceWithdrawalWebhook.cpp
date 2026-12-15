@@ -247,7 +247,7 @@ boxpp::Outcome<PaymentTransactionData> recordPayout(BillingService& billing,
   const bool paid   = *type == billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider;
   const bool isCard = psp == billing_api::PspId::PayplaceCard;
   const boxpp::Outcome<std::vector<PayplaceFiscalPayout>> payouts =
-    paid && isCard ? fiscalPayoutsOf(attributes) : boxpp::Outcome<std::vector<PayplaceFiscalPayout>>::of(std::vector<PayplaceFiscalPayout>{});
+    paid && isCard ? fiscalPayoutsOf(attributes) : boxpp::Outcome<std::vector<PayplaceFiscalPayout>>::of({});
   if (!payouts.ok())
   {
     return boxpp::Outcome<PaymentTransactionData>::fail(*payouts.failure);

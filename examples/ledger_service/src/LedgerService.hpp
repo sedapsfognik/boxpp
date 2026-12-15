@@ -11,7 +11,7 @@
 // SQL, no logic there.
 //
 // Every posting endpoint takes a list and answers 207 with one Receipt per item
-// (`return Result::multiStatus(service.postEach(items, &LedgerService::casinoBetPlaced));`): each
+// (`return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::casinoBetPlaced));`): each
 // operation is a method taking one validated request and answering its Receipt, posted or refused
 // (Unavailable too, when the database failed it; never a 5xx for one item). The reads answer a
 // boxpp::Outcome (NotFound: nothing has the id; Unavailable: the database is down or busy, or holds a
@@ -100,13 +100,12 @@ class LedgerService final : public LedgerServiceBase
 public:
   explicit LedgerService(Settings::CPtr settings) noexcept;
 
-  // --- Batches (LedgerService.tpp) ---------------------------------------------------------------
+  // --- Batches (LedgerService.cpp) ---------------------------------------------------------------
 
-  // Posts every item of a batch on its own, in order, through `postItem` (the operation's method):
-  // one Receipt each, an empty item refused as Invalid. The handler answers the list as 207
-  // Multi-Status (`Result::multiStatus`): each Receipt is its item's status, posted or refused.
-  template<typename Model>
-  std::vector<Receipt> postEach(const std::vector<std::shared_ptr<Model>>& items, Receipt (LedgerService::*postItem)(const Model& item) noexcept) noexcept;
+  // What an empty item of a batch answers (boxpp::eachOf, which posts every item of a batch on its
+  // own through the operation's method; the handler answers the list as 207 Multi-Status): refused as
+  // Invalid.
+  Receipt emptyItemAnswer() noexcept;
 
   // --- Health and reads (LedgerService.cpp, LedgerServiceReads.cpp) ------------------------------
 
@@ -239,5 +238,3 @@ private:
   // The highest journal entry id a clean reconciliation checked; 0 until one has.
   std::atomic<std::uint64_t> verifiedThrough_{0};
 };
-
-#include "LedgerService.tpp"

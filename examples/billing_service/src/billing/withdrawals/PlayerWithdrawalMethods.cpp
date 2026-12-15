@@ -72,7 +72,7 @@ loadDepositMethods(BillingTx& tx, const billing_api::PlayerId& player, const Mon
   const std::optional<billing_api::CentsOrZero> amount = billing_api::CentsOrZero::create(remaining).value;
   if (!amount)
   {
-    return boxpp::Outcome<std::vector<WithdrawalMethod>>::of(std::vector<WithdrawalMethod>{});
+    return boxpp::Outcome<std::vector<WithdrawalMethod>>::of({});
   }
   const boxpp::CreateResult<FundsOrZero> funds = FundsOrZeroValidator::create(FundsOrZero::Fields{
     .money_type_id = moneyConfig.money_type_id(),

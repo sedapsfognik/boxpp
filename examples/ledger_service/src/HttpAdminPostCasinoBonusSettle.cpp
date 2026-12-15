@@ -2,10 +2,12 @@
 
 #include "LedgerService.hpp"
 
+#include <boxpp/service/EachOf.hpp>
+
 // POST /casino/bonus/settle on the `admin` server - settle a casino bonus: completed or cancelled.
 // CasinoBonusCompleted (completed) or CasinoBonusForfeiture (cancelled).
 
 BOXPP_HTTP(LedgerService, LedgerService& service, CasinoBonusSettled items)
 {
-  return Result::multiStatus(service.postEach(items, &LedgerService::casinoBonusSettled));
+  return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::casinoBonusSettled));
 }

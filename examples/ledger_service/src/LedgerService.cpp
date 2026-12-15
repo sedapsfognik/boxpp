@@ -97,6 +97,11 @@ LedgerService::LedgerService(Settings::CPtr settings) noexcept
 {
 }
 
+Receipt LedgerService::emptyItemAnswer() noexcept
+{
+  return refusedReceipt(ledger::PostingResult::Invalid, "an empty item");
+}
+
 boxpp::Outcome<HealthResponse> LedgerService::health() noexcept
 {
   return boxpp::Outcome<HealthResponse>::of(HealthResponseValidator::create()); // status is the spec's const: always "ok"

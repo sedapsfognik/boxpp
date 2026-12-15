@@ -19,7 +19,8 @@ Outcome<T> Outcome<T>::of(T value) noexcept
 }
 
 template<typename T>
-Outcome<T> Outcome<T>::of(const CreateResult<T>& made) noexcept
+template<typename Made>
+Outcome<T> Outcome<T>::of(const CreateResult<Made>& made) noexcept
 {
   if (!made.model)
   {

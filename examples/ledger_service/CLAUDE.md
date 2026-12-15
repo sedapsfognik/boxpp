@@ -179,8 +179,9 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   (`CoreTest.cpp`, `Chart.MigrationCatalogRowsMatchTheChartAndEnums`).
 - Every posting endpoint takes a list (`array<Model>`) and answers 207 Multi-Status with a list of
   Receipts, each its item's status (refusals and `Unavailable` included; never a 5xx for one item):
-  the handler is `return Result::multiStatus(service.postEach(items, &LedgerService::<operation>));`
-  (`src/LedgerService.tpp`) over the operation's method, which is one line,
+  the handler is `return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::<operation>));`
+  (boxpp's `EachOf.hpp`; an empty item answers `emptyItemAnswer()`, a Receipt refused as Invalid)
+  over the operation's method, which is one line,
   `return receiptOfPosting(ledger::operations::<area>::<fn>(request));`, so every outcome becomes
   the same Receipt (`refusedReceipt()` for what the service refuses itself, a rollback's missing
   target). Every other handler is `return Result::of(service.<method>(…));` (reads:

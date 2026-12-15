@@ -29,8 +29,11 @@ struct Outcome
   /// The value.
   static Outcome of(T value) noexcept;
   /// The model its validator made (a model's validator returns a CreateResult): one it refused is
-  /// an Internal failure carrying the refusal (a stored value the model refuses, or a bug).
-  static Outcome of(const CreateResult<T>& made) noexcept;
+  /// an Internal failure carrying the refusal (a stored value the model refuses, or a bug). `Made`
+  /// is T (a CreateResult of anything else doesn't compile): a template only so that a braced value,
+  /// `of({})` (an empty vector, a model's Fields), can't also mean a CreateResult and is T's.
+  template<typename Made>
+  static Outcome of(const CreateResult<Made>& made) noexcept;
   /// Why there is no value.
   static Outcome fail(Failure failure) noexcept;
 

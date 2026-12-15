@@ -128,7 +128,7 @@ posted on its own, and its `Receipt` says what happened — `Posted`, `AlreadyPo
 `Unavailable`: nothing posted for that item; retrying it is safe) with its `error`. A body that
 isn't a list of valid operations is a 400 for the whole request, and nothing is posted. Handlers hold no try/catch and no validation: the body is already a
 valid model, nothing in the ledger throws (every outcome is a value), and each handler is one line,
-`return Result::multiStatus(service.postEach(items, &LedgerService::depositApproved));`: the
+`return Result::multiStatus(boxpp::eachOf(service, items, &LedgerService::depositApproved));`: the
 service posts each item's operation (`deposit::approved(request)`) and answers its Receipt.
 
 ## Changing it
