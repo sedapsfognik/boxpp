@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cstdlib>
 #include <sstream>
+#include <string>
 
 namespace ledger::test
 {
@@ -53,17 +54,6 @@ std::uint32_t mostThreads() noexcept
 {
   const std::vector<std::uint32_t> counts = threadCounts();
   return counts.empty() ? 1 : *std::max_element(counts.begin(), counts.end());
-}
-
-std::optional<std::string> httpLoadUrl() noexcept
-{
-  const std::string url = environmentOr("LEDGER_LOAD_HTTP_URL", "");
-  return url.empty() ? std::nullopt : std::optional<std::string>(url);
-}
-
-std::string httpLoadApiKey() noexcept
-{
-  return environmentOr("LEDGER_LOAD_HTTP_API_KEY", "");
 }
 
 } // namespace ledger::test

@@ -46,7 +46,7 @@ print(json.dumps({"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "le
 Then:
 
 ```sh
-RATE=50 DURATION=3m examples/ledger_service/loadtest/run.sh    # flows/s at the plateau, plateau length
+RATE=50 DURATION=3m examples/ledger_service/tests/load/run.sh    # flows/s at the plateau, plateau length
 kubectl -n ledger delete job ledger-load-ops                    # when done
 ```
 
