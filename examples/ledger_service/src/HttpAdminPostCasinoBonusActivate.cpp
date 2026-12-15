@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoBonusActivate.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/casino/CasinoOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /casino/bonus/activate on the `admin` server - activate a casino bonus.
 // CasinoBonusActivated: the principal, the allowance and the live markers.

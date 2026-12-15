@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostFundsConfiscate.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/payments/PaymentsOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /funds/confiscate on the `admin` server: FundsConfiscated. Money taken from a player for good,
 // from available, pending withdrawal or a withheld withdrawal (named by its transaction). Actor and

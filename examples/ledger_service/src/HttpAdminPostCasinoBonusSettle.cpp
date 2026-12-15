@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoBonusSettle.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/casino/CasinoOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /casino/bonus/settle on the `admin` server - settle a casino bonus: completed or cancelled.
 // CasinoBonusCompleted (completed) or CasinoBonusForfeiture (cancelled).

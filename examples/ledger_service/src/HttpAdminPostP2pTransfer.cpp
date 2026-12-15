@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostP2pTransfer.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/other/OtherOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /p2p/transfer on the `admin` server: player to player, one entry with one transfer. The
 // sender's available balance must cover it (422 otherwise); the caller's idempotency key makes a

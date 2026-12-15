@@ -5,11 +5,14 @@ operations of a poker, casino and payments platform, and the reconciliation of i
 implements the double-entry ledger decision record (2026-11-05); the appendices it cites (A, B, C, F)
 are that record's.
 
-Here it is the core of [`ledger_service`](../README.md), a boxpp service; the library itself knows
+Here it is the core of [`ledger_service`](../../README.md), a boxpp service; the library itself knows
 nothing about boxpp except its PostgreSQL stack (sqlpp11, the tables generated from the service's
 schema snapshot).
 
 ## Layout
+
+Paths are from the service's root (`examples/ledger_service`); `src/` is the include root
+(`#include "ledger/core/Catalog.hpp"`).
 
 | Path | Contents |
 | --- | --- |
@@ -18,14 +21,15 @@ schema snapshot).
 | `src/ledger/storage` | `MemoryStorage` (tests, the oracle) and `pg::PostgresStorage` (sqlpp11), their parts in `storage/detail/`. |
 | `src/ledger/operations` | What every operation builds with (`Accounts.hpp`, `Links.hpp`, `Transfers.hpp`, `MoneyConfigs.hpp`, `JournalEntries.hpp`), the standard chart (`chart/`), and the operation modules: `payments` (namespaces `deposit`, `withdrawal`, `funds`, `debt`), `poker`, `casino`, `other` (`tournament`, `promo`, `compensation`, `payroll`, `p2p`, `managed`, `balance`, `currency`), each a `<Module>Operations.hpp` and one `<LedgerOperation>.cpp` per operation beside the module's helpers. Each function takes only the validated request of the operation it is named after and builds its journal entry: `deposit::approved(const DepositApproved&)`. The only code that knows about tables, hands, rounds or providers. |
 | `src/ledger/reconcile` | Incremental invariant checks I1–I11 with checkpoints (I11: the catalog's balance links, e.g. rake points = rake × 10⁶). |
-| `tests` | GTest: unit, operation, property, differential (PostgreSQL vs in-memory) and concurrency tests; `CompatTest.cpp` covers the operations account_service performs today (`../COMPATIBILITY.md`). `tests/support/` holds the helpers: values and models from JSON or fields (`TestValues.hpp`), the in-memory ledger (`MemoryLedger.hpp`), the PostgreSQL test database (`PostgresTestDb.hpp`, `PostgresLedgerTest.hpp`), and `Scenario.hpp`, the random operation stream over every operation. |
+| `tests/` | GTest: unit, operation, property, differential (PostgreSQL vs in-memory) and concurrency tests; `CompatTest.cpp` covers the operations account_service performs today (`COMPATIBILITY.md`). `tests/support/` holds the helpers: values and models from JSON or fields (`TestValues.hpp`), the in-memory ledger (`MemoryLedger.hpp`), the PostgreSQL test database (`PostgresTestDb.hpp`, `PostgresLedgerTest.hpp`), and `Scenario.hpp`, the random operation stream over every operation. |
 | `tools/SeedSql.cpp` | Writes the catalog rows (the chart, the enum catalogs) into the migration. |
 
-The schema is the service's: `../db/ledger/migrations` (dbmate) and its snapshot `../db/ledger/schema.sql`.
+The schema is the service's: `db/ledger/migrations` (dbmate) and its snapshot `db/ledger/schema.sql`.
 
 ## Build and test
 
-Built by the service (`add_subdirectory(ledger)`), in Docker:
+Built by the service's `CMakeLists.txt` (`ledger_core`, `ledger_postgres`, `ledger_tests`,
+`ledger_seed_sql`), in Docker:
 
 ```sh
 docker build -f examples/ledger_service/docker/Dockerfile.builder -t ledger-service --progress=plain .
@@ -42,10 +46,10 @@ After changing the chart or a YAML enum, rewrite the migration's catalog rows (a
 you do):
 
 ```sh
-./ledger_seed_sql ../db/ledger/migrations/20261214220000_ledger.sql
+<build>/ledger_seed_sql db/ledger/migrations/20261214220000_ledger.sql   # from the service's root
 ```
 
-The ids themselves are the service's spec enums (`../protocol/spec/enums`: `AccountType`,
+The ids themselves are the service's spec enums (`protocol/spec/enums`: `AccountType`,
 `LedgerOperation`, `OwnerType`, `AccountRefType`, `LinkType`, `MoneyType`, …). The library includes the
 generated headers (`generated/cpp/enums/*.hpp`, namespace `ledger_api`) and never defines its own: a
 new account type is a YAML value first, then its description in the chart.
@@ -56,7 +60,7 @@ migration, and the seed test then compares against the chart as of that migratio
 ## Models in, models out
 
 Every value the library takes and gives is a generated model or strong type of the service's
-protocol (`../protocol/spec`): an operation takes its request and builds a
+protocol (`protocol/spec`): an operation takes its request and builds a
 `JournalEntryDraft` (with a planner, a `JournalEntrySpec`); the engine answers a `PostingOutcome`,
 whose ancestor is the API's `Receipt`; the storage takes and returns `…Data` models
 (`AccountData`, `JournalEntryData`, …), and the engine's reads hand them out by value. A model is

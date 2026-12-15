@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostPokerRestore.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/poker/PokerOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /poker/restore on the `admin` server - money a crashed game left behind → available.
 // MaintenanceRestore: player_in_play(table) or player_in_waitlist(entry) → available.

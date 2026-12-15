@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCasinoWinPay.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/casino/CasinoOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /casino/win/pay on the `admin` server - a casino win or refund: the aggregator → the player.
 // CasinoWin and CasinoRefund: casino_aggregator_clearing → available (or a bonus's held winnings).

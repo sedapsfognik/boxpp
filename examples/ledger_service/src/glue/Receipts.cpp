@@ -1,11 +1,11 @@
-#include "src/glue/Receipts.hpp"
+#include "glue/Receipts.hpp"
 
 #include "generated/cpp/models/ReceiptValidator.hpp"
 #include "generated/cpp/models/core/PostingOutcomeValidator.hpp"
+#include "glue/LedgerLifetime.hpp"
+#include "glue/RefusalText.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/TextForPeople.hpp"
-#include "src/glue/LedgerLifetime.hpp"
-#include "src/glue/RefusalText.hpp"
 
 namespace ledger_service
 {

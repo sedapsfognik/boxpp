@@ -1,4 +1,4 @@
-#include "src/storage/CounterStorage.hpp"
+#include "storage/CounterStorage.hpp"
 
 #include <exception>
 

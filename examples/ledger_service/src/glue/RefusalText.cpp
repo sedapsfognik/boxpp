@@ -1,4 +1,4 @@
-#include "src/glue/RefusalText.hpp"
+#include "glue/RefusalText.hpp"
 
 namespace ledger_service
 {

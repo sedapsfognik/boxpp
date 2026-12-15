@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostCurrencyConvert.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/other/OtherOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /currency/convert on the `admin` server - convert a player's money between currencies.
 // CurrencyConverted: available(from) → house_fx_position(from); house_fx_position(to) → available(to).

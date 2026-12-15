@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostTournamentCashOut.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/other/OtherOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /tournament/cash_out on the `admin` server - the player leaves the tournament table: their chips are burned.
 // TournamentCashout: player_in_play(session) → tournament_chip_issuer(t), closed.

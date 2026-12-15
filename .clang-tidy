@@ -5,7 +5,7 @@
 Checks: '-*,readability-identifier-naming'
 WarningsAsErrors: 'readability-identifier-naming'
 # Hand-written headers only (core, service, the examples); never generated/ or a library's.
-HeaderFilterRegex: '.*/(core/src/boxpp|core/tests/(adapters|enums|model|service|support|types|validators)|service/src/boxpp|examples/[a-z_]+/(src|ledger/src|ledger/tests|tests))/.*'
+HeaderFilterRegex: '.*/(core/src/boxpp|core/tests/(adapters|enums|model|service|support|types|validators)|service/src/boxpp|examples/[a-z_]+/(src|tests))/.*'
 CheckOptions:
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: CamelCase

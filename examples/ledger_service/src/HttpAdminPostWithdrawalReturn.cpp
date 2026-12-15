@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostWithdrawalReturn.hpp"
 
+#include "glue/Batch.hpp"
+#include "glue/Receipts.hpp"
 #include "ledger/operations/payments/PaymentsOperations.hpp"
-#include "src/glue/Batch.hpp"
-#include "src/glue/Receipts.hpp"
 
 // POST /withdrawal/return on the `admin` server: WithdrawalReturned. Cancelled or declined: pending →
 // available. The body says why (WithdrawalCancelByPlayer, WithdrawalWebhookDeclineByPp, ...).

@@ -4,7 +4,7 @@ A double-entry ledger as a boxpp service: HTTP `public` (reads) and `admin` (pos
 `payments` (payment events in, `EntryPosted` out), `chron/reconcile`, PostgreSQL `ledger`. The spec
 is `protocol/spec/service/LedgerService.yaml`; handlers are `src/<EndpointHeaderName>.cpp`;
 `src/glue/` wires the engine (`LedgerLifetime.cpp` starts it, `Receipts.cpp` / `RmqAnswers.cpp` turn
-outcomes into answers, `LedgerReads.cpp` serves the reads). The engine is the library in `ledger/` (its own README).
+outcomes into answers, `LedgerReads.cpp` serves the reads). The engine is the library in `src/ledger/` (its own README), its tests in `tests/`.
 `README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the
 map from every platform balance operation (`UpdateBalanceReason`) to its endpoint — keep it in
 step when an endpoint or operation changes.
@@ -54,7 +54,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   operations, owner/ref/link types, money types, currencies, reasons, posting results and storage
   faults are `protocol/spec/enums/*.yaml`; the ledger library includes the generated headers and
   never defines its own enum or numeric constant for them. A new account type or operation is a YAML
-  value first, then the chart's description of it (`ledger/src/ledger/operations/chart/StandardCatalog.cpp`).
+  value first, then the chart's description of it (`src/ledger/operations/chart/StandardCatalog.cpp`).
 - **Nothing in the ledger throws.** Operations that can refuse return `Result<JournalEntrySpec>`,
   postings a `PostingOutcome`, reads a `ReadResult`, the storage a `StorageResult`; sqlpp11's
   exceptions are caught at one boundary, `ledger/storage/detail/SqlppBoundary.hpp` (`guarded()`,
@@ -157,7 +157,7 @@ Containers: `ledger-service-service`, `ledger-service-postgres-ledger`,
   journal entry is always "journal entry" (`JournalEntryId`, `journal_entry_id`, `JournalEntryHeader`), never
   a bare "entry", which also names a poker `waitlist_entry_id`. References in requests, events and
   answers follow the same rule: `player_id`, `table_id`, `aggregator_tx_id`, `transaction_id`.
-- **Postings go through operations** (`ledger/src/ledger/operations/`), never ad-hoc `JournalEntrySpec`s in a
+- **Postings go through operations** (`src/ledger/operations/`), never ad-hoc `JournalEntrySpec`s in a
   handler, and never SQL against the journal tables: they are append-only, and the reconciler
   reports anything that writes around the engine.
 - **Every posting has an idempotency key**, from the caller or the operation (payments: transaction

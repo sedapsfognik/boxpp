@@ -1,8 +1,8 @@
 #include "generated/cpp/service/LedgerService/endpoints/HttpAdminPostEntryReverse.hpp"
 
-#include "src/glue/Batch.hpp"
-#include "src/glue/LedgerLifetime.hpp"
-#include "src/glue/Receipts.hpp"
+#include "glue/Batch.hpp"
+#include "glue/LedgerLifetime.hpp"
+#include "glue/Receipts.hpp"
 
 // POST /entry/reverse on the `admin` server: posts the mirror image of an entry. Entries are never
 // edited or deleted; a reversal is the correction. At most once per entry (a repeat answers

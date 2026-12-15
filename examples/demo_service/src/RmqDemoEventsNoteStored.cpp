@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoEventsNoteStored.hpp"
 
-#include "src/storage/CounterStorage.hpp"
+#include "storage/CounterStorage.hpp"
 
 #include <spdlog/spdlog.h>
 

@@ -7,7 +7,7 @@
 // request's when it has one, else the operation's own; actor and comment are the request's. A
 // provider's clearing account is named by the provider and the transaction's shard ("Skrill:12").
 // Each function lives in the file
-// named after its operation (ledger/src/ledger/operations/payments/DepositApproved.cpp); what they share is
+// named after its operation (src/ledger/operations/payments/DepositApproved.cpp); what they share is
 // in the other files of payments/ (PaymentKeys.hpp, PaymentLinks.hpp, DebtRepayment.hpp, …).
 // Every payment links its transaction, and the request's provider transaction and platform state
 // row (PaymentTransactionState) when it carries them.

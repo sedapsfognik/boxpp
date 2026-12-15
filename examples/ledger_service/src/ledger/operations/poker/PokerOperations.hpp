@@ -3,7 +3,7 @@
 // Poker cash games (proposal §4.3) with pairwise hand settlement (Appendix F). The engine knows
 // nothing about tables or hands: a table is a `game_session` ref, a hand is a `game_round` link,
 // a pot index is a transfer's group ref.
-// Each operation is in ledger/src/ledger/operations/poker/<LedgerOperation>.cpp (PokerBoughtIn.cpp, …).
+// Each operation is in src/ledger/operations/poker/<LedgerOperation>.cpp (PokerBoughtIn.cpp, …).
 
 #include "HandSettlement.hpp"
 #include "MoneyConfig.hpp"

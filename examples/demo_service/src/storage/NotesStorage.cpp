@@ -1,4 +1,4 @@
-#include "src/storage/NotesStorage.hpp"
+#include "storage/NotesStorage.hpp"
 
 #include "generated/cpp/models/NoteListValidator.hpp"
 #include "generated/cpp/models/NoteValidator.hpp"

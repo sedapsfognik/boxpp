@@ -1,10 +1,10 @@
-#include "src/glue/RmqAnswers.hpp"
+#include "glue/RmqAnswers.hpp"
 
 #include "generated/cpp/enums/PostingResult.hpp"
 #include "generated/cpp/enums/PostingResultConversions.hpp"
 #include "generated/cpp/models/rmq/EntryPostedValidator.hpp"
 #include "generated/cpp/types/IdempotencyKey.hpp"
-#include "src/glue/RefusalText.hpp"
+#include "glue/RefusalText.hpp"
 
 #include <optional>
 

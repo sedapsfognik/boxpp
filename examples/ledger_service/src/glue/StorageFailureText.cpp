@@ -1,4 +1,4 @@
-#include "src/glue/StorageFailureText.hpp"
+#include "glue/StorageFailureText.hpp"
 
 #include "generated/cpp/enums/StorageFault.hpp"
 #include "generated/cpp/enums/StorageFaultConversions.hpp"

@@ -71,7 +71,8 @@ file(GLOB_RECURSE DEMO_ENDPOINT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
 add_library(demo_service_endpoints OBJECT ${DEMO_ENDPOINT_SOURCES})
 
-target_include_directories(demo_service_endpoints PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+# src/ is the include root: #include "storage/NotesStorage.hpp"
+target_include_directories(demo_service_endpoints PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 target_link_libraries(demo_service_endpoints PUBLIC
     DemoService_generated_code

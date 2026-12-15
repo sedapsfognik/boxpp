@@ -1,7 +1,7 @@
 #include "generated/cpp/service/DemoService/endpoints/ChronDemoHeartbeat.hpp"
 
 #include "generated/cpp/service/DemoService/DemoService.hpp"
-#include "src/storage/CounterStorage.hpp"
+#include "storage/CounterStorage.hpp"
 
 #include <string>
 

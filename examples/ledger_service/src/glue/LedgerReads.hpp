@@ -9,8 +9,8 @@
 #include "generated/cpp/types/ExternalRefId.hpp"
 #include "generated/cpp/types/JournalEntryId.hpp"
 #include "generated/cpp/types/PlayerId.hpp"
-#include "src/glue/CasinoLegs.hpp"
-#include "src/glue/ReadAnswer.hpp"
+#include "glue/CasinoLegs.hpp"
+#include "glue/ReadAnswer.hpp"
 
 #include <vector>
 
