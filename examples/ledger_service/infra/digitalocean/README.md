@@ -51,6 +51,12 @@ Two autoscalers work together:
 DigitalOcean resizes it by hand (minutes, online) and grows only its disk by itself. More pods past
 the database's limit only add connections, so:
 
+- **A resize up is one-way for the disk.** Moving to a larger plan grows the primary's and the
+  replica's disks to that plan's size, and DigitalOcean never shrinks a disk: back on the smaller
+  plan the primary keeps the larger disk, and a replica can't return to a plan whose disk limit is
+  below it. Staging's 4-vCPU test (2026-12-15) left both at 140 GiB and the replica on 4 vCPU
+  (`terraform.tfvars`). Measured there: ~640 req/s under 1 s on 2 vCPU, ~945–1,000 on 4 (HANDOVER).
+
 - `max_replicas` is set from the database, not from the nodes. Measured locally (Postgres on 8
   CPUs): ~6k sharded casino bets/s at the limit, ~900/s for one unsharded clearing account. A
   2 vCPU managed database should take roughly a quarter of that; measure it (below) and raise
