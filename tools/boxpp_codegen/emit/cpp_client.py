@@ -512,12 +512,14 @@ public:
     /// @param apiKey       Static key for api_key-authenticated requests.
     /// @param baseUrl      Optional base URL prefix (e.g. "https://host:8080").
     /// @param timeoutMs    Default request timeout (0 = no timeout).
+    /// @param apiKeyHeader The header `apiKey` goes in (a server that names it otherwise).
     explicit {class_name}(
         std::shared_ptr<boxpp::HttpTransport> transport,
         JwtProvider jwtProvider = {{}},
         std::string apiKey      = {{}},
         std::string baseUrl     = {{}},
-        std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{{10000}}) noexcept;
+        std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{{10000}},
+        std::string apiKeyHeader = "X-Api-Key") noexcept;
 
     // ── Endpoints ─────────────────────────────────────────────────────────────
 {declarations}
@@ -551,6 +553,7 @@ private:
     std::string                     apiKey_;
     std::string                     baseUrl_;
     std::chrono::milliseconds       timeoutMs_;
+    std::string                     apiKeyHeader_;
 }};
 
 }}  // namespace {namespace}
@@ -589,12 +592,14 @@ namespace {namespace} {{
     JwtProvider jwtProvider,
     std::string apiKey,
     std::string baseUrl,
-    std::chrono::milliseconds timeoutMs) noexcept
+    std::chrono::milliseconds timeoutMs,
+    std::string apiKeyHeader) noexcept
     : transport_(std::move(transport))
     , jwtProvider_(std::move(jwtProvider))
     , apiKey_(std::move(apiKey))
     , baseUrl_(std::move(baseUrl))
     , timeoutMs_(timeoutMs)
+    , apiKeyHeader_(std::move(apiKeyHeader))
 {{
 }}
 
@@ -618,7 +623,7 @@ std::map<std::string, std::string> {class_name}::apiKeyHeaders() const noexcept
     if (apiKey_.empty()) {{
         return {{}};
     }}
-    return {{ {{ "X-Api-Key", apiKey_ }} }};
+    return {{ {{ apiKeyHeader_, apiKey_ }} }};
 }}
 
 // ── URL builders ──────────────────────────────────────────────────────────────

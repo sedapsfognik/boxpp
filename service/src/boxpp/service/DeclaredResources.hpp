@@ -15,8 +15,9 @@
 // The generated service gets a typed accessor per name (ordersPostgres(),
 // cacheRedis(), …); BaseService::getPostgres("orders") is the same thing by
 // name. Every declared resource must be configured and every configured one
-// declared: BaseService::start() refuses to start otherwise (checkResourceNames,
-// ResourceNames.hpp). BaseService keeps each kind in a NamedResources.
+// declared: the generated base's validate() refuses the settings otherwise
+// (BaseService::settingsProblems, checkResourceNames in ResourceNames.hpp), before the
+// service is built. BaseService keeps each kind in a NamedResources.
 
 #include <string>
 #include <vector>
@@ -35,6 +36,8 @@ struct DeclaredResources
   std::vector<std::string> rabbitmq;
   std::vector<std::string> websocket;
   std::vector<std::string> tgbot;
+  /// The services it calls (`resources.clients`); the generated base builds their clients.
+  std::vector<std::string> clients;
 };
 
 } // namespace boxpp

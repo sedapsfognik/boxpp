@@ -902,13 +902,18 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn("using GeneratedBase = ItemServiceBase;", header)
         # Only the written class can be built: the constructor is protected, onInit()/onShutdown()
         # stay BaseService's pure virtuals.
-        self.assertIn(" protected:\n  explicit ItemServiceBase(Settings::CPtr settings) noexcept;", header)
+        self.assertIn(" protected:\n  explicit ItemServiceBase(const ValidSettings& settings) noexcept;", header)
+        # The settings are checked before the service exists: validate() is the only maker of a
+        # ValidSettings.
+        self.assertIn("  static boxpp::ValueResult<ValidSettings> validate(Settings::CPtr settings) noexcept;", header)
+        self.assertIn("    friend class ItemServiceBase;", header)
         self.assertNotIn("onInit() noexcept", header)
         self.assertNotIn("onShutdown() noexcept", header)
         self.assertNotIn("Pistache::Rest::Request", header)   # no raw handler declarations
         impl = (out / "ItemServiceBase.cpp").read_text()
         self.assertIn('#include "generated/cpp/service/ItemService/ItemServiceBase.hpp"', impl)
-        self.assertIn("ItemServiceBase::ItemServiceBase(Settings::CPtr settings) noexcept", impl)
+        self.assertIn("ItemServiceBase::ItemServiceBase(const ValidSettings& settings) noexcept", impl)
+        self.assertIn("boxpp::BaseService::settingsProblems(*settings, declaredResources())", impl)
         self.assertIn("boxpp::registeredRoutes<ItemServiceBase, boxpp::HttpRoute>()", impl)
         for endpoint in (out / "endpoints").glob("*.hpp"):
             with self.subTest(endpoint=endpoint.name):
@@ -991,6 +996,9 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn("transport_->put(url", client)
         self.assertIn("transport_->patch(url", client)
         self.assertIn("transport_->remove(url, headers, timeoutMs_)", client)   # `delete` is a keyword
+        # The API key's header is the caller's to name (a `client/<name>` key's api_key_header).
+        self.assertIn('std::string apiKeyHeader = "X-Api-Key") noexcept;', header)
+        self.assertIn("return { { apiKeyHeader_, apiKey_ } };", client)
         listed = _run("cpp-client", self.spec, "-o", self.p.out, "--list").split()
         self.assertEqual(listed, [str(self.p.out / "ItemServiceMainClient.hpp"),
                                   str(self.p.out / "ItemServiceMainClient.cpp")])

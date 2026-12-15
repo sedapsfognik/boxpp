@@ -2,6 +2,7 @@
 #include <optional>
 #include <thread>
 
+#include <boxpp/client/CurlTransport.hpp>
 #include <boxpp/service/BaseService.hpp>
 #include <boxpp/service/ResourceNames.hpp>
 #include <boxpp/service/databases/MysqlClient.hpp>
@@ -68,36 +69,35 @@ BaseService::BaseService(Settings::CPtr settings, DeclaredResources declared) no
   , rabbitmq_("rabbitmq")
   , websocket_("websocket")
   , tgbot_("tgbot")
+  , clients_("clients")
+  , clientTransport_(std::make_shared<CurlTransport>())
 {
+  collectResources();
 }
 
-bool BaseService::collectResources() noexcept
+std::vector<std::string> BaseService::settingsProblems(const Settings& settings, const DeclaredResources& declared) noexcept
 {
-  std::vector<std::string> errors;
-  const auto check = [&errors](const std::string& kind, const std::vector<std::string>& declared, const std::vector<std::string>& configured)
+  std::vector<std::string> problems;
+  const auto check = [&problems](const std::string& kind, const std::vector<std::string>& declaredNames, const std::vector<std::string>& configured)
   {
-    for (std::string& error : checkResourceNames(kind, declared, configured))
+    for (std::string& problem : checkResourceNames(kind, declaredNames, configured))
     {
-      errors.push_back(std::move(error));
+      problems.push_back(std::move(problem));
     }
   };
-  check("http", declared_.http, configuredNames(settings_->http()));
-  check("mysql", declared_.mysql, configuredNames(settings_->mysql()));
-  check("postgres", declared_.postgres, configuredNames(settings_->postgres()));
-  check("redis", declared_.redis, configuredNames(settings_->redis()));
-  check("rabbitmq", declared_.rabbitmq, configuredNames(settings_->rabbitmq()));
-  check("websocket", declared_.websocket, configuredNames(settings_->websocket()));
-  check("tgbot", declared_.tgbot, configuredNames(settings_->tgbot()));
-  if (!errors.empty())
-  {
-    spdlog::error("Service '{}' settings do not match its declared resources:", serviceName_);
-    for (const std::string& error : errors)
-    {
-      spdlog::error("  - {}", error);
-    }
-    return false;
-  }
+  check("http", declared.http, configuredNames(settings.http()));
+  check("mysql", declared.mysql, configuredNames(settings.mysql()));
+  check("postgres", declared.postgres, configuredNames(settings.postgres()));
+  check("redis", declared.redis, configuredNames(settings.redis()));
+  check("rabbitmq", declared.rabbitmq, configuredNames(settings.rabbitmq()));
+  check("websocket", declared.websocket, configuredNames(settings.websocket()));
+  check("tgbot", declared.tgbot, configuredNames(settings.tgbot()));
+  check("clients", declared.clients, configuredNames(settings.clients()));
+  return problems;
+}
 
+void BaseService::collectResources() noexcept
+{
   addEntries(http_, settings_, settings_->http());
   addEntries(mysql_, settings_, settings_->mysql());
   addEntries(postgres_, settings_, settings_->postgres());
@@ -105,7 +105,7 @@ bool BaseService::collectResources() noexcept
   addEntries(rabbitmq_, settings_, settings_->rabbitmq());
   addEntries(websocket_, settings_, settings_->websocket());
   addEntries(tgbot_, settings_, settings_->tgbot());
-  return true;
+  addEntries(clients_, settings_, settings_->clients());
 }
 
 void BaseService::logSettings() const noexcept
@@ -162,21 +162,10 @@ void BaseService::logSettings() const noexcept
   {
     spdlog::info("  tgbot     '{}': polling_timeout={}s", entry.name, entry.settings->polling_timeout());
   }
-}
-
-bool BaseService::loadServiceSettings() noexcept
-{
-  if (settings_->service())
+  for (const auto& entry : clients_)
   {
-    spdlog::error("settings: a `service` section, but the service spec names no settings model (`settings: <Model>`)");
-    return false;
+    spdlog::info("  client    '{}': {} timeout={}ms", entry.name, entry.settings->base_url(), entry.settings->timeout().count());
   }
-  return true;
-}
-
-const std::optional<std::string>& BaseService::serviceSettingsJson() const noexcept
-{
-  return settings_->service();
 }
 
 bool BaseService::start() noexcept
@@ -190,20 +179,9 @@ bool BaseService::start() noexcept
     return false;
   }
 
-  // Every declared resource must be configured, and nothing undeclared may be:
-  // a missing or misspelled resource stops the service here, before anything
-  // connects.
-  if (!collectResources())
-  {
-    return false;
-  }
-
-  // The service's own settings section, validated into its model (or refused when it has none).
-  if (!loadServiceSettings())
-  {
-    return false;
-  }
-
+  // The settings were checked before the service was built (the generated base's validate()):
+  // every declared resource and client is configured, nothing else is, and the `service` section is
+  // the spec's settings model.
   logSettings();
 
   // Every connection comes up first, so that onInit() may use any of them; nothing serves until
@@ -552,6 +530,16 @@ TgBotClient& BaseService::getTgBot(const std::string_view name) const noexcept
 TgBotSettings::CPtr BaseService::getTgBotSettings(const std::string_view name) const noexcept
 {
   return tgbot_.settings(name, serviceName_);
+}
+
+ClientSettings::CPtr BaseService::getClientSettings(const std::string_view name) const noexcept
+{
+  return clients_.settings(name, serviceName_);
+}
+
+const std::shared_ptr<HttpTransport>& BaseService::clientTransport() const noexcept
+{
+  return clientTransport_;
 }
 
 ChronScheduler& BaseService::getChronScheduler() noexcept

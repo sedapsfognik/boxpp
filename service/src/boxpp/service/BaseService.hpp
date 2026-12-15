@@ -11,6 +11,7 @@
 #include <boxpp/service/ServiceLifecycle.hpp>
 #include <boxpp/service/chron/ChronScheduler.hpp>
 #include <settings/BaseSettings.hpp>
+#include <settings/ClientSettings.hpp>
 #include <settings/DbSettings.hpp>
 #include <settings/HttpSettings.hpp>
 #include <settings/RedisSettings.hpp>
@@ -35,16 +36,18 @@ class RedisClient;
 class RmqClient;
 class WsServer;
 class TgBotClient;
+class HttpTransport;
 
 /**
  * @brief Abstract base class for all services
  *
  * Integrates ServiceLifecycle, Logger and the service's named resources (see
  * DeclaredResources.hpp): HTTP servers, MySQL and PostgreSQL databases, Redis
- * instances, RabbitMQ connections, WebSocket servers and Telegram bots. The
- * generated base (<Name>Base) passes the names its spec declares; start() checks
- * them against the settings, creates every resource, registers the routes, calls
- * onInit() and serves until shutdown.
+ * instances, RabbitMQ connections, WebSocket servers, Telegram bots and the settings
+ * of the services it calls (`clients`), with the one HTTP transport their clients share.
+ * The generated base (<Name>Base) passes the settings its validate() checked against
+ * the names its spec declares (settingsProblems()); start() creates every resource,
+ * calls onInit(), registers the routes and serves until shutdown.
  *
  * The class a service writes (`class <Name> final : public <Name>Base`, the one
  * entry point to its business logic):
@@ -56,16 +59,23 @@ class TgBotClient;
 class BaseService
 {
 public:
+  /// `settings` match `declared` (settingsProblems() found none: the generated base's validate()
+  /// checked them before the service was built). Each resource's settings are known from here on;
+  /// the resources themselves exist once start() created them.
   BaseService(Settings::CPtr settings, DeclaredResources declared) noexcept;
 
   virtual ~BaseService() noexcept;
 
+  /// What keeps `settings` from running a service that declares `declared`: per kind, a declared
+  /// name with no entry, an entry that isn't declared, a name configured twice. Empty when they
+  /// match. The generated base's validate() calls it before the service is built.
+  static std::vector<std::string> settingsProblems(const Settings& settings, const DeclaredResources& declared) noexcept;
+
   /**
    * @brief Start the service
    *
-   * Checks the settings against the declared resources, initializes the
-   * lifecycle (crash handler, signals), creates every resource, registers the
-   * routes, calls onInit() and serves until a shutdown signal.
+   * Initializes the lifecycle (crash handler, signals), connects every resource,
+   * calls onInit(), then registers the routes and serves until a shutdown signal.
    *
    * @return true after a clean shutdown, false if the service could not start
    */
@@ -127,6 +137,14 @@ public:
 
   TgBotSettings::CPtr getTgBotSettings(std::string_view name) const noexcept;
 
+  /// The settings of a service it calls (`resources.clients`); the generated base builds its client.
+  ClientSettings::CPtr getClientSettings(std::string_view name) const noexcept;
+
+  /// The one HTTP transport (boxpp::CurlTransport: kept-alive connections) every client of the
+  /// service shares: the generated base's clients, and any the service builds itself (a provider's
+  /// API behind a signing transport).
+  const std::shared_ptr<HttpTransport>& clientTransport() const noexcept;
+
   ChronScheduler& getChronScheduler() noexcept;
 
   const ChronScheduler& getChronScheduler() const noexcept;
@@ -164,15 +182,6 @@ protected:
 
   virtual void setupChronRoutes() noexcept;
 
-  // The service's own settings (`settings: <Model>` in the spec): the generated service overrides
-  // this to validate the settings JSON's `service` section into the model, false (logged) when it
-  // is missing or invalid. The default, for a spec that names no settings model, refuses a
-  // `service` section. start() calls it right after the resource check, before anything connects.
-  virtual bool loadServiceSettings() noexcept;
-
-  // The settings JSON's `service` section, as JSON text; empty when the settings have none.
-  const std::optional<std::string>& serviceSettingsJson() const noexcept;
-
   // Log every configured resource at startup (passwords and tokens left out).
   void logSettings() const noexcept;
 
@@ -185,9 +194,8 @@ private:
   // on a failure.
   bool serve() noexcept;
 
-  // Checks the settings against declared_ and fills the registries with each
-  // resource's name and settings; false (errors logged) on any mismatch.
-  bool collectResources() noexcept;
+  // Fills the registries with each resource's name and settings (the constructor).
+  void collectResources() noexcept;
 
   Settings::CPtr settings_;
   DeclaredResources declared_;
@@ -204,6 +212,10 @@ private:
   NamedResources<RmqClient, RmqSettings> rabbitmq_;
   NamedResources<WsServer, WsSettings> websocket_;
   NamedResources<TgBotClient, TgBotSettings> tgbot_;
+  // Only the settings: the generated base builds each client (its type is the protocol's), so an
+  // entry's resource stays empty.
+  NamedResources<HttpTransport, ClientSettings> clients_;
+  std::shared_ptr<HttpTransport> clientTransport_;
   ChronScheduler chronScheduler_;
 };
 

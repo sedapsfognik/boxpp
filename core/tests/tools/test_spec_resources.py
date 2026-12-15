@@ -36,7 +36,7 @@ class TestLoadResources(unittest.TestCase):
         self.assertEqual(res["postgres"], ["orders"])
         self.assertEqual(res["redis"], ["cache", "sessions"])
         self.assertEqual(res["http"], [])
-        self.assertEqual(set(res), {"http", "mysql", "postgres", "redis", "rabbitmq", "websocket", "tgbot"})
+        self.assertEqual(set(res), {"http", "mysql", "postgres", "redis", "rabbitmq", "websocket", "tgbot", "clients"})
 
     def test_no_block_declares_nothing(self):
         self.assertTrue(all(not names for names in load_resources(_spec()).values()))
@@ -138,7 +138,7 @@ class TestGeneratedService(unittest.TestCase):
         self.assertIn('.postgres = {"orders"}', impl)
         self.assertIn('.mysql = {}', impl)
         self.assertIn('.rabbitmq = {"bus", "partners"}', impl)
-        self.assertIn("BaseService(std::move(settings), declaredResources())", impl)
+        self.assertIn("BaseService(settings.settings(), declaredResources())", impl)
 
     def test_typed_accessors(self):
         header = gen.generate_header(self.SPEC)
@@ -531,7 +531,10 @@ class TestServiceSettings(unittest.TestCase):
         spec = self.spec()
         self.assertIsNone(svc.service_settings(spec))
         self.assertNotIn("serviceSettings", gen.generate_header(spec))
-        self.assertNotIn("loadServiceSettings", gen.generate_impl(spec))
+        impl = gen.generate_impl(spec)
+        # validate() refuses a `service` section the spec doesn't read.
+        self.assertIn("a `service` section, but the service spec names no settings model", impl)
+        self.assertIn("return {.value = ValidSettings(std::move(settings)), .error = std::nullopt};", impl)
 
     def test_the_named_model(self):
         spec = self.spec(settings="OrdersSettings")
@@ -540,13 +543,17 @@ class TestServiceSettings(unittest.TestCase):
         impl = gen.generate_impl(spec)
         self.assertIn('#include "generated/cpp/models/OrdersSettings.hpp"', header)
         self.assertIn("  const OrdersSettings& serviceSettings() const noexcept;", header)
-        self.assertIn("  bool loadServiceSettings() noexcept override;", header)
+        self.assertIn("    const OrdersSettings::CPtr& service() const noexcept;", header)
         self.assertIn("  OrdersSettings::CPtr serviceSettings_;", header)
+        self.assertNotIn("loadServiceSettings", header)
         self.assertNotIn("return", header)
         self.assertIn('#include "generated/cpp/models/OrdersSettingsValidator.hpp"', impl)
-        self.assertIn("OrdersSettingsValidator::create<boxpp::NlohmannJsonReader>(*section)", impl)
-        self.assertIn("bool OrdersServiceBase::loadServiceSettings() noexcept", impl)
+        # Validated before the service exists (validate()), so serviceSettings() is never null.
+        self.assertIn("OrdersSettingsValidator::create<boxpp::NlohmannJsonReader>(*settings->service())", impl)
         self.assertIn("no `service` section; OrdersService reads its OrdersSettings from it", impl)
+        self.assertIn("    , serviceSettings_(settings.service())", impl)
+        self.assertIn("  return *serviceSettings_;", impl)
+        self.assertNotIn("boxpp::fatal", impl)
         self.assertNotIn("throw", impl)
 
     def test_rejected(self):
@@ -556,6 +563,88 @@ class TestServiceSettings(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaisesRegex(svc.ServiceSpecError, message):
                     svc.service_settings(self.spec(settings=value))
+
+
+class TestClients(unittest.TestCase):
+    """`resources: {clients: [...]}` and a `client/<name>` key each: the services a service calls."""
+
+    LEDGER = "name: LedgerService\ntype: service\nresources:\n  http: [public, admin]\n"
+
+    def setUp(self):
+        self.models = _Models({"OrdersSettings.yaml": "name: OrdersSettings\ntype: object\nproperties:\n  batch: u32\n"})
+        clients = self.models.service_spec.parent.parent / "clients"
+        clients.mkdir()
+        (clients / "LedgerService.yaml").write_text(self.LEDGER, encoding="utf-8")
+
+    def tearDown(self):
+        self.models.close()
+
+    def spec(self, clients, **keys):
+        return self.models.attach(_spec({"http": ["main"], "clients": clients}, **{"http/main/get/health": _HEALTH}, **keys))
+
+    def test_declared_clients(self):
+        spec = self.spec(["ledger_admin", "account"],
+                         **{"client/ledger_admin": {"service": "LedgerService", "server": "admin"},
+                            "client/account": {"service": "LedgerService", "server": "public",
+                                               "api_key_header": "X-Auth-Token"}})
+        clients = svc.service_clients(spec)
+        self.assertEqual([(c.name, c.class_name, c.accessor, c.api_key_header) for c in clients],
+                         [("ledger_admin", "LedgerServiceAdminClient", "ledgerAdminClient", "X-Api-Key"),
+                          ("account", "LedgerServicePublicClient", "accountClient", "X-Auth-Token")])
+        gen._GENERATED_NS = "orders_api"
+        try:
+            header = gen.generate_header(spec)
+            impl = gen.generate_impl(spec)
+        finally:
+            gen._GENERATED_NS = "boxpp"
+        # The header only declares the client classes: the endpoints don't compile them.
+        self.assertIn("namespace orders_api {\nclass LedgerServiceAdminClient;\nclass LedgerServicePublicClient;\n}", header)
+        self.assertIn("  orders_api::LedgerServiceAdminClient& ledgerAdminClient() const noexcept;", header)
+        self.assertIn("  const ClientSettings& ledgerAdminClientSettings() const noexcept;", header)
+        self.assertIn("  std::unique_ptr<orders_api::LedgerServiceAdminClient> ledgerAdminClient_;", header)
+        self.assertIn("  ~OrdersServiceBase() noexcept override;", header)
+        self.assertNotIn('#include "generated/cpp/clients/', header)
+        # The .cpp builds each over the one transport, from its settings entry.
+        self.assertIn('#include "generated/cpp/clients/LedgerServiceAdminClient.hpp"', impl)
+        self.assertIn("    , ledgerAdminClient_(std::make_unique<orders_api::LedgerServiceAdminClient>(clientTransport(),", impl)
+        self.assertIn('          getClientSettings("account")->base_url(),', impl)
+        self.assertIn('          "X-Auth-Token"))', impl)
+        self.assertIn('.clients = {"ledger_admin", "account"}', impl)
+        self.assertIn("OrdersServiceBase::~OrdersServiceBase() noexcept = default;", impl)
+        self.assertNotIn("throw", impl)
+
+    def test_no_clients_no_destructor(self):
+        spec = self.models.attach(_spec({"http": ["main"]}, **{"http/main/get/health": _HEALTH}))
+        self.assertEqual(svc.service_clients(spec), [])
+        self.assertNotIn("~OrdersServiceBase", gen.generate_header(spec))
+        self.assertIn(".clients = {}", gen.generate_impl(spec))
+
+    def test_rules(self):
+        cases = [
+            (["ledger"], {}, "no `client/ledger:` key"),
+            (["ledger"], {"client/ledger": {"service": "LedgerService", "server": "admin"},
+                          "client/other": {"service": "LedgerService", "server": "admin"}},
+             "client/other: 'other' is not declared"),
+            (["ledger"], {"client/ledger": "LedgerService"}, "a mapping"),
+            (["ledger"], {"client/ledger": {"service": "LedgerService", "server": "admin", "base_url": "x"}},
+             "unknown key 'base_url'"),
+            (["ledger"], {"client/ledger": {"service": "ledger_service", "server": "admin"}}, "PascalCase"),
+            (["ledger"], {"client/ledger": {"service": "LedgerService", "server": "Admin"}}, "lower_snake_case"),
+            (["ledger"], {"client/ledger": {"service": "LedgerService", "server": "admin", "api_key_header": "X Key"}},
+             "an HTTP header name"),
+            (["ledger"], {"client/ledger": {"service": "LedgerService", "server": "private"}},
+             "LedgerService has no HTTP server 'private'"),
+            (["ledger"], {"client/ledger": {"service": "PaymentsService", "server": "admin"}},
+             "no spec of the service PaymentsService"),
+        ]
+        for declared, keys, message in cases:
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(svc.ServiceSpecError, message):
+                    svc.service_clients(self.spec(declared, **keys))
+
+    def test_names_like_every_resource(self):
+        with self.assertRaisesRegex(ResourceSpecError, "lower_snake_case"):
+            load_resources(_spec({"clients": ["Ledger"]}))
 
 
 class TestMessageTypes(unittest.TestCase):

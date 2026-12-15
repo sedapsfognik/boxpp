@@ -18,9 +18,9 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from boxpp_codegen.common.naming import pascal
 from boxpp_codegen.common.output import banner, write_file
-from boxpp_codegen.spec.resources import KINDS, accessor_name, load_resources
-from boxpp_codegen.spec.service import (ERROR_MODEL, uses_protobuf_operation, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info, service_settings,
-                                         rmq_operations, rmq_queues, tgbot_operations, ws_operations)
+from boxpp_codegen.spec.resources import CLIENTS, KINDS, accessor_name, load_resources
+from boxpp_codegen.spec.service import (ERROR_MODEL, uses_protobuf_operation, SPEC_PATH_KEY, chron_operations, http_operations, load_service_spec, model_info, service_clients,
+                                         service_settings, rmq_operations, rmq_queues, tgbot_operations, ws_operations)
 
 
 def _banner(spec: Dict) -> str:
@@ -326,19 +326,44 @@ def generate_header(spec: Dict) -> str:
         extra_setup += "  void setupChronRoutes() noexcept override;\n"
 
     accessors_block = _resource_accessors(resources, str(service_name))
+    clients = service_clients(spec)
+    namespace = _GENERATED_NS
 
-    # `settings: <Model>`: the service's own settings, validated by start() (loadServiceSettings).
+    # `settings: <Model>`: the service's own settings, checked by validate() with the rest.
     own = service_settings(spec)
-    settings_include = ""
-    settings_accessor = ""
-    settings_hook = ""
-    settings_member = ""
+    settings_include = f'#include "generated/cpp/models/{own.include}.hpp"\n' if own is not None else ""
+    own_getter = ""
+    own_param = ""
+    own_member = ""
+    own_accessor = ""
+    own_member_of_base = ""
     if own is not None:
-        settings_include = f'#include "generated/cpp/models/{own.include}.hpp"\n'
-        settings_accessor = (f"  /// The settings JSON's `service` section as {own.model}; read by start() before onInit().\n"
-                             f"  const {own.model}& serviceSettings() const noexcept;\n\n")
-        settings_hook = "  bool loadServiceSettings() noexcept override;\n"
-        settings_member = f"\n private:\n  {own.model}::CPtr serviceSettings_;\n"
+        own_getter = (f"    /// The `service` section as {own.model}.\n"
+                      f"    const {own.model}::CPtr& service() const noexcept;\n")
+        own_param = f", {own.model}::CPtr service"
+        own_member = f"    {own.model}::CPtr service_;\n"
+        own_accessor = (f"  /// The settings JSON's `service` section, as the spec's {own.model}.\n"
+                        f"  const {own.model}& serviceSettings() const noexcept;\n\n")
+        own_member_of_base = f"  {own.model}::CPtr serviceSettings_;\n"
+
+    # `resources: {clients: [...]}`: the services it calls, their clients built over clientTransport().
+    client_declarations = ""
+    client_accessors = ""
+    client_members = ""
+    destructor = ""
+    if clients:
+        client_declarations = (f"\nnamespace {namespace} {{\n"
+                               + "".join(f"class {c.class_name};\n" for c in clients)
+                               + f"}}  // namespace {namespace}\n")
+        client_accessors = "  // resources.clients: each client, and its settings entry\n" + "".join(
+            f"  {namespace}::{c.class_name}& {c.accessor}() const noexcept;\n"
+            f"  const ClientSettings& {c.accessor}Settings() const noexcept;\n" for c in clients)
+        client_members = "".join(f"  std::unique_ptr<{namespace}::{c.class_name}> {c.accessor}_;\n" for c in clients)
+        destructor = "\n  // Defined in the .cpp, where the clients are complete.\n" \
+                     f"  ~{base}() noexcept override;\n"
+    private_block = ""
+    if own_member_of_base or client_members:
+        private_block = f"\n private:\n{own_member_of_base}{client_members}"
 
     return f"""{_banner(spec)}
 #pragma once
@@ -346,27 +371,48 @@ def generate_header(spec: Dict) -> str:
 {base_include_line}
 #include <boxpp/service/BaseService.hpp>
 #include <boxpp/service/DeclaredResources.hpp>
+#include <boxpp/types/ValueResult.hpp>
 #include \"generated/cpp/settings/Settings.hpp\"
 {settings_include}#include <memory>
-
-// What the spec generates for {service_name}: its resources, settings and routes. The team writes
-// `class {service_name} final : public {base}` (src/{service_name}.hpp), the one entry point to the
-// business logic, with onInit() and onShutdown(); main() constructs that one.
+{client_declarations}
+// What the spec generates for {service_name}: its resources, settings, clients and routes. The team
+// writes `class {service_name} final : public {base}` (src/{service_name}.hpp), the one entry point to
+// the business logic, with onInit() and onShutdown(); main() checks the settings (validate()) and
+// constructs that one from them.
 class {base} : public boxpp::BaseService {{
  public:
+  /// The settings JSON, checked against this spec: every resource and client it declares has its
+  /// entry and nothing else does, and the `service` section is what the spec's `settings:` says.
+  /// Only validate() makes one, so the service is never built from settings it can't run with.
+  class ValidSettings final {{
+   public:
+    /// All of them.
+    const Settings::CPtr& settings() const noexcept;
+{own_getter}
+   private:
+    friend class {base};
+
+    ValidSettings(Settings::CPtr settings{own_param}) noexcept;
+
+    Settings::CPtr settings_;
+{own_member}  }};
+
   /// The class the handler macros register their routes for (`ServiceType::GeneratedBase`), so a
   /// handler of the written {service_name} binds here.
   using GeneratedBase = {base};
+{destructor}
+  /// `settings` checked against this spec, or every problem, one per line.
+  static boxpp::ValueResult<ValidSettings> validate(Settings::CPtr settings) noexcept;
 
-  /// The resources the spec declares (`resources:`); BaseService::start()
-  /// requires a settings entry for each of them, and nothing else.
+  /// The resources the spec declares (`resources:`); validate() requires a settings entry for each of
+  /// them, and nothing else.
   static const boxpp::DeclaredResources& declaredResources() noexcept;
 
-{settings_accessor}{accessors_block}
+{own_accessor}{accessors_block}{client_accessors}
  protected:
-  explicit {base}(Settings::CPtr settings) noexcept;
+  explicit {base}(const ValidSettings& settings) noexcept;
 
-{extra_setup}{settings_hook}{settings_member}}};
+{extra_setup}{private_block}}};
 """
 
 
@@ -431,7 +477,7 @@ def generate_impl(spec: Dict) -> str:
     if resources["tgbot"]:
         extra_includes += '#include <boxpp/service/telegram/TgRouteBinding.hpp>\n'
 
-    declared = ",\n".join(f"      .{kind} = {_cpp_string_list(resources[kind])}" for kind in KINDS)
+    declared = ",\n".join(f"      .{kind} = {_cpp_string_list(resources[kind])}" for kind in (*KINDS, CLIENTS))
 
     extra_setup = ""
     if resources["http"]:
@@ -480,12 +526,29 @@ void {base}::setupChronRoutes() noexcept
 """
 
     own = service_settings(spec)
+    clients = service_clients(spec)
+    namespace = _GENERATED_NS
     if own is not None:
         extra_includes += (f'#include "generated/cpp/models/{own.include}Validator.hpp"\n'
-                           '#include <boxpp/Fatal.hpp>\n'
-                           '#include <boxpp/adapters/json/NlohmannJsonReader.hpp>\n'
-                           '#include <optional>\n'
-                           '#include <spdlog/spdlog.h>\n')
+                           '#include <boxpp/adapters/json/NlohmannJsonReader.hpp>\n')
+    for client in clients:
+        extra_includes += f'#include "generated/cpp/clients/{client.class_name}.hpp"\n'
+
+    member_inits = ""
+    if own is not None:
+        member_inits += "\n    , serviceSettings_(settings.service())"
+    for c in clients:
+        member_inits += (f"\n    , {c.accessor}_(std::make_unique<{namespace}::{c.class_name}>(clientTransport(),\n"
+                         f"          {namespace}::{c.class_name}::JwtProvider{{}},\n"
+                         f'          getClientSettings("{c.name}")->api_key().value_or(""),\n'
+                         f'          getClientSettings("{c.name}")->base_url(),\n'
+                         f'          getClientSettings("{c.name}")->timeout(),\n'
+                         f'          "{c.api_key_header}"))')
+    destructor = f"\n{base}::~{base}() noexcept = default;\n" if clients else ""
+    client_accessors = "".join(f"\n{namespace}::{c.class_name}& {base}::{c.accessor}() const noexcept\n{{\n  return *{c.accessor}_;\n}}\n"
+                               f"\nconst ClientSettings& {base}::{c.accessor}Settings() const noexcept\n{{\n"
+                               f'  return *getClientSettings("{c.name}");\n}}\n'
+                               for c in clients)
 
     return f"""{_banner(spec)}
 #include "generated/cpp/service/{service_name}/{base}.hpp"
@@ -494,12 +557,43 @@ void {base}::setupChronRoutes() noexcept
 #include "settings/HttpSettings.hpp"
 
 #include <boxpp/service/RouteRegistry.hpp>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 {extra_includes}
-{base}::{base}(Settings::CPtr settings) noexcept
-    : BaseService(std::move(settings), declaredResources())
+{base}::ValidSettings::ValidSettings(Settings::CPtr settings{", " + own.model + "::CPtr service" if own is not None else ""}) noexcept
+    : settings_(std::move(settings)){chr(10) + "    , service_(std::move(service))" if own is not None else ""}
 {{
+}}
+
+const Settings::CPtr& {base}::ValidSettings::settings() const noexcept
+{{
+  return settings_;
+}}
+{_valid_settings_service(own, base)}
+{base}::{base}(const ValidSettings& settings) noexcept
+    : BaseService(settings.settings(), declaredResources()){member_inits}
+{{
+}}
+{destructor}
+boxpp::ValueResult<{base}::ValidSettings> {base}::validate(Settings::CPtr settings) noexcept
+{{
+  if (!settings)
+  {{
+    return {{.value = std::nullopt, .error = "no settings"}};
+  }}
+  std::vector<std::string> problems = boxpp::BaseService::settingsProblems(*settings, declaredResources());
+{_validate_service_section(spec, own)}  if (!problems.empty())
+  {{
+    std::string error = "{service_name}'s settings don't match its spec:";
+    for (const std::string& problem : problems)
+    {{
+      error += "\\n  - " + problem;
+    }}
+    return {{.value = std::nullopt, .error = error}};
+  }}
+  return {{.value = ValidSettings(std::move(settings){", std::move(service)" if own is not None else ""}), .error = std::nullopt}};
 }}
 
 const boxpp::DeclaredResources& {base}::declaredResources() noexcept
@@ -509,43 +603,57 @@ const boxpp::DeclaredResources& {base}::declaredResources() noexcept
   }};
   return declared;
 }}
-{_resource_accessor_definitions(resources, str(service_name), base)}
-{extra_setup}{_service_settings_definitions(spec, base)}"""
+{_service_settings_accessor(own, base)}{_resource_accessor_definitions(resources, str(service_name), base)}{client_accessors}
+{extra_setup}"""
 
 
-def _service_settings_definitions(spec: Dict, service_name: str) -> str:
-    """serviceSettings() and loadServiceSettings() of a spec with `settings: <Model>` (members of
-    `service_name`, the generated base); nothing without."""
-    own = service_settings(spec)
+def _valid_settings_service(own, base: str) -> str:
+    """ValidSettings::service() of a spec with `settings: <Model>`; nothing without."""
     if own is None:
         return ""
-    model = own.model
     return f"""
-const {model}& {service_name}::serviceSettings() const noexcept
+const {own.model}::CPtr& {base}::ValidSettings::service() const noexcept
 {{
-  if (!serviceSettings_)
-  {{
-    boxpp::fatal("{service_name}::serviceSettings() before start() read them");
-  }}
-  return *serviceSettings_;
+  return service_;
 }}
+"""
 
-bool {service_name}::loadServiceSettings() noexcept
+
+def _validate_service_section(spec: Dict, own) -> str:
+    """validate()'s check of the `service` section: read into the model the spec names, or refused
+    when it names none."""
+    if own is None:
+        return """  if (settings->service())
+  {
+    problems.push_back("a `service` section, but the service spec names no settings model (`settings: <Model>`)");
+  }
+"""
+    model = own.model
+    return f"""  {model}::CPtr service = nullptr;
+  if (!settings->service())
+  {{
+    problems.push_back("no `service` section; {spec['name']} reads its {model} from it");
+  }}
+  else
+  {{
+    const boxpp::CreateResult<{model}> read = {model}Validator::create<boxpp::NlohmannJsonReader>(*settings->service());
+    if (!read.model)
+    {{
+      problems.push_back("the `service` section is not a valid {model}: " + read.error.value_or("refused"));
+    }}
+    service = read.model;
+  }}
+"""
+
+
+def _service_settings_accessor(own, base: str) -> str:
+    """serviceSettings() of a spec with `settings: <Model>`: never null, validate() made it."""
+    if own is None:
+        return ""
+    return f"""
+const {own.model}& {base}::serviceSettings() const noexcept
 {{
-  const std::optional<std::string>& section = serviceSettingsJson();
-  if (!section)
-  {{
-    spdlog::error("settings: no `service` section; {spec['name']} reads its {model} from it");
-    return false;
-  }}
-  const boxpp::CreateResult<{model}> settings = {model}Validator::create<boxpp::NlohmannJsonReader>(*section);
-  if (settings.error)
-  {{
-    spdlog::error("settings: the `service` section is not a valid {model}: {{}}", *settings.error);
-    return false;
-  }}
-  serviceSettings_ = settings.model;
-  return true;
+  return *serviceSettings_;
 }}
 """
 
