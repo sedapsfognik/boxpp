@@ -4,7 +4,7 @@
 #include "billing/core/Failures.hpp"
 #include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/RealIpRule.hpp"
 #include "billing/withdrawals/Transitions.hpp"
 #include "billing/withdrawals/WithdrawalRows.hpp"
@@ -127,7 +127,7 @@ Outcome<PspAnswer> approveWithdrawalLegacy(const Billing& billing, const Withdra
   const Outcome<PspAnswer> paid = billing.storage().write<PspAnswer>(
     [&billing, &request, &uuid, &response](BillingTx& tx) -> Outcome<PspAnswer>
     {
-      const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+      const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
         return Outcome<PspAnswer>::fail(*latest.failure);
@@ -140,8 +140,7 @@ Outcome<PspAnswer> approveWithdrawalLegacy(const Billing& billing, const Withdra
       {
         return Outcome<PspAnswer>::fail(*refused);
       }
-      const Outcome<std::optional<PaymentTransactionData>> original =
-        storage::firstRowOfType(tx, uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
+      const Outcome<std::optional<PaymentTransactionData>> original = tx.firstRowOfType(uuid, billing_api::TransactionType::WithdrawalRequestedByPlayer);
       if (!original.ok())
       {
         return Outcome<PspAnswer>::fail(*original.failure);

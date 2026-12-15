@@ -3,7 +3,7 @@
 #include "billing/app/Billing.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/PspInfoValidator.hpp"
 #include "generated/cpp/models/PspRefValidator.hpp"
@@ -49,7 +49,7 @@ Outcome<PspRef> addPsp(Billing& billing, const PspCreate& psp) noexcept
   return billing.storage().write<PspRef>(
     [&psp](BillingTx& tx) -> Outcome<PspRef>
     {
-      const Outcome<std::optional<PspData>> existing = storage::psp(tx, psp.id());
+      const Outcome<std::optional<PspData>> existing = tx.psp(psp.id());
       if (!existing.ok())
       {
         return Outcome<PspRef>::fail(*existing.failure);
@@ -58,7 +58,7 @@ Outcome<PspRef> addPsp(Billing& billing, const PspCreate& psp) noexcept
       {
         return Outcome<PspRef>::fail(badRequest("payment provider " + billing_api::toStringStd(psp.id()) + " already exists"));
       }
-      if (const std::optional<BillingFailure> added = storage::addPsp(tx, psp))
+      if (const std::optional<BillingFailure> added = tx.addPsp(psp))
       {
         return Outcome<PspRef>::fail(*added);
       }
@@ -71,12 +71,12 @@ Outcome<PspRef> updatePsp(Billing& billing, const PspUpdate& update) noexcept
   return billing.storage().write<PspRef>(
     [&update](BillingTx& tx) -> Outcome<PspRef>
     {
-      const Outcome<std::optional<PspData>> existing = storage::psp(tx, update.id());
+      const Outcome<std::optional<PspData>> existing = tx.psp(update.id());
       if (!existing.ok())
       {
         return Outcome<PspRef>::fail(*existing.failure);
       }
-      const Outcome<std::vector<PspHintsData>> hints = storage::hintsOf(tx, update.id());
+      const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(update.id());
       if (!hints.ok())
       {
         return Outcome<PspRef>::fail(*hints.failure);
@@ -92,7 +92,7 @@ Outcome<PspRef> updatePsp(Billing& billing, const PspUpdate& update) noexcept
       {
         return Outcome<PspRef>::fail(internal("Unable to update archived payment provider"));
       }
-      if (const std::optional<BillingFailure> updated = storage::updatePsp(tx, update))
+      if (const std::optional<BillingFailure> updated = tx.updatePsp(update))
       {
         return Outcome<PspRef>::fail(*updated);
       }
@@ -107,7 +107,7 @@ Outcome<PspsInfo> pspsInfo(Billing& billing) noexcept
   return billing.storage().read<PspsInfo>(
     [](BillingTx& tx) -> Outcome<PspsInfo>
     {
-      const Outcome<std::vector<PspData>> catalog = storage::psps(tx);
+      const Outcome<std::vector<PspData>> catalog = tx.psps();
       if (!catalog.ok())
       {
         return Outcome<PspsInfo>::fail(*catalog.failure);
@@ -119,7 +119,7 @@ Outcome<PspsInfo> pspsInfo(Billing& billing) noexcept
         {
           continue;
         }
-        const Outcome<std::vector<PspHintsData>> hints = storage::hintsOf(tx, psp.id());
+        const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(psp.id());
         if (!hints.ok())
         {
           return Outcome<PspsInfo>::fail(*hints.failure);

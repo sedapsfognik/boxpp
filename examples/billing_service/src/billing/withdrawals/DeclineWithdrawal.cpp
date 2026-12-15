@@ -5,7 +5,7 @@
 #include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/Transitions.hpp"
 #include "billing/withdrawals/WithdrawalRows.hpp"
 #include "generated/cpp/models/TerminalDecisionValidator.hpp"
@@ -48,7 +48,7 @@ Outcome<TerminalDecision> declineWithdrawal(const Billing& billing, const Withdr
       // TODO(billing): review — changed from today: the decline checked the transition before its
       // transaction and without FOR UPDATE (bug B7), under a process-wide mutex; here the payment is locked
       // first. Today: WithdrawalAPI.cpp:2258-2270.
-      const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+      const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
         return Outcome<PaymentTransactionData>::fail(*latest.failure);

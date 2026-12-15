@@ -2,7 +2,7 @@
 
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/storage/PaymentMethods.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/RequestRows.hpp"
 #include "billing/withdrawals/StoredRequest.hpp"
 #include "billing/withdrawals/WithdrawalLimits.hpp"
@@ -36,11 +36,7 @@ Outcome<std::optional<std::string>> methodRequisite(const Billing& billing, cons
     return Outcome<std::optional<std::string>>::of(std::nullopt);
   }
   const billing_api::PlayerPaymentMethodId& id                 = *request.payment_method_id();
-  const Outcome<std::optional<PlayerPaymentMethodData>> method = billing.storage().read<std::optional<PlayerPaymentMethodData>>(
-    [&id](BillingTx& tx)
-    {
-      return storage::paymentMethod(tx, id);
-    });
+  const Outcome<std::optional<PlayerPaymentMethodData>> method = billing.storage().paymentMethod(id);
   if (!method.ok())
   {
     return Outcome<std::optional<std::string>>::fail(*method.failure);

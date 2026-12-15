@@ -3,7 +3,7 @@
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
-#include "billing/storage/PaymentMethods.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/MandatoryMethods.hpp"
 #include "billing/withdrawals/PlayerWithdrawalMethods.hpp"
 #include "billing/withdrawals/RequestRows.hpp"
@@ -42,11 +42,7 @@ Outcome<WithdrawalMethod> chosenMethod(const Billing& billing,
     return Outcome<WithdrawalMethod>::fail(badRequest(billing_api::WithdrawalErrorCode::GlobalWithdrawalLimitError, "missed field \"withdrawal_method_id\""));
   }
   const billing_api::PlayerPaymentMethodId& id                 = *request.withdrawal_method_id();
-  const Outcome<std::optional<PlayerPaymentMethodData>> method = billing.storage().read<std::optional<PlayerPaymentMethodData>>(
-    [&id](BillingTx& tx)
-    {
-      return storage::paymentMethod(tx, id);
-    });
+  const Outcome<std::optional<PlayerPaymentMethodData>> method = billing.storage().paymentMethod(id);
   if (!method.ok())
   {
     return Outcome<WithdrawalMethod>::fail(*method.failure);

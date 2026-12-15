@@ -11,8 +11,7 @@
 #include "billing/psps/kvitum/KvitumConversionFailure.hpp"
 #include "billing/psps/kvitum/KvitumCurrencies.hpp"
 #include "billing/psps/kvitum/KvitumStatuses.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
@@ -115,7 +114,7 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: a Kvitum callback acts on any payment
   // with this uuid (bug 2); kept. Today: KvitumPp.cpp:43-56.
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
     return Settled::fail(*latest.failure);
@@ -199,7 +198,7 @@ Settled settle(BillingTx& tx,
   {
     return Settled::fail(internal("NewPlayerPaymentMethodData: " + method.error.value_or("")));
   }
-  const Outcome<PlayerPaymentMethodData> saved = storage::savePaymentMethod(tx, *method.model);
+  const Outcome<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
   if (!saved.ok())
   {
     return Settled::fail(*saved.failure);

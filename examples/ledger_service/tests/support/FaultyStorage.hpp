@@ -2,11 +2,12 @@
 
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/engine/Storage.hpp"
-#include "ledger/storage/MemoryStorage.hpp"
+#include "support/MemoryStorage.hpp"
 
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace ledger::test
@@ -39,6 +40,7 @@ public:
   StorageResult<std::vector<CheckpointData>> checkpointsOf(const std::vector<AccountId>& accounts) noexcept override;
   StorageResult<std::vector<PostingData>> postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept override;
   StorageStatus saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept override;
+  StorageResult<std::vector<std::string>> verifyCatalog(const Catalog& catalog) noexcept override;
 
 private:
   std::shared_ptr<MemoryStorage> inner_;

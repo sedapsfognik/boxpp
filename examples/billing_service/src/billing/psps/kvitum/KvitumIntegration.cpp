@@ -13,8 +13,7 @@
 #include "billing/psps/kvitum/KvitumPaymentPage.hpp"
 #include "billing/psps/kvitum/KvitumSignature.hpp"
 #include "billing/psps/kvitum/KvitumWebhooks.hpp"
-#include "billing/storage/PaymentRows.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/transport/FormModel.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/psps/KvitumDepositCallbackValidator.hpp"
@@ -47,7 +46,7 @@ Outcome<DepositStarted> thrown(const std::string& text) noexcept
 /// check, KvitumPp.cpp:260-271, then calculateFee's provider row).
 Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
 {
-  const Outcome<std::vector<PspHintsData>> hints = storage::hintsOf(tx, billing_api::PspId::Kvitum);
+  const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(billing_api::PspId::Kvitum);
   if (!hints.ok())
   {
     return Outcome<PspData>::fail(*hints.failure);
@@ -69,7 +68,7 @@ Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
     return Outcome<PspData>::fail(
       internal(billing_api::DepositErrorCode::DepositPreparationFailed, "no payment provider currency match for player's deposit currency"));
   }
-  const Outcome<std::optional<PspData>> row = storage::psp(tx, billing_api::PspId::Kvitum);
+  const Outcome<std::optional<PspData>> row = tx.psp(billing_api::PspId::Kvitum);
   if (!row.ok())
   {
     return Outcome<PspData>::fail(*row.failure);
@@ -84,7 +83,7 @@ Outcome<PspData> kvitumPsp(BillingTx& tx) noexcept
 /// The deposit's latest row, locked (the DepositRequestedByPlayer row the core committed).
 Outcome<PaymentTransactionData> depositRow(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
     return Outcome<PaymentTransactionData>::fail(*latest.failure);

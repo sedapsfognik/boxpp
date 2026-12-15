@@ -2,7 +2,7 @@
 
 #include "billing/core/Failures.hpp"
 #include "billing/ledger/LedgerOutbox.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/CancelWithdrawal.hpp"
 #include "billing/withdrawals/WithdrawalTypes.hpp"
 #include "generated/cpp/enums/TransactionTypeConversions.hpp"
@@ -24,7 +24,7 @@ cancelWithdrawalByPlayer(const Billing& billing, const billing_api::PlayerId& pl
   const Outcome<PaymentTransactionData> cancelled = billing.storage().write<PaymentTransactionData>(
     [&billing, &player, &uuid](BillingTx& tx) -> Outcome<PaymentTransactionData>
     {
-      const Outcome<std::vector<PaymentTransactionData>> rows = storage::history(tx, uuid);
+      const Outcome<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
       if (!rows.ok())
       {
         return Outcome<PaymentTransactionData>::fail(*rows.failure);

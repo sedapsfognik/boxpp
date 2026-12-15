@@ -3,7 +3,7 @@
 #include "billing/app/Billing.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/psps/payplace/PayplaceCardMasks.hpp"
-#include "billing/storage/PaymentMethods.hpp"
+#include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/models/PaymentAccountViewValidator.hpp"
 #include "generated/cpp/models/PaymentAccountsValidator.hpp"
 
@@ -41,11 +41,7 @@ PaymentAccounts paymentAccountsOf(const std::vector<PlayerPaymentMethodData>& me
 
 Outcome<PaymentAccounts> paymentAccounts(Billing& billing, const billing_api::PlayerId& player) noexcept
 {
-  const Outcome<std::vector<PlayerPaymentMethodData>> methods = billing.storage().read<std::vector<PlayerPaymentMethodData>>(
-    [&player](BillingTx& tx)
-    {
-      return storage::paymentMethods(tx, player);
-    });
+  const Outcome<std::vector<PlayerPaymentMethodData>> methods = billing.storage().paymentMethods(player);
   if (!methods.ok())
   {
     return Outcome<PaymentAccounts>::fail(*methods.failure);

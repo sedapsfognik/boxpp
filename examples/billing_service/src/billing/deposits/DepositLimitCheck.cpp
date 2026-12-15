@@ -3,8 +3,7 @@
 #include "billing/core/ExpectValid.hpp"
 #include "billing/deposits/DepositLimits.hpp"
 #include "billing/deposits/GlobalLimitUsage.hpp"
-#include "billing/storage/PaymentRows.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/transactions/TransactionTypeSets.hpp"
 #include "generated/cpp/models/MoneyConfigValidator.hpp"
 
@@ -24,13 +23,13 @@ Outcome<DepositLimitVerdict> checkDepositLimits(BillingTx& tx,
                                                 std::chrono::system_clock::time_point now) noexcept
 {
   const Funds& requested                           = request.funds();
-  const Outcome<std::optional<PspHintsData>> hints = storage::hints(tx, request.psp_id(), requested.currency_id());
+  const Outcome<std::optional<PspHintsData>> hints = tx.hints(request.psp_id(), requested.currency_id());
   if (!hints.ok())
   {
     return Outcome<DepositLimitVerdict>::fail(*hints.failure);
   }
   // TODO(billing): today two SUM queries (BS:252-285); here the player's deposit rows are read and summed.
-  const Outcome<std::vector<PaymentTransactionData>> rows = storage::playerRows(tx, player, transactions::depositTypes(), std::nullopt);
+  const Outcome<std::vector<PaymentTransactionData>> rows = tx.playerRows(player, transactions::depositTypes(), std::nullopt);
   if (!rows.ok())
   {
     return Outcome<DepositLimitVerdict>::fail(*rows.failure);

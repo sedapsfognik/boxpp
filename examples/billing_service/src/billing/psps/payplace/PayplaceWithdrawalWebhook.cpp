@@ -13,7 +13,7 @@
 #include "billing/psps/payplace/PayplaceFiscal.hpp"
 #include "billing/psps/payplace/PayplaceRows.hpp"
 #include "billing/psps/payplace/PayplaceVariants.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/PayplaceFiscalRequestTypeConversions.hpp"
 #include "generated/cpp/enums/PayplacePaymentNetworkConversions.hpp"
@@ -49,13 +49,12 @@ std::string conversionErrorJson(const std::string& description) noexcept
 /// (getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-31).
 Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> byPrm = storage::latestRowOfType(tx, uuid, billing_api::TransactionType::WithdrawalApprovedByPrm);
+  const Outcome<std::optional<PaymentTransactionData>> byPrm = tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByPrm);
   if (!byPrm.ok())
   {
     return byPrm;
   }
-  const Outcome<std::optional<PaymentTransactionData>> byRiskManager =
-    storage::latestRowOfType(tx, uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
+  const Outcome<std::optional<PaymentTransactionData>> byRiskManager = tx.latestRowOfType(uuid, billing_api::TransactionType::WithdrawalApprovedByRiskManager);
   if (!byRiskManager.ok() || !*byRiskManager.value)
   {
     return !byRiskManager.ok() ? byRiskManager : byPrm;
@@ -184,7 +183,7 @@ Outcome<PaymentTransactionData> recordPayout(billing::Billing& billing,
     return Outcome<PaymentTransactionData>::fail(
       badRequest(billing_api::WithdrawalErrorCode::WithdrawalNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, *uuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
   if (!latest.ok())
   {
     return Outcome<PaymentTransactionData>::fail(*latest.failure);
@@ -215,7 +214,7 @@ Outcome<PaymentTransactionData> recordPayout(billing::Billing& billing,
   const std::optional<billing_api::PayplaceTrxStatus> status = statusOf(attributes.status());
   // The payout's own row (WithdrawalRequestApprovedByPaymentProvider of this provider): the receipt's gross UAH amount.
   const Outcome<std::optional<PaymentTransactionData>> requested =
-    storage::latestRowOfType(tx, *uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
+    tx.latestRowOfType(*uuid, billing_api::TransactionType::WithdrawalRequestApprovedByPaymentProvider);
   if (!requested.ok())
   {
     return Outcome<PaymentTransactionData>::fail(*requested.failure);
@@ -369,7 +368,7 @@ Outcome<PaymentTransactionData> recordPayout(billing::Billing& billing,
 std::optional<BillingFailure> recordPayoutCallback(
   billing::Billing& billing, billing_api::PspId psp, const PayplaceInvoice& invoice, const nlohmann::json& document, const std::string& rawBody) noexcept
 {
-  // TODO(billing): review — changed from today: the payment is locked (storage::latestRowLocked), so of two concurrent
+  // TODO(billing): review — changed from today: the payment is locked (BillingTx::latestRowLocked), so of two concurrent
   // callbacks the second sees the first one's row (bug B7: today both could return the money).
   std::string conversionError;
   const Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(

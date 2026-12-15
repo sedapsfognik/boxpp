@@ -10,8 +10,7 @@
 #include "billing/psps/gumballpay/GumBallPayPaynet.hpp"
 #include "billing/psps/gumballpay/GumBallPayRows.hpp"
 #include "billing/psps/gumballpay/GumBallPaySignature.hpp"
-#include "billing/storage/PaymentRows.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/transport/FormEncoding.hpp"
 #include "billing/transport/FormModel.hpp"
 #include "generated/cpp/enums/GumBallPayAnswerTypeConversions.hpp"
@@ -49,11 +48,7 @@ BillingFailure preparationFailed(const std::string& text) noexcept
 // which the generic catch answers as DepositPreparationFailed; kept.
 std::optional<BillingFailure> baseCurrencyOffered(const Billing& billing, billing_api::Currency base) noexcept
 {
-  const Outcome<std::vector<PspHintsData>> hints = billing.storage().read<std::vector<PspHintsData>>(
-    [](BillingTx& tx)
-    {
-      return storage::hintsOf(tx, billing_api::PspId::GumBallPay);
-    });
+  const Outcome<std::vector<PspHintsData>> hints = billing.storage().hintsOf(billing_api::PspId::GumBallPay);
   if (!hints.ok())
   {
     return preparationFailed(hints.failure->description());
@@ -74,7 +69,7 @@ std::optional<BillingFailure> baseCurrencyOffered(const Billing& billing, billin
 // The deposit's DepositRequestedByPlayer row, which the core committed.
 Outcome<PaymentTransactionData> requestedRow(BillingTx& tx, const DepositContext& context) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> row = storage::rowById(tx, context.requested_row_id());
+  const Outcome<std::optional<PaymentTransactionData>> row = tx.rowById(context.requested_row_id());
   if (!row.ok())
   {
     return Outcome<PaymentTransactionData>::fail(*row.failure);

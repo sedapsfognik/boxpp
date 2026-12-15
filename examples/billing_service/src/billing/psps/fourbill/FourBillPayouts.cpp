@@ -11,7 +11,7 @@
 #include "billing/psps/fourbill/FourBillRequests.hpp"
 #include "billing/psps/fourbill/FourBillRows.hpp"
 #include "billing/psps/fourbill/FourBillWireNames.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/PspAnswerValidator.hpp"
@@ -68,7 +68,7 @@ Outcome<PspAnswer> requestPayout(Billing& billing, const FourBillGateway& gatewa
   const WithdrawalRequest& request       = context.request();
   const bool isPix                       = gateway.method() == billing_api::PspId::FourBillPix;
 
-  const Outcome<std::optional<PspData>> pspRow = storage::psp(tx, gateway.method());
+  const Outcome<std::optional<PspData>> pspRow = tx.psp(gateway.method());
   if (!pspRow.ok())
   {
     return Outcome<PspAnswer>::fail(*pspRow.failure);

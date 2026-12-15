@@ -7,6 +7,7 @@
 #include "glue/StorageFailureText.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
+#include "ledger/engine/StorageReader.hpp"
 #include "ledger/operations/chart/StandardCatalog.hpp"
 #include "ledger/storage/PostgresStorage.hpp"
 
@@ -105,7 +106,7 @@ bool chartIsValid(const std::shared_ptr<ledger::Catalog>& catalog) noexcept
 }
 
 // Whether the database's catalog tables hold what the chart says, every difference logged.
-bool databaseMatchesChart(ledger::pg::PostgresStorage& storage, const ledger::Catalog& catalog) noexcept
+bool databaseMatchesChart(ledger::StorageReader& storage, const ledger::Catalog& catalog) noexcept
 {
   const ledger::StorageResult<std::vector<std::string>> verified = storage.verifyCatalog(catalog);
   const std::vector<std::string>* const differences              = ledger::valueOf(verified);

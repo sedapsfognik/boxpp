@@ -5,8 +5,7 @@
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/deposits/CentsValues.hpp"
-#include "billing/storage/PaymentRows.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/enums/PspIdConversions.hpp"
 #include "generated/cpp/models/CashierPspsValidator.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
@@ -73,29 +72,18 @@ Outcome<CashierPsps> cashierPsps(Billing& billing, const billing_api::PlayerId& 
     return Outcome<CashierPsps>::fail(internal("No traffic country id found for player " + std::to_string(player.value())));
   }
   const billing_api::CountryId country             = *profile.value->traffic_country_id();
-  const Outcome<std::vector<PspHintsData>> visible = billing.storage().read<std::vector<PspHintsData>>(
-    [&country, &player](BillingTx& tx)
-    {
-      return storage::visibleHints(tx, country, player);
-    });
+  const Outcome<std::vector<PspHintsData>> visible = billing.storage().visibleHints(country, player);
   if (!visible.ok())
   {
     return Outcome<CashierPsps>::fail(*visible.failure);
   }
-  const Outcome<std::vector<PspData>> catalog = billing.storage().read<std::vector<PspData>>(
-    [](BillingTx& tx)
-    {
-      return storage::psps(tx);
-    });
+  const Outcome<std::vector<PspData>> catalog = billing.storage().psps();
   if (!catalog.ok())
   {
     return Outcome<CashierPsps>::fail(*catalog.failure);
   }
-  const Outcome<std::vector<PaymentTransactionData>> withdrawals = billing.storage().read<std::vector<PaymentTransactionData>>(
-    [&player](BillingTx& tx)
-    {
-      return storage::playerRows(tx, player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt);
-    });
+  const Outcome<std::vector<PaymentTransactionData>> withdrawals =
+    billing.storage().playerRows(player, {billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider}, std::nullopt);
   if (!withdrawals.ok())
   {
     return Outcome<CashierPsps>::fail(*withdrawals.failure);

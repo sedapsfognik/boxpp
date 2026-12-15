@@ -10,7 +10,7 @@
 #include "billing/payments/Recorder.hpp"
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/interkassa/InterkassaCheckouts.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/InterkassaInvoiceState.hpp"
 #include "generated/cpp/enums/InterkassaInvoiceStateConversions.hpp"
@@ -136,7 +136,7 @@ Settled settle(BillingTx& tx,
 {
   // TODO(billing): no filter on the provider or the payment's kind: the webhook acts on any payment with
   // this uuid; kept. Today: InterkassaP2PPp.cpp:244-258.
-  const Outcome<std::optional<PaymentTransactionData>> latestRead = storage::latestRowLocked(tx, uuid);
+  const Outcome<std::optional<PaymentTransactionData>> latestRead = tx.latestRowLocked(uuid);
   if (!latestRead.ok())
   {
     return Settled::fail(*latestRead.failure);

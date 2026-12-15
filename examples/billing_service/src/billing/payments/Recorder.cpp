@@ -1,8 +1,7 @@
 #include "billing/payments/Recorder.hpp"
 
 #include "billing/events/Events.hpp"
-#include "billing/storage/Outboxes.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 
 namespace billing::payments
 {
@@ -10,7 +9,7 @@ namespace billing::payments
 Outcome<PaymentTransactionData>
 record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransactionData& row, const LedgerEffect& effect) noexcept
 {
-  const Outcome<PaymentTransactionData> stored = storage::appendRow(tx, row);
+  const Outcome<PaymentTransactionData> stored = tx.appendRow(row);
   if (!stored.ok())
   {
     return stored;
@@ -23,7 +22,7 @@ record(BillingTx& tx, const BillingSettings& settings, const NewPaymentTransacti
   {
     if (const std::optional<NewLedgerPostingData> posting = effect(*stored.value))
     {
-      const Outcome<billing_api::OutboxRowId> owed = storage::addLedgerPosting(tx, *posting);
+      const Outcome<billing_api::OutboxRowId> owed = tx.addLedgerPosting(*posting);
       if (!owed.ok())
       {
         return Outcome<PaymentTransactionData>::fail(*owed.failure);

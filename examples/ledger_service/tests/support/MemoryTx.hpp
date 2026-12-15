@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ledger/engine/StorageTx.hpp"
-#include "ledger/storage/detail/MemoryTables.hpp"
+#include "support/MemoryTables.hpp"
 
 #include <functional>
 #include <map>

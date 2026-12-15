@@ -14,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace ledger
@@ -43,6 +44,8 @@ public:
   StorageResult<std::vector<CheckpointData>> checkpointsOf(const std::vector<AccountId>& accounts) noexcept override;
   StorageResult<std::vector<PostingData>> postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept override;
   StorageStatus saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept override;
+  // Always in sync: the memory storage keeps no catalog tables, the engine's catalog is the only one.
+  StorageResult<std::vector<std::string>> verifyCatalog(const Catalog& catalog) noexcept override;
 
   // Test hooks.
   void tamperBalance(const AccountId& id, const Cents& balance) noexcept; // bypasses the engine (for reconciliation tests)

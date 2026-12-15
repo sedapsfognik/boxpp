@@ -34,7 +34,7 @@ Only these, each with a "review — changed from today" TODO:
   spec already), any webhook path that accepts a body without checking its signature where today's code
   meant to check it.
 - **Concurrent duplicate webhooks**: every webhook and manager action reads the payment's latest row
-  with `storage::latestRowLocked()` inside `storage().write(...)`, so the second of two concurrent
+  with `tx.latestRowLocked()` inside `storage().write(...)`, so the second of two concurrent
   callbacks sees the first one's row. The rest of the idempotency rule (a duplicate success answers 400,
   what counts as final) is kept as today.
 - **Crashes** (null dereference, `.at()` on input, an unchecked JSON access): they become a BillingFailure.
@@ -54,6 +54,14 @@ boxpp's rules apply in full: read `CLAUDE.md` (root), `.claude/rules/cpp-code.md
   `json::parse(text, nullptr, false)` then `is_discarded()`, `find()` / `is_…()` before `get<…>()`,
   `dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)`. Writing a nlohmann object needs
   `operator[]`: mark that line `// safe: <why>`.
+- **The storage is the only door to the data.** Billing's storage is one class, `BillingStorage` (every
+  read), and its transaction, `BillingTx` (everything done inside `storage().write(...)`: the locks, the
+  appends, the outbox writes and the reads that must see the transaction), in `src/billing/storage/`. It
+  is written by AI and performance-tested, so its size doesn't matter: one header and one `.cpp` each,
+  their helpers in `storage/detail/`, which nothing outside `storage/` includes. It takes and returns
+  only generated models of the spec (`…Data` in `models/storage/`, the requests), strong types and
+  enums. Business code never sees SQL, a table, a row or sqlpp11: a new query is a new member of the
+  storage, never a query or a forwarding helper beside it.
 - **One thing per file**, named after it, PascalCase; `.hpp` declares only (no bodies), `.cpp` defines,
   `.tpp` holds template bodies. Helpers only one `.cpp` uses go in its unnamed namespace.
 - **Fixed-width integers only** (`std::int64_t`, `std::uint32_t`, …), never `int`, `long`, `size_t`.
@@ -120,8 +128,8 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 | Build a model that can't be refused | `billing::expectValid(Validator::create(...), "Name")` (`billing/core/ExpectValid.hpp`) |
 | A model ↔ JSON text | `billing::jsonOf<M, MValidator>(m)`, `billing::modelOfJson<M, MValidator>(text)` (`billing/core/ModelJson.hpp`) |
 | The app | `billing::Billing& billing` (`billing/app/Billing.hpp`): `settings()`, `storage()`, `ledger()`, `players()`, `exchange()`, `transport()`, `integration(provider)`; in a handler `billing_service::app()` |
-| A database transaction | `billing.storage().write<T>([&](billing::BillingTx& tx) -> billing::Outcome<T> {...})`, `writeStatus(...)`, `read<T>(...)`. Return a failure to roll back |
-| Payment rows | `billing/storage/PaymentRows.hpp`: `latestRowLocked` (in a write: locks the payment), `latestRow`, `history`, `rowById`, `firstRowOfType`, `latestRowOfType`, `playerRows`, `setReceipt`, `latestRowsWithTypes` |
+| Read data | `billing.storage()` (`billing/storage/BillingStorage.hpp`): one member per read, each on a connection of its own (`billing.storage().psp(id)`, `.history(uuid)`, `.kycCards(player)`; the header is the list). Need a new query? Add a member to both classes (below), never SQL beside them |
+| A database transaction | `billing.storage().write<T>([&](billing::BillingTx& tx) -> billing::Outcome<T> {...})`, `writeStatus(...)`; `read<T>(...)` for several reads on one connection. Return a failure to roll back. Inside, every query is a member of `tx` (`billing/storage/BillingTx.hpp`): the same reads, the locks (`tx.latestRowLocked(uuid)` locks the payment), the appends (`payments::record`), the outboxes and the catalog's writes |
 | Append a status row | `billing/payments/Recorder.hpp`: `payments::record(tx, billing.settings(), newRow, effect)`: the row, its event and its ledger posting, all in `tx` |
 | Build a row | `billing/payments/Rows.hpp`: `nextRowFields(previous, type)` then change fields, `newRow(fields)`; `cents()`, `centsOrZero()`, `payload(text)`, `pspTxId(text)` |
 | The balance effect of a row | `billing/ledger/LedgerRequests.hpp`: `depositApproved(row, cents)`, `withdrawalRequested(row, total)`, `withdrawalPaid(row, total, fee, tax)`, `withdrawalReturned(row, total, reason)`, `withdrawalWithheld(row, cents, reason)`, passed to `record()` as the effect: `[](const PaymentTransactionData& row) { return billing::ledger::depositApproved(row, row.amount().value()); }` |
@@ -129,8 +137,6 @@ names), `header("x-signature")`, `formData()` (raw, not percent-decoded), `query
 | The player's balance | `billing.ledger().availableBalance(player, moneyConfig)` |
 | Notify the player's apps | `billing/events/Events.hpp`: `events::balanceUpdated(tx, settings, BalanceUpdated)`; fiscal receipts `events::fiscalReceiptRequested(tx, settings, json)` |
 | Player data (e-mail, language, country, KYC) | `billing.players().profile(player)` (account_service) |
-| Providers, hints, taxes | `billing/storage/PspCatalog.hpp` |
-| Payment methods, KYC cards | `billing/storage/PaymentMethods.hpp` |
 | Exchange and fees | `billing.exchange()` (`rate`, `convert`, `fromBaseToPsp`, `toBase`), `billing/money/Fees.hpp` (`pspFee`, `countryTax`), `billing/money/Amounts.hpp` (`decimalText`, `wholeUnitsRoundedUp`, `centsTruncated`, `centsRounded`, `centsOfMajor`) |
 | Hashes and MACs | `billing/crypto/Hashing.hpp` (md5/sha1/sha256/sha512 hex and base64, HMACs, base64, `sameSignature`) |
 | Forms | `billing/transport/FormEncoding.hpp` (`percentDecode`, `percentEncode`, `decodeForm`, `encodeForm`), `billing/transport/FormModel.hpp` (`formModel<M, MValidator>(fields)`) |

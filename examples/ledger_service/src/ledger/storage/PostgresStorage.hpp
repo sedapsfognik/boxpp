@@ -58,10 +58,8 @@ public:
   StorageResult<std::vector<CheckpointData>> checkpointsOf(const std::vector<AccountId>& accounts) noexcept override;
   StorageResult<std::vector<PostingData>> postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept override;
   StorageStatus saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept override;
-
-  // Compares the seeded catalog tables with the C++ catalog. Returns the differences (empty = in
-  // sync). Call at startup and refuse to post if they differ (Appendix B, B1).
-  StorageResult<std::vector<std::string>> verifyCatalog(const Catalog& catalog) noexcept;
+  // Compares the seeded catalog tables with the C++ catalog (Appendix B, B1).
+  StorageResult<std::vector<std::string>> verifyCatalog(const Catalog& catalog) noexcept override;
 
 private:
   ConnectionSource source_;

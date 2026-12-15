@@ -3,7 +3,7 @@
 #include "billing/core/Failures.hpp"
 #include "billing/ledger/LedgerOutbox.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/FinalizeApproval.hpp"
 #include "billing/withdrawals/RealIpRule.hpp"
 #include "billing/withdrawals/StoredRequest.hpp"
@@ -24,8 +24,7 @@ Outcome<PspAnswer> approveLocked(BillingTx& tx,
   {
     return Outcome<PspAnswer>::fail(*refused);
   }
-  const Outcome<std::optional<PaymentTransactionData>> original =
-    storage::firstRowOfType(tx, latest.uuid(), billing_api::TransactionType::WithdrawalRequestedByPlayer);
+  const Outcome<std::optional<PaymentTransactionData>> original = tx.firstRowOfType(latest.uuid(), billing_api::TransactionType::WithdrawalRequestedByPlayer);
   if (!original.ok())
   {
     return Outcome<PspAnswer>::fail(*original.failure);
@@ -71,7 +70,7 @@ Outcome<PspAnswer> approveWithdrawal(const Billing& billing, const WithdrawalApp
     {
       // TODO(billing): review — changed from today: the process-wide m_TransactionMutex is replaced by the
       // payment's row lock, taken before the latest row is read (today read first, then locked).
-      const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+      const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
         return Outcome<PspAnswer>::fail(*latest.failure);

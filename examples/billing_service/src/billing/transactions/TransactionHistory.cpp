@@ -3,7 +3,7 @@
 #include "billing/app/Billing.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingStorage.hpp"
 #include "billing/transactions/PaymentGroups.hpp"
 #include "billing/transactions/ReportCsv.hpp"
 #include "billing/transactions/ReportDays.hpp"
@@ -67,11 +67,7 @@ Outcome<std::vector<PaymentTransactionData>> searched(Billing& billing,
   }
   // TODO(billing): today one grouped SQL query pages in the database (GE:401-450); here the player's rows are
   // read and grouped in memory.
-  const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().read<std::vector<PaymentTransactionData>>(
-    [&player](BillingTx& tx)
-    {
-      return storage::allPlayerRows(tx, player);
-    });
+  const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().allPlayerRows(player);
   if (!rows.ok())
   {
     return rows;

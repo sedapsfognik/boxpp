@@ -133,14 +133,6 @@ bool isCode(const BillingFailure& failure, billing_api::DepositErrorCode code) n
   return failure.code() && *failure.code() == billing_api::toStringStd(code);
 }
 
-// Serialises the deposit requests of one player until the request row commits, so two of them can't both pass
-// the global limits (today: SELECT player … FOR UPDATE, DA:51-59). TODO(billing): billing has no player row; a
-// transaction-scoped advisory lock on the player stands for it.
-std::optional<BillingFailure> lockPlayer(BillingTx& tx, const billing_api::PlayerId& player) noexcept
-{
-  return tx.execute("SELECT pg_advisory_xact_lock(hashtextextended('billing-deposit-" + std::to_string(player.value()) + "', 0))");
-}
-
 // The request row, or the limit refusal's row (committed either way, as today, DA:351-391).
 Outcome<PaymentTransactionData> recordRequest(Billing& billing,
                                               const billing_api::PlayerId& player,
@@ -153,7 +145,7 @@ Outcome<PaymentTransactionData> recordRequest(Billing& billing,
   return billing.storage().write<PaymentTransactionData>(
     [&](BillingTx& tx) -> Outcome<PaymentTransactionData>
     {
-      if (const std::optional<BillingFailure> locked = lockPlayer(tx, player))
+      if (const std::optional<BillingFailure> locked = tx.lockPlayerDeposits(player))
       {
         return Outcome<PaymentTransactionData>::fail(*locked);
       }

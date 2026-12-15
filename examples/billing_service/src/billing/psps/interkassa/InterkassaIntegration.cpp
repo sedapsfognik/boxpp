@@ -16,7 +16,7 @@
 #include "billing/psps/interkassa/InterkassaPayoutDecision.hpp"
 #include "billing/psps/interkassa/InterkassaSignature.hpp"
 #include "billing/psps/interkassa/InterkassaWebhooks.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/transport/FormModel.hpp"
 #include "generated/cpp/clients/InterkassaApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
@@ -119,7 +119,7 @@ std::map<std::string, std::string> formOf(const InterkassaWithdrawRequest& reque
 /// The provider's hints rows' currencies (today's ExchangeCalculator::getPspCurrencies).
 Outcome<std::vector<billing_api::Currency>> pspCurrencies(BillingTx& tx) noexcept
 {
-  const Outcome<std::vector<PspHintsData>> hints = storage::hintsOf(tx, billing_api::PspId::InterKassa);
+  const Outcome<std::vector<PspHintsData>> hints = tx.hintsOf(billing_api::PspId::InterKassa);
   if (!hints.ok())
   {
     return Outcome<std::vector<billing_api::Currency>>::fail(*hints.failure);
@@ -161,11 +161,7 @@ std::optional<BillingFailure> checkCurrencies(Billing& billing) noexcept
 /// rounded up, plus the flat fee).
 Outcome<std::int64_t> feeOf(Billing& billing, std::int64_t cents) noexcept
 {
-  const Outcome<std::optional<PspData>> psp = billing.storage().read<std::optional<PspData>>(
-    [](BillingTx& tx)
-    {
-      return storage::psp(tx, billing_api::PspId::InterKassa);
-    });
+  const Outcome<std::optional<PspData>> psp = billing.storage().psp(billing_api::PspId::InterKassa);
   if (!psp.ok())
   {
     return Outcome<std::int64_t>::fail(*psp.failure);

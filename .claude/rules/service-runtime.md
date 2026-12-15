@@ -88,7 +88,7 @@ compile.
 **Handler bodies return errors and never try/catch; a guard catches what escapes.** A handler
 returns its transport's error (`Result::<status>(…)`, `WsResult::makeError`,
 `RmqResult::makeError` / `makeRetry`, `ChronResult::error`, a Telegram reply), and what it calls
-returns errors as values (storage functions catch their driver at the boundary, `cpp-code.md`,
+returns errors as values (the storage class catches its driver at the boundary, `cpp-code.md`,
 "No throw"). Every macro still runs the body through `boxpp::guardHandler` (`HandlerGuard.hpp`;
 HTTP: around the typed handler and the raw route): an exception that escapes is logged and
 becomes the transport's error — HTTP 500, a WebSocket 500 reply, a nacked message, a Telegram
@@ -119,6 +119,26 @@ Method, path, type ids, commands and queues all come from the generated endpoint
 header. Never repeat them in the `.cpp`. Everything in the `*RouteMacros.hpp`
 headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VALIDATE_*`,
 `BOXPP_*_CURRENT_*`…) is internal; endpoint files never call it.
+
+## Storage: one door to the data
+
+- **Each service has one storage class**, the only door to its data (plus a transaction class when
+  writes must commit together): every database, Redis and file read or write is one of its members.
+  Handlers and business code build or receive it and call its members; they never see SQL, a
+  table, a Redis key, a connection or a pool. A new query is a new member, never a query beside it.
+- **It takes and returns only generated models from the spec**, strong types and enums: a model
+  only the storage holds is a `…Data` in `models/storage/` (`spec-dialect.md`, "Decided"). Rows
+  are read straight into their model by its validator (boxpp's row and result readers), so what
+  comes out is valid, and a stored value its model refuses is an error like an unreachable
+  database. No hand-written row struct, tuple or raw integer id crosses it; errors are values
+  (`CreateResult`, a result struct), the driver caught inside (`cpp-code.md`, "No throw").
+- **The storage is written by AI and performance-tested**, so its size is not a concern: one
+  header and one `.cpp` (with `detail/` helpers) may grow as large as the data needs. There is no
+  storage spec or generator; the tables it uses are generated from the committed `schema.sql`.
+- Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the service:
+  PostgreSQL, MySQL and Redis), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
+  plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the
+  oracle of its differential tests.
 
 ## HTTP invariants (`http/`: `HttpRouteBinding.cpp`, `HttpHandlerCall.hpp`, `HttpResponse.hpp`)
 

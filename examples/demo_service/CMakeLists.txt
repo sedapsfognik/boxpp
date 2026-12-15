@@ -12,11 +12,11 @@
 #           src/RmqDemoEventsEchoed.cpp, src/RmqDemoEventsNoteStored.cpp (queue `demo_events`)
 #   CHRON   src/ChronDemoHeartbeat.cpp
 #   REDIS   src/ChronDemoHeartbeat.cpp, src/RmqDemoEventsNoteStored.cpp
-#           → src/storage/CounterStorage.cpp (Redis `cache`)
+#           → src/storage/DemoStorage.cpp (Redis `cache`)
 #   TGBOT   src/TgMainStart.cpp, src/TgMainSay.cpp, src/TgMainShowNote.cpp, src/TgMainText.cpp (bot `main`),
 #           src/TgSupportWelcome.cpp, src/TgSupportLatestNotes.cpp (bot `support`)
 #   SQL     src/HttpAdminPostNotes.cpp, src/HttpAdminGetNotes.cpp, src/HttpAdminGetNotesPublicId.cpp
-#           → src/storage/NotesStorage.cpp (PostgreSQL `notes` + MySQL `audit`)
+#           → src/storage/DemoStorage.cpp (PostgreSQL `notes` + MySQL `audit`)
 #   DB      db/<resource>/migrations (dbmate) → db/<resource>/schema.sql → generated sqlpp11 tables
 #   INFRA   infra/local (Terraform: databases, Redis, RabbitMQ, migrations, the service)
 # Spec: protocol/spec/service/DemoService.yaml
@@ -66,12 +66,12 @@ find_package(protobuf CONFIG REQUIRED)
 # =============================================================================
 # Service Endpoints
 # =============================================================================
-# Handlers (src/*.cpp) and storages (src/storage/*.cpp)
+# Handlers (src/*.cpp) and the storage (src/storage/DemoStorage.cpp)
 file(GLOB_RECURSE DEMO_ENDPOINT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 
 add_library(demo_service_endpoints OBJECT ${DEMO_ENDPOINT_SOURCES})
 
-# src/ is the include root: #include "storage/NotesStorage.hpp"
+# src/ is the include root: #include "storage/DemoStorage.hpp"
 target_include_directories(demo_service_endpoints PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 target_link_libraries(demo_service_endpoints PUBLIC

@@ -45,6 +45,8 @@ and live-testing it.
 
 ## Databases
 
+- Every read and write goes through `src/storage/DemoStorage.hpp`, the service's one storage class
+  (`../../.claude/rules/service-runtime.md`, "Storage"); handlers never touch a database.
 - The service owns its databases. Each `resources.postgres` / `resources.mysql`
   name has its migrations in `db/<resource>/migrations` (dbmate,
   `-- migrate:up` / `-- migrate:down`).

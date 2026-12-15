@@ -2,7 +2,7 @@
 
 #include "billing/app/Billing.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingStorage.hpp"
 #include "billing/transactions/TransactionViews.hpp"
 
 #include <vector>
@@ -12,11 +12,7 @@ namespace billing::transactions
 
 Outcome<TransactionView> transaction(Billing& billing, const boxpp::Uuid& uuid) noexcept
 {
-  const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().read<std::vector<PaymentTransactionData>>(
-    [&uuid](BillingTx& tx)
-    {
-      return storage::history(tx, uuid);
-    });
+  const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().history(uuid);
   if (!rows.ok())
   {
     return Outcome<TransactionView>::fail(*rows.failure);

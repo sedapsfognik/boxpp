@@ -3,7 +3,7 @@
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/payplace/PayplaceCardMasks.hpp"
 #include "billing/psps/payplace/PayplacePurposeText.hpp"
-#include "billing/storage/PaymentMethods.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
 #include "generated/cpp/types/PaymentAccount.hpp"
 
@@ -50,7 +50,7 @@ std::optional<BillingFailure> saveAccount(BillingTx& tx, billing_api::PspId psp,
     spdlog::error("[payplace] player {}: payment method not saved: {}", player.value(), method.error.value_or(""));
     return std::nullopt;
   }
-  const Outcome<PlayerPaymentMethodData> saved = storage::savePaymentMethod(tx, *method.model);
+  const Outcome<PlayerPaymentMethodData> saved = tx.savePaymentMethod(*method.model);
   return saved.ok() ? std::nullopt : saved.failure;
 }
 
@@ -74,7 +74,7 @@ std::optional<BillingFailure> saveCard(BillingTx& tx, const billing_api::PlayerI
     return failed;
   }
   // KycAmlMysqlImpl::findByCardMask (KycAmlMysqlImpl.cpp:15-29): the first verified card with this prefix and suffix.
-  const Outcome<std::vector<KycCardData>> cards = storage::kycCards(tx, player);
+  const Outcome<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
     return cards.failure;
@@ -122,7 +122,7 @@ std::optional<BillingFailure> saveIban(BillingTx& tx, const billing_api::PlayerI
   }
   // KycAmlMysqlImpl::findByIbanMask (KycAmlMysqlImpl.cpp:31-42).
   const std::string ibanMask                    = maskedIban(iban);
-  const Outcome<std::vector<KycCardData>> cards = storage::kycCards(tx, player);
+  const Outcome<std::vector<KycCardData>> cards = tx.kycCards(player);
   if (!cards.ok())
   {
     return cards.failure;

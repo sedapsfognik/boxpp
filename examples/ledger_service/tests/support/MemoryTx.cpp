@@ -1,4 +1,4 @@
-#include "ledger/storage/detail/MemoryTx.hpp"
+#include "support/MemoryTx.hpp"
 
 #include "AccountDataValidator.hpp"
 #include "JournalEntryDataValidator.hpp"
@@ -10,7 +10,7 @@
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/StorageFailures.hpp"
 #include "ledger/core/StorageResultAccess.hpp"
-#include "ledger/storage/detail/MemoryRows.hpp"
+#include "support/MemoryRows.hpp"
 
 #include <algorithm>
 #include <map>

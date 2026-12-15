@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminGetNotesPublicId.hpp"
 
-#include "storage/NotesStorage.hpp"
+#include "storage/DemoStorage.hpp"
 
 // GET /notes/{public_id} on the `admin` HTTP server: derived types in a path
 // and a header. Declared in the spec as `http/admin/get/notes/{public_id}`: the
@@ -12,7 +12,8 @@
 
 BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders headers, NoteRef query)
 {
-  const std::optional<boxpp::CreateResult<Note>> found = demo::storage::findNote(*this, query->public_id());
+  demo::DemoStorage storage(*this);
+  const std::optional<boxpp::CreateResult<Note>> found = storage.findNote(query->public_id());
   if (!found)
   {
     return Result::notFound("no note with public id " + query->public_id().value());

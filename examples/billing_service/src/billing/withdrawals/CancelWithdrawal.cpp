@@ -3,7 +3,7 @@
 #include "billing/core/Failures.hpp"
 #include "billing/ledger/LedgerRequests.hpp"
 #include "billing/payments/Recorder.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/Transitions.hpp"
 #include "billing/withdrawals/WithdrawalNotices.hpp"
 #include "billing/withdrawals/WithdrawalRows.hpp"
@@ -18,7 +18,7 @@ Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
                                                  billing_api::UpdateBalanceReason reason,
                                                  const std::string& comment) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> original = storage::rowById(tx, requestRowId);
+  const Outcome<std::optional<PaymentTransactionData>> original = tx.rowById(requestRowId);
   if (!original.ok())
   {
     return Outcome<PaymentTransactionData>::fail(*original.failure);
@@ -32,7 +32,7 @@ Outcome<PaymentTransactionData> cancelWithdrawal(BillingTx& tx,
 
   // Lock the payment before checking the transition, so an approval can't race the cancel into
   // returning money already paid out (today's FOR UPDATE).
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, request.uuid());
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(request.uuid());
   if (!latest.ok())
   {
     return Outcome<PaymentTransactionData>::fail(*latest.failure);

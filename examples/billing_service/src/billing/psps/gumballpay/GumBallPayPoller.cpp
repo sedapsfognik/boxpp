@@ -14,8 +14,7 @@
 #include "billing/psps/gumballpay/GumBallPayPaynet.hpp"
 #include "billing/psps/gumballpay/GumBallPayRows.hpp"
 #include "billing/psps/gumballpay/GumBallPayStatusMap.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/transport/FormModel.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/GumBallPayAnswerTypeConversions.hpp"
@@ -55,7 +54,7 @@ std::optional<BillingFailure> expireLink(Billing& billing, const PaymentTransact
   return billing.storage().writeStatus(
     [&](BillingTx& tx) -> std::optional<BillingFailure>
     {
-      const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, link.uuid());
+      const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(link.uuid());
       if (!latest.ok())
       {
         return latest.failure;
@@ -96,14 +95,13 @@ paymentMethodOf(BillingTx& tx, const PaymentTransactionData& previous, bool appr
   // TODO(billing): today a failure to save the method is swallowed and the row is written without one; here it
   // fails the order.
   const Outcome<PlayerPaymentMethodData> saved =
-    storage::savePaymentMethodByData(tx,
-                                     expectValid(NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
-                                                   .player_id       = previous.player_id(),
-                                                   .psp_id          = billing_api::PspId::GumBallPay,
-                                                   .data            = payments::payload(data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)),
-                                                   .payment_account = std::nullopt,
-                                                 }),
-                                                 "NewPlayerPaymentMethodData"));
+    tx.savePaymentMethodByData(expectValid(NewPlayerPaymentMethodDataValidator::create(NewPlayerPaymentMethodData::Fields{
+                                             .player_id       = previous.player_id(),
+                                             .psp_id          = billing_api::PspId::GumBallPay,
+                                             .data            = payments::payload(data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)),
+                                             .payment_account = std::nullopt,
+                                           }),
+                                           "NewPlayerPaymentMethodData"));
   if (!saved.ok())
   {
     return Outcome<std::optional<billing_api::PlayerPaymentMethodId>>::fail(*saved.failure);
@@ -173,7 +171,7 @@ std::optional<BillingFailure> appendStatus(Billing& billing,
                                            const Outcome<std::int64_t>& converted,
                                            const std::string& response) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, transactionUuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(transactionUuid);
   if (!latest.ok())
   {
     return latest.failure;
@@ -315,11 +313,8 @@ std::optional<BillingFailure> checkPendingDeposits(Billing& billing) noexcept
   // no limit (bug #16: deposit_refresh_thread.transactions_count is never read); kept. Today's query took the
   // uuids whose highest type id is 3, so after the poller's own conversion-failure row (8) a deposit is never
   // polled again (bug #11); the latest row's type does the same.
-  const Outcome<std::vector<PaymentTransactionData>> pending = billing.storage().read<std::vector<PaymentTransactionData>>(
-    [](BillingTx& tx)
-    {
-      return storage::latestRowsWithTypes(tx, {billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider});
-    });
+  const Outcome<std::vector<PaymentTransactionData>> pending =
+    billing.storage().latestRowsWithTypes({billing_api::TransactionType::DepositLinkGeneratedByPaymentProvider});
   if (!pending.ok())
   {
     return pending.failure;

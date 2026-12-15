@@ -1,4 +1,4 @@
-#include "ledger/storage/MemoryStorage.hpp"
+#include "support/MemoryStorage.hpp"
 
 #include "AccountDataValidator.hpp"
 #include "MoneyConfigSumDataValidator.hpp"
@@ -6,9 +6,9 @@
 #include "ledger/core/CheckedArithmetic.hpp"
 #include "ledger/core/ExpectValid.hpp"
 #include "ledger/core/JsonText.hpp"
-#include "ledger/storage/detail/MemoryRows.hpp"
-#include "ledger/storage/detail/MemoryTables.hpp"
-#include "ledger/storage/detail/MemoryTx.hpp"
+#include "support/MemoryRows.hpp"
+#include "support/MemoryTables.hpp"
+#include "support/MemoryTx.hpp"
 
 #include <map>
 #include <set>
@@ -220,6 +220,11 @@ StorageStatus MemoryStorage::saveCheckpoints(const std::vector<CheckpointData>& 
     tables_->checkpoints.insert_or_assign(checkpoint.account_id(), checkpoint);
   }
   return std::nullopt;
+}
+
+StorageResult<std::vector<std::string>> MemoryStorage::verifyCatalog(const Catalog& /*catalog*/) noexcept
+{
+  return StorageResult<std::vector<std::string>>::of({});
 }
 
 void MemoryStorage::tamperBalance(const AccountId& id, const Cents& balance) noexcept

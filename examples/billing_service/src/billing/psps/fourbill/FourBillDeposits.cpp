@@ -10,8 +10,7 @@
 #include "billing/psps/fourbill/FourBillRequests.hpp"
 #include "billing/psps/fourbill/FourBillRows.hpp"
 #include "billing/psps/fourbill/FourBillWireNames.hpp"
-#include "billing/storage/PaymentRows.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/FourBillTrafficTypeConversions.hpp"
@@ -58,7 +57,7 @@ recordAfterRequest(Billing& billing,
   return billing.storage().writeStatus(
     [&](BillingTx& tx) -> std::optional<BillingFailure>
     {
-      const Outcome<std::optional<PaymentTransactionData>> requested = storage::rowById(tx, context.requested_row_id());
+      const Outcome<std::optional<PaymentTransactionData>> requested = tx.rowById(context.requested_row_id());
       if (!requested.ok())
       {
         return requested.failure;
@@ -123,7 +122,7 @@ hasApprovedDeposits(Billing& billing, const billing_api::PlayerId& player, billi
     [&](BillingTx& tx) -> Outcome<bool>
     {
       const Outcome<std::vector<PaymentTransactionData>> rows =
-        storage::playerRows(tx, player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
+        tx.playerRows(player, {billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider}, std::nullopt);
       if (!rows.ok())
       {
         return Outcome<bool>::fail(*rows.failure);
@@ -204,11 +203,7 @@ Outcome<DepositStarted> requestDeposit(Billing& billing, const FourBillGateway& 
     return thrown("failed to generate deposit link since no email found for playerId " + std::to_string(context.profile().player_id().value()));
   }
 
-  const Outcome<std::optional<PspData>> pspRow = billing.storage().read<std::optional<PspData>>(
-    [&](BillingTx& tx)
-    {
-      return storage::psp(tx, gateway.method());
-    });
+  const Outcome<std::optional<PspData>> pspRow = billing.storage().psp(gateway.method());
   if (!pspRow.ok())
   {
     return Outcome<DepositStarted>::fail(*pspRow.failure);

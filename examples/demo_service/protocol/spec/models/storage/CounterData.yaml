@@ -1,0 +1,13 @@
+name: CounterData
+type: object
+description: >
+  A counter in the `cache` Redis after DemoStorage added one to it (INCR): the
+  heartbeats, the stored notes. A stored value below 1 (something wrote around
+  the storage) is refused, so it comes back as the storage's error.
+
+properties:
+  value:
+    type: i64
+    minimum: 1
+    description: The counter's new value; 1 the first time
+    example: 1

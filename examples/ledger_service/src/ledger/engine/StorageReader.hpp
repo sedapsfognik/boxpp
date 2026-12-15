@@ -13,12 +13,14 @@
 #include "MoneyConfigSumData.hpp"
 #include "PostingData.hpp"
 #include "TransferData.hpp"
+#include "ledger/core/Catalog.hpp"
 #include "ledger/core/ProtocolTypes.hpp"
 #include "ledger/core/StorageResult.hpp"
 #include "ledger/core/StorageStatus.hpp"
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace ledger
@@ -54,6 +56,11 @@ public:
   virtual StorageResult<std::vector<PostingData>> postingsSinceCheckpoints(const std::vector<AccountId>& accounts) noexcept = 0;
   // Each account's checkpoint moves to the one given:
   virtual StorageStatus saveCheckpoints(const std::vector<CheckpointData>& checkpoints) noexcept = 0;
+
+  // Startup: how the stored catalog rows (owner, account ref, link and account types) differ from
+  // the C++ catalog, one line per difference; empty when they are in sync. The service refuses to
+  // post when they differ.
+  virtual StorageResult<std::vector<std::string>> verifyCatalog(const Catalog& catalog) noexcept = 0;
 };
 
 } // namespace ledger

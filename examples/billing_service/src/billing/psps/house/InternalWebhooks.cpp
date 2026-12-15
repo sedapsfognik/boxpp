@@ -10,8 +10,7 @@
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/house/InternalDepositOrder.hpp"
 #include "billing/psps/house/InternalRows.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/FundsOrZeroValidator.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/storage/NewPlayerPaymentMethodDataValidator.hpp"
@@ -57,7 +56,7 @@ Outcome<PlayerPaymentMethodData> internalPaymentMethod(BillingTx& tx, const bill
   {
     return Outcome<PlayerPaymentMethodData>::fail(billing::internal("an Internal payment method breaks its model: " + method.error.value_or("")));
   }
-  return storage::savePaymentMethodByData(tx, *method.model);
+  return tx.savePaymentMethodByData(*method.model);
 }
 
 /// The approved row's money as a notice's delta.
@@ -117,7 +116,7 @@ std::optional<BillingFailure> recordDepositApproval(Billing& billing, const Inte
     {
       // TODO(billing): review — changed from today: the payment is locked before its order is checked, so two
       // concurrent approvals can't both credit (bug B9; today an unlocked read). Today: InternalPp.cpp:231-246.
-      const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, *uuid.value);
+      const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid.value);
       if (!latest.ok())
       {
         return latest.failure;

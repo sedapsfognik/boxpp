@@ -3,7 +3,7 @@
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
 #include "billing/core/ModelJson.hpp"
-#include "billing/storage/Outboxes.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/models/events/BalanceUpdatedValidator.hpp"
 #include "generated/cpp/models/events/FiscalReceiptRequestedValidator.hpp"
 #include "generated/cpp/models/events/PaymentTransactionRecordedValidator.hpp"
@@ -23,12 +23,11 @@ std::optional<BillingFailure> enqueue(BillingTx& tx, const std::string& routingK
   {
     return internal("an event doesn't fit the outbox (routing key '" + routingKey + "')");
   }
-  const Outcome<billing_api::OutboxRowId> added = storage::addEvent(tx,
-                                                                    expectValid(NewEventOutboxDataValidator::create(NewEventOutboxData::Fields{
-                                                                                  .routing_key = *key,
-                                                                                  .payload     = *contents,
-                                                                                }),
-                                                                                "NewEventOutboxData"));
+  const Outcome<billing_api::OutboxRowId> added = tx.addEvent(expectValid(NewEventOutboxDataValidator::create(NewEventOutboxData::Fields{
+                                                                            .routing_key = *key,
+                                                                            .payload     = *contents,
+                                                                          }),
+                                                                          "NewEventOutboxData"));
   return added.failure;
 }
 

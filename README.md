@@ -692,8 +692,8 @@ if (auto err = reader.getInt64Field("userId", value)) {
 
 **Handlers never need a try/catch, and never take the service down.** A handler returns
 its error (`Result::notFound(…)`, `makeError`, `ChronResult::error`), and code it calls
-returns errors too — a database call goes through a storage function that catches its
-driver at the boundary. The service macros (`BOXPP_HTTP`, `BOXPP_WS`, `BOXPP_RMQ`,
+returns errors too — a database call goes through the service's storage class, which catches
+its driver at the boundary. The service macros (`BOXPP_HTTP`, `BOXPP_WS`, `BOXPP_RMQ`,
 `BOXPP_TG_MESSAGE`, `BOXPP_CHRON`) still run the body inside a guard: if something
 escapes it anyway (a bug, an `.at()` that misses), the exception is logged and becomes
 the transport's error — a 500, a nacked message, a failed job. A body that doesn't throw
@@ -1694,7 +1694,8 @@ server, method and path come from the generated endpoint header:
 
 BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders headers, NoteRef query)   // GET /notes/{public_id}
 {
-  auto found = demo::storage::findNote(*this, query->public_id());
+  demo::DemoStorage storage(*this);             // the service's one door to its data
+  auto found = storage.findNote(query->public_id());
   …
 }
 ```
@@ -1765,7 +1766,8 @@ refused at the handshake. The handler:
 
 BOXPP_WS(DemoService, GetNote body)      // body: the validated GetNote
 {
-  auto found = demo::storage::findNote(*this, body->public_id());
+  demo::DemoStorage storage(*this);
+  auto found = storage.findNote(body->public_id());
   if (!found)
     return WsResult<Note>::makeError("no note with public id " + body->public_id().value(), 404);
   return WsResult<Note>(std::move(found->model));
@@ -1825,10 +1827,11 @@ and several messages on a queue are one family with their field fixed.
 
 BOXPP_RMQ(DemoService, StoreNote body)    // body: the validated StoreNote
 {
-  auto stored = demo::storage::createNote(*this, *body->note());
+  demo::DemoStorage storage(*this);
+  auto stored = storage.createNote(body->note());
   if (!stored.model)
     return RmqResult<NoteStored>::makeError(stored.error.value_or("database error"));  // nacked
-  return RmqResult<NoteStored>(NoteStoredValidator::create(stored.model).model);       // published, acked
+  return RmqResult<NoteStored>(NoteStoredValidator::create(*stored.model).model);      // published, acked
 }
 ```
 
@@ -1905,7 +1908,8 @@ tgbot/main/text:                    # any text that is not a command, on the mai
 
 BOXPP_TG_MESSAGE(DemoService, boxpp::TgMessage msg, LatestNotes model)   // model: the validated LatestNotes
 {
-  auto notes = demo::storage::latestNotes(*this, model.limit());
+  demo::DemoStorage storage(*this);
+  auto notes = storage.latestNotes(model.limit());
   bot().sendMessage(msg.chatId, …);               // bot(): the bot that received it
 }
 ```
@@ -2013,6 +2017,15 @@ my_service/
   (`service/infra/images.json`) and dumps its schema with the database's own tools.
   It is committed with the migration, so a schema change is a readable SQL
   diff in review; `tools/boxpp db check <service>` fails when it is stale.
+- **One storage class is the only door to the data.** Each service has one storage class
+  (plus a transaction class where writes must commit together) that every read and write goes
+  through: the handlers and the business code call its members and never see SQL, a table, a
+  Redis key or a connection. It takes and returns only generated models from the spec (a model
+  only the storage holds is named `…Data`, in `models/storage/`), read straight from the row by the
+  model's validator, so what comes out is valid; a stored value its model refuses is an error.
+  The storage is written by AI and goes through performance tests. Examples:
+  `examples/demo_service/src/storage/DemoStorage.hpp`, and the ledger's
+  `examples/ledger_service/src/ledger/engine/Storage.hpp` (`StorageReader` + `StorageTx`).
 - **The sqlpp11 tables** are generated at build time from the snapshot by
   sqlpp11's own `ddl2cpp` — `boxpp_generate_sql_tables()` in CMake,
   `#include "db/orders.h"` → `db::orders::Orders`. Nothing generated is

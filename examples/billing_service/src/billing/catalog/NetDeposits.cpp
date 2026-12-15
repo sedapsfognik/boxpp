@@ -3,7 +3,7 @@
 #include "billing/app/Billing.hpp"
 #include "billing/core/ExpectValid.hpp"
 #include "billing/deposits/CentsValues.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingStorage.hpp"
 #include "generated/cpp/models/NetDepositValidator.hpp"
 
 #include <chrono>
@@ -43,17 +43,13 @@ Outcome<NetDeposit> netDeposit(Billing& billing, const NetDepositQuery& query) n
 {
   // TODO(billing): today one SUM/MIN/MAX query (GE:1298-1310); here the player's rows of the two types are read
   // and summed.
-  const Outcome<std::vector<PaymentTransactionData>> rows = billing.storage().read<std::vector<PaymentTransactionData>>(
-    [&query](BillingTx& tx)
-    {
-      return storage::playerRows(tx,
-                                 query.player_id(),
+  const Outcome<std::vector<PaymentTransactionData>> rows =
+    billing.storage().playerRows(query.player_id(),
                                  {
                                    billing_api::TransactionType::DepositWebhookApprovedByPaymentProvider,
                                    billing_api::TransactionType::WithdrawalWebhookApprovedByPaymentProvider,
                                  },
                                  std::nullopt);
-    });
   if (!rows.ok())
   {
     return Outcome<NetDeposit>::fail(*rows.failure);

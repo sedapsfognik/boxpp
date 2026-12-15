@@ -2,9 +2,7 @@
 
 #include "billing/core/ExpectValid.hpp"
 #include "billing/core/Failures.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "billing/withdrawals/LimitRules.hpp"
 #include "billing/withdrawals/RequisiteMasks.hpp"
 #include "generated/cpp/models/FundsValidator.hpp"
@@ -41,7 +39,7 @@ Outcome<std::vector<PaymentTransactionData>> rowsOf(BillingTx& tx,
                                                     billing_api::Currency currency,
                                                     std::optional<std::chrono::system_clock::time_point> since) noexcept
 {
-  const Outcome<std::vector<PaymentTransactionData>> rows = storage::playerRows(tx, player, {type}, since);
+  const Outcome<std::vector<PaymentTransactionData>> rows = tx.playerRows(player, {type}, since);
   if (!rows.ok())
   {
     return rows;
@@ -117,7 +115,7 @@ std::optional<bool> searches(const std::string& text, const std::string& pattern
 // a non-empty account, whatever its status).
 Outcome<std::set<std::string>> depositAccounts(BillingTx& tx, const billing_api::PlayerId& player) noexcept
 {
-  const Outcome<std::vector<PlayerPaymentMethodData>> methods = storage::paymentMethods(tx, player);
+  const Outcome<std::vector<PlayerPaymentMethodData>> methods = tx.paymentMethods(player);
   if (!methods.ok())
   {
     return Outcome<std::set<std::string>>::fail(*methods.failure);
@@ -163,7 +161,7 @@ Outcome<std::optional<WithdrawalLimitVerdict>> requisiteVerdict(
     // PayplaceCard without a card skips the match; PayplaceIban without an IBAN fails it.
     return psp == billing_api::PspId::PayplaceCard ? noVerdict() : mismatch;
   }
-  const Outcome<std::vector<KycCardData>> kycCards = storage::kycCards(tx, player);
+  const Outcome<std::vector<KycCardData>> kycCards = tx.kycCards(player);
   if (!kycCards.ok())
   {
     return Outcome<std::optional<WithdrawalLimitVerdict>>::fail(*kycCards.failure);
@@ -333,7 +331,7 @@ Outcome<WithdrawalLimitVerdict> checkWithdrawalLimits(const Billing& billing,
     return Outcome<WithdrawalLimitVerdict>::of(**requisite.value);
   }
 
-  const Outcome<std::optional<PspHintsData>> hints = storage::hints(tx, psp, moneyConfig.currency_id());
+  const Outcome<std::optional<PspHintsData>> hints = tx.hints(psp, moneyConfig.currency_id());
   if (!hints.ok())
   {
     return Outcome<WithdrawalLimitVerdict>::fail(*hints.failure);

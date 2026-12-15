@@ -11,7 +11,7 @@
 #include "billing/psps/house/InternalRows.hpp"
 #include "billing/psps/house/InternalWebhooks.hpp"
 #include "billing/psps/house/ManualPayout.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/WithdrawalErrorCodeConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/requests/InternalDepositWebhookValidator.hpp"
@@ -87,7 +87,7 @@ Outcome<DepositStarted> InternalIntegration::requestDeposit(const DepositContext
   return billing_.storage().write<DepositStarted>(
     [this, &context, &uuid](BillingTx& tx) -> Outcome<DepositStarted>
     {
-      const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+      const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
       if (!latest.ok())
       {
         return Outcome<DepositStarted>::fail(*latest.failure);

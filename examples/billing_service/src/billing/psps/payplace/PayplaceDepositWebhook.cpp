@@ -16,8 +16,7 @@
 #include "billing/psps/payplace/PayplacePurposeText.hpp"
 #include "billing/psps/payplace/PayplaceRows.hpp"
 #include "billing/psps/payplace/PayplaceVariants.hpp"
-#include "billing/storage/PaymentMethods.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/PayplaceFailureReasonConversions.hpp"
 #include "generated/cpp/enums/PayplaceFiscalRequestTypeConversions.hpp"
@@ -153,7 +152,7 @@ Outcome<PayplaceMatch> paidVerdict(
   }
   if (service == billing_api::PayplaceService::PaymentCardUahHpp)
   {
-    const Outcome<std::vector<KycCardData>> cards = storage::kycCards(tx, profile.player_id());
+    const Outcome<std::vector<KycCardData>> cards = tx.kycCards(profile.player_id());
     if (!cards.ok())
     {
       return Outcome<PayplaceMatch>::fail(*cards.failure);
@@ -385,7 +384,7 @@ Outcome<PaymentTransactionData> recordDeposit(billing::Billing& billing,
     return Outcome<PaymentTransactionData>::fail(
       badRequest(billing_api::DepositErrorCode::DepositNoTransactionUuid, "No transaction found by uuid: " + uuidText));
   }
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, *uuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(*uuid);
   if (!latest.ok())
   {
     return Outcome<PaymentTransactionData>::fail(*latest.failure);
@@ -460,7 +459,7 @@ Outcome<PaymentTransactionData> recordDeposit(billing::Billing& billing,
 std::optional<BillingFailure> recordDepositCallback(
   billing::Billing& billing, billing_api::PspId psp, billing_api::PayplaceService service, const PayplaceInvoice& invoice, const std::string& rawBody) noexcept
 {
-  // The payment is locked (storage::latestRowLocked), so of two concurrent callbacks the second sees the first one's
+  // The payment is locked (BillingTx::latestRowLocked), so of two concurrent callbacks the second sees the first one's
   // row. TODO(billing): review — changed from today: today's lookup takes no lock (bug B7), so two could both credit.
   std::string conversionError;
   const Outcome<PaymentTransactionData> written = billing.storage().write<PaymentTransactionData>(

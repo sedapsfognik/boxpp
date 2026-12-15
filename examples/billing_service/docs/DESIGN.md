@@ -149,13 +149,19 @@ examples/billing_service/
     billing/psps/<provider>/ one folder per provider: its PspId implementation,
                                   its transport, its status mapping
     billing/ledger/               the ledger port: the generated client + the outbox
-    billing/storage/              the hand-written PostgreSQL storage, returning …Data models
+    billing/storage/              the storage: BillingStorage (every read) + BillingTx (a transaction),
+                                  the only door to the data, returning …Data models
   db/billing/migrations/          dbmate; schema.sql snapshot → sqlpp11 tables at build time
   docs/source-notes/              the old code, described provider by provider (the port's source)
 ```
 
 - **Storage**: PostgreSQL `billing` (one driver per database; today's tables are MySQL and are
-  ported to PostgreSQL). Hand-written storage returning validated `…Data` models, the ledger's way.
+  ported to PostgreSQL). The storage layer is one class, `BillingStorage`, whose members are every
+  read billing does, plus its transaction, `BillingTx` (`storage().write(...)`: the locks, the
+  appends, the outbox writes, the reads that must see the transaction), the ledger's way
+  (`StorageReader` + `begin()` → `StorageTx`). It is written by AI and performance-tested, the only
+  door to the data: it takes and returns only the generated models of the spec (`…Data`, the
+  requests), strong types and enums, and business code never sees SQL, a table or a row.
 - **One payment, one billing transaction, one ledger posting.** A state change and the ledger
   posting it causes can't share a database transaction any more (two services). So a state change
   writes, in the same billing transaction, an **outbox row** with the ledger request; the handler

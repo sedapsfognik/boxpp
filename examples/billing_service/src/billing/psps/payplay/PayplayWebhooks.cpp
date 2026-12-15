@@ -13,7 +13,7 @@
 #include "billing/payments/Rows.hpp"
 #include "billing/psps/payplay/PayplayErrorJson.hpp"
 #include "billing/psps/payplay/PayplayStatuses.hpp"
-#include "billing/storage/PaymentRows.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
 #include "generated/cpp/enums/MoneyType.hpp"
@@ -79,7 +79,7 @@ Outcome<Model> transactionOf(const nlohmann::ordered_json& body) noexcept
 /// PayplayPp.cpp:276-300).
 Outcome<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const Outcome<std::vector<PaymentTransactionData>> rows = storage::history(tx, uuid);
+  const Outcome<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
   if (!rows.ok())
   {
     return Outcome<std::int64_t>::fail(*rows.failure);
@@ -109,7 +109,7 @@ Outcome<std::int64_t> linkFeeOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 /// getLatestWithdrawalApprovalAmounts, WithdrawalApprovalLookup.cpp:11-33).
 Outcome<std::optional<PaymentTransactionData>> approvalOf(BillingTx& tx, const boxpp::Uuid& uuid) noexcept
 {
-  const Outcome<std::vector<PaymentTransactionData>> rows = storage::history(tx, uuid);
+  const Outcome<std::vector<PaymentTransactionData>> rows = tx.history(uuid);
   if (!rows.ok())
   {
     return Outcome<std::optional<PaymentTransactionData>>::fail(*rows.failure);
@@ -223,7 +223,7 @@ Outcome<std::int64_t> paidAmountOf(const PayplayDepositTransaction& transaction,
 Outcome<std::optional<BillingFailure>>
 recordDeposit(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const PayplayDepositTransaction& transaction, const std::string& bodies) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
     return rolledBack(*latest.failure);
@@ -342,7 +342,7 @@ payments::LedgerEffect payoutEffect(billing_api::TransactionType type) noexcept
 Outcome<std::optional<BillingFailure>>
 recordPayout(Billing& billing, BillingTx& tx, const boxpp::Uuid& uuid, const PayplayWithdrawalTransaction& transaction, const std::string& bodies) noexcept
 {
-  const Outcome<std::optional<PaymentTransactionData>> latest = storage::latestRowLocked(tx, uuid);
+  const Outcome<std::optional<PaymentTransactionData>> latest = tx.latestRowLocked(uuid);
   if (!latest.ok())
   {
     return rolledBack(*latest.failure);

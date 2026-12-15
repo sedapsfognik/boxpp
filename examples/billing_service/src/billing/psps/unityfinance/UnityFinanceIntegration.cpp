@@ -13,7 +13,7 @@
 #include "billing/psps/unityfinance/UnityFinanceSignature.hpp"
 #include "billing/psps/unityfinance/UnityFinanceStatuses.hpp"
 #include "billing/psps/unityfinance/UnityFinanceWebhooks.hpp"
-#include "billing/storage/PspCatalog.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/UnityFinancePaymentMethodConversions.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
@@ -83,11 +83,7 @@ std::map<std::string, std::string> formOf(const UnityFinanceProcessRequest& requ
 /// nlohmann's; here it is the text today's code meant.
 std::optional<BillingFailure> checkCurrencies(Billing& billing) noexcept
 {
-  const Outcome<std::vector<PspHintsData>> hints = billing.storage().read<std::vector<PspHintsData>>(
-    [](BillingTx& tx)
-    {
-      return storage::hintsOf(tx, billing_api::PspId::UnityFinance);
-    });
+  const Outcome<std::vector<PspHintsData>> hints = billing.storage().hintsOf(billing_api::PspId::UnityFinance);
   if (!hints.ok())
   {
     return *hints.failure;
@@ -114,11 +110,7 @@ std::optional<BillingFailure> checkCurrencies(Billing& billing) noexcept
 /// (nuance 4); right only while the provider row's currency is EUR.
 Outcome<std::int64_t> feeOf(Billing& billing, std::int64_t cents) noexcept
 {
-  const Outcome<std::optional<PspData>> psp = billing.storage().read<std::optional<PspData>>(
-    [](BillingTx& tx)
-    {
-      return storage::psp(tx, billing_api::PspId::UnityFinance);
-    });
+  const Outcome<std::optional<PspData>> psp = billing.storage().psp(billing_api::PspId::UnityFinance);
   if (!psp.ok())
   {
     return Outcome<std::int64_t>::fail(*psp.failure);

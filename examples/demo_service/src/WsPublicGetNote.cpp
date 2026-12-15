@@ -1,6 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/WsPublicGetNote.hpp"
 
-#include "storage/NotesStorage.hpp"
+#include "storage/DemoStorage.hpp"
 
 // WebSocket server `public`, message GetNote — a PublicMessage with
 // `type_id: const 2`: the same connection as Echo, another type_id. Declared in
@@ -10,7 +10,8 @@
 
 BOXPP_WS(DemoService, GetNote body)
 {
-  std::optional<boxpp::CreateResult<Note>> found = demo::storage::findNote(*this, body->public_id());
+  demo::DemoStorage storage(*this);
+  std::optional<boxpp::CreateResult<Note>> found = storage.findNote(body->public_id());
   if (!found)
   {
     return boxpp::WsResult<Note>::makeError("no note with public id " + body->public_id().value(), 404);

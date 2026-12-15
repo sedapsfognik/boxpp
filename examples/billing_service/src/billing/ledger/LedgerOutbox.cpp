@@ -1,7 +1,7 @@
 #include "billing/ledger/LedgerOutbox.hpp"
 
 #include "billing/core/ExpectValid.hpp"
-#include "billing/storage/Outboxes.hpp"
+#include "billing/storage/BillingTx.hpp"
 #include "generated/cpp/enums/LedgerCallConversions.hpp"
 #include "generated/cpp/enums/PostingVerdictConversions.hpp"
 #include "generated/cpp/models/core/PostingAnswerValidator.hpp"
@@ -43,7 +43,7 @@ PostingAnswer postLocked(BillingTx& tx, const LedgerPort& ledger, const LedgerPo
     spdlog::error(
       "[billing] the ledger refused {} of {}: {}", billing_api::toStringStd(posting.call()), posting.transaction_uuid().value(), answer.error().value_or(""));
   }
-  const std::optional<BillingFailure> marked = storage::markLedgerPosting(tx, posting.id(), statusOf(answer.verdict()), answer.error());
+  const std::optional<BillingFailure> marked = tx.markLedgerPosting(posting.id(), statusOf(answer.verdict()), answer.error());
   if (marked)
   {
     spdlog::error("[billing] can't record the ledger's answer to posting {}: {}", posting.id().value(), marked->description());
@@ -58,7 +58,7 @@ PostingAnswer deliver(const BillingStorage& storage, const LedgerPort& ledger, c
   const Outcome<PostingAnswer> delivered = storage.write<PostingAnswer>(
     [&ledger, &id](BillingTx& tx) -> Outcome<PostingAnswer>
     {
-      const Outcome<std::optional<LedgerPostingData>> posting = storage::ledgerPostingLocked(tx, id);
+      const Outcome<std::optional<LedgerPostingData>> posting = tx.ledgerPostingLocked(id);
       if (!posting.ok())
       {
         return Outcome<PostingAnswer>::fail(*posting.failure);
@@ -84,11 +84,7 @@ PostingAnswer deliver(const BillingStorage& storage, const LedgerPort& ledger, c
 
 PostingAnswer deliverFor(const BillingStorage& storage, const LedgerPort& ledger, const boxpp::Uuid& transactionUuid) noexcept
 {
-  const Outcome<std::vector<billing_api::OutboxRowId>> ids = storage.read<std::vector<billing_api::OutboxRowId>>(
-    [&transactionUuid](BillingTx& tx)
-    {
-      return storage::pendingLedgerPostingIds(tx, transactionUuid);
-    });
+  const Outcome<std::vector<billing_api::OutboxRowId>> ids = storage.pendingLedgerPostingIds(transactionUuid);
   if (!ids.ok())
   {
     return unavailableAnswer(ids.failure->description());
@@ -114,7 +110,7 @@ Outcome<std::uint32_t> deliverPending(const BillingStorage& storage, const Ledge
   return storage.write<std::uint32_t>(
     [&ledger, limit, &onRefused](BillingTx& tx) -> Outcome<std::uint32_t>
     {
-      const Outcome<std::vector<LedgerPostingData>> pending = storage::pendingLedgerPostings(tx, limit);
+      const Outcome<std::vector<LedgerPostingData>> pending = tx.pendingLedgerPostings(limit);
       if (!pending.ok())
       {
         return Outcome<std::uint32_t>::fail(*pending.failure);
