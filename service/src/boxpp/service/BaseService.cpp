@@ -396,6 +396,11 @@ std::vector<std::string> BaseService::httpServerNames() const noexcept
   return http_.names();
 }
 
+std::vector<std::string> BaseService::rmqConnectionNames() const noexcept
+{
+  return rabbitmq_.names();
+}
+
 Logger& BaseService::getLogger() noexcept
 {
   return logger_;

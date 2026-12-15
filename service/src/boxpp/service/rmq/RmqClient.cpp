@@ -434,7 +434,7 @@ bool RmqClient::isRunning() const noexcept
 
 const std::string& RmqClient::name() const noexcept
 {
-  return settings_->name();
+  return name_;
 }
 
 void RmqClient::eventLoop() noexcept

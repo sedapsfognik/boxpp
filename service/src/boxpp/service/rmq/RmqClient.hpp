@@ -147,7 +147,7 @@ public:
 
   bool isRunning() const noexcept;
 
-  /// The connection's name (its resources.rabbitmq name, from its settings).
+  /// The connection's name (its resources.rabbitmq name).
   const std::string& name() const noexcept;
 
 private:

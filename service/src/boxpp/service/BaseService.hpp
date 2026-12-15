@@ -95,6 +95,9 @@ public:
   /// The names of the HTTP servers the spec declares, in its order.
   std::vector<std::string> httpServerNames() const noexcept;
 
+  /// The names of the RabbitMQ connections the spec declares, in its order.
+  std::vector<std::string> rmqConnectionNames() const noexcept;
+
   Logger& getLogger() noexcept;
 
   const Logger& getLogger() const noexcept;

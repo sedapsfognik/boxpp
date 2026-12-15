@@ -21,7 +21,7 @@ namespace
 std::vector<std::unique_ptr<OutboxSender>> rmqSendersOf(const BaseService& service) noexcept
 {
   std::vector<std::unique_ptr<OutboxSender>> senders;
-  for (const std::string& connection : service.getDeclaredResources().rabbitmq)
+  for (const std::string& connection : service.rmqConnectionNames())
   {
     senders.push_back(std::make_unique<RmqOutboxSender>(service, connection));
   }
