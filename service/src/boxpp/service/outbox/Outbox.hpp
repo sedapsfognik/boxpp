@@ -29,7 +29,7 @@ class SqlTransaction;
 /// transaction that records it.
 ///
 ///   outbox_(*this, "postgres 'billing'", [this] { return billingPostgres().acquireConnection(); },
-///            serviceSettings().outbox(), {&ledgerAdminDelivery_})
+///            settings().outbox(), {&ledgerAdminDelivery_})
 class Outbox
 {
 public:
