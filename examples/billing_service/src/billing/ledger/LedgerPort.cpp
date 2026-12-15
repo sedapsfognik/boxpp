@@ -78,13 +78,15 @@ PostingAnswer sendAs(const LedgerPostingData& posting, const Send& send) noexcep
 
 } // namespace
 
-LedgerPort::LedgerPort(billing_api::LedgerServiceAdminClient& admin, billing_api::LedgerServicePublicClient& reads) noexcept : admin_(admin), reads_(reads)
+LedgerPort::LedgerPort(const billing_api::LedgerServiceAdminClient& admin, const billing_api::LedgerServicePublicClient& reads) noexcept
+  : admin_(admin)
+  , reads_(reads)
 {
 }
 
 PostingAnswer LedgerPort::post(const LedgerPostingData& posting) const noexcept
 {
-  billing_api::LedgerServiceAdminClient& admin = admin_;
+  const billing_api::LedgerServiceAdminClient& admin = admin_;
   switch (posting.call())
   {
     case billing_api::LedgerCall::DepositApprove:

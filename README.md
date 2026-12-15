@@ -2100,12 +2100,9 @@ resources:
   rabbitmq: [bus, partners]
   websocket: [live]
   tgbot: [support]
-  clients: [ledger_admin]     # services it calls, a `client/<name>` key each
 
 http/admin/get/orders:        # every transport names its resource in the key
   ...
-
-client/ledger_admin: {service: LedgerService, server: admin}   # spec/clients/LedgerService.yaml
 ```
 
 ```json
@@ -2123,14 +2120,30 @@ client/ledger_admin: {service: LedgerService, server: admin}   # spec/clients/Le
 - **Every declared resource is required.** The settings are refused (`<Name>::validate()`,
   before the service is built) on a resource missing from them, or on a settings entry the spec
   does not declare. It never runs without its cache.
-- **Clients of other services are resources too.** `resources.clients` names them and a
-  `client/<name>` key says which server of which service spec each calls; the client puts the key
-  where that spec's `auth:` says. The settings have an entry per name
-  (`"clients": [{"name": "ledger_admin", "base_url": "http://ledger:9181", "api_key": "…", "timeout": 5000}]`);
-  the generated base builds each generated client (`boxpp cpp-client`, `generated/cpp/clients/`) over
-  the service's one kept-alive HTTP transport (`clientTransport()`) and hands it out as
-  `ledgerAdminClient()`. A client the spec can't express (a provider's signed API) is built by the
-  service, over `clientTransport()` too.
+- **The services it calls are settings, not resources.** The service's settings model (below) names
+  each as a `ClientSettings` field (`base_url`, optional `api_key`, `timeout` in ms), and the service
+  builds that service's generated client (`boxpp cpp-client` from the called spec,
+  `generated/cpp/clients/`) from it, over the one kept-alive HTTP transport every client shares:
+
+  ```yaml
+  # spec/models/settings/OrdersSettings.yaml
+  properties:
+    ledger_admin: ClientSettings   # the ledger's admin server
+  ```
+
+  ```cpp
+  // src/OrdersService.hpp: a const member, built in the constructor
+  const orders_api::LedgerServiceAdminClient ledgerAdmin_;
+  // src/OrdersService.cpp
+  , ledgerAdmin_(clientTransport(), serviceSettings().ledger_admin())
+  ```
+
+  A missing entry fails the settings' validation, so the service never starts without it. The client
+  puts the key where the called spec's `auth:` says; a client of a server with a `jwt(…)` endpoint
+  takes a JWT provider too (`(transport, settings, [] { return tokens.current(); })`). Its methods are
+  `const`: a service member is immutable after construction or synchronizes itself, since every
+  transport's threads call the service at once. A client the spec can't express (a provider's signed
+  API) is built the same way, over a transport that wraps `clientTransport()`.
 
 ### The service's own settings
 

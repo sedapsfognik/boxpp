@@ -15,6 +15,7 @@
 #include "billing/psps/insideex/InsideExWebhooks.hpp"
 #include "billing/storage/BillingTx.hpp"
 #include "billing/transport/HeaderTransport.hpp"
+#include "billing/transport/ProviderClientSettings.hpp"
 #include "generated/cpp/clients/InsideExApiApiClient.hpp"
 #include "generated/cpp/enums/CurrencyConversions.hpp"
 #include "generated/cpp/enums/DepositErrorCodeConversions.hpp"
@@ -63,8 +64,7 @@ std::shared_ptr<billing_api::InsideExApiApiClient> clientOf(const BillingService
                                                                  {"x-api-key", settings->api_key()},
                                                                });
   // Today's timeout is cpprest's default, 30 s; no retries, as today.
-  return std::make_shared<billing_api::InsideExApiApiClient>(
-    authenticated, billing_api::InsideExApiApiClient::JwtProvider{}, "", settings->base_url().value(), std::chrono::milliseconds(30000));
+  return std::make_shared<billing_api::InsideExApiApiClient>(authenticated, providerClientSettings(settings->base_url(), std::chrono::milliseconds(30000)));
 }
 
 /// Today's provider-currency check (getPspCurrencies, ExchangeCalculator.cpp:201-213): the

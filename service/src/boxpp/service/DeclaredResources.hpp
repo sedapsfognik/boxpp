@@ -36,8 +36,6 @@ struct DeclaredResources
   std::vector<std::string> rabbitmq;
   std::vector<std::string> websocket;
   std::vector<std::string> tgbot;
-  /// The services it calls (`resources.clients`); the generated base builds their clients.
-  std::vector<std::string> clients;
 };
 
 } // namespace boxpp

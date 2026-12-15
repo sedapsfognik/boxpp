@@ -11,25 +11,18 @@ info:
     APIs, and books every balance effect in the ledger through the ledger's generated client.
     The old route of each endpoint is in its summary.
 
-# Billing's own settings: the settings JSON's `service` section (rates, limits, routing keys, each provider's
-# credentials), checked before the service is built; serviceSettings().
+# Billing's own settings: the settings JSON's `service` section (where the ledger, account_service and the
+# exchange-rate API are, as ClientSettings fields; rates, limits, routing keys, each provider's credentials),
+# checked before the service is built; serviceSettings(). BillingService builds the generated clients of the
+# services it calls from those fields, over the service's one HTTP transport (clientTransport()).
 settings: BillingSettings
 
 # Every resource, by name. The generated BillingServiceBase has a typed accessor per name:
-# publicHttp(), adminHttp(), callbacksHttp(), billingPostgres(), eventsRmq(), ledgerAdminClient(), …
+# publicHttp(), adminHttp(), callbacksHttp(), billingPostgres(), eventsRmq().
 resources:
   http: [public, admin, callbacks] # public: the player's (through the gateway that authenticated them); admin: staff and services; callbacks: the providers
   postgres: [billing]              # payments, providers, payment methods, outboxes (db/billing/migrations)
   rabbitmq: [events]               # billing's events out (BillingEvent)
-  clients: [ledger_admin, ledger_public, account_service, exchange_rates] # the services billing calls
-
-# The services billing calls: their generated clients, built over the service's one HTTP transport from the
-# settings' `clients` entries (base_url, api_key, timeout). The providers' APIs are not here: each has an
-# optional settings block of its own and most sign their requests (src/billing/psps/).
-client/ledger_admin: {service: LedgerService, server: admin}   # postings
-client/ledger_public: {service: LedgerService, server: public} # balances
-client/account_service: {service: AccountServiceApi, server: private} # its key in x-auth-token (its spec's auth:)
-client/exchange_rates: {service: ExchangeRateApi, server: api} # its api_key in the access_key query parameter (its spec's auth:)
 
 # The public and admin endpoints want the server's API key (its `api_key` setting) in x-auth-token, the
 # header today's callers (backoffice, bots, account_service) send it in; health and the providers' webhooks

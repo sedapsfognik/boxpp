@@ -34,7 +34,7 @@ double sixDecimals(double rate) noexcept
 
 } // namespace
 
-Exchange::Exchange(const BillingSettings& settings, billing_api::ExchangeRateApiApiClient& api, const ClientSettings& apiSettings) noexcept
+Exchange::Exchange(const BillingSettings& settings, const billing_api::ExchangeRateApiApiClient& api, const ClientSettings& apiSettings) noexcept
   : settings_(settings)
   , api_(api)
   , configured_(apiSettings.api_key().has_value() && apiSettings.base_url() != "INVALID_EXCHANGE_RATE_API_URL")

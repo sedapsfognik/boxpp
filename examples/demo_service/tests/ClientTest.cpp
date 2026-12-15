@@ -19,6 +19,7 @@
 
 #include <boxpp/CheckedAccess.hpp>
 #include <boxpp/adapters/json/NlohmannJsonReader.hpp>
+#include <settings/ClientSettingsValidator.hpp>
 
 namespace
 {
@@ -43,7 +44,19 @@ std::string headerOf(const RecordedRequest& request, const std::string& name) no
 int main()
 {
   const auto transport = std::make_shared<RecordingTransport>();
-  demo::DemoServiceAdminClient admin(transport, {}, "the-key", "http://localhost:9081");
+  // A client is built from its settings (where the server is, its key, the timeout), as a service builds the
+  // clients of the services it calls from the ClientSettings fields of its settings model.
+  const boxpp::CreateResult<ClientSettings> adminSettings = ClientSettingsValidator::create({
+    .base_url = "http://localhost:9081",
+    .api_key  = "the-key",
+    .timeout  = std::chrono::milliseconds{5000},
+  });
+  expect(adminSettings.ok() && adminSettings.model, "ClientSettings");
+  if (!adminSettings.model)
+  {
+    return 1;
+  }
+  const demo::DemoServiceAdminClient admin(transport, *adminSettings.model);
 
   // A derived-type path parameter (public_id: uuid) goes into the path as text.
   const boxpp::CreateResult<NoteRef> ref =

@@ -11,7 +11,6 @@
 #include <boxpp/service/ServiceLifecycle.hpp>
 #include <boxpp/service/chron/ChronScheduler.hpp>
 #include <settings/BaseSettings.hpp>
-#include <settings/ClientSettings.hpp>
 #include <settings/DbSettings.hpp>
 #include <settings/HttpSettings.hpp>
 #include <settings/RedisSettings.hpp>
@@ -43,8 +42,8 @@ class HttpTransport;
  *
  * Integrates ServiceLifecycle, Logger and the service's named resources (see
  * DeclaredResources.hpp): HTTP servers, MySQL and PostgreSQL databases, Redis
- * instances, RabbitMQ connections, WebSocket servers, Telegram bots and the settings
- * of the services it calls (`clients`), with the one HTTP transport their clients share.
+ * instances, RabbitMQ connections, WebSocket servers and Telegram bots, and the one HTTP
+ * transport every client of the services it calls shares (clientTransport()).
  * The generated base (<Name>Base) passes the settings its validate() checked against
  * the names its spec declares (settingsProblems()); start() creates every resource,
  * calls onInit(), registers the routes and serves until shutdown.
@@ -137,12 +136,9 @@ public:
 
   TgBotSettings::CPtr getTgBotSettings(std::string_view name) const noexcept;
 
-  /// The settings of a service it calls (`resources.clients`); the generated base builds its client.
-  ClientSettings::CPtr getClientSettings(std::string_view name) const noexcept;
-
-  /// The one HTTP transport (boxpp::CurlTransport: kept-alive connections) every client of the
-  /// service shares: the generated base's clients, and any the service builds itself (a provider's
-  /// API behind a signing transport).
+  /// The one HTTP transport (boxpp::CurlTransport: kept-alive connections, thread-safe) every client of
+  /// the service shares: the generated clients the service builds from their ClientSettings, and a
+  /// provider's API behind a signing transport.
   const std::shared_ptr<HttpTransport>& clientTransport() const noexcept;
 
   ChronScheduler& getChronScheduler() noexcept;
@@ -212,9 +208,6 @@ private:
   NamedResources<RmqClient, RmqSettings> rabbitmq_;
   NamedResources<WsServer, WsSettings> websocket_;
   NamedResources<TgBotClient, TgBotSettings> tgbot_;
-  // Only the settings: the generated base builds each client (its type is the protocol's), so an
-  // entry's resource stays empty.
-  NamedResources<HttpTransport, ClientSettings> clients_;
   std::shared_ptr<HttpTransport> clientTransport_;
   ChronScheduler chronScheduler_;
 };

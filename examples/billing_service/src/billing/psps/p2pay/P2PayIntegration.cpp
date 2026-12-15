@@ -12,6 +12,7 @@
 #include "billing/psps/p2pay/P2PayWebhooks.hpp"
 #include "billing/psps/p2pay/P2PayWidget.hpp"
 #include "billing/storage/BillingTx.hpp"
+#include "billing/transport/ProviderClientSettings.hpp"
 #include "generated/cpp/clients/P2PayApiApiClient.hpp"
 #include "generated/cpp/models/DepositStartedValidator.hpp"
 #include "generated/cpp/models/psps/P2PaySearchRequestCreatedValidator.hpp"
@@ -42,10 +43,7 @@ std::shared_ptr<billing_api::P2PayApiApiClient> clientOf(BillingService& billing
     return nullptr;
   }
   return std::make_shared<billing_api::P2PayApiApiClient>(billing.clientTransport(),
-                                                          billing_api::P2PayApiApiClient::JwtProvider{},
-                                                          "",
-                                                          std::string(settings->deposit_api_address().value()),
-                                                          std::chrono::milliseconds(30000));
+                                                          providerClientSettings(settings->deposit_api_address(), std::chrono::milliseconds(30000)));
 }
 
 /// What today's requestDeposit throws: the core records DepositLinkGenerationByPaymentProviderFailed with

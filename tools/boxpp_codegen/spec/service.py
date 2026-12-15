@@ -5,7 +5,6 @@
     tgbot/<bot>/<Model>, …/text       tgbot_operations()
     rmq/<connection>/<queue>[/<Model>] rmq_queues(), rmq_operations()
     chron/<job>                       chron_operations()
-    client/<name>                     service_clients()
 
 Every generator that reads a service spec (the service skeleton, the HTTP header
 models, the clients) takes the endpoints from here, so a key means the same thing
@@ -21,9 +20,9 @@ from typing import Dict, List, Optional, Tuple
 import yaml
 
 from boxpp_codegen.common.errors import SpecError
-from boxpp_codegen.common.naming import camel, pascal
+from boxpp_codegen.common.naming import pascal
 from boxpp_codegen.spec.models import const_kind, find_spec_root, flatten_model, index_models, load_spec, parse_field_type
-from boxpp_codegen.spec.resources import CLIENTS, load_resources, resolve
+from boxpp_codegen.spec.resources import load_resources, resolve
 from boxpp_codegen.spec.types import TypeSpecError, load_registry
 
 
@@ -140,84 +139,6 @@ def service_settings(spec: Dict) -> Optional[ModelInfo]:
     if info is None:
         raise ServiceSpecError(f"`settings: {name}`: the protocol has no model {name} (spec/models/…/{name}.yaml)")
     return info
-
-
-@dataclass(frozen=True)
-class ClientInfo:
-    """A service this one calls (`resources: {clients: [<name>]}` and its `client/<name>` key)."""
-    name: str            # ledger_admin
-    service: str         # LedgerService: the service spec of the server it calls
-    server: str          # admin: one of that spec's `resources.http`
-    class_name: str      # LedgerServiceAdminClient: the generated client (boxpp cpp-client)
-    accessor: str        # ledgerAdminClient: the generated base's accessor
-
-
-_CLIENT_KEYS = ("service", "server")
-
-
-def _client_spec(spec: Dict, service: str) -> Optional[Path]:
-    """The spec of a service this one calls: spec/clients/…/<service>.yaml, or spec/service/…/<service>.yaml.
-    None when the spec has no path (built in memory); a spec with a path must find it."""
-    spec_path = spec.get(SPEC_PATH_KEY)
-    if not spec_path:
-        return None
-    root = find_spec_root(Path(spec_path))
-    for folder in ("clients", "service"):
-        for candidate in sorted((root / folder).rglob(f"{service}.yaml")) if (root / folder).is_dir() else []:
-            return candidate
-    raise ServiceSpecError(f"client: no spec of the service {service} (spec/clients/{service}.yaml or "
-                           f"spec/service/{service}.yaml): its client is generated from it")
-
-
-def service_clients(spec: Dict) -> List[ClientInfo]:
-    """The services a service calls, in the order `resources.clients` declares them.
-
-        resources:
-          clients: [ledger_admin, account_service]
-        client/ledger_admin: {service: LedgerService, server: admin}
-        client/account_service: {service: AccountServiceApi, server: private}
-
-    Each declared name has one `client/<name>` key naming the service spec and the HTTP server of it
-    the client calls (its generated client, `<Service><Server>Client`), which puts the settings entry's
-    `api_key` where the called spec's `auth:` says. The settings JSON has an entry
-    per name (`clients`: base_url, api_key, timeout); the generated base builds each client over the
-    service's one HTTP transport and hands it out as `<name>Client()`."""
-    declared = load_resources(spec)[CLIENTS]
-    keys = {k[len("client/"):]: v for k, v in spec.items() if isinstance(k, str) and k.startswith("client/")}
-    for name in keys:
-        if name not in declared:
-            raise ServiceSpecError(f"client/{name}: '{name}' is not declared in `resources: {{clients: [...]}}` "
-                                   f"(declared: {', '.join(declared) or 'none'})")
-    clients: List[ClientInfo] = []
-    for name in declared:
-        key = f"client/{name}"
-        if name not in keys:
-            raise ServiceSpecError(f"resources.clients declares '{name}' but there is no `{key}:` key saying which "
-                                   f"service it calls, e.g. `{key}: {{service: LedgerService, server: admin}}`")
-        entry = keys[name]
-        if not isinstance(entry, dict):
-            raise ServiceSpecError(f"{key}: a mapping `{{service: <Service>, server: <server>}}` (got {entry!r})")
-        if "api_key_header" in entry:
-            raise ServiceSpecError(f"{key}: `api_key_header:` is gone — the client puts the key where the called "
-                                   f"spec's `auth:` says (`auth: key(header x-auth-token)`)")
-        unknown = [k for k in entry if k not in _CLIENT_KEYS]
-        if unknown:
-            raise ServiceSpecError(f"{key}: unknown key {unknown[0]!r} (one of: {', '.join(_CLIENT_KEYS)}); where the "
-                                   f"service is, its key and timeout are settings (the `clients` entry)")
-        service, server = entry.get("service"), entry.get("server")
-        if not isinstance(service, str) or not re.fullmatch(r"[A-Z][A-Za-z0-9]*", service):
-            raise ServiceSpecError(f"{key}: `service:` names the service spec it calls, PascalCase (got {service!r})")
-        if not isinstance(server, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", server):
-            raise ServiceSpecError(f"{key}: `server:` names that service's HTTP server (resources.http), "
-                                   f"lower_snake_case (got {server!r})")
-        called = _client_spec(spec, service)
-        if called is not None:
-            servers = load_resources(yaml.safe_load(called.read_text(encoding="utf-8")) or {}, str(called))["http"]
-            if server not in servers:
-                raise ServiceSpecError(f"{key}: {service} has no HTTP server '{server}' "
-                                       f"(its resources.http: {', '.join(servers) or 'none'})")
-        clients.append(ClientInfo(name, service, server, f"{service}{pascal(server)}Client", camel(name) + "Client"))
-    return clients
 
 
 def message_types(spec: Dict) -> Dict[str, MessageType]:
@@ -535,6 +456,11 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
     for name in resources["http"]:
         if name in HTTP_METHODS:
             raise ServiceSpecError(f"resources.http: a server can't be named '{name}' — `http/{name}/…` would read as a method")
+    called = sorted(k for k in spec if isinstance(k, str) and k.startswith("client/"))
+    if called:
+        raise ServiceSpecError(f"{called[0]}: `client/<name>` keys are gone — the services a service calls are "
+                               f"`ClientSettings` fields of its settings model (`settings:`), and the service builds "
+                               f"their generated clients from them over clientTransport()")
     operations: List[Dict[str, str]] = []
     root_auth = service_auth(spec)
     service_wide = http_responses("responses", spec.get("responses"), "the service's `responses:`")

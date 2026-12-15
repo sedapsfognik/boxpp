@@ -211,32 +211,26 @@ resources:            # every kind is a list of names; each name needs a setting
   rabbitmq: [bus]
   websocket: [public, admin]
   tgbot: [main, support]
-  clients: [ledger_admin]   # the services it calls: a `client/<name>` key each
 ```
 
-### Clients: `resources.clients` and `client/<name>`
+### The services a service calls: `ClientSettings` fields
 
-The services a service calls are resources like the rest, declared by name and always required
-(a settings entry each in `clients`: `base_url`, optional `api_key`, `timeout` in ms). Each declared
-name has one `client/<name>` key saying which server of which service it calls:
+A service calls another through that service's generated client (`boxpp cpp-client` from its spec,
+`spec/clients/…/<Service>.yaml` or another service's own spec), built from its settings, nothing else.
+The service's settings model names each service it calls as a field of boxpp's `ClientSettings`
+(`service/settings/ClientSettings.yaml`: `base_url`, optional `api_key`, `timeout` in ms):
 
 ```yaml
-resources:
-  clients: [ledger_admin, account_service]
-client/ledger_admin: {service: LedgerService, server: admin}
-client/account_service: {service: AccountServiceApi, server: private}
+# spec/models/settings/BillingSettings.yaml
+properties:
+  ledger_admin: ClientSettings
+  account_service: ClientSettings
 ```
 
-- `service:` is a service spec of the protocol, `spec/clients/…/<Service>.yaml` (another service's
-  spec, or a third party's API written as one) or `spec/service/…/<Service>.yaml`; `server:` one of its
-  `resources.http`. The client is its generated `<Service><Server>Client` (`boxpp cpp-client`).
-- The client puts the entry's `api_key` where the called spec's `auth:` says (`api_key_header:` is gone).
-- Where the service is, its key and its timeout are settings, never spec keys.
-- The generated base builds every client in its constructor over the service's one HTTP transport and
-  hands it out as `<name>Client()` (`ledgerAdminClient()`), its settings as `<name>ClientSettings()`.
-- **Rejected:** a declared name without its key, a key whose name isn't declared, a key that isn't a
-  mapping or has another key (`base_url:`…), a service spec that can't be found, a server it doesn't
-  declare.
+- Where the service is, its key and its timeout are settings, never spec keys. A missing field fails
+  the settings' validation like any other, so the service never starts without it.
+- The client puts `api_key` where the called spec's `auth:` says; nothing is sent without one.
+- **Rejected:** `resources.clients` and `client/<name>` keys (gone, 2026-12-15), each with this form.
 
 ### HTTP: `http/<server>/<method>/<path>`
 

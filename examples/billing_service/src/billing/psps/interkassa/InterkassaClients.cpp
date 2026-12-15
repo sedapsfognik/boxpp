@@ -1,6 +1,7 @@
 #include "billing/psps/interkassa/InterkassaClients.hpp"
 
 #include "BillingService.hpp"
+#include "billing/transport/ProviderClientSettings.hpp"
 #include "generated/cpp/clients/InterkassaApiApiClient.hpp"
 
 #include <chrono>
@@ -17,10 +18,7 @@ std::shared_ptr<billing_api::InterkassaApiApiClient> withdrawApiClient(BillingSe
     return nullptr;
   }
   return std::make_shared<billing_api::InterkassaApiApiClient>(billing.clientTransport(),
-                                                               billing_api::InterkassaApiApiClient::JwtProvider{},
-                                                               "",
-                                                               std::string(settings->withdrawal_api_address().value()),
-                                                               settings->timeout());
+                                                               providerClientSettings(settings->withdrawal_api_address(), settings->timeout()));
 }
 
 } // namespace billing::psps::interkassa

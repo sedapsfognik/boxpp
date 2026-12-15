@@ -25,7 +25,7 @@ class LedgerPort
 public:
   /// The service's clients of the ledger's admin (postings) and public (balances) servers
   /// (BillingService's `ledger_admin` and `ledger_public` clients), which outlive it.
-  LedgerPort(billing_api::LedgerServiceAdminClient& admin, billing_api::LedgerServicePublicClient& reads) noexcept;
+  LedgerPort(const billing_api::LedgerServiceAdminClient& admin, const billing_api::LedgerServicePublicClient& reads) noexcept;
 
   PostingAnswer post(const LedgerPostingData& posting) const noexcept;
 
@@ -33,8 +33,8 @@ public:
   boxpp::Outcome<billing_api::Cents> availableBalance(const billing_api::PlayerId& player, const MoneyConfig& moneyConfig) const noexcept;
 
 private:
-  billing_api::LedgerServiceAdminClient& admin_;
-  billing_api::LedgerServicePublicClient& reads_;
+  const billing_api::LedgerServiceAdminClient& admin_;
+  const billing_api::LedgerServicePublicClient& reads_;
 };
 
 } // namespace billing::ledger

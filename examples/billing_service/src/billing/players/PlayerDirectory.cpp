@@ -8,7 +8,7 @@
 namespace billing
 {
 
-PlayerDirectory::PlayerDirectory(billing_api::AccountServiceApiPrivateClient& client) noexcept : client_(client)
+PlayerDirectory::PlayerDirectory(const billing_api::AccountServiceApiPrivateClient& client) noexcept : client_(client)
 {
 }
 

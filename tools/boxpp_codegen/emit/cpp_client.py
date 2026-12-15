@@ -271,7 +271,7 @@ def _gen_declaration(op: Dict) -> str:
     place = ("bearer" if auth["place"] == "bearer" else f"{auth['place']} {auth['name']}") if auth else ""
     comment = f"  // {http} {path}  [auth: {auth['credential'] + '(' + place + ')' if auth else 'none'}]"
     params_str = ", ".join(params)
-    return f"{comment}\n  {return_type} {method_name}({params_str}) noexcept;"
+    return f"{comment}\n  {return_type} {method_name}({params_str}) const noexcept;"
 
 
 def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path]) -> str:
@@ -295,7 +295,7 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
     path = op["path"]
 
     lines: List[str] = []
-    lines.append(f"{return_type} {service_name}Client::{method_name}({params_str}) noexcept\n{{")
+    lines.append(f"{return_type} {service_name}Client::{method_name}({params_str}) const noexcept\n{{")
 
     # ── The request models, built from their Fields ───────────────────────────
     if body_model:
@@ -474,7 +474,7 @@ def _client_header(spec: Dict, class_name: str, server: str, operations: List[Di
     """<Service><Server>Client.hpp: the client of one HTTP server, declared."""
     model_includes = "\n".join(_model_include(spec, m) for m in _models_of(operations))
     declarations = "\n\n".join(_gen_declaration(op) for op in operations)
-    jwt = True
+    jwt = _uses_jwt(operations)
     jwt_usage = " of its JWT provider" if jwt else ""
     jwt_example = ", [] { return myTokens.current(); }" if jwt else ""
     jwt_alias = ("    /// Returns a fresh JWT on each call, for the endpoints with `auth: jwt(…)`. It must not throw: the\n"
@@ -506,6 +506,7 @@ def _client_header(spec: Dict, class_name: str, server: str, operations: List[Di
 #include <boxpp/client/ClientVoidResult.hpp>
 #include <boxpp/client/HttpClientResponse.hpp>
 #include <boxpp/client/HttpTransport.hpp>
+#include <settings/ClientSettings.hpp>
 
 {model_includes}
 
@@ -513,27 +514,21 @@ namespace {namespace} {{
 
 /// A type-safe client of the '{server}' HTTP server (resources.http) of {spec['name']}: one method per
 /// endpoint, which writes the request models with the validators the server uses and reads the
-/// response the same way. It is built over an HttpTransport (the service's clientTransport(), a
-/// CurlTransport, or a mock), and puts the key, or a token of its JWT provider, where each endpoint's
-/// `auth:` says.
+/// response the same way. It is built from its settings (where the server is, the key, the timeout)
+/// over an HttpTransport (the service's clientTransport(), a CurlTransport, or a mock), and puts the
+/// key, or a token{jwt_usage}, where each endpoint's `auth:` says. Its methods are const and only read
+/// what the constructor set, so one client serves every thread (the transport is thread-safe).
 ///
 /// Usage:
-///   const {class_name} client(transport, {{}}, "the-key", "https://host:8080");
+///   const {class_name} client(transport, settings{jwt_example});
 ///   const boxpp::ClientResult<…> result = client.someEndpoint(…);
 ///   if (result.ok()) {{ /* use *result.data */ }}
 class {class_name} {{
 public:
-{jwt_alias}    /// @param transport    HTTP transport implementation (required).
-    /// @param jwtProvider  Called before each request to an endpoint with `auth: jwt(…)`.
-    /// @param apiKey       Sent where an endpoint's `auth: key(…)` says; nothing is sent without one.
-    /// @param baseUrl      Optional base URL prefix (e.g. "https://host:8080").
-    /// @param timeoutMs    Default request timeout (0 = no timeout).
-    explicit {class_name}(
-        std::shared_ptr<boxpp::HttpTransport> transport,
-        JwtProvider jwtProvider = {{}},
-        std::string apiKey      = {{}},
-        std::string baseUrl     = {{}},
-        std::chrono::milliseconds timeoutMs = std::chrono::milliseconds{{10000}}) noexcept;
+{jwt_alias}    /// @param transport  HTTP transport implementation (required).
+    /// @param settings   base_url (no trailing slash), api_key (sent where an endpoint's `auth: key(…)` says;
+    ///                   nothing is sent without one) and timeout.{jwt_param}
+    {class_name}(std::shared_ptr<boxpp::HttpTransport> transport, const ClientSettings& settings{jwt_arg}) noexcept;
 
     // ── Endpoints ─────────────────────────────────────────────────────────────
 {declarations}
@@ -565,12 +560,11 @@ private:
     // "HTTP <status>: <the Error body's message>"; a status the spec doesn't declare says so.
     static std::string errorOf(const boxpp::HttpClientResponse& response, std::initializer_list<std::int32_t> declared) noexcept;
 
-    std::shared_ptr<boxpp::HttpTransport> transport_;
-    JwtProvider jwtProvider_;
-    std::string apiKey_;
-    std::string baseUrl_;
-    std::chrono::milliseconds timeoutMs_;
-}};
+    const std::shared_ptr<boxpp::HttpTransport> transport_;
+    const std::string baseUrl_;
+    const std::string apiKey_;
+    const std::chrono::milliseconds timeoutMs_;
+{jwt_member}}};
 
 }}  // namespace {namespace}
 """
@@ -583,7 +577,7 @@ def _client_impl(spec: Dict, class_name: str, operations: List[Dict], models_dir
     validator_includes = "\n".join(_validator_include(spec, m) for m in _models_of(operations))
     implementations = "\n\n".join(_gen_implementation(op, class_name[:-len("Client")], models_dir)
                                   for op in operations)
-    jwt = True
+    jwt = _uses_jwt(operations)
     jwt_arg = ", JwtProvider jwtProvider" if jwt else ""
     jwt_init = "\n    , jwtProvider_(std::move(jwtProvider))" if jwt else ""
     jwt_token_def = (f"\nstd::string {class_name}::jwtToken() const noexcept\n{{\n"
@@ -608,17 +602,11 @@ def _client_impl(spec: Dict, class_name: str, operations: List[Dict], models_dir
 
 namespace {namespace} {{
 
-{class_name}::{class_name}(
-    std::shared_ptr<boxpp::HttpTransport> transport,
-    JwtProvider jwtProvider,
-    std::string apiKey,
-    std::string baseUrl,
-    std::chrono::milliseconds timeoutMs) noexcept
+{class_name}::{class_name}(std::shared_ptr<boxpp::HttpTransport> transport, const ClientSettings& settings{jwt_arg}) noexcept
     : transport_(std::move(transport))
-    , jwtProvider_(std::move(jwtProvider))
-    , apiKey_(std::move(apiKey))
-    , baseUrl_(std::move(baseUrl))
-    , timeoutMs_(timeoutMs)
+    , baseUrl_(settings.base_url())
+    , apiKey_(settings.api_key().value_or(""))
+    , timeoutMs_(settings.timeout()){jwt_init}
 {{
 }}
 
