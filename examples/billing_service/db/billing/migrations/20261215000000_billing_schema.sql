@@ -40,7 +40,7 @@ CREATE TABLE payment_method_status (
   code  VARCHAR(32) NOT NULL UNIQUE
 );
 
--- The providers: the id is the PaymentProvider enum value (the catalog of providers is this table).
+-- The PSPs: the id is the PspId enum value (the catalog of PSPs is this table).
 CREATE TABLE psp (
   id                     INTEGER          PRIMARY KEY,
   name                   VARCHAR(36)      NOT NULL,

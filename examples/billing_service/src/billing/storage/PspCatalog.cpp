@@ -1,6 +1,6 @@
 #include "billing/storage/PspCatalog.hpp"
 
-// Generated at build time from db/billing/schema.sql: db::billing::PaymentProvider, …
+// Generated at build time from db/billing/schema.sql: db::billing::Psp, …
 #include "billing/core/Failures.hpp"
 #include "billing/storage/Columns.hpp"
 #include "billing/storage/Run.hpp"
@@ -226,7 +226,7 @@ Outcome<std::optional<PspData>> psp(BillingTx& tx, billing_api::PspId id) noexce
   return run<std::optional<PspData>>(tx,
                                      [&tx, id]()
                                      {
-                                       const db::billing::PaymentProvider table{};
+                                       const db::billing::Psp table{};
                                        auto result = tx.connection()(sqlpp::select(sqlpp::all_of(table)).from(table).where(table.id == enumColumn(id)));
                                        return firstOf<PspData>(result,
                                                                [](const auto& row)
@@ -241,7 +241,7 @@ Outcome<std::vector<PspData>> psps(BillingTx& tx) noexcept
   return run<std::vector<PspData>>(tx,
                                    [&tx]()
                                    {
-                                     const db::billing::PaymentProvider table{};
+                                     const db::billing::Psp table{};
                                      auto result = tx.connection()(sqlpp::select(sqlpp::all_of(table)).from(table).unconditionally().order_by(table.id.asc()));
                                      return allOf<PspData>(result,
                                                            [](const auto& row)
@@ -290,7 +290,7 @@ Outcome<std::vector<PspHintsData>> visibleHints(BillingTx& tx, const billing_api
     tx,
     [&tx, &country, &player]()
     {
-      const db::billing::PaymentProvider psp{};
+      const db::billing::Psp psp{};
       const db::billing::PspPerCountry perCountry{};
       const db::billing::HintsPerCurrencyPerPsp hints{};
       const db::billing::PspPerPlayer perPlayer{};
@@ -324,7 +324,7 @@ Outcome<std::vector<CountryTaxData>> countryTaxes(BillingTx& tx, billing_api::Ps
     [&tx, id, &country]()
     {
       const db::billing::PspPerCountry perCountry{};
-      const db::billing::PaymentProvider psp{};
+      const db::billing::Psp psp{};
       const db::billing::CountryTax tax{};
       const std::int64_t countryId = static_cast<std::int64_t>(country.value());
       // TODO(billing): today's query (PPM:146-169) doesn't look at the per-country row's archived_at; kept.
@@ -408,7 +408,7 @@ std::optional<BillingFailure> updatePsp(BillingTx& tx, const PspUpdate& update) 
   return tx.guarded(
     [&tx, &update, &was, base, hintsCurrency, hasTargetRow]() -> std::optional<BillingFailure>
     {
-      const db::billing::PaymentProvider table{};
+      const db::billing::Psp table{};
       const std::optional<billing_api::Url> logo = update.logo_url() ? update.logo_url() : was.logo_url();
       tx.connection()(sqlpp::update(table)
                         .set(table.name       = std::string(update.name().value_or(was.name()).value()),

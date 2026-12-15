@@ -109,7 +109,7 @@ TEST(FourBillTest, AuthObjectCarriesTheKeyThePointAndTheHash)
   ASSERT_TRUE(auth.has_value());
   EXPECT_EQ(auth->key(), 1700000000U);
   EXPECT_EQ(auth->point(), 12345U);
-  EXPECT_EQ(auth->hash(), "94b838d0584962da468f0a55781a332d");
+  EXPECT_EQ(auth->hash().value(), "94b838d0584962da468f0a55781a332d");
 }
 
 // --- statuses -------------------------------------------------------------------------------------------

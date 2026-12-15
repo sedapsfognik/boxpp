@@ -77,7 +77,7 @@ std::optional<NewLedgerPostingData> depositApproved(const PaymentTransactionData
   const DepositApproved request = expectValid(DepositApprovedValidator::create(DepositApproved::Fields{
                                                 .player_id          = row.player_id(),
                                                 .funds              = *funds,
-                                                .psp                = row.psp_id(),
+                                                .provider           = row.psp_id(),
                                                 .transaction_id     = row.uuid(),
                                                 .provider_tx_id     = pspTxOf(row),
                                                 .state_row_id       = stateRowOf(row),
@@ -97,7 +97,7 @@ std::optional<NewLedgerPostingData> withdrawalRequested(const PaymentTransaction
   const WithdrawalRequested request = expectValid(WithdrawalRequestedValidator::create(WithdrawalRequested::Fields{
                                                     .player_id        = row.player_id(),
                                                     .funds            = *funds,
-                                                    .psp              = row.psp_id(),
+                                                    .provider         = row.psp_id(),
                                                     .transaction_id   = row.uuid(),
                                                     .provider_tx_id   = pspTxOf(row),
                                                     .state_row_id     = stateRowOf(row),
@@ -121,7 +121,7 @@ withdrawalPaid(const PaymentTransactionData& row, std::int64_t totalCents, std::
   const WithdrawalPaid request = expectValid(WithdrawalPaidValidator::create(WithdrawalPaid::Fields{
                                                .player_id      = row.player_id(),
                                                .funds          = *funds,
-                                               .psp            = row.psp_id(),
+                                               .provider       = row.psp_id(),
                                                .transaction_id = row.uuid(),
                                                .provider_tx_id = pspTxOf(row),
                                                .state_row_id   = stateRowOf(row),
@@ -144,7 +144,7 @@ withdrawalReturned(const PaymentTransactionData& row, std::int64_t totalCents, b
   const WithdrawalReturned request = expectValid(WithdrawalReturnedValidator::create(WithdrawalReturned::Fields{
                                                    .player_id      = row.player_id(),
                                                    .funds          = *funds,
-                                                   .psp            = row.psp_id(),
+                                                   .provider       = row.psp_id(),
                                                    .transaction_id = row.uuid(),
                                                    .provider_tx_id = pspTxOf(row),
                                                    .state_row_id   = stateRowOf(row),
@@ -164,7 +164,7 @@ std::optional<NewLedgerPostingData> withdrawalWithheld(const PaymentTransactionD
   const WithdrawalWithheld request = expectValid(WithdrawalWithheldValidator::create(WithdrawalWithheld::Fields{
                                                    .player_id      = row.player_id(),
                                                    .funds          = *funds,
-                                                   .psp            = row.psp_id(),
+                                                   .provider       = row.psp_id(),
                                                    .transaction_id = row.uuid(),
                                                    .provider_tx_id = pspTxOf(row),
                                                    .state_row_id   = stateRowOf(row),

@@ -164,13 +164,14 @@ Outcome<DepositStarted> conversionFailed(Billing& billing, const DepositContext&
 
 /// The pay link request (InsideExPp.cpp:865-874): `data` and its `fields`, joined by hand.
 Outcome<InsideExDepositRequest>
-depositRequestOf(const InsideExSettings& settings, const billing_api::PlayerId& player, const std::string& uuidText, std::int64_t totalArs) noexcept
+depositRequestOf(const InsideExSettings& settings, const DepositContext& context, const std::string& uuidText, std::int64_t totalArs) noexcept
 {
+  const DepositRequest& request                        = context.request();
   const boxpp::CreateResult<InsideExDepositData> data  = InsideExDepositDataValidator::create(InsideExDepositData::Fields{
      .amount       = money::decimalText(totalArs),
      .callback_url = settings.deposit_webhook_url().value(),
      .currency     = billing_api::toStringStd(billing_api::Currency::ARS),
-     .customer_id  = std::to_string(player.value()),
+     .customer_id  = std::to_string(context.profile().player_id().value()),
      .order_id     = uuidText,
      .redirect_url = settings.result_url().value() + uuidText,
   });
@@ -342,7 +343,7 @@ Outcome<DepositStarted> InsideExIntegration::requestDeposit(const DepositContext
     return linkGenerated(billing_, context, *baseFunds.value, *baseFee.value, "", "null", R"({"pay_url":"DummyRedirectUrl"})", "DummyRedirectUrl");
   }
   const std::string uuidText                 = context.transaction_uuid().toString();
-  const Outcome<InsideExDepositRequest> body = depositRequestOf(*settings, context.profile().player_id(), uuidText, totalArs);
+  const Outcome<InsideExDepositRequest> body = depositRequestOf(*settings, context, uuidText, totalArs);
   if (!body.ok())
   {
     return Outcome<DepositStarted>::fail(*body.failure);
