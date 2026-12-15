@@ -2,7 +2,7 @@
 
 #include "DemoService.hpp"
 
-// GET /health on the `public` HTTP server (port 9080), no authorization.
+// GET /health on the `public` HTTP server (port 9080), public (`auth: none`).
 // Declared in the spec as `http/public/get/health`: the server, method and path
 // come from the generated endpoint header. The body answers through Result, the
 // endpoint's generated type: one constructor per status the spec declares (here

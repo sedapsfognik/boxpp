@@ -58,8 +58,8 @@ int main()
   expect(transport->last.method == "GET", "GET note: method");
   expect(transport->last.url == "http://localhost:9081/notes/550e8400-e29b-41d4-a716-446655440000",
          "GET note: uuid path parameter, not in the query string (" + transport->last.url + ")");
-  expect(headerOf(transport->last, "X-Request-Id") == "6f1c2b1a-0000-4000-8000-000000000001", "GET note: header");
-  expect(headerOf(transport->last, "X-Api-Key") == "the-key", "GET note: API key");
+  expect(headerOf(transport->last, "x-request-id") == "6f1c2b1a-0000-4000-8000-000000000001", "GET note: header");
+  expect(headerOf(transport->last, "x-api-key") == "the-key", "GET note: API key");
 
   // A JSON body (POST /notes), and the response read back into a Note.
   const boxpp::CreateResult<CreateNoteRequest> draft =

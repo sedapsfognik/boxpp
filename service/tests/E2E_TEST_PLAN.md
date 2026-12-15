@@ -99,8 +99,8 @@ service/tests/
 - `JwtValidTokenInMultipart`: Valid JWT on POST /balance/multipart returns 200
 
 **API Key Authentication**:
-- `ApiKeyValidKeyAllowsAccess`: Valid X-API-Key on POST /balance on the internal server returns 200
-- `ApiKeyMissingKeyReturns401`: No X-API-Key header returns 401
+- `ApiKeyValidKeyAllowsAccess`: Valid x-api-key on POST /balance on the internal server returns 200
+- `ApiKeyMissingKeyReturns401`: No x-api-key header returns 401
 - `ApiKeyInvalidKeyReturns401`: Wrong API key returns 401
 - `ApiKeyEmptyKeyReturns401`: Empty API key header returns 401
 

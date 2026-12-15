@@ -12,6 +12,9 @@ info:
 resources:
   http: [api]
 
+# The API's key is the access_key query parameter: billing's client puts its settings' api_key there.
+auth: key(query access_key)
+
 http/api/get/v1/latest:
   operationId: latest
   query: ExchangeRatesQuery

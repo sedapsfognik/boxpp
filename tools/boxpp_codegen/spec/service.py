@@ -148,13 +148,11 @@ class ClientInfo:
     name: str            # ledger_admin
     service: str         # LedgerService: the service spec of the server it calls
     server: str          # admin: one of that spec's `resources.http`
-    api_key_header: str  # the header its API key goes in, on the endpoints marked `authorization: api_key`
     class_name: str      # LedgerServiceAdminClient: the generated client (boxpp cpp-client)
     accessor: str        # ledgerAdminClient: the generated base's accessor
 
 
-DEFAULT_API_KEY_HEADER = "X-Api-Key"
-_CLIENT_KEYS = ("service", "server", "api_key_header")
+_CLIENT_KEYS = ("service", "server")
 
 
 def _client_spec(spec: Dict, service: str) -> Optional[Path]:
@@ -177,11 +175,11 @@ def service_clients(spec: Dict) -> List[ClientInfo]:
         resources:
           clients: [ledger_admin, account_service]
         client/ledger_admin: {service: LedgerService, server: admin}
-        client/account_service: {service: AccountServiceApi, server: private, api_key_header: X-Auth-Token}
+        client/account_service: {service: AccountServiceApi, server: private}
 
     Each declared name has one `client/<name>` key naming the service spec and the HTTP server of it
-    the client calls (its generated client, `<Service><Server>Client`); `api_key_header` is the header
-    the settings entry's `api_key` goes in (X-Api-Key when left out). The settings JSON has an entry
+    the client calls (its generated client, `<Service><Server>Client`), which puts the settings entry's
+    `api_key` where the called spec's `auth:` says. The settings JSON has an entry
     per name (`clients`: base_url, api_key, timeout); the generated base builds each client over the
     service's one HTTP transport and hands it out as `<name>Client()`."""
     declared = load_resources(spec)[CLIENTS]
@@ -199,6 +197,9 @@ def service_clients(spec: Dict) -> List[ClientInfo]:
         entry = keys[name]
         if not isinstance(entry, dict):
             raise ServiceSpecError(f"{key}: a mapping `{{service: <Service>, server: <server>}}` (got {entry!r})")
+        if "api_key_header" in entry:
+            raise ServiceSpecError(f"{key}: `api_key_header:` is gone — the client puts the key where the called "
+                                   f"spec's `auth:` says (`auth: key(header x-auth-token)`)")
         unknown = [k for k in entry if k not in _CLIENT_KEYS]
         if unknown:
             raise ServiceSpecError(f"{key}: unknown key {unknown[0]!r} (one of: {', '.join(_CLIENT_KEYS)}); where the "
@@ -209,16 +210,13 @@ def service_clients(spec: Dict) -> List[ClientInfo]:
         if not isinstance(server, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", server):
             raise ServiceSpecError(f"{key}: `server:` names that service's HTTP server (resources.http), "
                                    f"lower_snake_case (got {server!r})")
-        header = entry.get("api_key_header", DEFAULT_API_KEY_HEADER)
-        if not isinstance(header, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", header):
-            raise ServiceSpecError(f"{key}: `api_key_header:` is an HTTP header name, e.g. X-Auth-Token (got {header!r})")
         called = _client_spec(spec, service)
         if called is not None:
             servers = load_resources(yaml.safe_load(called.read_text(encoding="utf-8")) or {}, str(called))["http"]
             if server not in servers:
                 raise ServiceSpecError(f"{key}: {service} has no HTTP server '{server}' "
                                        f"(its resources.http: {', '.join(servers) or 'none'})")
-        clients.append(ClientInfo(name, service, server, header, f"{service}{pascal(server)}Client", camel(name) + "Client"))
+        clients.append(ClientInfo(name, service, server, f"{service}{pascal(server)}Client", camel(name) + "Client"))
     return clients
 
 
@@ -272,7 +270,91 @@ BODYLESS_METHODS = ("get", "delete")
 
 PATH_PARAM = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
-AUTH_TYPES = ("api_key", "jwt")
+# `auth: <credential>(<place>)`: what an endpoint checks, and where the caller puts it.
+#   key  a static secret: the server's `api_key` setting, compared
+#   jwt  a signed token: verified with the server's `jwt_hs512key` (HMAC-SHA512 and `exp`)
+# Places: `header <name>` (lowercase), `query <name>`, `bearer` (`authorization: Bearer <value>`, RFC 6750).
+AUTH_CREDENTIALS = ("key", "jwt")
+AUTH_NONE = "none"
+_AUTH_FORMS = "`auth: key(header x-api-key)`, `key(query access_key)`, `key(bearer)` or `jwt(bearer)`"
+# The short forms of before 2026-12-15, refused with their long form.
+_AUTH_SHORT = {"api_key": "key(header x-api-key)", "jwt": "jwt(bearer)"}
+_AUTH = re.compile(r"^([a-z_]+)\s*\((.*)\)$")
+_HEADER_NAME = re.compile(r"[a-z][a-z0-9-]*")
+_QUERY_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]*")
+
+
+def parse_auth(key: str, value) -> Optional[Dict[str, str]]:
+    """`auth: <credential>(<place>)` → {credential, place, name}; None for `auth: none`.
+
+        auth: key(header x-api-key)   the `api_key` setting, in the header x-api-key
+        auth: key(query access_key)   the `api_key` setting, as the query parameter access_key
+        auth: key(bearer)             the `api_key` setting, as `authorization: Bearer <key>`
+        auth: jwt(bearer)             a JWT signed with `jwt_hs512key`, as `authorization: Bearer <token>`
+
+    `jwt(header <name>)` and `jwt(query <name>)` work too. Every other form is refused with the
+    right one."""
+    where = f"{key}: `auth:`" if key else "`auth:`"
+    if isinstance(value, dict):
+        raise ServiceSpecError(f"{where} is one value, not a mapping — {_AUTH_FORMS}")
+    if not isinstance(value, str):
+        raise ServiceSpecError(f"{where} {value!r} — {_AUTH_FORMS}")
+    text = value.strip()
+    if text == AUTH_NONE:
+        return None
+    if text in _AUTH_SHORT:
+        raise ServiceSpecError(f"{where} {text} — write it in full: `auth: {_AUTH_SHORT[text]}`")
+    m = _AUTH.match(text)
+    if not m:
+        raise ServiceSpecError(f"{where} {text!r} — `<credential>(<place>)`: {_AUTH_FORMS} (`auth: none` for "
+                               f"a public endpoint)")
+    credential, place_text = m.group(1), m.group(2).split()
+    if credential not in AUTH_CREDENTIALS:
+        raise ServiceSpecError(f"{where} {text}: the credential is `key` (a static secret) or `jwt` (a signed "
+                               f"token), not `{credential}` — {_AUTH_FORMS}")
+    place = place_text[0] if place_text else ""
+    if place == "bearer" and len(place_text) == 1:
+        return {"credential": credential, "place": "bearer", "name": "authorization"}
+    if place == "bearer":
+        raise ServiceSpecError(f"{where} {text}: `bearer` is always the authorization header — "
+                               f"`auth: {credential}(bearer)`")
+    if place in ("header", "query") and len(place_text) == 2:
+        name = place_text[1]
+        if place == "header" and not _HEADER_NAME.fullmatch(name):
+            if _HEADER_NAME.fullmatch(name.lower()):
+                raise ServiceSpecError(f"{where} {text}: header names are lowercase — "
+                                       f"`auth: {credential}(header {name.lower()})`")
+            raise ServiceSpecError(f"{where} {text}: `{name}` is not a header name (lowercase letters, digits "
+                                   f"and -, e.g. x-api-key)")
+        if place == "query" and not _QUERY_NAME.fullmatch(name):
+            raise ServiceSpecError(f"{where} {text}: `{name}` is not a query parameter name (e.g. access_key)")
+        return {"credential": credential, "place": place, "name": name}
+    if place in ("header", "query"):
+        raise ServiceSpecError(f"{where} {text}: `{place}` names its {'header' if place == 'header' else 'parameter'} "
+                               f"— `auth: {credential}({place} {'x-api-key' if place == 'header' else 'access_key'})`")
+    raise ServiceSpecError(f"{where} {text}: the place is `header <name>`, `query <name>` or `bearer`, not "
+                           f"`{' '.join(place_text)}` — {_AUTH_FORMS}")
+
+
+def _reject_authorization(key: str, block: Dict) -> None:
+    """`authorization:` is `auth:` since 2026-12-15, in its long form."""
+    if "authorization" not in block:
+        return
+    old = block["authorization"]
+    long_form = _AUTH_SHORT.get(old, "key(header x-api-key)") if isinstance(old, str) else "key(header x-api-key)"
+    raise ServiceSpecError(f"{key + ': ' if key else ''}`authorization:` is `auth:` now, in its long form — "
+                           f"`auth: {long_form}`")
+
+
+def service_auth(spec: Dict) -> Optional[Dict[str, str]]:
+    """The root `auth:`: what every HTTP endpoint without its own checks. None without one."""
+    _reject_authorization("", spec)
+    if "auth" not in spec:
+        return None
+    if isinstance(spec["auth"], str) and spec["auth"].strip() == AUTH_NONE:
+        raise ServiceSpecError("`auth: none` at the root says nothing — leave the root `auth:` out, or name the "
+                               f"credential every endpoint checks: {_AUTH_FORMS}")
+    return parse_auth("", spec["auth"])
 
 
 # A payload is `<encoding>::<type>`: the wire format, then a model or `array<Model>`.
@@ -393,17 +475,22 @@ def _check_error_model_not_shadowed(spec: Dict) -> None:
 
 
 def _http_headers(key: str, value) -> List[Dict]:
-    """`headers: [X-Request-Id, optional<X-Trace-Id>]`: each header's name and whether it is required."""
+    """`headers: [x-request-id, optional<x-trace-id>]`: each header's name and whether it is required.
+    Header names are lowercase, in the spec as in code (HTTP compares them case-insensitively)."""
     if value is None:
         return []
     if not isinstance(value, list) or not value:
-        raise ServiceSpecError(f"{key}: `headers:` is a list of header names, e.g. `[X-Request-Id, optional<X-Trace-Id>]`")
+        raise ServiceSpecError(f"{key}: `headers:` is a list of header names, e.g. `[x-request-id, optional<x-trace-id>]`")
     headers = []
     for item in value:
         m = _HEADER.match(str(item).strip()) if isinstance(item, str) else None
         if not m or bool(m.group(1)) != bool(m.group(3)):
-            raise ServiceSpecError(f"{key}: header `{item}` — a header name (`X-Request-Id`) or `optional<X-Request-Id>`")
-        headers.append({"name": m.group(2), "required": not m.group(1)})
+            raise ServiceSpecError(f"{key}: header `{item}` — a header name (`x-request-id`) or `optional<x-request-id>`")
+        name = m.group(2)
+        if not _HEADER_NAME.fullmatch(name):
+            lower = f"optional<{name.lower()}>" if m.group(1) else name.lower()
+            raise ServiceSpecError(f"{key}: header `{item}` — header names are lowercase: `{lower}`")
+        headers.append({"name": name, "required": not m.group(1)})
     names = [h["name"] for h in headers]
     if len(set(n.lower() for n in names)) != len(names):
         raise ServiceSpecError(f"{key}: a header is listed twice in `headers:`")
@@ -449,6 +536,7 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
         if name in HTTP_METHODS:
             raise ServiceSpecError(f"resources.http: a server can't be named '{name}' — `http/{name}/…` would read as a method")
     operations: List[Dict[str, str]] = []
+    root_auth = service_auth(spec)
     service_wide = http_responses("responses", spec.get("responses"), "the service's `responses:`")
     for status in service_wide:
         if 200 <= status < 300:
@@ -549,15 +637,10 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
             operation["queryModel"] = query_model
         if path_model:
             operation["pathModel"] = path_model
-        auth_spec = op.get("authorization")
-        if isinstance(auth_spec, dict):
-            raise ServiceSpecError(f"{key}: `authorization:` is the scheme itself — `authorization: "
-                                   f"{auth_spec.get('type', 'api_key')}`, not a mapping")
-        if auth_spec is not None:
-            if auth_spec not in AUTH_TYPES:
-                raise ServiceSpecError(f"{key}: `authorization: {auth_spec}` — one of {', '.join(AUTH_TYPES)} "
-                                       f"(leave it out for a public endpoint)")
-            operation["authType"] = auth_spec
+        _reject_authorization(key, op)
+        auth = parse_auth(key, op["auth"]) if "auth" in op else root_auth
+        if auth is not None:
+            operation["auth"] = auth
 
         responses = http_responses(key, op.get("responses"))
         for status, entry in service_wide.items():
@@ -573,7 +656,7 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
         derived = []
         if found["headers"] or found["query"] or found["body"] or found["multipart"] or path_params:
             derived.append(400)
-        if operation.get("authType"):
+        if operation.get("auth"):
             derived.append(401)
         derived.append(500)
         operation["responses"] = [responses[s] for s in sorted(responses)]

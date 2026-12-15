@@ -22,13 +22,13 @@ properties:
     description: Number of HTTP worker threads
   jwt_hs512key:
     type: string
-    description: JWT HS512 signing key
+    description: "The HS512 key the endpoints with `auth: jwt(…)` verify their token with"
   jwt_ttl:
     type: i64
     description: JWT time-to-live in seconds
   api_key:
     type: string
-    description: API key for X-API-Key authorization
+    description: "The key the endpoints with `auth: key(…)` compare their credential with"
   keep_alive_requests:
     type: optional<u32>
     minimum: 1

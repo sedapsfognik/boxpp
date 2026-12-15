@@ -542,8 +542,7 @@ void {base}::setupChronRoutes() noexcept
                          f"          {namespace}::{c.class_name}::JwtProvider{{}},\n"
                          f'          getClientSettings("{c.name}")->api_key().value_or(""),\n'
                          f'          getClientSettings("{c.name}")->base_url(),\n'
-                         f'          getClientSettings("{c.name}")->timeout(),\n'
-                         f'          "{c.api_key_header}"))')
+                         f'          getClientSettings("{c.name}")->timeout()))')
     destructor = f"\n{base}::~{base}() noexcept = default;\n" if clients else ""
     client_accessors = "".join(f"\n{namespace}::{c.class_name}& {base}::{c.accessor}() const noexcept\n{{\n  return *{c.accessor}_;\n}}\n"
                                f"\nconst ClientSettings& {base}::{c.accessor}Settings() const noexcept\n{{\n"
@@ -917,12 +916,25 @@ def _of_and_failed(cls: str, operation: Dict) -> List[str]:
     return lines
 
 
+def auth_text(auth: Dict[str, str]) -> str:
+    """`key(header x-api-key)`: an endpoint's `auth:` as the spec writes it."""
+    place = "bearer" if auth["place"] == "bearer" else f"{auth['place']} {auth['name']}"
+    return f"{auth['credential']}({place})"
+
+
+def _credential_call(auth: Dict[str, str]) -> str:
+    """The runtime call that reads an endpoint's credential where its `auth:` says (HttpCredentials.hpp)."""
+    if auth["place"] == "bearer":
+        return "boxpp::bearerCredential(req)"
+    return f'boxpp::{auth["place"]}Credential(req, "{auth["name"]}")'
+
+
 def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     """An HTTP endpoint header: the server, method and path, auth, the models."""
     service_name = spec.get("name")
     op_name = operation["name"]
     kind = operation["kind"]
-    auth_type = operation.get("authType")
+    auth = operation.get("auth")
 
     includes = [
         f'#include "generated/cpp/service/{service_name}/{base_class_name(spec)}.hpp"',
@@ -932,10 +944,8 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
         '#include <boxpp/adapters/http/UrlParamsReader.hpp>',
         '#include <boxpp/adapters/http/PistacheFormDataReader.hpp>',
     ]
-    if auth_type:
-        includes.append('#include "settings/BaseSettings.hpp"')
-    if auth_type == "jwt":
-        includes.append('#include <boxpp/service/http/JwtAuthorization.hpp>')
+    if auth:
+        includes.append('#include "settings/HttpSettings.hpp"')
     if operation.get("headersModel"):
         includes.append(f'#include "generated/cpp/service/http_headers/{operation["headersModel"]}.hpp"')
     for field, fallback in (("queryModel", "requests"), ("pathModel", "requests"), ("multipartModel", ""),
@@ -985,23 +995,17 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     header_content += f'#define BOXPP_ENDPOINT_{op_name}_ROUTE "{operation["route"]}"\n'
     header_content += f'#define BOXPP_ENDPOINT_{op_name}_PATTERN "{operation["path"]}"\n'
     
-    # Add authorization injector macro if authorization is required  
-    if auth_type:
-        header_content += f"\n// Authorization injector for this endpoint\n"
-        # JWT and API key auth both read their keys from HttpSettings
-        if auth_type in ["jwt", "api_key"]:
-            header_content += f"// Automatically validates authorization using HttpSettings\n"
-            header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) \\\n"
-            header_content += f"  BOXPP_AUTH_{auth_type}(req, res, service->getHttpSettings(BOXPP_ENDPOINT_{op_name}_SERVER))\n"
-        else:
-            header_content += f"// Automatically validates authorization using BaseSettings\n"
-            header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) \\\n"
-            header_content += f"  BOXPP_AUTH_{auth_type}(req, res, service->getBaseSettings())\n"
+    # The endpoint's `auth:`: its check (HttpAuthMacros.hpp), with the credential where the spec says
+    # and the key of the endpoint's HTTP server.
+    if auth:
+        header_content += f"\n// auth: {auth_text(auth)}\n"
+        header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) \\\n"
+        header_content += (f"  BOXPP_AUTH_{auth['credential'].upper()}(req, res, service->getHttpSettings("
+                           f"BOXPP_ENDPOINT_{op_name}_SERVER), {_credential_call(auth)})\n")
     else:
-        # No authorization required
-        header_content += f"\n// No authorization required for this endpoint\n"
+        header_content += "\n// No `auth:`: a public endpoint\n"
         header_content += f"#define BOXPP_ENDPOINT_{op_name}_AUTH_CHECK(req, res, service) /* no auth */\n"
-    
+
     # The endpoint's answers: one constructor per declared status (results/<Result>.hpp)
     header_content += f"\n// What the handler returns: {result_class_name(operation)}::<status>(…)\n"
     header_content += f"#define BOXPP_ENDPOINT_{op_name}_RESULT {result_class_name(operation)}\n"

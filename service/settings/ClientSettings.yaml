@@ -20,9 +20,8 @@ properties:
   api_key:
     type: optional<string>
     description: >
-      Sent on the endpoints the called spec marks `authorization: api_key`, in the header the
-      `client/<name>` key names (X-Api-Key unless it says otherwise). A secret: never commit a
-      real one.
+      Sent on the endpoints the called spec marks `auth: key(…)`, where that says (a header, a
+      query parameter, or authorization: Bearer). A secret: never commit a real one.
   timeout:
     type: ms
     description: How long one call may take, in milliseconds

@@ -817,8 +817,10 @@ _SERVICE = """
     resources:
       http: [main]
 
+    auth: key(header x-api-key)
+
     http/main/get/items/{id}:
-      headers: [X-Request-Id]
+      headers: [x-request-id]
       query: ItemRef
       responses:
         200: json::Item
@@ -829,18 +831,21 @@ _SERVICE = """
       body: json::Item
       responses:
         200: json::Item
+      auth: key(query access_key)
 
     http/main/patch/items:
       operationId: handlePatchItem
       body: json::Item
       responses:
         204: none
+      auth: key(bearer)
 
     http/main/delete/items/{id}:
       operationId: handleDeleteItem
       query: ItemRef
       responses:
         204: none
+      auth: jwt(bearer)
     """
 
 
@@ -996,9 +1001,15 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn("transport_->put(url", client)
         self.assertIn("transport_->patch(url", client)
         self.assertIn("transport_->remove(url, headers, timeoutMs_)", client)   # `delete` is a keyword
-        # The API key's header is the caller's to name (a `client/<name>` key's api_key_header).
-        self.assertIn('std::string apiKeyHeader = "X-Api-Key") noexcept;', header)
-        self.assertIn("return { { apiKeyHeader_, apiKey_ } };", client)
+        # The credential goes where each endpoint's `auth:` says: the root's header, a query parameter,
+        # authorization: Bearer with the key or a token of the JWT provider.
+        self.assertIn("// GET /items/{id}  [auth: key(header x-api-key)]", header)
+        self.assertIn('std::map<std::string, std::string> headers = credentialHeader("x-api-key", apiKey_);', client)
+        self.assertIn('headers.insert_or_assign("x-request-id", *xRequestId);', client)
+        self.assertIn('const std::string url = withCredentialParameter(baseUrl_ + std::string("/items"), "access_key", apiKey_);', client)
+        self.assertIn('const std::map<std::string, std::string> headers = credentialHeader("authorization", bearer(apiKey_));', client)
+        self.assertIn('const std::map<std::string, std::string> headers = credentialHeader("authorization", bearer(jwtToken()));', client)
+        self.assertIn("using JwtProvider = std::function<std::string()>;", header)
         listed = _run("cpp-client", self.spec, "-o", self.p.out, "--list").split()
         self.assertEqual(listed, [str(self.p.out / "ItemServiceMainClient.hpp"),
                                   str(self.p.out / "ItemServiceMainClient.cpp")])

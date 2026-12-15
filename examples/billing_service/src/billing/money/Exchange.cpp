@@ -37,7 +37,7 @@ double sixDecimals(double rate) noexcept
 Exchange::Exchange(const BillingSettings& settings, billing_api::ExchangeRateApiApiClient& api, const ClientSettings& apiSettings) noexcept
   : settings_(settings)
   , api_(api)
-  , accessKey_(apiSettings.base_url() == "INVALID_EXCHANGE_RATE_API_URL" ? std::nullopt : apiSettings.api_key())
+  , configured_(apiSettings.api_key().has_value() && apiSettings.base_url() != "INVALID_EXCHANGE_RATE_API_URL")
 {
 }
 
@@ -96,14 +96,13 @@ boxpp::Outcome<double> Exchange::apiRate(billing_api::Currency from, billing_api
 {
   const std::string fromName = billing_api::toStringStd(from);
   const std::string toName   = billing_api::toStringStd(to);
-  if (!accessKey_)
+  if (!configured_)
   {
     return boxpp::Outcome<double>::fail(badRequest("the exchange rate API is not configured"));
   }
   const boxpp::ClientResult<ExchangeRatesAnswer> answer = api_.latest({
-    .access_key = *accessKey_,
-    .base       = fromName,
-    .symbols    = toName,
+    .base    = fromName,
+    .symbols = toName,
   });
   if (!answer.ok() || !answer.data)
   {

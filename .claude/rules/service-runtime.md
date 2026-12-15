@@ -240,9 +240,14 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   and instances an autoscaler adds get none of its load.
 - Requests are capped at 1 MiB (`maxRequestSize`). Changing that is a runtime
   decision, not a per-service tweak.
-- JWT (`JwtAuthorization.hpp`) checks only the HMAC-SHA512 signature and `exp`.
-  Adding `iss`/`aud`/`alg` checks is a security change; don't do it in passing.
-  The API key is compared with `X-API-Key`.
+- An endpoint's `auth:` (`spec-dialect.md`) is its `AUTH_CHECK` (`HttpAuthMacros.hpp`): the credential
+  read where the spec says (`HttpCredentials.hpp`: `headerCredential`, `queryCredential`,
+  `bearerCredential`), then `authorizeKey` (`KeyAuthorization.hpp`: equal to the server's `api_key`)
+  or `authorizeJwt` (`JwtAuthorization.hpp`: only the HMAC-SHA512 signature with `jwt_hs512key` and
+  `exp`). Adding `iss`/`aud`/`alg` checks is a security change; don't do it in passing.
+- **Header names are lowercase in code**: `HttpRequest::headers()` keys them lowercase and `header(name)`
+  takes a lowercase name; every header a service sets or reads is written lowercase (`"x-signature"`,
+  `{"authorization", "Bearer …"}`).
 
 ## Settings contract (`service/settings/*.yaml`)
 

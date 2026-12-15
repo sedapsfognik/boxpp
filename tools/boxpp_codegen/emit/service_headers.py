@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from boxpp_codegen.common.errors import SpecError
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.spec.types import TypeRegistry, load_registry_or_exit
 from boxpp_codegen.spec.models import load_spec
@@ -69,21 +70,33 @@ def _validator_args(h: Dict, cpp_type: str) -> str:
     return args
 
 
-def _load_header_type_from_models(spec_path: Path, header_ref: str) -> Optional[Dict]:
-    """Resolve a header reference like 'X-Request-Id' to its YAML model.
+class HeaderSpecError(SpecError):
+    """An HTTP header model (models/http_headers/<name>.yaml) that breaks the dialect."""
 
-    Expected location: <spec_root>/models/http_headers/<HeaderName>.yaml
-    where spec_root is the parent of the service spec's directory.
-    """
+
+def _load_header_type_from_models(spec_path: Path, header_ref: str) -> Optional[Dict]:
+    """The model of the header `header_ref` (lowercase, as the service spec names it):
+    <spec root>/models/http_headers/<header-name>.yaml, e.g. x-request-id.yaml with
+    `name: x-request-id` and `type: uuid`. None when it has none (a plain string).
+
+    A header's name is lowercase everywhere, so a model file or `name:` with an uppercase letter is
+    refused with the lowercase form."""
     # BalanceService.yaml lives in .../spec/service; spec_root is .../spec
-    spec_root = spec_path.parent.parent
-    header_model_path = spec_root / "models" / "http_headers" / f"{header_ref}.yaml"
+    headers_dir = spec_path.parent.parent / "models" / "http_headers"
+    for other in sorted(headers_dir.glob("*.yaml")) if headers_dir.is_dir() else []:
+        if other.stem != other.stem.lower():
+            raise HeaderSpecError(f"{other}: header names are lowercase — rename it to "
+                                  f"models/http_headers/{other.stem.lower()}.yaml (`name: {other.stem.lower()}`)")
+    header_model_path = headers_dir / f"{header_ref}.yaml"
     if not header_model_path.exists():
         return None
     data = load_spec(header_model_path)
     if not isinstance(data, dict):
         return None
     name = data.get("name") or header_ref
+    if name != header_ref:
+        raise HeaderSpecError(f"{header_model_path}: `name: {name}` — a header model is named as its file, "
+                              f"lowercase: `name: {header_ref}`")
     boxpp_type = data.get("type", "string")
     required = data.get("required", True)
     return {"name": name, "type": boxpp_type, "required": required}
@@ -104,8 +117,8 @@ def _collect_header_models(spec: Dict, spec_path: Path) -> Dict[str, List[Dict]]
             continue
 
         headers: List[Dict] = []
-        # `headers: [X-Request-Id, optional<X-Trace-Id>]`: each header's type is its spec in
-        # spec/models/http_headers/<Header-Name>.yaml (a plain string without one); `optional<…>`
+        # `headers: [x-request-id, optional<x-trace-id>]`: each header's type is its spec in
+        # spec/models/http_headers/<header-name>.yaml (a plain string without one); `optional<…>`
         # makes it optional whatever that spec says.
         for header in operation.get("headers") or []:
             resolved = _load_header_type_from_models(spec_path, header["name"]) or {
@@ -124,7 +137,7 @@ def _collect_header_models(spec: Dict, spec_path: Path) -> Dict[str, List[Dict]]
 
 def _cpp_field_name(header_name: str) -> str:
     """Convert HTTP header name to C++ field name."""
-    # X-Request-Id -> x_request_id
+    # x-request-id -> x_request_id
     return header_name.lower().replace("-", "_")
 
 
@@ -149,8 +162,8 @@ _READERS = {"i32": "getInt32Field", "i64": "getInt64Field", "u32": "getUInt32Fie
 def _validator_member(h: Dict) -> str:
     """The field validator of one (resolved) header, as a member."""
     field_name = _cpp_field_name(h["name"])
-    # The header's name in lower case, as PistacheHeaderReader reads it
-    header_name = h["name"].lower()
+    # The header's name, lowercase like every header name (PistacheHeaderReader reads it so)
+    header_name = h["name"]
     boxpp_type = h["type"]
     if boxpp_type == "uuid":
         return f"    boxpp::UuidFieldValidator {field_name}Validator_{{\"{header_name}\"}};\n"
@@ -225,7 +238,7 @@ std::optional<std::string> {model_name}::validate(const boxpp::DataReader& adapt
     for h in headers:
         field_name = _cpp_field_name(h["name"])
         reader = _READERS.get(h["type"], "getStringField")
-        cpp.append(f"    (void)adapter.{reader}(\"{h['name'].lower()}\", {field_name}_);\n")
+        cpp.append(f"    (void)adapter.{reader}(\"{h['name']}\", {field_name}_);\n")
     cpp.append("    return std::nullopt;\n}\n")
     for h in headers:
         field_name = _cpp_field_name(h["name"])

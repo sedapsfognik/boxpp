@@ -10,8 +10,8 @@ info:
     withdraw API (withdrawal_api_address) takes /v1/withdraw. Both POSTs are form-urlencoded, which the client
     generator can't send (TODO(boxpp): form:: encoding): billing sends them through the transport from one
     function each (billing::providers::interkassa::InterkassaIntegration) and reads the answers with the models
-    below. The withdraw API authenticates with `Authorization` (the api_key setting, as is) and
-    `Ik-Api-Account-Id` (the checkout's id), which depend on the player's country, so they are headers of the
+    below. The withdraw API authenticates with `authorization` (the api_key setting, as is) and
+    `ik-api-account-id` (the checkout's id), which depend on the player's country, so they are headers of the
     calls. TODO(billing): today TLS verification is off for SCI (InterkassaP2PPp.cpp:614, bug B25); boxpp's
     transport verifies.
 
@@ -28,7 +28,7 @@ http/api/post/sci:
 http/api/post/v1/withdraw:
   operationId: createWithdrawal
   summary: "A card payout: form-urlencoded (see the description)"
-  headers: [Authorization, Ik-Api-Account-Id]
+  headers: [authorization, ik-api-account-id]
   body: multipart::InterkassaWithdrawRequest
   responses:
     200: json::InterkassaWithdrawAnswer
@@ -36,7 +36,7 @@ http/api/post/v1/withdraw:
 http/api/get/v1/withdraw:
   operationId: withdrawalsByPaymentNo
   summary: "The withdrawals of one of billing's payment numbers"
-  headers: [Authorization, Ik-Api-Account-Id]
+  headers: [authorization, ik-api-account-id]
   query: InterkassaWithdrawalsQuery
   responses:
     200: json::InterkassaWithdrawalList
@@ -44,7 +44,7 @@ http/api/get/v1/withdraw:
 http/api/get/v1/withdraw/{transaction_id}:
   operationId: withdrawal
   summary: "One withdrawal by Interkassa's id (the status poller only)"
-  headers: [Authorization, Ik-Api-Account-Id]
+  headers: [authorization, ik-api-account-id]
   query: InterkassaWithdrawalPath
   responses:
     200: json::InterkassaWithdrawalInfo

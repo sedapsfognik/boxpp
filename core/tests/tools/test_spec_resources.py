@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import textwrap
+import re
 import unittest
 from pathlib import Path
 
@@ -173,10 +174,13 @@ class TestGeneratedService(unittest.TestCase):
 
     def test_auth_uses_the_endpoints_server(self):
         spec = _spec({"http": ["admin"]}, **{"http/admin/get/x": {
-            "operationId": "handleX", "authorization": "api_key",
+            "operationId": "handleX", "auth": "key(header x-api-key)",
             "responses": {200: "json::HealthResponse"}}})
         op = svc.http_operations(spec)[0]
-        self.assertIn("service->getHttpSettings(BOXPP_ENDPOINT_handleX_SERVER)", gen.generate_endpoint_header(spec, op))
+        header = gen.generate_endpoint_header(spec, op)
+        self.assertIn("// auth: key(header x-api-key)", header)
+        self.assertIn("BOXPP_AUTH_KEY(req, res, service->getHttpSettings(BOXPP_ENDPOINT_handleX_SERVER), "
+                      'boxpp::headerCredential(req, "x-api-key"))', header)
 
     def test_rmq_connections(self):
         op = svc.rmq_operations(self.SPEC)[0]
@@ -317,23 +321,23 @@ class TestGeneratedService(unittest.TestCase):
     def test_http_inputs_are_keys(self):
         main = {"http": ["main"]}
         op = svc.http_operations(_spec(main, **{"http/main/post/deposits": {
-            "headers": ["X-Request-Id", "optional<X-Trace-Id>"], "query": "PlayerRef",
-            "body": "json::array<Deposit>", "authorization": "api_key", "responses": {200: "json::array<Receipt>"}}}))[0]
-        self.assertEqual((op["queryModel"], op["bodyModel"], op.get("bodyArray"), op["authType"]),
-                         ("PlayerRef", "Deposit", True, "api_key"))
-        self.assertEqual(op["headers"], [{"name": "X-Request-Id", "required": True},
-                                         {"name": "X-Trace-Id", "required": False}])
-        self.assertEqual(op["headerNames"], ["X-Request-Id", "X-Trace-Id"])
+            "headers": ["x-request-id", "optional<x-trace-id>"], "query": "PlayerRef",
+            "body": "json::array<Deposit>", "auth": "key(header x-api-key)", "responses": {200: "json::array<Receipt>"}}}))[0]
+        self.assertEqual((op["queryModel"], op["bodyModel"], op.get("bodyArray"), op["auth"]["credential"]),
+                         ("PlayerRef", "Deposit", True, "key"))
+        self.assertEqual(op["headers"], [{"name": "x-request-id", "required": True},
+                                         {"name": "x-trace-id", "required": False}])
+        self.assertEqual(op["headerNames"], ["x-request-id", "x-trace-id"])
         multipart = svc.http_operations(_spec(main, **{"http/main/post/files": {"body": "multipart::Files",
                                                                                  "responses": {204: "none"}}}))[0]
         self.assertEqual((multipart.get("multipartModel"), multipart.get("bodyModel")), ("Files", None))
 
-        for extra, error in (({"headers": "X-Request-Id"}, "`headers:` is a list"),
-                             ({"headers": ["optional<X-Request-Id"]}, "header `optional<X-Request-Id`"),
-                             ({"headers": ["X-Request-Id", "x-request-id"]}, "listed twice"),
-                             ({"query": "json::PlayerRef"}, "`query:` is one model"),
-                             ({"authorization": {"type": "api_key"}}, "`authorization: api_key`, not a mapping"),
-                             ({"authorization": "basic"}, "one of api_key, jwt")):
+        for extra, error in (({"headers": "x-request-id"}, "`headers:` is a list"),
+                             ({"headers": ["optional<x-request-id"]}, "header `optional<x-request-id`"),
+                             ({"headers": ["x-request-id", "x-request-id"]}, "listed twice"),
+                             ({"headers": ["X-Request-Id"]}, "header names are lowercase: `x-request-id`"),
+                             ({"headers": ["optional<X-Trace-Id>"]}, "header names are lowercase: `optional<x-trace-id>`"),
+                             ({"query": "json::PlayerRef"}, "`query:` is one model")):
             with self.subTest(extra=extra):
                 with self.assertRaisesRegex(ValueError, error):
                     svc.http_operations(_spec(main, **{"http/main/post/deposits": extra}))
@@ -341,7 +345,7 @@ class TestGeneratedService(unittest.TestCase):
     def test_http_responses(self):
         main = {"http": ["main"]}
         op = svc.http_operations(_spec(main, **{"http/main/get/notes/{id}": {
-            "query": "NoteRef", "authorization": "api_key",
+            "query": "NoteRef", "auth": "jwt(bearer)",
             "responses": {200: "json::Note", "404": "json::Error", 409: "json::Conflict"}}}))[0]
         self.assertEqual([(r["code"], r["name"], r["model"]) for r in op["responses"]],
                          [(200, "ok", "Note"), (404, "notFound", "Error"), (409, "conflict", "Conflict")])
@@ -349,7 +353,7 @@ class TestGeneratedService(unittest.TestCase):
         self.assertEqual(op["derivedStatuses"], [400, 401, 500])
         self.assertEqual((op["successStatus"], op["responseModel"]), (200, "Note"))
         public = svc.http_operations(_spec(main, **{"http/main/get/health": _HEALTH}))[0]
-        self.assertEqual(public["derivedStatuses"], [500], "no input, no authorization: only an unsendable result is boxpp's")
+        self.assertEqual(public["derivedStatuses"], [500], "no input, no auth: only an unsendable result is boxpp's")
         gone = svc.http_operations(_spec(main, **{"http/main/delete/notes": {"responses": {204: "none"}}}))[0]
         self.assertTrue(gone["responses"][0]["none"])
 
@@ -585,12 +589,11 @@ class TestClients(unittest.TestCase):
     def test_declared_clients(self):
         spec = self.spec(["ledger_admin", "account"],
                          **{"client/ledger_admin": {"service": "LedgerService", "server": "admin"},
-                            "client/account": {"service": "LedgerService", "server": "public",
-                                               "api_key_header": "X-Auth-Token"}})
+                            "client/account": {"service": "LedgerService", "server": "public"}})
         clients = svc.service_clients(spec)
-        self.assertEqual([(c.name, c.class_name, c.accessor, c.api_key_header) for c in clients],
-                         [("ledger_admin", "LedgerServiceAdminClient", "ledgerAdminClient", "X-Api-Key"),
-                          ("account", "LedgerServicePublicClient", "accountClient", "X-Auth-Token")])
+        self.assertEqual([(c.name, c.class_name, c.accessor) for c in clients],
+                         [("ledger_admin", "LedgerServiceAdminClient", "ledgerAdminClient"),
+                          ("account", "LedgerServicePublicClient", "accountClient")])
         gen._GENERATED_NS = "orders_api"
         try:
             header = gen.generate_header(spec)
@@ -607,8 +610,7 @@ class TestClients(unittest.TestCase):
         # The .cpp builds each over the one transport, from its settings entry.
         self.assertIn('#include "generated/cpp/clients/LedgerServiceAdminClient.hpp"', impl)
         self.assertIn("    , ledgerAdminClient_(std::make_unique<orders_api::LedgerServiceAdminClient>(clientTransport(),", impl)
-        self.assertIn('          getClientSettings("account")->base_url(),', impl)
-        self.assertIn('          "X-Auth-Token"))', impl)
+        self.assertIn('getClientSettings("account")->base_url(),', impl)
         self.assertIn('.clients = {"ledger_admin", "account"}', impl)
         self.assertIn("OrdersServiceBase::~OrdersServiceBase() noexcept = default;", impl)
         self.assertNotIn("throw", impl)
@@ -630,8 +632,8 @@ class TestClients(unittest.TestCase):
              "unknown key 'base_url'"),
             (["ledger"], {"client/ledger": {"service": "ledger_service", "server": "admin"}}, "PascalCase"),
             (["ledger"], {"client/ledger": {"service": "LedgerService", "server": "Admin"}}, "lower_snake_case"),
-            (["ledger"], {"client/ledger": {"service": "LedgerService", "server": "admin", "api_key_header": "X Key"}},
-             "an HTTP header name"),
+            (["ledger"], {"client/ledger": {"service": "LedgerService", "server": "admin", "api_key_header": "x-key"}},
+             "`api_key_header:` is gone — the client puts the key where the called spec's `auth:` says"),
             (["ledger"], {"client/ledger": {"service": "LedgerService", "server": "private"}},
              "LedgerService has no HTTP server 'private'"),
             (["ledger"], {"client/ledger": {"service": "PaymentsService", "server": "admin"}},
@@ -944,3 +946,89 @@ class TestRmqQueues(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAuth(unittest.TestCase):
+    """`auth: <credential>(<place>)` on an HTTP endpoint, or at the root for every endpoint."""
+
+    def ops(self, root=None, **endpoints):
+        keys = {k: dict(_HEALTH, **v) for k, v in endpoints.items()}
+        if root is not None:
+            keys["auth"] = root
+        return {op["key"]: op for op in svc.http_operations(_spec({"http": ["main"]}, **keys))}
+
+    def test_the_four_forms(self):
+        for text, parsed in (("key(header x-api-key)", {"credential": "key", "place": "header", "name": "x-api-key"}),
+                             ("key(query access_key)", {"credential": "key", "place": "query", "name": "access_key"}),
+                             ("key(bearer)", {"credential": "key", "place": "bearer", "name": "authorization"}),
+                             ("jwt(bearer)", {"credential": "jwt", "place": "bearer", "name": "authorization"}),
+                             ("jwt(header x-token)", {"credential": "jwt", "place": "header", "name": "x-token"}),
+                             ("jwt(query token)", {"credential": "jwt", "place": "query", "name": "token"})):
+            with self.subTest(auth=text):
+                op = self.ops(**{"http/main/get/x": {"auth": text}})["http/main/get/x"]
+                self.assertEqual(op["auth"], parsed)
+                self.assertEqual(op["derivedStatuses"], [401, 500])
+                self.assertEqual(gen.auth_text(op["auth"]), text)
+
+    def test_root_auth_and_none(self):
+        ops = self.ops("key(header x-api-key)", **{"http/main/get/a": {}, "http/main/get/b": {"auth": "jwt(bearer)"},
+                                                   "http/main/get/health": {"auth": "none"}})
+        self.assertEqual(ops["http/main/get/a"]["auth"]["name"], "x-api-key", "the root's, without its own")
+        self.assertEqual(ops["http/main/get/b"]["auth"]["credential"], "jwt", "its own replaces the root's")
+        self.assertNotIn("auth", ops["http/main/get/health"], "`auth: none`: public")
+        self.assertEqual(ops["http/main/get/health"]["derivedStatuses"], [500])
+        self.assertNotIn("auth", self.ops(**{"http/main/get/a": {}})["http/main/get/a"], "no auth anywhere: public")
+        self.assertNotIn("auth", self.ops(**{"http/main/get/a": {"auth": "none"}})["http/main/get/a"])
+
+    def test_endpoint_header_per_place(self):
+        for text, call in (("key(header x-api-key)", 'BOXPP_AUTH_KEY(req, res, service->getHttpSettings(BOXPP_ENDPOINT_handleHealth_SERVER), '
+                                                     'boxpp::headerCredential(req, "x-api-key"))'),
+                           ("key(query access_key)", 'boxpp::queryCredential(req, "access_key"))'),
+                           ("key(bearer)", "BOXPP_AUTH_KEY(req, res, service->getHttpSettings(BOXPP_ENDPOINT_handleHealth_SERVER), "
+                                           "boxpp::bearerCredential(req))"),
+                           ("jwt(bearer)", "BOXPP_AUTH_JWT(req, res, service->getHttpSettings(BOXPP_ENDPOINT_handleHealth_SERVER), "
+                                           "boxpp::bearerCredential(req))")):
+            with self.subTest(auth=text):
+                spec = _spec({"http": ["main"]}, **{"http/main/get/x": dict(_HEALTH, auth=text)})
+                header = gen.generate_endpoint_header(spec, svc.http_operations(spec)[0])
+                self.assertIn(call, header)
+        spec = _spec({"http": ["main"]}, **{"http/main/get/x": _HEALTH})
+        self.assertIn("_AUTH_CHECK(req, res, service) /* no auth */", gen.generate_endpoint_header(spec, svc.http_operations(spec)[0]))
+
+    def test_errors(self):
+        for where, value, message in (
+                ("endpoint", "api_key", r"api_key — write it in full: `auth: key\(header x-api-key\)`"),
+                ("endpoint", "jwt", r"jwt — write it in full: `auth: jwt\(bearer\)`"),
+                ("root", "api_key", r"`auth:` api_key — write it in full: `auth: key\(header x-api-key\)`"),
+                ("endpoint", {"type": "api_key"}, "one value, not a mapping"),
+                ("endpoint", 7, "`auth:` 7"),
+                ("endpoint", "basic(header x)", "the credential is `key` .* or `jwt` .*, not `basic`"),
+                ("endpoint", "key", r"`<credential>\(<place>\)`"),
+                ("endpoint", "key()", "the place is `header <name>`, `query <name>` or `bearer`"),
+                ("endpoint", "key(cookie session)", "the place is .* not `cookie session`"),
+                ("endpoint", "key(header)", r"`header` names its header — `auth: key\(header x-api-key\)`"),
+                ("endpoint", "key(query)", r"`query` names its parameter — `auth: key\(query access_key\)`"),
+                ("endpoint", "key(header a b)", "`header` names its header"),
+                ("endpoint", "key(bearer x)", r"`bearer` is always the authorization header — `auth: key\(bearer\)`"),
+                ("endpoint", "key(header X-Api-Key)", r"header names are lowercase — `auth: key\(header x-api-key\)`"),
+                ("endpoint", "key(header x_key!)", "is not a header name"),
+                ("endpoint", "key(query a&b)", "is not a query parameter name"),
+                ("root", "none", "`auth: none` at the root says nothing")):
+            with self.subTest(where=where, value=value):
+                with self.assertRaisesRegex(svc.ServiceSpecError, message):
+                    if where == "root":
+                        self.ops(value, **{"http/main/get/x": {}})
+                    else:
+                        self.ops(**{"http/main/get/x": {"auth": value}})
+
+    def test_authorization_is_gone(self):
+        for where, old, long_form in (("endpoint", "api_key", "key(header x-api-key)"), ("endpoint", "jwt", "jwt(bearer)"),
+                                      ("root", "api_key", "key(header x-api-key)"),
+                                      ("endpoint", {"type": "api_key"}, "key(header x-api-key)")):
+            with self.subTest(where=where, old=old):
+                with self.assertRaisesRegex(svc.ServiceSpecError,
+                                            r"`authorization:` is `auth:` now, in its long form — `auth: " + re.escape(long_form)):
+                    if where == "root":
+                        svc.http_operations(_spec({"http": ["main"]}, authorization=old, **{"http/main/get/x": _HEALTH}))
+                    else:
+                        self.ops(**{"http/main/get/x": {"authorization": old}})

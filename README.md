@@ -1267,7 +1267,7 @@ declared `header:` parameters on an endpoint into a typed headers model.
 ```cpp
 #include <boxpp/adapters/http/PistacheHeaderReader.hpp>
 
-std::map<std::string, std::string> headers = { { "X-Request-Id", "…" } };
+std::map<std::string, std::string> headers = { { "x-request-id", "…" } };
 boxpp::PistacheHeaderReader reader(headers);
 auto [hdrs, err] = RequestHeadersValidator::read(reader);
 ```
@@ -1717,33 +1717,33 @@ info:
 resources:
   http: [public, internal]          # one port each
 
+auth: jwt(bearer)                   # every endpoint without its own `auth:` (see "Auth" below)
+
 http/public/get/balance/{userId}:
   summary: "Get user balance by ID with optional currency filter"
   operationId: handleHttpGetBalanceById
-  headers: [X-Request-Id]
+  headers: [x-request-id]
   query: GetBalanceByIdParams
   responses:
     200: json::Balance
-  authorization: jwt
 
 http/public/post/balance:
   summary: "Get user balance"
   operationId: handleHttpGetBalance
-  headers: [X-Request-Id]
+  headers: [x-request-id]
   body: protobuf::GetBalanceRequest
   responses:
     200: protobuf::Balance
-  authorization: jwt
 
 http/internal/post/balance:
   summary: "Internal endpoint with API key"
   operationId: handleHttpPrivateBalance
-  headers: [X-Request-Id]
+  headers: [x-request-id]
   body: multipart::Balance
   query: GetBalanceRequest
   responses:
     200: protobuf::Balance
-  authorization: api_key
+  auth: key(header x-api-key)
 ```
 
 **Endpoint features:**
@@ -1751,18 +1751,44 @@ http/internal/post/balance:
 - **Responses, each declared with its body** — `200: json::Balance`, `404: json::Error`,
   `204: none`; exactly one 2xx. `json::Error` is boxpp's error body
   (`{"error": "…", "code": "…"}`). boxpp answers 400 (an input fails validation), 401
-  (authorization fails) and 500 (a handler that throws, or a result it can't send) by itself, as a JSON Error, so a spec
+  (`auth:` fails) and 500 (a handler that throws, or a result it can't send) by itself, as a JSON Error, so a spec
   doesn't declare them; a root `responses:` block adds error statuses to every endpoint.
 - **The handler can answer only what the spec declares** — it returns its endpoint's generated
   `Result`, one constructor per declared status (`Result::ok(balance)`,
   `Result::notFound("no balance for 7")`); any other status or body doesn't compile.
 - **Inputs, each a key of its own and at most once:**
-  - `headers: [X-Request-Id, optional<X-Trace-Id>]` — HTTP headers (validated against their models)
+  - `headers: [x-request-id, optional<x-trace-id>]` — HTTP headers, lowercase (validated against their models)
   - `query:` — URL path parameters + query string (validated together as one model)
   - `body: <encoding>::<Model>` — the body and its wire format: `json::`, `protobuf::`, or
     `multipart::` (file uploads and form fields); `json::array<Model>` is a list of models
-- **Authorization:** `authorization: jwt` (JWT token validation) or `authorization: api_key`
-  (API key authentication); omit it for public endpoints
+- **Auth:** `auth: <credential>(<place>)`, on the endpoint or at the root for every endpoint
+  (next section)
+
+### Auth
+
+An endpoint says what the caller must show and where, in one key:
+
+```yaml
+auth: key(header x-api-key)   # the server's API key, in the header x-api-key
+auth: key(query access_key)   # the server's API key, as the query parameter ?access_key=…
+auth: key(bearer)             # the server's API key, as `authorization: Bearer <key>` (RFC 6750)
+auth: jwt(bearer)             # a JWT, as `authorization: Bearer <token>`
+```
+
+- **The credential** is `key`, a static secret compared with the HTTP server's `api_key` setting, or
+  `jwt`, a token whose HMAC-SHA512 signature is checked with the server's `jwt_hs512key` (and its
+  `exp`, when it has one). Each `resources.http` server has its own settings, so its own key.
+- **The place** is `header <name>` (lowercase), `query <name>`, or `bearer`, the `authorization`
+  header with the `Bearer` scheme. `jwt(header <name>)` and `jwt(query <name>)` work too.
+- **A root `auth:`** applies to every HTTP endpoint of the spec that has none of its own; an
+  endpoint's `auth:` replaces it, and `auth: none` makes an endpoint public under a root `auth:`.
+  Without either the endpoint is public.
+- A request without the credential, or with a wrong one, is answered 401 with a JSON Error before
+  anything is validated; a spec doesn't declare the 401.
+- **The generated clients send it** where the called spec says: the key from the client's settings
+  (`api_key`), a token from its JWT provider; nothing while it has none.
+- Only these long forms are read: `authorization:` is refused with the `auth:` to write instead, and
+  so are the short forms (`api_key` → `key(header x-api-key)`, `jwt` → `jwt(bearer)`).
 
 ### One Spec, Every Transport
 
@@ -1779,18 +1805,20 @@ Copy any block below as the starting point for your own service.
 #### HTTP (public, JWT, or API-key)
 
 ```yaml
-http/public/get/health:            # GET /health on the public server — no authorization block
+auth: key(header x-api-key)        # every HTTP endpoint without its own `auth:`
+
+http/public/get/health:            # GET /health on the public server
   operationId: handleHttpDemoHealth
+  auth: none                       # public
   responses:
     200: json::HealthResponse
 
-http/admin/post/echo:              # POST /echo on the admin server — API-key protected
+http/admin/post/echo:              # POST /echo on the admin server — the root's API key
   operationId: handleHttpDemoEcho
-  headers: [X-Request-Id]
+  headers: [x-request-id]
   body: json::EchoRequest
   responses:
     200: json::EchoResponse
-  authorization: api_key          # or `jwt`
 ```
 
 Each `resources.http` name is a server with its own port; an endpoint is
@@ -2096,8 +2124,8 @@ client/ledger_admin: {service: LedgerService, server: admin}   # spec/clients/Le
   before the service is built) on a resource missing from them, or on a settings entry the spec
   does not declare. It never runs without its cache.
 - **Clients of other services are resources too.** `resources.clients` names them and a
-  `client/<name>` key says which server of which service spec each calls (`api_key_header:` when its
-  key goes in another header than X-Api-Key). The settings have an entry per name
+  `client/<name>` key says which server of which service spec each calls; the client puts the key
+  where that spec's `auth:` says. The settings have an entry per name
   (`"clients": [{"name": "ledger_admin", "base_url": "http://ledger:9181", "api_key": "…", "timeout": 5000}]`);
   the generated base builds each generated client (`boxpp cpp-client`, `generated/cpp/clients/`) over
   the service's one kept-alive HTTP transport (`clientTransport()`) and hands it out as
@@ -2211,15 +2239,19 @@ the schema — the service itself runs with one that may not.
 
 ### Header Specification
 
-Headers are validated models too. Place them in `spec/models/http_headers/`:
+Headers are validated models too. Place them in `spec/models/http_headers/`, one file per header
+named as the header:
 
 ```yaml
-# X-Request-Id.yaml
-name: X-Request-Id
+# x-request-id.yaml
+name: x-request-id
 type: uuid
 ```
 
-The header name becomes the model name. Any primitive or [derived type](#derived-types)
+**Header names are lowercase everywhere**: in `headers:`, `auth:`, these files, the generated
+clients and every lookup in code (`request.header("x-signature")`; `boxpp::HttpRequest` keeps them
+lowercase). HTTP compares header names case-insensitively, so this changes nothing on the wire; a
+spec header with an uppercase letter is refused with its lowercase form. The header name becomes the model name. Any primitive or [derived type](#derived-types)
 works (`uuid` above checks the UUID form); the handler reads the header's wire value.
 
 ### Path and Query Parameters

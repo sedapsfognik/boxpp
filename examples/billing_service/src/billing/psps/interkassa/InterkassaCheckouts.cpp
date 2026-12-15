@@ -36,8 +36,8 @@ std::optional<std::string> purseFor(const InterkassaCheckout& checkout, billing_
 std::map<std::string, std::string> withdrawApiHeaders(const InterkassaSettings& settings, const InterkassaCheckout& checkout) noexcept
 {
   return std::map<std::string, std::string>{
-    {"Authorization", settings.api_key()},
-    {"Ik-Api-Account-Id", checkout.id()},
+    {"authorization", settings.api_key()},
+    {"ik-api-account-id", checkout.id()},
   };
 }
 

@@ -32,10 +32,10 @@ boxpp::Failure preparationFailed(const std::string& text) noexcept
   return internal(billing_api::DepositErrorCode::DepositPreparationFailed, text);
 }
 
-/// The headers every call had today: the generated client's Accept.
+/// The headers every call had today: the generated client's accept.
 std::map<std::string, std::string> withAccept(std::map<std::string, std::string> headers) noexcept
 {
-  headers.insert_or_assign("Accept", "application/json");
+  headers.insert_or_assign("accept", "application/json");
   return headers;
 }
 

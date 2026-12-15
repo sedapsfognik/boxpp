@@ -62,6 +62,13 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 - **A GET or DELETE has no body.** HTTP gives a GET body no meaning: browsers
   can't send one and proxies drop it. Their input is the path and a `query:`
   model; a read that needs a structured body is a POST.
+- **Auth is `auth: <credential>(<place>)`, long forms only** (decided 2026-12-15): `key` or `jwt`,
+  in `header <name>`, `query <name>` or `bearer`. No short forms (`api_key`, `jwt`), no
+  `authorization:` key, no `basic` (not now). A root `auth:` covers every HTTP endpoint without its
+  own; `auth: none` makes one public.
+- **Header names are lowercase, everywhere** (decided 2026-12-15): the spec's `headers:` and
+  `auth:`, `models/http_headers/<name>.yaml`, the generated clients, every lookup in code. An
+  uppercase letter in a spec header is refused with the lowercase form.
 
 ## Spec kinds (root `type:`)
 
@@ -179,8 +186,9 @@ The worked example of everything below is `examples/demo_service/protocol/spec/`
 - Hand-written C++ files are PascalCase (`HttpAdminGetNotes.cpp`). A handler lives
   in `src/<EndpointHeaderName>.cpp`; the service class the spec's `name: <Name>` leaves to the team
   (over the generated `<Name>Base`) in `src/<Name>.hpp` / `.cpp`.
-- HTTP header models live in `models/http_headers/<Header-Name>.yaml`, as a type
-  (`X-Request-Id: type: uuid`).
+- HTTP header models live in `models/http_headers/<header-name>.yaml`, lowercase, named as the header
+  (`x-request-id.yaml`: `name: x-request-id`, `type: uuid`). A file or `name:` with an uppercase letter
+  is refused (`emit/service_headers.py`).
 
 ## Service specs
 
@@ -216,14 +224,13 @@ name has one `client/<name>` key saying which server of which service it calls:
 resources:
   clients: [ledger_admin, account_service]
 client/ledger_admin: {service: LedgerService, server: admin}
-client/account_service: {service: AccountServiceApi, server: private, api_key_header: X-Auth-Token}
+client/account_service: {service: AccountServiceApi, server: private}
 ```
 
 - `service:` is a service spec of the protocol, `spec/clients/…/<Service>.yaml` (another service's
   spec, or a third party's API written as one) or `spec/service/…/<Service>.yaml`; `server:` one of its
   `resources.http`. The client is its generated `<Service><Server>Client` (`boxpp cpp-client`).
-- `api_key_header:` is the header the entry's `api_key` goes in, on the endpoints the called spec
-  marks `authorization: api_key` (X-Api-Key when left out).
+- The client puts the entry's `api_key` where the called spec's `auth:` says (`api_key_header:` is gone).
 - Where the service is, its key and its timeout are settings, never spec keys.
 - The generated base builds every client in its constructor over the service's one HTTP transport and
   hands it out as `<name>Client()` (`ledgerAdminClient()`), its settings as `<name>ClientSettings()`.
@@ -236,8 +243,8 @@ client/account_service: {service: AccountServiceApi, server: private, api_key_he
 - `<method>` is one of get, post, put, delete, patch. Path parameters are written
   `{name}`. A server can't be named like a method.
 - The inputs are keys of the endpoint, each at most once, in any combination:
-  - `headers: [X-Request-Id, optional<X-Trace-Id>]`: header names, each typed by
-    `models/http_headers/<Header-Name>.yaml` (a string without one); `optional<…>`
+  - `headers: [x-request-id, optional<x-trace-id>]`: header names, lowercase, each typed by
+    `models/http_headers/<header-name>.yaml` (a string without one); `optional<…>`
     makes a header optional
   - `query: <Model>`: the query string **and** the `{name}` path parameters,
     which must be fields of this model
@@ -254,7 +261,7 @@ client/account_service: {service: AccountServiceApi, server: private, api_key_he
     responses:
       200: json::array<Receipt>
       404: json::Error           # no player with that id
-    authorization: api_key
+    auth: key(header x-api-key)
   ```
 
   GET and DELETE take no `body:`.
@@ -263,7 +270,7 @@ client/account_service: {service: AccountServiceApi, server: private, api_key_he
   `json::array<Model>` for a list) or `<status>: none`. Exactly one 2xx; `207` (`multiStatus`) is
   for a list whose items carry their own status (a batch's receipts).
   `json::Error` is boxpp's error body (`{"error", "code"}`), for a 4xx or 5xx.
-  boxpp answers 400 (an input fails validation), 401 (authorization fails) and
+  boxpp answers 400 (an input fails validation), 401 (`auth:` fails) and
   500 (a handler that throws, or a result it can't send: a null, refused or unwritable model) by itself, as a JSON Error; a spec doesn't declare
   401 or 500 (400 only when the handler refuses on its own too). A root
   `responses:` block adds error statuses to every HTTP endpoint; an endpoint
@@ -274,12 +281,29 @@ client/account_service: {service: AccountServiceApi, server: private, api_key_he
   spec doesn't declare doesn't compile. `Result::of(outcome)` answers a `boxpp::Outcome` of the
   2xx's body (`Outcome<void>` for `none`): its failure gets the status its kind maps to only when
   declared here (`json::Error` or `none`), else boxpp's 500 (`service-runtime.md`, "Handlers").
-- `authorization: api_key` or `authorization: jwt`. Leave it out for a public endpoint.
+- `auth: <credential>(<place>)` (`spec/service.py` `parse_auth`, `service_auth`):
+
+  ```
+  auth: key(header x-api-key)    the server's api_key setting, in the header x-api-key
+  auth: key(query access_key)    the server's api_key setting, as the query parameter access_key
+  auth: key(bearer)              the server's api_key setting, as authorization: Bearer <key> (RFC 6750)
+  auth: jwt(bearer)              a JWT (HMAC-SHA512 with jwt_hs512key, exp), as authorization: Bearer <token>
+  ```
+
+  `<credential>` is `key` or `jwt`; `<place>` is `header <name>` (lowercase), `query <name>`
+  (letters, digits, `_ . -`) or `bearer`. A root `auth:` applies to every HTTP endpoint without
+  its own; an endpoint's `auth:` replaces it, `auth: none` makes it public. With neither the
+  endpoint is public. The server reads the credential where it says (`HttpCredentials.hpp`) and
+  answers 401 without it; the generated clients send the key or a token there.
 - **Rejected with an error:**
   - `schema:` / `$ref:` / `type:` in a response
   - `parameters:` (any endpoint kind): the inputs are `headers:` / `query:` / `body:`
   - a `body:` without its encoding (`body: Order`), or with one the place doesn't take
-  - `authorization: {type: …}`
+  - `authorization:` (root or endpoint), with the `auth:` to write; `auth: api_key` / `auth: jwt`,
+    with their long forms (`key(header x-api-key)`, `jwt(bearer)`); `auth:` as a mapping; another
+    credential (`basic(…)`) or place; `header`/`query` without a name, `bearer` with one; a header
+    name with an uppercase letter (with the lowercase form); a root `auth: none`
+  - a header in `headers:` with an uppercase letter, with the lowercase form
   - a response as a mapping (`"200": {application/json: …}`, `description:`), a
     declared 401 or 500, or no 2xx / two 2xx
   - `consumes:` / `produces:`
