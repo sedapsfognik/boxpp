@@ -149,7 +149,7 @@ class TestGeneratedService(unittest.TestCase):
                                          ("boxpp::TgBotClient", "supportTgBot", 'getTgBot("support")'),
                                          ("boxpp::RedisClient", "cacheRedis", 'getRedis("cache")')):
             self.assertIn(f"  {cpp_type}& {accessor}() const noexcept;\n", header)
-            self.assertIn(f"{cpp_type}& OrdersService::{accessor}() const noexcept\n{{\n  return {call};\n}}\n", impl)
+            self.assertIn(f"{cpp_type}& OrdersServiceBase::{accessor}() const noexcept\n{{\n  return {call};\n}}\n", impl)
         self.assertNotIn("#ifdef", header)
         self.assertNotIn("return", header)   # the class, declared
 
@@ -397,19 +397,19 @@ class TestGeneratedService(unittest.TestCase):
                      "HttpMainGetNotesIdResult(std::uint16_t status, std::string body, std::string mime) noexcept;",
                      "HttpMainGetNotesIdResult HttpMainGetNotesIdResult::notFound(const std::string& error, "
                      "const std::optional<std::string>& code) noexcept\n{",
-                     'return unsendable("ok: no Note");',
-                     'return unsendable("ok: " + made.error.value_or("no Note"));',
+                     'return internalError("ok: no Note");',
+                     'return internalError("ok: " + made.error.value_or("no Note"));',
                      'const boxpp::WriteResult<std::string> written = boxpp::serializeModel<Note, NoteValidator>(body, '
                      '"application/json");',
-                     'return unsendable("ok: " + written.error.value_or("Note not written"));',
+                     'return internalError("ok: " + written.error.value_or("Note not written"));',
                      'return HttpMainGetNotesIdResult(200, *written.data, "application/json");',
                      'spdlog::error("[http] 500 HttpMainGetNotesIdResult: {}", detail);',
                      'return HttpMainGetNotesIdResult(500, boxpp::httpErrorJson("Internal server error"), '
                      '"application/json");'):
             self.assertIn(line, result)
-        # unsendable() is private (below the public constructors): only the constructors use it.
+        # internalError() is private (below the public constructors): only the Result's members use it.
         self.assertLess(header.index("public:"), header.index("private:"))
-        self.assertLess(header.index("private:"), header.index("unsendable(const std::string& detail)"))
+        self.assertLess(header.index("private:"), header.index("internalError(const std::string& detail)"))
         header = gen.generate_endpoint_header(_spec(main), op)
         self.assertIn("#include <spdlog/spdlog.h>", header)
         self.assertNotIn("<stdexcept>", header)
@@ -421,13 +421,15 @@ class TestGeneratedService(unittest.TestCase):
         for line in ("static HttpMainGetNotesResult ok(const std::vector<Note>& body) noexcept",
                      "boxpp::serializeModel<std::vector<Note>, NoteValidator>(body, \"application/json\");",
                      "if (!written.ok() || !written.data)",
-                     "static HttpMainGetNotesResult unsendable(const std::string& detail) noexcept"):
+                     "static HttpMainGetNotesResult internalError(const std::string& detail) noexcept"):
             self.assertIn(line, listed_result)
 
-        # A Result without a model response has nothing it can't send.
+        # A Result without a model response serializes nothing; its 500 is only for a failure
+        # (Result::failed) whose status it doesn't declare.
         gone = svc.http_operations(_spec(main, **{"http/main/delete/notes": {"responses": {204: "none"}}}))[0]
-        self.assertNotIn("unsendable", gen.generate_result_header(_spec(main), gone) +
-                         gen.generate_result_impl(_spec(main), gone))
+        gone_result = gen.generate_result_header(_spec(main), gone) + gen.generate_result_impl(_spec(main), gone)
+        self.assertNotIn("serializeModel", gone_result)
+        self.assertIn('return internalError("failed: " + boxpp::failureText(failure));', gone_result)
 
     def test_service_wide_responses(self):
         main = {"http": ["main"]}
@@ -543,7 +545,8 @@ class TestServiceSettings(unittest.TestCase):
         self.assertNotIn("return", header)
         self.assertIn('#include "generated/cpp/models/OrdersSettingsValidator.hpp"', impl)
         self.assertIn("OrdersSettingsValidator::create<boxpp::NlohmannJsonReader>(*section)", impl)
-        self.assertIn("bool OrdersService::loadServiceSettings() noexcept", impl)
+        self.assertIn("bool OrdersServiceBase::loadServiceSettings() noexcept", impl)
+        self.assertIn("no `service` section; OrdersService reads its OrdersSettings from it", impl)
         self.assertNotIn("throw", impl)
 
     def test_rejected(self):

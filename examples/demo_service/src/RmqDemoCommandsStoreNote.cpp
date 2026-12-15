@@ -1,20 +1,14 @@
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoCommandsStoreNote.hpp"
 
-#include "storage/DemoStorage.hpp"
+#include "DemoService.hpp"
 
 // Queue demo_commands, message StoreNote — a DemoCommand with
 // `type_id: const 2`: the same queue as EchoCommand, another type_id. The
-// RabbitMQ twin of POST /notes (admin HTTP server): the same storage call, then a
-// NoteStored event to demo.events / demo.events.note_stored. A database error
-// nacks the message.
+// RabbitMQ twin of POST /notes (admin HTTP server): the same service call, then
+// a NoteStored event to demo.events / demo.events.note_stored. A failure nacks
+// the message (Result::of: Unavailable would requeue it).
 
-BOXPP_RMQ(DemoService, StoreNote body)
+BOXPP_RMQ(DemoService, DemoService& service, StoreNote body)
 {
-  demo::DemoStorage storage(*this);
-  const boxpp::CreateResult<Note> stored = storage.createNote(body->note());
-  if (!stored.model)
-  {
-    return boxpp::RmqResult<NoteStored>::makeError(stored.error.value_or("database error"));
-  }
-  return boxpp::RmqResult<NoteStored>(NoteStoredValidator::create(*stored.model).model);
+  return Result::of(service.storeNote(body->note()));
 }

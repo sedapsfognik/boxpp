@@ -84,6 +84,10 @@ class TestGeneratedCodeIsSafe(unittest.TestCase):
             _protocol(_ROOT / "examples/ledger_service/protocol/spec", out / "ledger/generated", "ledger_api")
             _boxpp("models", *sorted((_ROOT / "service/settings").glob("*.yaml")), "-o", out / "settings")
             _boxpp("models", *sorted((_ROOT / "service/telegram").glob("*.yaml")), "-o", out / "telegram")
+            # boxpp's own models (boxpp::Failure) and enums, as service/CMakeLists.txt generates them
+            _boxpp("enums", *sorted((_ROOT / "service/spec/enums").glob("*.yaml")), "-o", out / "boxpp_models/enums")
+            _boxpp("models", *sorted((_ROOT / "service/spec/models").glob("*.yaml")), "-o", out / "boxpp_models/boxpp",
+                   "--model-namespace", "boxpp")
             fixtures = _ROOT / "core/tests/spec"
             _boxpp("models", *sorted((fixtures / "models").glob("*.yaml")), "-o", out / "fixtures/models")
             _boxpp("enums", *sorted((fixtures / "enums").glob("*.yaml")), "-o", out / "fixtures/enums")
@@ -100,8 +104,8 @@ class TestGeneratedCodeIsSafe(unittest.TestCase):
         for rel in ("demo/generated/cpp/models", "demo/generated/cpp/service", "demo/generated/cpp/client",
                     "demo/generated/cpp/service/http_headers", "ledger/generated/cpp/models",
                     "ledger/generated/cpp/enums", "ledger/generated/cpp/types", "ledger/generated/cpp/service",
-                    "ledger/generated/cpp/client", "settings", "telegram", "fixtures/models", "fixtures/enums",
-                    "fixtures/types", "boxpp_types"):
+                    "ledger/generated/cpp/client", "settings", "telegram", "boxpp_models/enums", "boxpp_models/boxpp",
+                    "fixtures/models", "fixtures/enums", "fixtures/types", "boxpp_types"):
             with self.subTest(folder=rel):
                 self.assertTrue(any((self.out / rel).rglob("*.hpp")), f"no C++ generated in {rel}")
 

@@ -2,6 +2,7 @@
 #include <string>
 #include <utility>
 
+#include <boxpp/service/Failures.hpp>
 #include <boxpp/service/rmq/RmqAck.hpp>
 
 namespace boxpp
@@ -20,6 +21,20 @@ RmqResult<void> RmqResult<void>::makeError(std::string error) noexcept
 RmqResult<void> RmqResult<void>::makeRetry(std::string error) noexcept
 {
   return RmqResult<void>(std::move(error), true);
+}
+
+RmqResult<void> RmqResult<void>::of(const Outcome<void>& outcome) noexcept
+{
+  if (outcome.failure)
+  {
+    return failed(*outcome.failure);
+  }
+  return ok();
+}
+
+RmqResult<void> RmqResult<void>::failed(const Failure& failure) noexcept
+{
+  return failure.kind() == FailureKind::Unavailable ? makeRetry(failureText(failure)) : makeError(failureText(failure));
 }
 
 bool RmqResult<void>::isError() const noexcept

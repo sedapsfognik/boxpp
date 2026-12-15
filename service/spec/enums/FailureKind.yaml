@@ -1,0 +1,14 @@
+name: FailureKind
+type: string_enum
+description: >
+  Why an operation didn't happen, and so how every transport answers it (boxpp::failureStatus):
+  BadRequest 400 (the request is wrong), NotFound 404, Conflict 409 (the state forbids it),
+  Unavailable 503 (a database or a service it needs is down: retry), BadGateway 502 (a service it
+  called answered wrong), Internal 500 (a bug, or stored data its model refuses; boxpp's own 500).
+values:
+  - BadRequest
+  - NotFound
+  - Conflict
+  - Unavailable
+  - BadGateway
+  - Internal

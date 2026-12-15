@@ -3,6 +3,8 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/Outcome.hpp>
+
 namespace boxpp
 {
 
@@ -24,6 +26,9 @@ public:
 
   /// Failure: the reason is logged by the scheduler.
   static ChronResult error(std::string reason) noexcept;
+
+  /// Done: ok(); its failure: error() with the failure as the reason (boxpp::failureText).
+  static ChronResult of(const Outcome<void>& outcome) noexcept;
 
   bool isError() const noexcept;
 

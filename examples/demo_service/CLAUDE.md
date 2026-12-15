@@ -3,9 +3,21 @@
 The reference service. Every transport (HTTP `public`/`admin`, WebSocket
 `public`/`admin`, RabbitMQ `bus`, Telegram `main`/`support`, chron) and every store
 (PostgreSQL `notes`, MySQL `audit`, Redis `cache`) is used at least once. The
-spec is `protocol/spec/service/DemoService.yaml`, and the handlers are
-`src/<EndpointHeaderName>.cpp`. The `run-demo` skill covers building, running
+spec is `protocol/spec/service/DemoService.yaml`. The `run-demo` skill covers building, running
 and live-testing it.
+
+## Shape (the reference for every service)
+
+- `src/DemoService.hpp`: `class DemoService final : public DemoServiceBase` (the spec generates the
+  base), the one entry point to the business logic. Its methods take and return generated models
+  (`boxpp::Outcome<T>` where they may fail), defined by area: `DemoService.cpp` (constructor,
+  `onInit`/`onShutdown`, the heartbeat), `DemoServiceNotes.cpp`, `DemoServiceEcho.cpp`,
+  `DemoServiceTelegram.cpp` (the bots' answers as text). It holds the storage as a member,
+  `storage_`; nothing is global. `main.cpp` constructs it.
+- `src/<EndpointHeaderName>.cpp`: one handler per endpoint, taking `DemoService& service` first and
+  answering one call: `return Result::of(service.findNote(query->public_id()));`. A Telegram
+  handler replies through its bot's accessor (`service.mainTgBot()`, `service.supportTgBot()`).
+  Never put storage calls, SQL or logic in a handler: add a method to `DemoService`.
 
 ## Building
 
@@ -46,7 +58,8 @@ and live-testing it.
 ## Databases
 
 - Every read and write goes through `src/storage/DemoStorage.hpp`, the service's one storage class
-  (`../../.claude/rules/service-runtime.md`, "Storage"); handlers never touch a database.
+  (`../../.claude/rules/service-runtime.md`, "Storage"), which `DemoService` holds and calls;
+  handlers never touch a database.
 - The service owns its databases. Each `resources.postgres` / `resources.mysql`
   name has its migrations in `db/<resource>/migrations` (dbmate,
   `-- migrate:up` / `-- migrate:down`).

@@ -3,18 +3,22 @@
 // BOXPP_HTTP — the handler of one HTTP endpoint (`http/<server>/<method>/<path>` in the spec).
 //
 // The server, method and path come from the included endpoint header; the macro lists only the
-// handler's parameters, each written like a C++ parameter, its model and its kind:
-// `Model kind`, the kind one of body | items | headers | query | multipart | pathParams | request.
-// `items` is a list body (`json::array<Model>`), passed as a vector of models; `request` is the
-// request as received (boxpp::HttpRequest: the raw body, every header, the form fields), for what a
-// model can't carry, such as a webhook signed over its exact bytes. It is not validated, and goes
-// first: BOXPP_HTTP(MyService, boxpp::HttpRequest request, Hook body). Up to four parameters,
-// validated in the order written; another word for the kind doesn't compile.
+// handler's parameters, each written like a C++ parameter, its model and its kind: first the
+// service, `MyService& service` (the class the team writes, the one entry point to the business
+// logic), then `Model kind`, the kind one of body | items | headers | query | multipart |
+// pathParams | request. `items` is a list body (`json::array<Model>`), passed as a vector of
+// models; `request` is the request as received (boxpp::HttpRequest: the raw body, every header,
+// the form fields), for what a model can't carry, such as a webhook signed over its exact bytes.
+// It is not validated, and goes right after the service:
+// BOXPP_HTTP(MyService, MyService& service, boxpp::HttpRequest request, Hook body). Up to four
+// parameters after the service, validated in the order written; another word for the kind
+// doesn't compile.
 //
 //   #include "generated/cpp/service/MyService/endpoints/HttpAdminGetNotesPublicId.hpp"
-//   BOXPP_HTTP(MyService, NoteHeaders headers, NoteRef query)
+//   #include "MyService.hpp"
+//   BOXPP_HTTP(MyService, MyService& service, NoteHeaders headers, NoteRef query)
 //   {
-//     return Result::ok(note);          // Result: the endpoint's declared statuses
+//     return Result::of(service.findNote(query->public_id()));   // Result: the endpoint's statuses
 //   }
 //
 // Each request runs authorization → validation (400 on failure) → the timed handler → the
@@ -25,7 +29,6 @@
 #include <string>
 #include <vector>
 
-#include <boxpp/service/RouteHelper.hpp>
 #include <boxpp/service/RouteMacros.hpp>
 #include <boxpp/service/RouteRegistry.hpp>
 #include <boxpp/service/http/HttpAuthMacros.hpp>
@@ -75,7 +78,7 @@
   }
 
 #define BOXPP_HTTP_VALIDATE_body(Model)                                                                                                                        \
-  static_assert(!BOXPP_HTTP_CURRENT_REQUEST_ARRAY, "the spec's body is a list (`array<Model>`): take it as `items`, BOXPP_HTTP(Service, Model items)");        \
+  static_assert(!BOXPP_HTTP_CURRENT_REQUEST_ARRAY, "the spec's body is a list (`array<Model>`): take it as `items`, BOXPP_HTTP(S, S& service, Model items)");  \
   const std::shared_ptr<Model> body = BOXPP_HTTP_CURRENT_PARSE_BODY(Model)(req, res);                                                                          \
   if (!body)                                                                                                                                                   \
   {                                                                                                                                                            \
@@ -115,28 +118,34 @@
 // The request as received: nothing to validate; Model is boxpp::HttpRequest.
 #define BOXPP_HTTP_VALIDATE_request(Model) const Model& request = req;
 
-// The route helper of the handler on the current line (RouteHelper.hpp).
-#define BOXPP_HTTP_HELPER_ BOXPP_CONCAT(HttpRouteHelper_, __LINE__)
+// The handler on the current line: a plain function, file-local (`static`: a definition that
+// follows the macro can't be inside an unnamed namespace), named after the line.
+#define BOXPP_HTTP_HANDLER_ BOXPP_CONCAT(httpHandler_, __LINE__)
 
-// BOXPP_HTTP_DEFINE_(Service, PARAMETERS, VALIDATION, ARGUMENTS) is every arity of BOXPP_HTTP:
-// PARAMETERS is the handler's parenthesized parameter list, VALIDATION the validation of each
-// parameter, ARGUMENTS the parenthesized arguments of the handler's call. It expands to, in order:
-//   1. HttpRouteHelper_<line>: a struct that derives from Service and declares the handler,
-//      `Result handler PARAMETERS`, Result being the endpoint's generated result class;
-//   2. a constant whose initialiser registers the endpoint for Service (boxpp::registerRoute): its
-//      server, method and path from the endpoint header, and a route function that runs
-//      authorization → validation → the handler (boxpp::callHttpHandler, which times it, guards it
-//      and sends its Result);
-//   3. the start of the handler's definition: the braces after the macro are its body.
-#define BOXPP_HTTP_DEFINE_(ServiceType, PARAMETERS, VALIDATION, ARGUMENTS)                                                                                     \
+// BOXPP_HTTP_DEFINE_(ServiceType, ServiceParameter, serviceKind, PARAMETERS, VALIDATION, ARGUMENTS) is
+// every arity of BOXPP_HTTP: ServiceParameter and serviceKind the service parameter as written
+// (`MyService&`, `service`), PARAMETERS the handler's parenthesized parameter list, VALIDATION the
+// validation of each parameter, ARGUMENTS the parenthesized arguments of the handler's call. It
+// expands to, in order:
+//   1. the check of the service parameter (RouteMacros.hpp, BOXPP_CHECK_SERVICE_) and `Result`, the
+//      endpoint's generated result class, which the handler body answers with;
+//   2. the declaration of the handler, `static Result httpHandler_<line> PARAMETERS`;
+//   3. a constant whose initialiser registers the endpoint for the generated base of ServiceType
+//      (boxpp::registerRoute<ServiceType::GeneratedBase>): its server, method and path from the
+//      endpoint header, and a route function that runs authorization → validation → the handler
+//      on the service cast to ServiceType (boxpp::callHttpHandler, which times it, guards it and
+//      sends its Result);
+//   4. the start of the handler's definition: the braces after the macro are its body.
+#define BOXPP_HTTP_DEFINE_(ServiceType, ServiceParameter, serviceKind, PARAMETERS, VALIDATION, ARGUMENTS)                                                      \
   namespace                                                                                                                                                    \
   {                                                                                                                                                            \
-  struct BOXPP_HTTP_HELPER_ : ServiceType                                                                                                                      \
+  BOXPP_CHECK_SERVICE_(ServiceType, ServiceParameter, serviceKind)                                                                                             \
+  using Result = BOXPP_HTTP_CURRENT_RESULT; /* the handler body answers Result::of(…), Result::ok(…) */                                                        \
+  }                                                                                                                                                            \
+  static BOXPP_HTTP_CURRENT_RESULT BOXPP_HTTP_HANDLER_ PARAMETERS;                                                                                             \
+  namespace                                                                                                                                                    \
   {                                                                                                                                                            \
-    using Result = BOXPP_HTTP_CURRENT_RESULT; /* the handler body answers Result::ok(…) */                                                                     \
-    Result handler PARAMETERS;                                                                                                                                 \
-  };                                                                                                                                                           \
-  [[maybe_unused]] const bool BOXPP_CONCAT(httpRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType>(boxpp::HttpRoute{                               \
+  [[maybe_unused]] const bool BOXPP_CONCAT(httpRouteRegistered_, __LINE__) = boxpp::registerRoute<ServiceType::GeneratedBase>(boxpp::HttpRoute{                \
     .server = BOXPP_HTTP_CURRENT_SERVER,                                                                                                                       \
     .method = BOXPP_HTTP_CURRENT_METHOD,                                                                                                                       \
     .path   = BOXPP_HTTP_CURRENT_ROUTE,                                                                                                                        \
@@ -145,43 +154,66 @@
     {                                                                                                                                                          \
       BOXPP_HTTP_CURRENT_AUTH_CHECK(req, res, (&service))                                                                                                      \
       VALIDATION                                                                                                                                               \
-      boxpp::callHttpHandler<BOXPP_HTTP_CURRENT_RESULT>(                                                                                                       \
-        req,                                                                                                                                                   \
-        res,                                                                                                                                                   \
-        [&]()                                                                                                                                                  \
-        {                                                                                                                                                      \
-          return boxpp::asRouteHelper<BOXPP_HTTP_HELPER_>(static_cast<ServiceType&>(service)).handler ARGUMENTS;                                               \
-        });                                                                                                                                                    \
+      boxpp::callHttpHandler<BOXPP_HTTP_CURRENT_RESULT>(req,                                                                                                   \
+                                                        res,                                                                                                   \
+                                                        [&]()                                                                                                  \
+                                                        {                                                                                                      \
+                                                          return BOXPP_HTTP_HANDLER_ ARGUMENTS;                                                                \
+                                                        });                                                                                                    \
     },                                                                                                                                                         \
   });                                                                                                                                                          \
   }                                                                                                                                                            \
-  BOXPP_HTTP_CURRENT_RESULT BOXPP_HTTP_HELPER_::handler PARAMETERS
+  BOXPP_HTTP_CURRENT_RESULT BOXPP_HTTP_HANDLER_ PARAMETERS
 
-#define BOXPP_HTTP_0(ServiceType) BOXPP_HTTP_DEFINE_(ServiceType, (), , ())
-#define BOXPP_HTTP_PAIRS_1_(ServiceType, m1, k1) BOXPP_HTTP_DEFINE_(ServiceType, (BOXPP_HTTP_PARAM_(m1, k1)), BOXPP_HTTP_VALIDATE_##k1(m1), (BOXPP_PASS_##k1))
-#define BOXPP_HTTP_PAIRS_2_(ServiceType, m1, k1, m2, k2)                                                                                                       \
+// The service parameter, and the service as the route passes it (the BaseService the route gets,
+// cast to the class the team writes: the only class a service is constructed as).
+#define BOXPP_HTTP_SERVICE_PARAM_(ServiceType) [[maybe_unused]] ServiceType& service
+#define BOXPP_HTTP_SERVICE_ARG_(ServiceType) static_cast<ServiceType&>(service)
+
+#define BOXPP_HTTP_PAIRS_0_(ServiceType, sm, sk)                                                                                                               \
+  BOXPP_HTTP_DEFINE_(ServiceType, sm, sk, (BOXPP_HTTP_SERVICE_PARAM_(ServiceType)), , (BOXPP_HTTP_SERVICE_ARG_(ServiceType)))
+#define BOXPP_HTTP_PAIRS_1_(ServiceType, sm, sk, m1, k1)                                                                                                       \
   BOXPP_HTTP_DEFINE_(ServiceType,                                                                                                                              \
-                     (BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2)),                                                                                   \
+                     sm,                                                                                                                                       \
+                     sk,                                                                                                                                       \
+                     (BOXPP_HTTP_SERVICE_PARAM_(ServiceType), BOXPP_HTTP_PARAM_(m1, k1)),                                                                      \
+                     BOXPP_HTTP_VALIDATE_##k1(m1),                                                                                                             \
+                     (BOXPP_HTTP_SERVICE_ARG_(ServiceType), BOXPP_PASS_##k1))
+#define BOXPP_HTTP_PAIRS_2_(ServiceType, sm, sk, m1, k1, m2, k2)                                                                                               \
+  BOXPP_HTTP_DEFINE_(ServiceType,                                                                                                                              \
+                     sm,                                                                                                                                       \
+                     sk,                                                                                                                                       \
+                     (BOXPP_HTTP_SERVICE_PARAM_(ServiceType), BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2)),                                           \
                      BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2),                                                                                \
-                     (BOXPP_PASS_##k1, BOXPP_PASS_##k2))
-#define BOXPP_HTTP_PAIRS_3_(ServiceType, m1, k1, m2, k2, m3, k3)                                                                                               \
+                     (BOXPP_HTTP_SERVICE_ARG_(ServiceType), BOXPP_PASS_##k1, BOXPP_PASS_##k2))
+#define BOXPP_HTTP_PAIRS_3_(ServiceType, sm, sk, m1, k1, m2, k2, m3, k3)                                                                                       \
   BOXPP_HTTP_DEFINE_(ServiceType,                                                                                                                              \
-                     (BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2), BOXPP_HTTP_PARAM_(m3, k3)),                                                        \
+                     sm,                                                                                                                                       \
+                     sk,                                                                                                                                       \
+                     (BOXPP_HTTP_SERVICE_PARAM_(ServiceType), BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2), BOXPP_HTTP_PARAM_(m3, k3)),                \
                      BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2) BOXPP_HTTP_VALIDATE_##k3(m3),                                                   \
-                     (BOXPP_PASS_##k1, BOXPP_PASS_##k2, BOXPP_PASS_##k3))
-#define BOXPP_HTTP_PAIRS_4_(ServiceType, m1, k1, m2, k2, m3, k3, m4, k4)                                                                                       \
-  BOXPP_HTTP_DEFINE_(ServiceType,                                                                                                                              \
-                     (BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2), BOXPP_HTTP_PARAM_(m3, k3), BOXPP_HTTP_PARAM_(m4, k4)),                             \
-                     BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2) BOXPP_HTTP_VALIDATE_##k3(m3) BOXPP_HTTP_VALIDATE_##k4(m4),                      \
-                     (BOXPP_PASS_##k1, BOXPP_PASS_##k2, BOXPP_PASS_##k3, BOXPP_PASS_##k4))
+                     (BOXPP_HTTP_SERVICE_ARG_(ServiceType), BOXPP_PASS_##k1, BOXPP_PASS_##k2, BOXPP_PASS_##k3))
+#define BOXPP_HTTP_PAIRS_4_(ServiceType, sm, sk, m1, k1, m2, k2, m3, k3, m4, k4)                                                                               \
+  BOXPP_HTTP_DEFINE_(                                                                                                                                          \
+    ServiceType,                                                                                                                                               \
+    sm,                                                                                                                                                        \
+    sk,                                                                                                                                                        \
+    (BOXPP_HTTP_SERVICE_PARAM_(ServiceType), BOXPP_HTTP_PARAM_(m1, k1), BOXPP_HTTP_PARAM_(m2, k2), BOXPP_HTTP_PARAM_(m3, k3), BOXPP_HTTP_PARAM_(m4, k4)),      \
+    BOXPP_HTTP_VALIDATE_##k1(m1) BOXPP_HTTP_VALIDATE_##k2(m2) BOXPP_HTTP_VALIDATE_##k3(m3) BOXPP_HTTP_VALIDATE_##k4(m4),                                       \
+    (BOXPP_HTTP_SERVICE_ARG_(ServiceType), BOXPP_PASS_##k1, BOXPP_PASS_##k2, BOXPP_PASS_##k3, BOXPP_PASS_##k4))
 
 // Each `Model kind` parameter split into its model and its kind (RouteMacros.hpp, BOXPP_SPLIT_).
-#define BOXPP_HTTP_1(ServiceType, p1) BOXPP_CALL_(BOXPP_HTTP_PAIRS_1_, (ServiceType, BOXPP_SPLIT_(p1)))
-#define BOXPP_HTTP_2(ServiceType, p1, p2) BOXPP_CALL_(BOXPP_HTTP_PAIRS_2_, (ServiceType, BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2)))
-#define BOXPP_HTTP_3(ServiceType, p1, p2, p3) BOXPP_CALL_(BOXPP_HTTP_PAIRS_3_, (ServiceType, BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2), BOXPP_SPLIT_(p3)))
-#define BOXPP_HTTP_4(ServiceType, p1, p2, p3, p4)                                                                                                              \
-  BOXPP_CALL_(BOXPP_HTTP_PAIRS_4_, (ServiceType, BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2), BOXPP_SPLIT_(p3), BOXPP_SPLIT_(p4)))
+#define BOXPP_HTTP_0(ServiceType, s) BOXPP_CALL_(BOXPP_HTTP_PAIRS_0_, (ServiceType, BOXPP_SPLIT_(s)))
+#define BOXPP_HTTP_1(ServiceType, s, p1) BOXPP_CALL_(BOXPP_HTTP_PAIRS_1_, (ServiceType, BOXPP_SPLIT_(s), BOXPP_SPLIT_(p1)))
+#define BOXPP_HTTP_2(ServiceType, s, p1, p2) BOXPP_CALL_(BOXPP_HTTP_PAIRS_2_, (ServiceType, BOXPP_SPLIT_(s), BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2)))
+#define BOXPP_HTTP_3(ServiceType, s, p1, p2, p3)                                                                                                               \
+  BOXPP_CALL_(BOXPP_HTTP_PAIRS_3_, (ServiceType, BOXPP_SPLIT_(s), BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2), BOXPP_SPLIT_(p3)))
+#define BOXPP_HTTP_4(ServiceType, s, p1, p2, p3, p4)                                                                                                           \
+  BOXPP_CALL_(BOXPP_HTTP_PAIRS_4_, (ServiceType, BOXPP_SPLIT_(s), BOXPP_SPLIT_(p1), BOXPP_SPLIT_(p2), BOXPP_SPLIT_(p3), BOXPP_SPLIT_(p4)))
 
-// BOXPP_HTTP(Service[, Model kind]...): up to four parameters, the form picked by their number.
-#define BOXPP_HTTP_PICK_(_1, _2, _3, _4, _5, NAME, ...) NAME
-#define BOXPP_HTTP(...) BOXPP_HTTP_PICK_(__VA_ARGS__, BOXPP_HTTP_4, BOXPP_HTTP_3, BOXPP_HTTP_2, BOXPP_HTTP_1, BOXPP_HTTP_0)(__VA_ARGS__)
+// BOXPP_HTTP(Service, Service& service[, Model kind]...): up to four parameters after the service,
+// the form picked by their number. The service alone (no service parameter) picks
+// BOXPP_HTTP_ARITY_ERROR_, which does not exist: a compile error.
+#define BOXPP_HTTP_PICK_(_1, _2, _3, _4, _5, _6, NAME, ...) NAME
+#define BOXPP_HTTP(...)                                                                                                                                        \
+  BOXPP_HTTP_PICK_(__VA_ARGS__, BOXPP_HTTP_4, BOXPP_HTTP_3, BOXPP_HTTP_2, BOXPP_HTTP_1, BOXPP_HTTP_0, BOXPP_HTTP_ARITY_ERROR_)(__VA_ARGS__)

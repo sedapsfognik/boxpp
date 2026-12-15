@@ -61,7 +61,7 @@ std::optional<boxpp::CreateResult<Note>> readNote(sqlpp::postgresql::connection&
 }
 
 /// INSERTs the note with a new public id into the `notes` database and reads it back.
-boxpp::CreateResult<Note> storeNote(DemoService& service, const CreateNoteRequest& request) noexcept
+boxpp::CreateResult<Note> storeNote(DemoServiceBase& service, const CreateNoteRequest& request) noexcept
 {
   std::optional<boxpp::PostgresConnectionGuard> connection = service.notesPostgres().acquireConnection();
   if (!connection)
@@ -101,7 +101,7 @@ boxpp::CreateResult<Note> storeNote(DemoService& service, const CreateNoteReques
 }
 
 /// Records in the `audit` database that the note was created; why it couldn't, or nullopt.
-std::optional<std::string> auditCreated(DemoService& service, const std::string& publicId) noexcept
+std::optional<std::string> auditCreated(DemoServiceBase& service, const std::string& publicId) noexcept
 {
   std::optional<boxpp::MysqlConnectionGuard> connection = service.auditMysql().acquireConnection();
   if (!connection)
@@ -122,7 +122,7 @@ std::optional<std::string> auditCreated(DemoService& service, const std::string&
 
 /// Adds one to the counter `key` in the `cache` Redis (INCR) and reads its new value into a
 /// CounterData.
-boxpp::CreateResult<CounterData> increment(DemoService& service, const std::string& key) noexcept
+boxpp::CreateResult<CounterData> increment(DemoServiceBase& service, const std::string& key) noexcept
 {
   try // nothrow: redis++
   {
@@ -137,7 +137,7 @@ boxpp::CreateResult<CounterData> increment(DemoService& service, const std::stri
 
 } // namespace
 
-DemoStorage::DemoStorage(DemoService& service) noexcept : service_(service)
+DemoStorage::DemoStorage(DemoServiceBase& service) noexcept : service_(service)
 {
 }
 

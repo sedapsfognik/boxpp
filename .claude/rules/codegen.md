@@ -30,11 +30,11 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
 | `spec/resources.py` | `resources:` of a service spec, and resolving names (`load_resources`, `resolve`, `accessor_name`). `sql_databases()` lists the SQL databases (`boxpp sql-databases`, for CMake) |
 | `spec/enums.py` | The one enum reader: `parse_enum_yaml`, `find_enum_spec` |
 | `common/` | `naming.py` (`pascal`, `camel`), `output.py` (`write_file`: atomic, only when changed; `banner`), `errors.py` (`SpecError`, the base of every spec error) |
-| `emit/models.py` | Model YAML → five files: `<Model>.hpp` (the model, declared) and `<Model>.cpp` (its constructor, getters, `fields()`, operators); `<Model>Validator.hpp` (declared; its last line includes `<Model>Validator.tpp`, the template members: `create<Reader>(source)`, `write<Output>()`, a one-field model's `create(value)`) and `<Model>Validator.cpp` (every other member). `read(reader)` reads from an open `DataReader`. Nested models by value, fields in the spec's order everywhere (`_unique_fields`), `==`/`!=`/`<` and `digest()` (with `addTo(boxpp::Fnv1a&)`) on every model, `M::Fields` with `create(Fields)` and `fields()`, `array<SomeEnum>` as a vector of the enum (`spec-dialect.md`, "Models"), and on a derived model `to<Ancestor>()` by value for every ancestor up the `type:` chain (`_generate_upcasts`; `spec-dialect.md`, "Derived models"). `<Model>Validator.hpp` includes `<Model>.hpp` first (it names `M::Fields`). An enum spec goes to `emit/enums.py` |
+| `emit/models.py` | Model YAML → five files (global, or in `--model-namespace`'s namespace: boxpp's own `boxpp::Failure`; `_in_model_namespace` wraps each file's code, its includes outside): `<Model>.hpp` (the model, declared) and `<Model>.cpp` (its constructor, getters, `fields()`, operators); `<Model>Validator.hpp` (declared; its last line includes `<Model>Validator.tpp`, the template members: `create<Reader>(source)`, `write<Output>()`, a one-field model's `create(value)`) and `<Model>Validator.cpp` (every other member). `read(reader)` reads from an open `DataReader`. Nested models by value, fields in the spec's order everywhere (`_unique_fields`), `==`/`!=`/`<` and `digest()` (with `addTo(boxpp::Fnv1a&)`) on every model, `M::Fields` with `create(Fields)` and `fields()`, `array<SomeEnum>` as a vector of the enum (`spec-dialect.md`, "Models"), and on a derived model `to<Ancestor>()` by value for every ancestor up the `type:` chain (`_generate_upcasts`; `spec-dialect.md`, "Derived models"). `<Model>Validator.hpp` includes `<Model>.hpp` first (it names `M::Fields`). An enum spec goes to `emit/enums.py` |
 | `emit/types.py` | Strong types → `generated/cpp/types/<Name>.hpp` / `.cpp` and its `std::hash`, `<Name>Hash.hpp` / `.cpp` (`run`; `--list` names them for CMake); a number derives from `boxpp::StrongNumber` and lists its `lineage` (`core/src/boxpp/types/StrongNumberArithmetic.hpp` holds the operators); `run_boxpp` writes boxpp's own (`uuid`, `base64`) |
 | `emit/enums.py`, `emit/js_enums.py` | Enums: `<Name>.hpp` (the `enum class` alone), `<Name>Conversions.hpp` / `.cpp` (`toString`, `toStringStd`, `toInt`, and the specializations of boxpp's `fromString`, `fromInt`, `allValues` from `<boxpp/EnumConversions.hpp>`; every value in the spec's order), `<Name>Groups.hpp` / `.cpp` when the spec has `groups:`, `set_groups:` or `pot_type:`; `--list` names them for CMake. And `BoxppEnums.js` |
 | `emit/proto.py` | Model YAML → `.proto` (then `protoc`). A model field is its message, imported from the same folder or, for `requests/`, from the models root (shared models such as a `Funds`; `protoc` gets the root as a second `--proto_path`); an `integer_enum` `int32`, a `string_enum` `string` |
-| `emit/service.py` | The service class (`<Service>.hpp` / `.cpp`; with `settings: <Model>`, `serviceSettings()` and the `loadServiceSettings()` that validates the settings' `service` section), one endpoint header per key (`endpoints/`: its macros), and per HTTP endpoint its `Result` (`results/<Name>Result.hpp` / `.cpp`); `--list` names the files for CMake |
+| `emit/service.py` | The generated base of the service class: `name: <Name>` → `<Name>Base` (`<Name>Base.hpp` / `.cpp`, `base_class_name`): the resource accessors, `using GeneratedBase`, a protected constructor, the `setup*Routes()`, and with `settings: <Model>` `serviceSettings()` and the `loadServiceSettings()` that validates the settings' `service` section; `onInit`/`onShutdown` are left to the class the team writes (`class <Name> final : public <Name>Base`). One endpoint header per key (`endpoints/`: its macros, including `<Name>Base.hpp`), and per HTTP endpoint its `Result` (`results/<Name>Result.hpp` / `.cpp`: one constructor per declared status, `of(boxpp::Outcome<Body>)` and `failed(boxpp::Failure)`, which answer a declared `json::Error`/`none` status through `boxpp::failureStatus` and boxpp's 500 otherwise, `_of_and_failed`); `--list` names the files for CMake |
 | `emit/service_headers.py` | HTTP `headers:` → header validators (`.hpp` / `.cpp`); `list_models` names them for CMake |
 | `emit/cpp_client.py`, `emit/js_client.py` | Clients: one class per HTTP server, C++ (`<Service><Server>Client.hpp` / `.cpp`; `--list`) and TypeScript. A C++ method takes each request model (body, query, path) as its `Model::Fields` (a list body as `std::vector<Model::Fields>`) and builds it with its validator first; a refusal is the call's error, status 0, nothing sent (`_gen_model`, `_gen_model_list`). A query model is found anywhere under `models/` |
 | `emit/qml_models.py` | QML models (`<Model>.qml`, `qmldir`, `BoxppModels.js`). There is no QML client |
@@ -49,7 +49,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   `boxpp_generate_protocol(NAMESPACE <ns> [SPEC_DIR] [GENERATED_DIR] [PROTOBUF AUTO|ON|OFF])`. It defines:
   - `service_protocol_{models,types,enums,settings,proto,client}_codegen`
   - per service: `<Name>_service_codegen` and `<Name>_headers_codegen`
-  - `<Name>_generated_code` (OBJECT: the service class and its Results; links
+  - `<Name>_generated_code` (OBJECT: the service's generated base and its Results; links
     `service_protocol_validators` and `boxpp::service`)
   - `service_protocol_validators` (STATIC: every model, strong type, enum, header model
     and protobuf source, compiled once)
@@ -62,7 +62,7 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   protobuf writer only when that endpoint reads or writes protobuf.
 - Every generated `.cpp` is compiled, in a unity build (8 to a translation unit):
   `service_protocol_validators` (with boxpp's precompiled model headers,
-  `cmake/BoxppPrecompiledHeaders.cmake`), `<Name>_generated_code` (the Results; the service
+  `cmake/BoxppPrecompiledHeaders.cmake`), `<Name>_generated_code` (the Results; the generated base
   class on its own), `service_protocol_client`, core's test fixtures, the settings and the
   Telegram models. So a generated `.cpp` declares nothing at file scope but its class's
   members (or an enum's functions): no anonymous namespace, `static` or macro.
@@ -97,8 +97,9 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   `spec/service.py`.
 - `core/CMakeLists.txt` generates the test fixtures (`core/tests/spec/`) into
   `core/tests/generated/`. `service/CMakeLists.txt` generates the settings from
-  `service/settings/*.yaml` and the Telegram Bot API models from `service/telegram/*.yaml`
-  (`boxpp_service_telegram`).
+  `service/settings/*.yaml`, the Telegram Bot API models from `service/telegram/*.yaml`
+  (`boxpp_service_telegram`) and boxpp's own models from `service/spec/{models,enums}/*.yaml`
+  (`boxpp_service_models`: `boxpp::Failure`, `boxpp::FailureKind`, with `--model-namespace boxpp`).
 
 ## Rules
 
@@ -121,13 +122,13 @@ The code is one package, `tools/boxpp_codegen/`: `spec/` reads and checks specs,
   optional; nlohmann `find()` / `is_…()` before `get<…>()`, `dump()` with
   `error_handler_t::replace`), no subscript (a range-for), no `new` (a model's constructor
   takes its `ConstructKey`, which only its validator can make, so only it builds one, with
-  `std::make_shared`), and `noexcept` on every emitted function except the raw Pistache
-  handlers the service class declares: like every handler they run inside the handler guard
-  and may throw (`onInit`/`onShutdown`, the `setup*Routes` overrides and the constructor are
-  `noexcept`). A handler result the HTTP `Result` can't send
-  (a null, refused or unwritable model) is boxpp's 500 with a generic Error, the detail
-  logged. `test_nothrow_generated.py` runs `tools/boxpp-nothrow` on the C++ of the
-  fixtures, boxpp's types, the settings, the Telegram models, the demo and the ledger.
+  `std::make_shared`), and `noexcept` on every emitted function (the generated base declares no
+  handler: handlers are the macros' plain functions, `service-runtime.md`, "Handlers"). A handler
+  result the HTTP `Result` can't send (a null, refused or unwritable model), or a failure whose
+  status the endpoint doesn't declare, is boxpp's 500 with a generic Error, the detail logged
+  (`internalError`). `test_nothrow_generated.py` runs `tools/boxpp-nothrow` on the C++ of the
+  fixtures, boxpp's types, the settings, the Telegram models, boxpp's own models (`Failure`), the
+  demo and the ledger.
 - The emitted file names, class shapes and macro names are a contract
   (`BOXPP_ENDPOINT_<op>_*`, `BOXPP_WS_ENDPOINT_…`, `BOXPP_TG_ENDPOINT_…`,
   `BOXPP_CHRON_ENDPOINT_…`). Renaming

@@ -1,16 +1,15 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpPublicGetHealth.hpp"
 
-#include "generated/cpp/models/HealthResponse.hpp"
-#include "generated/cpp/models/HealthResponseValidator.hpp"
+#include "DemoService.hpp"
 
 // GET /health on the `public` HTTP server (port 9080), no authorization.
 // Declared in the spec as `http/public/get/health`: the server, method and path
-// come from the generated endpoint header, so the macro names only the
-// service. The body answers through Result, the endpoint's generated type: one
-// constructor per status the spec declares (here only 200: json::HealthResponse),
-// so it can't answer anything else; serialization is handled around it.
+// come from the generated endpoint header. The body answers through Result, the
+// endpoint's generated type: one constructor per status the spec declares (here
+// only 200: json::HealthResponse), and Result::of(outcome), which answers a
+// value with it and a failure with the status its kind maps to (or boxpp's 500).
 
-BOXPP_HTTP(DemoService)
+BOXPP_HTTP(DemoService, DemoService& service)
 {
-  return Result::ok(HealthResponseValidator::create(std::string{"OK"}));
+  return Result::of(service.health());
 }

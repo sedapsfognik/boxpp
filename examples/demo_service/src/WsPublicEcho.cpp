@@ -1,7 +1,6 @@
 #include "generated/cpp/service/DemoService/endpoints/WsPublicEcho.hpp"
 
-#include "generated/cpp/models/EchoResponse.hpp"
-#include "generated/cpp/models/EchoResponseValidator.hpp"
+#include "DemoService.hpp"
 
 // WebSocket server `public`, message Echo — a PublicMessage with
 // `type_id: const 1` (models/requests/Echo.yaml). Declared in the spec as
@@ -10,7 +9,7 @@
 // Echo before this body runs; the EchoResponse goes back with the same
 // type_id and id.
 
-BOXPP_WS(DemoService, Echo body)
+BOXPP_WS(DemoService, DemoService& service, Echo body)
 {
-  return boxpp::WsResult<EchoResponse>(EchoResponseValidator::create(body->text()).model);
+  return Result::of(service.echo(body->text()));
 }

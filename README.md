@@ -691,9 +691,10 @@ if (auto err = reader.getInt64Field("userId", value)) {
 > exception being thrown.
 
 **Handlers never need a try/catch, and never take the service down.** A handler returns
-its error (`Result::notFound(…)`, `makeError`, `ChronResult::error`), and code it calls
-returns errors too — a database call goes through the service's storage class, which catches
-its driver at the boundary. The service macros (`BOXPP_HTTP`, `BOXPP_WS`, `BOXPP_RMQ`,
+its error (`Result::of(outcome)` with the `boxpp::Failure` the service returned,
+`Result::notFound(…)`, `makeError`, `ChronResult::error`), and code it calls returns errors
+too — a database call goes through the service's storage class, which catches its driver at
+the boundary. The service macros (`BOXPP_HTTP`, `BOXPP_WS`, `BOXPP_RMQ`,
 `BOXPP_TG_MESSAGE`, `BOXPP_CHRON`) still run the body inside a guard: if something
 escapes it anyway (a bug, an `.at()` that misses), the exception is logged and becomes
 the transport's error — a 500, a nacked message, a failed job. A body that doesn't throw
@@ -722,8 +723,11 @@ my_service/
 │           └── enums/
 │               └── UserRole.hpp
 ├── CMakeLists.txt
+├── main.cpp               # constructs the service class, start()
 └── src/
-    └── ...
+    ├── MyService.hpp/.cpp # the service class: the business logic's one entry point
+    ├── storage/           # the storage class: the only door to the data
+    └── <Endpoint>.cpp     # one trigger per endpoint, a few lines each
 ```
 
 The `protocol/spec/` folder contains your YAML specifications—the single source of truth.
@@ -771,11 +775,11 @@ the database commands, or to generate outside that CMake function:
 
 | Command | Writes |
 | --- | --- |
-| `models <spec>… -o <dir> [--namespace <ns>]` | five files per model: `<Model>.hpp` / `.cpp`, `<Model>Validator.hpp` / `.tpp` / `.cpp` (an enum spec: as `enums`) |
+| `models <spec>… -o <dir> [--namespace <ns>] [--model-namespace <ns>]` | five files per model: `<Model>.hpp` / `.cpp`, `<Model>Validator.hpp` / `.tpp` / `.cpp` (an enum spec: as `enums`); a project's models are global, `--model-namespace` puts them in a namespace (boxpp's own: `boxpp::Failure`) |
 | `enums <spec>… -o <dir> [--namespace <ns>] [--list]` | `<Enum>.hpp` (the enum), `<Enum>Conversions.hpp` / `.cpp`, and `<Enum>Groups.hpp` / `.cpp` when the spec groups values |
 | `types <spec/types> -o <dir> [--namespace <ns>] [--list]` | the project's strong types: `<Type>.hpp` / `.cpp`, `<Type>Hash.hpp` / `.cpp` |
 | `proto <spec>… -o <dir> [--namespace <ns> \| --package <pkg>]` | `<Model>.proto` (then run `protoc`) |
-| `service <spec> -o <dir> [--namespace <ns>] [--list]` | the service class, `endpoints/<Endpoint>.hpp`, `results/<Name>Result.hpp` / `.cpp` |
+| `service <spec> -o <dir> [--namespace <ns>] [--list]` | the service's generated base, `<Name>Base.hpp` / `.cpp`, `endpoints/<Endpoint>.hpp`, `results/<Name>Result.hpp` / `.cpp` |
 | `service-headers <spec> -o <protocol dir>` | the HTTP header validators |
 | `cpp-client <spec> -o <dir> --models <dir> [--list]` | `<Service><Server>Client.hpp` / `.cpp`, one per HTTP server |
 | `js-client <spec> -o <dir> --models <dir> --enums <dir>` | `<Service>Client.ts` |
@@ -1591,9 +1595,94 @@ BOXPP is designed specifically for **service request/response validation**. It w
 **BOXPP generates:**
 1. Immutable model classes
 2. Validators with full constraint checking
-3. Service handlers with automatic request parsing, response serialization, and authorization
+3. The service's base class and its triggers, with automatic request parsing, response serialization, and authorization
+
+**You write** the business logic: one class on top of the generated base, and a few lines per
+handler that call it.
 
 The result: your business logic receives **already validated, type-safe model objects** and returns model objects that are **automatically serialized** to the response format.
+
+### The service class: generated base, written business logic
+
+A service is three layers: the triggers (generated handler macros, one file per endpoint), the
+business logic (one class the team writes) and the storage (one class, the only door to the
+data). The spec `name: DemoService` generates `DemoServiceBase` (`DemoServiceBase.hpp`): the
+declared resources and their accessors, the service's own settings, the routes. The team writes
+`DemoService` on top of it, the one entry point to the business logic:
+
+```cpp
+// src/DemoService.hpp — every operation the service can do
+class DemoService final : public DemoServiceBase
+{
+public:
+  explicit DemoService(Settings::CPtr settings) noexcept;
+
+  boxpp::Outcome<Note> createNote(const CreateNoteRequest& request) noexcept;
+  boxpp::Outcome<Note> findNote(const boxpp::Uuid& publicId) noexcept;
+  // …
+
+protected:
+  bool onInit() noexcept override;   // the base leaves them to the written class
+  void onShutdown() noexcept override;
+
+private:
+  demo::DemoStorage storage_;        // what the logic needs is a member, never a global
+};
+```
+
+- Its methods may be defined in several `.cpp` files by area (`DemoService.cpp`,
+  `DemoServiceNotes.cpp`, …); the header is one.
+- `main()` constructs `DemoService` and calls `start()`: that object owns everything.
+- Every handler gets it as its **first parameter**, `DemoService& service`, written like the
+  others, calls one method and answers its result:
+
+```cpp
+BOXPP_HTTP(DemoService, DemoService& service, HttpDemoGetNoteHeaders headers, NoteRef query)
+{
+  return Result::of(service.findNote(query->public_id()));
+}
+```
+
+The forms: `BOXPP_HTTP(S, S& service[, Model kind]…)` (up to four after the service),
+`BOXPP_WS(S, S& service, Model body)`, `BOXPP_RMQ(S, S& service, Model body)`,
+`BOXPP_TG_MESSAGE(S, S& service, boxpp::TgMessage msg[, Model model])`,
+`BOXPP_CHRON(S, S& service)`. A first parameter that isn't `S& service` doesn't compile. A
+handler is a plain function: no storage, no SQL, no logic in it.
+
+### Failures: `boxpp::Failure`, `boxpp::Outcome<T>`, `Result::of`
+
+An operation that may not give its value returns a `boxpp::Outcome<T>`: the value, or a
+`boxpp::Failure` (boxpp's own model, `service/spec/models/Failure.yaml`): a `kind`, a `message`
+and an optional `code`. The builders make one, `<boxpp/service/Failures.hpp>`:
+
+```cpp
+boxpp::Outcome<Note> DemoService::findNote(const boxpp::Uuid& publicId) noexcept
+{
+  const std::optional<boxpp::CreateResult<Note>> found = storage_.findNote(publicId);
+  if (!found)
+  {
+    return boxpp::Outcome<Note>::fail(boxpp::notFound("no note with public id " + publicId.value(), "NOTE_NOT_FOUND"));
+  }
+  return boxpp::Outcome<Note>::of(*found);   // a model its validator refused: an Internal failure
+}
+```
+
+| Kind (`boxpp::FailureKind`) | Builder | HTTP | WebSocket | RabbitMQ |
+| --- | --- | --- | --- | --- |
+| `BadRequest` | `badRequest(message[, code])` | 400 | error 400 | nack |
+| `NotFound` | `notFound(…)` | 404 | error 404 | nack |
+| `Conflict` | `conflict(…)` | 409 | error 409 | nack |
+| `Unavailable` | `unavailable(…)` | 503 | error 503 | nack + requeue (retry) |
+| `BadGateway` | `badGateway(…)` | 502 | error 502 | nack |
+| `Internal` | `internal(…)` | boxpp's 500, logged | error 500 "internal error", logged | nack |
+
+Every transport's result answers an outcome: the generated HTTP `Result::of(outcome)` sends the
+value as the endpoint's 2xx and the failure through `Result::failed(failure)`, which answers the
+status its kind maps to **when the spec declares it** (with the message and code in the `Error`)
+and boxpp's 500 otherwise, the failure logged. `boxpp::WsResult<T>::of` / `failed`,
+`boxpp::RmqResult<T>::of` / `failed` (`RmqAck` too) and `boxpp::ChronResult::of` do the same
+for their transports. `boxpp::Outcome<void>` is an operation with no value (an HTTP `none` 2xx,
+an `RmqAck`, a job).
 
 ### Service Specification
 
@@ -1692,11 +1781,11 @@ server, method and path come from the generated endpoint header:
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminGetNotesPublicId.hpp"
 
-BOXPP_HTTP(DemoService, HttpDemoGetNoteHeaders headers, NoteRef query)   // GET /notes/{public_id}
+#include "DemoService.hpp"
+
+BOXPP_HTTP(DemoService, DemoService& service, HttpDemoGetNoteHeaders headers, NoteRef query)   // GET /notes/{public_id}
 {
-  demo::DemoStorage storage(*this);             // the service's one door to its data
-  auto found = storage.findNote(query->public_id());
-  …
+  return Result::of(service.findNote(query->public_id()));   // 200, or the declared 404 for NotFound
 }
 ```
 
@@ -1757,20 +1846,19 @@ it out (the envelope carries it), and when given it must match.
 a 400), and comes back unchanged, so a client can match replies to requests. It is envelope metadata,
 not part of the model (a reply's `data` may well have its own `id`, like `Note`).
 Malformed messages, unknown `type_id`s and data that does not validate get an
-error reply (400 / 404); a handler returns `WsResult<T>::makeError(message,
-code)` for its own errors. A connection to a path that is not a server's is
-refused at the handshake. The handler:
+error reply (400 / 404); a handler answers its own errors with `Result::of(outcome)` (a
+failure's kind is the code) or `WsResult<T>::makeError(message, code)`. A connection to a path
+that is not a server's is refused at the handshake. The handler (`Result` is
+`boxpp::WsResult<Note>`):
 
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/WsPublicGetNote.hpp"
 
-BOXPP_WS(DemoService, GetNote body)      // body: the validated GetNote
+#include "DemoService.hpp"
+
+BOXPP_WS(DemoService, DemoService& service, GetNote body)      // body: the validated GetNote
 {
-  demo::DemoStorage storage(*this);
-  auto found = storage.findNote(body->public_id());
-  if (!found)
-    return WsResult<Note>::makeError("no note with public id " + body->public_id().value(), 404);
-  return WsResult<Note>(std::move(found->model));
+  return Result::of(service.findNote(body->public_id()));     // the Note, or error 404
 }
 ```
 
@@ -1825,18 +1913,17 @@ and several messages on a queue are one family with their field fixed.
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/RmqDemoCommandsStoreNote.hpp"
 
-BOXPP_RMQ(DemoService, StoreNote body)    // body: the validated StoreNote
+#include "DemoService.hpp"
+
+BOXPP_RMQ(DemoService, DemoService& service, StoreNote body)    // body: the validated StoreNote
 {
-  demo::DemoStorage storage(*this);
-  auto stored = storage.createNote(body->note());
-  if (!stored.model)
-    return RmqResult<NoteStored>::makeError(stored.error.value_or("database error"));  // nacked
-  return RmqResult<NoteStored>(NoteStoredValidator::create(*stored.model).model);      // published, acked
+  return Result::of(service.storeNote(body->note()));   // published and acked, or nacked
 }
 ```
 
-Without `response:` the handler returns `boxpp::RmqAck::ok()` or
-`RmqAck::makeError(…)`.
+`Result` is `boxpp::RmqResult<NoteStored>`; without `response:` it is `boxpp::RmqAck`
+(`ok()`, `makeError(…)`, `makeRetry(…)`, `of(boxpp::Outcome<void>)`). A failure is nacked,
+and requeued when it is `Unavailable`.
 
 #### Chron (scheduled jobs)
 
@@ -1851,6 +1938,17 @@ chron/demo_heartbeat:
     every: 1m            # interval: <N>ms | <N>s | <N>m | <N>h | <N>d
     # cron: "*/5 * * * *"  # or a 5-field UTC cron (mutually exclusive with `every`)
     runOnStart: true
+```
+
+```cpp
+#include "generated/cpp/service/DemoService/endpoints/ChronDemoHeartbeat.hpp"
+
+#include "DemoService.hpp"
+
+BOXPP_CHRON(DemoService, DemoService& service)
+{
+  return boxpp::ChronResult::of(service.heartbeat());   // a failure is logged as the job's error
+}
 ```
 
 #### Telegram bots (command families)
@@ -1906,11 +2004,12 @@ tgbot/main/text:                    # any text that is not a command, on the mai
 ```cpp
 #include "generated/cpp/service/DemoService/endpoints/TgSupportLatestNotes.hpp"
 
-BOXPP_TG_MESSAGE(DemoService, boxpp::TgMessage msg, LatestNotes model)   // model: the validated LatestNotes
+#include "DemoService.hpp"
+
+BOXPP_TG_MESSAGE(DemoService, DemoService& service, boxpp::TgMessage msg, LatestNotes model)   // model: the validated LatestNotes
 {
-  demo::DemoStorage storage(*this);
-  auto notes = storage.latestNotes(model.limit());
-  bot().sendMessage(msg.chatId, …);               // bot(): the bot that received it
+  // The reply goes through the accessor of the key's bot: tgbot/support/… → supportTgBot().
+  service.supportTgBot().sendMessage(msg.chatId, service.latestNotesText(model.limit()));
 }
 ```
 
@@ -1922,7 +2021,7 @@ needs — each usable from any handler and configured through the generated
 
 | Feature | Provided by | What it does |
 | --- | --- | --- |
-| **Lifecycle hooks** | `BaseService` / `ServiceLifecycle` | `onInit` / `onShutdown` for wiring dependencies and graceful teardown. |
+| **Lifecycle hooks** | `BaseService` / `ServiceLifecycle` | `onInit` / `onShutdown`, overridden by the service's written class, for checks at start and graceful teardown. |
 | **Structured logging** | `Logger` (spdlog) | Rotating file + console logging; requests, responses and chron jobs (with their timing) logged per the transports' log flags. |
 | **Crash handling** | `CrashHandler` | Signal handlers that write a crash dump/backtrace on fault. |
 | **MySQL** | `MysqlClient` (`mysql` settings) | Pooled MySQL access (sqlpp11) — pairs with the [MySQL SQL adapters](#mysql--postgresql-row-and-result-readers-sqlpp11) to read/write validated models. |
@@ -1963,7 +2062,7 @@ http/admin/get/orders:        # every transport names its resource in the key
            { "name": "sessions", "host": "…", "db": 1, … } ]
 ```
 
-- **Typed accessors.** The generated service gets one accessor per name: `ordersPostgres()`,
+- **Typed accessors.** The generated base (`<Name>Base`) gets one accessor per name: `ordersPostgres()`,
   `cacheRedis()`, `partnersRmq()`, `adminHttp()`. Each endpoint is bound to the resource
   it names — always written out, even when the service declares only one resource of
   that kind, so a reviewer sees on every endpoint which resource it runs on.

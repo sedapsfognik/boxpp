@@ -4,6 +4,8 @@
 #include <optional>
 #include <string>
 
+#include <boxpp/service/Outcome.hpp>
+
 namespace boxpp
 {
 
@@ -17,6 +19,9 @@ namespace boxpp
  * makeError() is a handler failure: the message is nacked (not requeued) and nothing is published.
  * makeRetry() is a transient failure (a database that is down or busy): the message is nacked and
  * requeued, so it comes back. Only for a handler whose effect is idempotent.
+ *
+ * of(outcome) and failed(failure) answer a boxpp::Outcome / boxpp::Failure: an Unavailable failure
+ * is a retry, every other kind an error.
  *
  * A handler without a `response:` returns RmqResult<void>, spelled RmqAck (RmqAck.hpp).
  */
@@ -41,6 +46,13 @@ public:
 
   /// Transient error: the message is nacked and requeued.
   static RmqResult<Model> makeRetry(std::string error) noexcept;
+
+  /// The outcome of the handler's operation: its value as the response, its failure as failed()
+  /// answers it.
+  static RmqResult<Model> of(const Outcome<Model>& outcome) noexcept;
+
+  /// A failure: Unavailable is a retry (makeRetry), every other kind an error (makeError).
+  static RmqResult<Model> failed(const Failure& failure) noexcept;
 
   bool isError() const noexcept;
 

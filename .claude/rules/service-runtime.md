@@ -11,14 +11,24 @@ The runtime underlies every service. Before you change a public symbol, a
 macro or the settings contract, say which services break, and prefer backward-compatible changes.
 Trust `service/src/boxpp/service/BaseService.cpp` over any prose.
 
-## Shape
+## Shape (`examples/demo_service` is the reference)
 
-- The generated service class (`<Name> : public boxpp::BaseService`) declares one
-  handler per endpoint key, the `setup*Routes()` functions and a typed accessor
-  per declared resource. The consumer writes the handler bodies plus `onInit()` /
-  `onShutdown()` (`src/Lifecycle.cpp`).
+A service is three layers: the triggers (one handler file per endpoint), the business logic (one
+class the team writes) and the storage (one class, below).
+
+- The spec `name: <Name>` generates `<Name>Base : public boxpp::BaseService`
+  (`<Name>Base.hpp` / `.cpp`): a typed accessor per declared resource, `serviceSettings()`, the
+  `setup*Routes()` functions and `using GeneratedBase = <Name>Base`. Its constructor is protected and
+  it leaves `onInit()` / `onShutdown()` pure, so it is never constructed on its own.
+- The team writes `class <Name> final : public <Name>Base` (`src/<Name>.hpp`, its methods in
+  `src/<Name>.cpp` and, by area, `src/<Name><Area>.cpp`): the one entry point to the business
+  logic. It holds what the logic needs as members (its storage, its clients, its domain objects),
+  built in its constructor (a member keeps the base and takes a resource per call, since the
+  resources exist only after `start()`), overrides `onInit()` / `onShutdown()`, and has one method
+  per operation, taking and returning generated models (`boxpp::Outcome<T>` where it may fail).
+  Nothing a handler reaches is global.
 - `main()` reads the settings JSON with `SettingsValidator::create<NlohmannJsonReader>`,
-  constructs the service and calls `start()` (`examples/demo_service/main.cpp`).
+  constructs the written class and calls `start()` (`examples/demo_service/main.cpp`).
 - `BaseService` owns every resource: the HTTP servers (`HttpServiceBase`, one per
   `resources.http` name), MySQL, PostgreSQL, Redis, RabbitMQ, the WebSocket
   servers, the Telegram bots and the chron scheduler.
@@ -30,10 +40,10 @@ Trust `service/src/boxpp/service/BaseService.cpp` over any prose.
   - a declared name has no settings entry
   - a settings entry isn't declared
   - two entries share a name
-- In handlers use the generated accessors: `notesPostgres()`, `cacheRedis()`,
-  `adminHttp()`, `busRmq()`, `publicWs()`, `mainTgBot()`. Inside a Telegram
-  handler, `bot()` is the receiving bot.
-- `BaseService.hpp` and the generated service header only declare the resource
+- The generated accessors are the base's: `notesPostgres()`, `cacheRedis()`, `adminHttp()`,
+  `busRmq()`, `publicWs()`, `mainTgBot()`. The storage and the service class use them; a Telegram
+  handler replies through its bot's (`service.mainTgBot()` for `tgbot/main/…`).
+- `BaseService.hpp` and the generated base's header only declare the resource
   types (the resources live behind pointers): a file that uses a resource includes
   its client header. Keep it that way; every endpoint includes the service header,
   and the clients bring Pistache, sqlpp11, redis++, AMQP-CPP and Beast with them.
@@ -73,20 +83,47 @@ threads in its destructor, so a half-done `start()` needs no cleanup.
 
 ## Handlers
 
+Every handler macro's first parameter is the service, `<Name>& service` (the written class),
+written like the others; the handler is a plain function that calls one method of it and answers
+the result: no storage, no SQL, no logic in it.
+
 | Transport | Handler macro (in `src/<Endpoint>.cpp`) | Returns |
 | --- | --- | --- |
-| HTTP | `BOXPP_HTTP(Service[, Model kind]…)`, up to four, each written like a C++ parameter; kinds `request` (the request as received, first), `body`, `items` (a `json::array<Model>` body), `headers`, `query` (query string + path parameters), `multipart` | the endpoint's generated `Result` (`Result::ok(…)`, `Result::notFound("…")`, one constructor per declared status) |
-| WebSocket | `BOXPP_WS(Service, Model body)` | `boxpp::WsResult<T>` (`makeError(msg, code)`) |
-| RabbitMQ | `BOXPP_RMQ(Service, Model body)` | `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:`. `makeError` nacks without requeue; `makeRetry` (a transient failure, idempotent handlers only) nacks and requeues |
-| Telegram | `BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg, Model model)`, or `BOXPP_TG_MESSAGE(Service, boxpp::TgMessage msg)` | nothing; reply with `bot().sendMessage(msg.chatId, …)` |
-| Chron | `BOXPP_CHRON(Service)` | `boxpp::ChronResult::ok()` / `::error(reason)` |
+| HTTP | `BOXPP_HTTP(S, S& service[, Model kind]…)`, up to four after the service, each written like a C++ parameter; kinds `request` (the request as received, first after the service), `body`, `items` (a `json::array<Model>` body), `headers`, `query` (query string + path parameters), `multipart` | `Result`, the endpoint's generated result: `Result::of(outcome)`, or one constructor per declared status (`Result::ok(…)`, `Result::notFound("…")`) |
+| WebSocket | `BOXPP_WS(S, S& service, Model body)` | `Result`, `boxpp::WsResult<T>` (`of(outcome)`, `makeError(msg, code)`) |
+| RabbitMQ | `BOXPP_RMQ(S, S& service, Model body)` | `Result`, `boxpp::RmqResult<T>`, or `boxpp::RmqAck` without `response:` (`of(outcome)`; `makeError` nacks without requeue; `makeRetry`, a transient failure of an idempotent handler, nacks and requeues) |
+| Telegram | `BOXPP_TG_MESSAGE(S, S& service, boxpp::TgMessage msg, Model model)`, or `BOXPP_TG_MESSAGE(S, S& service, boxpp::TgMessage msg)` | nothing; reply through the key's bot, `service.mainTgBot().sendMessage(msg.chatId, …)` |
+| Chron | `BOXPP_CHRON(S, S& service)` | `boxpp::ChronResult` (`of(outcome)`, `ok()`, `error(reason)`) |
 
 Every handler macro writes its parameters like C++ ones, `Model kind`, the kind being the parameter's
 name from a fixed set per transport (`RouteMacros.hpp`, `BOXPP_SPLIT_`); a word that isn't one doesn't
-compile.
+compile. The first is checked (`BOXPP_CHECK_SERVICE_`): it must be `S&` named `service`.
+
+**The shape of a handler** (`<Kind>RouteMacros.hpp`): the macro declares the handler as a plain,
+file-local (`static`) function named after the line (`httpHandler_42`) taking `S& service` and the
+other parameters, declares `Result` for its body (HTTP, WebSocket, RabbitMQ), and registers the route
+for `S::GeneratedBase` (what the generated `setup*Routes()` binds); the route function gets the
+`boxpp::BaseService&`, `static_cast`s it to `S&` (main constructs only the written class) and calls
+the handler. Handlers keep `[[maybe_unused]]` on their parameters. Nothing derives from the service
+and nothing is `reinterpret_cast`.
+
+**Failures are values: `boxpp::Failure` and `boxpp::Outcome<T>`.** boxpp's own models
+(`service/spec/`: `Failure` — `kind`, optional `code`, `message` — and the enum `FailureKind`:
+BadRequest, NotFound, Conflict, Unavailable, BadGateway, Internal) are generated in namespace `boxpp`
+into `boxpp_service_models` (`service/CMakeLists.txt`). `<boxpp/service/Failures.hpp>` holds the
+builders (`boxpp::notFound(message[, code])`, …), `failureStatus(kind)` (400, 404, 409, 503, 502,
+500) and `failureText`; `<boxpp/service/Outcome.hpp>` the value-or-failure (`of`, `fail`, `ok()`,
+`value`, `failure`; `Outcome<void>` for no value; `of(CreateResult)` makes a refused model an
+Internal failure). Each transport's result answers one: the generated HTTP `Result::of(outcome)` /
+`Result::failed(failure)` answer the status the kind maps to **only when the endpoint declares it**
+(`json::Error`, with the message and code, or `none`), otherwise boxpp's 500 with the failure logged
+(an Internal failure always); `WsResult::of` / `failed` reply with the kind's status as the code (an
+Internal one as "internal error", logged); `RmqResult::of` / `failed` retry an Unavailable failure and
+nack every other; `ChronResult::of` logs it as the job's error. Never add a mapping from a failure to
+a status in a service: it is `failureStatus`'s.
 
 **Handler bodies return errors and never try/catch; a guard catches what escapes.** A handler
-returns its transport's error (`Result::<status>(…)`, `WsResult::makeError`,
+returns its transport's error (`Result::of(outcome)`, `Result::<status>(…)`, `WsResult::makeError`,
 `RmqResult::makeError` / `makeRetry`, `ChronResult::error`, a Telegram reply), and what it calls
 returns errors as values (the storage class catches its driver at the boundary, `cpp-code.md`,
 "No throw"). Every macro still runs the body through `boxpp::guardHandler` (`HandlerGuard.hpp`;
@@ -101,18 +138,18 @@ an enum).
 Each transport has the same pieces, in its folder (`http/`, `ws/`, `rmq/`, `telegram/`,
 `chron/`):
 
-- `<Kind>RouteMacros.hpp`: the handler macro, as thin as it can be. It declares the handler in a
-  route helper (`RouteHelper.hpp`) and registers a `<Kind>Route` (a plain struct:
-  `HttpRoute`, `WsRoute`, …) for the service class with `boxpp::registerRoute`
-  (`RouteRegistry.hpp`); the route's function calls `<Kind>HandlerCall.hpp`.
+- `<Kind>RouteMacros.hpp`: the handler macro, as thin as it can be. It declares the handler (a
+  plain function, above) and registers a `<Kind>Route` (a plain struct: `HttpRoute`, `WsRoute`, …)
+  for `S::GeneratedBase` with `boxpp::registerRoute` (`RouteRegistry.hpp`); the route's function
+  calls `<Kind>HandlerCall.hpp`.
 - `<Kind>HandlerCall.hpp` (`.tpp` for the template, `.cpp` for the rest): validate the input,
   run the handler inside `guardHandler`, time it, answer.
 - `<Kind>RouteBinding.hpp`: `boxpp::bind<Kind>Routes(service, routes…)`, which the generated
-  `setup*Routes()` calls with `boxpp::registeredRoutes<Service, <Kind>Route>()`.
+  `setup*Routes()` calls with `boxpp::registeredRoutes<<Name>Base, <Kind>Route>()`.
 
-Shared: `RouteMacros.hpp` (token pasting), `RequestUuid.hpp`, `DebugData.hpp`,
-`ModelSerialization.hpp` / `ModelFromJson.hpp` (models to and from JSON, the JSON library
-compiled once in the runtime), `HandlerTiming.hpp`. Only the runtime's `.cpp` files and
+Shared: `RouteMacros.hpp` (token pasting, the service parameter's check), `RequestUuid.hpp`,
+`DebugData.hpp`, `ModelSerialization.hpp` / `ModelFromJson.hpp` (models to and from JSON, the JSON
+library compiled once in the runtime), `HandlerTiming.hpp`. Only the runtime's `.cpp` files and
 `HttpServiceBase.hpp` include Pistache's router.
 
 Method, path, type ids, commands and queues all come from the generated endpoint
@@ -124,8 +161,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 
 - **Each service has one storage class**, the only door to its data (plus a transaction class when
   writes must commit together): every database, Redis and file read or write is one of its members.
-  Handlers and business code build or receive it and call its members; they never see SQL, a
-  table, a Redis key, a connection or a pool. A new query is a new member, never a query beside it.
+  The service class holds it as a member and its methods call it; handlers never do, and nothing
+  sees SQL, a table, a Redis key, a connection or a pool. A new query is a new member, never a query beside it.
 - **It takes and returns only generated models from the spec**, strong types and enums: a model
   only the storage holds is a `…Data` in `models/storage/` (`spec-dialect.md`, "Decided"). Rows
   are read straight into their model by its validator (boxpp's row and result readers), so what
@@ -135,8 +172,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - **The storage is written by AI and performance-tested**, so its size is not a concern: one
   header and one `.cpp` (with `detail/` helpers) may grow as large as the data needs. There is no
   storage spec or generator; the tables it uses are generated from the committed `schema.sql`.
-- Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the service:
-  PostgreSQL, MySQL and Redis), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
+- Examples: `examples/demo_service/src/storage/DemoStorage.hpp` (one class over the generated
+  base: PostgreSQL, MySQL and Redis; `DemoService::storage_`), and the ledger's `src/ledger/engine/Storage.hpp` (`StorageReader`
   plus `begin()` → `StorageTx`), implemented for PostgreSQL and in memory, the memory one the
   oracle of its differential tests.
 
@@ -149,7 +186,7 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
   again in a route macro, an auth check or a helper.
 - A handler that needs the request as received (a webhook signed over its raw bytes or over form
   fields a model can't keep) takes it as the parameter kind `request`
-  (`BOXPP_HTTP(Service, boxpp::HttpRequest request, Hook body)`, written first): that same
+  (`BOXPP_HTTP(S, S& service, boxpp::HttpRequest request, Hook body)`, first after the service): that same
   `HttpRequest`, not validated, beside the validated models. Everything a model can carry still comes as a model.
   (Added for examples/billing_service, 2026-12-14; awaiting the owner's review.)
 - Each request runs **auth → validate → time → handle → send**. Keep that order:
@@ -162,9 +199,8 @@ headers but the handler macros themselves (`BOXPP_HTTP_DEFINE_`, `BOXPP_HTTP_VAL
 - A handler returns its endpoint's generated `Result` (a `boxpp::HttpResponse`),
   made only through one static constructor per status the spec declares; its
   constructor is private, so a handler can't answer an undeclared status or body.
-  Never add a public way to build an `HttpResponse` from a code. The route helpers
-  are reached by `reinterpret_cast` from the service (`boxpp::asRouteHelper`,
-  `RouteHelper.hpp`), so they must stay empty: never add data members.
+  Never add a public way to build an `HttpResponse` from a code; a `boxpp::Failure` becomes a status
+  only through `Result::of` / `Result::failed`, and only a declared one.
 - Connections stay open (`keepConnectionAlive`, `http/HttpKeepAlive.hpp`, called by the route
   binding before anything else): Pistache 0.4.25 answers `Connection: Close` to every request that
   sends no Connection header, which made every HTTP/1.1 client open a TCP connection per call. An

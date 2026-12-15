@@ -17,7 +17,7 @@ from boxpp_codegen.common.errors import SpecError
 def _models(a):
     from boxpp_codegen.emit import models
     for spec in a.specs:
-        models.run(spec, a.out, a.namespace)
+        models.run(spec, a.out, a.namespace, a.model_namespace)
 
 
 def _enums(a):
@@ -125,6 +125,8 @@ def _parser() -> argparse.ArgumentParser:
     c = command("models", _models, "C++ models and their validators from model specs", out="output folder")
     c.add_argument("specs", nargs="+", type=Path, metavar="spec")
     namespace(c)
+    c.add_argument("--model-namespace", default="",
+                   help="the C++ namespace of the models themselves (boxpp's own: boxpp); a project's models are global")
 
     c = command("enums", _enums, "C++ enums and their conversions from enum specs", out="output folder")
     c.add_argument("specs", nargs="+", type=Path, metavar="spec")

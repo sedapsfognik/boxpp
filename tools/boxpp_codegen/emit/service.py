@@ -3,7 +3,8 @@ tables, from a service spec (read and checked by boxpp_codegen/spec/service.py).
 
     boxpp service <spec.yaml> -o <dir> [--namespace <ns>] [--list]
 
-writes <dir>/<Spec>.hpp and <Spec>.cpp (the service class), endpoints/<Endpoint>.hpp (one per
+writes <dir>/<Spec>Base.hpp and <Spec>Base.cpp (the generated service class, the base of the one the
+team writes), endpoints/<Endpoint>.hpp (one per
 endpoint key: its macros) and, for every HTTP endpoint, results/<Name>Result.hpp and .cpp (what
 its handler returns). `--list` prints the files, without writing them (CMake compiles the .cpp
 files).
@@ -71,7 +72,7 @@ def generate_ws_endpoint_header(spec: Dict, op: Dict) -> str:
         "",
         f"// Spec: {op['key']} — message type {op['typeId']} on WebSocket server '{op['server']}' ({path})",
         "",
-        f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
+        f'#include "generated/cpp/service/{service_name}/{base_class_name(spec)}.hpp"',
         '#include <boxpp/service/ws/WsRouteMacros.hpp>',
         '#include <boxpp/service/ws/WsResult.hpp>',
     ]
@@ -126,7 +127,7 @@ def generate_rmq_endpoint_header(spec: Dict, op: Dict) -> str:
         "",
         f"// Spec: {op['key']} — the {body_model} message on queue '{op['queue']}' (connection '{op['connection']}')",
         "",
-        f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
+        f'#include "generated/cpp/service/{service_name}/{base_class_name(spec)}.hpp"',
         '#include <boxpp/service/rmq/RmqRouteMacros.hpp>',
         '#include <boxpp/service/rmq/RmqResult.hpp>',
         f'#include "generated/cpp/models/{op["include"]}.hpp"',
@@ -213,7 +214,7 @@ def generate_chron_endpoint_header(spec: Dict, op: Dict) -> str:
         f"// Schedule: {schedule_comment}"
         + (", runOnStart" if op.get("runOnStart") else ""),
         "",
-        f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
+        f'#include "generated/cpp/service/{service_name}/{base_class_name(spec)}.hpp"',
         '#include <boxpp/service/chron/ChronRouteMacros.hpp>',
         '#include <boxpp/service/chron/ChronResult.hpp>',
         "",
@@ -255,7 +256,7 @@ def generate_tgbot_endpoint_header(spec: Dict, op: Dict) -> str:
     service_name = spec.get("name")
     op_id = op["name"]
     includes = [
-        f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
+        f'#include "generated/cpp/service/{service_name}/{base_class_name(spec)}.hpp"',
         '#include <boxpp/service/telegram/TgRouteMacros.hpp>',
     ]
     # The macro parses the text into <Model> via <Model>Validator, outside the handler body.
@@ -291,84 +292,27 @@ def generate_tgbot_endpoint_header(spec: Dict, op: Dict) -> str:
     return "\n".join(lines)
 
 
+def base_class_name(spec: Dict) -> str:
+    """The generated service class: `name: DemoService` → DemoServiceBase. The team writes
+    DemoService (src/DemoService.hpp), derived from it."""
+    return f"{spec['name']}Base"
+
+
 def generate_header(spec: Dict) -> str:
-    """Generate C++ service header from specification."""
+    """<Name>Base.hpp: the generated service class, the base of the one the team writes
+    (`class <Name> final : public <Name>Base`, src/<Name>.hpp): the declared resources and their
+    accessors, the service's own settings, the setup*Routes() that bind the handlers. onInit() and
+    onShutdown() stay BaseService's pure virtuals, so only the written class can be built."""
     service_name = spec.get("name")
     if not service_name:
         raise ValueError("Service specification must include 'name'")
-    
+    base = base_class_name(spec)
+
     base_include = spec.get("baseInclude")
     base_include_line = f'#include "{base_include}"' if base_include else "#include <boxpp/service/http/PistacheFwd.hpp>"
-    
-    operations = http_operations(spec)
-    if not operations:
+
+    if not http_operations(spec):
         raise ValueError("No operations found in service specification")
-    
-    # Collect models for forward declarations
-    body_models = sorted({op["bodyModel"] for op in operations if op.get("bodyModel")})
-    header_models = sorted({op["headersModel"] for op in operations if op.get("headersModel")})
-    multipart_models = sorted({op["multipartModel"] for op in operations if op.get("multipartModel")})
-    query_models = sorted({op["queryModel"] for op in operations if op.get("queryModel")})
-    path_models = sorted({op["pathModel"] for op in operations if op.get("pathModel")})
-    all_models = sorted(set(body_models + header_models + multipart_models + query_models + path_models))
-    
-    forward_decls = "".join(f"class {m};\n" for m in all_models)
-    if forward_decls:
-        forward_decls += "\n"
-    
-    # Generate method declarations
-    method_decls: List[str] = []
-    for op in operations:
-        name = op["name"]
-        kind = op["kind"]
-        body_model = op.get("bodyModel")
-        headers_model = op.get("headersModel")
-        multipart_model = op.get("multipartModel")
-        query_model = op.get("queryModel")
-        path_model = op.get("pathModel")
-        
-        if kind == "headers_with_path":
-            method_decls.append(
-                f"  void {name}(const {headers_model}&, const {path_model}&, "
-                f"Pistache::Http::ResponseWriter response);"
-            )
-        elif kind == "path_only":
-            method_decls.append(
-                f"  void {name}(const {path_model}&, "
-                f"Pistache::Http::ResponseWriter response);"
-            )
-        elif kind == "headers_with_multipart_and_query":
-            method_decls.append(
-                f"  void {name}(const {headers_model}&, const {multipart_model}&, "
-                f"const {query_model}&, Pistache::Http::ResponseWriter response);"
-            )
-        elif kind == "model_with_headers_and_multipart":
-            method_decls.append(
-                f"  void {name}(const {headers_model}&, const {body_model}&, "
-                f"const {multipart_model}&, Pistache::Http::ResponseWriter response);"
-            )
-        elif kind == "headers_with_multipart":
-            method_decls.append(
-                f"  void {name}(const {headers_model}&, const {multipart_model}&, "
-                f"Pistache::Http::ResponseWriter response);"
-            )
-        elif kind == "model_with_headers":
-            method_decls.append(
-                f"  void {name}(const {headers_model}&, const {body_model}&, "
-                f"Pistache::Http::ResponseWriter response);"
-            )
-        elif kind == "model":
-            method_decls.append(
-                f"  void {name}(const Pistache::Rest::Request&, const {body_model}&, "
-                f"Pistache::Http::ResponseWriter response);"
-            )
-        else:
-            method_decls.append(
-                f"  void {name}(const Pistache::Rest::Request&, "
-                f"Pistache::Http::ResponseWriter response);"
-            )
-    
-    methods_block = "\n".join(method_decls)
 
     # Route-setup overrides for the kinds the service declares resources of
     resources = load_resources(spec, str(service_name))
@@ -405,22 +349,24 @@ def generate_header(spec: Dict) -> str:
 #include \"generated/cpp/settings/Settings.hpp\"
 {settings_include}#include <memory>
 
-{forward_decls}class {service_name} : public boxpp::BaseService {{
+// What the spec generates for {service_name}: its resources, settings and routes. The team writes
+// `class {service_name} final : public {base}` (src/{service_name}.hpp), the one entry point to the
+// business logic, with onInit() and onShutdown(); main() constructs that one.
+class {base} : public boxpp::BaseService {{
  public:
-  explicit {service_name}(Settings::CPtr settings) noexcept;
+  /// The class the handler macros register their routes for (`ServiceType::GeneratedBase`), so a
+  /// handler of the written {service_name} binds here.
+  using GeneratedBase = {base};
 
   /// The resources the spec declares (`resources:`); BaseService::start()
   /// requires a settings entry for each of them, and nothing else.
   static const boxpp::DeclaredResources& declaredResources() noexcept;
 
 {settings_accessor}{accessors_block}
-{extra_setup}
-{methods_block}
-
  protected:
-  bool onInit() noexcept override;
-  void onShutdown() noexcept override;
-{settings_hook}{settings_member}}};
+  explicit {base}(Settings::CPtr settings) noexcept;
+
+{extra_setup}{settings_hook}{settings_member}}};
 """
 
 
@@ -452,8 +398,8 @@ def _resource_accessors(resources: Dict[str, List[str]], service_name: str) -> s
     return "\n".join(lines) + ("\n" if lines else "")
 
 
-def _resource_accessor_definitions(resources: Dict[str, List[str]], service_name: str) -> str:
-    return "".join(f"\n{cpp_type}& {service_name}::{acc}() const noexcept\n{{\n  return {call};\n}}\n"
+def _resource_accessor_definitions(resources: Dict[str, List[str]], service_name: str, base: str) -> str:
+    return "".join(f"\n{cpp_type}& {base}::{acc}() const noexcept\n{{\n  return {call};\n}}\n"
                    for _kind, cpp_type, acc, call in _resource_accessor_list(resources, service_name))
 
 
@@ -462,10 +408,11 @@ def _cpp_string_list(names: List[str]) -> str:
 
 
 def generate_impl(spec: Dict) -> str:
-    """Generate minimal C++ service implementation file."""
+    """<Name>Base.cpp: the generated service class's members."""
     service_name = spec.get("name")
     if not service_name:
         raise ValueError("Service specification must include 'name'")
+    base = base_class_name(spec)
 
     resources = load_resources(spec, str(service_name))
     has_chron = any(isinstance(k, str) and k.startswith("chron/") for k in spec)
@@ -489,46 +436,46 @@ def generate_impl(spec: Dict) -> str:
     extra_setup = ""
     if resources["http"]:
         extra_setup += f"""
-void {service_name}::setupHttpRoutes() noexcept
+void {base}::setupHttpRoutes() noexcept
 {{
   // Each endpoint is bound to the HTTP server its key names (`http/<server>/…`).
   for (const std::string& server : declaredResources().http) {{
-    boxpp::bindHttpRoutes(*this, boxpp::registeredRoutes<{service_name}, boxpp::HttpRoute>(), server);
+    boxpp::bindHttpRoutes(*this, boxpp::registeredRoutes<{base}, boxpp::HttpRoute>(), server);
   }}
 }}
 """
     if resources["rabbitmq"]:
         extra_setup += f"""
-void {service_name}::setupRmqRoutes() noexcept
+void {base}::setupRmqRoutes() noexcept
 {{
   // One consumer per queue (rmq/<connection>/<queue>): declared, bound as its
   // spec says, dispatching each message by the queue's family field.
-  boxpp::bindRmqRoutes(*this, boxpp::registeredRoutes<{service_name}, boxpp::RmqRoute>(), std::vector<boxpp::RmqQueueDef>{{
+  boxpp::bindRmqRoutes(*this, boxpp::registeredRoutes<{base}, boxpp::RmqRoute>(), std::vector<boxpp::RmqQueueDef>{{
 {_rmq_queue_table(spec)}
   }});
 }}
 """
     if resources["websocket"]:
         extra_setup += f"""
-void {service_name}::setupWsRoutes() noexcept
+void {base}::setupWsRoutes() noexcept
 {{
   // Each handler is served on the WebSocket server its key names (`ws/<server>/…`).
-  boxpp::bindWsRoutes(*this, boxpp::registeredRoutes<{service_name}, boxpp::WsRoute>());
+  boxpp::bindWsRoutes(*this, boxpp::registeredRoutes<{base}, boxpp::WsRoute>());
 }}
 """
     if resources["tgbot"]:
         extra_setup += f"""
-void {service_name}::setupTgBotRoutes() noexcept
+void {base}::setupTgBotRoutes() noexcept
 {{
   // Each handler belongs to the bot its key names (`tgbot/<bot>/<Model>`).
-  boxpp::bindTgRoutes(*this, boxpp::registeredRoutes<{service_name}, boxpp::TgRoute>());
+  boxpp::bindTgRoutes(*this, boxpp::registeredRoutes<{base}, boxpp::TgRoute>());
 }}
 """
     if has_chron:
         extra_setup += f"""
-void {service_name}::setupChronRoutes() noexcept
+void {base}::setupChronRoutes() noexcept
 {{
-  boxpp::bindChronRoutes(*this, boxpp::registeredRoutes<{service_name}, boxpp::ChronRoute>());
+  boxpp::bindChronRoutes(*this, boxpp::registeredRoutes<{base}, boxpp::ChronRoute>());
 }}
 """
 
@@ -541,7 +488,7 @@ void {service_name}::setupChronRoutes() noexcept
                            '#include <spdlog/spdlog.h>\n')
 
     return f"""{_banner(spec)}
-#include "generated/cpp/service/{service_name}/{service_name}.hpp"
+#include "generated/cpp/service/{service_name}/{base}.hpp"
 #include "generated/cpp/settings/Settings.hpp"
 #include "settings/BaseSettings.hpp"
 #include "settings/HttpSettings.hpp"
@@ -550,24 +497,25 @@ void {service_name}::setupChronRoutes() noexcept
 #include <string>
 #include <vector>
 {extra_includes}
-{service_name}::{service_name}(Settings::CPtr settings) noexcept
+{base}::{base}(Settings::CPtr settings) noexcept
     : BaseService(std::move(settings), declaredResources())
 {{
 }}
 
-const boxpp::DeclaredResources& {service_name}::declaredResources() noexcept
+const boxpp::DeclaredResources& {base}::declaredResources() noexcept
 {{
   static const boxpp::DeclaredResources declared{{
 {declared},
   }};
   return declared;
 }}
-{_resource_accessor_definitions(resources, str(service_name))}
-{extra_setup}{_service_settings_definitions(spec, str(service_name))}"""
+{_resource_accessor_definitions(resources, str(service_name), base)}
+{extra_setup}{_service_settings_definitions(spec, base)}"""
 
 
 def _service_settings_definitions(spec: Dict, service_name: str) -> str:
-    """serviceSettings() and loadServiceSettings() of a spec with `settings: <Model>`; nothing without."""
+    """serviceSettings() and loadServiceSettings() of a spec with `settings: <Model>` (members of
+    `service_name`, the generated base); nothing without."""
     own = service_settings(spec)
     if own is None:
         return ""
@@ -587,7 +535,7 @@ bool {service_name}::loadServiceSettings() noexcept
   const std::optional<std::string>& section = serviceSettingsJson();
   if (!section)
   {{
-    spdlog::error("settings: no `service` section; {service_name} reads its {model} from it");
+    spdlog::error("settings: no `service` section; {spec['name']} reads its {model} from it");
     return false;
   }}
   const boxpp::CreateResult<{model}> settings = {model}Validator::create<boxpp::NlohmannJsonReader>(*section);
@@ -621,7 +569,7 @@ def _serialized(cls: str, fn: str, body_type: str, model: str, status, mime: str
     return [f'  const boxpp::WriteResult<std::string> written = boxpp::serializeModel<{body_type}, {model}Validator>(body, "{mime}");',
             "  if (!written.ok() || !written.data)",
             "  {",
-            f'    return unsendable("{fn}: " + written.error.value_or("{model} not written"));',
+            f'    return internalError("{fn}: " + written.error.value_or("{model} not written"));',
             "  }",
             f'  return {cls}({status}, *written.data, "{mime}");']
 
@@ -643,13 +591,39 @@ def _result_models(spec: Dict, operation: Dict) -> List[Tuple[str, str, bool]]:
     return models
 
 
+def _success(operation: Dict) -> Dict:
+    """The endpoint's one 2xx response."""
+    return next(r for r in operation.get("responses") or [] if 200 <= r["code"] < 300)
+
+
+def _outcome_type(operation: Dict) -> str:
+    """The boxpp::Outcome a handler's operation returns for the endpoint's 2xx: the body model,
+    a vector of it for `json::array<Model>`, void for `none`."""
+    ok = _success(operation)
+    if ok["none"]:
+        return "boxpp::Outcome<void>"
+    if ok["array"]:
+        return f"boxpp::Outcome<std::vector<{ok['model']}>>"
+    return f"boxpp::Outcome<{ok['model']}>"
+
+
+def _failure_statuses(operation: Dict) -> List[Dict]:
+    """The declared error statuses a boxpp::Failure can be answered with: each 4xx/5xx whose body
+    is `json::Error` (the failure's message and code) or `none`."""
+    return [r for r in operation.get("responses") or []
+            if r["code"] >= 400 and (r["none"] or r["model"] == ERROR_MODEL)]
+
+
 def generate_result_header(spec: Dict, operation: Dict) -> str:
     """results/<Endpoint>Result.hpp: the endpoint's `Result`, a boxpp::HttpResponse made only
     through one static constructor per status its spec declares, so a handler can't answer
-    anything else."""
+    anything else; plus of(outcome) and failed(failure), which answer a boxpp::Outcome /
+    boxpp::Failure with those statuses."""
     cls = result_class_name(operation)
     derived = ", ".join(str(s) for s in operation.get("derivedStatuses") or [])
-    includes = ['#include <boxpp/service/http/HttpResponse.hpp>']
+    includes = ['#include <boxpp/service/http/HttpResponse.hpp>',
+                '#include <boxpp/service/Outcome.hpp>',
+                '#include "generated/cpp/boxpp/Failure.hpp"']
     for _model, rel, _protobuf in _result_models(spec, operation):
         includes.append(f'#include "generated/cpp/models/{rel}.hpp"')
         includes.append(f'#include "generated/cpp/models/{rel}Validator.hpp"')
@@ -688,14 +662,23 @@ def generate_result_header(spec: Dict, operation: Dict) -> str:
                       f"  static {cls} {fn}(const std::shared_ptr<{m}>& body) noexcept;",
                       f"  // A model made by {m}Validator::create: one it refused is a 500.",
                       f"  static {cls} {fn}(const {m}Validator::CreateResult& made) noexcept;"]
+    ok = _success(operation)
+    declared = ", ".join(str(r["code"]) for r in _failure_statuses(operation)) or "none"
+    lines += [
+        "",
+        f"  // The outcome of the endpoint's operation: its value as the {ok['code']}, its failure as failed() answers it.",
+        f"  static {cls} of(const {_outcome_type(operation)}& outcome) noexcept;",
+        "  // A failure: the status its kind answers (boxpp::failureStatus) when the spec declares it",
+        f"  // (here: {declared}), with its message and code; otherwise boxpp's 500, the failure logged.",
+        f"  static {cls} failed(const boxpp::Failure& failure) noexcept;",
+    ]
     lines += ["", "private:", f"  {cls}(std::uint16_t status, std::string body, std::string mime) noexcept;"]
-    if _sends_models(operation):
-        lines += [
-            "",
-            "  // boxpp's 500 for a handler result it can't send. The client gets a generic Error: the detail",
-            "  // (a refusal may quote field values) is only logged.",
-            f"  static {cls} unsendable(const std::string& detail) noexcept;",
-        ]
+    lines += [
+        "",
+        "  // boxpp's 500: a handler result it can't send, or a failure whose status the spec doesn't declare.",
+        "  // The client gets a generic Error: the detail (a refusal may quote field values) is only logged.",
+        f"  static {cls} internalError(const std::string& detail) noexcept;",
+    ]
     lines += ["};", ""]
     return "\n".join(lines)
 
@@ -713,9 +696,10 @@ def generate_result_impl(spec: Dict, operation: Dict) -> str:
         if protobuf:
             includes.append(f'#include "generated/cpp/models/{rel}.pb.h"')
     includes.append('#include <boxpp/service/http/HttpErrorJson.hpp>')
+    includes.append('#include <boxpp/service/Failures.hpp>')
     if _sends_models(operation):
-        includes += ['#include <boxpp/service/ModelSerialization.hpp>', "", "#include <spdlog/spdlog.h>"]
-    includes += ["", "#include <utility>"]
+        includes.append('#include <boxpp/service/ModelSerialization.hpp>')
+    includes += ["", "#include <spdlog/spdlog.h>", "", "#include <cstdint>", "#include <utility>"]
     lines = [
         _banner(spec),
         *includes,
@@ -726,15 +710,15 @@ def generate_result_impl(spec: Dict, operation: Dict) -> str:
         "}",
         "",
     ]
-    if _sends_models(operation):
-        lines += [
-            f"{cls} {cls}::unsendable(const std::string& detail) noexcept",
-            "{",
-            f'  spdlog::error("[http] 500 {cls}: {{}}", detail);',
-            f'  return {cls}(500, boxpp::httpErrorJson("Internal server error"), "application/json");',
-            "}",
-            "",
-        ]
+    lines += [
+        f"{cls} {cls}::internalError(const std::string& detail) noexcept",
+        "{",
+        f'  spdlog::error("[http] 500 {cls}: {{}}", detail);',
+        f'  return {cls}(500, boxpp::httpErrorJson("Internal server error"), "application/json");',
+        "}",
+        "",
+    ]
+    lines += _of_and_failed(cls, operation)
     for r in operation.get("responses") or []:
         status, fn = r["code"], r["name"]
         if r["none"]:
@@ -767,7 +751,7 @@ def generate_result_impl(spec: Dict, operation: Dict) -> str:
                       "{",
                       "  if (!body)",
                       "  {",
-                      f'    return unsendable("{fn}: no {m}");',
+                      f'    return internalError("{fn}: no {m}");',
                       "  }",
                       f"  return {fn}(*body);",
                       "}",
@@ -776,12 +760,53 @@ def generate_result_impl(spec: Dict, operation: Dict) -> str:
                       "{",
                       "  if (!made.model)",
                       "  {",
-                      f'    return unsendable("{fn}: " + made.error.value_or("no {m}"));',
+                      f'    return internalError("{fn}: " + made.error.value_or("no {m}"));',
                       "  }",
                       f"  return {fn}(*made.model);",
                       "}",
                       ""]
     return "\n".join(lines)
+
+
+def _of_and_failed(cls: str, operation: Dict) -> List[str]:
+    """Result::of(outcome) and Result::failed(failure): the 2xx with the outcome's value, or each
+    declared error status whose kind the failure is (boxpp::failureStatus), else boxpp's 500."""
+    ok = _success(operation)
+    lines = [f"{cls} {cls}::of(const {_outcome_type(operation)}& outcome) noexcept", "{"]
+    if ok["none"]:
+        lines += ["  if (outcome.failure)",
+                  "  {",
+                  "    return failed(*outcome.failure);",
+                  "  }",
+                  f"  return {ok['name']}();",
+                  "}",
+                  ""]
+    else:
+        lines += ["  if (outcome.value)",
+                  "  {",
+                  f"    return {ok['name']}(*outcome.value);",
+                  "  }",
+                  "  if (outcome.failure)",
+                  "  {",
+                  "    return failed(*outcome.failure);",
+                  "  }",
+                  '  return internalError("of: an Outcome with neither a value nor a failure");',
+                  "}",
+                  ""]
+    statuses = _failure_statuses(operation)
+    lines += [f"{cls} {cls}::failed(const boxpp::Failure& failure) noexcept", "{"]
+    if statuses:
+        lines.append("  const std::uint16_t status = boxpp::failureStatus(failure.kind());")
+    for r in statuses:
+        answer = f"{r['name']}()" if r["none"] else f"{r['name']}(failure.message(), failure.code())"
+        lines += [f"  if (status == {r['code']})",
+                  "  {",
+                  f"    return {answer};",
+                  "  }"]
+    lines += ['  return internalError("failed: " + boxpp::failureText(failure));',
+              "}",
+              ""]
+    return lines
 
 
 def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
@@ -792,7 +817,7 @@ def generate_endpoint_header(spec: Dict, operation: Dict) -> str:
     auth_type = operation.get("authType")
 
     includes = [
-        f'#include "generated/cpp/service/{service_name}/{service_name}.hpp"',
+        f'#include "generated/cpp/service/{service_name}/{base_class_name(spec)}.hpp"',
         '#include <boxpp/service/http/HttpRouteMacros.hpp>',
         '#include <boxpp/service/http/HttpResponse.hpp>',
         '#include <boxpp/adapters/http/PistacheHeaderReader.hpp>',
@@ -911,8 +936,8 @@ def service_files(spec: Dict, spec_path: Path) -> Dict[str, "Callable[[], str]"]
     """Every file of the service, by its path under the output folder, with what makes it."""
     stem = spec_path.stem
     files: Dict[str, Callable[[], str]] = {
-        f"{stem}.hpp": lambda: generate_header(spec),
-        f"{stem}.cpp": lambda: generate_impl(spec),
+        f"{stem}Base.hpp": lambda: generate_header(spec),
+        f"{stem}Base.cpp": lambda: generate_impl(spec),
     }
     for operation in http_operations(spec):
         endpoint = _http_key_to_filename(operation)
@@ -932,7 +957,7 @@ def service_files(spec: Dict, spec_path: Path) -> Dict[str, "Callable[[], str]"]
 
 
 def run(spec_path: Path, out_dir: Path, namespace: str = "boxpp", list_only: bool = False) -> None:
-    """The service of one spec into out_dir: <Spec>.hpp, <Spec>.cpp, endpoints/, results/;
+    """The service of one spec into out_dir: <Spec>Base.hpp, <Spec>Base.cpp, endpoints/, results/;
     list_only prints the files instead of writing them."""
     global _GENERATED_NS
     _GENERATED_NS = namespace

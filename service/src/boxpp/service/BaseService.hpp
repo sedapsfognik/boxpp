@@ -42,15 +42,16 @@ class TgBotClient;
  * Integrates ServiceLifecycle, Logger and the service's named resources (see
  * DeclaredResources.hpp): HTTP servers, MySQL and PostgreSQL databases, Redis
  * instances, RabbitMQ connections, WebSocket servers and Telegram bots. The
- * generated service passes the names its spec declares; start() checks them
- * against the settings, creates every resource, registers the routes, calls
+ * generated base (<Name>Base) passes the names its spec declares; start() checks
+ * them against the settings, creates every resource, registers the routes, calls
  * onInit() and serves until shutdown.
  *
- * Derived classes should:
- * 1. Override onInit() for service-specific initialization
- * 2. Override onShutdown() for service-specific cleanup
- * 3. Call start() to begin the service lifecycle
- * 4. Use spdlog:: functions for logging (logger is registered as default)
+ * The class a service writes (`class <Name> final : public <Name>Base`, the one
+ * entry point to its business logic):
+ * 1. Overrides onInit() for service-specific initialization
+ * 2. Overrides onShutdown() for service-specific cleanup
+ * 3. Is what main() constructs and calls start() on
+ * 4. Uses spdlog:: functions for logging (logger is registered as default)
  */
 class BaseService
 {

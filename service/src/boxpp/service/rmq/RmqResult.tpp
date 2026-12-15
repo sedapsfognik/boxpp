@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include <boxpp/service/Failures.hpp>
 #include <boxpp/service/rmq/RmqResult.hpp>
 
 namespace boxpp
@@ -35,6 +36,26 @@ template<typename Model>
 RmqResult<Model> RmqResult<Model>::makeRetry(std::string error) noexcept
 {
   return RmqResult<Model>(std::move(error), true);
+}
+
+template<typename Model>
+RmqResult<Model> RmqResult<Model>::of(const Outcome<Model>& outcome) noexcept
+{
+  if (outcome.value)
+  {
+    return RmqResult<Model>(std::make_shared<Model>(*outcome.value));
+  }
+  if (outcome.failure)
+  {
+    return failed(*outcome.failure);
+  }
+  return makeError("an Outcome with neither a value nor a failure");
+}
+
+template<typename Model>
+RmqResult<Model> RmqResult<Model>::failed(const Failure& failure) noexcept
+{
+  return failure.kind() == FailureKind::Unavailable ? makeRetry(failureText(failure)) : makeError(failureText(failure));
 }
 
 template<typename Model>

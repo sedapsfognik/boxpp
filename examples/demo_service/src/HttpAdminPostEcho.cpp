@@ -1,17 +1,14 @@
 #include "generated/cpp/service/DemoService/endpoints/HttpAdminPostEcho.hpp"
 
-#include "generated/cpp/models/EchoResponse.hpp"
-#include "generated/cpp/models/EchoResponseValidator.hpp"
+#include "DemoService.hpp"
 
 // POST /echo on the `admin` HTTP server (port 9081), with a JSON body.
 // Declared in the spec as `http/admin/post/echo` with `authorization: api_key`:
 // the generated endpoint header injects the X-API-Key check (the admin
 // server's key) before this body runs, and the body has already been
-// validated as an EchoRequest (`body` parameter). Inside the macro body `this`
-// is DemoService*, so every declared resource is available by its typed
-// accessor: notesPostgres(), auditMysql(), cacheRedis(), busRmq(), ….
+// validated as an EchoRequest (`body` parameter).
 
-BOXPP_HTTP(DemoService, EchoRequest body)
+BOXPP_HTTP(DemoService, DemoService& service, EchoRequest body)
 {
-  return Result::ok(EchoResponseValidator::create(body->text()));
+  return Result::of(service.echo(body->text()));
 }

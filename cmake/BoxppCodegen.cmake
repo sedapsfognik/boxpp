@@ -32,7 +32,7 @@
 #   service_protocol_codegen             all codegen
 #   service_protocol_{types,models,enums,settings,client}_codegen, service_protocol_proto_codegen
 #   <ServiceName>_{service,headers,client}_codegen
-#   <ServiceName>_generated_code         OBJECT: service class + Results; links
+#   <ServiceName>_generated_code         OBJECT: the generated base + Results; links
 #                                        service_protocol_validators and boxpp::service
 #   service_protocol_validators          STATIC: models + types + enums + headers +
 #                                        protobuf, no service (each source compiled once)
@@ -369,7 +369,7 @@ function(boxpp_generate_protocol)
     # Per-Service Code Generation (iterates over all specs in spec/service/)
     # =========================================================================
     # For each service spec generates:
-    #   • Service interface: {Name}.hpp/.cpp, endpoints/*.hpp, results/*Result.hpp/.cpp
+    #   • Service interface: {Name}Base.hpp/.cpp, endpoints/*.hpp, results/*Result.hpp/.cpp
     #     → written to generated/cpp/service/{Name}/ (per-service subdir); the files come
     #       from `boxpp service --list` at configure time
     #   • HTTP header models: ...Headers.hpp/.cpp
@@ -664,7 +664,7 @@ function(boxpp_generate_protocol)
     # Generated Code Libraries
     # =========================================================================
     # Architecture:
-    #   ${ServiceName}_generated_code      OBJECT — one per service: the service class
+    #   ${ServiceName}_generated_code      OBJECT — one per service: the generated base
     #                                               and its endpoints' Results; links
     #                                               service_protocol_validators
     #   service_protocol_validators        STATIC — models, strong types, enums, header
@@ -758,8 +758,8 @@ function(boxpp_generate_protocol)
     # =========================================================================
     # Per-Service Generated Code Libraries
     # =========================================================================
-    # Each service gets an OBJECT library: the service class and its endpoints'
-    # Results, linking service_protocol_validators (compiled once, shared by every
+    # Each service gets an OBJECT library: the service's generated base (<Name>Base) and its
+    # endpoints' Results, linking service_protocol_validators (compiled once, shared by every
     # service), so each service binary links a single target.
     foreach(SERVICE_SPEC ${SERVICE_SPECS})
         get_filename_component(SERVICE_NAME "${SERVICE_SPEC}" NAME_WE)
@@ -767,9 +767,9 @@ function(boxpp_generate_protocol)
 
         add_library(${SERVICE_NAME}_generated_code OBJECT ${SVC_SOURCES__${SERVICE_NAME}})
         # The Results are compiled 8 to a translation unit, like the validators; the
-        # service class (its route-table macros) on its own.
+        # generated base (its route-table macros) on its own.
         set_target_properties(${SERVICE_NAME}_generated_code PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
-        set_source_files_properties(${SVC_GEN_DIR}/${SERVICE_NAME}.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+        set_source_files_properties(${SVC_GEN_DIR}/${SERVICE_NAME}Base.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
         target_include_directories(${SERVICE_NAME}_generated_code PUBLIC
             ${_PROTOCOL_INCLUDE_DIRS}
             ${SVC_GEN_DIR}
