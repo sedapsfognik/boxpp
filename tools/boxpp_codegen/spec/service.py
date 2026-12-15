@@ -280,6 +280,27 @@ def _reject_authorization(key: str, block: Dict) -> None:
                            f"`auth: {long_form}`")
 
 
+def parse_idempotent(key: str, op: Dict) -> bool:
+    """An HTTP endpoint's `idempotent:` (default true): `idempotent: false` says a call sent twice does
+    twice what it does once, so the client's at-least-once form (`tx.atLeastOnce(client)`, which may send
+    a call more than once) refuses it at compile time. A value that isn't true or false is refused."""
+    if "idempotent" not in op:
+        return True
+    value = op["idempotent"]
+    if not isinstance(value, bool):
+        raise ServiceSpecError(f"{key}: `idempotent:` is true or false (`idempotent: false` for an endpoint that "
+                               f"mustn't get a call twice), not {value!r}")
+    return value
+
+
+def _reject_idempotent_outside_http(spec: Dict) -> None:
+    """`idempotent:` is an HTTP endpoint's: at-least-once calls are made through a client of an HTTP server."""
+    for key, op in spec.items():
+        if isinstance(key, str) and not key.startswith("http/") and isinstance(op, dict) and "idempotent" in op:
+            raise ServiceSpecError(f"{key}: `idempotent:` is for HTTP endpoints (`http/<server>/<method>/<path>`), "
+                                   f"whose clients call them at least once")
+
+
 def _reject_root_auth(spec: Dict) -> None:
     """Auth is set per endpoint: a root `auth:` (or `authorization:`) is refused."""
     _reject_authorization("", spec)
@@ -473,6 +494,7 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
                                f"their generated clients from them over clientTransport()")
     operations: List[Dict[str, str]] = []
     _reject_root_auth(spec)
+    _reject_idempotent_outside_http(spec)
     service_wide = http_responses("responses", spec.get("responses"), "the service's `responses:`")
     for status in service_wide:
         if 200 <= status < 300:
@@ -576,6 +598,7 @@ def http_operations(spec: Dict) -> List[Dict[str, str]]:
         _reject_authorization(key, op)
         if "auth" in op:
             operation["auth"] = parse_auth(key, op["auth"])
+        operation["idempotent"] = parse_idempotent(key, op)
 
         responses = http_responses(key, op.get("responses"))
         for status, entry in service_wide.items():

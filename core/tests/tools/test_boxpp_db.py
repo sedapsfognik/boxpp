@@ -128,6 +128,32 @@ class TestService(unittest.TestCase):
         with self.assertRaisesRegex(boxpp_db.DbError, "lower_snake_case"):
             boxpp_db.cmd_new(self.tmp, "orders", "Add-Column")
 
+    def test_new_outbox_migration(self):
+        # --outbox: the migration that creates boxpp_outbox, boxpp's columns, in a PostgreSQL database.
+        self.assertEqual(boxpp_db.cmd_new(self.tmp, "orders", "at_least_once", outbox=True), 0)
+        files = list((self.tmp / "db" / "orders" / "migrations").glob("*_at_least_once.sql"))
+        self.assertEqual(len(files), 1)
+        text = files[0].read_text()
+        self.assertIn("-- migrate:up\n", text)
+        self.assertIn("CREATE TABLE boxpp_outbox (", text)
+        for column in ("id              BIGSERIAL PRIMARY KEY", "client          TEXT NOT NULL",
+                       "endpoint        TEXT NOT NULL", "request         TEXT NOT NULL", "ordering_key    TEXT,",
+                       "status          TEXT NOT NULL DEFAULT 'Pending'", "attempts        INTEGER NOT NULL DEFAULT 0",
+                       "next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now()", "last_error      TEXT,",
+                       "created_at      TIMESTAMPTZ NOT NULL DEFAULT now()", "delivered_at    TIMESTAMPTZ\n"):
+            with self.subTest(column=column):
+                self.assertIn(column, text)
+        self.assertIn("WHERE status = 'Pending'", text)
+        self.assertIn("-- migrate:down\nDROP TABLE boxpp_outbox;", text)
+        # Once per database.
+        with self.assertRaisesRegex(boxpp_db.DbError, "already creates boxpp_outbox"):
+            boxpp_db.cmd_new(self.tmp, "orders", "again", outbox=True)
+
+    def test_new_outbox_migration_is_postgres_only(self):
+        with self.assertRaisesRegex(boxpp_db.DbError, "'legacy' is a mysql database .* PostgreSQL only"):
+            boxpp_db.cmd_new(self.tmp, "legacy", "at_least_once", outbox=True)
+        self.assertFalse((self.tmp / "db" / "legacy").exists())
+
     def test_snapshot_needs_migrations(self):
         with self.assertRaisesRegex(boxpp_db.DbError, "has no migrations"):
             boxpp_db.render_snapshot(self.tmp, "postgres", "orders")

@@ -105,7 +105,7 @@ def _db(a):
     from boxpp_codegen import db
     try:
         if a.db_command == "new":
-            return db.cmd_new(a.service_dir, a.resource, a.migration)
+            return db.cmd_new(a.service_dir, a.resource, a.migration, a.outbox)
         if a.db_command == "snapshot":
             return db.cmd_snapshot(a.service_dir, a.resource)
         return db.cmd_check(a.service_dir)
@@ -210,6 +210,8 @@ def _parser() -> argparse.ArgumentParser:
     n.add_argument("service_dir", type=Path)
     n.add_argument("resource")
     n.add_argument("migration")
+    n.add_argument("--outbox", action="store_true",
+                   help="the migration that creates boxpp_outbox, for at-least-once calls (PostgreSQL)")
     s = dbs.add_parser("snapshot", help="write db/<resource>/schema.sql from the migrations")
     s.add_argument("service_dir", type=Path)
     s.add_argument("--resource")

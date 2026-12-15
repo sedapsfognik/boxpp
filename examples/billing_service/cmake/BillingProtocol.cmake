@@ -118,7 +118,10 @@ function(billing_generate_clients)
     set_source_files_properties(${_sources} PROPERTIES GENERATED TRUE)
     add_library(${ARG_TARGET} STATIC ${_sources})
     target_include_directories(${ARG_TARGET} PUBLIC "${ARG_GENERATED_DIR}/cpp/clients")
-    target_link_libraries(${ARG_TARGET} PUBLIC service_protocol_validators boxpp::core)
+    # The at-least-once forms and senders use boxpp's outbox interfaces and models; billing links
+    # boxpp::service, which defines the rest.
+    target_link_libraries(${ARG_TARGET} PUBLIC service_protocol_validators boxpp::core boxpp_service_models)
+    target_include_directories(${ARG_TARGET} PUBLIC $<TARGET_PROPERTY:boxpp_service,INTERFACE_INCLUDE_DIRECTORIES>)
     add_dependencies(${ARG_TARGET} service_protocol_codegen)
     set_target_properties(${ARG_TARGET} PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
 endfunction()

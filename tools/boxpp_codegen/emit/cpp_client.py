@@ -8,6 +8,17 @@ with their validators (a value they refuse is the call's error, status 0, nothin
 writes them the way the server reads them, reads the response the same way, and returns
 ClientResult<Response> (or ClientVoidResult). Callers inject an HttpTransport
 (CurlTransport, or a mock).
+
+At least once (docs/proposals/OUTBOX.md), per server, beside the client:
+
+    <C>AtLeastOnce.hpp/.cpp   what `tx.atLeastOnce(client)` returns: each endpoint with the client's
+                              parameters, writing the call (boxpp::OutboxWriter) instead of sending it;
+                              an `idempotent: false` endpoint (and a multipart one) is `= delete`
+    <C>Sender.hpp/.cpp        a boxpp::OutboxSender: reads a stored call back into the request models
+                              and sends it through the client; the verdict is boxpp::deliveryOf(status),
+                              or for a 207 the service's verdictOf(answer)
+    <C>Verdicts.hpp           only for a server with a 207 endpoint: the interface the service
+                              implements, one verdictOf per 207 answer type
 """
 
 
@@ -418,6 +429,407 @@ def _gen_implementation(op: Dict, service_name: str, models_dir: Optional[Path])
 
 
 # ---------------------------------------------------------------------------
+# At least once: <C>AtLeastOnce, <C>Sender, <C>Verdicts
+# ---------------------------------------------------------------------------
+
+def _at_least_once(op: Dict) -> bool:
+    """Whether the endpoint can be called at least once: not when its spec says `idempotent: false`
+    (a duplicate would do it twice), nor with a multipart body (the client doesn't write one)."""
+    return op.get("idempotent", True) and not op.get("multipartModel")
+
+
+def _has_verdict(op: Dict) -> bool:
+    """A 207 answers item by item, so its 2xx can carry refusals: the service's verdictOf decides."""
+    return op.get("successStatus") == 207 and bool(op.get("responseModel"))
+
+
+def _send_name(op: Dict) -> str:
+    """The sender's member that sends one endpoint's stored call: `send<Method>`."""
+    method_name = _op_to_client_method(op["name"])
+    return f"send{method_name[0].upper()}{method_name[1:]}"
+
+
+def _verdict_types(operations: List[Dict]) -> List[str]:
+    types: List[str] = []
+    for op in operations:
+        if _has_verdict(op) and _response_type(op) not in types:
+            types.append(_response_type(op))
+    return types
+
+
+def _alo_part(model: str, fields: str, part: str) -> List[str]:
+    """Writes the request model built from the parameter `<fields>` (its Fields) into the call's JSON as
+    `<part>`; a refusal is the write's failure, nothing written."""
+    return [
+        f"    const boxpp::CreateResult<{model}> {fields}Result = {model}Validator::create({fields});",
+        f"    if (!{fields}Result.ok() || !{fields}Result.model) {{",
+        f'        return boxpp::badRequest("{fields}: " + {fields}Result.error.value_or("invalid"));',
+        "    }",
+        f'    const boxpp::WriteResult<nlohmann::json> {fields}Written = {model}Validator::write<nlohmann::json>(*{fields}Result.model, "application/json");',
+        f"    if (!{fields}Written.ok() || !{fields}Written.data.has_value()) {{",
+        f'        return boxpp::internal("{fields}: " + {fields}Written.error.value_or("serialization error"));',
+        "    }",
+        f'    call.emplace("{part}", *{fields}Written.data);',
+    ]
+
+
+def _alo_implementation(op: Dict, class_name: str) -> str:
+    """The at-least-once method: the call's JSON (`body`, `query`, `path`, `headers`), written."""
+    method_name = _op_to_client_method(op["name"])
+    params_str = ", ".join(_make_params(op, with_defaults=False))
+    body_model = op.get("bodyModel")
+    lines = [f"std::optional<boxpp::Failure> {class_name}::{method_name}({params_str}) const noexcept\n{{",
+             "    boxpp::ensureNlohmannJsonWriterRegistered();",
+             "    nlohmann::json call = nlohmann::json::object();"]
+    if body_model and op.get("bodyArray"):
+        lines += [
+            "    nlohmann::json list = nlohmann::json::array();",
+            "    std::uint64_t index = 0;",
+            "    for (const auto& item : request) {",
+            f"        const boxpp::CreateResult<{body_model}> itemResult = {body_model}Validator::create(item);",
+            "        if (!itemResult.ok() || !itemResult.model) {",
+            '            return boxpp::badRequest("request[" + std::to_string(index) + "]: " + itemResult.error.value_or("invalid"));',
+            "        }",
+            f'        const boxpp::WriteResult<nlohmann::json> itemWritten = {body_model}Validator::write<nlohmann::json>(*itemResult.model, "application/json");',
+            "        if (!itemWritten.ok() || !itemWritten.data.has_value()) {",
+            '            return boxpp::internal("request[" + std::to_string(index) + "]: " + itemWritten.error.value_or("serialization error"));',
+            "        }",
+            "        list.push_back(*itemWritten.data);",
+            "        ++index;",
+            "    }",
+            '    call.emplace("body", std::move(list));',
+        ]
+    elif body_model:
+        lines += _alo_part(body_model, "request", "body")
+    if op.get("queryModel"):
+        lines += _alo_part(op["queryModel"], "query", "query")
+    if op.get("pathModel"):
+        lines += _alo_part(op["pathModel"], "path", "path")
+    header_names: List[str] = op.get("headerNames", [])
+    if header_names:
+        lines.append("    nlohmann::json headers = nlohmann::json::object();")
+        for h in header_names:
+            cpp_name = _header_to_cpp_param(h)
+            lines += [f"    if ({cpp_name}.has_value()) {{",
+                      f'        headers.emplace("{h}", *{cpp_name});',
+                      "    }"]
+        lines.append('    call.emplace("headers", std::move(headers));')
+    lines.append(f'    return write("{method_name}", call.dump(-1, \' \', false, nlohmann::json::error_handler_t::replace));')
+    lines.append("}")
+    return "\n".join(lines)
+
+
+def _alo_header(spec: Dict, class_name: str, client_class: str, operations: List[Dict], namespace: str) -> str:
+    model_includes = "\n".join(_model_include(spec, m) for m in _models_of(operations))
+    declarations: List[str] = []
+    for op in operations:
+        method_name = _op_to_client_method(op["name"])
+        params_str = ", ".join(_make_params(op, with_defaults=True))
+        if _at_least_once(op):
+            declarations.append(f"  // {op['method'].upper()} {op['path']}\n"
+                                f"  std::optional<boxpp::Failure> {method_name}({params_str}) const noexcept;")
+        else:
+            why = "idempotent: false: a duplicate would do it twice" if not op.get("idempotent", True) \
+                else "a multipart body isn't written"
+            declarations.append(f"  // {op['method'].upper()} {op['path']}: not at least once ({why})\n"
+                                f"  std::optional<boxpp::Failure> {method_name}({params_str}) const noexcept = delete;")
+    return f"""\
+{banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "generated/cpp/boxpp/Failure.hpp"
+#include <boxpp/service/outbox/OutboxWriter.hpp>
+
+{model_includes}
+
+namespace {namespace} {{
+
+/// {client_class}'s calls at least once (docs/proposals/OUTBOX.md): what `tx.atLeastOnce(client)`
+/// returns. Each endpoint takes what the client's takes and writes the call through the writer (the
+/// storage's boxpp::SqlTransaction, so it commits or rolls back with the business rows) instead of sending
+/// it: the request models, built by their validators as the client builds them (a refusal is the
+/// failure, nothing written), never a credential. boxpp sends it after the commit, through the client
+/// ({class_name[:-len("AtLeastOnce")]}Sender), and again until it is delivered or refused. An endpoint
+/// that isn't idempotent is deleted: calling it at least once doesn't compile.
+class {class_name} {{
+public:
+    /// The calls are written through `writer`, which outlives the form, with the ordering key, if any.
+    {class_name}(boxpp::OutboxWriter& writer, std::optional<std::string> orderingKey) noexcept;
+
+{chr(10).join(declarations)}
+
+private:
+    std::optional<boxpp::Failure> write(std::string_view endpoint, const std::string& request) const noexcept;
+
+    boxpp::OutboxWriter& writer_;
+    const std::optional<std::string> orderingKey_;
+}};
+
+}}  // namespace {namespace}
+"""
+
+
+def _alo_impl(spec: Dict, class_name: str, client_class: str, operations: List[Dict], namespace: str) -> str:
+    validator_includes = "\n".join(_validator_include(spec, m) for m in _models_of(operations))
+    implementations = [_alo_implementation(op, class_name) for op in operations if _at_least_once(op)]
+    return f"""\
+{banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
+#include "{class_name}.hpp"
+
+#include "{client_class}.hpp"
+#include "generated/cpp/boxpp/NewOutboxCallDataValidator.hpp"
+#include <boxpp/adapters/json/NlohmannJsonWriter.hpp>
+#include <boxpp/adapters/json/NlohmannJsonWriterRegistration.hpp>
+#include <boxpp/service/Failures.hpp>
+#include <nlohmann/json.hpp>
+
+{validator_includes}
+
+#include <utility>
+
+namespace {namespace} {{
+
+{class_name}::{class_name}(boxpp::OutboxWriter& writer, std::optional<std::string> orderingKey) noexcept
+    : writer_(writer)
+    , orderingKey_(std::move(orderingKey))
+{{
+}}
+
+std::optional<boxpp::Failure> {class_name}::write(std::string_view endpoint, const std::string& request) const noexcept
+{{
+    const boxpp::CreateResult<boxpp::NewOutboxCallData> call = boxpp::NewOutboxCallDataValidator::create(
+        boxpp::NewOutboxCallData::Fields{{std::string({client_class}::kName), std::string(endpoint), request, orderingKey_}});
+    if (!call.ok() || !call.model) {{
+        return boxpp::internal("{client_class}: a call to " + std::string(endpoint) + " isn't an outbox call: " + call.error.value_or("refused"));
+    }}
+    return writer_.writeCall(*call.model);
+}}
+
+{(chr(10) + chr(10)).join(implementations)}
+
+}}  // namespace {namespace}
+"""
+
+
+def _verdicts_header(spec: Dict, class_name: str, client_class: str, operations: List[Dict], namespace: str) -> str:
+    types = _verdict_types(operations)
+    models = [op["responseModel"] for op in operations if _has_verdict(op)]
+    includes = "\n".join(sorted({_model_include(spec, m) for m in models}))
+    declarations = "\n".join(f"    virtual boxpp::Delivery verdictOf(const {t}& answer) const noexcept = 0;" for t in types)
+    return f"""\
+{banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
+#pragma once
+
+#include <vector>
+
+#include "generated/cpp/boxpp/Delivery.hpp"
+
+{includes}
+
+namespace {namespace} {{
+
+/// What the service says of a 2xx that carries refusals (a 207: one answer per item), for
+/// {client_class}'s at-least-once calls: delivered, retry or refused (boxpp::delivered(),
+/// boxpp::retry(…), boxpp::refused(…)). The service implements it and gives it to the sender; every
+/// other answer gets boxpp's default verdict (boxpp::deliveryOf).
+class {class_name} {{
+public:
+    virtual ~{class_name}() noexcept = default;
+
+{declarations}
+}};
+
+}}  // namespace {namespace}
+"""
+
+
+def _sender_header(spec: Dict, class_name: str, client_class: str, verdicts_class: Optional[str],
+                   operations: List[Dict], namespace: str) -> str:
+    verdict_include = f'#include "{verdicts_class}.hpp"\n' if verdicts_class else ""
+    verdict_param = f", const {verdicts_class}& verdicts" if verdicts_class else ""
+    verdict_doc = " and `verdicts` (the service's, for the 207s)" if verdicts_class else ""
+    verdict_member = f"    const {verdicts_class}& verdicts_;\n" if verdicts_class else ""
+    header_of = ("\n    /// A stored call's header, or none.\n"
+                 "    static std::optional<std::string> headerOf(const nlohmann::json& request, const char* name) noexcept;\n"
+                 if any(op.get("headerNames") for op in operations if _at_least_once(op)) else "")
+    sends = "\n".join(f"    boxpp::Delivery {_send_name(op)}(const nlohmann::json& request) const noexcept;"
+                      for op in operations if _at_least_once(op))
+    return f"""\
+{banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
+#pragma once
+
+#include <optional>
+#include <string>
+
+#include "{client_class}.hpp"
+{verdict_include}#include <boxpp/service/outbox/OutboxSender.hpp>
+#include <nlohmann/json_fwd.hpp>
+
+namespace {namespace} {{
+
+/// Sends the at-least-once calls {client_class[:-len("Client")]}AtLeastOnce wrote (docs/proposals/OUTBOX.md):
+/// reads each back into its request models and calls the client's endpoint, whose settings apply (where
+/// the server is, its key, its timeout). The verdict is boxpp::deliveryOf(status){" or, for a 207, the service's verdictOf(answer)" if verdicts_class else ""}.
+/// A stored call that doesn't read back is refused. The service builds one in its constructor and gives it
+/// to its boxpp::Outbox.
+class {class_name} final : public boxpp::OutboxSender {{
+public:
+    /// Through `client`{verdict_doc}, which outlive the sender.
+    {class_name}(const {client_class}& client{verdict_param}) noexcept;
+
+    std::string client() const noexcept override;
+    boxpp::Delivery send(const boxpp::OutboxCallData& call) const noexcept override;
+
+private:
+{sends}
+{header_of}
+    const {client_class}& client_;
+{verdict_member}}};
+
+}}  // namespace {namespace}
+"""
+
+
+def _read_part(op: Dict, model: str, var: str, part: str, method_name: str) -> List[str]:
+    """`<var>`, the Fields of the request model stored as `<part>`; a part that doesn't read back refuses
+    the call."""
+    return [
+        f'    const auto {var}Json = request.find("{part}");',
+        f"    if ({var}Json == request.end()) {{",
+        f'        return boxpp::refused("{method_name}: the stored call has no {part}");',
+        "    }",
+        f"    const {model}Validator::CreateResult {var}Read = {model}Validator::create<boxpp::NlohmannJsonReader>({var}Json->dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));",
+        f"    if (!{var}Read.ok() || !{var}Read.model) {{",
+        f'        return boxpp::refused("{method_name}: the stored {part} doesn\'t read back: " + {var}Read.error.value_or("invalid"));',
+        "    }",
+        f"    const {model}::Fields {var} = {var}Read.model->fields();",
+    ]
+
+
+def _sender_send_impl(op: Dict, class_name: str) -> str:
+    method_name = _op_to_client_method(op["name"])
+    send_name = _send_name(op)
+    body_model = op.get("bodyModel")
+    args: List[str] = []
+    has_inputs = bool(body_model or op.get("queryModel") or op.get("pathModel") or op.get("headerNames"))
+    parameter = "request" if has_inputs else "/*request*/"
+    lines = [f"boxpp::Delivery {class_name}::{send_name}(const nlohmann::json& {parameter}) const noexcept\n{{"]
+    if body_model and op.get("bodyArray"):
+        lines += [
+            '    const auto bodyJson = request.find("body");',
+            "    if (bodyJson == request.end() || !bodyJson->is_array()) {",
+            f'        return boxpp::refused("{method_name}: the stored call has no body");',
+            "    }",
+            f"    std::vector<{body_model}::Fields> body;",
+            "    for (const nlohmann::json& item : *bodyJson) {",
+            f"        const {body_model}Validator::CreateResult itemRead = {body_model}Validator::create<boxpp::NlohmannJsonReader>(item.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));",
+            "        if (!itemRead.ok() || !itemRead.model) {",
+            f'            return boxpp::refused("{method_name}: the stored body doesn\'t read back: " + itemRead.error.value_or("invalid"));',
+            "        }",
+            "        body.push_back(itemRead.model->fields());",
+            "    }",
+        ]
+        args.append("body")
+    elif body_model:
+        lines += _read_part(op, body_model, "body", "body", method_name)
+        args.append("body")
+    if op.get("queryModel"):
+        lines += _read_part(op, op["queryModel"], "query", "query", method_name)
+        args.append("query")
+    if op.get("pathModel"):
+        lines += _read_part(op, op["pathModel"], "path", "path", method_name)
+        args.append("path")
+    for h in op.get("headerNames", []):
+        cpp_name = _header_to_cpp_param(h)
+        lines.append(f'    const std::optional<std::string> {cpp_name} = headerOf(request, "{h}");')
+        args.append(cpp_name)
+    lines.append(f"    const {_make_return_type(op)} answer = client_.{method_name}({', '.join(args)});")
+    if _has_verdict(op):
+        lines += [
+            f"    if (answer.statusCode == {op['successStatus']}) {{",
+            '        return answer.data ? verdicts_.verdictOf(*answer.data) : boxpp::retry("the answer doesn\'t read: " + answer.error.value_or("no body"));',
+            "    }",
+        ]
+    lines.append("    return boxpp::deliveryOf(answer.statusCode, answer.error);")
+    lines.append("}")
+    return "\n".join(lines)
+
+
+def _sender_impl(spec: Dict, class_name: str, client_class: str, verdicts_class: Optional[str],
+                 operations: List[Dict], namespace: str) -> str:
+    sendable = [op for op in operations if _at_least_once(op)]
+    validator_includes = "\n".join(_validator_include(spec, m) for m in _models_of(sendable))
+    verdict_param = f", const {verdicts_class}& verdicts" if verdicts_class else ""
+    verdict_init = "\n    , verdicts_(verdicts)" if verdicts_class else ""
+    dispatch = "\n".join(
+        f'    if (call.endpoint() == "{_op_to_client_method(op["name"])}") {{\n'
+        f'        return {_send_name(op)}(request);\n'
+        "    }" for op in sendable)
+    sends = "\n\n".join(_sender_send_impl(op, class_name) for op in sendable)
+    uses_headers = any(op.get("headerNames") for op in sendable)
+    header_of = (f"""
+std::optional<std::string> {class_name}::headerOf(const nlohmann::json& request, const char* name) noexcept
+{{
+    const auto headers = request.find("headers");
+    if (headers == request.end() || !headers->is_object()) {{
+        return std::nullopt;
+    }}
+    const auto header = headers->find(name);
+    if (header == headers->end() || !header->is_string()) {{
+        return std::nullopt;
+    }}
+    return header->get<std::string>();
+}}
+""" if uses_headers else "")
+    return f"""\
+{banner("cpp-client", Path(spec[SPEC_PATH_KEY]).name)}
+#include "{class_name}.hpp"
+
+#include <boxpp/adapters/json/NlohmannJsonReader.hpp>
+#include <boxpp/service/outbox/Deliveries.hpp>
+#include <nlohmann/json.hpp>
+
+{validator_includes}
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace {namespace} {{
+{header_of}
+{class_name}::{class_name}(const {client_class}& client{verdict_param}) noexcept
+    : client_(client){verdict_init}
+{{
+}}
+
+std::string {class_name}::client() const noexcept
+{{
+    return std::string({client_class}::kName);
+}}
+
+boxpp::Delivery {class_name}::send(const boxpp::OutboxCallData& call) const noexcept
+{{
+    const nlohmann::json request = nlohmann::json::parse(call.request(), nullptr, /*allow_exceptions=*/false);
+    if (!request.is_object()) {{
+        return boxpp::refused("the stored call isn't a JSON object");
+    }}
+{dispatch}
+    return boxpp::refused("{client_class} has no endpoint " + call.endpoint() + " to call at least once");
+}}
+
+{sends}
+
+}}  // namespace {namespace}
+"""
+
+
+# ---------------------------------------------------------------------------
 # Main generator
 # ---------------------------------------------------------------------------
 
@@ -440,17 +852,29 @@ def generate(spec: Dict, service_name: str, models_dir: Optional[Path],
     for server in _servers(operations):
         ops = [op for op in operations if op["server"] == server]
         class_name = f"{service_name}{pascal(server)}Client"
+        stem = class_name[:-len("Client")]
         files[f"{class_name}.hpp"] = _client_header(spec, class_name, server, ops, models_dir, namespace)
         files[f"{class_name}.cpp"] = _client_impl(spec, class_name, ops, models_dir, namespace)
+        files[f"{stem}AtLeastOnce.hpp"] = _alo_header(spec, f"{stem}AtLeastOnce", class_name, ops, namespace)
+        files[f"{stem}AtLeastOnce.cpp"] = _alo_impl(spec, f"{stem}AtLeastOnce", class_name, ops, namespace)
+        verdicts = f"{stem}Verdicts" if _verdict_types(ops) else None
+        if verdicts:
+            files[f"{verdicts}.hpp"] = _verdicts_header(spec, verdicts, class_name, ops, namespace)
+        files[f"{stem}Sender.hpp"] = _sender_header(spec, f"{stem}Sender", class_name, verdicts, ops, namespace)
+        files[f"{stem}Sender.cpp"] = _sender_impl(spec, f"{stem}Sender", class_name, verdicts, ops, namespace)
     return files
 
 
 def file_names(spec: Dict) -> List[str]:
     """The files generate() writes (for CMake)."""
+    operations = http_operations(spec)
     names: List[str] = []
-    for server in _servers(http_operations(spec)):
-        class_name = f"{spec['name']}{pascal(server)}Client"
-        names += [f"{class_name}.hpp", f"{class_name}.cpp"]
+    for server in _servers(operations):
+        stem = f"{spec['name']}{pascal(server)}"
+        names += [f"{stem}Client.hpp", f"{stem}Client.cpp", f"{stem}AtLeastOnce.hpp", f"{stem}AtLeastOnce.cpp"]
+        if _verdict_types([op for op in operations if op["server"] == server]):
+            names.append(f"{stem}Verdicts.hpp")
+        names += [f"{stem}Sender.hpp", f"{stem}Sender.cpp"]
     return names
 
 
@@ -512,6 +936,8 @@ def _client_header(spec: Dict, class_name: str, server: str, operations: List[Di
 
 namespace {namespace} {{
 
+class {class_name[:-len("Client")]}AtLeastOnce;
+
 /// A type-safe client of the '{server}' HTTP server (resources.http) of {spec['name']}: one method per
 /// endpoint, which writes the request models with the validators the server uses and reads the
 /// response the same way. It is built from its settings (where the server is, the key, the timeout)
@@ -523,8 +949,14 @@ namespace {namespace} {{
 ///   const {class_name} client(transport, settings{jwt_example});
 ///   const boxpp::ClientResult<…> result = client.someEndpoint(…);
 ///   if (result.ok()) {{ /* use *result.data */ }}
+///
+/// At least once: `tx.atLeastOnce(client).someEndpoint(…)` writes the call in the storage transaction
+/// instead (<Service><Server>AtLeastOnce), and the <Service><Server>Sender the service gives its
+/// boxpp::Outbox sends it through this client after the commit.
 class {class_name} {{
 public:
+    /// Its calls at least once: what `tx.atLeastOnce(client)` returns (docs/proposals/OUTBOX.md).
+    using AtLeastOnce = {class_name[:-len("Client")]}AtLeastOnce;
 {jwt_alias}    /// @param transport  HTTP transport implementation (required).
     /// @param settings   base_url (no trailing slash), api_key (sent where an endpoint's `auth: key(…)` says;
     ///                   nothing is sent without one) and timeout.{jwt_param}
@@ -532,6 +964,9 @@ public:
 
     // ── Endpoints ─────────────────────────────────────────────────────────────
 {declarations}
+
+    /// How an at-least-once call names this client in boxpp_outbox.
+    static constexpr std::string_view kName = "{spec['name']}/{server}";
 
 private:
     // ── Where a credential goes ───────────────────────────────────────────────

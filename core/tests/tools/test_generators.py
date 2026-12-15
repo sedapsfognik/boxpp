@@ -1069,8 +1069,89 @@ class TestServiceAndClients(unittest.TestCase):
         self.assertIn("    , apiKey_(settings.api_key().value_or(\"\"))", client)
         self.assertIn("    , timeoutMs_(settings.timeout())", client)
         listed = _run("cpp-client", self.spec, "-o", self.p.out, "--list").split()
-        self.assertEqual(listed, [str(self.p.out / "ItemServiceMainClient.hpp"),
-                                  str(self.p.out / "ItemServiceMainClient.cpp")])
+        self.assertEqual(listed, [str(self.p.out / name) for name in (
+            "ItemServiceMainClient.hpp", "ItemServiceMainClient.cpp",
+            "ItemServiceMainAtLeastOnce.hpp", "ItemServiceMainAtLeastOnce.cpp",
+            "ItemServiceMainSender.hpp", "ItemServiceMainSender.cpp")])
+        self.assertEqual(sorted(listed), sorted(str(f) for f in self.p.out.glob("ItemServiceMain*")))
+
+    def test_cpp_client_at_least_once(self):
+        # tx.atLeastOnce(client) returns <C>AtLeastOnce: the client's endpoints with its parameters,
+        # writing the call (body, query, path, headers as JSON) through a boxpp::OutboxWriter instead of
+        # sending it; never a credential.
+        _run("cpp-client", self.spec, "-o", self.p.out, "--models", self.p.spec / "models", "--namespace", "demo")
+        client = (self.p.out / "ItemServiceMainClient.hpp").read_text()
+        self.assertIn("class ItemServiceMainAtLeastOnce;", client)
+        self.assertIn("    using AtLeastOnce = ItemServiceMainAtLeastOnce;", client)
+        self.assertIn('    static constexpr std::string_view kName = "ItemService/main";', client)
+        header = (self.p.out / "ItemServiceMainAtLeastOnce.hpp").read_text()
+        impl = (self.p.out / "ItemServiceMainAtLeastOnce.cpp").read_text()
+        self.assertIn("ItemServiceMainAtLeastOnce(boxpp::OutboxWriter& writer, std::optional<std::string> orderingKey) noexcept;", header)
+        self.assertIn("std::optional<boxpp::Failure> httpMainGetItemsId(const ItemRef::Fields& query, "
+                      "std::optional<std::string> xRequestId = std::nullopt) const noexcept;", header)
+        self.assertIn("std::optional<boxpp::Failure> putItem(const Item::Fields& request) const noexcept;", header)
+        self.assertNotRegex(header, r"noexcept\s*\{")
+        self.assertIn('return boxpp::badRequest("query: " + queryResult.error.value_or("invalid"));', impl)
+        self.assertIn('call.emplace("query", *queryWritten.data);', impl)
+        self.assertIn('call.emplace("body", *requestWritten.data);', impl)
+        self.assertIn('headers.emplace("x-request-id", *xRequestId);', impl)
+        self.assertIn('return write("putItem", call.dump(', impl)
+        self.assertIn("std::string(ItemServiceMainClient::kName), std::string(endpoint), request, orderingKey_", impl)
+        self.assertNotIn("apiKey", header + impl)
+        self.assertNotIn("namespace {", impl)   # unity builds: members only
+        # The sender reads a stored call back into the request models and calls the client; the verdict
+        # is boxpp's default from the status (no 207 here, so no Verdicts).
+        sender = (self.p.out / "ItemServiceMainSender.hpp").read_text()
+        sent = (self.p.out / "ItemServiceMainSender.cpp").read_text()
+        self.assertIn("class ItemServiceMainSender final : public boxpp::OutboxSender {", sender)
+        self.assertIn("ItemServiceMainSender(const ItemServiceMainClient& client) noexcept;", sender)
+        self.assertIn('    if (call.endpoint() == "putItem") {\n        return sendPutItem(request);\n    }', sent)
+        self.assertIn("ItemRefValidator::create<boxpp::NlohmannJsonReader>(queryJson->dump(", sent)
+        self.assertIn('const std::optional<std::string> xRequestId = headerOf(request, "x-request-id");', sent)
+        self.assertIn("client_.httpMainGetItemsId(query, xRequestId);", sent)
+        self.assertIn("return boxpp::deliveryOf(answer.statusCode, answer.error);", sent)
+        self.assertIn("static std::optional<std::string> headerOf(const nlohmann::json& request, const char* name) noexcept;", sender)
+        self.assertNotIn("namespace {", sent)
+        self.assertFalse((self.p.out / "ItemServiceMainVerdicts.hpp").exists())
+
+    def test_cpp_client_at_least_once_refuses_what_isnt_idempotent_and_asks_a_207_for_a_verdict(self):
+        spec = self.p.write("service/Ledgerish.yaml", """
+            name: Ledgerish
+            type: service
+            resources:
+              http: [admin]
+
+            http/admin/post/items/approve:
+              operationId: handleApprove
+              body: json::array<Item>
+              responses:
+                207: json::array<ItemRef>
+
+            http/admin/post/items/charge:
+              operationId: handleCharge
+              body: json::Item
+              idempotent: false
+              responses:
+                200: json::Item
+            """)
+        _run("cpp-client", spec, "-o", self.p.out, "--models", self.p.spec / "models", "--namespace", "demo")
+        header = (self.p.out / "LedgerishAdminAtLeastOnce.hpp").read_text()
+        impl = (self.p.out / "LedgerishAdminAtLeastOnce.cpp").read_text()
+        # Not idempotent: calling it at least once doesn't compile.
+        self.assertIn("std::optional<boxpp::Failure> charge(const Item::Fields& request) const noexcept = delete;", header)
+        self.assertIn("idempotent: false", header)
+        self.assertNotIn("::charge(", impl)
+        self.assertIn("std::optional<boxpp::Failure> approve(const std::vector<Item::Fields>& request) const noexcept;", header)
+        # A 207 carries refusals: the service's verdict decides, through the generated interface.
+        verdicts = (self.p.out / "LedgerishAdminVerdicts.hpp").read_text()
+        self.assertIn("virtual boxpp::Delivery verdictOf(const std::vector<ItemRef>& answer) const noexcept = 0;", verdicts)
+        sender = (self.p.out / "LedgerishAdminSender.hpp").read_text()
+        sent = (self.p.out / "LedgerishAdminSender.cpp").read_text()
+        self.assertIn("LedgerishAdminSender(const LedgerishAdminClient& client, const LedgerishAdminVerdicts& verdicts) noexcept;", sender)
+        self.assertIn("    if (answer.statusCode == 207) {\n        return answer.data ? verdicts_.verdictOf(*answer.data)", sent)
+        self.assertNotIn("sendCharge", sender + sent)
+        listed = _run("cpp-client", spec, "-o", self.p.out, "--list").split()
+        self.assertIn(str(self.p.out / "LedgerishAdminVerdicts.hpp"), listed)
 
     def test_cpp_client_list_body_and_nested_models(self):
         # A query model in any folder under models/ is found, so its fields keep their types; a list
