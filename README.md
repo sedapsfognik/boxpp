@@ -910,7 +910,8 @@ values:
 ```
 
 When the wire strings aren't PascalCase names (another system's API), map each name to its string:
-the name is the C++ value, the string what is written and read.
+the name is only the C++ value; the string is its one spelling, written and read everywhere
+(`toString`, `fromString`, a model field), never the name.
 
 ```yaml
 name: AnswerType

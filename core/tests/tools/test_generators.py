@@ -211,12 +211,15 @@ class TestEnums(unittest.TestCase):
             """)
         model = p.write("models/Answer.yaml", "name: Answer\ntype: object\nproperties:\n  type:\n    type: AnswerType\n")
         self.assertEqual(find_enum_spec("AnswerType", str(model)),
-                         ("string_enum", ["AsyncFormResponse", "Error", "async-form-response", "error"]))
+                         ("string_enum", ["async-form-response", "error"]))  # never the C++ names
         _run("enums", spec, "-o", p.out)
         self.assertIn("  AsyncFormResponse = 0,", (p.out / "AnswerType.hpp").read_text())
         conversions = (p.out / "AnswerTypeConversions.cpp").read_text()
         self.assertIn('    case AnswerType::AsyncFormResponse:\n      return "async-form-response";', conversions)
         self.assertIn('  if (text == "async-form-response")', conversions)
+        self.assertNotIn('  if (text == "AsyncFormResponse")', conversions)
+        # toString() spells it the wire's way, so every generated writer does too.
+        self.assertNotIn('return "AsyncFormResponse";', conversions)
 
     def test_mapped_values_are_refused_where_they_mean_nothing(self):
         p = _Protocol()

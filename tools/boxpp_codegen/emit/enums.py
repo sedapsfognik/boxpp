@@ -21,10 +21,12 @@ import textwrap
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+import yaml
+
 from boxpp_codegen.common.output import banner, write_file
 from boxpp_codegen.common.errors import SpecError
 from boxpp_codegen.common.naming import camel
-from boxpp_codegen.spec.enums import parse_enum_yaml
+from boxpp_codegen.spec.enums import enum_values, parse_enum_yaml
 
 
 def underlying_type(name: str, numbers: List[int]) -> str:
@@ -44,6 +46,9 @@ class EnumSpec:
     def __init__(self, path: str, namespace: str):
         (self.name, self.description, self.values, self.groups, self.set_groups, self.pot_type,
          self.string_aliases) = parse_enum_yaml(path)
+        # A mapped string_enum value (`Name: "wire"`) is spelled only by its wire string.
+        with open(path, "r", encoding="utf-8") as spec_file:
+            _, self.wire = enum_values(yaml.safe_load(spec_file) or {}, path)
         if not self.name:
             raise SpecError(f"{path}: an enum spec has a `name:`")
         if not self.values:
@@ -131,10 +136,11 @@ using boxpp::fromString;
 namespace {ns}
 {{
 
-/// The value's name in the spec, or std::nullopt for a number the enum doesn't have.
+/// The value's text: its name in the spec, or its wire string when the spec maps it
+/// (`Name: "wire"`); std::nullopt for a number the enum doesn't have.
 std::optional<std::string_view> toString({name} value) noexcept;
 
-/// The value's name (its first string alias, when it has one), or "Invalid".
+/// The value's text (its first string alias, when it has one), or "Invalid".
 std::string toStringStd({name} value) noexcept;
 
 /// The value's number.
@@ -168,16 +174,17 @@ def generate_conversions_impl(spec: EnumSpec) -> str:
             alias_display[value_name] = aliases[0]
             alias_entries += [(alias, value_name) for alias in aliases]
 
-    names = "".join(f'    case {name}::{value_name}:\n      return "{value_name}";\n' for value_name, _ in spec.values)
+    spelled = {value_name: spec.wire.get(value_name, value_name) for value_name, _ in spec.values}
+    names = "".join(f'    case {name}::{value_name}:\n      return "{spelled[value_name]}";\n' for value_name, _ in spec.values)
     displayed = ""
     if alias_display:
         cases = "".join(f'    case {name}::{value_name}:\n      return "{alias}";\n'
                         for value_name, alias in alias_display.items())
         displayed = f"  switch (value)\n  {{\n{cases}    default:\n      break;\n  }}\n"
-    read_names = "".join(f'  if (text == "{value_name}")\n  {{\n    return {qualified}::{value_name};\n  }}\n'
+    read_names = "".join(f'  if (text == "{spelled[value_name]}")\n  {{\n    return {qualified}::{value_name};\n  }}\n'
                          for value_name, _ in spec.values)
     read_names += "".join(f'  if (text == "{alias}")\n  {{\n    return {qualified}::{value_name};\n  }}\n'
-                          for alias, value_name in alias_entries)
+                          for alias, value_name in alias_entries if alias != spelled[value_name])
     numbers = "".join(f"    case {number}:\n      return {qualified}::{value_name};\n" for value_name, number in spec.values)
     listed = "".join(f"    {qualified}::{value_name},\n" for value_name, _ in spec.values)
     return f"""{banner("enums", spec.source)}

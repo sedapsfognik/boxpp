@@ -27,8 +27,9 @@ A string_enum whose wire strings aren't PascalCase names maps each name to its s
     values:
       AsyncFormResponse: "async-form-response"
       StatusResponse: "status-response"
-The name is the C++ value; the string is what toStringStd() writes and fromString() reads (as
-the first string alias would be). An integer_enum keeps the list form.
+The name is only the C++ value; the string is the value's one spelling everywhere: toString(),
+toStringStd(), fromString() and a model field read and write it, never the name. An integer_enum
+keeps the list form.
 """
 
 from __future__ import annotations
@@ -129,7 +130,8 @@ def find_enum_spec(enum_name: str, schema_path: str) -> Optional[Tuple[str, List
             continue
         if spec_type in ("integer_enum", "string_enum"):
             values, mapped = enum_values(data, enum_path)
-            strings: List[str] = [value_name for value_name, _ in values] + list(mapped.values())
+            # A mapped value is read only as its wire string, never as its C++ name.
+            strings: List[str] = [mapped.get(value_name, value_name) for value_name, _ in values]
             for aliases in (data.get("string_aliases") or {}).values():
                 strings.extend(aliases or [])
             return spec_type, [str(v) for v in strings]
