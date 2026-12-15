@@ -31,7 +31,7 @@ domain — money — carried by boxpp end to end.
 | `protocol/spec/service/LedgerService.yaml` | The service: resources and every endpoint — the contract, read top to bottom |
 | `protocol/spec/{models,types,enums}` | Requests, responses, payment events; `PlayerId`, `Cents`, `IdempotencyKey`; `Currency` |
 | `src/<Endpoint>.cpp` | One handler per endpoint: one call of the service, its answer (auth, validation, JSON, logging are boxpp's) |
-| `src/LedgerService.hpp` | The service class (over the generated `LedgerServiceBase`), the one entry point to the business logic: one method per operation, the engine built over boxpp's PostgreSQL pools in `onInit()`, outcomes as Receipts / `boxpp::Outcome`s; its methods by area in `src/LedgerService<Area>.cpp` |
+| `src/LedgerService.hpp` | The service class (over the generated `LedgerServiceBase`), the one entry point to the business logic: one method per operation, the engine built over boxpp's PostgreSQL pools in its constructor (`onInit()` checks the chart against the database before anything is served), outcomes as Receipts / `boxpp::Outcome`s; its methods by area in `src/LedgerService<Area>.cpp` |
 | `src/ledger/` | The ledger library: engine, chart, operations, reconciliation, PostgreSQL storage — [its README](src/ledger/README.md) |
 | `tests/` | The ledger's tests (`ledger_tests`), their helpers in `tests/support/` |
 | `tools/SeedSql.cpp` | `ledger_seed_sql`: writes the catalog rows into the migration |

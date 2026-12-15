@@ -48,10 +48,6 @@ void logFindings(const ReconcileReport& report) noexcept
 
 boxpp::Outcome<void> LedgerService::reconcile() noexcept
 {
-  if (!started_.load(std::memory_order_acquire) || !catalog_ || !storage_ || !replica_)
-  {
-    return boxpp::Outcome<void>::fail(boxpp::unavailable("the ledger is not started"));
-  }
   // Journal entries reconcile_overlap behind the last one a clean run checked are checked again: an
   // entry gets its id when its posting starts, so one with a lower id can commit after a higher one.
   // Only this job touches verifiedThrough_, and a chron job never overlaps itself.

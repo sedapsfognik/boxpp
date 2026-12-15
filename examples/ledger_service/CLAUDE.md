@@ -4,7 +4,8 @@ A double-entry ledger as a boxpp service: HTTP `public` (reads) and `admin` (pos
 `payments` (payment events in, `EntryPosted` out), `chron/reconcile`, PostgreSQL `ledger`. The spec
 is `protocol/spec/service/LedgerService.yaml`; handlers are `src/<EndpointHeaderName>.cpp`;
 `src/LedgerService.hpp` is the service class over the generated `LedgerServiceBase`, the one entry
-point to the business logic: it holds the engine as members (built in `onInit()`, no globals), has
+point to the business logic: it holds the engine as members (built in its constructor from the settings `main()` checked with
+`LedgerService::validate()`; `onInit()` only checks the chart against the database; no globals), has
 one method per operation (defined by area in `src/LedgerService<Area>.cpp`) and turns outcomes into
 Receipts and `boxpp::Outcome`s. The engine is the library in `src/ledger/` (its own README), its tests in `tests/`.
 `README.md` is the tour, `HANDOVER.md` the decisions and open questions, `COMPATIBILITY.md` the

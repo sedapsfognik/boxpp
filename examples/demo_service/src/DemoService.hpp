@@ -32,7 +32,7 @@
 class DemoService final : public DemoServiceBase
 {
 public:
-  explicit DemoService(Settings::CPtr settings) noexcept;
+  explicit DemoService(const ValidSettings& settings) noexcept;
 
   // --- Health and echo (DemoServiceEcho.cpp) -----------------------------------------------------
 

@@ -6,7 +6,7 @@
 // the declared resources (the `public` and `admin` HTTP servers, the `ledger` and `ledger_replica`
 // PostgreSQL pools, the `payments` RabbitMQ connection), the typed settings (LedgerSettings) and the
 // routes. This class derives from it and holds the ledger (the engine of src/ledger/, its chart and
-// its storages) as members; main() constructs it. A handler (src/<Endpoint>.cpp) gets it as its
+// its storages) as members, built in its constructor from the settings main() validated. A handler (src/<Endpoint>.cpp) gets it as its
 // first parameter, `LedgerService& service`, calls one method and answers the result: no engine, no
 // SQL, no logic there.
 //
@@ -98,7 +98,9 @@
 class LedgerService final : public LedgerServiceBase
 {
 public:
-  explicit LedgerService(Settings::CPtr settings) noexcept;
+  // Builds the chart, the storages over the `ledger` and `ledger_replica` pools (a connection is
+  // borrowed per call, once start() connected them) and the engine, posting as "ledger_service".
+  explicit LedgerService(const ValidSettings& settings) noexcept;
 
   // --- Batches (LedgerService.cpp) ---------------------------------------------------------------
 
@@ -186,15 +188,13 @@ public:
   boxpp::Outcome<void> reconcile() noexcept;
 
 protected:
-  // Checks the chart, builds the engine over the `ledger` pool (posting as "ledger_service") and
-  // refuses (false) when the database's catalog tables differ from the chart.
+  // Checks the chart, and refuses (false) when the database's catalog tables differ from it.
   bool onInit() noexcept override;
-  // From now on the ledger refuses everything, as before onInit().
+  // Nothing to stop: the base stops the transports, then the pools.
   void onShutdown() noexcept override;
 
 private:
-  // The engine once onInit() built it; before (and after onShutdown()) a ledger without storage,
-  // which refuses every posting (Invalid) and every read (Failed), so nothing here throws.
+  // The engine.
   ledger::Ledger& engine() noexcept;
   // An account by its row id (the journal names accounts by id), committed data.
   ledger::ReadResult<std::optional<AccountData>> storedAccount(const ledger::AccountId& id) noexcept;
@@ -224,17 +224,12 @@ private:
 
   // The chart (src/ledger/operations/chart/), checked against the database by onInit().
   std::shared_ptr<const ledger::Catalog> catalog_;
-  // What engine() answers until onInit() built the engine, and after onShutdown().
-  ledger::Ledger inertLedger_;
-  // Built by onInit() (they need the settings, which start() reads just before) and never changed
-  // afterwards: the `ledger` database behind the engine's storage interface, the `ledger_replica`
-  // database (what reconciliation reads) and the engine over the first.
-  std::shared_ptr<ledger::Storage> storage_ = nullptr;
-  std::shared_ptr<ledger::Storage> replica_ = nullptr;
-  std::unique_ptr<ledger::Ledger> ledger_   = nullptr;
-  // Set once onInit() built the members above (published to the handlers' threads), cleared by
-  // onShutdown().
-  std::atomic<bool> started_{false};
+  // The `ledger` database behind the engine's storage interface, and the `ledger_replica` database
+  // (what reconciliation reads).
+  std::shared_ptr<ledger::Storage> storage_;
+  std::shared_ptr<ledger::Storage> replica_;
+  // The engine over storage_.
+  ledger::Ledger ledger_;
   // The highest journal entry id a clean reconciliation checked; 0 until one has.
   std::atomic<std::uint64_t> verifiedThrough_{0};
 };
